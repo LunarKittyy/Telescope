@@ -124,6 +124,8 @@ pub enum Effect {
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.
     HideBehind,
     OpenSettings(String),
+    /// Host::switch_on_plugin: the Plugins tab opens with this one switched on.
+    SwitchOnPlugin(String),
     /// Event::SettingsTouched: the controls showing these settings get an outline for a moment.
     TouchSettings { ids: Vec<String>, changed: bool },
     Notify { title: String, body: String, urgent: bool },
@@ -181,6 +183,8 @@ pub enum Effect {
     KeepInTray(bool),
     SaveSoon,
     PickSource(Option<String>),
+    /// Event::AddSourceClosed: a source added for a place in the Cameras window goes there.
+    AddSourceClosed,
     /// switch_device's second half, once StopAll before it has run.
     FinishSwitch { new: Option<String>, start: bool },
     /// host.schedule: Event::TimerFired for plugin after ms (moves a pending one with the same token).
@@ -516,6 +520,16 @@ pub struct State {
     pub preview_dirty: Arc<std::sync::atomic::AtomicBool>,
     /// The stream flow's slot_memory: which virtual camera each source went to last.
     pub slot_memory: Rc<RefCell<std::collections::BTreeMap<String, u32>>>,
+    /// The stream flow's grid: the cameras picked in the Cameras window.
+    pub grid: Rc<RefCell<crate::grid::Grid>>,
+    /// Add a source is up for a place in the Cameras window: what's added goes there and nowhere else.
+    pub adding_camera: bool,
+    /// A pick nobody made is under way (a source came or went): it isn't written into a grid of several.
+    pub picks_itself: bool,
+    /// The source picked at the last quit, which wasn't there at the start: what is shown stands in for it until it is, or until one is picked.
+    waits_for: Option<String>,
+    /// The switch under way is to that stand-in.
+    standing_in: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
@@ -665,6 +679,11 @@ impl State {
             photo_messages: BTreeMap::new(),
             preview_dirty: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             slot_memory: Rc::default(),
+            grid: Rc::default(),
+            adding_camera: false,
+            picks_itself: false,
+            waits_for: None,
+            standing_in: false,
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
@@ -1342,6 +1361,7 @@ impl State {
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
         }
+        *self.grid.borrow_mut() = crate::grid::Grid::load(&window.cameras, self.selected.as_deref());
     }
 
     fn with_plugin(&mut self, i: usize, f: impl FnOnce(&mut dyn Plugin)) {
@@ -1807,7 +1827,7 @@ impl State {
         }
         sections.extend(self.unsaved_profiles.iter().cloned());
         sections.extend(self.profile_sections(&cfg, self.selected.as_deref()));
-        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone() };
+        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved() };
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
@@ -1875,7 +1895,18 @@ impl State {
             cfg["selected_device"] = new.map_or(Value::Null, |n| json!(n));
             self.file.save(&mut cfg);
         }
-        self.selected = new.map(String::from);
+        let prev = std::mem::replace(&mut self.selected, new.map(String::from));
+        let waited = self.waits_for.take();
+        // Nobody picked the stand-in, nor the saved pick that is here now
+        let stands_in = std::mem::take(&mut self.standing_in);
+        let is_back = waited.is_some() && waited.as_deref() == new;
+        if !(self.picks_itself || stands_in || is_back) || self.grid.borrow().len() < 2 {
+            let place_of = prev.clone().filter(|id| waited.is_none() || self.grid.borrow().holds(id)).or(waited);
+            self.show_in_grid(place_of.as_deref(), new);
+        }
+        if stands_in {
+            self.waits_for = prev;
+        }
         let mut cfg = self.file.load();
         // A phone that was switched away from while saving failed gets back what it had, not the older file's
         let (back, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unsaved_profiles).into_iter().partition(|s| s.device.is_some() && s.device.as_deref() == new);
@@ -1891,8 +1922,41 @@ impl State {
         }
     }
 
+    /// new is a camera to start now, in the place of prev.
+    fn show_in_grid(&mut self, prev: Option<&str>, new: Option<&str>) {
+        let before = self.grid.borrow().saved();
+        self.grid.borrow_mut().show(prev, new);
+        if self.grid.borrow().saved() != before {
+            self.effects.push(Effect::SaveSoon);
+        }
+    }
+
+    /// The source picked last isn't there, and new is shown until it is. Among several cameras it gets no place, as nobody picked it.
+    pub(crate) fn stand_in(&mut self, new: Option<&str>) {
+        self.standing_in = true;
+        self.switch_device(None, new);
+    }
+
+    /// The source that stands in was picked by hand, so it takes the place of the one it stood in for. One that streams stays where it is.
+    pub(crate) fn pick_shown(&mut self) {
+        if self.streams.streaming || self.streams.starting {
+            return;
+        }
+        if let Some(waited) = self.waits_for.take() {
+            let shown = self.selected.clone();
+            self.show_in_grid(Some(&waited), shown.as_deref());
+        }
+    }
+
+    /// The source shown in place of the one picked last, unless it's one of the cameras to start anyway.
+    pub(crate) fn stands_in(&self) -> Option<String> {
+        let shown = self.selected.clone().filter(|_| self.waits_for.is_some())?;
+        (!self.grid.borrow().holds(&shown)).then_some(shown)
+    }
+
     pub fn forget_device_settings(&mut self, id: &str) {
         self.slot_memory.borrow_mut().remove(id);
+        self.grid.borrow_mut().remove(id);
         self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
@@ -1916,6 +1980,7 @@ impl State {
             memory.insert(new.to_string(), slot);
         }
         drop(memory);
+        self.grid.borrow_mut().follow(old, new);
         let mut mic_only = self.mic_only.borrow_mut();
         if mic_only.contains(old) {
             mic_only.insert(new.to_string());
@@ -1978,6 +2043,9 @@ impl State {
                 if let Event::SettingsTouched { ids, changed } = &event {
                     self.effects.push(Effect::TouchSettings { ids: ids.clone(), changed: *changed });
                 }
+                if matches!(event, Event::AddSourceClosed) {
+                    self.effects.push(Effect::AddSourceClosed);
+                }
                 if matches!(event, Event::SourceSelected { .. }) {
                     self.effects.push(Effect::SourceSelected);
                 }
@@ -2038,6 +2106,11 @@ impl State {
                     }
                 }
                 self.each(|p, host| p.on_event(host, &event));
+                if let Event::ForgetSourceRequested { source_id } = &event {
+                    if self.grid.borrow_mut().remove(source_id) {
+                        self.effects.push(Effect::SaveSoon);
+                    }
+                }
             }
             if budget == 0 && !self.bus.is_empty() {
                 log::warn!("Plugins keep answering events with more events; delivering the rest after the window catches up");
@@ -2396,6 +2469,10 @@ mod tests {
     #[cfg(not(windows))]
     #[test]
     fn what_went_wrong_at_the_start_is_still_there_after_a_camera_connects() {
+        // What a start noted about the graphics card is one for the whole process
+        if telescope_core::testing::on_its_own(module_path!(), "what_went_wrong_at_the_start_is_still_there_after_a_camera_connects") {
+            return;
+        }
         use telescope_core::gpu_marker::{begin_start, mark, Card};
         let folder = scratch_dir("shell-start-notices");
         begin_start(&folder);

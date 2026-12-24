@@ -1,6 +1,6 @@
 +++
 title = "Sources: Telescope"
-description = "Phones, browser camera, webcams, capture cards, DSLRs and Spout capture."
+description = "Phones, browser camera, webcams, capture cards, DSLRs and other programs through Spout or PipeWire."
 weight = 7
 
 [extra]
@@ -17,6 +17,10 @@ checked = "48c6c1683"
 +++
 
 You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
+
+{% <upcoming version="5.5.0"> %}
+A source you haven't named is called by what Telescope can find out about it, like "Firefox on Android" for a browser. Clear the name of one you did name to get that back.
+{% </upcoming> %}
 
 ## Phone with the Telescope app {#android}
 
@@ -80,6 +84,10 @@ Picture settings
   Telescope guesses your mains frequency (50 or 60 Hz) from your time zone to stop lights flickering. Anti-flicker is only there on Linux for now. On Windows some cameras don't offer the frame rate setting either.
   {% </fold> %}
 
+  {% <upcoming version="5.5.0"> %}
+  Each of these also works from a [keyboard shortcut or a Stream Deck](@/guides/presets-and-shortcuts.md) and the [MCP server](@/reference/mcp.md). On Windows, cameras that let Telescope set anti-flicker have it too.
+  {% </upcoming> %}
+
 Big sizes
 : Larger sizes often arrive compressed (MJPEG), because a USB 2 webcam can't usually fit raw 1080p at 30 fps through the cable.
 
@@ -94,6 +102,10 @@ Microphone
 
 Not listed
 : Telescope's own virtual cameras and others like OBS Virtual Camera. You can hide a camera you don't use with the eye button{{ <button_icon name="eye" /> }} in the **Sources**{{ <button_icon name="devices" /> }} tab. To hide them all, switch off **Webcams** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
+
+{% <upcoming version="5.5.0"> %}
+On Linux **OBS Virtual Camera** is listed while OBS sends to it.
+{% </upcoming> %}
 
 {% <pictures> %}
 {{ <picture src="steps/sources-eye-off.webp" alt="The Sources page in settings with the crossed-out eye next to a hidden webcam outlined" /> }}
@@ -137,6 +149,14 @@ When a sender stops
 Odd names
 : Senders whose name isn't plain text (some old programs) aren't listed.
 
+{% <upcoming version="5.5.0"> %}
+On Linux this is called **PipeWire input**. It takes the picture of any program that shares one through PipeWire, like gamescope or a GStreamer pipeline. On Windows it's still **Spout capture**. Pick **Another program** in **Add a source**{{ <button_icon name="plus" /> }} to switch it on.
+
+Another app's screen share, a picture meant for one particular program and Telescope's own cameras aren't listed. Webcams are in the source picker without this.
+
+A program has to offer an ordinary 8-bit RGB picture. One that only has compressed or YUV video isn't listed. OBS can only send its picture here on Windows, with a Spout plugin. On Linux use [its virtual camera](@/guides/obs.md#from-obs).
+{% </upcoming> %}
+
 ## iPhone with LensLink {#lenslink}
 
 [LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. LensLink has its own controls for the lens, zoom and exposure.
@@ -177,6 +197,10 @@ Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/mobl
 
 Moblin has to be open on the screen, since iOS stops an app that goes to the background. The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream), which needs a separate SRT or RTMP stream in Moblin. The Mobcam stream doesn't work there. To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
+{% <upcoming version="5.5.0"> %}
+Moblin's sound works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Pick the microphone in Moblin.
+{% </upcoming> %}
+
 ## Network stream {#network-stream}
 
 For video that an app or IP camera sends over the network by RTSP, SRT or RTMP, such as most IP cameras, Larix or Moblin. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
@@ -199,7 +223,7 @@ There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, Octo
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
-The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
+The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. A name you gave it and its settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
@@ -253,3 +277,7 @@ Background switches to Blur for those too.
 
 When it appears
 : With the first picture. On Windows it goes a few seconds after the stream stops. On Linux it stays while **Share this stream** is on.
+
+{% <upcoming version="5.5.0"> %}
+On Linux this is called **PipeWire output**. On Windows it's still **Spout send**.
+{% </upcoming> %}

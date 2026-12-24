@@ -263,6 +263,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             let scrcpy = machine.scrcpy();
             let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone(), machine.microphones()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
+            let mobcam = telescope_streams::mobcam::MobcamPlugin::new(setup_media.clone(), mobcam).with_cables(cables);
+            microphone = microphone.with_source_audio(mobcam.mics());
             let streams = telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone());
             microphone = microphone.with_source_audio(streams.mics());
             let mut plugins: Vec<Box<dyn telescope_core::plugin::Plugin>> = vec![
@@ -281,7 +283,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
                 Box::new(lenslink),
-                Box::new(telescope_streams::mobcam::MobcamPlugin::new(mobcam).with_cables(cables)),
+                Box::new(mobcam),
                 Box::new(streams),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
                 Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
@@ -839,6 +841,11 @@ fn main() {
     let tidying = TIDYING.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(tidying) = tidying {
         let _ = tidying.join();
+    }
+    // A camera's photo is only in memory until it's saved. The longest is a 30 s exposure with the camera's own noise reduction after it
+    telescope_outputs::webcam_capture::gphoto_stills::finish_photos(std::time::Duration::from_secs(75));
+    if !telescope_core::busy::CARD.wait(std::time::Duration::from_secs(3)) {
+        log::warn!("Something is still using the graphics card; ending without waiting for it any longer");
     }
     // A phone that was switching to the cable link as the window closed is sent back before the process ends
     let link = LINK.lock().unwrap_or_else(|e| e.into_inner()).take();

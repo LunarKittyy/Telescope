@@ -37,8 +37,15 @@ fn dropped(name: &str, answer: Resolution) -> Rig {
     r.pump();
     r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
     r.until("the first probe", |r| checks(r) == 1);
-    r.pump();
+    landed(&r);
     r
+}
+
+/// Waits for the answer of the look under way: the next one has its time then, or there is none.
+fn landed(r: &Rig) {
+    let source = r.source("pixel");
+    r.until("the look's answer", |_| !source.recovering() || source.kind.as_phone().unwrap().next_look_is_set());
+    r.pump();
 }
 
 /// Asks again, as the retry timer does, and lets the answer land.
@@ -46,7 +53,7 @@ fn probe_again(r: &Rig) {
     let before = checks(r);
     r.skip(RETRY);
     r.until("another probe", |r| checks(r) > before);
-    r.pump();
+    landed(r);
 }
 
 fn unreachable(name: &str) -> Rig {
@@ -101,8 +108,8 @@ fn a_dropped_stream_keeps_asking_the_phone_why() {
 #[test]
 fn why_the_phone_has_no_camera_is_named_until_the_stream_is_back() {
     let r = unreachable("drop-camera-gone");
-    for (gone, title) in [("other_app", "Another app on the phone is using the camera"), ("access_off", "Camera access is switched off on the phone"),
-                          ("failed", "The phone's camera stopped working")] {
+    for (gone, title) in [("other_app", "Another app on Pixel is using the camera"), ("access_off", "Camera access is switched off on Pixel"),
+                          ("failed", "Pixel's camera stopped working")] {
         *r.link.control("pixel").state.lock().unwrap() = Some(state_with(json!({"camera_gone": gone})));
         probe_again(&r);
         r.until(title, |r| r.banner("camera_gone:pixel").is_some_and(|b| b["title"] == title));
@@ -271,6 +278,7 @@ fn recovery_keeps_looking_while_the_phone_is_unreachable() {
 
 #[test]
 fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_coming_back() {
+    let _clock = telescope_shell::offscreen::freeze_clock(); // a slow machine's own time would come on top of the minute
     let r = unreachable("drop-calms-down");
     // The first minute or so it looks every few seconds
     for _ in 0..20 {
@@ -279,7 +287,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..60 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     let looked = checks(&r) - before;
     assert!((10..=13).contains(&looked), "{looked} looks in the next minute, 20 at the old pace");
@@ -289,7 +297,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..5 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     r.until("it looked again within 5 s", |r| checks(r) > before);
     r.until("the worker moved", |r| r.worker(0).did("retarget https://usb-SER:8080/v1/video.h264"));
@@ -363,7 +371,7 @@ fn recovery_stops_the_stream_when_the_phone_stopped_streaming() {
     assert!(r.streaming().is_empty());
     assert_eq!(r.link.logged("stop pixel"), 0, "nothing to stop on the phone");
     assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone stopped streaming");
+    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "Pixel stopped streaming");
     let workers = r.workers_made();
     let starts = r.link.logged("start_route pixel");
     r.w.ui.invoke("banner-action", &[SValue::String("stopped:pixel".into()), SValue::Number(0.0)]).unwrap();
@@ -380,7 +388,7 @@ fn recovery_leaves_a_stream_another_computer_started_alone() {
     assert!(!r.worker(0).log.lock().unwrap().iter().any(|l| l.starts_with("retarget")));
     assert_eq!(r.link.logged("stop pixel"), 0);
     assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone is streaming to Office PC");
+    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "Pixel is streaming to Office PC");
 }
 
 #[test]

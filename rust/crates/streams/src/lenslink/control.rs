@@ -61,6 +61,8 @@ struct Inner {
 pub(super) struct Control {
     inner: Mutex<Inner>,
     changed: Condvar,
+    /// The name the phone said it has at its last connection.
+    phone_name: Mutex<String>,
 }
 
 /// One connection's share of the controls, let go of when the feed is dropped.
@@ -94,6 +96,10 @@ impl Connection {
             drop(inner);
             self.control.changed.notify_all();
         }
+    }
+
+    pub(super) fn set_phone_name(&self, name: String) {
+        *self.control.phone_name.lock().unwrap_or_else(|e| e.into_inner()) = name;
     }
 
     /// Sends a command as it is, ahead of the camera's settings.
@@ -370,6 +376,10 @@ enum Step {
 }
 
 impl Control {
+    pub(super) fn phone_name(&self) -> String {
+        self.phone_name.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }

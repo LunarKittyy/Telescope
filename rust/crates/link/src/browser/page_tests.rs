@@ -3,15 +3,15 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const SCENARIOS: [&str; 45] = [
-    "the_page_offers_and_applies_the_answer", "a_superseded_offer_is_not_sent", "a_failed_connection_offers_again",
+const SCENARIOS: [&str; 48] = [
+    "the_page_offers_and_applies_the_answer", "the_page_says_which_browser_and_system_it_runs_on", "a_superseded_offer_is_not_sent", "a_failed_connection_offers_again",
     "flip_keeps_the_mic", "the_mirror_follows_the_camera_not_the_request", "the_mic_follows_the_computer",
     "a_lost_mic_comes_back", "a_mic_that_recovers_clears_its_error_on_the_computer", "a_refused_mic_leaves_the_camera_working",
     "an_old_mic_failure_does_not_blame_the_new_mic", "a_size_the_camera_ignores_reopens_it",
     "a_frame_rate_the_camera_ignores_reopens_it", "a_new_bitrate_cap_offers_again", "a_new_link_stops_the_page",
     "a_connect_or_offer_that_hangs_is_given_up", "a_slow_answer_that_the_link_is_gone_still_stops_the_page",
     "a_dropped_socket_reconnects", "stats_report_what_is_sent", "one_camera_hides_flip", "a_front_camera_lights_the_screen",
-    "a_flash_stays_on_through_a_new_size", "stop_while_the_camera_opens", "a_double_tap_wakes_the_black_screen",
+    "a_camera_that_zooms_gets_a_slider", "asking_for_the_zoom_never_costs_the_camera", "a_flash_stays_on_through_a_new_size", "stop_while_the_camera_opens", "a_double_tap_wakes_the_black_screen",
     "a_lone_tap_times_out", "the_button_tap_is_not_half_a_double_tap", "black_screen_without_full_screen",
     "iphone_black_screen_uses_the_video_player", "a_stalled_camera_closes_the_iphone_player",
     "a_moving_camera_keeps_the_iphone_player", "a_black_video_that_does_not_play_is_not_used",

@@ -27,6 +27,12 @@ That leaves a short pass on a real phone every release plus whatever sections ar
    - The sentence about older phone apps under **Bracket settings** in `site-docs/reference/photos.md`
    - The section about the greyed out Preview in `site-docs/troubleshooting/missing-lenses-and-controls.md`
    - **Greyed out** in `site-docs/reference/phone-controls.md`
+   - "and VB-Audio's setup prompts you to restart" and the whole sentence after it in `site-docs/guides/phone-microphone.md`
+   - "Then switch the mic off and on again in Telescope." in `site-docs/troubleshooting/sound.md`, and "and restart the computer" before it (the sentence then ends "and confirm the admin prompt.")
+   - "Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope." in `site-docs/reference/sound.md`
+   - In `site-docs/reference/sources.md`, add the Linux name to the headings **Spout capture** and **Spout send** and to the steps under them, with the same anchors. Rewrite **Linux** under Spout capture, since more than Spout2PW works by then
+   - In `site-docs/guides/obs.md`, add **PipeWire output** to "Switch on **Spout send**" and "the **Spout send** card". "That needs OBS to share through Spout." goes
+   - Under **Not listed** for webcams in `site-docs/reference/sources.md`, OBS Virtual Camera is only left out on Windows
 8. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
@@ -151,12 +157,13 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Phone camera controls
 
-<!-- due: android/app/src/main/kotlin/com/telescope/AeHandoff.kt android/app/src/main/kotlin/com/telescope/CameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/ControlScales.kt android/app/src/main/kotlin/com/telescope/ControlViews.kt android/app/src/main/kotlin/com/telescope/DeviceOrientation.kt android/app/src/main/kotlin/com/telescope/FakeCameraControls.kt android/app/src/main/kotlin/com/telescope/FlipHold.kt android/app/src/main/kotlin/com/telescope/LensReset.kt android/app/src/main/kotlin/com/telescope/LensZoom.kt android/app/src/main/kotlin/com/telescope/OverlayGeometry.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/PhoneControls.kt android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewLayoutRules.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt android/app/src/main/kotlin/com/telescope/PreviewPassHost.kt android/app/src/main/kotlin/com/telescope/ZoomViews.kt rust/tools/test_fake_controls.py rust/crates/effects/src/transforms.rs -->
+<!-- due: android/app/src/main/kotlin/com/telescope/AeHandoff.kt android/app/src/main/kotlin/com/telescope/CameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/ControlScales.kt android/app/src/main/kotlin/com/telescope/ControlViews.kt android/app/src/main/kotlin/com/telescope/DeviceOrientation.kt android/app/src/main/kotlin/com/telescope/FakeCameraControls.kt android/app/src/main/kotlin/com/telescope/FlipHold.kt android/app/src/main/kotlin/com/telescope/LensReset.kt android/app/src/main/kotlin/com/telescope/LensZoom.kt android/app/src/main/kotlin/com/telescope/OverlayGeometry.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/PhoneControls.kt android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewLayoutRules.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt android/app/src/main/kotlin/com/telescope/PreviewPassHost.kt android/app/src/main/kotlin/com/telescope/Spoken.kt android/app/src/main/kotlin/com/telescope/ZoomViews.kt rust/tools/test_fake_controls.py rust/crates/effects/src/transforms.rs -->
 
 - [ ] On a real phone, tapping to focus and switching A off on any control never flashes the picture dark, also with Peaking on.
 - [ ] In a dim room, switching A off for exposure keeps the picture as bright as it was. If the camera never reports a locked frame, A off still takes effect as Hold and the picture doesn't move. With the phone set to a language that writes a decimal comma, the dials show it.
 - [ ] Tap to focus lands where you tapped with the phone held upright and sideways. Nothing moves while focus is off auto.
 - [ ] Peaking sits on what's sharp and Magnify eases in while a finger is on the focus ruler and out again when it lifts. Zebras show on a bright window.
+- [ ] With TalkBack on, swiping through the preview reads each button and slider with its value, a double tap presses it and the volume keys move the zoom.
 - [ ] The level reads level on a table and turns green when the phone is level.
 - [ ] With Transforms set to Flip upside down and then Any way, turning the phone changes the picture on the desktop to match.
 - [ ] A lens switched on the phone shows on the desktop. A change made on the desktop shows on the phone with its toast.
@@ -172,6 +179,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] When the lens or the size is switched during a timer, or the camera is turned off during one, the photo fails or goes ahead cleanly and the next one works.
 - [ ] With the phone's Wi-Fi off during a burst, the missing photos arrive once it streams again. After cancelling one that way, none of it arrives.
 - [ ] With photos waiting on the phone, removing the computer there and pairing it again brings none of them back.
+- [ ] With photos waiting on the phone, scan the code again without removing anything. The phone still lists the computer once and the photos arrive with the next stream.
 - [ ] In the Photos card on a phone and on a DSLR in M mode, ISO, Shutter and How many change by dragging the dial, clicking a neighbouring value, the mouse wheel and Left and Right. Holding a key repeats and stops on release. The tiles wrap cleanly when the card is narrow and Timer and Save in remain on one line.
 
 ### Microphone
@@ -260,6 +268,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] Pull the cable and the card reads Not plugged in. Plug it in again and the stream resumes.
 - [ ] Before tapping Trust, and with the stream on H.265, the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.
 - [ ] With both **Moblin** and **LensLink Camera** on, each one's step lists the same plugged-in iPhone. Switch one off and restart. The other still lists it and streams.
+- [ ] The **Microphone** card can be switched on once the stream runs and an app hears the iPhone in time with the picture. Try AAC and Opus in Moblin, after 10 minutes and after pulling the cable.
 - [ ] `dev --keep --mobcam` still streams from the iPhone on a cable.
 
 ### Android through scrcpy
@@ -280,7 +289,8 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/outputs/src/webcam*.rs rust/crates/outputs/src/scan_pace.rs rust/crates/outputs/src/webcam/** rust/crates/outputs/src/webcam_capture/** rust/crates/outputs/src/webcams/** rust/crates/outputs/ui/webcam.slint -->
 
-- [ ] A USB webcam shows in the source picker under its own name, and Telescope's own cameras (Telescope, OBS Virtual Camera) don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
+- [ ] A USB webcam shows in the source picker under its own name, and Telescope's own cameras don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
+- [ ] On Linux OBS Virtual Camera joins the source picker a few seconds after **Start Virtual Camera** in OBS and leaves it after **Stop Virtual Camera**. Streaming it, a stop in OBS shows the wait screen and a start brings the picture back. With Telescope's camera in the OBS scene too, both programs keep running and close normally.
 - [ ] Resolution and Frame rate on the Webcam card change what arrives. 1080p at 30 fps on a USB 2 webcam shows MJPEG on the card.
 - [ ] With the webcam open in another app (a browser's camera test page will do) Start gives a banner naming the app on Linux. Closing it there lets the stream start without any button press.
 - [ ] Unplugging the webcam mid-stream shows the wait screen and plugging it back in picks the stream up again. Plugging one in while Telescope runs adds it to the picker within a few seconds.
@@ -294,12 +304,15 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/outputs/src/spout/** rust/crates/outputs/src/spout_shared/** rust/crates/outputs/src/pipewire/** rust/crates/outputs/src/pipewire_camera.rs rust/crates/outputs/ui/spout.slint rust/crates/outputs/src/spout_send/** rust/crates/outputs/ui/spout_send.slint -->
 
+On Linux the two plugins are called PipeWire output and PipeWire input.
+
 - [ ] Spout send (Streaming). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera and keeps showing it after a 90 degree turn, between black bars. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
 - [ ] Spout send's **Transparent background** shares a cut-out stream. A program that lays pictures over others shows the person with nothing behind them. The virtual camera still shows the normal picture. Switching it off returns Background to what it was
 - [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the source picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
 - [ ] Closing the sender mid-stream shows the wait screen and opening it again picks the stream up. Stop is instant.
+- [ ] On Linux with PipeWire input off, **Add a source**, **Another program** opens Plugins with it switched on. After the restart `gamescope -- vkcube` shows in that list and in the picker. It streams with the right colours. Start a screen share in a browser and a stream with **Share this stream** on. Neither shows up in the list and webcams don't either.
 - [ ] On Linux a Windows game or program sending Spout under Proton with Spout2PW shows in the picker and streams the same way. With PipeWire stopped when Telescope starts and started later, the sender still shows up.
-- [ ] Linux, from the AppImage on a machine without libpipewire. Telescope starts and Spout capture lists nothing.
+- [ ] Linux, from the AppImage on a machine without libpipewire. Telescope starts and PipeWire input lists nothing.
 - [ ] Fedora, after a restart and with no stream started. Firefox lists Telescope once and shows the wait screen. With Firefox showing a stream, `systemctl --user restart wireplumber` leaves the picture moving. Telescope is listed once after Firefox lets the camera go
 
 ### On Air sign
@@ -317,7 +330,8 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] The Plugins tab lists Sources first and Streaming and Extras hold what they should. Cards in the main window keep the colours and order of the last release.
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
 - [ ] For folding, clicking a card title and a section title folds and unfolds them, Tab reaches the titles and Space or Enter toggles them. A shortcut for a control in a folded card still works. Folds return after a restart.
-- [ ] Tab through the tiles and switches, use rotation and pan shortcuts saved before this release, pan with arrow keys and Home on the pan pad, open and pick from a dropdown with the keyboard and inspect labels with a screen reader.
+- [ ] Tab through the tiles and switches, use rotation and pan shortcuts saved before this release, pan with arrow keys and Home on the pan pad, open and pick from a dropdown with the keyboard.
+- [ ] With Orca on Linux and with Narrator or NVDA on Windows, start and stop a stream, change the zoom, open and close a dialog and pull the phone's cable without looking. Each control is read with its name and value and the lost phone is read when it happens.
 - [ ] In the Sources tab, the pencil renames a phone, a plugged-in webcam and the Browser camera, the name field under This computer changes what a newly paired phone shows, the eye hides a source from the picker and added browser cameras are listed under Your sources. An old config opens with the Browser camera added and the phones where they were.
 - [ ] With plugins, installing a newer `.zip` of an added plugin asks, replaces it with its settings preserved and leaves it switched off. One with a GitHub `repo` shows its link and, once a release is newer, a line about it on its tile. **Install updates without asking** asks before it goes on.
 

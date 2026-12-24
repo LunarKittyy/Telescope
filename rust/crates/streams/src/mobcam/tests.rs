@@ -10,14 +10,14 @@ use std::thread;
 use telescope_core::media::{DecodeOptions, FeedEnd, FrameReader, Media};
 
 /// A source whose one iPhone's cable leads to `port` on this computer.
-fn source(port: u16) -> MobcamSource {
+pub(super) fn source(port: u16) -> MobcamSource {
     source_at(Arc::new(AtomicU16::new(port)))
 }
 
 /// Like `source`, with a port that can change when the phone comes back on another one.
 fn source_at(port: Arc<AtomicU16>) -> MobcamSource {
     let mux = fake::start(vec![usb_phone(1)], move |socket| fake::proxy(socket, port.load(Ordering::SeqCst)));
-    MobcamSource::new(mux.daemon.clone())
+    MobcamSource::new(mux.daemon.clone(), Arc::new(telescope_media::FfmpegMedia))
 }
 
 /// What the stream's worker does: asks the source for a feed until a phone answers, and decodes it.
@@ -134,7 +134,7 @@ fn each_iphone_on_a_cable_is_tried_on_moblins_port() {
         // Until Telescope lets go
         let _ = socket.read_to_end(&mut Vec::new());
     });
-    let source = MobcamSource::new(mux.daemon.clone());
+    let source = MobcamSource::new(mux.daemon.clone(), Arc::new(telescope_media::FfmpegMedia));
     let (_, mut feed) = source.open_feed().unwrap();
     feed.read().unwrap();
     let requests = mux.requests.lock().unwrap();
@@ -150,7 +150,7 @@ fn a_cable_that_doesnt_get_through_says_what_to_do() {
         (vec![Phone { result: 3, ..usb_phone(1) }], "the iPhone refused the connection", "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"),
     ] {
         let mux = fake::start(phones, |_| {});
-        let source = MobcamSource::new(mux.daemon.clone());
+        let source = MobcamSource::new(mux.daemon.clone(), Arc::new(telescope_media::FfmpegMedia));
         assert_eq!(source.open_feed().err().unwrap(), format!("Mobcam: {reason}"));
         assert_eq!(source.waiting_text(), waiting);
     }
@@ -159,7 +159,7 @@ fn a_cable_that_doesnt_get_through_says_what_to_do() {
 #[test]
 fn stop_ends_an_open_that_waits_for_the_cable() {
     let mux = fake::start(vec![Phone { result: fake::STALL, ..usb_phone(1) }, usb_phone(2)], |_| {});
-    let source = MobcamSource::new(mux.daemon.clone());
+    let source = MobcamSource::new(mux.daemon.clone(), Arc::new(telescope_media::FfmpegMedia));
     let open = OpenStop::default();
     let (stop, requests) = (open.clone(), mux.requests.clone());
     let stopper = thread::spawn(move || {
@@ -212,6 +212,8 @@ fn bad_messages_end_the_open() {
         ([hello(), config(0, (1280, 720), &[&RECORD[..18], &[0, 8, 0x68, 0xce, 0, 0, 1, 0x67, 0x42, 0]].concat())].concat(), "invalid H.264 configuration record"),
         (too_long(3, 65 * 1024), "message of type 3 is too long (66560 bytes)"),
         (too_long(4, 17 * 1024 * 1024), "message of type 4 is too long (17825792 bytes)"),
+        (too_long(5, 65 * 1024), "message of type 5 is too long (66560 bytes)"),
+        (too_long(6, 65 * 1024), "message of type 6 is too long (66560 bytes)"),
         ([hello(), too_long(6, 4)].concat(), "truncated message"),
         (hello(), "the phone closed the connection"),
     ] {
@@ -239,8 +241,8 @@ fn stop_ends_an_open_that_waits_for_a_quiet_phone() {
 }
 
 /// Baseline 1280x720 parameter sets as an avcC record, and an IDR slice with a four-byte length.
-const RECORD: &[u8] = &[1, 0x42, 0, 0x1f, 0xff, 0xe1, 0, 9, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8, 1, 0, 4, 0x68, 0xce, 0x06, 0xe2];
-const IDR: &[u8] = &[0, 0, 0, 2, 0x65, 0x80];
+pub(super) const RECORD: &[u8] = &[1, 0x42, 0, 0x1f, 0xff, 0xe1, 0, 9, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8, 1, 0, 4, 0x68, 0xce, 0x06, 0xe2];
+pub(super) const IDR: &[u8] = &[0, 0, 0, 2, 0x65, 0x80];
 
 #[test]
 fn pictures_that_arrive_bunched_up_are_spaced_by_their_capture_times() {

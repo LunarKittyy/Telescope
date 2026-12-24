@@ -2,7 +2,7 @@
 //! Not on Windows: connection_dialogs clicks where Linux's fonts put the buttons, and the rest is there for it.
 #![cfg(not(windows))]
 
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::json;
 use slint_interpreter::{Compiler, ComponentHandle, ComponentInstance, Value};
 use std::cell::RefCell;
@@ -190,13 +190,14 @@ export component W inherits Window {
     width: 600px;
     height: 620px;
     in property <[SourceRow]> rows;
+    in property <string> computer: "Desk";
     callback said(string, string);
     clip := TextInput { visible: false; width: 0px; height: 0px; text: "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"; }
     public function copy-long-text() { clip.select-all(); clip.copy(); }
     SourcesTab {
         x: 0; y: 0; width: 500px;
         yours: root.rows;
-        computer-name: "Desk";
+        computer-name: root.computer;
         rename(id, name) => { root.said(id, name); }
         rename-computer(name) => { root.said("computer", name); }
         remove(id) => { root.said("remove", id); }
@@ -222,7 +223,11 @@ fn your_sources_ask_before_they_rename_or_remove() {
     settle(&w);
     press(&w, "Edit Phone 0");
     press(&w, "OK");
-    assert_eq!(*said.borrow(), ["id-0 Phone 0"]);
+    assert!(said.borrow().is_empty(), "a name nobody touched isn't a typed one");
+    press(&w, "Edit Phone 0");
+    press_key(&w, "x");
+    press(&w, "OK");
+    assert_eq!(*said.borrow(), ["id-0 x"]);
     press(&w, "Remove Phone 1");
     press(&w, "No");
     assert_eq!(said.borrow().len(), 1);
@@ -307,6 +312,31 @@ fn rename_dialog_line_edit_has_a_length_cap() {
     settle(&w);
     press(&w, "OK");
     assert_eq!(*said.borrow(), [format!("id-0 {}", "x".repeat(telescope_link::util::MAX_NAME_CHARS))]);
+}
+
+fn the_computers_name_field_goes_back_to_the_name_it_kept() {
+    let w = window(SOURCES);
+    let said = said_by(&w);
+    settle(&w);
+    let field = || ElementHandle::find_by_accessible_label(&w, "Name").find(|e| e.accessible_role() == Some(AccessibleRole::TextInput)).expect("the name field");
+    let rename = |text: &str| {
+        let (at, size) = (field().absolute_position(), field().size());
+        click(&w, at.x + size.width / 2.0, at.y + size.height / 2.0);
+        let control: slint::SharedString = slint::platform::Key::Control.into();
+        w.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: control.clone() });
+        press_key(&w, "a");
+        w.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: control });
+        text.chars().for_each(|c| press_key(&w, &c.to_string()));
+        press_key(&w, slint::SharedString::from(slint::platform::Key::Return).as_str());
+        settle(&w);
+        field().accessible_value().unwrap().to_string()
+    };
+    assert_eq!(rename(" "), "Desk", "a blank name isn't taken");
+    rename("Lab ");
+    w.set_property("computer", Value::String("Lab".into())).unwrap(); // what the app makes of it
+    settle(&w);
+    assert_eq!(field().accessible_value().unwrap(), "Lab");
+    assert_eq!(*said.borrow(), ["computer  ", "computer Lab "]);
 }
 
 fn a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it() {
@@ -476,6 +506,7 @@ fn connection_dialogs() {
     the_source_picker_shows_a_placeholder_while_no_source_is_picked();
     the_help_button_is_named_setup_guide();
     rename_dialog_line_edit_has_a_length_cap();
+    the_computers_name_field_goes_back_to_the_name_it_kept();
     a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it();
     a_remembered_browser_has_a_bin_but_no_pencil_or_eye();
 }

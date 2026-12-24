@@ -61,7 +61,7 @@
             "temp_stop": false
           },
           "name_tag": {
-            "name": "Drone",
+            "name": "Phone",
             "on": false,
             "position": "bottom_left",
             "pronouns": "",
@@ -261,19 +261,16 @@
           {
             "address": "rtsp://user:pass@192.168.1.40:8554/stream",
             "id": "network:1",
-            "numbered": false,
             "protocol": "rtsp"
           },
           {
             "address": "9000",
             "id": "network:2",
-            "numbered": false,
             "protocol": "srt"
           },
           {
             "address": "9001",
             "id": "network:18826a4f3b2c1d00",
-            "numbered": true,
             "protocol": "srt"
           }
         ]

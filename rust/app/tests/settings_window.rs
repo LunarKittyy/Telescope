@@ -107,6 +107,30 @@ fn a_section_hears_when_its_tab_comes_on_screen() {
 }
 
 #[test]
+fn escape_closes_the_window_unless_something_in_it_takes_the_key() {
+    let (r, win, heard) = opened("settings-escape", vec![("one", "general")]);
+    let there = || win.ui.window().is_visible();
+    win.ui.invoke("focus-search", &[]).unwrap();
+    typed(&win, "z");
+    press(&win, Key::Escape);
+    assert!(there() && text(&win, "query").is_empty(), "the search box empties first");
+    win.ui.set_property("asking", SValue::Bool(true)).unwrap();
+    r.pump();
+    press(&win, Key::Escape);
+    assert!(there(), "a question takes it as a no");
+    r.until("the question goes", |_| win.ui.get_property("asking") == Ok(SValue::Bool(false)));
+    win.ui.window().dispatch_event(WindowEvent::KeyPressRepeated { text: Key::Escape.into() });
+    assert!(there(), "a key still held from that closes nothing");
+    heard.lock().unwrap().clear();
+    press(&win, Key::Escape);
+    assert!(!there());
+    assert!(heard.lock().unwrap().iter().any(|h| h == "one hidden"), "{:?}", heard.lock().unwrap());
+    settings::open(&r.w, "");
+    assert!(there(), "and it opens again");
+    settings::forget();
+}
+
+#[test]
 fn a_section_that_cant_refresh_switches_its_plugin_off_and_the_window_carries_on() {
     let (r, win, heard) = opened("settings-cant-refresh", vec![("broken", "general"), ("fine", "general")]);
     assert!(shown(&heard).is_empty(), "the plugin is off after its first panic");
@@ -190,4 +214,53 @@ fn the_main_window_cuts_a_capped_field() {
     let r = Rig::new("text-cap");
     let said = r.w.ui.invoke_global("TextCap", "fit", &[SValue::String("ab".into()), SValue::String("a123b".into()), SValue::Number(3.0)]).unwrap();
     assert_eq!(said, SValue::String("a1b".into()));
+}
+
+#[test]
+fn a_shortcut_is_added_with_the_keyboard_alone() {
+    use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
+    let r = Rig::with("settings-add-shortcut", |_, _| vec![Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))) as Box<dyn Plugin>]);
+    let saved = || r.w.state.borrow().plugin_config("shortcuts").unwrap()["bindings"].clone();
+    let done = |win: &Settings| { r.skip(600); telescope_shell::offscreen::draw(win.ui.window(), 1000.0, 700.0, 1.0); };
+    settings::forget();
+    settings::open(&r.w, "shortcuts");
+    let win = settings::current().expect("the settings window");
+    win.call("shortcuts", "shortcuts", "add");
+    done(&win);
+    press(&win, Key::Return);
+    typed(&win, "stream");
+    done(&win);
+    press(&win, Key::Return);
+    done(&win);
+    // The focus went on to the key box
+    press(&win, "k");
+    done(&win);
+    // Clear, the switch, Copy command, Cancel, Save
+    (0..5).for_each(|_| press(&win, Key::Tab));
+    press(&win, Key::Return);
+    done(&win);
+    assert_eq!((saved()[0]["action"].clone(), saved()[0]["keys"].clone()), (json!("streaming.start_stop"), json!("K")));
+    // Changing it starts at the key, and an arrow in the control's box brings the list back
+    win.call_with("shortcuts", "shortcuts", "edit", &[SValue::Number(0.0)]);
+    done(&win);
+    press(&win, "j");
+    press(&win, Key::Backtab);
+    for key in [Key::Backtab, Key::DownArrow, Key::DownArrow, Key::DownArrow, Key::Return] {
+        press(&win, key);
+        done(&win);
+    }
+    let control = |name: &str| i_slint_backend_testing::ElementHandle::find_by_element_type_name(&win.ui, "TextField").find(|e| e.accessible_value().is_some_and(|v| v == name));
+    let (at, size) = control("Phone camera").map(|e| (e.absolute_position(), e.size())).expect("the second in the list");
+    // A click into the box and typing looks for another one, in place of adding to the name
+    let (position, button) = (slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0), slint::platform::PointerEventButton::Left);
+    for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button }, WindowEvent::PointerReleased { position, button }] {
+        win.ui.window().dispatch_event(event);
+    }
+    done(&win);
+    typed(&win, "hide");
+    done(&win);
+    press(&win, Key::Return);
+    done(&win);
+    assert!(control("Show or hide Telescope").is_some());
+    settings::forget();
 }

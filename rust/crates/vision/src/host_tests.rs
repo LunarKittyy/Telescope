@@ -30,6 +30,7 @@ fn host_finding(find: crate::service::Find, opener: WebOpener) -> (VisionHost, E
     let tree = pack::tree_hash(&folder).unwrap();
     let info = PackInfo::from_json(&serde_json::json!({"linux": {"id": tree, "size": 100_000}}), Some("linux"));
     let h = VisionHost::with_effort(Arc::new(Effort::free()), find, None, tmp.join("vision"), info, opener);
+    h.vision().wait_for_first_mask(Duration::from_secs(60));
     let bus = EventBus::new();
     h.attach(bus.sender());
     (h, bus)
@@ -399,9 +400,12 @@ fn bench_still_scene_probe() {
 
 /// A host whose cutout download serves the given files (as the matting pack would), and a cutout that finds the same fake model.
 fn host_with_cutout(files: &'static [(&'static str, &'static [u8])], served: Vec<u8>, offline: Arc<AtomicBool>) -> (VisionHost, EventBus, PathBuf) {
-    let opener: WebOpener = Box::new(move |_, _| {
+    host_with_cutout_from(files, Box::new(move |_, _| {
         if offline.load(Ordering::SeqCst) { Err(io::Error::other("offline")) } else { Ok(Box::new(Cursor::new(served.clone())) as Box<dyn Read>) }
-    });
+    }))
+}
+
+fn host_with_cutout_from(files: &'static [(&'static str, &'static [u8])], opener: WebOpener) -> (VisionHost, EventBus, PathBuf) {
     let size = 1_000_000;
     let (h, bus) = host_finding(Box::new(|| Err(LoadError::Missing("no".into()))), opener);
     let tmp = scratch_dir("matting-host");
@@ -467,7 +471,13 @@ fn the_cutouts_download_is_its_own_and_finishes_with_no_plugin_to_switch_on() {
 
 #[test]
 fn asking_for_the_cutout_again_while_it_downloads_is_one_download_and_leftovers_do_not_get_in_the_way() {
-    let (h, bus, dir) = host_with_cutout(MATTING_FILES, crate::pack::tests::zipped(MATTING_FILES), Arc::new(AtomicBool::new(false)));
+    // The download doesn't begin until all three were asked for
+    let (go, begin) = std::sync::mpsc::channel::<()>();
+    let (served, begin) = (crate::pack::tests::zipped(MATTING_FILES), Mutex::new(begin));
+    let (h, bus, dir) = host_with_cutout_from(MATTING_FILES, Box::new(move |_, _| {
+        let _ = begin.lock().unwrap().recv();
+        Ok(Box::new(Cursor::new(served.clone())) as Box<dyn Read>)
+    }));
     let pid = h.cutout_pack().unwrap().info.pack_id().unwrap();
     std::fs::create_dir_all(dir.join(format!(".{pid}.unpacking"))).unwrap();
     std::fs::write(dir.join(format!(".{pid}.zip.part")), b"half a zip").unwrap();
@@ -475,6 +485,7 @@ fn asking_for_the_cutout_again_while_it_downloads_is_one_download_and_leftovers_
     h.download_matting();
     h.download_matting();
     h.download_matting();
+    drop(go);
     let first = finished(&bus);
     assert_eq!(first, [(String::new(), String::new())]);
     assert!(h.matting_pack().ready);
@@ -546,18 +557,20 @@ fn the_normal_mask_stays_warm_while_the_cutout_gives_the_masks() {
     };
     // until the cutout's first mask the normal one stands in
     wait(|| {
-        std::thread::sleep(Duration::from_millis(5));
         ask().is_some() && h.matting_state() == READY
     });
+    h.vision().fake_clock();
     let ran = || normal.log.lock().unwrap().segmented.len();
     let before = ran();
-    let end = std::time::Instant::now() + Duration::from_millis(900);
-    while std::time::Instant::now() < end {
+    for _ in 0..90 {
+        let cutouts = h.vision().masks_done(&service::cutout_key("a"));
         assert!(ask().is_some());
-        std::thread::sleep(Duration::from_millis(10));
+        // The cutout has had this frame before the next one comes, 10 ms later
+        wait(|| h.vision().masks_done(&service::cutout_key("a")) > cutouts);
+        h.vision().advance_fake_clock(0.01);
     }
     // asked on its own, not only when the cutout fell behind: its mask is never older than the cutout's is allowed to go before it's needed
-    assert!(ran() >= before + 2, "the normal model ran {} times in 0.9 s of cutout masks", ran() - before);
+    wait(|| ran() >= before + 2);
     h.shutdown();
 }
 
@@ -714,7 +727,7 @@ fn a_plugin_waiting_during_a_failed_zip_install_is_told_why() {
 #[test]
 fn background_prefers_fresh_quality_then_fresh_normal_then_newest_held_mask() {
     let now = service::monotonic();
-    let snapshot = |value, age| MaskSnapshot { mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
+    let snapshot = |value, age| MaskSnapshot { now, mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
     let max = service::MASK_MAX_AGE_S;
     for (hq_age, normal_age, expected) in [(0.0, 0.0, 1), (max * 2.0, 0.0, 2),
         (max * 2.0, max * 3.0, 1), (max * 3.0, max * 2.0, 2)] {
@@ -729,7 +742,7 @@ fn background_prefers_fresh_quality_then_fresh_normal_then_newest_held_mask() {
 #[test]
 fn a_cutout_mask_well_behind_a_fresher_normal_one_gives_way_to_it() {
     let now = service::monotonic();
-    let snapshot = |value, age| MaskSnapshot { mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
+    let snapshot = |value, age| MaskSnapshot { now, mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
     let max = service::MASK_MAX_AGE_S;
     let behind = service::HQ_BEHIND_S;
     // Both are within the age limit, but by age the normal one is the picture's
@@ -745,7 +758,7 @@ fn a_cutout_mask_well_behind_a_fresher_normal_one_gives_way_to_it() {
 #[test]
 fn while_the_crop_label_is_a_guess_the_newer_mask_is_used_whichever_model_made_it() {
     let now = service::monotonic();
-    let snapshot = |value, age| MaskSnapshot { mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
+    let snapshot = |value, age| MaskSnapshot { now, mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
     let behind = service::HQ_BEHIND_S;
     // A cutout a frame behind keeps its place when the label is sure, and gives it up when it is a guess
     assert_eq!(*preferred_mask(Some(snapshot(1, behind * 0.5)), Some(snapshot(2, 0.0)), false).unwrap().mask, [1]);
@@ -825,12 +838,12 @@ fn the_cutouts_picture_is_already_the_size_its_model_wants() {
 fn masks_of_the_same_frame_keep_the_cutout_while_the_crop_is_a_guess() {
     let now = service::monotonic();
     // The normal one was asked for a moment after the cutout, so it carries a later time for the same frame
-    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.02, frame_at: now - 0.02, seq: 7 };
-    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 7 };
+    let hq = MaskSnapshot { now, mask: Arc::new(vec![1]), at: now - 0.02, frame_at: now - 0.02, seq: 7 };
+    let normal = MaskSnapshot { now, mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 7 };
     assert_eq!(*preferred_mask(Some(hq), Some(normal), true).unwrap().mask, [1]);
     // A normal mask of a newer frame still wins
-    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.12, frame_at: now - 0.12, seq: 7 };
-    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 8 };
+    let hq = MaskSnapshot { now, mask: Arc::new(vec![1]), at: now - 0.12, frame_at: now - 0.12, seq: 7 };
+    let normal = MaskSnapshot { now, mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 8 };
     assert_eq!(*preferred_mask(Some(hq), Some(normal), true).unwrap().mask, [2]);
 }
 
@@ -844,6 +857,8 @@ fn still_and_power_saving_masks_skip_colour_decode() {
     h.vision().wait_for_masks();
     h.load();
     wait(|| h.state() == READY);
+    // The clock stands still: on a slow computer a still picture would be due for another look
+    h.vision().fake_clock();
     let base = yuv_frame(640, 360);
     // Load the cutout backend and run one initial frame
     let first = {
@@ -951,6 +966,7 @@ fn a_still_picture_under_power_saving_keeps_the_cutouts_mask() {
     h.vision().wait_for_masks();
     h.load();
     wait(|| h.state() == READY);
+    h.vision().fake_clock();
     h.set_power_saving(true);
     // The normal model's masks are 200: a still picture's held cutout mask must not give way to one of them while it waits for its next run
     let seen: Vec<Option<u8>> = (1..=45u64)
@@ -958,7 +974,7 @@ fn a_still_picture_under_power_saving_keeps_the_cutouts_mask() {
             let mut frame = scene(640, 360, 0, 0);
             frame.number = i;
             let mask = h.person_mask_hq("a", &frame, 160, 90, 0).map(|m| m[0]);
-            std::thread::sleep(Duration::from_millis(33));
+            h.vision().advance_fake_clock(1.0 / 30.0);
             mask
         })
         .collect();
@@ -973,11 +989,12 @@ fn at_the_lightest_effort_level_the_normal_mask_stands_in_for_the_cutouts() {
     h.vision().wait_for_masks();
     h.load();
     wait(|| h.state() == READY);
+    h.vision().fake_clock();
     let mask_at = |i: u64| {
         let mut frame = scene(640, 360, 0, 0);
         frame.number = i;
         let mask = h.person_mask_hq("a", &frame, 160, 90, 0).map(|m| m[0]);
-        std::thread::sleep(Duration::from_millis(33));
+        h.vision().advance_fake_clock(1.0 / 30.0);
         mask
     };
     wait(|| mask_at(1) == Some(50));
@@ -993,8 +1010,8 @@ fn at_the_lightest_effort_level_the_normal_mask_stands_in_for_the_cutouts() {
 fn a_normal_mask_late_from_a_slow_open_does_not_lead_a_cutout_of_a_newer_frame() {
     let now = service::monotonic();
     // The normal frame was taken first, the model then opened for most of a second, so its mask is made later than the cutout's of a newer frame
-    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.3, frame_at: now - 0.3, seq: 9 };
-    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.9, seq: 8 };
+    let hq = MaskSnapshot { now, mask: Arc::new(vec![1]), at: now - 0.3, frame_at: now - 0.3, seq: 9 };
+    let normal = MaskSnapshot { now, mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.9, seq: 8 };
     assert_eq!(*preferred_mask(Some(hq), Some(normal), false).unwrap().mask, [1]);
 }
 

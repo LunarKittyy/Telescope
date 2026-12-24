@@ -145,7 +145,8 @@ struct Cover {
 impl Cover {
     fn of(heard: &[f32]) -> Cover {
         if heard.len() < BEHIND {
-            return Cover::default();
+            // Too little to find a period in: where it broke off, which can't be heard and fades like one, so it ends without a click
+            return Cover { period: heard.last().copied().into_iter().collect(), said: 0, faded: 0 };
         }
         let (lag, _) = best_lag(heard, heard.len() - COMPARED, true);
         let mut period = heard[heard.len() - lag..].to_vec();
@@ -456,7 +457,9 @@ impl JitterBuffer {
         self.covered += covered as u64;
         if covered == 0 {
             let level = rms(&out);
-            self.floor = level.min(self.floor * floor_rise());
+            if level >= 1.0 {
+                self.floor = level.min(self.floor * floor_rise()); // exact silence is a muted phone and not the room, and nothing would lift the floor off zero
+            }
             self.loud = level.max(self.loud / floor_rise());
             self.hushed = if level < self.hush_limit() { self.hushed + m } else { 0 };
         } else {
@@ -709,6 +712,17 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_noisy_room_still_has_pauses_after_the_phone_was_muted() {
+        let mut r = rig(|i| if i < 96_000 { 0.0 } else { talk(i) + ((i * 7919) % 1201 - 600) as f64 });
+        r.run(600, |n| vec![n]);
+        r.run(50, |_| vec![]);
+        r.run(1, |n| (n - 50..=n).collect());
+        assert!(r.fills.last().unwrap() > &450);
+        r.run(700, |n| vec![n]);
+        assert!(r.fills.last().unwrap() < &40, "still {} ms behind", r.fills.last().unwrap());
+    }
+
+    #[test]
     fn a_phone_whose_clock_is_off_is_followed_in_the_pauses() {
         let mut r = rig(talk);
         for tick in 0..30_000i64 {
@@ -802,6 +816,18 @@ pub(crate) mod tests {
             assert_eq!(r.jb.ran_dry, 0);
             assert!(r.fills[500..].iter().all(|&f| f < 40));
             assert!(biggest_step(r.last(590_000)) < 1100.0); // the tone's own steepest is 1040
+        }
+    }
+
+    #[test]
+    fn sound_that_breaks_off_right_after_it_began_fades_out() {
+        for begun in 1..5 {
+            let mut r = rig(|_| 8000.0);
+            while r.out.iter().filter(|&&v| v == 8000.0).count() < begun * CHUNK / 2 {
+                r.run(1, |n| vec![n]);
+            }
+            r.run(30, |_| vec![]);
+            assert!(biggest_step(&r.out) < 100.0 && r.last(100).iter().all(|&v| v == 0.0), "{begun}: {}", biggest_step(&r.out));
         }
     }
 

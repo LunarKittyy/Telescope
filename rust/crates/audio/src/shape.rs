@@ -395,6 +395,11 @@ impl Shaper {
         s
     }
 
+    /// Whether it has faded to silence.
+    pub fn silent(&self) -> bool {
+        self.mute_gain == Some(0.0)
+    }
+
     /// Fades over one chunk (10 ms): cutting mid-wave clicks. The first chunk has nothing to fade from.
     pub fn mute(&mut self, muted: bool, data: Vec<i16>) -> Vec<i16> {
         let target = if muted { 0.0 } else { 1.0 };

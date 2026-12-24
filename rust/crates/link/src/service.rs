@@ -404,7 +404,8 @@ impl Link for LinkService {
         let cable = self.cable.clone().filter(|c| c.linked(serial)).ok_or(Unreachable)?;
         let forward = crate::net_pair::CableForward::open(self.tunnels.clone(), serial).ok_or(Unreachable)?;
         let serial = serial.to_string();
-        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, computer_id, computer_name, Box::new(move || cable.linked(&serial)))?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&hello.phone_id) };
+        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, &us, Box::new(move || cable.linked(&serial)))?))
     }
 
     fn presence_wake(&self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.presence.set_wake(wake); }
@@ -443,7 +444,8 @@ impl Link for LinkService {
     fn ask_to_pair(&self, phone: &telescope_core::link::FoundPhone, computer_id: &str, computer_name: &str)
                    -> Result<Arc<dyn telescope_core::link::NetworkPairing>, telescope_core::link::PairRefused> {
         let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
-        Ok(Arc::new(crate::net_pair::ask(phone, computer_id, computer_name, &addresses)?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&phone.id) };
+        Ok(Arc::new(crate::net_pair::ask(phone, &us, &addresses)?))
     }
 
     fn usb_hello(&self, serial: &str) -> Option<telescope_core::link::UsbHello> {
@@ -473,12 +475,16 @@ impl Link for LinkService {
 
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         self.presence.hint();
-        Ok(Arc::new(Offer::start(computer_id, computer_name, Arc::new(Adb::system))?))
+        let offer = Offer::start(computer_id, computer_name, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn pair_over_usb(&self, computer_id: &str, computer_name: &str, hello: &telescope_core::link::UsbHello) -> Result<Arc<dyn PairingOffer>, String> {
         let only = crate::pairing::OnlyPhone { phone_id: hello.phone_id.clone(), cert_sha256: hello.cert_sha256.clone() };
-        Ok(Arc::new(Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?))
+        let offer = Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
@@ -1111,6 +1117,26 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_phone_that_scans_the_code_again_hears_who_this_is() {
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let saved = |token: &str| PairedPhone { id: "phone-1".into(), name: "Phone".into(), token: token.into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
+        link.configure_presence("computer", "5.5.0", &[saved("old-token")]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        let new = crate::util::sha256_hex(offer.server.offer.token.as_bytes());
+        let proof = crate::util::same_pairing_proof("old-token", "phone-1", &"ab".repeat(32), "computer", &new);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+        // The new token is saved by the time a phone that missed the answer asks again
+        link.configure_presence("computer", "5.5.0", &[saved(&offer.server.offer.token)]);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+
+        link.configure_presence("computer", "5.5.0", &[]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        assert!(post_offer(&offer).ends_with(r#"{"ok":true}"#));
+    }
+
+    #[test]
     fn a_phone_pairs_through_the_offer() {
         let link = LinkService::with_discovery(LanDiscovery::default());
         let offer = link.pair("computer", "desk").unwrap();
@@ -1179,9 +1205,8 @@ mod tests {
         let sending = offer.clone();
         let thread = std::thread::spawn(move || sending.offer_to(&(sending.adb)(), "serial-1", "app"));
         assert!(seen.iter().any(|cmd| cmd.iter().any(|a| a == "shell")));
-        let started = std::time::Instant::now();
+        // adb answers once `free` goes, so a revoke that waited for it would never return
         PairingOffer::revoke(&*offer);
-        assert!(started.elapsed() < Duration::from_millis(300), "revoke waited {:?} for adb", started.elapsed());
         // The broadcast is still stuck, holding the offer, and neither of these waits for it
         assert!(!post_offer(&offer).starts_with("HTTP/1.1 200"));
         assert!(seen.recv_timeout(Duration::from_secs(2)).is_ok_and(|cmd| removes_reverse(&cmd)));
@@ -1269,20 +1294,21 @@ mod tests {
     fn a_forward_goes_without_waiting_for_adb() {
         let (tx, rx) = mpsc::channel::<Vec<String>>();
         let tx = Mutex::new(tx);
+        let (free, stalled) = mpsc::channel::<()>();
+        let stalled = Arc::new(Mutex::new(stalled));
         let tunnels = adb_tunnels(Arc::new(move || {
-            let tx = Mutex::new(tx.lock().unwrap().clone());
+            let (tx, stalled) = (Mutex::new(tx.lock().unwrap().clone()), stalled.clone());
             Adb { exe: Some("adb".into()), runner: Box::new(move |cmd, _, _| {
                 if cmd.iter().any(|a| a == "--remove") {
-                    std::thread::sleep(Duration::from_millis(800)); // a stalled adb
+                    let _ = stalled.lock().unwrap().recv(); // until `free` goes
                 }
                 let _ = tx.lock().unwrap().send(cmd.to_vec());
                 (0, "41000\n".into(), String::new())
             }) }
         }), #[cfg(target_os = "linux")] Arc::new(crate::aoa::Accessories::system()));
         assert_eq!(tunnels.acquire("serial-1", STREAM_PORT), Some(41000));
-        let started = std::time::Instant::now();
-        tunnels.release("serial-1", STREAM_PORT);
-        assert!(started.elapsed() < Duration::from_millis(300), "release waited {:?} for adb", started.elapsed());
+        tunnels.release("serial-1", STREAM_PORT); // never returns if it waits for adb
+        drop(free);
         let removed = rx.iter().find(|cmd| cmd.iter().any(|a| a == "--remove"));
         assert!(removed.is_some_and(|cmd| cmd.contains(&"tcp:41000".to_string())));
     }

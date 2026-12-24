@@ -212,8 +212,11 @@ fn a_reconnect_gets_the_settings_again_but_not_what_the_phone_changed() {
 
 #[test]
 fn a_phone_that_never_answers_or_reads_holds_nothing_up() {
+    let (sent, all_sent) = channel();
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&picture(&full())).unwrap();
+        // It does nothing more until everything is sent, so a send that waited for it would never come back
+        all_sent.recv_timeout(Duration::from_secs(60)).expect("sending waited for the phone");
         for _ in 0..20 {
             thread::sleep(Duration::from_millis(20));
             socket.write_all(&packet(3, true, KEYFRAME)).unwrap();
@@ -221,11 +224,10 @@ fn a_phone_that_never_answers_or_reads_holds_nothing_up() {
     });
     let client = source.control_client().unwrap();
     let mut feed = source.open_feed().unwrap().1;
-    let started = Instant::now();
     for i in 0..20_000 {
         client.send(&json!({"action": "zoom", "ratio": 1.0 + f64::from(i) / 1e4})).unwrap();
     }
-    assert!(started.elapsed() < Duration::from_millis(500), "sending waited for the phone");
+    sent.send(()).unwrap();
     for _ in 0..21 {
         feed.read().unwrap();
     }

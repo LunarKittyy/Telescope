@@ -74,10 +74,11 @@ fn frames(ui: &slint_interpreter::ComponentInstance, n: usize) -> Vec<f32> {
     out
 }
 
-/// Where the banner called this is: the banner itself and its title are both called by the title, and the banner is the higher.
+/// Where the banner with this title is: it is called by its title and then its text.
 fn top_of(ui: &slint_interpreter::ComponentInstance, label: &str) -> Option<f32> {
-    use i_slint_backend_testing::ElementHandle;
-    ElementHandle::find_by_accessible_label(ui, label).map(|b| b.absolute_position().y).min_by(|a, b| a.partial_cmp(b).unwrap())
+    use i_slint_backend_testing::ElementRoot;
+    let label = format!("{label}. ");
+    ui.root_element().query_descendants().match_predicate(move |e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Groupbox) && e.accessible_label().is_some_and(|l| l.starts_with(&label))).find_first().map(|b| b.absolute_position().y)
 }
 
 /// The biggest change between two neighbouring frames.
@@ -270,8 +271,8 @@ fn a_plugin_banner_says_which_plugin_it_is_from() {
     let (own, _) = height(row("a", "Update available", SHORT, true, 0));
     let (plugin, ui) = height(from("From the plugin \u{201c}Telescope\u{201d}"));
     assert!(plugin > own, "the line adds height: {own} to {plugin}");
-    use i_slint_backend_testing::ElementHandle;
-    assert!(ElementHandle::find_by_accessible_label(&ui, "From the plugin \u{201c}Telescope\u{201d}").next().is_some(), "the line is read out");
+    use i_slint_backend_testing::ElementRoot;
+    assert!(ui.root_element().query_descendants().match_predicate(|e| e.accessible_label().is_some_and(|l| l.ends_with("From the plugin \u{201c}Telescope\u{201d}"))).find_first().is_some(), "the line is read out");
     if let Some(dir) = std::env::var_os("BANNER_SHOTS").map(std::path::PathBuf::from) {
         std::fs::create_dir_all(&dir).unwrap();
         for (look, name) in [(3, "light"), (0, "dark")] {

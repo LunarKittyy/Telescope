@@ -1,7 +1,7 @@
 // The Shortcuts page: the list of shortcuts, the Everywhere
 // card and the editor for one shortcut, as a popup. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox } from "@ui-kit/ui-kit.slint";
+import { Theme, Spoken, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox, Well, MenuItem, FlickBar, FlickWheel, Reveal } from "@ui-kit/ui-kit.slint";
 
 export struct BindingRow {
     keys: string,
@@ -9,6 +9,8 @@ export struct BindingRow {
     where: string,
     ok: bool,
     copy-ok: bool,
+    // Removed a moment ago: it keeps its place, with an Undo
+    removed: bool,
     edit-label: string,
     remove-label: string,
 }
@@ -22,19 +24,26 @@ export struct ParamRow {
     items: [string],
     current: int,
     text: string,
+    unit: string,
     shown: bool,
     // Its place among the action's settings, which the callbacks name it by
     at: int,
 }
 
 // A shortcut as a list row: what it does, with where it works (or why not) under it, its keys, edit and remove. A click anywhere on
-// the row edits it, a right-click offers its command line.
+// the row edits it, a right-click offers its command line. A removed one stays, dimmed, with an Undo.
 component Item inherits Rectangle {
     in property <BindingRow> item;
+    // Just added: the page scrolls to it
+    in property <bool> fresh;
+    callback shown;
     callback edit;
     callback remove;
+    callback undo;
     callback copy-line;
     height: Theme.row + Theme.u(8);
+    // A moment later, once the list has its new height
+    Timer { interval: 1ms; running: root.fresh; triggered => { Reveal.show(root.absolute-position.x, root.absolute-position.y, root.width, root.height); root.shown(); } }
     menu := ContextMenuArea {
         Menu {
             MenuItem {
@@ -44,6 +53,7 @@ component Item inherits Rectangle {
             }
         }
         TouchArea {
+            enabled: !item.removed;
             mouse-cursor: pointer;
             clicked => { root.edit(); }
         }
@@ -53,23 +63,26 @@ component Item inherits Rectangle {
         height: parent.height;
         title: item.does;
         sub: item.where;
+        enabled: !item.removed;
         // The keys are a keycap; amber when the shortcut can't work, with the reason in its tooltip
-        VerticalLayout {
+        if !item.removed: VerticalLayout {
             alignment: center;
             Tag { text: item.keys; tint: item.ok ? Theme.ink2 : Theme.warn; detail: item.ok ? "" : item.where; }
         }
-        IconButton {
+        if !item.removed: IconButton {
             icon: Icons.pencil;
             label: item.edit-label;
             tip: @tr("Edit");
             tip-detail: @tr("Change the keys of this shortcut.");
             clicked => { root.edit(); }
         }
-        IconButton {
+        if !item.removed: IconButton {
             icon: Icons.trash;
             label: item.remove-label;
+            tip: @tr("Remove");
             clicked => { root.remove(); }
         }
+        if item.removed: Button { text: @tr("Undo"); clicked => { root.undo(); } }
     }
 }
 
@@ -87,9 +100,13 @@ export component KeyBox inherits Rectangle {
     border-width: focus.has-focus ? Theme.stroke : Theme.ctl-outline-w(touch.has-hover, false);
     border-color: focus.has-focus ? Theme.accent : Theme.ctl-outline(touch.has-hover, false);
     background: touch.has-hover && !focus.has-focus ? Theme.hover : Theme.raise;
-    accessible-role: text-input;
+    // Not a text box: the keys pressed on it are what it takes, so they are said and nothing is typed
+    accessible-role: button;
     accessible-label: @tr("Key");
+    accessible-description: @tr("Press a key");
     accessible-value: text;
+    accessible-action-default => { focus.focus(); }
+    changed text => { if (focus.has-focus) { Spoken.say(text, false); } }
     forward-focus: focus;
     touch := TouchArea { clicked => { focus.focus(); } }
     focus := FocusScope {
@@ -115,6 +132,7 @@ export component KeyBox inherits Rectangle {
             font-weight: root.text != "" ? Theme.w-value : Theme.w-label;
             color: root.text != "" ? Theme.ink : Theme.faint;
             vertical-alignment: center;
+            accessible-role: none;
         }
         if root.text != "": IconButton {
             bare: true;
@@ -131,6 +149,8 @@ export component KeyBox inherits Rectangle {
 
 export component ShortcutsSettings inherits VerticalLayout {
     in property <[BindingRow]> rows;
+    // The row that was just added, until the page has scrolled to it
+    in-out property <int> show-row: -1;
     in property <string> note-text;
     in property <bool> system-shown;
     in-out property <bool> notify;
@@ -139,21 +159,26 @@ export component ShortcutsSettings inherits VerticalLayout {
     // The editor
     in property <bool> editor-open;
     in property <string> query;
+    // The picked control's name, "" while the list to pick one from is up
+    in property <string> picked;
+    property <bool> picking: picked == "";
     in property <[string]> controls;
     // Which rows are a group's heading rather than a control
     in property <[bool]> control-headings;
-    in property <int> control: -1;
     in property <[ParamRow]> params;
     in property <string> keys-text;
     in property <bool> global: true;
     in property <string> problem;
     in property <bool> save-enabled;
+    // What it still waits for
+    in property <string> save-tip;
     in property <bool> copy-enabled: true;
-    in property <string> copy-text;
+    in property <bool> copied;
     in property <string> copy-tip;
     callback add;
     callback edit(int);
     callback remove(int);
+    callback undo-remove(int);
     callback copy-line(int);
     callback open-system;
     callback notify-toggled(bool);
@@ -170,6 +195,25 @@ callback param-committed(int, string);
     callback save;
     callback cancel;
     spacing: Theme.u(7);
+    // The row of the list the pointer or the arrow keys are on, and how far the list is scrolled
+    property <int> at: -1;
+    property <length> scrolled;
+    property <length> line: Theme.u(13);
+    property <length> list-h: clamp(WindowBox.height - Theme.u(120), 5 * line, 10 * line);
+    function find(text: string) {
+        scrolled = 0px;
+        at = text == "" ? -1 : 1;
+        root.search(text);
+    }
+    // Up or down a control, past a group's heading, which comes into sight with its first control
+    function go(by: int) {
+        let to = control-headings[at + by] ? at + 2 * by : at + by;
+        if (to < 0 || to >= controls.length) { return; }
+        at = to;
+        // The focus stays in the box, so a screen reader is told which row it is
+        Spoken.say(controls[to], false);
+        scrolled = min(max(scrolled, -(control-headings[to - 1] ? to - 1 : to) * line), list-h - (to + 1) * line);
+    }
     // Which way the editor was left
     property <bool> saving;
     // The editor's problem line keeps its last words while it folds away
@@ -180,6 +224,8 @@ callback param-committed(int, string);
     changed editor-open => {
         if (self.editor-open) {
             root.saving = false;
+            root.at = -1;
+            root.scrolled = 0px;
             editor.show();
         } else {
             editor.close();
@@ -199,8 +245,11 @@ callback param-committed(int, string);
         action => { root.add(); }
         for row[i] in rows: Item {
             item: row;
+            fresh: i == root.show-row;
+            shown => { root.show-row = -1; }
             edit => { root.edit(i); }
             remove => { root.remove(i); }
+            undo => { root.undo-remove(i); }
             copy-line => { root.copy-line(i); }
         }
         if rows.length == 0: Status { text: @tr("No shortcuts yet"); }
@@ -208,6 +257,8 @@ callback param-committed(int, string);
 
     Card {
         title: @tr("Everywhere");
+        // The row below has this as its own tip where it's shown
+        tip: system-shown ? "" : note-text;
         keywords: @tr("search" => "global system wide hotkeys background other apps");
         icon: Icons.monitor;
         hue: Theme.plugin-hue("extras");
@@ -216,7 +267,7 @@ callback param-committed(int, string);
         reset-label: @tr("Reset");
         reset-detail: @tr("Set the shortcut notice back to default. Your shortcuts aren't reset.");
         reset => { root.reset-clicked(); }
-        RailRow {
+        if system-shown: RailRow {
             icon: Icons.monitor;
             label: @tr("Desktop shortcut settings");
             tip: @tr("Change the keys of global shortcuts in your desktop's own settings");
@@ -224,7 +275,7 @@ callback param-committed(int, string);
             named: true;
             hue: Theme.plugin-hue("extras");
             keywords: @tr("search" => "global hotkeys portal kde plasma gnome desktop keys rebind");
-            if system-shown: Button {
+            Button {
                 text: @tr("Open");
                 tip: @tr("Global shortcuts");
                 tip-detail: @tr("Where your desktop lets you change the keys of global shortcuts.");
@@ -252,6 +303,7 @@ callback param-committed(int, string);
         width: WindowBox.cover-w(min(root.width, 520px));
         height: WindowBox.cover-h(editor-frame.preferred-height);
         editor-frame := DialogFrame {
+            takes-focus: false;
             // BindingEditor's minimum width
             x: WindowBox.left(self.width);
             // By a typical height, not its own: each search can change its rows, and it mustn't hop up and down while typing
@@ -266,34 +318,82 @@ callback param-committed(int, string);
                 spacing: Theme.gap;
                 RailRow {
                     icon: Icons.search;
-                    label: @tr("Find");
-                    hue: Theme.plugin-hue("extras");
-                    enabled: true;
-                    TextField {
-                        // BindingEditor opens with the search box focused
-                        init => { self.focus(); }
-                        y: (parent.height - self.height) / 2;
-                        horizontal-stretch: 1;
-                        text: query;
-                        placeholder: @tr("Search");
-                        label: @tr("Find");
-                        clearable: true;
-                        edited(t) => { root.search(t); }
-                    }
-                }
-                RailRow {
-                    icon: Icons.sliders;
                     label: @tr("Control");
                     hue: Theme.plugin-hue("extras");
                     enabled: true;
-                    ChoiceField {
-                        compact: true;
+                    TextField {
+                        init => { if (root.picking) { self.focus(); } }
                         y: (parent.height - self.height) / 2;
-                        caption: @tr("Control");
-                        items: controls;
-                        headings: control-headings;
-                        current: control;
-                        picked(i) => { root.control-picked(i); }
+                        horizontal-stretch: 1;
+                        text: root.picking ? query : root.picked;
+                        placeholder: @tr("Find a control");
+                        label: @tr("Control");
+                        clearable: true;
+                        // Typing cuts the text off from what it was given, so a pick is put in by hand
+                        property <string> name: root.picked;
+                        changed name => { if (name != "") { self.text = name; } }
+                        // Typing over the picked one looks for another
+                        changed has-focus => { if (self.has-focus && !root.picking) { self.focus-all(); } }
+                        edited(t) => { root.find(t); }
+                        step(by) => {
+                            if (root.picking) { root.go(by); } else { self.text = ""; root.find(""); }
+                        }
+                        accepted => { if (root.picking) { root.control-picked(root.at); } }
+                    }
+                }
+                if root.picking: RailRow {
+                    has-icon: false;
+                    Well {
+                        horizontal-stretch: 1;
+                        height: list-h + 2 * Theme.u(2);
+                        accessible-role: list;
+                        accessible-id: "by-arrows";
+                        accessible-label: @tr("Control");
+                        flick := Flickable {
+                            x: Theme.u(2);
+                            y: Theme.u(2);
+                            width: parent.width - 2 * Theme.u(2);
+                            height: list-h;
+                            interactive: false;
+                            viewport-height: controls.length * line;
+                            viewport-y <=> root.scrolled;
+                            FlickWheel { width: parent.width; height: parent.viewport-height; content: self.height; viewport: list-h; position <=> root.scrolled; }
+                            for name[i] in controls: Rectangle {
+                                y: i * line;
+                                width: parent.width - Theme.u(5);
+                                height: line;
+                                if control-headings[i]: Text {
+                                    x: Theme.u(4);
+                                    y: Theme.u(1);
+                                    height: parent.height - self.y;
+                                    text: name;
+                                    font-family: Theme.font;
+                                    font-size: Theme.small;
+                                    font-weight: Theme.w-value;
+                                    color: Theme.ink2;
+                                    vertical-alignment: center;
+                                }
+                                if !control-headings[i]: MenuItem {
+                                    title: name;
+                                    current: i == root.at;
+                                    hovered => { root.at = i; }
+                                    activate => { root.control-picked(i); }
+                                }
+                            }
+                        }
+                        if controls.length == 0: Status { width: parent.width; height: parent.height; horizontal: "center"; text: @tr("No control matches that search."); }
+                        if flick.viewport-height > flick.height: FlickBar {
+                            x: parent.width - self.width - Theme.u(1);
+                            y: flick.y;
+                            width: Theme.u(3);
+                            height: flick.height;
+                            content: flick.viewport-height;
+                            viewport: flick.height;
+                            position <=> root.scrolled;
+                            least-thumb: Theme.u(12);
+                            thumb-radius: Theme.u(1.5);
+                            pages: false;
+                        }
                     }
                 }
                 for p in params: RailRow {
@@ -305,6 +405,7 @@ callback param-committed(int, string);
                         compact: true;
                         y: (parent.height - self.height) / 2;
                         caption: p.label;
+                        placeholder: @tr("Choose");
                         items: p.items;
                         current: p.current;
                         picked(c) => { root.param-picked(p.at, c); }
@@ -314,25 +415,37 @@ callback param-committed(int, string);
                         horizontal-stretch: 1;
                         value: p.text;
                         keeps-focus: true;
-                        label: p.label;
+                        label: p.unit == "" ? p.label : p.label + ", " + p.unit;
                         edited(t) => { root.param-edited(p.at, t); }
                         committed(t) => { root.param-committed(p.at, t); }
                         step(d) => { root.param-step(p.at, d); }
                     }
+                    if p.unit != "": Text {
+                        text: p.unit;
+                        font-family: Theme.font;
+                        font-size: Theme.body;
+                        font-weight: Theme.w-label;
+                        color: Theme.ink2;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
                 }
-                RailRow {
+                if !root.picking: RailRow {
                     icon: Icons.keyboard;
                     label: @tr("Key");
                     hue: Theme.plugin-hue("extras");
                     enabled: true;
-                    KeyBox {
+                    // With the control known, the key is what's next. A moment later, since a row that is only just made can't take the focus
+                    property <bool> ready;
+                    Timer { interval: 1ms; running: !ready; triggered => { ready = true; key-box.focus(); } }
+                    key-box := KeyBox {
                         y: (parent.height - self.height) / 2;
                         text: keys-text;
                         pressed(t, c, a, s, m) => { root.key-pressed(t, c, a, s, m); }
                         cleared => { root.key-cleared(); }
                     }
                 }
-                SwitchRow {
+                if !root.picking: SwitchRow {
                     icon: Icons.monitor;
                     label: @tr("Also works while another app is in front");
                     tip: @tr("Keep the shortcut working when another app is in front");
@@ -351,17 +464,18 @@ callback param-committed(int, string);
                     }
                 }
                 DialogButtons {
-                    Button {
-                        text: copy-text;
-                        tip: @tr("Copy");
+                    alignment: stretch;
+                    if !root.picking: IconButton {
+                        icon: copied ? Icons.check : Icons.copy;
+                        label: copied ? @tr("Copied") : @tr("Copy command");
+                        tip: self.label;
                         tip-detail: copy-tip;
-                        dialog: true;
                         enabled: copy-enabled;
                         clicked => { root.copy-command(); }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     Button { text: @tr("Cancel"); dialog: true; clicked => { root.saving = false; editor-frame.leave(); } }
-                    Button { text: @tr("Save"); dialog: true; role: "primary"; hue: Theme.plugin-hue("extras"); enabled: save-enabled; clicked => { root.saving = true; editor-frame.leave(); } }
+                    Button { text: @tr("Save"); dialog: true; role: "primary"; hue: Theme.plugin-hue("extras"); enabled: save-enabled; tip: save-tip; clicked => { root.saving = true; editor-frame.leave(); } }
                 }
             }
         }

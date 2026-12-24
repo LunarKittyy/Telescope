@@ -79,7 +79,7 @@ fn fold_buttons(r: &Rig) -> Vec<i_slint_backend_testing::ElementHandle> {
             telescope_shell::slint_source::heading(text, &card.component)
         }).collect()
     };
-    titles.iter().filter_map(|t| ElementHandle::find_by_accessible_label(&r.w.ui, t).find(|e| e.accessible_checkable() == Some(true))).collect()
+    titles.iter().filter_map(|t| ElementHandle::find_by_accessible_label(&r.w.ui, t).find(|e| e.accessible_expandable() == Some(true))).collect()
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn folded_cards_draw_nothing_either() {
     assert!(buttons.len() >= 2, "{} cards fold", buttons.len());
     for fold in [true, false] {
         for button in &buttons {
-            if button.accessible_checked() != Some(fold) {
+            if button.accessible_expanded() != Some(fold) {
                 button.invoke_accessible_default_action();
             }
         }

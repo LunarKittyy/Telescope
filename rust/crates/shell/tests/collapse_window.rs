@@ -68,7 +68,7 @@ fn built(label: &str) -> (std::rc::Rc<window::Window>, std::path::PathBuf) {
 }
 
 fn title(w: &window::Window, name: &str) -> ElementHandle {
-    ElementHandle::find_by_accessible_label(&w.ui, name).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("no folding title {name}"))
+    ElementHandle::find_by_accessible_label(&w.ui, name).find(|e| e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("no folding title {name}"))
 }
 
 #[test]
@@ -89,8 +89,8 @@ fn resizing_into_another_layout_keeps_folds() {
     w.ui.window().set_size(slint::LogicalSize::new(500.0, 900.0));
     slint::platform::update_timers_and_animations();
     assert!(w.state.borrow().collapse.is_folded("cardy/Cardy/Light"));
-    assert_eq!(title(&w, "Light").accessible_checked(), Some(false));
-    assert_eq!(title(&w, "Focus").accessible_checked(), Some(true));
+    assert_eq!(title(&w, "Light").accessible_expanded(), Some(false));
+    assert_eq!(title(&w, "Focus").accessible_expanded(), Some(true));
 }
 
 #[test]
@@ -141,5 +141,5 @@ fn a_fold_is_kept_under_the_cards_heading_not_the_plugins_title() {
     let w = window::build(file, |_| vec![Box::new(Headed)], None, None).unwrap();
     w.ui.window().set_size(slint::LogicalSize::new(1400.0, 900.0));
     w.ui.show().unwrap();
-    assert_eq!(title(&w, "Phone").accessible_checked(), Some(false), "folded");
+    assert_eq!(title(&w, "Phone").accessible_expanded(), Some(false), "folded");
 }

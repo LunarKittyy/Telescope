@@ -92,6 +92,11 @@ pub fn sender_names() -> Option<Vec<String>> {
     list.read(list.size()).map(|bytes| protocol::parse_names(&bytes))
 }
 
+/// The path a sender of ours gives as its program.
+pub fn own_program() -> String {
+    std::env::current_exe().ok().and_then(|p| p.to_str().map(str::to_string)).unwrap_or_else(|| "Telescope".to_string())
+}
+
 /// What looking up a sender's info found.
 #[derive(Debug, PartialEq, Eq)]
 #[allow(clippy::large_enum_variant)] // made once per look at a sender and used at once, never stored

@@ -218,7 +218,7 @@ impl WindowsMic {
         let mic = WindowsMic::new(
             Box::new(system_devices),
             Box::new(move || crate::vb_cable::download_vb_cable(None, &temp, fetch.clone(), &Default::default(), &stop)),
-            Box::new(|setup| crate::vb_cable::run_vb_cable_setup(setup, &crate::vb_cable::start_as_admin, &Default::default())),
+            Box::new(|pack| crate::vb_cable::run_vb_cable_setup(pack, &telescope_core::admin_start::start, &Default::default())),
         );
         WindowsMic { closing, ..mic }
     }
@@ -238,7 +238,7 @@ impl MicBackend for WindowsMic {
             return None;
         }
         if self.setup_opened.load(Ordering::SeqCst) {
-            return Some((tr("Restart the computer once VB-Cable's setup has finished, then switch this off and on."),
+            return Some((tr("Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."),
                          Some((tr("Open setup again"), INSTALL.into()))));
         }
         Some((tr("VB-Audio Virtual Cable required. It's a free virtual audio cable by VB-Audio."), Some((tr("Install VB-Cable"), INSTALL.into()))))
@@ -247,7 +247,11 @@ impl MicBackend for WindowsMic {
     fn install(&self) -> String {
         let err = match (self.download)() {
             _ if self.closing.load(Ordering::SeqCst) => return String::new(),
-            Ok(setup) => (self.run_setup)(&setup),
+            Ok(pack) => {
+                let said = (self.run_setup)(&pack);
+                crate::vb_cable::clear(&pack);
+                said
+            }
             Err(e) => e,
         };
         self.setup_opened.store(err.is_empty(), Ordering::SeqCst);

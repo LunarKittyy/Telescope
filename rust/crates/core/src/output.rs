@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Slot {
     pub slot: u32,
-    /// As apps list it ("Telescope", "Telescope 2").
+    /// As apps list it ("Telescope", "Telescope #2").
     pub name: String,
     /// Where it lives (/dev/video0, Global\TelescopeCamera0).
     pub device: String,
@@ -188,7 +188,7 @@ pub trait Outputs: Send + Sync {
     }
     /// What apps list slot's camera as, set up or not (vcam.slot_label).
     fn slot_label(&self, slot: u32) -> String {
-        if slot == 0 { "Telescope".into() } else { format!("Telescope {}", slot + 1) }
+        if slot == 0 { "Telescope".into() } else { format!("Telescope #{}", slot + 1) }
     }
     /// Whether slot's camera is set up to stream to; the first one always is (vcam.slot_ready).
     fn slot_ready(&self, slot: u32) -> bool {

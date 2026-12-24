@@ -79,6 +79,27 @@ impl SensorReader for NoSensors {
     }
 }
 
+impl Ctx<'_> {
+    /// A preset's part for a plugin, or everything it had for an undo (`whole`).
+    fn hand_config(&mut self, name: &str, cfg: &Value, whole: bool) {
+        if let Some(i) = self.state.index(name) {
+            let cfg = cfg.clone();
+            self.state.note_config_baseline(i);
+            let rejected = self.state.call(i, |p, host| if whole { p.put_back(host, &cfg) } else { p.apply_preset(host, &cfg) });
+            // A preset moves settings whether or not the plugin saves for it
+            self.state.note_config(i);
+            // The picture follows whether or not the plugin asks for it
+            let step = Effect::FrameStep(name.to_string());
+            if !self.state.effects.contains(&step) {
+                self.state.effects.push(step);
+            }
+            if let Some(Err(why)) = rejected {
+                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
+            }
+        }
+    }
+}
+
 impl HostSettings for Ctx<'_> {
     fn schedule_save(&mut self) {
         self.saving();
@@ -106,21 +127,10 @@ impl HostSettings for Ctx<'_> {
         self.state.plugin_preset_config_with(name, picks)
     }
     fn apply_preset(&mut self, name: &str, cfg: &Value) {
-        if let Some(i) = self.state.index(name) {
-            let cfg = cfg.clone();
-            self.state.note_config_baseline(i);
-            let rejected = self.state.call(i, |p, host| p.apply_preset(host, &cfg));
-            // A preset moves settings whether or not the plugin saves for it
-            self.state.note_config(i);
-            // The picture follows whether or not the plugin asks for it
-            let step = Effect::FrameStep(name.to_string());
-            if !self.state.effects.contains(&step) {
-                self.state.effects.push(step);
-            }
-            if let Some(Err(why)) = rejected {
-                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
-            }
-        }
+        self.hand_config(name, cfg, false);
+    }
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.hand_config(name, cfg, true);
     }
     fn setting_revision(&self, plugin: &str, key: &str) -> u64 {
         let Some(i) = self.state.index(plugin) else { return 0 };
@@ -141,6 +151,15 @@ impl HostSettings for Ctx<'_> {
     }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>) {
         self.state.switch_device(prev_name, new_name);
+    }
+    fn stand_in(&mut self, name: Option<&str>) {
+        self.state.stand_in(name);
+    }
+    fn pick_shown(&mut self) {
+        self.state.pick_shown();
+    }
+    fn takes_back(&self) -> bool {
+        self.state.stands_in().is_none() || !(self.state.streams.streaming || self.state.streams.starting)
     }
     fn forget_device_settings(&mut self, name: &str) {
         self.state.forget_device_settings(name);
@@ -226,17 +245,21 @@ impl HostStreams for Ctx<'_> {
         self.state.streams.background.clone()
     }
     /// StreamFlow::pick_source's answer, known now from the streams as they are: the host takes over (moving the panels
-    /// to a stream that's up, or swapping the focused stream while several run); false leaves the pick to the caller.
+    /// to a stream that's up, or swapping the focused stream while several run or are in the grid); false leaves the pick to the caller.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool {
         let st = &self.state.streams;
         let id = source_id.unwrap_or("");
         // The one a pick takes the place of: with nothing next to it, Connection stops it and starts the other
         let shown = if st.waking { &st.waking_id } else { &st.source_id };
-        let takes = st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
+        let several = self.state.grid.borrow().len() > 1 && (!st.ids.is_empty() || st.waking);
+        let takes = self.state.adding_camera || several || st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
         if takes {
             self.state.effects.push(Effect::PickSource(source_id.map(String::from)));
         }
         takes
+    }
+    fn adding_to_place(&self) -> bool {
+        self.state.adding_camera
     }
     fn main_stream(&self) -> Option<(String, String)> {
         self.state.streams.main.clone()
@@ -368,6 +391,9 @@ impl HostShell for Ctx<'_> {
     }
     fn open_settings(&mut self, tab: &str) {
         self.state.effects.push(Effect::OpenSettings(tab.into()));
+    }
+    fn switch_on_plugin(&mut self, name: &str) {
+        self.state.effects.push(Effect::SwitchOnPlugin(name.into()));
     }
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.state.slots.iter().flat_map(|s| s.actions.iter().map(|a| (s.info.name.clone(), a.clone()))).collect()

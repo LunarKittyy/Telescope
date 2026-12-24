@@ -1,7 +1,7 @@
 // What both cards of this crate are built from. The plugins join this file and their card into one source (Rust's concat!),
 // so it holds the only import line.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, TouchRing, Button, IconButton, Card, FormRow, Slider, RangeSlider, RailSlider, StatusLine, StatusUnfold, VisionStatus, Switch, Segmented, ChoiceField, Stepper, SwitchTile, ToggleTile, PictureSegmented, Dial, ShotControls, RailRow, SwitchRow, TextField, NumberField, FlickBar, Tip, TipBody, TipUse, QrCode, DialogFrame, ShortcutEntry, ShortcutMenu, Reveal, ColourField, WindowBox, TipLayer, Pad, PadMark, ColourWheel, Motion, Settle, Tone, Status, Tag, SectionHeading, UnfoldGroup, Unfolding, Page, PageGroup, PictureField, FineAxis, Grip, Hold } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, FocusRing, KeyFocus, TouchRing, Button, IconButton, Card, FormRow, Slider, RangeSlider, RailSlider, StatusLine, StatusUnfold, VisionStatus, Switch, Segmented, ChoiceField, Stepper, SwitchTile, ToggleTile, PictureSegmented, Dial, ShotControls, RailRow, SwitchRow, TextField, NumberField, FlickBar, Tip, TipBody, TipUse, QrCode, DialogFrame, ShortcutEntry, ShortcutMenu, Reveal, ColourField, WindowBox, TipLayer, Announce, Voice, Pad, PadMark, ColourWheel, Motion, Settle, Tone, Status, Tag, SectionHeading, UnfoldGroup, Unfolding, Page, PageGroup, PictureField, FineAxis, Grip, Hold } from "@ui-kit/ui-kit.slint";
 
 global StatusInk {
     public pure function color(kind: string) -> color {
@@ -251,6 +251,7 @@ component CurveBox inherits Rectangle {
     property <bool> shift-now;
     forward-focus: focus;
     accessible-role: slider;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: Spoken.curve(points.length, picked, picked >= 0 && picked < points.length ? points[picked].x : 0, picked >= 0 && picked < points.length ? points[picked].y : 0);
     accessible-description: @tr("Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve.");

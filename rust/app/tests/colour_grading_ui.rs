@@ -111,12 +111,12 @@ fn pages_show_one_at_a_time_and_the_channel_row_only_for_rgb() {
     ui(&mut plugin, &mut host, "page-picked", 1);
     show(&w, &host);
     assert!(!shows(&w, "WheelCell") && shows(&w, "CurveBox"));
-    assert!(labelled(&w, "Channel"));
+    assert!(labelled(&w, "Channel: All"));
     assert!(!shows(&w, "Note"));
 
     ui(&mut plugin, &mut host, "curve-picked-by-hand", 1);
     show(&w, &host);
-    assert!(!labelled(&w, "Channel"));
+    assert!(!labelled(&w, "Channel: All"));
     assert_eq!(told(&host, "curve-points")[0], json!({"x": 0.0, "y": 0.5}), "the hue curve's neutral line");
     assert!(!shows(&w, "Note"), "no helper text under a hue curve");
 }

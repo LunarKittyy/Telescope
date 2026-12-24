@@ -223,6 +223,10 @@ pub trait Web: Send + Sync {
                    -> Result<Box<dyn WebServer>, String> {
         self.serve(certificate, serve, handler)
     }
+    /// The name a device on this network answers to over mDNS ("shed-pi"), asked for about a second. None for an address elsewhere.
+    fn device_name(&self, _address: std::net::IpAddr) -> Option<String> {
+        None
+    }
 }
 
 #[cfg(test)]

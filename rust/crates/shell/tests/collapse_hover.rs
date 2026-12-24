@@ -26,7 +26,7 @@ export component Test inherits Window {
 "#;
 
 fn title(ui: &ComponentInstance, name: &str) -> ElementHandle {
-    ElementHandle::find_by_accessible_label(ui, name).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("no title {name}"))
+    ElementHandle::find_by_accessible_label(ui, name).find(|e| e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("no title {name}"))
 }
 
 /// A title's strip of the card, as pixels.

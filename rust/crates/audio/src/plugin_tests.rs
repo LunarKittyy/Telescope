@@ -902,7 +902,7 @@ fn the_card_offers_the_install_and_asks_first() {
     assert_eq!(r.h.prop("confirm-asked"), 2, "asks again each time");
     r.ui("confirm-answered", vec![json!(true)]);
     assert_eq!(*calls.lock().unwrap(), vec!["download".to_string(), "run setup.exe".into()]);
-    assert!(r.h.status().contains("Restart the computer"));
+    assert!(r.h.status().contains("wait a few seconds"));
     assert_eq!(r.h.text("fix-text"), "Open setup again"); // in case it was closed without installing
     r.ui("fix-clicked", vec![]);
     r.ui("confirm-answered", vec![json!(true)]);
@@ -945,6 +945,17 @@ fn quitting_stops_a_vb_cable_download_at_once_and_leaves_nothing_of_it() {
     p.shutdown(&mut telescope_core::testing::FakeHost::new());
     assert!(quit.elapsed().as_secs() < 3, "{:?}", quit.elapsed());
     assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
+}
+
+#[test]
+fn the_download_is_gone_once_the_setup_has_started() {
+    let folder = crate::vb_cable::tests::scratch("gone").join("telescope-vbcable-1");
+    std::fs::create_dir(&folder).unwrap();
+    let pack = folder.join("pack.zip");
+    std::fs::write(&pack, "pack").unwrap();
+    let backend = crate::backend::WindowsMic::new(Box::new(Vec::new), Box::new(move || Ok(pack.clone())), Box::new(|pack| if pack.exists() { String::new() } else { "no pack".into() }));
+    assert_eq!(backend.install(), "");
+    assert!(!folder.exists());
 }
 
 #[test]
@@ -1082,6 +1093,24 @@ fn a_preset_brings_back_the_sound_settings_and_leaves_the_microphone_switch_alon
 }
 
 #[test]
+fn an_undo_switches_the_microphone_back_too() {
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": false, "gain_db": 3}));
+    let before = r.p.get_config();
+    let mut host = telescope_core::testing::FakeHost::new();
+    r.p.run_action(&mut host, "microphone.on", &json!({"mode": "on"})).unwrap();
+    assert_eq!(r.p.get_config()["enabled"], true);
+    r.p.put_back(&mut host, &before).unwrap();
+    assert_eq!(r.p.get_config(), before);
+    // On another camera's stream by now, it's that one's
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    host.focused = Some("webcam:b".into());
+    r.p.put_back(&mut host, &before).unwrap();
+    assert_eq!(r.p.get_config()["enabled"], true);
+}
+
+#[test]
 fn a_preset_without_a_sound_setting_leaves_it_as_it_is() {
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true, "gain_db": 4, "auto_level": true, "noise_reduction": true}));
@@ -1192,4 +1221,23 @@ fn a_network_stream_looks_like_a_webcam_until_its_first_sound() {
     r.event(Event::SourceSoundFound { source_id: "network:1".into() });
     r.run_jobs();
     assert_eq!((r.h.text("mic-label").as_str(), r.h.on("toggle-enabled"), r.made()), ("Stream sound", true, 1));
+}
+
+#[test]
+fn the_microphone_starts_by_itself_once_vb_cables_setup_is_through() {
+    let devices: Shared<Vec<(String, u32)>> = Default::default();
+    let listed = devices.clone();
+    let backend = crate::backend::WindowsMic::new(Box::new(move || listed.lock().unwrap().clone()), Box::new(|| Ok("setup.exe".into())), Box::new(|_| String::new()));
+    let mut r = Rig::new(Arc::new(backend));
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    r.ui("fix-clicked", vec![]);
+    r.ui("confirm-answered", vec![json!(true)]);
+    let look = |r: &mut Rig| r.event(Event::TimerFired { owner: NAME.into(), token: T_CABLE.into() });
+    look(&mut r);
+    assert_eq!(r.made(), 0, "the setup is still open");
+    devices.lock().unwrap().push(("Speakers (VB-Audio Virtual Cable)".into(), 2));
+    look(&mut r);
+    assert_eq!(r.made(), 1);
+    assert!(!r.h.on("fix-shown"), "nothing left to install");
 }

@@ -665,6 +665,7 @@ impl Outputs for Cameras {
         (0..=self.extras.load(Ordering::SeqCst)).map(|slot| Slot { slot, name: format!("Telescope {slot}"), device: String::new() }).collect()
     }
     fn set_up(&self, action: SetupAction, _progress: &dyn Fn(&str)) -> SetupResult {
+        let extras = if matches!(action, SetupAction::RemoveSlots) { 0 } else { 3 };
         self.asked.lock().unwrap().push(action);
         while self.held.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(1));
@@ -673,7 +674,7 @@ impl Outputs for Cameras {
         if let Some((message, command)) = self.fails.lock().unwrap().clone() {
             return SetupResult { ok: false, message, command: Some(command) };
         }
-        self.extras.store(3, Ordering::SeqCst);
+        self.extras.store(extras, Ordering::SeqCst);
         SetupResult { ok: true, message: String::new(), command: None }
     }
     fn formats(&self) -> Vec<PixelFormat> {

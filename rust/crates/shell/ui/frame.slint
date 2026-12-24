@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -121,6 +121,26 @@ export component StartButton inherits Rectangle {
     }
 }
 
+// A pin that did not fit, as a row of the "+N" list.
+component FoldedPin inherits Rectangle {
+    in property <BarPin> pin;
+    height: Theme.u(13);
+    horizontal-stretch: 1;
+    accessible-role: list-item;
+    accessible-label: pin.name;
+    accessible-value: pin.value;
+    focus := FocusScope { init => { if (KeyFocus.keyboard) { self.focus(); } } }
+    FocusRing { shown: focus.has-focus; radius: Theme.r-handle; x: 0px; y: 0px; width: parent.width; height: parent.height; }
+    HorizontalLayout {
+        padding-left: Theme.u(4);
+        padding-right: Theme.u(4);
+        spacing: Theme.u(3);
+        if pin.icon != "": Icon { y: (parent.height - self.height) / 2; source: Icons.named(pin.icon); tint: Theme.faint; width: Theme.icon-small; height: Theme.icon-small; }
+        Text { text: pin.name; accessible-role: none; horizontal-stretch: 1; min-width: 0px; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
+        Text { text: pin.value; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: pin.tone == "err" ? Theme.err : pin.tone == "warn" ? Theme.warn : Theme.ink; vertical-alignment: center; horizontal-alignment: right; }
+    }
+}
+
 // The bar under the window, the top bar's colour. The pins are the readouts people pinned from the Stats card (the camera, the frame rate
 // and the throughput to begin with), each side stacking from its own edge and folding the innermost ones into "+N" when they do not
 // fit. Not streaming (or while the stream says something else), the status is a dim word on the left. No dot, no badge.
@@ -132,7 +152,7 @@ export component Footer inherits Rectangle {
     // A word in passing (why a key did nothing), which takes the status's place while there is one
     in property <string> said;
     property <string> last-said;
-    changed said => { if (said != "") { last-said = said; } }
+    changed said => { if (said != "") { last-said = said; Spoken.say(said, false); } }
     in property <[BarPin]> pins;
     // How many pins each side folded, and where its chip goes
     in property <int> left-folded;
@@ -146,6 +166,8 @@ export component Footer inherits Rectangle {
     callback drag-started(string);
     callback drag-moved(string, length);
     callback drag-ended(string);
+    // An arrow key on a pin: one place to the right, or to the left
+    callback pin-nudged(string, bool);
     callback unpin(string);
     height: Theme.u(20);
     background: Theme.chrome;
@@ -188,11 +210,12 @@ export component Footer inherits Rectangle {
         drag-started => { root.drag-started(pin.id); }
         drag-moved(cx) => { root.drag-moved(pin.id, cx); }
         drag-ended => { root.drag-ended(pin.id); }
+        nudged(right) => { root.pin-nudged(pin.id, right); }
         menu-asked(x) => {
             root.menu-pin = pin.id;
             root.menu-locked = pin.locked;
             root.menu-x = x;
-            root.menu-current = -1;
+            root.menu-current = KeyFocus.keyboard ? 0 : -1;
             root.leaving = false;
             menu.show();
         }
@@ -245,19 +268,35 @@ export component Footer inherits Rectangle {
             width: parent.width;
             height: parent.height;
             leaving: root.leaving;
-            VerticalLayout {
-                padding: Theme.u(2.5);
-                MenuItem {
-                    title: @tr("Unpin");
-                    enabled: !root.menu-locked;
-                    current: root.menu-current == 0;
-                    hovered => { root.menu-current = 0; }
-                    left => { root.menu-current = -1; }
-                    activate => {
+            FocusScope {
+                init => { self.focus(); }
+                accessible-role: AccessibleRole.list;
+                accessible-delegate-focus: root.menu-current;
+                key-pressed(e) => {
+                    if (root.leaving || (e.repeat && (e.text == " " || e.text == "\n"))) { return accept; }
+                    if (e.text == Key.Escape || e.text == Key.Tab) { root.leave(); return accept; }
+                    if (e.text == Key.UpArrow || e.text == Key.DownArrow) { root.menu-current = 0; return accept; }
+                    if ((e.text == " " || e.text == "\n") && root.menu-current == 0 && !root.menu-locked) {
                         root.unpin(root.menu-pin);
                         root.leave();
+                        return accept;
                     }
+                    reject
                 }
+                VerticalLayout {
+                    padding: Theme.u(2.5);
+                    MenuItem {
+                        title: @tr("Unpin");
+                        enabled: !root.menu-locked;
+                        current: root.menu-current == 0;
+                        hovered => { root.menu-current = 0; }
+                        left => { root.menu-current = -1; }
+                        activate => {
+                            root.unpin(root.menu-pin);
+                            root.leave();
+                        }
+                    }
+            }
             }
         }
     }
@@ -280,14 +319,8 @@ export component Footer inherits Rectangle {
                     height: self.preferred-height;
                     padding: Theme.u(2.5);
                     for pin in pins: HorizontalLayout {
-                        if pin.state == 1 && pin.side == root.folded-side: HorizontalLayout {
-                            height: Theme.u(13);
-                            padding-left: Theme.u(4);
-                            padding-right: Theme.u(4);
-                            spacing: Theme.u(3);
-                            if pin.icon != "": Icon { y: (parent.height - self.height) / 2; source: Icons.named(pin.icon); tint: Theme.faint; width: Theme.icon-small; height: Theme.icon-small; }
-                            Text { text: pin.name; horizontal-stretch: 1; min-width: 0px; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
-                            Text { text: pin.value; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: pin.tone == "err" ? Theme.err : pin.tone == "warn" ? Theme.warn : Theme.ink; vertical-alignment: center; horizontal-alignment: right; }
+                        if pin.state == 1 && pin.side == root.folded-side: FoldedPin {
+                            pin: pin;
                         }
                     }
                 }
@@ -346,9 +379,9 @@ component BannerBody inherits HorizontalLayout {
         horizontal-stretch: 1;
         spacing: Theme.u(1.5);
         alignment: start;
-        if data.from != "": Text { text: data.from; accessible-label: root.live ? self.text : ""; font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink2; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); }
-        Text { text: data.title; accessible-label: root.live ? self.text : ""; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); }
-        if data.text != "": Text { text: data.text; accessible-label: root.live ? self.text : ""; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); }
+        if data.from != "": Text { text: data.from; accessible-role: none; font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink2; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); }
+        Text { text: data.title; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); }
+        if data.text != "": Text { text: data.text; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); }
         if data.details != "": Well {
             background: Theme.well;
             // As tall as the command wraps to: a Rectangle doesn't take its height from a wrapped text by itself
@@ -358,7 +391,7 @@ component BannerBody inherits HorizontalLayout {
                 y: Theme.u(3);
                 width: parent.width - 2 * Theme.u(4);
                 height: self.preferred-height;
-                text: data.details; accessible-value: root.live ? self.text : ""; read-only: true; font-family: Theme.mono; font-size: Theme.body; color: Theme.ink; wrap: word-wrap;
+                text: data.details; accessible-label: @tr("Command"); accessible-value: root.live ? self.text : ""; read-only: true; font-family: Theme.mono; font-size: Theme.body; color: Theme.ink; wrap: word-wrap;
             }
         }
     }
@@ -418,7 +451,12 @@ export component Banner inherits Rectangle {
     max-height: unfold.value > 0 ? 100000px : 0px;
     visible: unfold.value > 0;
     accessible-role: groupbox;
-    accessible-label: root.open ? data.title : "";
+    // The whole message is said when the banner comes up or changes, and again on the way in to its buttons
+    accessible-label: !root.open ? "" : data.title + (data.title.ends-with(".") || data.title.ends-with("?") ? " " : ". ") + data.text + (data.from == "" ? "" : " " + data.from);
+    accessible-id: "banner";
+    // Said once: a text that goes on changing under the same title (which program is busy) isn't read out each time
+    property <string> news: root.open && here ? data.title : "";
+    changed news => { if (news != "") { Spoken.say(root.accessible-label, data.kind != "info"); } }
     card := Well {
         x: 0px;
         y: unfold.value * gap.value * 1px;
@@ -429,7 +467,8 @@ export component Banner inherits Rectangle {
         rim-w: Theme.card-outline-w;
         rim: BannerTone.rim(data.kind);
         animate background { duration: Motion.tone-for(false); easing: Motion.tone; }
-        clip: true;
+        // Only while it moves: Tab leaves out what a clip hides, and that would be every banner scrolled out of sight
+        clip: unfold.value < 1 || (swap.value > 0 && swap.value < 1);
         words := Rectangle {
             x: 0px;
             y: (unfold.value - 1) * Theme.u(3);
@@ -477,7 +516,7 @@ export component Banner inherits Rectangle {
     }
 }
 
-export component BannerArea inherits VerticalLayout {
+export component BannerArea inherits Rectangle {
     in property <[BannerData]> banners;
     callback action(string, int);
     callback dismissed(string);
@@ -486,18 +525,46 @@ export component BannerArea inherits VerticalLayout {
     // The window's left margin, so the strips start where the cards do
     in property <length> margin-left: Theme.u(8);
     in property <length> margin-right: Theme.u(8);
-    padding-left: margin-left;
-    padding-right: margin-right;
-    spacing: 0px;
-    for b[i] in banners: Banner {
-        data: b;
-        open: b.open;
-        rev: b.rev;
-        // The first strip sits Theme.u(6) under the top bar, the rest Theme.u(4) from the one above
-        lead: i == 0 ? Theme.u(6) : Theme.u(4);
-        action(n) => { root.action(b.key, n); }
-        dismissed => { root.dismissed(b.key); }
-        closed => { root.closed(b.key); }
+    // The most room they take: more banners than fit in it scroll
+    in property <length> cap: 100000px;
+    property <bool> tall: strips.preferred-height > cap + 0.5px;
+    preferred-height: min(strips.preferred-height, cap);
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.width;
+        viewport-height: strips.preferred-height;
+        interactive: root.tall;
+        strips := VerticalLayout {
+            width: root.width;
+            height: self.preferred-height;
+            padding-left: margin-left;
+            padding-right: margin-right;
+            spacing: 0px;
+            for b[i] in banners: Banner {
+                data: b;
+                open: b.open;
+                rev: b.rev;
+                // The first strip sits Theme.u(6) under the top bar, the rest Theme.u(4) from the one above
+                lead: i == 0 ? Theme.u(6) : Theme.u(4);
+                action(n) => { root.action(b.key, n); }
+                dismissed => { root.dismissed(b.key); }
+                closed => { root.closed(b.key); }
+            }
+        }
+    }
+    // In the margin beside the strips
+    if root.tall: FlickBar {
+        x: parent.width - self.width - Theme.u(2);
+        y: Theme.u(6);
+        width: Theme.u(3);
+        height: parent.height - Theme.u(6);
+        content: flick.viewport-height;
+        viewport: flick.height;
+        position <=> flick.viewport-y;
+        least-thumb: Theme.u(12);
+        thumb-radius: Theme.u(1.5);
+        pages: false;
     }
 }
 
@@ -512,7 +579,8 @@ component StreamTile inherits Rectangle {
     border-color: data.focused ? Theme.accent : touch.has-hover ? Theme.outline-hover : Theme.card-outline;
     accessible-role: button;
     accessible-label: data.name;
-    accessible-description: data.state;
+    accessible-description: data.output + ". " + data.state;
+    accessible-checkable: true;
     accessible-checked: data.focused;
     accessible-action-default => { focus-requested(); }
     forward-focus: focus;
@@ -538,14 +606,14 @@ component StreamTile inherits Rectangle {
             rim: Theme.dis-outline;
             clip: true;
             if data.has-thumb: Image { source: data.thumb; width: parent.width; height: parent.height; image-fit: contain; }
-            if !data.has-thumb: Text { text: "…"; color: Theme.faint; font-family: Theme.font; }
+            if !data.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
         }
         VerticalLayout {
             spacing: Theme.u(1);
             alignment: start;
-            Text { text: data.name; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
-            Text { text: data.output; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
-            Text { text: data.state; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(data.kind); }
+            Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            Text { text: data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
+            Text { text: data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(data.kind); }
         }
         VerticalLayout {
             alignment: start;

@@ -17,6 +17,7 @@ use crate::session_client::SESSION_PROTOCOL;
 use crate::shared::{Shared, StartProblem, POST_CHANGED, POST_PRESENCE, POST_START_PROBLEM};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName};
@@ -224,6 +225,9 @@ struct SamePhone {
 /// What a row of Add a source's first screen starts its id with when it is a system.
 const SYSTEM: &str = "system:";
 
+/// The plugin that streams from other programs on this computer. Add a source has a row for them while it's off too, which switches it on.
+const PROGRAMS: &str = "spout";
+
 /// What people have to stream from, as Add a source's first screen asks it. Which kinds belong to one is the kind's to say
 /// (SourceKindOffer::systems).
 struct System {
@@ -233,17 +237,44 @@ struct System {
     icon: &'static str,
 }
 
-fn systems() -> [System; 4] {
+fn systems() -> [System; 5] {
     [System { id: "android", title: "Android".into(), sub: tr("Phone or tablet"), icon: "phone" },
      System { id: "ios", title: tr("iPhone and iPad"), sub: tr("With a free app or the browser"), icon: "phone" },
      System { id: "browser", title: tr("Browser camera"), sub: tr("Anything with a browser"), icon: "wifi" },
-     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" }]
+     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" },
+     System { id: "program", title: tr("Another program"), icon: "monitor",
+              sub: tr(if cfg!(target_os = "linux") { n_("Through PipeWire on this computer") } else { n_("Through Spout on this computer") }) }]
+}
+
+/// Work on threads of its own, with how many still run.
+#[derive(Clone, Default)]
+struct Work(Arc<AtomicUsize>);
+
+/// Counts one off however its thread ends.
+struct Ended(Work);
+
+impl Drop for Ended {
+    fn drop(&mut self) {
+        self.0.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+impl Work {
+    fn start(&self, work: impl FnOnce() + Send + 'static) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        let ended = Ended(self.clone());
+        std::thread::spawn(move || {
+            let _ended = ended;
+            work();
+        });
+    }
 }
 
 pub struct ConnectionPlugin {
     link: Arc<dyn Link>,
     shared: Arc<Shared>,
     poster: Option<Arc<dyn Poster>>,
+    work: Work,
     /// The StreamSources other plugins offer (Browser camera), after the phones in the picker.
     sources: Vec<SourceName>,
     /// Browsers with settings of their own, for Your phones.
@@ -254,6 +285,8 @@ pub struct ConnectionPlugin {
     no_phone_issue: Option<Issue>,
     /// The "Can't connect" banner and the phone it is about, while it may still be up.
     unreachable_issue: Option<(String, Issue)>,
+    /// That phone just didn't answer, which is all it takes to be over once it says it's there.
+    only_away: bool,
     desktop_version: String,
     version_notice: Option<(String, Issue)>,
     updating_phone: bool,
@@ -263,6 +296,8 @@ pub struct ConnectionPlugin {
     /// Add a source is open, whose list of kinds it's on or came through ("" for the first screen) and which kind's step it is on ("" for a list).
     add_open: bool,
     add_system: String,
+    /// The plugin for other programs is off, so their row switches it on.
+    programs_off: bool,
     add_kind: String,
     /// Add a source is Change address on this source, with the address its field starts with.
     editing: Option<String>,
@@ -341,8 +376,8 @@ fn test_offer_file() -> Option<std::path::PathBuf> {
 impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
-            link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
+            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -404,7 +439,7 @@ impl ConnectionPlugin {
     /// Runs work on a thread of its own and posts what it returns under token.
     fn spawn(&self, token: &'static str, work: impl FnOnce() -> Value + Send + 'static) {
         let poster = self.poster.clone();
-        std::thread::spawn(move || {
+        self.work.start(move || {
             let data = work();
             if let Some(poster) = poster {
                 poster.post(token, data);
@@ -557,7 +592,7 @@ impl ConnectionPlugin {
     /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
     fn refresh_sources(&mut self, host: &mut dyn Host) {
         let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(found_row)).collect();
-        let (yours, plugged, computer) = {
+        let (mut yours, mut plugged, computer) = {
             let c = self.conn();
             let streaming = |id: &str| host.is_streaming_from(Some(id));
             let mut yours = Vec::new();
@@ -628,6 +663,13 @@ impl ConnectionPlugin {
             }
             (yours, plugged, c.computer_name.clone())
         };
+        // What the field in Edit source shows once it's emptied
+        for row in yours.iter_mut().chain(&mut plugged) {
+            let id = row["id"].as_str().unwrap_or_default();
+            let c = self.conn();
+            let own = c.phone(Some(id)).map(|p| c.own_name(p).to_string()).or_else(|| self.source_name(Some(id)));
+            row["auto-name"] = json!(own.unwrap_or_default());
+        }
         let props = json!({"found": found, "yours": yours, "plugged": plugged, "computer-name": computer});
         self.sources_props = props.clone();
         host.set_ui_props("sources", &props);
@@ -657,7 +699,12 @@ impl ConnectionPlugin {
                     check |= selected.as_deref() == Some(&phone_id) && self.link.presence_generation(&phone_id).is_some();
                 }
                 PresenceUpdate::Reachable { phone_id, .. } => {
-                    check |= selected.as_deref() == Some(&phone_id);
+                    let picked = selected.as_deref() == Some(&phone_id);
+                    check |= picked;
+                    // The picked one is asked how it is first; nothing else asks another one
+                    if !picked && self.only_away {
+                        self.clear_unreachable(host, &phone_id);
+                    }
                     host.clear_issue(Some("presence"), None);
                 }
                 PresenceUpdate::Restored => host.clear_issue(Some("presence"), None),
@@ -795,16 +842,18 @@ impl ConnectionPlugin {
                     title: tr("Can't connect to the phone"), text: problem_text(&resolution, &name, self.adb_available),
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
                 };
-                self.unreachable_issue = Some((source_id, issue.clone()));
-                host.show_issue("start", issue, Until::Connected);
+                self.unreachable_issue = Some((source_id.clone(), issue.clone()));
+                self.only_away = resolution.status == PhoneStatus::Unreachable && !resolution.other_app && !resolution.other_telescope;
+                host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
+                let name = self.conn().phone(Some(&source_id)).map(|p| p.name.clone()).unwrap_or_else(|| tr("Phone"));
                 host.show_issue("start", Issue {
-                    title: tr("Can't connect to the phone"),
+                    title: tr("Can't reach {phone}").field("phone", &name),
                     text: tr("adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."),
-                    actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id), before: None } }],
+                    actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id.clone()), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
-                }, Until::Connected);
+                }, Until::CameraConnects(source_id));
             }
         }
     }
@@ -931,7 +980,7 @@ impl ConnectionPlugin {
             // Found for another stream, route choice or phone than now: a phone in front waits for its own check
             if let (true, RouteSpec::Usb { serial }) = (held, &route) {
                 let (shared, serial) = (self.shared.clone(), serial.clone());
-                std::thread::spawn(move || shared.release_stream_forward(&serial));
+                self.work.start(move || shared.release_stream_forward(&serial));
             }
         } else if held {
             self.hand_over(host, phone_id, &route, true);
@@ -965,7 +1014,7 @@ impl ConnectionPlugin {
         if let (true, RouteSpec::Usb { serial }) = (held, route) {
             // Removing the forward is adb too when the hand-over didn't take it
             let (shared, serial) = (self.shared.clone(), serial.clone());
-            std::thread::spawn(move || shared.release_stream_forward(&serial));
+            self.work.start(move || shared.release_stream_forward(&serial));
         }
         if !moving && !died {
             self.conn().switch_usb_visible = true;
@@ -1159,7 +1208,7 @@ impl ConnectionPlugin {
             self.usb_auto.last_offer.insert(serial.clone(), Instant::now());
             let Some(offer) = self.usb_auto.offers.get(serial).map(|o| o.offer.clone()) else { continue };
             let serial = serial.clone();
-            std::thread::spawn(move || {
+            self.work.start(move || {
                 offer.offer_to(&serial, crate::adb::pair_broadcast_package());
             });
         }
@@ -1207,8 +1256,8 @@ impl ConnectionPlugin {
         }
     }
 
-    /// A phone that paired by itself (over the cable or the network) under the id of a saved phone with another certificate:
-    /// never saved over it. Only pairing it on purpose (the QR code or Pair) replaces a saved phone's certificate.
+    /// A phone that paired under the id of a saved phone with another certificate: never saved over it. A reinstalled phone has both new, so
+    /// this is another phone until the saved one is removed.
     fn replaces_pin(&self, phone: &PairedPhone) -> bool {
         let clash = self.conn().phone(Some(&phone.id)).is_some_and(|saved| saved.cert_sha256 != phone.cert_sha256);
         if clash {
@@ -1314,7 +1363,7 @@ impl ConnectionPlugin {
         self.render_add(host, self.add_open);
         let Some(asked) = asked else { return };
         // Whatever this send meets, the phone's answer to the wait decides: a refused token ends the request there
-        std::thread::spawn(move || {
+        self.work.start(move || {
             asked.confirm();
         });
     }
@@ -1331,7 +1380,7 @@ impl ConnectionPlugin {
         };
         if cancel {
             for asked in taken {
-                std::thread::spawn(move || asked.cancel());
+                self.work.start(move || asked.cancel());
             }
         }
     }
@@ -1503,6 +1552,7 @@ impl ConnectionPlugin {
         };
         self.render_add(host, self.add_open);
         let (link, poster) = (self.link.clone(), self.poster.clone());
+        // Not counted: it goes on for as long as the phone takes to answer
         std::thread::spawn(move || {
             cable_pair::run(&*link, &job, &|news| {
                 if let Some(poster) = &poster {
@@ -1569,7 +1619,7 @@ impl ConnectionPlugin {
         let asked = flow.end.asked.lock().unwrap().clone();
         self.render_add(host, self.add_open);
         if let Some(asked) = asked {
-            std::thread::spawn(move || asked.confirm());
+            self.work.start(move || { asked.confirm(); });
         }
     }
 
@@ -1589,7 +1639,7 @@ impl ConnectionPlugin {
         let Some(flow) = &self.cable else { return };
         flow.end.stop.store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(asked) = flow.end.asked.lock().unwrap().take() {
-            std::thread::spawn(move || asked.cancel());
+            self.work.start(move || asked.cancel());
         }
     }
 
@@ -1605,7 +1655,7 @@ impl ConnectionPlugin {
         self.cable_closed = Some(flow);
         if let Some(phone) = picked {
             let link = self.link.clone();
-            std::thread::spawn(move || {
+            self.work.start(move || {
                 if let Some(asked) = asked {
                     asked.cancel();
                 }
@@ -1623,6 +1673,7 @@ impl ConnectionPlugin {
         }
         self.add_kind.clear();
         self.add_system.clear();
+        self.programs_off = cfg!(any(windows, target_os = "linux")) && host.plugin_off(PROGRAMS).is_some();
         self.render_add(host, true);
     }
 
@@ -1885,7 +1936,7 @@ impl ConnectionPlugin {
             return self.ways(&self.add_system).iter().map(|k| row(k, &self.add_system, false)).collect();
         }
         let systems = systems();
-        let mut rows: Vec<Value> = systems.iter().filter(|s| !self.ways(s.id).is_empty())
+        let mut rows: Vec<Value> = systems.iter().filter(|s| !self.ways(s.id).is_empty() || (s.id == "program" && self.programs_off))
             .map(|s| json!({"id": format!("{SYSTEM}{}", s.id), "title": s.title, "sub": s.sub, "icon": s.icon, "system": s.id, "tile": true})).collect();
         rows.extend(self.add_kinds().iter().filter(|k| !k.systems.iter().any(|named| systems.iter().any(|s| s.id == named))).map(|k| row(k, "", true)));
         rows
@@ -1905,7 +1956,10 @@ impl ConnectionPlugin {
         // Changing an address keeps the way it is reached
         put("choices", json!(step.filter(|_| !editing).map_or_else(Vec::new, |k| k.choices.iter().map(|c| c.title.clone()).collect())));
         put("choice", json!(self.step_choice));
-        put("how-to", if editing { json!(tr("Enter the stream's new address.")) } else { choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)) });
+        let program = step.is_some_and(|k| k.systems.iter().any(|s| s == "program"));
+        let plugged_in = step.and_then(|k| self.plugged.get(&k.id)).is_some_and(|(rows, _)| !rows.is_empty());
+        // For programs that's what stands there while none shares its picture
+        put("how-to", if program && plugged_in { json!("") } else if editing { json!(tr("Enter the stream's new address.")) } else { choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)) });
         put("link-text", text(|k| &k.link_text));
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
@@ -1925,6 +1979,8 @@ impl ConnectionPlugin {
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
+        // A program on this computer isn't plugged in
+        put("step-plugged-title", json!(if program { tr("Sharing now") } else { tr("Plugged in") }));
         put("step-command", json!(""));
         put("back-shown", json!(match self.add_kind.as_str() {
             "" => !self.add_system.is_empty(),
@@ -2055,6 +2111,10 @@ impl ConnectionPlugin {
     /// A row was picked: a system opens its list, or its one way directly, and a kind opens its step.
     fn kind_picked(&mut self, host: &mut dyn Host, kind: &str) {
         if let Some(system) = kind.strip_prefix(SYSTEM) {
+            if system == "program" && self.programs_off {
+                self.close_add(host);
+                return host.switch_on_plugin(PROGRAMS);
+            }
             let ways = self.ways(system);
             self.add_system = system.into();
             return match ways.as_slice() {
@@ -2092,10 +2152,19 @@ impl ConnectionPlugin {
         if self.sources.iter().any(|s| s.id == source && s.about.added) {
             self.conn().add_source(source);
         }
+        self.show_added(host, source);
+    }
+
+    /// A source just added is picked, unless the shown camera streams: then it waits in the list, as a newly paired phone does.
+    fn show_added(&mut self, host: &mut dyn Host, source: &str) {
         self.conn().set_visible(source, true);
         host.save_now();
+        let shown = host.focused_source_id().or_else(|| self.conn().selected_id.clone());
+        let taken = shown.as_deref() != Some(source) && host.is_streaming_from(shown.as_deref()) && !host.is_streaming_from(Some(source));
         self.refresh_picker(host);
-        self.select(host, Some(source), false, true);
+        if !taken || host.adding_to_place() {
+            self.select(host, Some(source), false, true);
+        }
     }
 
     /// One step back: from a kind's step to its system's list, from there (or with only one way in the list) to the first screen. The
@@ -2173,7 +2242,7 @@ impl ConnectionPlugin {
         }
         add.last_offer.insert(serial.to_string(), Instant::now());
         let (serial, reached) = (serial.to_string(), add.reached.clone());
-        std::thread::spawn(move || {
+        self.work.start(move || {
             if offer.offer_to(&serial, crate::adb::pair_broadcast_package()) {
                 reached.store(true, std::sync::atomic::Ordering::SeqCst);
             }
@@ -2286,6 +2355,7 @@ impl ConnectionPlugin {
         self.add_kind.clear();
         self.render_add(host, false);
         self.sync_guide(host);
+        host.emit(Event::AddSourceClosed);
     }
 
     /// Withdraws the pairing offer (taking in a phone that paired a moment before) and stops watching for a cable.
@@ -2297,7 +2367,9 @@ impl ConnectionPlugin {
         if let Some(offer) = self.add.take().and_then(|add| add.offer.clone()) {
             offer.revoke();
             while let Some(phone) = offer.poll() {
-                self.phone_paired(host, phone);
+                if !self.replaces_pin(&phone) {
+                    self.phone_paired(host, phone);
+                }
             }
         }
         host.cancel_schedule(T_PAIR_POLL);
@@ -2312,17 +2384,29 @@ impl ConnectionPlugin {
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
-        log::info!("Paired with {} ({})", phone.name, phone.id);
-        add.paired = Some(phone.name.clone());
         offer.revoke();
         add.offer = None;
+        let other = self.replaces_pin(&phone);
+        let saved_name = self.conn().phone(Some(&phone.id)).map(|p| p.name.clone()).unwrap_or_default();
+        let Some(add) = self.add.as_mut() else { return };
+        if other {
+            // The code is used up, so the step has nothing else left to say
+            add.qr = (Vec::new(), 0);
+            add.wifi_text = tr("{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again.").field("phone", &saved_name);
+            (add.usb_text, add.usb_action, add.usb_pick_action) = Default::default();
+        } else {
+            log::info!("Paired with {} ({})", phone.name, phone.id);
+            add.paired = Some(phone.name.clone());
+        }
         // The picks go with the rest of the pairing
         add.usb_states.clear();
         add.chosen = None;
         host.cancel_schedule(T_PAIR_USB);
         host.cancel_schedule(T_FIREWALL);
         self.render_add(host, self.add_open);
-        self.phone_paired(host, phone);
+        if !other {
+            self.phone_paired(host, phone);
+        }
     }
 
     /// A phone paired: it's saved at once. A new one with an earlier one's name may be that phone again, which takes a check first.
@@ -2332,7 +2416,7 @@ impl ConnectionPlugin {
             let c = self.conn();
             let known = c.phone(Some(&phone.id)).is_some();
             let checked = |old: &PairedPhone| c.resolution.as_ref().filter(|_| c.selected_id.as_deref() == Some(old.id.as_str())).map(|r| r.status);
-            c.phones.iter().filter(|old| !known && old.name == phone.name && !host.is_streaming_from(Some(&old.id)))
+            c.phones.iter().filter(|old| !known && c.own_name(old) == phone.name && !host.is_streaming_from(Some(&old.id)))
                 .map(|old| (old.clone(), checked(old))).collect()
         };
         let new = phone.id.clone();
@@ -2413,9 +2497,7 @@ impl ConnectionPlugin {
         } else {
             self.refresh_picker(host); // the shown card streams: the new phone waits in the list
         }
-        if let Some(issue) = self.no_phone_issue.take() {
-            host.clear_issue(Some("start"), Some(&issue)); // a Start pressed before there was a phone left it up
-        }
+        self.has_source(host);
         if paired.reconnect {
             host.reconnect_source(&pid); // its running stream still holds the old token
         }
@@ -2514,9 +2596,10 @@ impl ConnectionPlugin {
         let Some((phone, reselect)) = self.conn().forget_phone(pid) else { return };
         let reselect = reselect.map(|first| live.or(first));
         self.sync_presence();
+        self.clear_unreachable(host, pid);
         let link = self.link.clone();
         // Unpair on the phone too when it's reachable, so it stops accepting a forgotten computer
-        std::thread::spawn(move || link.unpair(&phone));
+        self.work.start(move || link.unpair(&phone));
         match reselect {
             Some(next) => {
                 self.active_key = None; // nothing to save back: its settings are being deleted
@@ -2557,10 +2640,11 @@ impl ConnectionPlugin {
             let c = self.conn();
             (c.selected_id.as_deref() == pid, c.streaming)
         };
+        if same && pid.is_some() && self.conn().pending_pick.take().is_some() {
+            host.pick_shown(); // picking the phone already shown still overrules a waiting saved pick
+            host.schedule_save();
+        }
         if same && !force {
-            if pid.is_some() {
-                self.conn().pending_pick = None; // picking the phone already shown still overrules a waiting saved pick
-            }
             return;
         }
         if !same && host.pick_source(pid) {
@@ -2580,9 +2664,20 @@ impl ConnectionPlugin {
         }
     }
 
+    /// Takes down the banner of a Start pressed before there was a source.
+    fn has_source(&mut self, host: &mut dyn Host) {
+        if let Some(issue) = self.no_phone_issue.take() {
+            host.clear_issue(Some("start"), Some(&issue));
+        }
+    }
+
     fn mark_selected(&mut self, host: &mut dyn Host, pid: Option<&str>) {
         self.conn().mark_selected(pid);
+        if pid.is_some() {
+            self.has_source(host);
+        }
         self.update_note = None;
+        host.schedule_save(); // the next start picks what is picked here
         self.refresh_picker(host);
     }
 
@@ -2975,7 +3070,14 @@ impl Plugin for ConnectionPlugin {
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
         // sync_active_profile: the restored selection, so the first real change is the one that switches profiles
-        let selected = self.conn().selected_id.clone();
+        let (selected, waiting) = {
+            let c = self.conn();
+            (c.selected_id.clone(), c.pending_pick.is_some())
+        };
+        if waiting {
+            // The panels hold the settings of the saved pick, which isn't here yet: the one shown until then gets its own
+            host.stand_in(selected.as_deref());
+        }
         self.active_key = selected;
         let count = self.conn().phones.len() as u32;
         host.emit(Event::PhonesChanged { count });
@@ -3036,12 +3138,13 @@ impl Plugin for ConnectionPlugin {
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
             Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.sources.iter().any(|s| s.id == BROWSER_SOURCE) => {
                 self.add_offered(host, BROWSER_SOURCE);
+                self.select(host, Some(BROWSER_SOURCE), false, true);
             }
             Event::SelectSource { source_id } => self.select(host, Some(source_id.as_str()).filter(|s| !s.is_empty()), false, false),
             Event::SourceShown { source_id } => self.show_selected(host, Some(source_id.as_str()).filter(|s| !s.is_empty())),
             Event::StreamSourcesChanged { sources } => {
                 self.sources = sources.clone();
-                let pending = self.conn().pending_pick.clone().filter(|p| sources.iter().any(|s| &s.id == p));
+                let pending = self.conn().pending_pick.clone().filter(|p| host.takes_back() && sources.iter().any(|s| &s.id == p));
                 if let Some(pending) = pending {
                     self.select(host, Some(&pending), false, false);
                 }
@@ -3108,10 +3211,7 @@ impl Plugin for ConnectionPlugin {
                 if self.add_open {
                     self.close_add(host);
                 }
-                self.conn().set_visible(source_id, true);
-                host.save_now();
-                self.refresh_picker(host);
-                self.select(host, Some(source_id), false, true);
+                self.show_added(host, source_id);
             }
             Event::SourceRefused { kind, text } => {
                 if self.add_open && self.add_kind == *kind {
@@ -3310,7 +3410,7 @@ impl Plugin for ConnectionPlugin {
                 }
             }
             ("header", "manage") => host.open_settings("sources"),
-            ("sources", "rename") if !s(1).trim().is_empty() => self.rename_source(host, &s(0), s(1).trim()),
+            ("sources", "rename") => self.rename_source(host, &s(0), s(1).trim()),
             ("sources", "rename-computer") if !s(0).trim().is_empty() => self.set_computer_name(host, s(0).trim()),
             ("sources", "edit-address") => host.emit(Event::SourceAddressRequested { source_id: s(0) }),
             ("sources", "remove") => self.remove_row(host, &s(0)),
@@ -3541,6 +3641,8 @@ mod tests {
         found: Mutex<Vec<FoundPhone>>,
         refuse: Mutex<Option<PairRefused>>,
         pairing: Mutex<Option<Arc<FakePairing>>>,
+        /// Every request a phone took.
+        asked: Mutex<Vec<Arc<FakePairing>>>,
         usb: Mutex<Vec<UsbDevice>>,
         hellos: Mutex<HashMap<String, UsbHello>>,
         /// Each plugged-in phone's own offer, with the hello it was made for.
@@ -3553,6 +3655,8 @@ mod tests {
     #[derive(Default)]
     struct FakePairing {
         answers: Mutex<Vec<PairAnswer>>,
+        /// The plugin's threads that wait for an answer there isn't yet.
+        waiting: AtomicUsize,
         cancelled: std::sync::atomic::AtomicBool,
         confirmed: std::sync::atomic::AtomicBool,
         confirm_fails: bool,
@@ -3567,11 +3671,17 @@ mod tests {
             !self.confirm_fails
         }
         fn wait(&self) -> PairAnswer {
-            let next = self.answers.lock().unwrap().pop();
-            next.unwrap_or_else(|| {
-                std::thread::sleep(Duration::from_millis(150));
-                PairAnswer::Pending
-            })
+            self.waiting.fetch_add(1, Ordering::SeqCst);
+            let until = Instant::now() + Duration::from_secs(60);
+            loop {
+                let mut answers = self.answers.lock().unwrap();
+                if !answers.is_empty() || Instant::now() > until {
+                    self.waiting.fetch_sub(1, Ordering::SeqCst);
+                    return answers.pop().unwrap_or(PairAnswer::Pending);
+                }
+                drop(answers);
+                std::thread::sleep(Duration::from_millis(1));
+            }
         }
         fn cancel(&self) {
             self.cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -3585,7 +3695,7 @@ mod tests {
                 install: Mutex::new(Ok(())), install_panics: Mutex::default(), offer: Mutex::default(), adb: Mutex::new(true), offline: Mutex::new(false),
                 checks: Mutex::default(), installs: Mutex::default(), offered_as: Mutex::default(),
                 presence_generation: Mutex::default(), presence_updates: Mutex::default(),
-                presence_credentials: Mutex::default(), found: Mutex::default(), refuse: Mutex::default(), pairing: Mutex::default(),
+                presence_credentials: Mutex::default(), found: Mutex::default(), refuse: Mutex::default(), pairing: Mutex::default(), asked: Mutex::default(),
                 usb: Mutex::default(), hellos: Mutex::default(), usb_offers: Mutex::default(), forgotten: Mutex::default(),
             })
         }
@@ -3667,6 +3777,9 @@ mod tests {
                 return Err(why);
             }
             let pairing = self.pairing.lock().unwrap().clone().unwrap_or_default();
+            let mut asked = self.asked.lock().unwrap();
+            asked.retain(|p| !Arc::ptr_eq(p, &pairing));
+            asked.push(pairing.clone());
             Ok(pairing)
         }
         fn usb_devices(&self) -> Vec<UsbDevice> {
@@ -3753,13 +3866,35 @@ mod tests {
             }
         }
 
-        /// Hands every post (from the plugin's threads too) back to the plugin until nothing more comes.
+        /// Whether the plugin's threads are done, apart from any that wait for a phone that hasn't answered.
+        fn work_done(&self) -> bool {
+            let unanswered = |p: &Arc<FakePairing>| if p.answers.lock().unwrap().is_empty() { p.waiting.load(Ordering::SeqCst) } else { 0 };
+            let waiting: usize = self.link.asked.lock().unwrap().iter().map(unanswered).sum();
+            self.plugin.work.0.load(Ordering::SeqCst) == waiting
+        }
+
+        /// Waits for the plugin's threads, whose posts stay where they are.
+        fn wait_for_work(&self) {
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !self.work_done() {
+                assert!(Instant::now() < deadline, "the plugin's threads never ended");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+
+        /// Hands every post (from the plugin's threads too) back to the plugin until its threads are done and nothing more comes.
         fn settle(&mut self) {
+            let deadline = Instant::now() + Duration::from_secs(60);
             loop {
-                std::thread::sleep(Duration::from_millis(30));
+                // Looked at before the posts: a thread that is done has posted
+                let done = self.work_done();
                 let posted = self.host.take_posted();
-                if posted.is_empty() {
+                if posted.is_empty() && done {
                     return;
+                }
+                assert!(Instant::now() < deadline, "the plugin's threads never ended");
+                if posted.is_empty() {
+                    std::thread::sleep(Duration::from_millis(1));
                 }
                 for (token, data) in posted {
                     self.plugin.on_event(&mut self.host, &Event::Posted { owner: NAME.into(), token, data });
@@ -4314,11 +4449,24 @@ mod tests {
     }
 
     #[test]
+    fn picking_a_source_that_is_no_phone_saves_it_for_the_next_start() {
+        let mut e = env();
+        e.add("id-a", "A");
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "browser".into(), name: "Browser camera".into(), ..Default::default() }] });
+        let before = e.count("schedule_save");
+        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "browser".into() });
+        assert_eq!(e.plugin.get_config()["selected_phone"], "browser");
+        assert!(e.count("schedule_save") > before);
+    }
+
+    #[test]
     fn a_pick_made_before_the_saved_source_shows_up_wins() {
         let mut e = env();
         let source = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), ..Default::default() };
         e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "browser"})).unwrap();
+        let before = e.count("schedule_save");
         e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
+        assert!(e.count("schedule_save") > before, "or the next start waits for the browser again");
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("browser", "Browser camera")] });
         assert_eq!(e.shared.conn().selected_id.as_deref(), Some("id-a"));
         assert_eq!(e.plugin.get_config()["selected_phone"], "id-a");
@@ -4341,7 +4489,7 @@ mod tests {
         e.add("id-a", "A");
         e.add("id-b", "B");
         e.plugin.forget_phone(&mut e.host, "id-b");
-        std::thread::sleep(Duration::from_millis(50));
+        e.settle();
         assert_eq!(e.ids(), ["id-a"]);
         assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"));
         assert_eq!(e.count("forget_device_settings"), 1);
@@ -4607,6 +4755,38 @@ mod tests {
     }
 
     #[test]
+    fn a_cant_connect_banner_goes_when_the_phone_is_back_and_another_is_picked() {
+        let mut e = env();
+        let back = || telescope_core::link::PresenceUpdate::Reachable { phone_id: "id-a".into(), address: "10.0.0.5".into(), addresses: vec![] };
+        for (problem, stays) in [(PhoneStatus::Unreachable, false), (PhoneStatus::NotPaired, true)] {
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.link.answer(Resolution::new(problem));
+            e.plugin.select(&mut e.host, Some("id-a"), true, false);
+            e.ask_start();
+            e.plugin.select(&mut e.host, Some("id-b"), true, false);
+            assert!(e.issue("start").is_some());
+            e.link.presence_updates.lock().unwrap().push(back());
+            e.plugin.on_posted(&mut e.host, POST_PRESENCE, &serde_json::Value::Null);
+            assert_eq!(e.issue("start").is_some(), stays, "{problem:?}");
+        }
+    }
+
+    #[test]
+    fn removing_the_phone_takes_down_its_cant_connect_banner() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.add("id-b", "Galaxy");
+        e.plugin.select(&mut e.host, Some("id-a"), true, false);
+        e.ask_start();
+        assert!(e.issue("start").is_some());
+        e.ui("sources", "remove", vec![json!("id-b")]);
+        assert!(e.issue("start").is_some(), "another phone's removal leaves it");
+        e.ui("sources", "remove", vec![json!("id-a")]);
+        assert!(e.issue("start").is_none());
+    }
+
+    #[test]
     fn pairing_the_phone_again_takes_down_its_cant_connect_banner() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -4635,6 +4815,31 @@ mod tests {
         e.ask_start(); // a later problem with the phone stays up when another phone pairs
         e.add("id-b", "Galaxy");
         assert_eq!(e.issue("start").unwrap().title, "Can't connect to the phone");
+    }
+
+    #[test]
+    fn adding_a_camera_that_is_no_phone_takes_down_the_no_source_banner() {
+        let mut e = env();
+        e.ask_start();
+        assert_eq!(e.issue("start").unwrap().title, "No source yet");
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
+        e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+        assert!(e.issue("start").is_none());
+    }
+
+    #[test]
+    fn a_camera_added_while_another_is_live_waits_in_the_list() {
+        for live in [true, false] {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            (e.host.streaming, e.host.focused) = (live, Some("id-a".into()));
+            e.plugin.conn().streaming = live;
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
+            e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+            assert_eq!(e.plugin.conn().selected_id.as_deref(), Some(if live { "id-a" } else { "cam:1" }));
+            assert!(!e.host.calls.iter().any(|c| c.starts_with("stop_stream")), "{:?}", e.host.calls);
+            assert!(e.plugin.picker_names.iter().any(|n| n == "Porch"), "{:?}", e.plugin.picker_names);
+        }
     }
 
     #[test]
@@ -4711,6 +4916,33 @@ mod tests {
         assert_eq!(e.shared.phones().len(), 1);
         e.ui("card", "add-closed", vec![]);
         assert_eq!(e.props("card")["add-open"], false);
+    }
+
+    #[test]
+    fn a_scanned_phone_with_a_saved_ones_id_and_another_certificate_isnt_saved() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let saved = e.shared.phones();
+        for cert in ["cd".repeat(32), saved[0].cert_sha256.clone()] {
+            let same = cert == saved[0].cert_sha256;
+            e.ui("card", "add-kind-picked", vec![json!("phone")]);
+            let offer = e.link.offer.lock().unwrap().clone().unwrap();
+            *offer.paired.lock().unwrap() = Some(PairedPhone { token: "new".into(), cert_sha256: cert, ..phone("id-a", "Pixel") });
+            e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+            e.settle();
+            let card = e.props("card");
+            assert_eq!((card["paired"] == true, card["qr-size"] == 0 && card["wifi-text"].as_str().unwrap().contains("Remove it in Settings")), (same, !same));
+            let now = e.shared.phones();
+            assert_eq!((now.len(), now[0].token == "new", &now[0].cert_sha256), (1, same, &saved[0].cert_sha256));
+            assert!(offer.revoked.load(std::sync::atomic::Ordering::SeqCst), "the code is used up");
+            e.ui("card", "add-closed", vec![]);
+        }
+        // One that paired just before the dialog closed
+        let saved = e.shared.phones();
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        *e.link.offer.lock().unwrap().clone().unwrap().paired.lock().unwrap() = Some(PairedPhone { token: "newer".into(), cert_sha256: "cd".repeat(32), ..phone("id-a", "Pixel") });
+        e.ui("card", "add-closed", vec![]);
+        assert_eq!(e.shared.phones(), saved);
     }
 
     fn told_guide(e: &Env, about: &str) -> Vec<Value> {
@@ -4894,6 +5126,42 @@ mod tests {
     }
 
     #[test]
+    fn other_programs_have_a_row_that_switches_their_plugin_on_while_it_is_off() {
+        let mut e = env();
+        e.host.plugins_off.insert(PROGRAMS.into(), "PipeWire input".into());
+        e.ui("card", "add-source", vec![]);
+        // macOS has nothing to read other programs through
+        let offered = cfg!(any(windows, target_os = "linux"));
+        assert_eq!(add_rows(&mut e).contains(&"system:program".to_string()), offered);
+        if offered {
+            pick_row(&mut e, "system:program");
+            assert_eq!(e.props("card")["add-open"], false);
+            assert!(e.called("switch_on_plugin spout"));
+        }
+    }
+
+    #[test]
+    fn other_programs_that_share_now_are_on_their_plugins_step() {
+        let mut e = env();
+        let offer = SourceKindOffer { id: PROGRAMS.into(), title: "Another program".into(), how_to: "None now".into(), systems: vec!["program".into()], ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
+        let game = telescope_core::event::FoundSource { id: "spout:gamescope".into(), name: "gamescope".into(), kind: "Shared".into(), address: String::new(), icon: "monitor".into() };
+        e.plugin.on_event(&mut e.host, &Event::PluggedKindSources { kind: PROGRAMS.into(), sources: vec![game], note: String::new() });
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:program");
+        let card = e.props("card");
+        assert_eq!((&card["add-kind"], &card["step-plugged-title"], &card["step-plugged"][0]["name"]), (&json!("spout"), &json!("Sharing now"), &json!("gamescope")));
+        assert_eq!(card["how-to"], "", "the empty list's words go once there's a program");
+        assert!(!e.called("switch_on_plugin spout"));
+        e.ui("card", "add-found", vec![json!("spout:gamescope")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::FoundSourceAdded { source_id } if source_id == "spout:gamescope")));
+        e.plugin.on_event(&mut e.host, &Event::PluggedKindSources { kind: PROGRAMS.into(), sources: vec![], note: String::new() });
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:program");
+        assert_eq!(e.props("card")["how-to"], "None now");
+    }
+
+    #[test]
     fn a_kind_that_names_no_system_this_version_knows_has_a_row_on_the_first_screen() {
         let mut e = env();
         // What an added plugin from before systems sends
@@ -5023,7 +5291,6 @@ mod tests {
         assert_eq!(e.props("card")["update-text"], "Update over USB");
         e.link.checks.lock().unwrap().clear();
         e.ui("card", "update", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
         e.settle();
         assert_eq!(*e.link.installs.lock().unwrap(), [("serial-1".to_string(), "Telescope.apk".to_string())]);
         assert_eq!(e.props("card")["note-text"], "Phone app updated. Open Telescope on the phone.");
@@ -5039,7 +5306,6 @@ mod tests {
         e.add("id-a", "Pixel");
         e.resolve(Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
         e.ui("card", "update", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
         e.settle();
         let stale = json!({"check_id": 0, "phone_id": "id-a", "resolution": ready(wifi())});
         e.plugin.on_event(&mut e.host, &Event::Posted { owner: NAME.into(), token: P_RESOLVED.into(), data: stale });
@@ -5226,6 +5492,24 @@ mod tests {
         e.ui("sources", "rename", vec![json!("webcam:a"), json!("Desk cam")]);
         assert_eq!(e.props("header")["names"], json!(["Browser camera", "Desk cam", "Brio", "Add a source"]));
         assert_eq!(e.plugin.get_config()["source_names"], json!({"webcam:a": "Desk cam"}));
+        let row = e.props("sources")["plugged"][0].clone();
+        assert_eq!((&row["name"], &row["auto-name"]), (&json!("Desk cam"), &json!("HD Webcam")));
+        e.ui("sources", "rename", vec![json!("webcam:a"), json!("")]);
+        assert_eq!(e.props("header")["names"], json!(["Browser camera", "HD Webcam", "Brio", "Add a source"]));
+        assert!(e.plugin.get_config().get("source_names").is_none());
+    }
+
+    #[test]
+    fn a_better_automatic_name_shows_unless_someone_typed_one() {
+        let mut e = env();
+        let offer = |e: &mut Env, name: &str| {
+            let sources = ["webcam:a", "webcam:b"].map(|id| SourceName { id: id.into(), name: name.into(), ..Default::default() }).to_vec();
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
+        };
+        offer(&mut e, "Before");
+        e.ui("sources", "rename", vec![json!("webcam:a"), json!("Before")]);
+        offer(&mut e, "Better");
+        assert_eq!(e.props("header")["names"], json!(["Before", "Better", "Add a source"]), "typed the same as the automatic one, it's still typed");
     }
 
     #[test]
@@ -5307,7 +5591,6 @@ mod tests {
         let paired = PairedPhone { id: "px".into(), name: "Pixel 8".into(), token: "t".into(), ips: vec!["192.168.1.40".into()],
                                    active_ip: Some("192.168.1.40".into()), cert_sha256: "ab".repeat(32) };
         pairing.answers.lock().unwrap().push(PairAnswer::Accepted { phone: paired });
-        std::thread::sleep(Duration::from_millis(200));
         e.settle();
         assert_eq!(add_view(&e)["paired"], true);
         assert_eq!(add_view(&e)["result-text"], "Paired with Pixel 8");
@@ -5336,7 +5619,6 @@ mod tests {
         e.link.forgotten.lock().unwrap().clear();
         let paired = PairedPhone { token: "new".into(), ..phone("px", "Pixel 8") };
         pairing.answers.lock().unwrap().push(PairAnswer::Accepted { phone: paired });
-        std::thread::sleep(Duration::from_millis(200));
         e.settle();
         let saved = e.plugin.conn().phone(Some("px")).unwrap().clone();
         assert_eq!((saved.token.as_str(), saved.name.as_str()), ("new", "Desk phone"), "the entry is replaced and keeps its name");
@@ -5383,12 +5665,10 @@ mod tests {
         e.ui("sources", "add-found", vec![json!("phone-found:px")]);
         e.settle();
         e.ui("sources", "add-confirm", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
         e.settle();
         assert_eq!(add_view(&e)["pair-status"], "Tap Accept on Pixel 8 to finish.", "still waiting on the phone");
         let paired = PairedPhone { id: "px".into(), name: "Pixel 8".into(), token: "t".into(), ips: vec![], active_ip: None, cert_sha256: "ab".repeat(32) };
         pairing.answers.lock().unwrap().push(PairAnswer::Accepted { phone: paired });
-        std::thread::sleep(Duration::from_millis(200));
         e.settle();
         assert_eq!(add_view(&e)["paired"], true);
     }
@@ -5459,7 +5739,6 @@ mod tests {
         e.settle();
         assert_eq!(add_view(&e)["code"], "123 456");
         e.ui("sources", "add-closed", vec![]);
-        std::thread::sleep(Duration::from_millis(100));
         assert!(pairing.cancelled.load(std::sync::atomic::Ordering::SeqCst));
         assert_eq!(e.props("sources")["add-open"], false);
     }
@@ -5488,7 +5767,6 @@ mod tests {
         e.link.hellos.lock().unwrap().insert("s1".into(), usb_hello("one", "One"));
         e.link.hellos.lock().unwrap().insert("s2".into(), UsbHello { cert_sha256: "cd".repeat(32), ..usb_hello("two", "Two") });
         look(&mut e);
-        std::thread::sleep(Duration::from_millis(50));
         let offers = e.link.usb_offers.lock().unwrap().clone();
         assert_eq!(offers.len(), 2);
         let sent: Vec<(String, Vec<String>)> = offers.iter().map(|(h, o)| (h.phone_id.clone(), o.offered.lock().unwrap().clone())).collect();
@@ -5539,7 +5817,6 @@ mod tests {
         *e.link.usb.lock().unwrap() = vec![UsbDevice { serial: "s9".into(), state: "device".into(), model: String::new() }];
         e.link.hellos.lock().unwrap().insert("s9".into(), usb_hello("stranger", "Stranger"));
         look(&mut e);
-        std::thread::sleep(Duration::from_millis(50));
         let offer = e.link.usb_offers.lock().unwrap()[0].1.clone();
         // Whatever took it claims the saved phone's id with a certificate of its own
         *offer.paired.lock().unwrap() = Some(PairedPhone { cert_sha256: "ee".repeat(32), ..phone("galaxy", "Galaxy S10+") });
@@ -5572,7 +5849,6 @@ mod tests {
         look(&mut e);
         on_cable(&mut e, "galaxy");
         look(&mut e);
-        std::thread::sleep(Duration::from_millis(50));
         assert_eq!(plugged(&e), ask);
         assert!(e.link.usb_offers.lock().unwrap().is_empty(), "nothing is offered without a click");
         assert_eq!(e.plugin.conn().phone(Some("galaxy")).unwrap().token, "tok");
@@ -5605,7 +5881,6 @@ mod tests {
         on_cable(&mut e, "galaxy");
         look(&mut e);
         look(&mut e);
-        std::thread::sleep(Duration::from_millis(50));
         assert!(e.link.usb_offers.lock().unwrap().is_empty());
         assert!(plugged(&e).is_empty());
         assert_eq!(e.plugin.conn().phone(Some("galaxy")).unwrap().token, "tok");
@@ -5619,7 +5894,6 @@ mod tests {
         e.settle();
         on_cable(&mut e, "galaxy");
         look(&mut e);
-        std::thread::sleep(Duration::from_millis(50));
         assert_eq!(plugged(&e), [("Galaxy S10+".to_string(), "Adding…".to_string())]);
         assert_eq!(e.link.usb_offers.lock().unwrap().len(), 1);
     }
@@ -5641,7 +5915,6 @@ mod tests {
         look(&mut e);
         assert_eq!(plugged(&e), [("Galaxy S10+".to_string(), "Adding…".to_string()), ("Pixel 8".into(), "Open Telescope on the phone to add it".into()),
                                  ("s3".into(), "Allow USB debugging on the phone".into())]);
-        std::thread::sleep(Duration::from_millis(50));
         let (made_for, offer) = e.link.usb_offers.lock().unwrap()[0].clone();
         assert_eq!(made_for, usb_hello("galaxy", "Galaxy S10+"), "the offer is for the phone that answered, its certificate included");
         assert_eq!(*offer.offered.lock().unwrap(), ["s1"]);
@@ -5827,7 +6100,6 @@ mod tests {
         assert!(e.host.events.iter().any(moved), "for what names the phone by its id");
         assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
         assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-new\")"]);
-        std::thread::sleep(Duration::from_millis(50));
         assert!(e.link.unpaired.lock().unwrap().is_empty()); // nothing to unpair: the phone forgot it already
     }
 
@@ -5901,7 +6173,6 @@ mod tests {
         e.host.focused = Some("id-a".into());
         e.link.answer(Resolution::new(PhoneStatus::Unreachable));
         e.ui("card", "route-picked", vec![json!(1)]);
-        std::thread::sleep(Duration::from_millis(50));
         e.settle();
         assert!(e.called("show_issue route Can't reach Pixel over USB"));
         assert_eq!(e.plugin.get_config()["route"], "auto");
@@ -5910,7 +6181,6 @@ mod tests {
     /// As _probe_now: the check answers with what the link says.
     fn pick_route(e: &mut Env, index: i64) {
         e.ui("card", "route-picked", vec![json!(index)]);
-        std::thread::sleep(Duration::from_millis(50));
         e.settle();
     }
 
@@ -5935,7 +6205,6 @@ mod tests {
         assert!(issue.text.contains("The stream is still running over USB and Connect via is still set to Auto."));
         e.link.answer(ready(wifi())); // on the same Wi-Fi now
         e.press("route", 0);
-        std::thread::sleep(Duration::from_millis(50));
         e.settle();
         assert_eq!(e.count("reconnect_stream"), 1);
         assert_eq!(e.plugin.get_config()["route"], "wifi");
@@ -5954,7 +6223,6 @@ mod tests {
             e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "route-picked".into(), args: vec![json!(1)] });
             e.plugin.show_selected(&mut e.host, Some("id-b"));
             assert_eq!(e.props("card")["route-current"], 0);
-            std::thread::sleep(Duration::from_millis(50));
             e.settle();
             assert!(!e.called("reconnect_stream"));
             assert_eq!(e.plugin.get_config()["route"], "auto");
@@ -6256,7 +6524,7 @@ mod tests {
     }
 
     fn offered(e: &Env) -> Vec<String> {
-        std::thread::sleep(Duration::from_millis(50));
+        e.wait_for_work();
         offer(e).offered.lock().unwrap().clone()
     }
 
@@ -6322,7 +6590,6 @@ mod tests {
         // Nothing got through adb at all: another adb took over, or the phone left adb's hands
         e.ui("card", "pick", vec![json!("s1")]);
         assert_eq!(e.props("card")["usb-text"], "Pairing Pixel 8. Keep the app open.");
-        std::thread::sleep(Duration::from_millis(50));
         let add = e.plugin.add.as_mut().unwrap();
         add.reached.store(false, std::sync::atomic::Ordering::SeqCst);
         add.chosen_at = long_ago;
@@ -6465,8 +6732,7 @@ mod tests {
         e.ui("card", "add-kind-picked", vec![json!("phone")]);
         e.ui("card", "usb-action-clicked", vec![]);
         assert_eq!(e.props("card")["usb-action"], "Agree and download", "it asks first");
-        std::thread::sleep(Duration::from_millis(20));
-        assert_eq!(*calls.lock().unwrap(), 0, "nothing starts before the answer");
+        assert!(!e.plugin.downloader.running() && *calls.lock().unwrap() == 0, "nothing starts before the answer");
         e.ui("card", "usb-action-clicked", vec![]);
         assert!(e.plugin.downloader.running());
         // Asking again while it runs: no question and no second download
@@ -6475,13 +6741,7 @@ mod tests {
         assert_eq!(e.props("card")["usb-text"], "Getting adb from Google…");
         *e.link.adb.lock().unwrap() = true;
         release.send(()).unwrap();
-        for _ in 0..200 {
-            if !e.plugin.downloader.running() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        assert!(!e.plugin.downloader.running());
+        e.settle_until(|e| !e.plugin.downloader.running());
         assert_eq!(*calls.lock().unwrap(), 1);
     }
 
@@ -6568,7 +6828,6 @@ mod tests {
         e.plugin.on_event(&mut e.host, &Event::Posted { owner: NAME.into(), token: P_USB.into(), data });
         assert!(!e.called("hand_over_stream"), "waits for the forward first");
         e.settle();
-        std::thread::sleep(Duration::from_millis(50));
         assert!(e.called("hand_over_stream"));
         assert_eq!(*tunnels.seen.lock().unwrap(), ["acquire on_ui=false", "release"]);
         // FakeHost refuses the hand-over, so the button shows to try by hand
@@ -6598,7 +6857,6 @@ mod tests {
         // The forward is still opening when the other phone comes to the front
         e.shared.conn().selected_id = Some("id-b".into());
         e.settle();
-        std::thread::sleep(Duration::from_millis(50));
         assert!(!e.called("hand_over_stream"), "{:?}", e.host.calls);
         assert_eq!(*tunnels.seen.lock().unwrap(), ["acquire on_ui=false", "release"]);
     }
@@ -6629,7 +6887,6 @@ mod tests {
             c.on_stream_start("url");
         }
         e.settle();
-        std::thread::sleep(Duration::from_millis(50));
         assert!(!e.called("hand_over_stream"), "{:?}", e.host.calls);
         assert!(!e.shared.conn().switch_usb_visible);
         assert_eq!(*tunnels.seen.lock().unwrap(), ["acquire on_ui=false", "release"]);

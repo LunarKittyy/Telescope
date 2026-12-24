@@ -20,6 +20,10 @@ checked = "48c6c1683"
 
 Click the plus button{{ <button_icon name="plus" /> }} next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
 
+{% <upcoming version="5.6.0"> %}
+**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Pick a source for each virtual camera there and press **Start streaming** to start them all.
+{% </upcoming> %}
+
 Virtual cameras
 : **Telescope** and **Telescope #2** to **#4**, one each. Adding them needs your password (Linux) or permission (Windows) once. A phone gets the same one as last time if it's free.
 
@@ -47,7 +51,7 @@ Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
 
 Needs
-: At least two of its streams running. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
+: At least two of its streams running, or one with **Cut out** on. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
 
 Pauses
 : While nothing goes to **Telescope** or that camera is off.

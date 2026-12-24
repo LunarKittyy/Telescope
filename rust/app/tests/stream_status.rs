@@ -392,7 +392,7 @@ fn eliding_label_keeps_its_full_text_available() {
     };
     r.w.ui.set_property("status", slint_interpreter::Value::String("Short".into())).unwrap();
     hover();
-    assert_eq!(says("Short"), 1, "it all shows, so no tooltip");
+    assert_eq!((says("Short"), i_slint_backend_testing::ElementHandle::find_by_element_id(&r.w.ui, "TipBody::words").count()), (1, 0), "it all shows, so no tooltip");
     r.w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(300.0, 200.0) });
     r.skip(50);
     // The readouts are on the bar while a stream is going, and the line gives way to them
@@ -406,11 +406,12 @@ fn eliding_label_keeps_its_full_text_available() {
     hover();
     // The tooltip comes up on timers that real time and the plugin threads also move, so wait for it (bounded, and a miss fails) rather than trust one fixed skip
     let mut waited = 0;
-    while says(long) < 2 && waited < 30 {
+    let tips = || i_slint_backend_testing::ElementHandle::find_by_element_id(&r.w.ui, "TipBody::words").count();
+    while tips() < 1 && waited < 30 {
         r.skip(100);
         waited += 1;
     }
-    assert_eq!(says(long), 2, "the line and its tooltip (waited {waited} x 100 ms)");
+    assert_eq!((says(long), tips()), (1, 1), "the line and its tooltip (waited {waited} x 100 ms)");
     let line = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, long).next().expect("the line");
     assert!(line.size().width < 500.0, "it gives way to the window rather than holding it open: {}", line.size().width);
     assert!(line.absolute_position().x + line.size().width <= 560.0, "and is cut off inside it");

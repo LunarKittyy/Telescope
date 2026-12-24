@@ -18,6 +18,8 @@ pub trait Worker {
     fn set_packets(&self, owners: &[String]) -> bool;
     fn parked(&self) -> bool;
     fn set_parked(&self, parked: bool);
+    /// Its frames go to another virtual camera from now on; only while it's parked, so it holds neither.
+    fn move_to(&self, _slot: u32, _canvas: (Option<u32>, Option<u32>), _label: &str) {}
     /// Reconnects that failed on the address it was pointed at then.
     fn failed_tries(&self) -> u32 {
         0

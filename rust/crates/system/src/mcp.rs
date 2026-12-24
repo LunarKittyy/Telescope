@@ -1044,7 +1044,7 @@ impl McpPlugin {
                 Err(list) => {
                     // The plugin kept something else than was asked: the whole batch goes back, so nothing is left that revert doesn't know of
                     for (name, before) in applied.iter().rev().filter(|(_, before)| before.is_object()) {
-                        host.apply_preset(name, before);
+                        host.put_back(name, before);
                     }
                     host.schedule_save();
                     self.forgive_rollback(host, &revs, &source);
@@ -1436,6 +1436,21 @@ fn moves(host: &dyn Host, before: &[(String, Value)], after: &[(String, Value)])
     out
 }
 
+/// `was` with a null at every spot that only `now` has.
+fn with_gone(now: &Value, was: &Value) -> Value {
+    match (now, was) {
+        (Value::Object(now), Value::Object(was)) => {
+            let mut out = was.clone();
+            for (key, value) in now {
+                let before = was.get(key).cloned().unwrap_or_else(|| if value.is_object() { json!({}) } else { Value::Null });
+                out.insert(key.clone(), with_gone(value, &before));
+            }
+            Value::Object(out)
+        }
+        _ => was.clone(),
+    }
+}
+
 /// What undo says about actions that moved nothing it could put back.
 fn not_restored(untracked: &[Untracked]) -> Vec<Value> {
     untracked.iter().map(|u| json!({
@@ -1498,7 +1513,7 @@ fn unwind(host: &mut dyn Host, mut changes: Vec<Change>) -> Unwound {
         let before = host.plugin_config(&plugin).unwrap_or(Value::Null);
         let undo = |host: &mut dyn Host| {
             if before.is_object() {
-                host.apply_preset(&plugin, &before);
+                host.put_back(&plugin, &before);
                 host.schedule_save();
             }
         };
@@ -1512,7 +1527,13 @@ fn unwind(host: &mut dyn Host, mut changes: Vec<Change>) -> Unwound {
             for (key, was) in &raw {
                 put_path(&mut patched, key, was.clone());
             }
-            host.apply_preset(&plugin, &patched);
+            host.put_back(&plugin, &patched);
+            // A plugin that leaves alone what a preset doesn't mention (a webcam's settings) is told what wasn't there
+            let left = host.plugin_config(&plugin).unwrap_or_else(|| patched.clone());
+            let spelled = with_gone(&left, &patched);
+            if raw.keys().any(|key| get_path(&left, key).unwrap_or(&Value::Null) != get_path(&patched, key).unwrap_or(&Value::Null)) && spelled != patched {
+                host.put_back(&plugin, &spelled);
+            }
             host.schedule_save();
             host.plugin_config(&plugin).unwrap_or(patched)
         });
@@ -1520,7 +1541,10 @@ fn unwind(host: &mut dyn Host, mut changes: Vec<Change>) -> Unwound {
             Ok(after) => {
                 let also: Vec<String> = specs.iter().filter(|s| !map.contains_key(&s.key) && s.read(&before) != s.read(&after)).map(|s| format!("{plugin}.{}", s.key)).collect();
                 if also.is_empty() {
-                    reverted.extend(map.iter().map(|(key, was)| json!({"id": format!("{plugin}.{key}"), "back_to": was})));
+                    // What the plugin wouldn't take back isn't called undone
+                    let (stuck, back): (Vec<_>, Vec<_>) = map.iter().partition(|(key, was)| raw.contains_key(*key) && get_path(&after, key).unwrap_or(&Value::Null) == get_path(&before, key).unwrap_or(&Value::Null) && get_path(&before, key).unwrap_or(&Value::Null) != *was);
+                    reverted.extend(back.iter().map(|(key, was)| json!({"id": format!("{plugin}.{key}"), "back_to": was})));
+                    left.extend(stuck.iter().map(|(key, _)| json!({"id": format!("{plugin}.{key}"), "why": "it can't be put back right now"})));
                 } else {
                     undo(host);
                     let why = format!("putting it back would also have moved {}, which has been changed since, so it was left", also.join(", "));
@@ -1674,3 +1698,14 @@ impl Plugin for McpPlugin {
 #[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod gone_tests {
+    use super::*;
+
+    #[test]
+    fn what_wasnt_there_before_is_spelled_out_as_null() {
+        let now = json!({"cameras": {"usb-1.2": {"controls": {"gain": 5}}}, "on": true});
+        assert_eq!(with_gone(&now, &json!({"cameras": {}, "on": false})), json!({"cameras": {"usb-1.2": {"controls": {"gain": null}}}, "on": false}));
+    }
+}

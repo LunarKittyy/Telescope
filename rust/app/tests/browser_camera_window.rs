@@ -91,7 +91,7 @@ fn window(name: &str) -> (Rig, Browsers) {
 fn arrive(r: &Rig, b: &Browsers, camera: &str, device: &str) {
     let feed = b.hub.join(camera).expect("room for it");
     let gen = feed.connect();
-    feed.note_hello(gen, device, "");
+    feed.note_hello(gen, on(device), "");
     let on_change = b.server.on_change.lock().unwrap().clone().expect("the server runs");
     on_change();
     r.pump();
@@ -298,4 +298,10 @@ fn start_streams_from_the_source_without_waking_a_phone() {
     r.pump();
     assert!(!did(&r, "stop "), "no phone to stop");
     assert!(r.streaming().is_empty());
+}
+
+/// "Firefox on Android" as the page says it.
+fn on(device: &str) -> telescope_link::browser::feed::Device {
+    let (browser, system) = device.split_once(" on ").unwrap_or((device, ""));
+    telescope_link::browser::feed::Device { browser: browser.into(), system: system.into(), model: String::new() }
 }
