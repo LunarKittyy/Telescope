@@ -45,6 +45,10 @@ Other AI apps that run MCP servers from a command take the same command and argu
 
 The **MCP**{{ <button_icon name="plug" /> }} button in the top bar has a dot that shows whether an AI app is connected. It lights up when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
 
+{% <upcoming version="5.5.0"> %}
+The button and the tab now show a robot{{ <button_icon name="robot" /> }}. The plug{{ <button_icon name="plug" /> }} next to it at the top is **Plugins**.
+{% </upcoming> %}
+
 {{ <shot src="steps/mcp.webp" alt="The MCP tab with a connected AI app, the Access choice, the entry to copy and the recent activity" /> }}
 
 The **MCP**{{ <button_icon name="plug" /> }} tab shows:
