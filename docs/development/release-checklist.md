@@ -32,6 +32,7 @@ That leaves a short pass on a real phone every release plus whatever sections ar
    - "Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope." in `site-docs/reference/sound.md`
    - In `site-docs/reference/sources.md`, add the Linux name to the headings **Spout capture** and **Spout send** and to the steps under them, with the same anchors. Rewrite **Linux** under Spout capture, since more than Spout2PW works by then
    - In `site-docs/guides/obs.md`, add **PipeWire output** to "Switch on **Spout send**" and "the **Spout send** card". "That needs OBS to share through Spout." goes
+   - Under **Not listed** for webcams in `site-docs/reference/sources.md`, OBS Virtual Camera is only left out on Windows
 8. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
@@ -288,7 +289,8 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/outputs/src/webcam*.rs rust/crates/outputs/src/scan_pace.rs rust/crates/outputs/src/webcam/** rust/crates/outputs/src/webcam_capture/** rust/crates/outputs/src/webcams/** rust/crates/outputs/ui/webcam.slint -->
 
-- [ ] A USB webcam shows in the source picker under its own name, and Telescope's own cameras (Telescope, OBS Virtual Camera) don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
+- [ ] A USB webcam shows in the source picker under its own name, and Telescope's own cameras don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
+- [ ] On Linux OBS Virtual Camera joins the source picker a few seconds after **Start Virtual Camera** in OBS and leaves it after **Stop Virtual Camera**. Streaming it, a stop in OBS shows the wait screen and a start brings the picture back. With Telescope's camera in the OBS scene too, both programs keep running and close normally.
 - [ ] Resolution and Frame rate on the Webcam card change what arrives. 1080p at 30 fps on a USB 2 webcam shows MJPEG on the card.
 - [ ] With the webcam open in another app (a browser's camera test page will do) Start gives a banner naming the app on Linux. Closing it there lets the stream start without any button press.
 - [ ] Unplugging the webcam mid-stream shows the wait screen and plugging it back in picks the stream up again. Plugging one in while Telescope runs adds it to the picker within a few seconds.

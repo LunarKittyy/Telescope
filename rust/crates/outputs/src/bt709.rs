@@ -1,12 +1,13 @@
 //! The finished picture as BT.709, for apps that read any camera that way whatever it says: OBS, and Chrome and Windows itself for a camera that doesn't say.
 //! Everything before the camera is BT.601 (media/src/yuv.rs), so without this greens come out too dark and skin too pink there.
+//! And the way back, for the one camera known to send BT.709 (OBS's).
 
 use telescope_core::frame::{Frame, PixelFormat};
 
-/// What U and V add to luma, then to U, then to V, out of 16384: the BT.601 matrix undone and BT.709's applied, video range on both sides.
-const LUMA: (i16, i16) = (-1893, -3407);
-const BLUE: (i16, i16) = (16689, 1878);
-const RED: (i16, i16) = (1230, 16799);
+/// What U and V add to luma, then to U, then to V, out of 16384: one matrix undone and the other applied, video range on both sides.
+type Weights = [(i16, i16); 3];
+const TO_709: Weights = [(-1893, -3407), (16689, 1878), (1230, 16799)];
+const TO_601: Weights = [(1627, 3141), (16218, -1813), (-1187, 16112)];
 
 /// What a chroma sample's U and V (128 is none) add up to with these weights, with 6 fractional bits. In 16 bit lanes, the high half of a multiply.
 #[inline(always)]
@@ -23,13 +24,13 @@ fn byte(x: i16) -> u8 {
 }
 
 #[inline(always)]
-fn convert(luma: &mut [u8], u: &mut [u8], v: &mut [u8], w: usize, cw: usize) {
+fn convert(luma: &mut [u8], u: &mut [u8], v: &mut [u8], w: usize, cw: usize, [to_luma, to_blue, to_red]: Weights) {
     let mut lift = vec![0i16; cw];
     let mut spread = vec![0i16; w];
     for ((rows, us), vs) in luma.chunks_mut(2 * w).zip(u.chunks_exact_mut(cw)).zip(v.chunks_exact_mut(cw)) {
         for ((l, u), v) in lift.iter_mut().zip(us).zip(vs) {
-            let (blue, red) = (weigh(*u, *v, BLUE), weigh(*u, *v, RED));
-            *l = weigh(*u, *v, LUMA);
+            let (blue, red) = (weigh(*u, *v, to_blue), weigh(*u, *v, to_red));
+            *l = weigh(*u, *v, to_luma);
             *u = byte((128 << 6) + blue);
             *v = byte((128 << 6) + red);
         }
@@ -47,12 +48,23 @@ fn convert(luma: &mut [u8], u: &mut [u8], v: &mut [u8], w: usize, cw: usize) {
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-fn convert_avx2(luma: &mut [u8], u: &mut [u8], v: &mut [u8], w: usize, cw: usize) {
-    convert(luma, u, v, w, cw);
+fn convert_avx2(luma: &mut [u8], u: &mut [u8], v: &mut [u8], w: usize, cw: usize, weights: Weights) {
+    convert(luma, u, v, w, cw, weights);
 }
 
 /// An I420 frame's planes as BT.709 in `out`, which keeps its allocation from one frame to the next. Empty for any other format.
 pub fn planes_into(frame: &Frame, out: &mut Vec<u8>) {
+    weighed_into(frame, out, TO_709);
+}
+
+/// A BT.709 I420 frame as BT.601, like everything Telescope works on.
+pub fn to_601(frame: &Frame) -> Frame {
+    let mut out = Vec::with_capacity(frame.data.len());
+    weighed_into(frame, &mut out, TO_601);
+    Frame::new(frame.width, frame.height, PixelFormat::I420, out)
+}
+
+fn weighed_into(frame: &Frame, out: &mut Vec<u8>, weights: Weights) {
     out.clear();
     if frame.format != PixelFormat::I420 {
         return;
@@ -72,10 +84,10 @@ pub fn planes_into(frame: &Frame, out: &mut Vec<u8>) {
     #[cfg(target_arch = "x86_64")]
     if telescope_core::image::avx2_wanted() {
         // SAFETY: the processor was just asked whether it has AVX2
-        unsafe { convert_avx2(luma, u, v, w, cw) };
+        unsafe { convert_avx2(luma, u, v, w, cw, weights) };
         return;
     }
-    convert(luma, u, v, w, cw);
+    convert(luma, u, v, w, cw, weights);
 }
 
 #[cfg(test)]
@@ -113,6 +125,17 @@ mod tests {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_bt709_picture_comes_back_as_bt601() {
+        for rgb in [[0.0, 128.0, 0.0], [255.0, 0.0, 0.0], [0.0, 0.0, 255.0], [224.0, 172.0, 140.0], [255.0, 255.0, 255.0]] {
+            let back = to_601(&flat(6, 5, yuv(rgb, BT709)));
+            let (y, u, v) = back.i420_planes().unwrap();
+            for (plane, want) in [y, u, v].into_iter().zip(yuv(rgb, BT601)) {
+                assert!(plane.iter().all(|&p| (p as f64 - want).abs() <= 1.3), "{rgb:?}: {plane:?}, not {want}");
             }
         }
     }
