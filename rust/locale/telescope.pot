@@ -423,6 +423,9 @@ msgstr ""
 msgid "Another preset has this name"
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr ""
 
@@ -3864,6 +3867,9 @@ msgstr ""
 msgid "No plugins match “{text}”."
 msgstr ""
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr ""
 
@@ -4653,6 +4659,12 @@ msgid "Pin to the bottom bar"
 msgstr ""
 
 msgid "Pinned while several streams run"
+msgstr ""
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
 msgstr ""
 
 msgid "Pivot"
@@ -5610,6 +5622,9 @@ msgstr ""
 msgid "Set how far the glow reaches."
 msgstr ""
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr ""
 
@@ -5809,8 +5824,14 @@ msgstr ""
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr ""
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
+msgstr ""
+
+msgid "Sharing now"
 msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
@@ -6502,6 +6523,12 @@ msgid "Stream from any device's web browser by scanning a code."
 msgstr ""
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
+msgstr ""
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
 msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
@@ -8198,6 +8225,12 @@ msgstr ""
 msgid "Throttling"
 msgstr ""
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr ""
 
@@ -8941,6 +8974,9 @@ msgstr ""
 msgid "Which option the shortcut picks"
 msgstr ""
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr ""
 
@@ -9018,6 +9054,12 @@ msgid "With Wait screen switched off in Plugins the whole picture gets blurred i
 msgstr ""
 
 msgid "With a free app or the browser"
+msgstr ""
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
 msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
@@ -9735,6 +9777,14 @@ msgstr ""
 msgid "pink"
 msgstr ""
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr ""
 
@@ -9809,6 +9859,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
 msgstr ""
 
 msgid "spring green"

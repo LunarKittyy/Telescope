@@ -432,6 +432,9 @@ msgstr ""
 msgid "Another preset has this name"
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Другая программа загружает видеокарту."
 
@@ -3882,6 +3885,9 @@ msgstr "Плагины еще не добавлены"
 msgid "No plugins match “{text}”."
 msgstr "Нет плагинов, соответствующих «{text}»."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Горячих клавиш пока нет"
 
@@ -4672,6 +4678,12 @@ msgstr "Закрепить на нижней панели"
 
 msgid "Pinned while several streams run"
 msgstr "Закреплено, пока идет несколько трансляций"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "Опорная точка"
@@ -5631,6 +5643,9 @@ msgstr "Задает крупность зерна пленки."
 msgid "Set how far the glow reaches."
 msgstr "Задает радиус распространения свечения."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Задай, сколько кадров в секунду захватывать. Отправители Spout не сообщают свою частоту кадров."
 
@@ -5830,9 +5845,15 @@ msgstr "Передавать эту трансляцию"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Передавать картинку этой трансляции другим программам на этом компьютере, например OBS."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Передается как {name}, пока идет эта трансляция"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Передача картинок недоступна в этой системе."
@@ -6527,6 +6548,12 @@ msgstr "Транслировать из браузера любого устро
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Транслируй из игр, OBS и других программ на этом компьютере, передающих картинку через Spout."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Транслируй из программ на этом компьютере, передающих картинку через Spout."
@@ -8257,6 +8284,12 @@ msgstr "Порог"
 msgid "Throttling"
 msgstr "Троттлинг"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "Скорость"
 
@@ -9000,6 +9033,9 @@ msgstr "Какой из адресов этого компьютера испо�
 msgid "Which option the shortcut picks"
 msgstr "Вариант, выбираемый горячей клавишей"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Какой прибор отображается на предпросмотре."
 
@@ -9078,6 +9114,12 @@ msgstr "Если плагин «Экран ожидания» выключен �
 
 msgid "With a free app or the browser"
 msgstr "С бесплатным приложением или в браузере"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Без захвата Spout отправителей нет в списке источников, и карточки «Захват Spout» тоже нет."
@@ -9795,6 +9837,14 @@ msgstr "качество картинки изображение поток вы
 msgid "pink"
 msgstr "розовый"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "прокручивается"
 
@@ -9870,6 +9920,10 @@ msgstr "умный дом свет лампа home assistant url http-запро
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "источники добавить телефон браузер камера веб-камера подключён значок глаза скрыть убрать переименовать компьютер имя sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "весенне-зеленый"
