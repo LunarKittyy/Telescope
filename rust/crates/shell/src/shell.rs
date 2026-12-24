@@ -4100,9 +4100,12 @@ mod tests {
             fn get_config(&self) -> Value {
                 json!({"name": self.0})
             }
-            fn on_event(&mut self, host: &mut dyn telescope_core::Host, _e: &Event) {
-                self.0 = "new";
-                host.save_now();
+            fn on_event(&mut self, host: &mut dyn telescope_core::Host, e: &Event) {
+                // Not on SettingsSaved, which would save again until the drain's budget ran out
+                if matches!(e, Event::StreamStopped) {
+                    self.0 = "new";
+                    host.save_now();
+                }
             }
         }
         let mut s = state();

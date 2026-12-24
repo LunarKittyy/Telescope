@@ -379,13 +379,17 @@ fn contrast_on_the_card_looks_like_the_cpu_one() {
             if format == PixelFormat::Nv12 && w == 3840 {
                 continue;
             }
+            let picture = document(w, h);
             for (name, config) in [("auto", json!({"cleanup": "contrast"})), ("fill", json!({"cleanup": "contrast", "shape": "fill"})), ("a4", json!({"cleanup": "contrast", "shape": "a4"}))] {
-                let picture = document(w, h);
                 let (card, cpu) = cleaned_both(config.clone(), frame_of(&picture, format));
-                let (plain_card, plain_cpu) = cleaned_both(json!({"shape": config["shape"].as_str().unwrap_or("auto")}), frame_of(&picture, format));
                 let (max, mean, psnr, over) = difference(&card, &cpu);
-                let (pmax, pmean, ..) = difference(&plain_card, &plain_cpu);
-                println!("contrast {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% off by more than 3 (plain straightening: max {pmax}, mean {pmean:.3})", over * 100.0);
+                println!("contrast {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% off by more than 3", over * 100.0);
+                if mean >= 1.3 || over >= 0.025 || psnr <= 40.0 {
+                    // Tells whether the straightening before it is what differs
+                    let (plain_card, plain_cpu) = cleaned_both(json!({"shape": config["shape"].as_str().unwrap_or("auto")}), frame_of(&picture, format));
+                    let (pmax, pmean, ..) = difference(&plain_card, &plain_cpu);
+                    println!("plain straightening: max {pmax}, mean {pmean:.3}");
+                }
                 if w == 1920 && name == "auto" {
                     save_png(&card, &format!("contrast-{format:?}-card"));
                     save_png(&cpu, &format!("contrast-{format:?}-cpu"));
@@ -406,8 +410,8 @@ fn black_and_white_on_the_card_looks_like_the_cpu_one() {
             if format == PixelFormat::Nv12 && w == 3840 {
                 continue;
             }
+            let picture = document(w, h);
             for (name, config) in [("auto", json!({"cleanup": "bw"})), ("fill", json!({"cleanup": "bw", "shape": "fill"}))] {
-                let picture = document(w, h);
                 let (card, cpu) = cleaned_both(config, frame_of(&picture, format));
                 let (max, mean, psnr, _) = difference(&card, &cpu);
                 // Each pixel is ink or paper: what differs is pixels that sat on the threshold and went the other way

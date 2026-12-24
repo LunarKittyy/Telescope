@@ -116,8 +116,15 @@ fn shot(r: &Rig, dir: &Option<PathBuf>, name: &str, width: f32, tall: f32) {
 
 /// Where Start streaming ends, which has to stay inside the window.
 fn start_right(r: &Rig) -> f32 {
-    let start = ElementHandle::find_by_element_id(&r.w.ui, "TelescopeWindow::start-button").next().expect("the start button");
-    start.absolute_position().x + start.size().width
+    right_of(&start_button(r))
+}
+
+fn start_button(r: &Rig) -> ElementHandle {
+    ElementHandle::find_by_element_id(&r.w.ui, "TelescopeWindow::start-button").next().expect("the start button")
+}
+
+fn right_of(e: &ElementHandle) -> f32 {
+    e.absolute_position().x + e.size().width
 }
 
 /// The chip's button, found by its tooltip's name.
@@ -358,8 +365,12 @@ fn resize(r: &Rig, width: f32) {
     offscreen::pump();
 }
 
+fn called(r: &Rig, label: &str) -> ElementHandle {
+    ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}"))
+}
+
 fn width_of(r: &Rig, label: &str) -> f32 {
-    ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
+    called(r, label).size().width
 }
 
 telescope_core::shares!(start_stays_whole_in_a_narrow_window_in_every_language: a, b, c, d, e, f);
@@ -387,10 +398,13 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             assert!(least <= most, "{lang} {state}: the window can't go under {least}");
             // Every pixel from wide to the least: the words go once and stay gone, and the name is the last to give way
             let mut icons_at = None;
+            // Looked up once: going through the whole window for each at every width was most of the time
+            let (presets, name, start) = (called(&r, &tr("Presets")), called(&r, &tr("Source")), start_button(&r));
             for width in ((least.ceil() as u32)..=1000).rev().map(|w| w as f32) {
                 resize(&r, width);
-                let (presets, name) = (width_of(&r, &tr("Presets")), width_of(&r, &tr("Source")));
-                assert!(start_right(&r) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", start_right(&r));
+                assert!([&presets, &name, &start].iter().all(|e| e.is_valid()), "{lang} {state} at {width}: a button was made anew");
+                let (presets, name) = (presets.size().width, name.size().width);
+                assert!(right_of(&start) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", right_of(&start));
                 if presets <= 36.5 {
                     icons_at.get_or_insert(width);
                 } else {
