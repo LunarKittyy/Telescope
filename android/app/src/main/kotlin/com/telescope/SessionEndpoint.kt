@@ -115,7 +115,7 @@ object SessionEndpoint {
     private const val STOPPED_HOLD_MS = 6_000L  // the computer asks within a second or two of its stream ending
 
     private const val RETRY_MS = 3_000L  // while held, what isn't right (port busy, storage full, no announcement) is tried again this often
-    private const val CHECK_MS = 60_000L  // and with all of it right, only a look whether the server still listens
+    private const val CHECK_MS = 60_000L  // and with all of it right, only a look for trouble nobody reported
 
     private val owners = mutableSetOf<String>()
     private var server: SessionServer? = null
@@ -126,7 +126,7 @@ object SessionEndpoint {
     private var presenceGeneration = 0L
     @Volatile var presenceDegraded = false
         private set
-    private var watchdog: java.util.Timer? = null
+    @Volatile private var watch: EndpointWatch? = null
     private var stoppedHold: java.util.TimerTask? = null
 
     @Synchronized
@@ -146,28 +146,24 @@ object SessionEndpoint {
         }
         presence?.hint()
         bindSoon(app)
-        if (watchdog == null) {
-            watchdog = java.util.Timer("session-rebind", true)
-            checkIn(app, RETRY_MS)
-            // On the worker: whoever changes the pairings holds their lock, which the ones holding this lock ask for
-            pairingsChanged = { binder.value.execute { synchronized(this) { checkIn(app, RETRY_MS) } } }.also(PairedComputers::addListener)
+        if (watch == null) {
+            watch = EndpointWatch(RETRY_MS, CHECK_MS) { look(app) }.also { it.later() }
+            PairedComputers.addListener(pairingsChanged)
         }
     }
 
-    private var nextCheck: java.util.TimerTask? = null
-    private var pairingsChanged: (() -> Unit)? = null  // they may not have fitted in the storage
+    private val pairingsChanged: () -> Unit = { watch?.later() }  // they may not have fitted in the storage
 
-    private fun checkIn(app: Context, ms: Long) {
-        nextCheck?.cancel()
-        nextCheck = object : java.util.TimerTask() {
-            override fun run() {
-                storageFull = !PhoneTls.save(app) or !PairedComputers.save(app)
-                rebind(app)
-                synchronized(this@SessionEndpoint) { if (nextCheck === this) checkIn(app, if (storageFull || !settled) RETRY_MS else CHECK_MS) }
-            }
-        }.also { watchdog?.schedule(it, ms) }
+    // The server's accept loop or the announcement ended without having been asked to
+    private val broke: () -> Unit = { watch?.soon() }
+
+    private fun look(app: Context): Boolean {
+        storageFull = !PhoneTls.save(app) or !PairedComputers.save(app)
+        rebind(app)
+        return !storageFull && settled
     }
 
+    @get:Synchronized
     private val settled: Boolean get() = server?.listening == true && !oldPortMissing && announcer?.settled == true
 
     // A stream just stopped: keep answering /v1/ping for a bit even if the app leaves the screen right away.
@@ -175,9 +171,7 @@ object SessionEndpoint {
     fun holdAfterStop(context: Context) {
         acquire(context, OWNER_STOPPED)
         stoppedHold?.cancel()
-        stoppedHold = object : java.util.TimerTask() {
-            override fun run() = release(OWNER_STOPPED)
-        }.also { watchdog?.schedule(it, STOPPED_HOLD_MS) }
+        stoppedHold = watch?.after(STOPPED_HOLD_MS) { release(OWNER_STOPPED) }
     }
 
     // The port was busy (the other Telescope build, an old socket after an update), the accept loop died or Android refused the LAN announcement: try again
@@ -221,12 +215,13 @@ object SessionEndpoint {
                 certSha256 = { PhoneTls.identity(app).fingerprint },
                 pairable = { NetworkPairing.requests.inFront },
                 onOldComputer = { oldComputer.asked(it) },
+                onDead = broke,
             ).also { it.start() }
         } catch (e: Exception) {
             android.util.Log.e("SessionEndpoint", "Could not start the session server", e)  // storage full saving the identity, say
             null
         }
-        if (server?.listening == true) announcer = LanAnnouncer(app).also { it.start(SessionServer.DEFAULT_PORT) }
+        if (server?.listening == true) announcer = LanAnnouncer(app, broke).also { it.start(SessionServer.DEFAULT_PORT) }
         if (server?.listening == true) bindOldPort(app)
         portBusy = server?.portBusy == true
     }
@@ -243,6 +238,7 @@ object SessionEndpoint {
                 socketFactory = PhoneTls.identity(app).serverSocketFactory(),
                 localOnly = { StreamPrefs.localOnly(app) },
                 onOldComputer = { oldComputer.asked(it) },
+                onDead = broke,
             ).also { it.start() }
         } catch (e: Exception) {
             null
@@ -264,6 +260,7 @@ object SessionEndpoint {
         val a = announcer ?: return
         a.stop()
         a.start(SessionServer.DEFAULT_PORT)
+        watch?.later()  // Android may refuse it
     }
 
     @Synchronized
@@ -275,11 +272,9 @@ object SessionEndpoint {
         presence?.stop()
         presence = null
         presenceDegraded = false
-        watchdog?.cancel()
-        watchdog = null
-        nextCheck = null
-        pairingsChanged?.let(PairedComputers::removeListener)
-        pairingsChanged = null
+        watch?.stop()
+        watch = null
+        PairedComputers.removeListener(pairingsChanged)
         server?.stop()
         server = null
         portBusy = false
