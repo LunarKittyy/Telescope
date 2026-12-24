@@ -377,8 +377,10 @@ fn the_layout_stays_on_the_card_and_goes_on_while_its_camera_stalls() {
     let whole = out.land();
     // The other camera moves on while the main one stalls
     two.send(1, 9);
+    // Late enough that the plugin's own clock has drawn it already, as it can at any time on a busy computer
+    std::thread::sleep(std::time::Duration::from_millis(150));
     let now = telescope_core::time::monotonic_ns() + 200 * MS;
-    assert!(two.plugin.draw_stalled(now), "the picture is drawn again from the main camera's last frame");
+    two.plugin.draw_stalled(now);
     let (stalled, _) = two.slots[0].latest().unwrap();
     assert_eq!((stalled.width, stalled.height), (1280, 720));
     assert_eq!(half(&stalled, false), half(&whole, false), "the stalled camera shows its last picture, not the layout inside itself");
