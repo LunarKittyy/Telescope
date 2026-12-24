@@ -62,6 +62,7 @@ fn load_phones(services: &Services) -> (ConfigFile, Phones) {
 
 pub fn pair(args: &Args, services: &Services) -> Result<(), String> {
     let (file, mut phones) = load_phones(services);
+    services.link.configure_presence(&phones.computer_id, &telescope_system::version::display_version(), &phones.phones);
     let offer = services.link.pair(&phones.computer_id, &phones.computer_name)?;
     let code = qrcode::QrCode::new(offer.payload().as_bytes()).map_err(|e| e.to_string())?;
     println!("{}", code.render::<qrcode::render::unicode::Dense1x2>().quiet_zone(true).build());

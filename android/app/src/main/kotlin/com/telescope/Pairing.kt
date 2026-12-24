@@ -93,10 +93,24 @@ fun ignoresOffer(raw: String, removed: Set<String>): Boolean = when (val parsed 
 }
 
 // HMAC-SHA256 under the QR's token over what the phone claims: proves it read the QR without sending the token.
-fun pairingProof(token: String, nonce: String, phoneId: String, certSha256: String): String {
+fun pairingProof(token: String, nonce: String, phoneId: String, certSha256: String): String =
+    hmacHex(token, "telescope-pair-v4\n$nonce\n$phoneId\n$certSha256")
+
+// What a computer paired before sends when it pairs again, made with the token it has. Mirrors the desktop's util.rs
+fun samePairingProof(oldToken: String, phoneId: String, certSha256: String, computerId: String, newTokenSha256: String): String =
+    hmacHex(oldToken, "telescope-same-computer-v1\n$phoneId\n$certSha256\n$computerId\n$newTokenSha256")
+
+// The proof in the computer's answer to a scanned code, "" when it has none
+fun proofInAnswer(answer: String): String = try {
+    (Json.parseToJsonElement(answer) as? kotlinx.serialization.json.JsonObject)?.get("proof")
+        ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
+} catch (_: Exception) {
+    ""
+}
+
+private fun hmacHex(token: String, message: String): String {
     val mac = javax.crypto.Mac.getInstance("HmacSHA256")
     mac.init(javax.crypto.spec.SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-    val message = "telescope-pair-v4\n$nonce\n$phoneId\n$certSha256"
     return mac.doFinal(message.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }
 

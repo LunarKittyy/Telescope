@@ -404,7 +404,8 @@ impl Link for LinkService {
         let cable = self.cable.clone().filter(|c| c.linked(serial)).ok_or(Unreachable)?;
         let forward = crate::net_pair::CableForward::open(self.tunnels.clone(), serial).ok_or(Unreachable)?;
         let serial = serial.to_string();
-        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, computer_id, computer_name, Box::new(move || cable.linked(&serial)))?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&hello.phone_id) };
+        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, &us, Box::new(move || cable.linked(&serial)))?))
     }
 
     fn presence_wake(&self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.presence.set_wake(wake); }
@@ -443,7 +444,8 @@ impl Link for LinkService {
     fn ask_to_pair(&self, phone: &telescope_core::link::FoundPhone, computer_id: &str, computer_name: &str)
                    -> Result<Arc<dyn telescope_core::link::NetworkPairing>, telescope_core::link::PairRefused> {
         let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
-        Ok(Arc::new(crate::net_pair::ask(phone, computer_id, computer_name, &addresses)?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&phone.id) };
+        Ok(Arc::new(crate::net_pair::ask(phone, &us, &addresses)?))
     }
 
     fn usb_hello(&self, serial: &str) -> Option<telescope_core::link::UsbHello> {
@@ -473,12 +475,16 @@ impl Link for LinkService {
 
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         self.presence.hint();
-        Ok(Arc::new(Offer::start(computer_id, computer_name, Arc::new(Adb::system))?))
+        let offer = Offer::start(computer_id, computer_name, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn pair_over_usb(&self, computer_id: &str, computer_name: &str, hello: &telescope_core::link::UsbHello) -> Result<Arc<dyn PairingOffer>, String> {
         let only = crate::pairing::OnlyPhone { phone_id: hello.phone_id.clone(), cert_sha256: hello.cert_sha256.clone() };
-        Ok(Arc::new(Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?))
+        let offer = Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
@@ -1108,6 +1114,26 @@ mod tests {
         assert!(search.recovery_due(127.0));
         search.capable = false;
         assert!(search.recovery_due(128.0));
+    }
+
+    #[test]
+    fn a_saved_phone_that_scans_the_code_again_hears_who_this_is() {
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let saved = |token: &str| PairedPhone { id: "phone-1".into(), name: "Phone".into(), token: token.into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
+        link.configure_presence("computer", "5.5.0", &[saved("old-token")]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        let new = crate::util::sha256_hex(offer.server.offer.token.as_bytes());
+        let proof = crate::util::same_pairing_proof("old-token", "phone-1", &"ab".repeat(32), "computer", &new);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+        // The new token is saved by the time a phone that missed the answer asks again
+        link.configure_presence("computer", "5.5.0", &[saved(&offer.server.offer.token)]);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+
+        link.configure_presence("computer", "5.5.0", &[]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        assert!(post_offer(&offer).ends_with(r#"{"ok":true}"#));
     }
 
     #[test]

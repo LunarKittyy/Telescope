@@ -331,4 +331,16 @@ class PairingTest {
         assertTrue(base != pairingProof("t", "n", "p2", "c"))
         assertTrue(base != pairingProof("t", "n", "p", "c2"))
     }
+
+    @Test
+    fun `the proof of an earlier pairing is the one the desktop works out`() {
+        // The vector util.rs checks too
+        assertEquals("13cf9aad605eecafbc897c6cefb0de1bce65f232dff5d93cbd9157150623a846", samePairingProof("old-token", "phone-1", "ab".repeat(32), "computer-1", PairCode.tokenHash("token-0123456789abcdef")))
+    }
+
+    @Test
+    fun `the proof is read from the computer's answer`() {
+        assertEquals("abc", proofInAnswer("""{"ok":true,"proof":"abc"}"""))
+        for (none in listOf("""{"ok":true}""", "OK", "", "[1]", """{"proof":{}}""")) assertEquals("", proofInAnswer(none))
+    }
 }
