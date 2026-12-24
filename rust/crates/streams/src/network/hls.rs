@@ -285,14 +285,16 @@ impl Hls {
         self.slow = 0;
         let Some(ladder) = &mut self.ladder else { return Ok(()) };
         let Ok(lower) = pick(&ladder.variants, ladder.wanted, Some(ladder.bandwidth)) else { return Ok(()) };
-        ladder.bandwidth = lower.bandwidth;
-        let url = join(&ladder.base, &lower.uri)?;
-        telescope_core::diagnostics::events().add("INFO", "Network stream: the connection is too slow for this quality, going on with a lower one");
-        if let (Playlist::Media(media), url) = read_playlist(self.client.get(&url, None)?)? {
-            (self.url, self.current) = (url, None);
-            self.renew(media)?;
+        // One that can't be had now is tried again after the next slow ones
+        let answer = join(&ladder.base, &lower.uri).and_then(|url| self.client.get(&url, None)).and_then(read_playlist);
+        let Ok((Playlist::Media(media), url)) = answer else { return Ok(()) };
+        if media.encrypted || media.ended {
+            return Ok(());
         }
-        Ok(())
+        telescope_core::diagnostics::events().add("INFO", "Network stream: the connection is too slow for this quality, going on with a lower one");
+        ladder.bandwidth = lower.bandwidth;
+        (self.url, self.current) = (url, None);
+        self.renew(media)
     }
 }
 
