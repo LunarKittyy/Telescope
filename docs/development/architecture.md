@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 19e15099c -->
+<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: be094aaaf -->
 # Architecture
 
 How Telescope fits together, for contributors. The wire format is in [protocol.md](protocol.md) and the desktop's crates and plugin rules in [rust/ARCHITECTURE.md](../../rust/ARCHITECTURE.md).
@@ -135,7 +135,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
 | H.264 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
 | RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. RTMP senders connect to `media/src/rtmp.rs`, which passes them on to FFmpeg and limits the memory a stream may take. Their sound (AAC, Opus or G.711) becomes 48 kHz mono in `media/src/sound.rs` and `netfeed.rs` keeps it in time with the picture. Without FFmpeg the Network stream source can't open |
-| Streams over HTTP and HTTPS | `streams/src/network/http.rs` tells what an address holds from its first bytes. `client.rs` does every request (ureq, login, redirects). MJPEG goes through `multipart.rs` to the same decoder as the phone's. `hls.rs` and `playlist.rs` follow an HLS playlist's live end. FFmpeg only gets the downloaded bytes (`Media::open_byte_stream`) and `media/src/netfeed/paced.rs` plays HLS at its own speed |
+| Streams over HTTP and HTTPS | `streams/src/network/http.rs` tells what an address holds from its first bytes. `client.rs` does every request (ureq, login, redirects) and `lookup.rs` stops a stream from the internet leading into the home network. MJPEG goes through `multipart.rs` to the same decoder as the phone's. `hls.rs` and `playlist.rs` follow an HLS playlist's live end. FFmpeg only gets the downloaded bytes (`Media::open_byte_stream`) and `media/src/netfeed/paced.rs` plays HLS at its own speed |
 | Frame steps and the preview | wgpu |
 | Virtual camera | v4l2loopback on Linux, the Windows 11 camera's shared memory and UnityCapture on Windows |
 | Browser camera | str0m (WebRTC) |
