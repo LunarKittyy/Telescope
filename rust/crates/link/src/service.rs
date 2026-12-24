@@ -48,8 +48,25 @@ pub struct LinkService {
 /// How a phone can be reached, looked up ahead of its start.
 #[derive(Default)]
 struct Look {
-    found: Mutex<Option<(std::time::Instant, Resolution)>>,
+    /// Nothing while the check runs. Without a Resolution in it the check ended with no answer, and the start checks by itself.
+    ended: Mutex<Option<Option<(std::time::Instant, Resolution)>>>,
     came: std::sync::Condvar,
+}
+
+/// Ends a look when it's dropped, so a check that panics doesn't leave a start waiting.
+struct Looking(Arc<Look>);
+
+impl Looking {
+    fn found(&self, answer: Option<(std::time::Instant, Resolution)>) {
+        self.0.ended.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert(answer);
+        self.0.came.notify_all();
+    }
+}
+
+impl Drop for Looking {
+    fn drop(&mut self) {
+        self.found(None);
+    }
 }
 
 /// How long a start waits for a look under way before it checks by itself.
@@ -58,10 +75,25 @@ const LOOK_WAIT: Duration = Duration::from_secs(20);
 const LOOK_READY_FOR: Duration = Duration::from_secs(5);
 const LOOK_AWAY_FOR: Duration = Duration::from_secs(30);
 
+/// Runs a check with its look in the list, for a start to wait for.
+fn look_ahead(looks: &Mutex<HashMap<String, Arc<Look>>>, id: &str, check: impl FnOnce() -> Resolution) {
+    let look = Arc::new(Look::default());
+    looks.lock().unwrap().insert(id.to_string(), look.clone());
+    let looking = Looking(look);
+    let found = check();
+    looking.found(Some((std::time::Instant::now(), found)));
+}
+
+/// The answer from ahead for this phone, taken once. None: check now.
+fn looked(looks: &Mutex<HashMap<String, Arc<Look>>>, id: &str) -> Option<Resolution> {
+    let look = looks.lock().unwrap().remove(id)?;
+    look.take()
+}
+
 impl Look {
     fn take(&self) -> Option<Resolution> {
-        let waited = self.came.wait_timeout_while(self.found.lock().unwrap(), LOOK_WAIT, |found| found.is_none());
-        let (at, found) = waited.unwrap().0.take()?;
+        let waited = self.came.wait_timeout_while(self.ended.lock().unwrap(), LOOK_WAIT, |ended| ended.is_none());
+        let (at, found) = waited.unwrap().0.take()??;
         let good_for = if found.status == PhoneStatus::Ready { LOOK_READY_FOR } else { LOOK_AWAY_FOR };
         (at.elapsed() < good_for).then_some(found)
     }
@@ -321,14 +353,6 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>, #[cfg(target_os = "linux
 
 /// How long the session port's forward outlives its last user (two of the idle check's 3 s polls).
 const PING_FORWARD_LINGER: Duration = Duration::from_secs(6);
-
-impl LinkService {
-    /// What look_for found out about this phone, taken once.
-    fn looked(&self, phone: &PairedPhone) -> Option<Resolution> {
-        let look = self.looks.lock().unwrap().remove(&phone.id)?;
-        look.take()
-    }
-}
 
 impl Default for LinkService {
     fn default() -> Self {
@@ -595,7 +619,7 @@ impl Link for LinkService {
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         self.presence.hint();
         let _starting = self.tunnels.hold_off_switching();
-        self.shared.start_route(source_id, format, &|phone, pref| self.looked(phone).unwrap_or_else(|| self.check(phone, pref)))
+        self.shared.start_route(source_id, format, &|phone, pref| looked(&self.looks, &phone.id).unwrap_or_else(|| self.check(phone, pref)))
     }
 
     fn look_for(&self, source_id: &str) {
@@ -604,12 +628,10 @@ impl Link for LinkService {
             (c.phone(Some(source_id)).cloned(), c.route_pref)
         };
         let Some(phone) = phone else { return };
-        let look = Arc::new(Look::default());
-        self.looks.lock().unwrap().insert(phone.id.clone(), look.clone());
-        let _starting = self.tunnels.hold_off_switching();
-        let found = self.check(&phone, preference);
-        *look.found.lock().unwrap() = Some((std::time::Instant::now(), found));
-        look.came.notify_all();
+        look_ahead(&self.looks, &phone.id, || {
+            let _starting = self.tunnels.hold_off_switching();
+            self.check(&phone, preference)
+        });
     }
 
     fn forget_looks(&self) {
@@ -1416,17 +1438,45 @@ mod look_tests {
 
     #[test]
     fn a_start_takes_an_answer_from_ahead_once_and_never_an_old_one() {
-        let found = |status, ago| Look { found: Mutex::new(std::time::Instant::now().checked_sub(ago).map(|at| (at, Resolution::new(status)))), ..Look::default() };
-        let look = found(PhoneStatus::Unreachable, Duration::from_secs(10));
-        assert_eq!(look.take().map(|r| r.status), Some(PhoneStatus::Unreachable));
+        let found = |status, ago| Look { ended: Mutex::new(Some(std::time::Instant::now().checked_sub(ago).map(|at| (at, Resolution::new(status))))), ..Look::default() };
+        assert_eq!(found(PhoneStatus::Unreachable, Duration::from_secs(10)).take().map(|r| r.status), Some(PhoneStatus::Unreachable));
         assert!(found(PhoneStatus::Ready, Duration::from_secs(10)).take().is_none(), "a route can be gone by then");
         assert!(found(PhoneStatus::Unreachable, Duration::from_secs(40)).take().is_none());
-        let late = Arc::new(Look::default());
-        let other = late.clone();
-        std::thread::spawn(move || {
-            *other.found.lock().unwrap() = Some((std::time::Instant::now(), Resolution::new(PhoneStatus::Ready)));
-            other.came.notify_all();
+        let looks = Mutex::default();
+        look_ahead(&looks, "a", || Resolution::new(PhoneStatus::Ready));
+        assert_eq!(looked(&looks, "a").map(|r| r.status), Some(PhoneStatus::Ready));
+        assert!(looked(&looks, "a").is_none(), "only once");
+    }
+
+    /// Looks for "a" on a thread with this check, and what a start gets that comes while it runs, with how long it waited.
+    fn start_meanwhile(check: fn() -> Resolution) -> (Option<PhoneStatus>, Duration) {
+        let looks = Arc::<Mutex<HashMap<String, Arc<Look>>>>::default();
+        let (others, (go, gone)) = (looks.clone(), std::sync::mpsc::channel());
+        let ahead = std::thread::spawn(move || {
+            look_ahead(&others, "a", || {
+                go.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(50));
+                check()
+            });
         });
-        assert_eq!(late.take().map(|r| r.status), Some(PhoneStatus::Ready), "it waits for one under way");
+        gone.recv().unwrap();
+        let since = std::time::Instant::now();
+        let answer = looked(&looks, "a").map(|r| r.status);
+        let _ = ahead.join();
+        (answer, since.elapsed())
+    }
+
+    #[test]
+    fn a_start_waits_for_a_check_under_way() {
+        assert_eq!(start_meanwhile(|| Resolution::new(PhoneStatus::Ready)).0, Some(PhoneStatus::Ready));
+    }
+
+    #[test]
+    fn a_check_that_panics_or_never_began_leaves_no_start_waiting() {
+        let (answer, waited) = start_meanwhile(|| panic!("the check broke"));
+        assert!(answer.is_none() && waited < LOOK_WAIT / 4, "waited {waited:?}");
+        // A thread that couldn't be started has put nothing in the list
+        let since = std::time::Instant::now();
+        assert!(looked(&Mutex::default(), "a").is_none() && since.elapsed() < LOOK_WAIT / 4);
     }
 }
