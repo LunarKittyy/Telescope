@@ -80,6 +80,10 @@ Picture settings
   Telescope guesses your mains frequency (50 or 60 Hz) from your time zone to stop lights flickering. Anti-flicker is only there on Linux for now. On Windows some cameras don't offer the frame rate setting either.
   {% </fold> %}
 
+  {% <upcoming version="5.5.0"> %}
+  Each of these also works from a [keyboard shortcut or a Stream Deck](@/guides/presets-and-shortcuts.md) and the [MCP server](@/reference/mcp.md). On Windows, cameras that let Telescope set anti-flicker have it too.
+  {% </upcoming> %}
+
 Big sizes
 : Larger sizes often arrive compressed (MJPEG), because a USB 2 webcam can't usually fit raw 1080p at 30 fps through the cable.
 
@@ -184,6 +188,10 @@ Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/mobl
 4. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. Press **Add** next to the phone under **Plugged in**.
 
 Moblin has to be open on the screen, since iOS stops an app that goes to the background. The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream), which needs a separate SRT or RTMP stream in Moblin. The Mobcam stream doesn't work there. To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
+
+{% <upcoming version="5.5.0"> %}
+Moblin's sound works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Pick the microphone in Moblin.
+{% </upcoming> %}
 
 ## Network stream {#network-stream}
 

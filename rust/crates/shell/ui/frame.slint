@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -471,7 +471,8 @@ export component Banner inherits Rectangle {
         rim-w: Theme.card-outline-w;
         rim: BannerTone.rim(data.kind);
         animate background { duration: Motion.tone-for(false); easing: Motion.tone; }
-        clip: true;
+        // Only while it moves: Tab leaves out what a clip hides, and that would be every banner scrolled out of sight
+        clip: unfold.value < 1 || (swap.value > 0 && swap.value < 1);
         words := Rectangle {
             x: 0px;
             y: (unfold.value - 1) * Theme.u(3);
@@ -519,7 +520,7 @@ export component Banner inherits Rectangle {
     }
 }
 
-export component BannerArea inherits VerticalLayout {
+export component BannerArea inherits Rectangle {
     in property <[BannerData]> banners;
     callback action(string, int);
     callback dismissed(string);
@@ -528,18 +529,46 @@ export component BannerArea inherits VerticalLayout {
     // The window's left margin, so the strips start where the cards do
     in property <length> margin-left: Theme.u(8);
     in property <length> margin-right: Theme.u(8);
-    padding-left: margin-left;
-    padding-right: margin-right;
-    spacing: 0px;
-    for b[i] in banners: Banner {
-        data: b;
-        open: b.open;
-        rev: b.rev;
-        // The first strip sits Theme.u(6) under the top bar, the rest Theme.u(4) from the one above
-        lead: i == 0 ? Theme.u(6) : Theme.u(4);
-        action(n) => { root.action(b.key, n); }
-        dismissed => { root.dismissed(b.key); }
-        closed => { root.closed(b.key); }
+    // The most room they take: more banners than fit in it scroll
+    in property <length> cap: 100000px;
+    property <bool> tall: strips.preferred-height > cap + 0.5px;
+    preferred-height: min(strips.preferred-height, cap);
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.width;
+        viewport-height: strips.preferred-height;
+        interactive: root.tall;
+        strips := VerticalLayout {
+            width: root.width;
+            height: self.preferred-height;
+            padding-left: margin-left;
+            padding-right: margin-right;
+            spacing: 0px;
+            for b[i] in banners: Banner {
+                data: b;
+                open: b.open;
+                rev: b.rev;
+                // The first strip sits Theme.u(6) under the top bar, the rest Theme.u(4) from the one above
+                lead: i == 0 ? Theme.u(6) : Theme.u(4);
+                action(n) => { root.action(b.key, n); }
+                dismissed => { root.dismissed(b.key); }
+                closed => { root.closed(b.key); }
+            }
+        }
+    }
+    // In the margin beside the strips
+    if root.tall: FlickBar {
+        x: parent.width - self.width - Theme.u(2);
+        y: Theme.u(6);
+        width: Theme.u(3);
+        height: parent.height - Theme.u(6);
+        content: flick.viewport-height;
+        viewport: flick.height;
+        position <=> flick.viewport-y;
+        least-thumb: Theme.u(12);
+        thumb-radius: Theme.u(1.5);
+        pages: false;
     }
 }
 

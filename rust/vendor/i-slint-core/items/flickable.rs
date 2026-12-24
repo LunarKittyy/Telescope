@@ -519,7 +519,10 @@ impl FlickableDataInner {
             TouchPhase::Cancelled => {
                 content_x.set(new_pos.x_length());
                 content_y.set(new_pos.y_length());
-                self.last_scroll_event = Some((crate::animations::current_tick(), position));
+                // Telescope patch: as below
+                if delta != LogicalVector::default() {
+                    self.last_scroll_event = Some((crate::animations::current_tick(), position));
+                }
             }
             TouchPhase::Started => {
                 self.last_scroll_event = Some((crate::animations::current_tick(), position));
@@ -566,7 +569,10 @@ impl FlickableDataInner {
                     self.running_animation =
                         Some((crate::animations::current_tick(), [x_simulation, y_simulation]));
                 }
-                self.last_scroll_event = Some((crate::animations::current_tick(), position));
+                // Telescope patch: not at the end, or what is around the list never gets the wheel (see PATCH.txt)
+                if delta != LogicalVector::default() {
+                    self.last_scroll_event = Some((crate::animations::current_tick(), position));
+                }
             }
             TouchPhase::Ended => {
                 if self.capture_events.is_some_and(|capture| capture == CaptureEvents::MouseWheel) {

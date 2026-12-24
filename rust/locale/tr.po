@@ -4574,6 +4574,9 @@ msgstr "Bir eklentinin .zip dosyasını seç. Dosyayı bu pencereye sürükleyip
 msgid "Pick a source"
 msgstr "Bir kaynak seç"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Zaten bilgisayarında olan bir adb ya da platform-tools zip dosyasını seç."
 
@@ -7285,6 +7288,9 @@ msgstr "Kamera, görüntü kalitesi RAW ve JPEG olarak kilitliyken tek başına 
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Kamera, görüntü kalitesi RAW olarak kilitliyken JPEG çekemez."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "Kamera fotoğrafı çekemedi."

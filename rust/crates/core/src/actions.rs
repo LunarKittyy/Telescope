@@ -221,7 +221,7 @@ pub fn choice_action(id: &str, label: &str, group: &str, keywords: &str, options
     }
 }
 
-/// An action its plugin only lists once a phone that has it is connected.
+/// An action its plugin only lists while a phone or camera that has it is there.
 pub struct PhoneAction {
     pub plugin: &'static str,
     pub id: &'static str,
@@ -229,11 +229,34 @@ pub struct PhoneAction {
     pub label: &'static str,
 }
 
-/// Every such action, so a global shortcut for one can be given to the system before the phone is there.
+/// Every such action, so a global shortcut for one can be given to the system before the phone or camera is there.
 pub const PHONE_ACTIONS: &[PhoneAction] = &[
     PhoneAction { plugin: "camera_control", id: "camera.anti_flicker", label: "Anti-flicker" },
     PhoneAction { plugin: "microphone", id: "microphone.input", label: "Phone mic input" },
     PhoneAction { plugin: "stream_output", id: "stream.phone_quality", label: "Quality" },
+    PhoneAction { plugin: "webcam", id: "webcam.exposure_auto", label: "Exposure mode" },
+    PhoneAction { plugin: "webcam", id: "webcam.exposure_time", label: "Exposure time" },
+    PhoneAction { plugin: "webcam", id: "webcam.gain", label: "Gain" },
+    PhoneAction { plugin: "webcam", id: "webcam.brightness", label: "Brightness" },
+    PhoneAction { plugin: "webcam", id: "webcam.backlight", label: "Backlight compensation" },
+    PhoneAction { plugin: "webcam", id: "webcam.anti_flicker", label: "Anti-flicker" },
+    PhoneAction { plugin: "webcam", id: "webcam.frame_rate_drop", label: "Slow down in the dark" },
+    PhoneAction { plugin: "webcam", id: "webcam.white_balance_auto", label: "White balance mode" },
+    PhoneAction { plugin: "webcam", id: "webcam.white_balance", label: "Temperature" },
+    PhoneAction { plugin: "webcam", id: "webcam.saturation", label: "Saturation" },
+    PhoneAction { plugin: "webcam", id: "webcam.hue", label: "Hue" },
+    PhoneAction { plugin: "webcam", id: "webcam.contrast", label: "Contrast" },
+    PhoneAction { plugin: "webcam", id: "webcam.gamma", label: "Gamma" },
+    PhoneAction { plugin: "webcam", id: "webcam.sharpness", label: "Sharpness" },
+    PhoneAction { plugin: "webcam", id: "webcam.focus_auto", label: "Focus mode" },
+    PhoneAction { plugin: "webcam", id: "webcam.focus", label: "Focus position" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_focus", label: "Focus" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_aperture", label: "Aperture" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_exposure_comp", label: "Exposure" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_white_balance", label: "White balance" },
+    PhoneAction { plugin: "webcam", id: "webcam.zoom", label: "Zoom" },
+    PhoneAction { plugin: "webcam", id: "webcam.pan", label: "Pan" },
+    PhoneAction { plugin: "webcam", id: "webcam.tilt", label: "Tilt" },
 ];
 
 /// The built-in plugin an action belongs to. Most ids start with its name, and these are the others.

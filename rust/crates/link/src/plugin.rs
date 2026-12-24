@@ -282,6 +282,8 @@ pub struct ConnectionPlugin {
     no_phone_issue: Option<Issue>,
     /// The "Can't connect" banner and the phone it is about, while it may still be up.
     unreachable_issue: Option<(String, Issue)>,
+    /// That phone just didn't answer, which is all it takes to be over once it says it's there.
+    only_away: bool,
     desktop_version: String,
     version_notice: Option<(String, Issue)>,
     updating_phone: bool,
@@ -371,7 +373,7 @@ fn test_offer_file() -> Option<std::path::PathBuf> {
 impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
-            link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
+            link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
             updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
@@ -715,7 +717,12 @@ impl ConnectionPlugin {
                     check |= selected.as_deref() == Some(&phone_id) && self.link.presence_generation(&phone_id).is_some();
                 }
                 PresenceUpdate::Reachable { phone_id, .. } => {
-                    check |= selected.as_deref() == Some(&phone_id);
+                    let picked = selected.as_deref() == Some(&phone_id);
+                    check |= picked;
+                    // The picked one is asked how it is first; nothing else asks another one
+                    if !picked && self.only_away {
+                        self.clear_unreachable(host, &phone_id);
+                    }
                     host.clear_issue(Some("presence"), None);
                 }
                 PresenceUpdate::Restored => host.clear_issue(Some("presence"), None),
@@ -854,6 +861,7 @@ impl ConnectionPlugin {
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
                 };
                 self.unreachable_issue = Some((source_id.clone(), issue.clone()));
+                self.only_away = resolution.status == PhoneStatus::Unreachable && !resolution.other_app && !resolution.other_telescope;
                 host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
@@ -2467,9 +2475,7 @@ impl ConnectionPlugin {
         } else {
             self.refresh_picker(host); // the shown card streams: the new phone waits in the list
         }
-        if let Some(issue) = self.no_phone_issue.take() {
-            host.clear_issue(Some("start"), Some(&issue)); // a Start pressed before there was a phone left it up
-        }
+        self.has_source(host);
         if paired.reconnect {
             host.reconnect_source(&pid); // its running stream still holds the old token
         }
@@ -2576,6 +2582,7 @@ impl ConnectionPlugin {
         let Some((phone, reselect)) = self.conn().forget_phone(pid) else { return };
         let reselect = reselect.map(|first| live.or(first));
         self.sync_presence();
+        self.clear_unreachable(host, pid);
         let link = self.link.clone();
         // Unpair on the phone too when it's reachable, so it stops accepting a forgotten computer
         self.work.start(move || link.unpair(&phone));
@@ -2620,8 +2627,8 @@ impl ConnectionPlugin {
             (c.selected_id.as_deref() == pid, c.streaming)
         };
         if same && !force {
-            if pid.is_some() {
-                self.conn().pending_pick = None; // picking the phone already shown still overrules a waiting saved pick
+            if pid.is_some() && self.conn().pending_pick.take().is_some() {
+                host.schedule_save(); // picking the phone already shown still overrules a waiting saved pick
             }
             return;
         }
@@ -2642,9 +2649,20 @@ impl ConnectionPlugin {
         }
     }
 
+    /// Takes down the banner of a Start pressed before there was a source.
+    fn has_source(&mut self, host: &mut dyn Host) {
+        if let Some(issue) = self.no_phone_issue.take() {
+            host.clear_issue(Some("start"), Some(&issue));
+        }
+    }
+
     fn mark_selected(&mut self, host: &mut dyn Host, pid: Option<&str>) {
         self.conn().mark_selected(pid);
+        if pid.is_some() {
+            self.has_source(host);
+        }
         self.update_note = None;
+        host.schedule_save(); // the next start picks what is picked here
         self.refresh_picker(host);
     }
 
@@ -3026,7 +3044,14 @@ impl Plugin for ConnectionPlugin {
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
         // sync_active_profile: the restored selection, so the first real change is the one that switches profiles
-        let selected = self.conn().selected_id.clone();
+        let (selected, waiting) = {
+            let c = self.conn();
+            (c.selected_id.clone(), c.pending_pick.is_some())
+        };
+        if waiting {
+            // The panels hold the settings of the saved pick, which isn't here yet: the one shown until then gets its own
+            host.switch_device(None, selected.as_deref());
+        }
         self.active_key = selected;
         let count = self.conn().phones.len() as u32;
         host.emit(Event::PhonesChanged { count });
@@ -4401,11 +4426,24 @@ mod tests {
     }
 
     #[test]
+    fn picking_a_source_that_is_no_phone_saves_it_for_the_next_start() {
+        let mut e = env();
+        e.add("id-a", "A");
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "browser".into(), name: "Browser camera".into(), ..Default::default() }] });
+        let before = e.count("schedule_save");
+        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "browser".into() });
+        assert_eq!(e.plugin.get_config()["selected_phone"], "browser");
+        assert!(e.count("schedule_save") > before);
+    }
+
+    #[test]
     fn a_pick_made_before_the_saved_source_shows_up_wins() {
         let mut e = env();
         let source = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), ..Default::default() };
         e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "browser"})).unwrap();
+        let before = e.count("schedule_save");
         e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
+        assert!(e.count("schedule_save") > before, "or the next start waits for the browser again");
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("browser", "Browser camera")] });
         assert_eq!(e.shared.conn().selected_id.as_deref(), Some("id-a"));
         assert_eq!(e.plugin.get_config()["selected_phone"], "id-a");
@@ -4694,6 +4732,38 @@ mod tests {
     }
 
     #[test]
+    fn a_cant_connect_banner_goes_when_the_phone_is_back_and_another_is_picked() {
+        let mut e = env();
+        let back = || telescope_core::link::PresenceUpdate::Reachable { phone_id: "id-a".into(), address: "10.0.0.5".into(), addresses: vec![] };
+        for (problem, stays) in [(PhoneStatus::Unreachable, false), (PhoneStatus::NotPaired, true)] {
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.link.answer(Resolution::new(problem));
+            e.plugin.select(&mut e.host, Some("id-a"), true, false);
+            e.ask_start();
+            e.plugin.select(&mut e.host, Some("id-b"), true, false);
+            assert!(e.issue("start").is_some());
+            e.link.presence_updates.lock().unwrap().push(back());
+            e.plugin.on_posted(&mut e.host, POST_PRESENCE, &serde_json::Value::Null);
+            assert_eq!(e.issue("start").is_some(), stays, "{problem:?}");
+        }
+    }
+
+    #[test]
+    fn removing_the_phone_takes_down_its_cant_connect_banner() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.add("id-b", "Galaxy");
+        e.plugin.select(&mut e.host, Some("id-a"), true, false);
+        e.ask_start();
+        assert!(e.issue("start").is_some());
+        e.ui("sources", "remove", vec![json!("id-b")]);
+        assert!(e.issue("start").is_some(), "another phone's removal leaves it");
+        e.ui("sources", "remove", vec![json!("id-a")]);
+        assert!(e.issue("start").is_none());
+    }
+
+    #[test]
     fn pairing_the_phone_again_takes_down_its_cant_connect_banner() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -4722,6 +4792,16 @@ mod tests {
         e.ask_start(); // a later problem with the phone stays up when another phone pairs
         e.add("id-b", "Galaxy");
         assert_eq!(e.issue("start").unwrap().title, "Can't connect to the phone");
+    }
+
+    #[test]
+    fn adding_a_camera_that_is_no_phone_takes_down_the_no_source_banner() {
+        let mut e = env();
+        e.ask_start();
+        assert_eq!(e.issue("start").unwrap().title, "No source yet");
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
+        e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+        assert!(e.issue("start").is_none());
     }
 
     #[test]

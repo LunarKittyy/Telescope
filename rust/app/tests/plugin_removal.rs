@@ -131,10 +131,10 @@ pub fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs
     let browser = telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new);
     let scrcpy = telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir());
     let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery();
-    let mobcam = telescope_streams::mobcam::MobcamPlugin::new(false).without_discovery();
+    let mobcam = telescope_streams::mobcam::MobcamPlugin::new(media.clone(), false).without_discovery();
     let streams = telescope_streams::network::NetworkStreamPlugin::new(media.clone(), None);
     let microphone = telescope_audio::plugin::MicrophonePlugin::new(Arc::new(TestMic), None).with_denoise_problem(Box::new(String::new))
-        .with_source_audio(Arc::new(browser.mics())).with_source_audio(scrcpy.mics()).with_source_audio(lenslink.mics()).with_source_audio(streams.mics());
+        .with_source_audio(Arc::new(browser.mics())).with_source_audio(scrcpy.mics()).with_source_audio(lenslink.mics()).with_source_audio(mobcam.mics()).with_source_audio(streams.mics());
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(LINUX.get())),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
@@ -201,6 +201,7 @@ const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("cinema", "preview-only aids that never reach the output"),
     ("on_air", "holds a token and addresses"),
     ("qr_reader", "a tool that starts nothing a look needs"),
+    ("privacy_blur", "it hides people on every camera, so one camera's preset must not switch it off"),
     ("wait_screen", "an image path and a size cache, both machine-bound"),
     ("notes", "the teleprompter's text and display are people's own content, kept out on purpose"),
     ("browser_camera", "its address and known browsers belong to one computer"),

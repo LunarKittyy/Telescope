@@ -4583,6 +4583,9 @@ msgstr "Выбери .zip-файл плагина. Его также можно 
 msgid "Pick a source"
 msgstr "Выбери источник"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Выбери zip-архив с adb или platform-tools, который у тебя уже есть."
 
@@ -7302,6 +7305,9 @@ msgstr "Камера не может сохранять только JPEG, ес�
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Камера не может снимать в JPEG, если в настройках качества выбрано сохранение только в RAW."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "Камере не удалось сделать снимок."

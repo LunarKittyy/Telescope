@@ -969,7 +969,7 @@ pub struct Compositor {
     /// The layout has a background picture that can't be opened.
     picture_missing: bool,
     /// The background in the planes last drawn in.
-    planes: Vec<(usize, Kind, Arc<Vec<u8>>)>,
+    planes: Vec<(Arc<Rgb>, Kind, Arc<Vec<u8>>)>,
     /// The sizes a background picture was scaled to, for the tests.
     pub covered: Vec<(usize, usize)>,
     transition: Option<Active>,
@@ -1240,8 +1240,7 @@ impl Compositor {
     }
 
     fn background_planes(&mut self, plan: &Plan, kind: Kind) -> Arc<Vec<u8>> {
-        let id = Arc::as_ptr(&plan.background) as usize;
-        if let Some((_, _, data)) = self.planes.iter().find(|(i, k, _)| *i == id && *k == kind) {
+        if let Some((_, _, data)) = self.planes.iter().find(|(of, k, _)| Arc::ptr_eq(of, &plan.background) && *k == kind) {
             return data.clone();
         }
         let (w, h) = plan.size;
@@ -1251,7 +1250,7 @@ impl Compositor {
         let data = frame.data.clone();
         // the picture's and the one it leaves, no more
         self.planes.truncate(1);
-        self.planes.insert(0, (id, kind, data.clone()));
+        self.planes.insert(0, (plan.background.clone(), kind, data.clone()));
         data
     }
 

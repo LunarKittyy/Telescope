@@ -4583,6 +4583,9 @@ msgstr "Wybierz plik .zip wtyczki. Możesz też upuścić go w tym oknie."
 msgid "Pick a source"
 msgstr "Wybierz źródło"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Wybierz ZIP z adb albo z platform-tools, który już masz."
 
@@ -7302,6 +7305,9 @@ msgstr "Aparat nie może zapisać samego pliku JPEG, gdy jakość zdjęć jest z
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Aparat nie może zapisać pliku JPEG, gdy jakość zdjęć jest zablokowana na RAW."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "Aparat nie mógł zrobić zdjęcia."
