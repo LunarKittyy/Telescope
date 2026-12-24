@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Program lain sedang menyibukkan kartu grafis."
 
@@ -4582,6 +4585,12 @@ msgstr "Sematkan ke bilah bawah"
 msgid "Pinned while several streams run"
 msgstr "Disematkan saat beberapa stream berjalan"
 
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
+
 msgid "Pivot"
 msgstr "Pivot"
 
@@ -5528,6 +5537,9 @@ msgstr "Atur seberapa kasar grain film."
 msgid "Set how far the glow reaches."
 msgstr "Atur seberapa jauh jangkauan pendaran."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Atur berapa banyak gambar per detik yang diambil. Pengirim Spout tidak membagikan kecepatannya sendiri."
 
@@ -5723,9 +5735,15 @@ msgstr "Bagikan stream ini"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Bagikan gambar stream ini ke program lain di komputer ini, seperti OBS."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Dibagikan sebagai {name} selama stream ini berjalan"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Berbagi gambar tidak tersedia di sistem ini."
@@ -6139,6 +6157,12 @@ msgstr "Mulai Latar belakang dan Pembingkaian otomatis di tingkat Penghemat daya
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Mulai tata letak baru dengan stream yang berjalan disusun seperti ini."
 
+msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
+msgstr ""
+
+msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
+msgstr ""
+
 msgid "Start a second stream to get the 3D picture."
 msgstr "Mulai stream kedua untuk mendapatkan gambar 3D."
 
@@ -6407,6 +6431,12 @@ msgstr "Streaming dari browser web perangkat apa pun dengan memindai kode."
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Streaming dari game, OBS, dan program lain di komputer ini yang membagikan gambarnya melalui Spout."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Streaming dari program di komputer ini yang membagikan gambarnya melalui Spout."
@@ -8114,6 +8144,12 @@ msgstr "Ambang batas"
 msgid "Throttling"
 msgstr "Throttling"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "Throughput"
 
@@ -8850,6 +8886,9 @@ msgstr "Alamat komputer ini yang digunakan oleh link"
 msgid "Which option the shortcut picks"
 msgstr "Opsi mana yang dipilih pintasan"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Scope mana yang ditampilkan pada pratinjau."
 
@@ -8928,6 +8967,12 @@ msgstr "Jika Layar tunggu dinonaktifkan di Plugin, seluruh gambar akan diburamka
 
 msgid "With a free app or the browser"
 msgstr "Dengan aplikasi gratis atau browser"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Tanpa Tangkapan Spout, pengirim tidak ada di daftar sumber dan kartu Tangkapan Spout ikut hilang."
@@ -9631,6 +9676,14 @@ msgstr "kualitas gambar output kamera stream picture quality image stream camera
 msgid "pink"
 msgstr "merah muda"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "memutar"
 
@@ -9706,6 +9759,10 @@ msgstr "lampu smart home rumah pintar permintaan otomatisasi smart home light ho
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "sumber tambah tambahkan ponsel kamera browser webcam tercolok sembunyikan mata hapus ganti nama komputer nama sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "hijau muda"

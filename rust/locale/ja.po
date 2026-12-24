@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "別のプログラムがグラフィックス カードを占有しています。"
 
@@ -4582,6 +4585,12 @@ msgstr "下部バーにピン留め"
 msgid "Pinned while several streams run"
 msgstr "複数ストリームの実行中はピン留め中"
 
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
+
 msgid "Pivot"
 msgstr "ピボット"
 
@@ -5528,6 +5537,9 @@ msgstr "フィルム粒子の粗さを設定します。"
 msgid "Set how far the glow reaches."
 msgstr "グローの広がる範囲を設定します。"
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "1秒間に取得する画像数を設定します。Spout送信元は自身のレートを共有しません。"
 
@@ -5723,9 +5735,15 @@ msgstr "このストリームを共有"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "このコンピューターの他のプログラム（OBSなど）と、このストリームの映像を共有します。"
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "このストリームの実行中は{name}として共有されます"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "このシステムでは映像の共有を利用できません。"
@@ -6139,6 +6157,12 @@ msgstr "コンピューターが省電力モードまたはバッテリー セ�
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "実行中のストリームをこのように配置して新しいレイアウトを開始します。"
 
+msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
+msgstr ""
+
+msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
+msgstr ""
+
 msgid "Start a second stream to get the 3D picture."
 msgstr "3D映像を取得するには、2つ目のストリームを開始してください。"
 
@@ -6407,6 +6431,12 @@ msgstr "コードをスキャンして、任意のデバイスのWebブラウザ
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "このコンピューター上で、Spout経由で画像を共有しているゲームやOBS、その他のプログラムからストリーミングします。"
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "このコンピューター上で、Spout経由で画像を共有しているプログラムからストリーミングします。"
@@ -8114,6 +8144,12 @@ msgstr "しきい値"
 msgid "Throttling"
 msgstr "性能制限"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "スループット"
 
@@ -8850,6 +8886,9 @@ msgstr "リンクで使用するこのコンピューターのアドレス"
 msgid "Which option the shortcut picks"
 msgstr "ショートカットが選択するオプション"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "プレビューに表示するスコープです。"
 
@@ -8928,6 +8967,12 @@ msgstr "「プラグイン」で待機画面がオフになっている場合、
 
 msgid "With a free app or the browser"
 msgstr "無料アプリまたはブラウザーで"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spoutキャプチャのプラグインがオフだと、Spout送信元はソース選択リストに表示されず、「Spoutキャプチャ」カードも消えます。"
@@ -9631,6 +9676,14 @@ msgstr "画質 画像 ストリーム カメラ 出力 picture quality image str
 msgid "pink"
 msgstr "ピンク"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "再生中"
 
@@ -9706,6 +9759,10 @@ msgstr "スマートホーム 照明 ライト home assistant url http リクエ
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "sources add phone browser camera webcam plugged in hide eye remove rename computer name ソース 追加 スマートフォン ブラウザー カメラ ウェブカメラ USB接続 接続 非表示 目 削除 名前の変更 コンピューター 名前"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "スプリンググリーン"
