@@ -191,6 +191,9 @@ msgstr "Dodaj delikatną poświatę wokół jasnych partii, jak w starym obiekty
 msgid "Add a source"
 msgstr "Dodaj źródło"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Dodaj kontrast w średnich detalach, aby płaski obraz zyskał głębię, lub wybierz wartość poniżej 0, aby go zmiękczyć."
 
@@ -4659,6 +4662,9 @@ msgstr "Wybierz kogoś innego"
 msgid "Pick the colour that goes behind you."
 msgstr "Wybierz kolor, który ma być widoczny za tobą."
 
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "Wybierz obraz, który ma być widoczny za tobą."
 
@@ -6753,9 +6759,6 @@ msgstr "Włącz wtyczkę Podgląd, aby rysować strefy na podglądzie."
 #, python-brace-format
 msgid "Switch on {plugin}?"
 msgstr "Czy włączyć wtyczkę {plugin}?"
-
-msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
-msgstr ""
 
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Wyłącz opcjonalne wbudowane wtyczki i włącz pozostałe."

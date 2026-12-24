@@ -326,11 +326,11 @@ impl telescope_link::connection::Tunnels for NoTunnels {
     fn release(&self, _: &str, _: u16) {}
 }
 
-/// A window with everything that can sit in the top bar, a source with a long name picked and streaming.
-fn full_bar() -> Rig {
-    let r = Rig::seeded("top-bar", json!({"plugins": {"on": ["adjustments", "mcp", "on_air"]}}), |link, heard| {
+/// A window with everything that can sit in the top bar but `without`, a source with a long name picked and streaming.
+fn full_bar(without: &'static str) -> Rig {
+    let r = Rig::seeded("top-bar", json!({"plugins": {"on": ["adjustments", "mcp", "on_air"]}}), move |link, heard| {
         link.pair("pixel", "The phone on the tripod by the window");
-        vec![
+        let mut plugins = vec![
             Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>,
             Box::new(telescope_link::plugin::ConnectionPlugin::new(link.clone(), telescope_link::shared::Shared::new(std::sync::Arc::new(NoTunnels)))),
             Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()),
@@ -338,7 +338,9 @@ fn full_bar() -> Rig {
             Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(std::sync::Arc::new(telescope_link::web::SystemWeb))),
             Box::new(AdjustmentsPlugin::new(std::sync::Arc::new(telescope_media::FfmpegMedia))),
             Box::new(telescope_system::updates_plugin::UpdatesPlugin::new(std::sync::Arc::new(telescope_system::updates_plugin::RealBackend::default()), "dev")),
-        ]
+        ];
+        plugins.retain(|p| p.info().name != without);
+        plugins
     });
     r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 700.0));
     r.w.ui.show().unwrap();
@@ -362,11 +364,33 @@ fn width_of(r: &Rig, label: &str) -> f32 {
     ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
 }
 
-/// Whether Sources, Settings and Cameras show their words, which is all three or none.
+/// A widget whose plugin is off leaves the least width by its own size and the 8 px gap it had, whatever the Plugins button needs.
+#[test]
+fn the_least_width_drops_with_every_widget_that_is_switched_off() {
+    let least = |without: &'static str| {
+        let r = full_bar(without);
+        for i in 0..9 {
+            let _ = r.w.ui.set_property(&format!("h{i}-shown"), Value::Bool(true));
+        }
+        // Large enough that every bar here needs more than the window's own least width
+        let appearance = Appearance { text: TextSize::Large, density: telescope_core::host::Density::Comfortable, ..Default::default() };
+        telescope_shell::appearance::apply_to(&r.w.ui, &appearance);
+        settle(&r, 700.0);
+        (narrowest(&r), if without.is_empty() { width_of(&r, "On air") } else { 0.0 })
+    };
+    let (full, on_air) = least("");
+    let (fewer, _) = least("on_air");
+    assert!(fewer > 560.0, "{fewer} is the bar's");
+    assert!(fewer <= full - on_air - 9.0 + 0.5, "{full} with the {on_air} wide sign, {fewer} without");
+}
+
+/// Whether Sources, Settings, Plugins and Cameras show their words, which is all four or none.
 fn words(r: &Rig) -> bool {
     use telescope_core::i18n::tr;
-    let shown = [tr("Sources"), tr("Settings"), tr("Cameras")].map(|word| width_of(r, &word) > 36.5);
-    assert!(shown.iter().all(|s| *s == shown[0]), "the three go together: {shown:?}");
+    // The last of a name: in some languages the picker before Sources has the same one
+    let shown = [tr("Sources"), tr("Settings"), tr("Plugins"), tr("Cameras")]
+        .map(|word| ElementHandle::find_by_accessible_label(&r.w.ui, &word).last().unwrap_or_else(|| panic!("no {word}")).size().width > 36.5);
+    assert!(shown.iter().all(|s| *s == shown[0]), "the four go together: {shown:?}");
     shown[0]
 }
 
@@ -382,7 +406,7 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
     languages.sort(); // every share has to deal from the same order
     for lang in share.of(languages) {
         i18n::load(Some(&lang));
-        let r = full_bar();
+        let r = full_bar("");
         let set = |name: &str, on: bool| {
             let _ = r.w.ui.set_property(name, Value::Bool(on));
         };
@@ -393,9 +417,9 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             assert!((picker_wide - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state}: the bar is as before at 1380");
             let least = narrowest(&r);
             assert!(least <= most, "{lang} {state}: the window can't go under {least}");
-            // The words on Sources, Settings and Cameras go first, once, while the name and Start are still whole
+            // The words on Sources, Settings, Plugins and Cameras go first, once, while the name and Start are still whole
             let mut first_at = None;
-            for width in (901..=1380).rev().map(|w| w as f32) {
+            for width in (901..=1700).rev().step_by(10).map(|w| w as f32) {
                 resize(&r, width);
                 if !words(&r) {
                     first_at.get_or_insert(width);
@@ -405,22 +429,20 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
                 assert!((width_of(&r, &tr("Source")) - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state} at {width}: they go before the name and Presets");
                 assert!(width_of(&r, start) >= 176.0 && start_right(&r) <= width - 7.5, "{lang} {state} at {width}: and before Start");
             }
-            // Dragged back and forth over that edge, by less than a pixel at a time, it is one edge and each side stays as it is
-            if let Some(edge) = first_at {
-                let steps: Vec<f32> = (0..=16).map(|i| edge - 1.0 + i as f32 / 8.0).collect();
-                for way in [steps.clone(), steps.into_iter().rev().collect()] {
-                    let seen: Vec<bool> = way.iter().map(|w| {
-                        resize(&r, *w);
-                        let now = words(&r);
-                        offscreen::pump();
-                        assert_eq!(words(&r), now, "{lang} {state} at {w}: it flips by itself");
-                        now
-                    }).collect();
-                    assert_eq!(seen.windows(2).filter(|s| s[0] != s[1]).count(), 1, "{lang} {state} around {edge}: {seen:?}");
-                }
+            // Dragged back and forth over that edge, a quarter of a pixel at a time, it is one edge, each side stays as it is and the least width is one
+            let edge = first_at.unwrap_or_else(|| panic!("{lang} {state}: the first words never go"));
+            let steps: Vec<f32> = (0..=44).map(|i| edge - 1.0 + i as f32 / 4.0).collect();
+            for way in [steps.clone(), steps.into_iter().rev().collect()] {
+                let seen: Vec<(bool, f32)> = way.iter().map(|w| {
+                    resize(&r, *w);
+                    let now = (words(&r), narrowest(&r));
+                    offscreen::pump();
+                    assert_eq!(words(&r), now.0, "{lang} {state} at {w}: it flips by itself");
+                    now
+                }).collect();
+                assert_eq!(seen.windows(2).filter(|s| s[0].0 != s[1].0).count(), 1, "{lang} {state} around {edge}: {seen:?}");
+                assert!(seen.iter().all(|s| (s.1 - seen[0].1).abs() < 0.5), "{lang} {state} around {edge}: the words change the least width, {seen:?}");
             }
-            resize(&r, 900.0);
-            assert!((narrowest(&r) - least).abs() < 0.5, "{lang} {state}: the least width depends on the words, {least} and {}", narrowest(&r));
             // Every pixel from wide to the least: the words go once and stay gone, and the name is the last to give way
             let mut icons_at = None;
             for width in ((least.ceil() as u32)..=1000).rev().map(|w| w as f32) {

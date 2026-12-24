@@ -185,6 +185,9 @@ msgstr ""
 msgid "Add a source"
 msgstr ""
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr ""
 
@@ -4641,6 +4644,9 @@ msgstr ""
 msgid "Pick the colour that goes behind you."
 msgstr ""
 
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr ""
 
@@ -6728,9 +6734,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "Switch on {plugin}?"
-msgstr ""
-
-msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
 msgstr ""
 
 msgid "Switch the optional built-in plugins off and the rest on."

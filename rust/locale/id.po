@@ -191,6 +191,9 @@ msgstr "Tambahkan pendaran lembut di sekitar bagian yang terang, seperti lensa l
 msgid "Add a source"
 msgstr "Tambahkan sumber"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Tambahkan kontras pada detail berukuran sedang agar gambar tidak terlihat datar, atau atur di bawah 0 untuk melembutkannya."
 
@@ -4641,6 +4644,9 @@ msgstr "Pilih orang lain"
 msgid "Pick the colour that goes behind you."
 msgstr "Pilih warna untuk latar belakang Anda."
 
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "Pilih gambar untuk latar belakang Anda."
 
@@ -6723,9 +6729,6 @@ msgstr "Nyalakan plugin Pratinjau untuk menggambar zona di pratinjau."
 #, python-brace-format
 msgid "Switch on {plugin}?"
 msgstr "Ingin mengaktifkan {plugin}?"
-
-msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
-msgstr ""
 
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Nonaktifkan plugin bawaan opsional dan aktifkan sisanya."

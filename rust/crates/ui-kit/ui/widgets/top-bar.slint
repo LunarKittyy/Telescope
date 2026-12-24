@@ -1,9 +1,11 @@
 // Whether the main window's top bar is short of room: its collapsing buttons show their icon alone, all of them at once. The window
 // sets it from a width that doesn't depend on it, so it can't flip back and forth.
 export global TopBar {
-    // The first words to go: Sources, Settings and Cameras are their icons alone
+    // The first words to go: Sources, Settings, Plugins and Cameras are their icons alone
     in-out property <bool> bare;
     in-out property <bool> icons;
+    // How many gaps are missing next to a bar with every built-in widget, which then can't close: the source picker makes up for each
+    in-out property <int> missing;
     // No room for long labels: a label with a short form uses it, which comes before any button loses its word
     in-out property <bool> short;
 }

@@ -840,6 +840,14 @@ impl Window {
             }
             SValue::Void
         });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("plugins-clicked", move |_| {
+            if let Some(w) = weak.upgrade() {
+                w.state.borrow_mut().effects.push(Effect::OpenSettings("plugins".into()));
+                w.process();
+            }
+            SValue::Void
+        });
         let _ = ui.set_property("window-title", SValue::String(if telescope_core::config::dev_profile().is_some() { tr("Telescope (dev)") } else { "Telescope".to_string() }.into()));
         self.show_idle();
     }

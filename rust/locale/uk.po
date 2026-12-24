@@ -191,6 +191,9 @@ msgstr "Додає м'яке свічення навколо яскравих д
 msgid "Add a source"
 msgstr "Додати джерело"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Додає контраст середнім деталям, щоб плоска картинка виглядала об'ємнішою; значення нижче 0 пом'якшують її."
 
@@ -4659,6 +4662,9 @@ msgstr "Обрати іншу людину"
 msgid "Pick the colour that goes behind you."
 msgstr "Виберіть колір, який буде позаду вас."
 
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "Виберіть картинку, яка буде позаду вас."
 
@@ -6753,9 +6759,6 @@ msgstr "Увімкніть плагін «Попередній перегляд�
 #, python-brace-format
 msgid "Switch on {plugin}?"
 msgstr "Увімкнути {plugin}?"
-
-msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
-msgstr ""
 
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Вимкнути необов'язкові вбудовані плагіни та увімкнути решту."

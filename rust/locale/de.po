@@ -191,6 +191,9 @@ msgstr "Einen weichen Schein um helle Bereiche erzeugen, ähnlich wie bei einem 
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Kontrast in mittleren Details verstärken, damit ein flaues Bild plastischer wirkt, oder unter 0 stellen, um es weicher zu machen."
 
@@ -4650,6 +4653,9 @@ msgstr "Jemand anderen auswählen"
 msgid "Pick the colour that goes behind you."
 msgstr "Wähle die Farbe, die hinter dir erscheint."
 
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "Wähle das Bild, das hinter dir erscheint."
 
@@ -6738,9 +6744,6 @@ msgstr "Schalte das Plugin Vorschau ein, um Zonen in der Vorschau zu zeichnen."
 #, python-brace-format
 msgid "Switch on {plugin}?"
 msgstr "Möchtest du {plugin} einschalten?"
-
-msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
-msgstr ""
 
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Die optionalen integrierten Plugins ausschalten und die übrigen einschalten."

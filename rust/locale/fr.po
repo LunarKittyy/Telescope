@@ -191,6 +191,9 @@ msgstr "Ajouter un léger halo autour des zones lumineuses, à la manière d'un 
 msgid "Add a source"
 msgstr "Ajouter une source"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Ajouter du contraste aux détails intermédiaires pour donner du relief à l'image, ou descendre sous 0 pour l'adoucir."
 
@@ -4650,6 +4653,9 @@ msgstr "Choisir quelqu'un d'autre"
 msgid "Pick the colour that goes behind you."
 msgstr "Choisir la couleur qui s'affiche derrière vous."
 
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "Choisir l'image qui s'affiche derrière vous."
 
@@ -6738,9 +6744,6 @@ msgstr "Activez le plugin Aperçu pour dessiner des zones sur l'aperçu."
 #, python-brace-format
 msgid "Switch on {plugin}?"
 msgstr "Voulez-vous activer {plugin} ?"
-
-msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
-msgstr ""
 
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Désactiver les plugins intégrés optionnels et activer les autres."

@@ -1196,6 +1196,9 @@ export component ConnectionCard inherits Card {
 export component PhonePicker inherits HorizontalLayout {
     // What the name may give up in the top bar before the buttons beside it lose their words: the rest stays about a dozen characters
     out property <length> bar-give: Theme.control-w - Theme.u(74);
+    // The gap before Sources closes up with the bar's others
+    out property <length> bar-collapse: Theme.u(2);
+    out property <length> bar-saving: TopBar.icons ? self.bar-collapse : 0px;
     // What the word on Sources takes
     out property <length> bar-words: sources.word-room;
     in property <[string]> names;
@@ -1210,12 +1213,12 @@ export component PhonePicker inherits HorizontalLayout {
     // The picker's list opened or closed
     in property <[bool]> gone;
     callback picker-open(bool);
-    spacing: Theme.u(4);
+    spacing: TopBar.icons ? Theme.u(2) : Theme.u(4);
 
     // The header's controls are one height, centred on the bar by the layout that holds this
     ChoiceField {
         // A narrow top bar takes from the name after the spare room
-        min-width: Theme.u(44);
+        min-width: Theme.u(44) - TopBar.missing * Theme.u(2);
         max-width: Theme.control-w;
         horizontal-stretch: 1000;
         height: Theme.u(18);
