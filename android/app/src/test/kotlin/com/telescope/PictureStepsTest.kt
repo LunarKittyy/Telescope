@@ -58,7 +58,24 @@ class PictureStepsTest {
         val cost = StepCost()
         assertEquals(1, (0 until 15).count { cost.due() })
         assertEquals(listOf(0.0, 0.0, 0.0, 0.0, 4.0, 30.0), listOf(4.0, 90.0, 4.0, 4.0, 30.0, 40.0).map { cost.add(it, 16.0) })
+        // The next list, a lighter one, isn't blamed for the slow pictures of the one before
+        assertEquals(List(5) { 0.0 } .dropLast(1) + 4.0, List(5) { cost.add(4.0, 16.0) })
+        cost.add(20.0, 16.0)
         assertEquals(5, (0 until 5).count { cost.due() }, "after a slow one each is timed")
+    }
+
+    @Test
+    fun `the settings alone don't change a list's shape`() {
+        fun shape(text: String) = StepList.parse(1, packed(text))!!.shape
+        assertEquals(shape(list()), shape(list().replace("\"params\":\"AAAAAA==\"", "\"params\":\"AQIDBA==\"")))
+        for (other in listOf(list(width = 720), list(passes = 2), list().replace("\"source\":\"f\"", "\"source\":\"\""), list().replace("\"textures\"", "\"soft\":true,\"textures\"")))
+            assertFalse(shape(list()) == shape(other), other)
+    }
+
+    @Test
+    fun `a shader's clock stays fine after days`() {
+        assertEquals(3600f, shaderSeconds(3600L * 1_000_000_000))
+        assertEquals(2 * 3600f, shaderSeconds(48L * 3600 * 1_000_000_000))
     }
 
     @Test

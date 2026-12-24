@@ -25,14 +25,17 @@ class StepList(
         val paramBytes: ByteArray by lazy { Base64.getDecoder().decode(params) }
     }
 
-    /** [textures]: by the shader's name what it is, `input`, `last`, `passK` or `pictureK`; [blocks]: `frame` or `params`. */
+    /** [source]: empty for a pass that isn't needed now and reads as black; [soft]: kept in half floats; [textures]: by the shader's name what it is, `input`, `last`, `passK` or `pictureK`; [blocks]: `frame` or `params`. */
     @Serializable
-    class Pass(val source: String, val width: Int, val height: Int, val textures: Map<String, String>, val blocks: Map<String, String>)
+    class Pass(val source: String, val width: Int, val height: Int, val soft: Boolean = false, val textures: Map<String, String>, val blocks: Map<String, String>)
 
     @Serializable
     class Picture(val width: Int, val height: Int, val rgba: String) {
         val bytes: ByteArray by lazy { Base64.getDecoder().decode(rgba) }
     }
+
+    /** What its cost and its textures come from: the shaders and the sizes, without the settings. */
+    val shape: Any by lazy { listOf(width, height, steps.map { s -> listOf(s.vertex, s.last, s.passes.map { listOf(it.source, it.width, it.height, it.soft) }) }) }
 
     /** The number the pictures drawn with it are marked with. */
     var id = 0
@@ -138,11 +141,14 @@ class StepPlayer {
         placed(program, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, camera, turn, to, width, height, top)
     }
 
-    /** Everything [list] needs on the card, made before it is shown so no picture waits for it. */
-    fun build(list: StepList): Built {
+    /** Everything [list] needs on the card, made before it is shown so no picture waits for it. [go] is asked before each shader, which can take a phone a while. */
+    fun build(list: StepList, go: () -> Boolean): Built {
         val built = Built(
             list,
-            list.steps.map { step -> step.passes.map { pass -> programs.getOrPut(step.vertex + pass.source) { link(step.vertex, pass.source) } } },
+            list.steps.map { step -> step.passes.map { pass ->
+                if (pass.source.isEmpty()) return@map 0
+                programs.getOrPut(step.vertex + pass.source) { check(go()) { "stopped" }; link(step.vertex, pass.source) }
+            } },
             list.steps.map { step -> step.pictures.map { texture(it.width, it.height, ByteBuffer.wrap(it.bytes).direct()) } },
             list.steps.map { buffer(it.paramBytes) },
         )
@@ -157,12 +163,14 @@ class StepPlayer {
         old?.pictures?.flatten()?.takeIf { it.isNotEmpty() }?.let { GLES20.glDeleteTextures(it.size, it.toIntArray(), 0) }
         old?.buffers?.filter { it != 0 }?.takeIf { it.isNotEmpty() }?.let { GLES20.glDeleteBuffers(it.size, it.toIntArray(), 0) }
         val list = built?.list ?: return
-        val want = listOf(list.width, list.height, list.steps.map { s -> s.last to s.passes.map { it.width to it.height } })
-        if (want == shape) return
-        shape = want
+        if (list.shape == shape) return
+        shape = list.shape
         (listOf(spare) + passed + kept.values).forEach { if (it.isNotEmpty()) GLES20.glDeleteTextures(it.size, it, 0) }
         spare = IntArray(2) { texture(list.width, list.height, null) }
-        passed = list.steps.map { s -> IntArray(s.passes.size - 1) { texture(s.passes[it].width, s.passes[it].height, null) } }
+        passed = list.steps.map { s -> IntArray(s.passes.size - 1) {
+            val pass = s.passes[it]
+            if (pass.source.isEmpty()) texture(1, 1, ByteBuffer.allocateDirect(4)) else texture(pass.width, pass.height, null, pass.soft)
+        } }
         kept = list.steps.indices.filter { list.steps[it].last }.associateWith { IntArray(2) { texture(list.width, list.height, null) } }
         lastNs = 0
     }
@@ -188,11 +196,12 @@ class StepPlayer {
     }
 
     /** What [built] takes on this phone in milliseconds, tried on empty pictures in the context it was built in. For a player of its own. */
-    fun trial(built: Built): Double {
+    fun trial(built: Built, go: () -> Boolean): Double {
         show(built)
         prepare()
         // The first has the driver finish its programs, which no later picture waits for
         val times = List(4) {
+            check(go()) { "stopped" }
             val began = System.nanoTime()
             through(1 + it * 33_000_000L)
             GLES20.glFinish()
@@ -201,6 +210,8 @@ class StepPlayer {
         (listOf(spare) + passed + kept.values).forEach { if (it.isNotEmpty()) GLES20.glDeleteTextures(it.size, it, 0) }
         GLES20.glDeleteFramebuffers(1, intArrayOf(frameBuffer), 0)
         GLES20.glDeleteBuffers(1, intArrayOf(frameInfo), 0)
+        val error = GLES20.glGetError()
+        check(error == GLES20.GL_NO_ERROR) { "trying the steps: $error" }
         return times.drop(1).sorted()[1]
     }
 
@@ -214,7 +225,7 @@ class StepPlayer {
         number++
         var input = spare[0]
         val info = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder())
-        info.putFloat(list.width.toFloat()).putFloat(list.height.toFloat()).putFloat((timeNs - startNs) / 1e9f).putInt(number).putInt(0).putInt(if (hasLast) 1 else 0).rewind()
+        info.putFloat(list.width.toFloat()).putFloat(list.height.toFloat()).putFloat(shaderSeconds(timeNs - startNs)).putInt(number).putInt(0).putInt(if (hasLast) 1 else 0).rewind()
         GLES20.glBindBuffer(GLES30.GL_UNIFORM_BUFFER, frameInfo)
         GLES20.glBufferData(GLES30.GL_UNIFORM_BUFFER, 32, info, GLES20.GL_DYNAMIC_DRAW)
         GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, FRAME, frameInfo)
@@ -224,6 +235,7 @@ class StepPlayer {
             if (built.buffers[i] != 0) GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, PARAMS, built.buffers[i])
             step.passes.forEachIndexed { k, pass ->
                 val program = built.programs[i][k]
+                if (program == 0) return@forEachIndexed
                 GLES20.glUseProgram(program)
                 pass.blocks.forEach { (name, what) ->
                     GLES30.glUniformBlockBinding(program, GLES30.glGetUniformBlockIndex(program, name), if (what == "params") PARAMS else FRAME)
@@ -268,12 +280,13 @@ class StepPlayer {
         GLES20.glBindTexture(kind, texture)
     }
 
-    private fun texture(width: Int, height: Int, pixels: ByteBuffer?): Int {
+    private fun texture(width: Int, height: Int, pixels: ByteBuffer?, soft: Boolean = false): Int {
         val id = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
         for (filter in listOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, filter, GLES20.GL_LINEAR)
         for (wrap in listOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, wrap, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, if (soft) GLES30.GL_RGBA16F else GLES30.GL_RGBA8, width, height, 0, GLES20.GL_RGBA,
+            if (soft) GLES30.GL_HALF_FLOAT else GLES20.GL_UNSIGNED_BYTE, pixels)
         return id
     }
 
@@ -328,6 +341,12 @@ class StepPlayer {
             void main() { colour = vec4(texture(from, at).rgb, 1.0); }"""
     }
 }
+
+private const val SHADER_LAP_NS = 2 * 3600 * 1_000_000_000L
+
+/** A stream's age as the seconds a shader gets, as the computer's pipeline.rs counts them: from four hours on it repeats the hours from two to four, as a float gets too coarse. */
+internal fun shaderSeconds(ageNs: Long): Float =
+    ((if (ageNs < 2 * SHADER_LAP_NS) ageNs else SHADER_LAP_NS + ageNs % SHADER_LAP_NS) / 1e9).toFloat()
 
 /** A linked program, or an exception with what the driver said. */
 internal fun link(vertex: String, fragment: String): Int {

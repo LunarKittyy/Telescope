@@ -37,10 +37,13 @@ class FrameGate(private val width: Int, private val height: Int, output: Surface
     private var textureId = 0
     private val pacer = FramePacer()
     private lateinit var config: EGLConfig
-    private var player: StepPlayer? = null  // null on a phone without OpenGL ES 3, and once steps failed or took too long
+    @Volatile private var player: StepPlayer? = null  // null on a phone without OpenGL ES 3, and once steps failed or took too long
     private val builder = HandlerThread("steps-build").also { it.start() }
     private val building = Handler(builder.looper)
     private var buildContext: EGLContext = EGL14.EGL_NO_CONTEXT
+    private var nowhere: EGLSurface = EGL14.EGL_NO_SURFACE
+    @Volatile private var wanted: StepList? = null
+    @Volatile private var tried: Any? = null  // the shape of the last list that was quick enough
     private val cost = StepCost()
     private var dataSpace: Int? = null
     private var conversion: YuvConversion? = null
@@ -53,16 +56,19 @@ class FrameGate(private val width: Int, private val height: Int, output: Surface
 
     /** What to draw from now on, null for nothing. It's built beside the running pictures and shows once it's ready. */
     fun setSteps(list: StepList?) {
+        wanted = list
         building.post {
-            if (released) return@post
+            if (released || wanted !== list) return@post  // a slider being dragged sends more than can be built
             val steps = player ?: return@post
             val built = try {
                 if (list != null) {
                     useBuildContext()
-                    steps.build(list).also {
+                    steps.build(list) { !released }.also {
+                        if (tried == list.shape) return@also
                         val trial = StepPlayer()
-                        val ms = trial.trial(it)
+                        val ms = trial.trial(it) { !released }
                         if (ms > budgetMs) { trial.show(null); throw TooSlow(ms, budgetMs) }
+                        tried = list.shape
                     }
                 } else null
             } catch (e: Throwable) {
@@ -76,12 +82,13 @@ class FrameGate(private val width: Int, private val height: Int, output: Surface
     private fun useBuildContext() {
         if (buildContext != EGL14.EGL_NO_CONTEXT) return
         buildContext = EGL14.eglCreateContext(display, config, context, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
-        val nowhere = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+        nowhere = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
         check(EGL14.eglMakeCurrent(display, nowhere, nowhere, buildContext)) { "eglMakeCurrent" }
     }
 
     private fun stopSteps(e: Throwable) {
         android.util.Log.w(TAG, "The computer draws its steps itself: ${e.message}")
+        tried = null
         // Another list may be lighter; a driver that failed isn't asked again
         if (e is TooSlow) player?.show(null) else player = null
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
@@ -216,6 +223,7 @@ class FrameGate(private val width: Int, private val height: Int, output: Surface
         if (building.post {
                 if (buildContext != EGL14.EGL_NO_CONTEXT) {
                     EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                    EGL14.eglDestroySurface(display, nowhere)
                     EGL14.eglDestroyContext(display, buildContext)
                 }
                 built.countDown()
@@ -272,12 +280,14 @@ class StepCost {
     // The one after a slow one is timed too, so a phone that got slow is found out within five pictures
     fun due(): Boolean = pictures++ % 15 == 14 || over
 
-    /** Takes in a measured picture; the cost to go by, 0 until there are five. */
+    /** Takes in a measured picture; the cost to go by, 0 until there are five. One over [most] ends the steps, so what comes next is measured afresh. */
     fun add(ms: Double, most: Double): Double {
         over = ms > most
         last.addLast(ms)
         if (last.size > 5) last.removeFirst()
-        return if (last.size < 5) 0.0 else last.sorted()[2]
+        val middle = if (last.size < 5) 0.0 else last.sorted()[2]
+        if (middle > most) { last.clear(); over = false }
+        return middle
     }
 }
 

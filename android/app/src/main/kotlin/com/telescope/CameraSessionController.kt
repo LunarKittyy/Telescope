@@ -456,7 +456,7 @@ class CameraSessionController(
         return try {
             drew.clear()
             gate = FrameGate(streamWidth, streamHeight, enc.inputSurface, drew::put) { e -> post { gateFailed(e) } }.also {
-                it.budgetMs = STEPS_SHARE * 1000 / currentPhoneFps.coerceAtLeast(1)
+                it.budgetMs = stepsBudgetMs()
                 it.mayDraw = stepsAllowed
                 it.setSteps(pictureSteps)
             }
@@ -482,9 +482,12 @@ class CameraSessionController(
             stepsAllowed = StepList.allowed(thermalStatus, level, battery.isCharging, was)
             if (was != stepsAllowed) android.util.Log.i(TAG, "Drawing for the computer: $stepsAllowed (thermal status $thermalStatus, battery $level%)")
             gate?.mayDraw = stepsAllowed
+            gate?.budgetMs = stepsBudgetMs()
             handler?.postDelayed(this, STEPS_CHECK_MS)
         }
     }
+
+    private fun stepsBudgetMs() = STEPS_SHARE * 1000 / currentPhoneFps.coerceAtLeast(1)
 
     /** Draw these steps into the pictures for the computer, null for none. The first time puts the gate in, which reopens the camera; it stays in for the run after that. */
     fun setPictureSteps(list: StepList?) = post { applyPictureSteps(list) }
