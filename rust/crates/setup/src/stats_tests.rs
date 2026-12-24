@@ -809,7 +809,8 @@ fn every_pinnable_stat_has_an_icon_of_its_own_or_names_itself() {
     assert!(icons.iter().all(|(_, i)| !i.is_empty()), "{icons:?}");
     // The window's own pins
     icons.push(("fps".into(), "film"));
-    icons.push(("throughput".into(), "gauge"));
+    icons.push(("load".into(), "gauge"));
+    icons.push(("throughput".into(), "scroll"));
     let mut names: Vec<&str> = icons.iter().map(|(_, i)| *i).collect();
     names.sort();
     names.dedup();

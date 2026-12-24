@@ -108,7 +108,7 @@ impl Load {
         let parts = self.parts.iter().map(|p| tr("{label}: {value}").field("label", p.part.name()).field("value", p.text()));
         let first = if self.is_late() { self.limit.help() } else { tr("Pictures start to come late at 100%.") };
         let tip = std::iter::once(first).chain(parts).collect::<Vec<_>>().join("\n");
-        BarStat { tip, tone: if self.is_late() { "warn".into() } else { String::new() }, ..BarStat::new(bar::LOAD, &tr_ctx("how busy", "Load"), "strength", &self.text()) }
+        BarStat { tip, tone: if self.is_late() { "warn".into() } else { String::new() }, ..BarStat::new(bar::LOAD, &tr_ctx("how busy", "Load"), "gauge", &self.text()) }
     }
 }
 

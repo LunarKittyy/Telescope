@@ -977,7 +977,7 @@ impl Window {
             BarStat { id: bar::LOAD.into(), ..load },
             BarStat { sub: size, tip: camera.clone(), ..BarStat::new(bar::CAMERA, &tr("Virtual camera"), "", &camera) },
             BarStat { tip: text("fps-tip"), tone: tone("fps-tone"), ..BarStat::new(bar::FPS, &tr("Frame rate"), "film", &rate(text("fps"))) },
-            BarStat { tip: tr("How much data per second reaches this computer."), tone: tone("net-tone"), ..BarStat::new(bar::THROUGHPUT, &tr("Throughput"), "gauge", &reading(text("net"))) },
+            BarStat { tip: tr("How much data per second reaches this computer."), tone: tone("net-tone"), ..BarStat::new(bar::THROUGHPUT, &tr("Throughput"), "scroll", &reading(text("net"))) },
         ];
         let streams = self.streams.flow.try_borrow().ok().map(|flow| flow.sessions.streams.len());
         let status_shown = camera.is_empty();

@@ -360,7 +360,7 @@ fn rows_listing(snap: &Snapshot, s: &SourceSnapshot, view: View, ctx: &Context, 
     let period_ms = 1000.0 / target;
     let mut out = Vec::new();
     if let Some(load) = &snap.app.load {
-        out.push(Row::head("strength", &tr("Keeping up")));
+        out.push(Row::head("gauge", &tr("Keeping up")));
         out.push(Row::line(&tr_ctx("how busy", "Load"), load.text()).note(load.limit.name()).kind(if load.is_late() { "status_warn" } else { "" }).graph(&snap.app.series.load, 100.0).pin(bar::LOAD));
         if nerd {
             let mut parts = load.parts.clone();
@@ -502,8 +502,8 @@ fn rows_listing(snap: &Snapshot, s: &SourceSnapshot, view: View, ctx: &Context, 
     tidy(out)
 }
 
-/// The icon a pinned readout wears in the bar, one of its own for each so two numbers never look alike (the fps and throughput icons are the
-/// window's, which draws those two itself). A line without one is a text readout: the bar says its name with its value.
+/// The icon a pinned readout wears in the bar, one of its own for each so two numbers never look alike (the load, fps and throughput icons are the
+/// window's, which draws those three itself). A line without one is a text readout: the bar says its name with its value.
 fn pin_icon(id: &str) -> &'static str {
     match id {
         PIN_FRAMES_IN => "download",
