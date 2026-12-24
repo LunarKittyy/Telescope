@@ -13,6 +13,8 @@ base64.workspace = true
 # socket.rs's waits
 polling.workspace = true
 socket2.workspace = true
+# lan.rs
+mdns-sd.workspace = true
 chrono.workspace = true
 ab_glyph = "0.2"
 harfrust = "0.12"

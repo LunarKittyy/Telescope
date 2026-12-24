@@ -120,6 +120,8 @@ pub struct Gpu {
     convert_module: wgpu::ShaderModule,
     /// Download buffers to use again: mapping a new one each frame costs the card a flush.
     downloads: Mutex<Vec<wgpu::Buffer>>,
+    /// Nothing streams: what comes back isn't kept for a next frame (the last picture is let go of after the stream).
+    resting: AtomicBool,
     /// For plugin shaders: the picture so far, the sampler, the frame's info, the person mask and the step's last frame.
     frame_layout: wgpu::BindGroupLayout,
     linear: wgpu::Sampler,
@@ -496,6 +498,7 @@ impl Gpu {
             convert: Mutex::default(),
             convert_module,
             downloads: Mutex::default(),
+            resting: AtomicBool::new(false),
             frame_layout,
             linear,
             blank,
@@ -591,6 +594,16 @@ impl Gpu {
         let _ = self.device.poll(wgpu::PollType::Poll);
     }
 
+    /// The last stream stopped: lets go of what's kept, and of what still comes back, until `stream_began`.
+    pub(crate) fn rest(&self) {
+        self.resting.store(true, Ordering::SeqCst);
+        self.release_idle();
+    }
+
+    pub(crate) fn stream_began(&self) {
+        self.resting.store(false, Ordering::SeqCst);
+    }
+
     /// Waits until the card has done everything it was sent, for tests.
     #[cfg(test)]
     pub(crate) fn wait_until_idle(&self) {
@@ -605,6 +618,9 @@ impl Gpu {
 
     /// Hands textures back for the next frame of the same size.
     fn give_back(&self, textures: impl IntoIterator<Item = wgpu::Texture>) {
+        if self.resting.load(Ordering::SeqCst) {
+            return;
+        }
         let mut pool = self.pool.lock().unwrap();
         for t in textures {
             let bytes = t.width() as usize * t.height() as usize * t.format().block_copy_size(None).unwrap_or(8) as usize;
@@ -918,7 +934,7 @@ impl Gpu {
         }
         drop(mapped);
         buf.unmap();
-        if keep_buf {
+        if keep_buf && !self.resting.load(Ordering::SeqCst) {
             let mut kept = self.downloads.lock().unwrap();
             // Only what a few sizes of picture need stays; the newest is at the end
             if kept.len() == KEPT_DOWNLOADS {

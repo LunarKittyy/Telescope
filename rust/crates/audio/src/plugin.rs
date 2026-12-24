@@ -1463,6 +1463,19 @@ impl Plugin for MicrophonePlugin {
         Ok(())
     }
 
+    /// An undo switches the microphone back as well, unless it's on another camera's stream by now.
+    fn put_back(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.apply_preset(host, cfg)?;
+        let theirs = matches!((&self.stream, host.focused_source_id()), (Some(on), Some(focused)) if *on != focused);
+        if let Some(on) = cfg.get("enabled").and_then(Value::as_bool).filter(|_| !theirs) {
+            let mut h = Hosted(host);
+            self.pending = None;
+            self.set_enabled(&mut h, on);
+            self.show_toggle(&mut h);
+        }
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         let enabled = self.pending.unwrap_or(self.enabled);
         if !enabled {
