@@ -2622,6 +2622,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "ज़्यादा क्वालिटी से बड़ी और साफ़ JPEG फ़ाइलें मिलती हैं."
 
@@ -4292,6 +4298,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "तस्वीर के उन हिस्सों की रूपरेखा दिखाएं जो फ़ोकस में हैं."
 
@@ -5608,12 +5617,6 @@ msgstr "सेट करें कि फ़िल्म ग्रेन कि�
 msgid "Set how far the glow reaches."
 msgstr "सेट करें कि ग्लो कितनी दूर तक पहुंचे."
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "तय करें कि प्रति सेकंड कितनी तस्वीरें लेनी हैं. Spout सेंडर अपना रेट शेयर नहीं करते."
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "सेट करें कि तस्वीर में आपका कितना हिस्सा दिखे, सिर्फ़ आपके सिर से लेकर पूरे शरीर तक."
 
@@ -6493,6 +6496,9 @@ msgstr "वाइड लेंस (दाएं) या लॉन्ग ले�
 msgid "Straighten the marked sheet."
 msgstr "चिह्नित किए गए पन्ने को सीधा करें."
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Android 12 या उससे नए फ़ोन का कैमरा adb से स्ट्रीम करें, उस पर Telescope ऐप के बिना."
 
@@ -7169,7 +7175,7 @@ msgstr "अभी कनेक्टेड AI ऐप्स"
 msgid "The AI hasn't changed anything."
 msgstr "AI ने कुछ नहीं बदला है."
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7669,6 +7675,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "फ़ोन का माइक्रोफ़ोन उपयोग में है"
+
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -9036,18 +9045,6 @@ msgstr "प्लगइन्स में वेट स्क्रीन ब�
 
 msgid "With a free app or the browser"
 msgstr "मुफ़्त ऐप या ब्राउज़र से"
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Spout कैप्चर के बिना Spout सेंडर स्रोत की सूची में नहीं हैं, और Spout कैप्चर कार्ड भी गायब है."
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "Spout भेजें प्लगइन के बिना Spout भेजें कार्ड नहीं रहता और कोई तस्वीर शेयर नहीं होती."
 
 msgid "Without it you're asked for your password again after a restart."
 msgstr ""
@@ -11974,6 +11971,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "पलटना, घुमाव, ज़ूम, पैन और खिंचाव को वापस डिफ़ॉल्ट पर सेट करें."
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "तय करें कि प्रति सेकंड कितनी तस्वीरें लेनी हैं. Spout सेंडर अपना रेट शेयर नहीं करते."
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "लाइट्स की फ़्लिकरिंग या बैंडिंग रोकने के लिए इसे अपनी बिजली की फ़्रीक्वेंसी पर सेट करें."
 
@@ -12939,6 +12939,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Spout कैप्चर के बिना सेंडर डिवाइस पिकर में नहीं दिखते और Spout कैप्चर कार्ड भी हट जाता है."
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Spout कैप्चर के बिना Spout सेंडर स्रोत की सूची में नहीं हैं, और Spout कैप्चर कार्ड भी गायब है."
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "Spout भेजें प्लगइन के बिना Spout भेजें कार्ड नहीं रहता और कोई तस्वीर शेयर नहीं होती."
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "इसके बिना AI ऐप्स Telescope से कनेक्ट नहीं हो सकते."

@@ -2625,6 +2625,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "Вища якість дає більші й чистіші файли JPEG."
 
@@ -4301,6 +4307,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Обводити частини картинки, які у фокусі."
 
@@ -5620,12 +5629,6 @@ msgstr "Встановлює розмір зернистості плівки."
 msgid "Set how far the glow reaches."
 msgstr "Визначає радіус поширення сяйва."
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "Вкажіть, скільки картинок на секунду знімати. Відправники Spout не передають власну частоту."
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "Налаштуйте, яка частина вашого тіла потрапляє в кадр: від лише голови до повного зросту."
 
@@ -6508,6 +6511,9 @@ msgstr "Випрямляє викривлені лінії ширококутн�
 msgid "Straighten the marked sheet."
 msgstr "Вирівняти позначений аркуш."
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Транслювати камеру телефону Android 12 або новішого через adb, без додатка Telescope на ньому."
 
@@ -7185,7 +7191,7 @@ msgstr "Додатки ШІ, підключені зараз"
 msgid "The AI hasn't changed anything."
 msgstr "ШІ нічого не змінював."
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7685,6 +7691,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Мікрофон телефону використовується"
+
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -9053,18 +9062,6 @@ msgstr "Якщо «Екран очікування» вимкнено у Пла�
 
 msgid "With a free app or the browser"
 msgstr "З безкоштовним додатком або в браузері"
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Без захоплення Spout відправників немає у списку джерел, і картки «Захоплення Spout» теж немає."
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "Без плагіна «Надсилання Spout» картка «Надсилання Spout» зникне, і картинка ні з ким не передається."
 
 msgid "Without it you're asked for your password again after a restart."
 msgstr ""
@@ -12001,6 +11998,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "Скинути віддзеркалення, поворот, масштаб, панорамування та розтягнення до початкових."
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "Вкажіть, скільки картинок на секунду знімати. Відправники Spout не передають власну частоту."
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "Виберіть частоту вашої електромережі, щоб прибрати мерехтіння освітлення та смуги на зображенні."
 
@@ -12968,6 +12968,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Без захоплення Spout відправників немає у списку вибору пристроїв, а картка «Захоплення Spout» також зникає."
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Без захоплення Spout відправників немає у списку джерел, і картки «Захоплення Spout» теж немає."
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "Без плагіна «Надсилання Spout» картка «Надсилання Spout» зникне, і картинка ні з ким не передається."
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Без нього ШІ-додатки не можуть підключитися до Telescope."

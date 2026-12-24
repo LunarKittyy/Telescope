@@ -236,6 +236,21 @@ fn off(r: &Rig) -> Vec<String> {
 }
 
 #[test]
+fn switching_an_added_plugin_off_shows_its_own_text_first() {
+    let mut r = rig(vec![], &[]);
+    added(&r.plugins, "lamp", json!({"when_off": "The lamp on your desk stays dark."}));
+    added(&r.plugins, "quiet", json!({}));
+    r.panel.refresh();
+    let mut asked = vec![];
+    for name in ["lamp", "quiet"] {
+        flip(&mut r, name, true, &mut yes);
+        flip(&mut r, name, false, &mut |q| { asked.push(q.text.clone()); false });
+    }
+    let kept = "Its settings are saved for when you switch it back on.";
+    assert_eq!(asked, [format!("The lamp on your desk stays dark.\n\n{kept}"), kept.to_string()]);
+}
+
+#[test]
 fn switching_off_asks_first_names_what_goes_and_waits_for_a_restart() {
     let mut r = rig(builtins(), &all_running());
     let connection = tile(&r.panel, "Connection");

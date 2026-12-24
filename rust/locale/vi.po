@@ -2619,6 +2619,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "Chất lượng cao hơn cho tệp JPEG sắc nét hơn nhưng dung lượng lớn hơn."
 
@@ -4283,6 +4289,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Viền nổi các vùng đang nét trong ảnh."
 
@@ -5596,12 +5605,6 @@ msgstr "Đặt độ thô của hạt phim."
 msgid "Set how far the glow reaches."
 msgstr "Đặt phạm vi lan tỏa của ánh sáng."
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "Đặt số ảnh lấy mỗi giây. Các nguồn gửi Spout không chia sẻ tốc độ của riêng mình."
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "Đặt phạm vi hiển thị cơ thể bạn trong ảnh, từ phần đầu cho đến toàn thân."
 
@@ -6478,6 +6481,9 @@ msgstr "Nắn thẳng các đường cong của ống kính góc rộng (bên ph
 msgid "Straighten the marked sheet."
 msgstr "Làm thẳng tờ giấy đã đánh dấu."
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Truyền phát camera của điện thoại Android 12 trở lên qua adb, không cần cài ứng dụng Telescope trên máy đó."
 
@@ -7153,7 +7159,7 @@ msgstr "Các ứng dụng AI đang kết nối lúc này"
 msgid "The AI hasn't changed anything."
 msgstr "AI chưa thay đổi gì cả."
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7653,6 +7659,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "Micrô của điện thoại đang được sử dụng"
+
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -9019,18 +9028,6 @@ msgstr "Khi đã tắt Màn hình chờ trong Tiện ích bổ sung, toàn bộ 
 
 msgid "With a free app or the browser"
 msgstr "Với ứng dụng miễn phí hoặc trình duyệt"
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Nếu không có Thu hình Spout, các bộ gửi sẽ không còn trong danh sách chọn nguồn, và thẻ Thu hình Spout cũng biến mất."
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "Nếu thiếu tiện ích bổ sung Gửi Spout, thẻ Gửi Spout sẽ biến mất và không có hình ảnh nào được chia sẻ."
 
 msgid "Without it you're asked for your password again after a restart."
 msgstr ""
@@ -11947,6 +11944,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "Đặt lật, xoay, thu phóng, lia và kéo giãn về lại mặc định."
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "Đặt số ảnh lấy mỗi giây. Các nguồn gửi Spout không chia sẻ tốc độ của riêng mình."
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "Đặt theo tần số lưới điện để đèn không bị nhấp nháy hoặc có sọc."
 
@@ -12910,6 +12910,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Nếu không có Thu hình Spout, các nguồn gửi sẽ không có trong bộ chọn thiết bị và thẻ Thu hình Spout cũng biến mất."
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Nếu không có Thu hình Spout, các bộ gửi sẽ không còn trong danh sách chọn nguồn, và thẻ Thu hình Spout cũng biến mất."
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "Nếu thiếu tiện ích bổ sung Gửi Spout, thẻ Gửi Spout sẽ biến mất và không có hình ảnh nào được chia sẻ."
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Nếu tắt, các ứng dụng AI sẽ không thể kết nối tới Telescope."

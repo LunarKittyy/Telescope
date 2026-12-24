@@ -1218,6 +1218,7 @@ impl Plugin for ShortcutsPlugin {
             name: "shortcuts".into(),
             title: n_("Keyboard shortcuts").into(),
             about: n_("Set keys for Telescope's controls, including ones that work in other apps.").into(),
+            when_off: n_("Stream Deck buttons set up for Telescope stop working too.").into(),
             category: "extras".into(),
             icon: "keyboard".into(),
             ..Default::default()

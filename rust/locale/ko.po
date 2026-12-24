@@ -2619,6 +2619,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "화질이 높을수록 JPEG 파일이 더 크고 깨끗해져요."
 
@@ -4283,6 +4289,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "화면에서 초점이 맞은 부분의 윤곽을 표시해요."
 
@@ -5596,12 +5605,6 @@ msgstr "필름 그레인의 거칠기를 설정해요."
 msgid "Set how far the glow reaches."
 msgstr "글로우 효과가 퍼지는 범위를 설정해요."
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "초당 가져올 화면 수를 설정하세요. Spout 센더는 자체 전송률을 공유하지 않아요."
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "머리만 나오는 화면부터 전신이 나오는 화면까지 화면에 담길 범위를 설정해요."
 
@@ -6478,6 +6481,9 @@ msgstr "광각 렌즈(오른쪽)나 망원 렌즈(왼쪽)의 왜곡된 곡선을
 msgid "Straighten the marked sheet."
 msgstr "표시한 용지를 반듯하게 펴요."
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Telescope 앱 없이 adb로 Android 12 이상 휴대폰의 카메라를 스트리밍하세요."
 
@@ -7153,7 +7159,7 @@ msgstr "현재 연결된 AI 앱"
 msgid "The AI hasn't changed anything."
 msgstr "AI가 변경한 내용이 없어요."
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7653,6 +7659,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "휴대폰 마이크를 다른 앱에서 사용 중이에요"
+
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -9019,18 +9028,6 @@ msgstr "플러그인에서 대기 화면이 꺼져 있으면 대신 전체 화�
 
 msgid "With a free app or the browser"
 msgstr "무료 앱 또는 브라우저로"
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Spout 캡처가 없으면 센더가 소스 선택 목록에 없고, Spout 캡처 카드도 사라져요."
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "Spout 보내기가 없으면 Spout 보내기 카드가 사라지고 화면은 공유되지 않아요."
 
 msgid "Without it you're asked for your password again after a restart."
 msgstr ""
@@ -11947,6 +11944,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "반전, 회전, 줌, 팬, 늘리기를 기본값으로 되돌려요."
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "초당 가져올 화면 수를 설정하세요. Spout 센더는 자체 전송률을 공유하지 않아요."
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "조명의 깜빡임이나 줄무늬 현상을 방지하려면 전원 주파수에 맞게 설정하세요."
 
@@ -12910,6 +12910,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Spout 캡처가 없으면 장치 선택기에 센더가 표시되지 않고 Spout 캡처 카드도 사라져요."
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Spout 캡처가 없으면 센더가 소스 선택 목록에 없고, Spout 캡처 카드도 사라져요."
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "Spout 보내기가 없으면 Spout 보내기 카드가 사라지고 화면은 공유되지 않아요."
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "끄면 AI 앱이 Telescope에 연결할 수 없어요."

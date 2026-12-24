@@ -2619,6 +2619,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "画質を高くすると、よりきれいで大きなJPEGファイルになります。"
 
@@ -4283,6 +4289,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "画像内でピントが合っている部分の輪郭を表示します。"
 
@@ -5596,12 +5605,6 @@ msgstr "フィルム粒子の粗さを設定します。"
 msgid "Set how far the glow reaches."
 msgstr "グローの広がる範囲を設定します。"
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "1秒間に取得する画像数を設定します。Spout送信元は自身のレートを共有しません。"
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "頭部のみから全身まで、画面内に収める範囲を設定します。"
 
@@ -6478,6 +6481,9 @@ msgstr "広角レンズ（右）や望遠レンズ（左）による歪んだ直
 msgid "Straighten the marked sheet."
 msgstr "指定した用紙をまっすぐに補正します。"
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Telescopeアプリを入れずに、Android 12以降のスマートフォンのカメラをadb経由でストリーミングします。"
 
@@ -7153,7 +7159,7 @@ msgstr "現在接続されているAIアプリ"
 msgid "The AI hasn't changed anything."
 msgstr "AIによる変更はありません。"
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7653,6 +7659,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "スマートフォンのマイクは使用中です"
+
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -9019,18 +9028,6 @@ msgstr "「プラグイン」で待機画面がオフになっている場合、
 
 msgid "With a free app or the browser"
 msgstr "無料アプリまたはブラウザーで"
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Spoutキャプチャのプラグインがオフだと、Spout送信元はソース選択リストに表示されず、「Spoutキャプチャ」カードも消えます。"
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "「Spout送信」プラグインがないと、「Spout送信」カードが消え、映像は共有されません。"
 
 msgid "Without it you're asked for your password again after a restart."
 msgstr ""
@@ -11947,6 +11944,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "反転、回転、ズーム、パン、伸縮を初期設定に戻します。"
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "1秒間に取得する画像数を設定します。Spout送信元は自身のレートを共有しません。"
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "照明のちらつきや縞模様を防ぐため、お使いの電源周波数に設定してください。"
 
@@ -12910,6 +12910,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Spoutキャプチャがない場合、デバイス選択に送信元が表示されず、「Spoutキャプチャ」カードも表示されません。"
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Spoutキャプチャのプラグインがオフだと、Spout送信元はソース選択リストに表示されず、「Spoutキャプチャ」カードも消えます。"
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "「Spout送信」プラグインがないと、「Spout送信」カードが消え、映像は共有されません。"
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "オフにすると、AIアプリがTelescopeに接続できなくなります。"

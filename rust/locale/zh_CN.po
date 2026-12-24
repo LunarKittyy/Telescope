@@ -2619,6 +2619,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "质量越高，生成的 JPEG 文件越大、画质越纯净。"
 
@@ -4283,6 +4289,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "勾勒画面中合焦部分的边缘。"
 
@@ -5596,12 +5605,6 @@ msgstr "设置胶片颗粒的粗细程度。"
 msgid "Set how far the glow reaches."
 msgstr "设置光晕扩散的范围。"
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "设置每秒采集的画面数量。Spout 发送端不共享自身帧率。"
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "设置你在画面中的露出范围，从仅头部到全身。"
 
@@ -6478,6 +6481,9 @@ msgstr "校正广角镜头（向右）或长焦镜头（向左）的弯曲畸变
 msgid "Straighten the marked sheet."
 msgstr "拉直所标记的纸张。"
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "通过 adb 串流 Android 12 或更新版本手机的相机，无需在手机上安装 Telescope 应用。"
 
@@ -7153,7 +7159,7 @@ msgstr "当前已连接的 AI 应用"
 msgid "The AI hasn't changed anything."
 msgstr "AI 尚未做任何更改。"
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7653,6 +7659,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "手机麦克风正在使用中"
+
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -9019,18 +9028,6 @@ msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整
 
 msgid "With a free app or the browser"
 msgstr "使用免费应用或浏览器"
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "没有 Spout 采集，发送端不在来源列表中，“Spout 采集”卡片也没有了。"
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "没有“Spout 发送”插件，就没有“Spout 发送”卡片，也不会共享任何画面。"
 
 msgid "Without it you're asked for your password again after a restart."
 msgstr ""
@@ -11947,6 +11944,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "将翻转、旋转、缩放、平移和拉伸恢复为默认值。"
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "设置每秒采集的画面数量。Spout 发送端不共享自身帧率。"
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "设置为当地电网工频以消除灯光闪烁或条纹。"
 
@@ -12910,6 +12910,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "没有 Spout 采集，发送端就不会出现在设备选择器中，“Spout 采集”卡片也会消失。"
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "没有 Spout 采集，发送端不在来源列表中，“Spout 采集”卡片也没有了。"
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "没有“Spout 发送”插件，就没有“Spout 发送”卡片，也不会共享任何画面。"
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "关闭后，AI 应用将无法连接到 Telescope。"

@@ -2622,6 +2622,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "Una calidad más alta genera archivos JPEG más grandes y nítidos."
 
@@ -4292,6 +4298,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Resalta los bordes de las partes enfocadas de la imagen."
 
@@ -5608,12 +5617,6 @@ msgstr "Define qué tan grueso es el grano de película."
 msgid "Set how far the glow reaches."
 msgstr "Define el alcance del resplandor."
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "Establece cuántas imágenes por segundo tomar. Los emisores Spout no comparten su propia velocidad."
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "Define qué parte de ti aparece en la imagen, desde solo la cabeza hasta el cuerpo entero."
 
@@ -6493,6 +6496,9 @@ msgstr "Endereza las líneas curvas de un gran angular (derecha) o un teleobjeti
 msgid "Straighten the marked sheet."
 msgstr "Endereza la hoja marcada."
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Transmite la cámara de un teléfono Android 12 o más reciente por adb, sin la app de Telescope."
 
@@ -7169,7 +7175,7 @@ msgstr "Las apps de IA conectadas en este momento"
 msgid "The AI hasn't changed anything."
 msgstr "La IA no ha cambiado nada."
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7669,6 +7675,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "El micrófono del teléfono está en uso"
+
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -9036,18 +9045,6 @@ msgstr "Con Pantalla de espera desactivada en Complementos, se desenfoca toda la
 
 msgid "With a free app or the browser"
 msgstr "Con una app gratuita o el navegador"
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Sin Captura Spout, los emisores no aparecen en el selector de fuentes y la tarjeta Captura Spout también desaparece."
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "Sin Envío Spout, la tarjeta Envío Spout desaparece y no se comparte ninguna imagen."
 
 msgid "Without it you're asked for your password again after a restart."
 msgstr ""
@@ -11974,6 +11971,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "Restablece voltear, rotación, zoom, panorámica y estiramiento a sus valores predeterminados."
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "Establece cuántas imágenes por segundo tomar. Los emisores Spout no comparten su propia velocidad."
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "Ajústalo a la frecuencia de tu red eléctrica para evitar parpadeos y bandas en las luces."
 
@@ -12939,6 +12939,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Sin Captura Spout, los emisores no aparecen en el selector de dispositivos y la tarjeta Captura Spout también desaparece."
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Sin Captura Spout, los emisores no aparecen en el selector de fuentes y la tarjeta Captura Spout también desaparece."
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "Sin Envío Spout, la tarjeta Envío Spout desaparece y no se comparte ninguna imagen."
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Sin él, las aplicaciones de IA no pueden conectarse a Telescope."

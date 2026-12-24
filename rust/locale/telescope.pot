@@ -2613,6 +2613,12 @@ msgstr ""
 msgid "Higher is sharper but needs a faster connection and more of the computer."
 msgstr ""
 
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr ""
 
@@ -4283,6 +4289,9 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
+msgid "Other programs list it as Telescope and this source's name."
+msgstr ""
+
 msgid "Outline the parts of the picture that are in focus."
 msgstr ""
 
@@ -5599,12 +5608,6 @@ msgstr ""
 msgid "Set how far the glow reaches."
 msgstr ""
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr ""
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr ""
 
@@ -6484,6 +6487,9 @@ msgstr ""
 msgid "Straighten the marked sheet."
 msgstr ""
 
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
+
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr ""
 
@@ -7147,7 +7153,7 @@ msgstr ""
 msgid "The AI hasn't changed anything."
 msgstr ""
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7627,6 +7633,9 @@ msgid "The phone's camera stopped working"
 msgstr ""
 
 msgid "The phone's microphone is in use"
+msgstr ""
+
+msgid "The phone's microphone stops working in call apps too."
 msgstr ""
 
 #, python-brace-format
@@ -8994,18 +9003,6 @@ msgid "With Wait screen switched off in Plugins the whole picture gets blurred i
 msgstr ""
 
 msgid "With a free app or the browser"
-msgstr ""
-
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
-msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr ""
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr ""
 
 msgid "Without it you're asked for your password again after a restart."

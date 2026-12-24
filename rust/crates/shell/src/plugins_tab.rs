@@ -123,6 +123,12 @@ pub struct Question {
     pub danger: bool,
 }
 
+/// The switch-off question's text: what there is to say about the plugin, then that its settings are kept.
+fn switch_off_text(parts: &[&str]) -> String {
+    let kept = tr("Its settings are saved for when you switch it back on.");
+    parts.iter().copied().filter(|p| !p.is_empty()).chain([kept.as_str()]).collect::<Vec<_>>().join("\n\n")
+}
+
 fn question(title: String, text: String, yes: String, danger: bool) -> Question {
     Question { title, text, yes, danger }
 }
@@ -800,13 +806,12 @@ impl Panel {
         let Some(tile) = self.tile(name) else { return Step::Done(Outcome::default()) };
         if tile.added {
             let item = self.item(name);
-            let title = item.map(|i| i.title).unwrap_or_else(|| tile.title.clone());
+            let (title, when_off) = item.map(|i| (i.title, i.when_off)).unwrap_or_else(|| (tile.title.clone(), String::new()));
             return Step::Ask(if on {
                 question(fill(&tr("Switch on {plugin}?"), &[("plugin", &title)]),
                          tr("A plugin can do anything on your computer. Only switch it on if you trust its source."), tr("Switch on"), true)
             } else {
-                question(fill(&tr("Switch off {plugin}?"), &[("plugin", &title)]),
-                         tr("Its settings are saved for when you switch it back on."), tr("Switch off"), false)
+                question(fill(&tr("Switch off {plugin}?"), &[("plugin", &title)]), switch_off_text(&[&when_off]), tr("Switch off"), false)
             }, Commit::Added { name: name.into(), on });
         }
         if tile.optional {
@@ -825,17 +830,7 @@ impl Panel {
             return Step::Done(self.commit(Commit::Optional { name: name.into(), on }));
         }
         if !on {
-            let mut text = String::new();
-            if !tile.when_off.is_empty() {
-                text.push_str(&tile.when_off);
-                text.push_str("\n\n");
-            }
-            let users = self.needed_by_text(name);
-            if !users.is_empty() {
-                text.push_str(&users);
-                text.push_str("\n\n");
-            }
-            text.push_str(&tr("Its settings are saved for when you switch it back on."));
+            let text = switch_off_text(&[&tile.when_off, &self.needed_by_text(name)]);
             return Step::Ask(question(fill(&tr("Switch off {plugin}?"), &[("plugin", &tile.title)]), text, tr("Switch off"), false), Commit::Builtin { name: name.into(), on });
         }
         Step::Done(self.commit(Commit::Builtin { name: name.into(), on }))
