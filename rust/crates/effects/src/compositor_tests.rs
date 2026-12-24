@@ -1323,3 +1323,15 @@ fn a_strip_shows_its_middle() {
     let out = cover(&strip, 64, 16);
     assert_eq!(out.data[(8 * 64 + 32) * 3], 200);
 }
+
+#[test]
+fn a_background_changed_again_and_again_is_always_the_one_drawn() {
+    let mut comp = Compositor::default();
+    for i in 0..24u8 {
+        // Now and then in another size too, as in the layout editor's window
+        let size = if i % 5 == 4 { (40, 24) } else { (32, 18) };
+        comp.prepare(&Layout { background: format!("#{:02x}0000", i * 10), ..Layout::default() }, size);
+        let out = comp.render(&Frames::new(), PixelFormat::Bgra).unwrap();
+        assert_eq!((out.data.len(), px(&out, 4, 4)), (size.0 as usize * size.1 as usize * 4, [0, 0, i * 10]), "background {i}");
+    }
+}

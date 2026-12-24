@@ -279,6 +279,17 @@ fn a_preset_brings_its_lut_back_from_the_file() {
 }
 
 #[test]
+fn the_saved_grade_is_on_the_card_from_the_start() {
+    let mut rig = Rig { plugin: ColourGradingPlugin::new(), host: FakeHost::new() };
+    rig.plugin.setup(&mut rig.host);
+    rig.plugin.set_config(&json!({"vibrance": 25.0})).unwrap();
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    rig.event(Event::PhonesChanged { count: 1 });
+    let i = SLIDERS.iter().position(|d| d.key == "vibrance").unwrap();
+    assert_eq!(rig.shown("slider-text")[i], json!("+25"));
+}
+
+#[test]
 fn switching_phones_publishes_the_lut_once_and_reads_the_file_once() {
     let mut r = Rig::new();
     let dir = scratch_dir("lut-switch");

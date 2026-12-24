@@ -1,7 +1,7 @@
 // The Presets button in the header: a menu of the saved presets with Save, Rename and Delete under
 // them, and the two questions those ask (a name, and whether to replace a preset). The plugin says which question is open.
 
-import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, Motion, Gone, TopBar, KeyFocus } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, MenuRows, Motion, Gone, TopBar, KeyFocus } from "@ui-kit/ui-kit.slint";
 
 // One more question in the Save preset dialog: a label over the choices
 export struct SaveOption {
@@ -213,47 +213,44 @@ export component PresetsHeader inherits HorizontalLayout {
                 height: root.main-h;
                 leaving: root.leaving;
                 // A list longer than the room scrolls
-                Flickable {
-                    viewport-height: root.main-content;
-                    interactive: root.main-content > root.main-h;
-                    VerticalLayout {
-                        width: parent.width;
-                        padding: Theme.u(2.5);
-                        spacing: 0px;
-                        for name[i] in names: MenuItem {
-                            title: name;
-                            current: root.current == i;
-                            hovered => { root.current = i; }
-                            left => { root.current = -1; }
-                            activate => {
-                                // Before closing: the row goes with the menu, and what follows the close doesn't run
-                                root.pick(i);
-                            }
+                main-rows := MenuRows {
+                    for name[i] in names: MenuItem {
+                        title: name;
+                        current: root.current == i;
+                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
+                        hovered => { root.current = i; }
+                        left => { root.current = -1; }
+                        activate => {
+                            // Before closing: the row goes with the menu, and what follows the close doesn't run
+                            root.pick(i);
                         }
-                        if names.length > 0: MenuItem { separator: true; }
-                        MenuItem {
-                            title: save-text;
-                            current: root.current == 1000;
-                            hovered => { root.current = 1000; }
-                            left => { root.current = -1; }
-                            activate => { root.pick(1000); }
-                        }
-                        SubmenuItem {
-                            title: rename-text;
-                            enabled: names.length > 0;
-                            current: root.current == 1001 || root.sub == "rename";
-                            hovered => { root.current = 1001; }
-                            left => { root.current = -1; }
-                            activate => { root.pick(1001); }
-                        }
-                        SubmenuItem {
-                            title: delete-text;
-                            enabled: names.length > 0;
-                            current: root.current == 1002 || root.sub == "delete";
-                            hovered => { root.current = 1002; }
-                            left => { root.current = -1; }
-                            activate => { root.pick(1002); }
-                        }
+                    }
+                    if names.length > 0: MenuItem { separator: true; }
+                    MenuItem {
+                        title: save-text;
+                        current: root.current == 1000;
+                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
+                        hovered => { root.current = 1000; }
+                        left => { root.current = -1; }
+                        activate => { root.pick(1000); }
+                    }
+                    SubmenuItem {
+                        title: rename-text;
+                        enabled: names.length > 0;
+                        current: root.current == 1001 || root.sub == "rename";
+                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
+                        hovered => { root.current = 1001; }
+                        left => { root.current = -1; }
+                        activate => { root.pick(1001); }
+                    }
+                    SubmenuItem {
+                        title: delete-text;
+                        enabled: names.length > 0;
+                        current: root.current == 1002 || root.sub == "delete";
+                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
+                        hovered => { root.current = 1002; }
+                        left => { root.current = -1; }
+                        activate => { root.pick(1002); }
                     }
                 }
             }
@@ -264,20 +261,14 @@ export component PresetsHeader inherits HorizontalLayout {
                 width: root.sub-w;
                 height: root.sub-h;
                 leaving: root.leaving;
-                Flickable {
-                    viewport-height: root.sub-content;
-                    interactive: root.sub-content > root.sub-h;
-                    VerticalLayout {
-                        width: parent.width;
-                        padding: Theme.u(2.5);
-                        spacing: 0px;
-                        for name[i] in names: MenuItem {
-                            title: name;
-                            current: root.sub-current == i;
-                            hovered => { root.sub-current = i; }
-                            left => { root.sub-current = -1; }
-                            activate => { root.pick-sub(i); }
-                        }
+                sub-rows := MenuRows {
+                    for name[i] in names: MenuItem {
+                        title: name;
+                        current: root.sub-current == i;
+                        changed current => { if (self.current) { sub-rows.keep(self.y, self.height); } }
+                        hovered => { root.sub-current = i; }
+                        left => { root.sub-current = -1; }
+                        activate => { root.pick-sub(i); }
                     }
                 }
             }
