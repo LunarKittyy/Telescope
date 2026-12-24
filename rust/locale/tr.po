@@ -480,6 +480,9 @@ msgstr "Uygulamak yayını durdurur ve sanal kamerayı yeniden yükler. Önce OB
 msgid "Apps list it as “{name}”"
 msgstr "Uygulamalar bunu “{name}” olarak listeler"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "Etkin"
 
@@ -943,12 +946,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "Bu kaynağın adını değiştir."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Siyahı veya beyazı değiştirmeden ara tonların rengini ve parlaklığını değiştir."
@@ -1997,13 +2005,6 @@ msgstr "Görüntüyü düzenle"
 
 msgid "Edit presets"
 msgstr ""
-
-msgid "Edit source"
-msgstr "Kaynağı düzenle"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "{name} düzenle"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3677,6 +3678,10 @@ msgstr "Tek renkli"
 msgid "More"
 msgstr "Daha fazla"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "Hareket"
 
@@ -4354,6 +4359,9 @@ msgstr "Seçenek"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Ya da telefonu USB ile tak. Bunun için USB hata ayıklama gerekir."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4703,6 +4711,9 @@ msgstr "Bu yayını sabitle; kilidini açana kadar taşınamaz ve değiştirilem
 msgid "Pin to the bottom bar"
 msgstr "Alt çubuğa sabitle"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "Birkaç yayın çalışırken sabitlendi"
 
@@ -4778,9 +4789,6 @@ msgid "Point focus"
 msgstr "Nokta odak"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5143,10 +5151,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "Klavye sesini, fan gürültüsünü ve oda tıslamasını gider."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "{name} kaydını kaldır"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "{plugin} eklentisini kaldır"
 
@@ -5177,6 +5181,9 @@ msgstr "Yeniden adlandır"
 
 msgid "Rename layout"
 msgstr "Düzeni yeniden adlandır"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "Bu yerleşimi yeniden adlandır."
@@ -5332,6 +5339,9 @@ msgstr "Dolaş"
 
 msgid "Room to move"
 msgstr "Hareket payı"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "Döndürme"
@@ -5967,9 +5977,6 @@ msgstr "Yayınların arkasında renk yerine bir görüntü göster."
 
 msgid "Show all plugins"
 msgstr "Tüm eklentileri göster"
-
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Biraz daha fazla işlemci kullanımı karşılığında önizlemede her kareyi göster."
 
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Her eklentinin maliyeti dahil ölçülebilen tüm sayıları göster."
@@ -6785,8 +6792,8 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "Anahtarlar eski haline döndü. Başka {n} değişikliğin geçerli olması için yeniden başlatma gerekiyor"
 msgstr[1] "Anahtarlar eski haline döndü. Başka {n} değişikliğin geçerli olması için yeniden başlatma gerekiyor"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Lens konturlarını ve iskeleti kapatır, yumuşatmayı durdurur."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Kapatırsan Ayarlanıyor listesi, Otomatik ayarlamalar bölümü ve geride kalma uyarısı kaldırılır. Telescope yine de efektleri, kare hızını ve bit hızını eskisi gibi düşürür."
@@ -6847,9 +6854,6 @@ msgstr "Boş odayı çek, ardından tekrar içeri gir."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Odak serisini iki tutamaç arasından al; soldaki en uzak odaktan sağdaki en yakın odağa. İşaret, telefonun şu anda nereye odaklandığını gösterir."
-
-msgid "Take this source off your list."
-msgstr "Bu kaynağı listenden çıkar."
 
 msgid "Take this stream out of the picture."
 msgstr "Bu yayını görüntüden çıkar."
@@ -8871,6 +8875,9 @@ msgstr "Bitince video geri gelecek."
 msgid "Vignette"
 msgstr "Vinyet"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "Sanal kamera"
 
@@ -9314,6 +9321,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Sarı: sınırlayıcı tepe noktalarını bastırıyor. Kırmızı: seste kırpılma oldu."
@@ -10896,6 +10906,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "{name} açılamıyor"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "Bu kaynağın adını değiştir."
+
 #~ msgid "Change name"
 #~ msgstr "Adı değiştir"
 
@@ -11097,6 +11110,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "Görüntüyü düzenle…"
+
+#~ msgid "Edit source"
+#~ msgstr "Kaynağı düzenle"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "{name} düzenle"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "Kısık ve yüksek sesli konuşmaları dengeler."
@@ -12087,6 +12107,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "Telefonu kaldır"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "{name} kaydını kaldır"
+
 #~ msgid "Rename phone"
 #~ msgstr "Telefonu yeniden adlandır"
 
@@ -12219,6 +12243,9 @@ msgstr "∞"
 
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Telefon çok ısındığında bildirim göster"
+
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Biraz daha fazla işlemci kullanımı karşılığında önizlemede her kareyi göster."
 
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Telefonun hareket sensörleriyle ufuk çizgisini göster"
@@ -12443,6 +12470,9 @@ msgstr "∞"
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Basılı tutulduğunda değiştir (ses kapalıyken bas-konuş)"
 
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Lens konturlarını ve iskeleti kapatır, yumuşatmayı durdurur."
+
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Açmak parolanı gerektirir."
 
@@ -12461,6 +12491,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Görüntüden kesilebilmen için önce boş odayı çek."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "Bu kaynağı listenden çıkar."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Biraz daha uzun sürer ve videoyu değil, sadece fotoğrafı etkiler"

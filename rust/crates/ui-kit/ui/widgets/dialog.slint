@@ -7,6 +7,7 @@ import { IconButton } from "basics.slint";
 import { WindowBox } from "window-box.slint";
 import { TipLayer } from "tip.slint";
 import { Motion, Fade, Pop, Gone } from "motion.slint";
+import { SoftShadow } from "shadow.slint";
 import { Grip } from "fine.slint";
 import { Announce } from "spoken.slint";
 export { WindowBox }
@@ -96,14 +97,26 @@ export component DialogFrame inherits Rectangle {
     preferred-height: body.preferred-height;
     opacity: fade.value;
     transform-scale: pop.scale;
-    background: Theme.card;
-    border-radius: Theme.r-card;
-    border-width: Theme.pop-outline-w;
-    border-color: Theme.pop-outline;
     out property <string> control-kind: "dialog";
-    drop-shadow-blur: 28px;
-    drop-shadow-offset-y: 6px;
-    drop-shadow-color: Theme.shadow-strong;
+    // The window behind it dims with it, further than any window reaches
+    Rectangle {
+        x: -5000px;
+        y: -5000px;
+        width: 10000px;
+        height: 10000px;
+        background: Theme.scrim.with-alpha(Theme.scrim-a);
+    }
+    SoftShadow { large: true; }
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        background: Theme.card;
+        border-radius: Theme.r-card;
+        border-width: Theme.pop-outline-w;
+        border-color: Theme.pop-outline;
+    }
     if dismissable: TouchArea {
         x: -5000px;
         y: -5000px;

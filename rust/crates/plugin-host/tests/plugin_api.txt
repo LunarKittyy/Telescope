@@ -331,6 +331,7 @@ payload RememberedSource.name: text
 payload SourceName.about.added: true or false
 payload SourceName.about.description: text
 payload SourceName.about.icon: text
+payload SourceName.about.system: text
 payload SourceName.id: text
 payload SourceName.name: text
 payload StillCaps.shot.freezes_from_ns: number

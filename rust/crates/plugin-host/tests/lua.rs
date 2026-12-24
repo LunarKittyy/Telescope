@@ -986,7 +986,7 @@ fn current_api() -> String {
     let point = [0.5f32, 0.5];
     let pick = Pick { kind: PickKind::Point, shown: vec![point], full: vec![point], in_picture: vec![point], picture: None };
     let view = View { rotation: Some(90), ..View::default() };
-    let about = SourceAbout { icon: "x".into(), description: "x".into(), added: false };
+    let about = SourceAbout { icon: "x".into(), description: "x".into(), added: false, system: "x".into() };
     let samples = [
         ("LensBox", to_value(LensBox { label: "x".into(), x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 })),
         ("SourceName", to_value(SourceName { id: "x".into(), name: "x".into(), about })),
