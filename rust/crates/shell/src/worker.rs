@@ -109,6 +109,10 @@ pub enum WorkerEvent {
     FrameSizeChanged(u32, u32),
     /// The decoder changed mid-stream and has nothing to start from until a keyframe.
     NeedsKeyframe,
+    /// A phone's Light stream is open: whether the graphics card that decodes it takes H.265 too.
+    TakesH265(bool),
+    /// The phone's H.265 doesn't go well here.
+    H265Trouble(telescope_core::media::H265Trouble),
     /// The virtual camera couldn't be opened or written to, with why. The phone is fine.
     CameraFailed(String),
 }
@@ -1029,6 +1033,9 @@ impl Shared {
                 }
                 let events = self.events.clone();
                 decoder.on_keyframe_needed(Box::new(move || events(WorkerEvent::NeedsKeyframe)));
+                if codec == Codec::H264 && !self.plugin_source {
+                    self.offer_h265(decoder.as_mut());
+                }
                 if let Some(wish) = &self.surface_wish {
                     decoder.set_surface_wish(wish.clone());
                 }
@@ -1039,6 +1046,17 @@ impl Shared {
                 let extras = Extras { fps_cell: cell, timing_probe: decoder.timing_probe(), ..extras };
                 Ok((Cap::Frames(self.media.frame_reader(feed, decoder)?), extras))
             }
+        }
+    }
+
+    /// Says whether our phone may send this stream in H.265, and passes on that it goes badly. Looking at the card takes a moment, so not on this thread.
+    fn offer_h265(&self, decoder: &mut dyn Decoder) {
+        let events = self.events.clone();
+        decoder.on_h265_trouble(Box::new(move |trouble| events(WorkerEvent::H265Trouble(trouble))));
+        let (events, media, on_card) = (self.events.clone(), self.media.clone(), decoder.hardware());
+        let look = move || events(WorkerEvent::TakesH265(on_card && media.h265_on_card()));
+        if let Err(e) = std::thread::Builder::new().name("h265-look".into()).spawn(look) {
+            log::warn!("Couldn't look whether the card takes H.265: {e}");
         }
     }
 

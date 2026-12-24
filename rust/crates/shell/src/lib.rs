@@ -20,6 +20,7 @@ mod kde;
 mod kwin;
 mod main_camera;
 pub mod handover;
+mod h265;
 pub mod idle;
 pub mod layout;
 pub mod at_once;

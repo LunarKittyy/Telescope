@@ -384,6 +384,10 @@ events! {
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },
+    /// Whether H.265 went badly with this phone, which then gets H.264 for a while: why as a code ("late", "card"), or "" when it may use H.265.
+    "h265_rests" => H265Rests { source_id: String, why: String },
+    /// Adjustments asks to let this phone use H.265 again now.
+    "h265_again" => H265Again { source_id: String },
     /// Stargazer collects pictures from the video that all have to be one size (on), or is done with them: Stream output leaves the size and rate alone.
     "one_size_wanted" => OneSizeWanted { on: bool },
     /// The readouts pinned to the bottom bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
