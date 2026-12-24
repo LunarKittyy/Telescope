@@ -114,6 +114,7 @@ interface ControlTarget {
     fun setFpsTarget(fps: Int)
     fun setBitrate(bps: Int)
     fun setCleanVideo(on: Boolean)
+    fun takesH265(on: Boolean)
     fun setNrMode(mode: Int)
     fun setEdgeMode(mode: Int)
     fun setBlackLevelLock(on: Boolean)
@@ -536,6 +537,10 @@ class PhoneControls(
             }
             "clean_video" -> {
                 target.setCleanVideo(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "h265" -> {
+                target.takesH265(params["value"] == "1")
                 ControlResult(ok = true)
             }
             "nr_mode" -> {

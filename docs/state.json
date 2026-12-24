@@ -157,7 +157,8 @@
     "camera_fps": 29.8,
     "codecs": [
         "mjpeg",
-        "h264"
+        "h264",
+        "h265"
     ],
     "codec": "h264",
     "bitrate": 8087040,
@@ -168,6 +169,9 @@
     "heat_paused": true,
     "low_light": true,
     "clean_video": true,
+    "h265": true,
+    "h265_helps": true,
+    "h265_error": "late",
     "h264_profile": "high",
     "intra_refresh": true,
     "wifi_band": "5",

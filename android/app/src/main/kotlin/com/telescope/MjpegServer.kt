@@ -262,6 +262,9 @@ class MjpegServer(
         sensorClients.filter { wifi(it.socket) }.forEach { it.close(); sensorClients.remove(it) }
     }
 
+    /** How many computers watch the Light stream; one that changes routes counts once. */
+    fun lightViewers(): Int = (h264Clients.map { it.token } + udpClients.map { it.token }).distinct().size
+
     /** Drop H.264 viewers (the encoder is gone); their readers see the end of the stream. */
     fun closeH264Clients() {
         h264Clients.forEach { it.close() }
@@ -393,7 +396,8 @@ class MjpegServer(
                     trackViewer(socket, true)
                     try {
                         val client = UdpVideoClient(socket, java.net.InetSocketAddress(socket.inetAddress, port),
-                            stillAuthorized = { running.get() && stillPaired(request) }, requestKeyFrame = requestKeyFrame)
+                            stillAuthorized = { running.get() && stillPaired(request) }, requestKeyFrame = requestKeyFrame,
+                            token = HttpWire.bearerToken(request))
                         try {
                             socket.getOutputStream().apply {
                                 write(("HTTP/1.1 200 OK\r\nContent-Type: application/x-telescope-udp\r\n" +
@@ -703,6 +707,7 @@ class MjpegServer(
     }
 
     inner class H264Client(val socket: Socket, private val request: HttpWire.Request) {
+        val token = HttpWire.bearerToken(request)
         val queue = H264ClientQueue(onWaited = { PhoneStats.shared.addQueue(it) })
         private val alive = AtomicBoolean(true)
         @Volatile var lastWriteAtMs: Long = clock()

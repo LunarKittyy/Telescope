@@ -526,6 +526,7 @@ class UdpVideoClient(
     peer: InetSocketAddress,
     private val stillAuthorized: () -> Boolean = { true },
     private val feedbackTimeoutMs: Long = FEEDBACK_TIMEOUT_MS,
+    val token: String? = null,
     private val requestKeyFrame: () -> Unit,
 ) {
     private val key = UdpSeal.newKey()
