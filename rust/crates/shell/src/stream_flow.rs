@@ -1170,10 +1170,16 @@ impl StreamFlow {
         }
         self.after_stop(host);
         if !self.sessions.streams.is_empty() || self.sessions.is_starting() {
+            let shown = self.sessions.focus.clone();
             for id in start {
                 if !self.sessions.is_streaming_from(Some(id)) && !self.is_coming(id) && host.source_there(id) {
                     self.start_next_to(host, id);
                 }
+            }
+            // Nobody picked those that start for the picture: the panels go back to the camera they show
+            let for_picture = start.iter().any(|id| self.grid.borrow().only_in_picture(id));
+            if for_picture && self.show_later.is_none() && (self.sessions.is_starting() || !shown.as_ref().is_some_and(|s| same(&self.sessions.focus, s))) {
+                self.show_later = shown.and_then(|s| s.id.clone());
             }
         }
         if !moves.is_empty() {
@@ -2366,6 +2372,31 @@ mod tests {
         let (mut flow, mut host) = joined();
         flow.reconnect_stream(&mut host, Some("a"));
         assert_eq!(slots(&flow), [("b", MAX_SLOTS), ("a", 0)]);
+    }
+
+    #[test]
+    fn the_panels_stay_where_they_are_when_cameras_start_for_the_picture() {
+        for picked in [None, Some("b")] {
+            let (mut flow, mut host) = setup();
+            fill(&flow, &[("a", 0)]);
+            flow.start(&mut host, true, None);
+            go_on(&mut flow, &mut host);
+            for id in ["b", "phone"] {
+                flow.grid.borrow_mut().keep_in_picture(id);
+            }
+            flow.grid.borrow_mut().set_joined(true, true);
+            flow.settle(&mut host, &[], &["b".into(), "phone".into()]);
+            go_on(&mut flow, &mut host);
+            assert!(flow.sessions.is_waking(Some("phone")));
+            if let Some(id) = picked {
+                flow.focus_stream(&mut host, id);
+            }
+            let phone = host.sources["phone"].clone();
+            flow.wake_done(&mut host, &phone, true, "");
+            go_on(&mut flow, &mut host);
+            assert_eq!(flow.sessions.streams.len(), 3);
+            assert!(is(&flow.sessions.focus, picked.unwrap_or("a")), "{picked:?}");
+        }
     }
 
     #[test]
