@@ -4522,6 +4522,9 @@ msgstr "プラグインの.zipファイルを選択します。このウィン�
 msgid "Pick a source"
 msgstr "ソースを選択"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "すでにお持ちのadbまたはplatform-toolsのzipを選んでください。"
 
@@ -7181,6 +7184,9 @@ msgstr "画質がRAWとJPEGの同時記録に固定されているため、カ�
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "画質がRAWに固定されているため、カメラはJPEGでの撮影ができません。"
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "カメラで写真を撮影できませんでした。"

@@ -1581,6 +1581,26 @@ pub fn all() -> Vec<Scene> {
             }
         }));
     }
+    // A webcam's setting with a shortcut of its own: the right-click menu, and the shortcut editor
+    let with_webcam = |page: Page, config: Value, size: (f32, f32)| Setup {
+        page,
+        then: Some(Box::new(|w| {
+            w.state.borrow_mut().bus.emit(telescope_core::Event::SourceSelected { source_id: format!("webcam:{}", Webcam::Usb.key()) });
+            w.process();
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes { webcam: Some(Webcam::Usb), ..Changes::default() })), config, size.0, size.1)
+    };
+    scenes.push(Scene::new("menu-control-webcam", move || {
+        let mut config = main_window_config(true);
+        config["plugin_configs"]["shortcuts"]["bindings"] = json!([{"id": "a", "keys": "Ctrl+Alt+G", "action": "webcam.gain", "params": {"op": "up", "amount": 10.0}}]);
+        with_webcam(Page::ControlMenu { label: "Gain".into(), size: (420.0, 110.0) }, config, (WIDTH_THREE_COL, 900.0))
+    }));
+    scenes.push(Scene::new("dialog-shortcut-webcam", move || with_webcam(Page::SettingsDialog {
+        tab: "shortcuts".into(),
+        call: ("shortcuts".into(), "shortcuts".into(), "add".into()),
+        then: vec![("search".into(), vec![json!("Webcam")])],
+        frame: "DialogFrame".into(),
+    }, main_window_config(true), SETTINGS_SIZE)));
     // The Camera card for Android through scrcpy: a back camera with a torch and zoom, and a front one with zoom alone
     for (id, torch) in [("camera-scrcpy", Some(false)), ("camera-scrcpy-front", None)] {
         scenes.push(Scene::new(id, move || {
