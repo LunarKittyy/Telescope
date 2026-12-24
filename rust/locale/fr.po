@@ -2024,6 +2024,9 @@ msgstr ""
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Saisissez l'adresse et le code à six chiffres affiché par le téléphone."
 
+msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
+msgstr ""
+
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
 msgstr ""
 
@@ -6767,9 +6770,6 @@ msgstr "Prend une rafale de photos quand quelque chose bouge dans les zones que 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Prendre une photo sur le téléphone avec les paramètres ci-dessous."
 
-msgid "Take an MJPEG stream and enter its address."
-msgstr ""
-
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Prendre des photos en pleine qualité sur le téléphone ou un appareil reflex, y compris en RAW si la caméra le prend en charge."
 
@@ -6902,6 +6902,13 @@ msgstr "Telescope ne trouve pas adb. Fermez cette fenêtre et utilisez Obtenir a
 
 msgid "Telescope can't open that file."
 msgstr "Telescope ne peut pas ouvrir ce fichier."
+
+#, python-brace-format
+msgid "Telescope can't play this stream's sound ({codec})."
+msgstr ""
+
+msgid "Telescope can't read encrypted streams."
+msgstr ""
 
 msgid "Telescope can't read that file as an image"
 msgstr ""
@@ -7187,11 +7194,21 @@ msgstr "La requête de test a réussi."
 msgid "Text size"
 msgstr "Taille du texte"
 
-msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+#, python-brace-format
+msgid "That address doesn't send video that Telescope can read ({kind})."
+msgstr ""
+
+msgid "That address doesn't send video that Telescope can read."
+msgstr ""
+
+msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
+msgstr ""
+
+msgid "That address is a web page. Enter the address of the video itself."
 msgstr ""
 
 #, python-brace-format
-msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
 msgstr ""
 
 msgid "That isn't a folder in the plugins folder."
@@ -7202,6 +7219,13 @@ msgstr "Cette source n'est plus disponible."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Cette zone n'a presque pas de couleur. Cliquez sur le fond lui-même."
+
+msgid "That stream has no video."
+msgstr ""
+
+#, python-brace-format
+msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
+msgstr ""
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
 msgstr ""
@@ -7353,9 +7377,6 @@ msgstr "La caméra génère moins d'images que demandé. Une faible luminosité 
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La caméra n'a envoyé qu'une partie de la photo. La partie reçue est enregistrée."
-
-msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
-msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La caméra a mis trop de temps pour prendre la photo. La photo est enregistrée et vous recevez une notification si elle finit par arriver."
@@ -7758,9 +7779,6 @@ msgstr "L'image peut osciller brièvement lors du changement."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "L'image a changé. Capturez à nouveau la pièce vide."
-
-msgid "The picture from that address is broken or isn't a JPEG."
-msgstr ""
 
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
 msgstr ""

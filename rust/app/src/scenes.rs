@@ -2675,7 +2675,7 @@ fn network_step(w: &std::rc::Rc<telescope_shell::window::Window>, choice: usize,
     let size = (WIDTH_THREE_COL, 900.0);
     w.call_ui("connection", "card", "add-source");
     w.call_ui_with("connection", "card", "add-kind-picked", &[json!("network")]);
-    let protocol = ["RTSP", "SRT", "RTMP"][choice];
+    let protocol = ["RTSP", "SRT", "RTMP", "HTTP"][choice];
     if choice > 0 {
         assert!(telescope_shell::scenes::click(w, &format!("Protocol: {protocol}"), size), "no {protocol} to click");
     }
@@ -2691,6 +2691,7 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
     scenes.push(Scene::new("network-step-rtsp", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, ""))));
     scenes.push(Scene::new("network-step-srt", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, ""))));
     scenes.push(Scene::new("network-step-rtmp", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 2, ""))));
+    scenes.push(Scene::new("network-step-http", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 3, ""))));
     scenes.push(Scene::new("network-step-rtsp-error", move || {
         network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, "http://192.0.2.20"))
     }));

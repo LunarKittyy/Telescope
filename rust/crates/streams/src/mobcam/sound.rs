@@ -55,7 +55,7 @@ impl Sound {
         if self.picture.is_none() {
             return;
         }
-        if self.mic.heard() {
+        if self.mic.heard(None) {
             (self.found)();
         }
         if !self.mic.listened() {
