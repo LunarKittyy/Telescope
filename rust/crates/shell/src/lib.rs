@@ -7,6 +7,7 @@ mod cameras;
 pub mod card_order;
 pub mod collapse;
 pub mod compile;
+pub mod contrast;
 pub mod controls;
 pub mod doc;
 mod extra_cameras;

@@ -26,6 +26,13 @@ export component DialogButtons inherits HorizontalLayout {
     padding-top: Theme.u(2);
 }
 
+// Dims the dialog under a second one, laid over its frame: the window around it is dim already. The second one sets `dims` to false.
+export component DialogShade inherits Rectangle {
+    out property <string> control-kind: "helper";
+    border-radius: Theme.r-card;
+    background: Theme.scrim.with-alpha(Theme.scrim-a);
+}
+
 export component DialogFrame inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
@@ -37,6 +44,8 @@ export component DialogFrame inherits Rectangle {
     // What happens while it is up (a step done, a problem), for a screen reader
     in property <string> says;
     in property <bool> urgent;
+    // Off for a dialog over another one, which has dimmed the window already (DialogShade)
+    in property <bool> dims: true;
     // For a dialog drawn in the window itself, where no pop-up keeps Tab in: past either end the focus is back on the dialog
     in property <bool> holds-tab;
     // A dialog of several steps: an arrow before the title that goes back one
@@ -99,7 +108,7 @@ export component DialogFrame inherits Rectangle {
     transform-scale: pop.scale;
     out property <string> control-kind: "dialog";
     // The window behind it dims with it, further than any window reaches
-    Rectangle {
+    if dims: Rectangle {
         x: -5000px;
         y: -5000px;
         width: 10000px;

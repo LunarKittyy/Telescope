@@ -135,7 +135,7 @@ fn a_camera_only_in_the_picture_needs_no_virtual_camera_and_no_password() {
     r.cameras.extras.store(0, Ordering::SeqCst);
     stream(&r, 2);
     is_going(&r, &[("pixel", 0), ("oneplus", NOWHERE)]);
-    assert!(r.w.slots_question().is_none() && r.cameras.asked.lock().unwrap().is_empty());
+    assert!(!r.w.asks_for_slots() && r.cameras.asked.lock().unwrap().is_empty());
     let r2 = r.rows("camera-places");
     assert_eq!(r2[1]["filled"], "false");
 }

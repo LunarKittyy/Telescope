@@ -91,7 +91,7 @@ pub fn banner(w: &Window, i: usize) {
 /// A list with n entries, open in a window of this size.
 pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup {
     let mut config = main_window_config(true);
-    let changes = Changes { on_air: list == "addresses", addresses: n, four_cameras: list == "cameras", ..Changes::default() };
+    let changes = Changes { on_air: list == "addresses", addresses: n, four_cameras: (list == "cameras").then_some(4), ..Changes::default() };
     match list {
         "shortcuts" => config["plugin_configs"]["shortcuts"] = json!({"bindings": bindings(n)}),
         "menu" => {

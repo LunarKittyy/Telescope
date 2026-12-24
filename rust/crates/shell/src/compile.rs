@@ -20,6 +20,7 @@ pub const ROOT: &str = "/telescope-ui";
 pub fn shell_files() -> Vec<(String, String)> {
     vec![
         ("shell/frame.slint".into(), include_str!("../ui/frame.slint").into()),
+        ("shell/ask.slint".into(), include_str!("../ui/ask.slint").into()),
         ("shell/settings.slint".into(), include_str!("../ui/settings.slint").into()),
         ("shell/preview.slint".into(), include_str!("../ui/preview.slint").into()),
         ("shell/restart-bar.slint".into(), include_str!("../ui/restart-bar.slint").into()),

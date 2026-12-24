@@ -111,7 +111,7 @@ A menu, a dropdown list and a dialog are a layer above the window, with no line 
 
 The shadows are pictures in `ui/shadows`, blurred beforehand and stretched to size. Slint's `drop-shadow` is drawn by the graphics card only, and a PC without one had none. A little noise in them keeps bands out of a dark window. `rust/tools/soft_shadows.py` draws them and has their numbers.
 
-`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks).
+`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks). A question over a dialog sets `dims` to false and puts a `DialogShade` on the dialog under it, so the window isn't dimmed twice (`shell/ui/ask.slint`).
 
 ## States
 

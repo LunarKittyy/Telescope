@@ -191,16 +191,17 @@ fn a_place_past_the_first_asks_once_for_more_virtual_cameras_and_a_start_never_d
     r.cameras.extras.store(0, Ordering::SeqCst);
     pick(&r, 1, "oneplus");
     let answer = |r: &Rig, yes: bool| {
-        r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(yes)]).unwrap();
+        assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(yes)]).unwrap();
         r.pump();
     };
     answer(&r, false);
     assert_eq!((names(&r)[1].as_str(), place(&r, 1)["can-set-up"].as_str()), ("OnePlus", "true"), "a no keeps what was picked");
     pick(&r, 2, "third");
-    assert!(r.w.slots_question().is_none(), "asked once");
+    assert!(!r.w.asks_for_slots(), "asked once");
     r.start();
     is_going(&r, &[("pixel", 0)]);
-    assert!(r.w.slots_question().is_none());
+    assert!(!r.w.asks_for_slots());
     call(&r, "camera-set-up", &[SValue::Number(1.0)]);
     answer(&r, true);
     r.until("they're set up", |r| place(r, 1)["can-set-up"] == "false");

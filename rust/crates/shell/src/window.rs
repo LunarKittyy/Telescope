@@ -858,6 +858,7 @@ impl Window {
         self.wire_bar();
         self.wire_card_order();
         self.wire_cameras();
+        self.wire_slots();
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("settings-clicked", move |_| {
             if let Some(w) = weak.upgrade() {
@@ -2129,9 +2130,6 @@ impl Window {
             Effect::CopyText(text) => self.copy_text(&text),
             Effect::PluginHues(on) => {
                 let _ = self.ui.set_global_property("Theme", "own-hues", SValue::Bool(on));
-                if let Some(question) = self.slots_question() {
-                    let _ = question.set_global_property("Theme", "own-hues", SValue::Bool(on));
-                }
                 crate::settings::set_hues(on);
             }
             Effect::Look(look) => {
@@ -2141,42 +2139,22 @@ impl Window {
                     let _ = open.set_global_property("Theme", "look", index.clone());
                     crate::frame::dress(open);
                 }
-                if let Some(question) = self.slots_question() {
-                    let _ = question.set_global_property("Theme", "look", index.clone());
-                    crate::frame::dress(&question);
-                }
                 crate::frame::dress(&self.ui);
                 crate::settings::set_look(look);
             }
             Effect::Appearance(appearance) => {
-                // Only a change of contrast moves a title bar's colours: dragging the tooltip delay shouldn't touch the frames
                 let before = crate::appearance::current();
-                let reframe = before.contrast != appearance.contrast;
+                let contrast = crate::appearance::contrast_of(&before);
                 // Picking System asks the desktop again, since its setting may have changed since the app started
                 if appearance.motion == telescope_core::host::MotionChoice::System && before.motion != telescope_core::host::MotionChoice::System {
                     crate::motion::refresh();
                 }
+                if appearance.contrast == telescope_core::host::ContrastChoice::System && before.contrast != appearance.contrast {
+                    crate::contrast::refresh();
+                }
                 crate::appearance::store(appearance);
-                crate::appearance::apply_to(&self.ui, &appearance);
-                for (_, _, open) in self.plugin_windows.borrow().iter() {
-                    crate::appearance::apply_to(open, &appearance);
-                    if reframe {
-                        crate::frame::dress(open);
-                    }
-                }
-                if let Some(popout) = self.popout.borrow().as_ref() {
-                    crate::appearance::apply_to(popout, &appearance);
-                }
-                if let Some(question) = self.slots_question() {
-                    crate::appearance::apply_to(&question, &appearance);
-                    if reframe {
-                        crate::frame::dress(&question);
-                    }
-                }
-                if reframe {
-                    crate::frame::dress(&self.ui);
-                }
-                crate::settings::set_appearance(&appearance);
+                // Only a change of contrast moves a title bar's colours: dragging the tooltip delay shouldn't touch the frames
+                self.apply_appearance(contrast != crate::appearance::contrast_of(&appearance));
             }
             Effect::RestartCanvas { plugin, request, shows_command } => self.restart_canvas(&plugin, request, shows_command),
             Effect::RemoveExtras { plugin, request } => self.remove_extras(&plugin, request),
@@ -2198,6 +2176,30 @@ impl Window {
                 let _ = self.ui.set_global_property("Shortcuts", "version", SValue::Number(version + 1.0));
             }
         }
+    }
+
+    /// The desktop's contrast setting changed: Higher contrast follows it unless the person picked, and the title bars are the system's while it's on.
+    pub fn system_contrast(&self, on: bool) {
+        if crate::contrast::note(on) {
+            self.apply_appearance(true);
+        }
+    }
+
+    /// Writes what is picked into every open window, and dresses their frames again for `reframe`.
+    fn apply_appearance(&self, reframe: bool) {
+        let appearance = crate::appearance::current();
+        let apply = |ui: &ComponentInstance| {
+            crate::appearance::apply_to(ui, &appearance);
+            if reframe {
+                crate::frame::dress(ui);
+            }
+        };
+        apply(&self.ui);
+        self.plugin_windows.borrow().iter().for_each(|(_, _, open)| apply(open));
+        if let Some(popout) = self.popout.borrow().as_ref() {
+            apply(popout);
+        }
+        crate::settings::set_appearance(&appearance);
     }
 
     /// Outlines the controls that show these settings, holds each for a moment, fades it and lets go. Every setting has its own expiry.
@@ -2521,6 +2523,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     } else {
         step()?;
     }
+    crate::contrast::start();
     let window = build_app(ConfigFile::default(), services.clone(), Some(opts.clone()))?;
     let gpu_painter = chosen.borrow_mut().take();
     // Without the card's painter the picture is scaled on a thread of its own, so the window never waits on a readback

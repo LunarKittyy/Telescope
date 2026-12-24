@@ -691,11 +691,14 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     }
 }
 
-/// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 nine places.
+/// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 nine places, 6 asks about more
+/// virtual cameras. 7 asks that without it.
 pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
     use slint_interpreter::Value as V;
     const COLOURS: [[u8; 3]; 9] = [[92, 122, 150], [150, 118, 88], [104, 140, 104], [140, 100, 130], [96, 134, 140], [146, 136, 92], [120, 112, 152], [152, 104, 100], [110, 118, 126]];
-    w.open_cameras();
+    if how != 7 {
+        w.open_cameras();
+    }
     match how {
         1 => {
             let _ = w.ui.invoke("camera-pick", &[V::Number(1.0)]);
@@ -705,6 +708,7 @@ pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
         4 => {
             let _ = w.ui.invoke("camera-pick", &[V::Number(0.0)]);
         }
+        6 | 7 => w.set_up_slots(None),
         _ => {}
     }
 }

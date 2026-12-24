@@ -1293,6 +1293,9 @@ msgstr "확인 필요"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -4929,6 +4932,9 @@ msgstr "프리셋"
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "다시 시도하려면 배경의 '고화질 컷아웃' 아래에서 다운로드를 누르세요."
+
+msgid "Press Set up to add it."
+msgstr ""
 
 msgid "Press a key"
 msgstr "키를 누르세요"
@@ -8876,8 +8882,8 @@ msgstr "기본값 사용"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "비디오가 아닌 사진에만 추가 노이즈 감소와 선명도를 적용해요. 사진 촬영 시간이 조금 더 걸려요."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "모든 색을 쓰고 글자와 선을 더 밝게 해요."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "최고 품질 사용"
@@ -13197,6 +13203,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Telescope의 Python 환경에서 PyAV를 {version} 이상으로 업그레이드한 다음 Telescope를 다시 시작하세요."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "모든 색을 쓰고 글자와 선을 더 밝게 해요."
 
 #~ msgid "Use it"
 #~ msgstr "이 버전 사용"

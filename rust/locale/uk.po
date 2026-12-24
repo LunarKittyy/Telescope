@@ -1295,6 +1295,9 @@ msgstr "Потрібне підтвердження"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -4947,6 +4950,9 @@ msgstr "Пресети"
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Натисніть «Завантажити» під пунктом «Вирізання високої якості» у «Фоні», щоб спробувати знову."
+
+msgid "Press Set up to add it."
+msgstr ""
 
 msgid "Press a key"
 msgstr "Натисніть клавішу"
@@ -8912,8 +8918,8 @@ msgstr "Використовувати типове"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "Застосувати додаткове шумозаглушення та різкість лише до фото, а не до відео. Зйомка фото триватиме трохи довше."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "Використовувати повні кольори з яскравішим текстом і лініями."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "Повна якість"
@@ -13255,6 +13261,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Оновіть PyAV у середовищі Python для Telescope до {version} або новішої, а потім перезапустіть Telescope."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "Використовувати повні кольори з яскравішим текстом і лініями."
 
 #~ msgid "Use it"
 #~ msgstr "Використовувати"

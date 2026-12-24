@@ -287,11 +287,11 @@ impl Outputs for ReadyOutputs {
 }
 
 /// A computer whose four virtual cameras are all set up, for the Cameras window.
-struct FourOutputs;
+struct FourOutputs(u32);
 
 impl Outputs for FourOutputs {
     fn slots(&self) -> Vec<Slot> {
-        (0..4).map(|n| Slot { slot: n, name: self.slot_label(n), device: format!("/dev/video{}", 11 + n) }).collect()
+        (0..self.0).map(|n| Slot { slot: n, name: self.slot_label(n), device: format!("/dev/video{}", 11 + n) }).collect()
     }
     fn slot_label(&self, slot: u32) -> String {
         if slot == 0 { "Telescope".into() } else { format!("Telescope #{}", slot + 1) }
@@ -723,7 +723,7 @@ struct Changes {
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
     vcam_ready: bool,
     /// Every virtual camera is set up (the Cameras window).
-    four_cameras: bool,
+    four_cameras: Option<u32>,
     /// Several cameras in one picture is there.
     one_picture: bool,
     /// The virtual camera isn't there and its setup check says this (the Get set up card's Linux states).
@@ -811,7 +811,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         media: Arc::new(telescope_media::FfmpegMedia),
         outputs: match &changes.vcam_status {
             Some(status) => Arc::new(StatusOutputs(status())),
-            None if changes.four_cameras => Arc::new(FourOutputs),
+            None if changes.four_cameras.is_some() => Arc::new(FourOutputs(changes.four_cameras.unwrap_or(4))),
             None if changes.vcam_ready => Arc::new(ReadyOutputs),
             None => Arc::new(SceneOutputs),
         },
@@ -956,7 +956,8 @@ fn cameras_window(how: u8, cameras: usize, (width, height): (f32, f32)) -> Setup
     if cameras > 1 {
         config["cameras"] = CAMERA_PHONES[..cameras].iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
     }
-    let changes = Changes { four_cameras: true, links: true, ..Changes::default() };
+    // 5 and up: only the first virtual camera is set up
+    let changes = Changes { four_cameras: Some(if how > 4 { 1 } else { 4 }), links: true, ..Changes::default() };
     Setup {
         page: Page::Dialog { frame: "DialogFrame".into(), owner: "CamerasDialog".into() },
         then: Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, how))),
@@ -986,7 +987,7 @@ fn picture_window(then: impl Fn(&std::rc::Rc<telescope_shell::window::Window>) +
         {"source": CAMERA_PHONES[1].0, "name": CAMERA_PHONES[1].1},
         {"source": CAMERA_PHONES[2].0, "output": 1, "name": CAMERA_PHONES[2].1},
     ]);
-    let changes = Changes { four_cameras: true, links: true, one_picture: true, hotkeys: true, ..Changes::default() };
+    let changes = Changes { four_cameras: Some(4), links: true, one_picture: true, hotkeys: true, ..Changes::default() };
     setup.services = Some(services_with(SceneLink { paired: 4, ..quiet() }, changes));
     setup.then = Some(Box::new(then));
     setup
@@ -1890,6 +1891,19 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("cameras-running-nine", || cameras_window(3, 4, (WIDTH_THREE_COL, 900.0))));
     // Two that stream in a window too small for tall pictures
     scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
+    // Only the first virtual camera is set up, the question about the others over it, over the main window alone, and in the smallest window at the largest text
+    scenes.push(Scene::new("cameras-set-up", || cameras_window(5, 3, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("cameras-set-up-tip", || {
+        let label = format!("Telescope #2, {}", CAMERA_PHONES[1].1);
+        Setup { page: Page::ControlTip { label, from: (40.0, 30.0), size: (560.0, 420.0) }, ..cameras_window(5, 3, (WIDTH_THREE_COL, 900.0)) }
+    }));
+    scenes.push(Scene::new("cameras-set-up-question", || Setup { page: Page::WindowTop, ..cameras_window(6, 3, (WIDTH_THREE_COL, 900.0)) }));
+    scenes.push(Scene::new("slots-question", || Setup { page: Page::WindowTop, ..cameras_window(7, 3, (WIDTH_THREE_COL, 900.0)) }));
+    scenes.push(Scene::new("cameras-set-up-question-narrow", || {
+        let mut setup = Setup { page: Page::WindowTop, ..cameras_window(6, 3, SMALLEST) };
+        setup.config["plugin_configs"]["setup"] = json!({"appearance": {"text": "large", "density": "comfortable", "contrast": true}});
+        setup
+    }));
     // The Plugins tab with a plugin switched off, so its restart bar is up
     scenes.push(Scene::new("settings-plugins-restart", || Setup {
         page: Page::Settings("plugins".into()),
