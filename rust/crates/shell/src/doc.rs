@@ -133,7 +133,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
         out.push_str(&format!("    public function show-{id}() {{\n        if ({id}.y >= 0px && {id}.y + {id}.height <= root.view-h) {{ return; }}\n{modes}    }}\n"));
     }
 
-    // What the top bar's pieces can give up, for deciding when its buttons drop to their icons
+    // What the header bar's pieces can give up, for deciding when its buttons drop to their icons
     let room = |name: &str| -> String {
         let parts = headers.iter().filter(|h| h.piece.iface.outs.iter().any(|o| o == name)).map(|h| format!(" + {}.{name}", h.piece.id));
         format!("0px{}", parts.collect::<String>())
@@ -391,7 +391,7 @@ export component TelescopeWindow inherits Window {
     // The ones that lie over the preview (PICTURE_BANNERS)
     in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
-    // The last status in full, for a screen reader: the footer shows a running stream by its camera alone
+    // The last status in full, for a screen reader: the status bar shows a running stream by its camera alone
     in property <string> spoken-status;
     in property <string> status;
     in property <string> status-kind: "status_dim";
@@ -406,7 +406,7 @@ export component TelescopeWindow inherits Window {
     in property <string> fps-tip;
     in property <string> net: "-";
     in property <string> net-tone;
-    // The bottom bar's pins as bar.rs placed them, and what folded
+    // The status bar's pins as bar.rs placed them, and what folded
     in property <[BarPin]> bar-pins;
     in property <int> bar-left-folded;
     in property <length> bar-left-chip-x;
@@ -547,7 +547,7 @@ export component TelescopeWindow inherits Window {
     preferred-height: 900px;
     in property <length> least-width: 560px;
     in property <length> least-height: 520px;
-    // Never narrower than the top bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
+    // Never narrower than the header bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
     out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse + bar-tighten) - (TopBar.bare ? 0px : bar-words));
     // What the bar needs with everything but bar-words in full. It doesn't follow what is showing, so showing less can't undo itself
     property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px) + (TopBar.icons ? bar-tighten : 0px) - (TopBar.bare ? 0px : bar-words);
@@ -1015,7 +1015,7 @@ export component Wide inherits Rectangle {
                     win.set_property(&format!("bar{c}"), Value::Bool(bars)).unwrap();
                 }
                 let (left, stage, right) = (edges("p0"), edges("p1"), edges("p2"));
-                // The left bar sits in the rail's gutter with the same small gap each side, to the cards and to the stage; the stage is a column gap from the right rail
+                // The left bar sits in the column's gutter with the same small gap each side, to the cards and to the stage; the stage is a column gap from the right column
                 let bar = num("bar0x") + 17.0;
                 assert_eq!(bar - left.1, 3.0, "left cards to the left bar at {width}");
                 assert_eq!(stage.0 - (bar + 11.0), 3.0, "left bar to the stage at {width}");
@@ -1053,7 +1053,7 @@ export component Wide inherits Rectangle {
         win.window().set_size(slint::LogicalSize::new(1300.0, 900.0));
         let num = |name: &str| match win.get_property(name).unwrap() { Value::Number(n) => n, v => panic!("{name}: {v:?}") };
         assert_eq!(num("mode"), 0.0);
-        // Three columns: the stage takes what the right rail leaves, narrower than the Qt render since the margins and column gap are 17 now
+        // Three columns: the stage takes what the right column leaves, narrower than the Qt render since the margins and column gap are 17 now
         assert_eq!(num("c1x"), 0.0);
         assert_eq!(num("c1w"), 837.0);
         assert_eq!(num("c2x"), 854.0);

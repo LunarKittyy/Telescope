@@ -395,7 +395,7 @@ events! {
     "camera_pick_held" => CameraPickHeld { source_id: String, pick: String, on: bool },
     /// Stargazer collects pictures from the video that all have to be one size (on), or is done with them: Stream output leaves the size and rate alone.
     "one_size_wanted" => OneSizeWanted { on: bool },
-    /// The readouts pinned to the bottom bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
+    /// The readouts pinned to the status bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
     /// pinned now, left side first. A card with a star for each readout redraws it from this.
     "bar_pins_changed" => BarPinsChanged { pinned: Vec<String> },
     /// Something outside the window (the MCP server) wants the picture of a stream measured, about a second of steady

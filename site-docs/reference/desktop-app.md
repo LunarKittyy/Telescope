@@ -49,7 +49,7 @@ Preview
 
 {% <upcoming version="5.5.0"> %}
 Active cards
-: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Layout** in Settings shows them again.
+: The status bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Layout** in Settings shows them again.
 {% </upcoming> %}
 
 ## Resetting {#reset}
@@ -79,7 +79,7 @@ Tooltips
 
 {% <upcoming version="5.5.0"> %}
 Plugins button
-: **Plugins** at the top of the window opens the list of cards and features you can add or switch off.
+: **Plugins** in the header bar opens the list of cards and features you can add or switch off.
 {% </upcoming> %}
 
 {% <fold title="Folding and reordering cards"> %}

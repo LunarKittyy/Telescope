@@ -76,7 +76,7 @@ These are optional and work like the class attributes of a built-in plugin:
 | `frame_stage` | Where your shader runs: `geometry`, `background`, `effects` (the default), `colour`, `privacy`, `overlay` and others, in the order the frame goes through them |
 | `all_cameras` | What your card does to every camera. It gets an **All cameras** tag while several stream and this text is the tooltip |
 | `follows_focus` | With several phones streaming, follow the one the window shows (the default) or `false` for the main one |
-| `header_side` | Where a header widget goes, `left` or `right` |
+| `header_side` | Which side of the header bar your widget goes on, `left` or `right` |
 | `needs_vision` | Switching your plugin on downloads the vision pack first |
 
 ## main.lua
@@ -154,7 +154,7 @@ Each control has a `key` and its text under what kind it is:
 
 | Control | What it is | Value |
 |---|---|---|
-| `switch = "text"` | A switch. `header = true` puts it in the card's title bar and your plugin among the bottom bar's **Active cards** | `true` or `false` |
+| `switch = "text"` | A switch. `header = true` puts it in the card's header and your plugin among the status bar's **Active cards** | `true` or `false` |
 | `slider = "text"` | A slider in whole steps with `min` (0), `max` (100), `default` and `unit` | A number |
 | `choice = "text"` | A list to pick from, with `options = { { "value", tr("Text") }, ... }` | The picked option's value |
 | `button = "text"` | A button that stays lit while it's on. It's off at every start | `true` or `false` |

@@ -1135,8 +1135,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "サインを点灯させる条件を選択します。"
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "各カードを配置するレールと順序を選択します。"
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "クロマキー"
@@ -3225,8 +3225,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "左レール"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "左に傾ける"
@@ -4849,8 +4849,8 @@ msgstr "カプセル"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "ロックを解除するまで、このストリームを移動・変更できないように固定します。"
 
-msgid "Pin to the bottom bar"
-msgstr "下部バーにピン留め"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5467,8 +5467,8 @@ msgstr "再試行"
 msgid "Revert"
 msgstr "元に戻す"
 
-msgid "Right rail"
-msgstr "右レール"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "右に傾ける"
@@ -7543,9 +7543,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "低バッテリーとみなす残量です。充電中でも残量が減り続けている場合は対象になります。"
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "コントラストを変更しても変化しない明るさの基準レベルです。"
 
@@ -8131,6 +8128,9 @@ msgid "The sound server didn't answer (pactl list failed)."
 msgstr "サウンド サーバーが応答しませんでした（pactl listに失敗しました）。"
 
 msgid "The source stays in your sources."
+msgstr ""
+
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
 msgstr ""
 
 #, python-brace-format
@@ -8873,8 +8873,8 @@ msgstr "展開中…"
 msgid "Unpin"
 msgstr "ピン留め解除"
 
-msgid "Unpin from the bottom bar"
-msgstr "下部バーのピン留めを解除"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "アップデート"
@@ -9288,7 +9288,7 @@ msgstr "自動的にストリーミングを開始するタイミング"
 msgid "When to stop streaming automatically"
 msgstr "自動的にストリーミングを停止するタイミング"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9472,8 +9472,8 @@ msgstr "写真プラグインがない場合、「写真」カードは表示さ
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "「カメラトラップ」プラグインがないと、「カメラトラップ」カードが表示されず、動きの監視もされません。"
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "「プリセット」プラグインがない場合、ヘッダーに「プリセット」ボタンが表示されません（保存されたプリセットは削除されません）。"
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "「プレビュー」プラグインがない場合、ウィンドウには画像が表示されませんが、仮想カメラを使用するアプリには画像が届きます。"
@@ -9776,10 +9776,6 @@ msgstr "青"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "起動 スタートアップ 再起動 保持 自動起動 毎回 modprobe v4l2loopback ドライバー 再起動後 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "明るさ"
@@ -10245,6 +10241,10 @@ msgstr "スプリンググリーン"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "安定版 nightly ベータ リリース トラック ビルド テスト stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11213,6 +11213,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "画像を選択…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "各カードを配置するレールと順序を選択します。"
+
 #~ msgid "Choose…"
 #~ msgstr "選択…"
 
@@ -11798,6 +11801,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "境界線の左側にはグレーディング前の映像が表示されます（他のアプリには常に適用後の映像が出力されます）"
 
+#~ msgid "Left rail"
+#~ msgstr "左レール"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLinkカメラはデバイス選択から除かれています。"
 
@@ -12287,6 +12293,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "画像…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "下部バーにピン留め"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "各フレームの動きを指定した回数分繰り返します"
 
@@ -12431,6 +12440,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "VB-Cableのセットアップが完了したらコンピューターを再起動し、これを一度オフにしてからオンにしてください。"
+
+#~ msgid "Right rail"
+#~ msgstr "右レール"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "ほとんどのコントロールは、右クリックしてショートカットを追加できます。"
@@ -13253,6 +13265,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "USBのみ"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "下部バーのピン留めを解除"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "展開済みのTelescope"
 
@@ -13517,6 +13532,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "オフにすると、Telescopeに追加された機能は使えなくなります。設定は再度オンにしたときのために保存されたままになります。"
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "「プリセット」プラグインがない場合、ヘッダーに「プリセット」ボタンが表示されません（保存されたプリセットは削除されません）。"
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "「複数のカメラを1つの画面に」プラグインがない場合、「1つの画面」カードは表示されず、各ストリームはそれぞれのカメラにのみ出力されます。"

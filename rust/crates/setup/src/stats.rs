@@ -16,7 +16,7 @@ pub const NAME: &str = "stats";
 const PHONE: &str = "phone";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/stats.slint"));
 
-/// The ids this card's readouts go by in the bottom bar. The frame rate, the throughput and the camera are the window's own (core::bar).
+/// The ids this card's readouts go by in the status bar. The frame rate, the throughput and the camera are the window's own (core::bar).
 const PIN_FRAMES_IN: &str = "stats.frames_in";
 const PIN_DECODED: &str = "stats.decoded";
 const PIN_REPEATED: &str = "stats.repeated";
@@ -61,7 +61,7 @@ pub struct Row {
     pub kind: String,
     /// The last minute as Slint path commands in a GRAPH_W by GRAPH_H box, or empty.
     pub graph: String,
-    /// The id of the bottom bar readout this line can be pinned as, or empty.
+    /// The id of the status bar readout this line can be pinned as, or empty.
     pub pin: String,
     /// The icon its pin wears in the bar when that isn't the one `pin_icon` knows (a plugin's own), and the name the bar gives it when that isn't the label.
     pub bar_icon: String,
@@ -82,7 +82,7 @@ impl Row {
         self
     }
 
-    /// The line gets a star, which pins its number into the bottom bar under this id.
+    /// The line gets a star, which pins its number into the status bar under this id.
     pub(crate) fn pin(mut self, id: &str) -> Row {
         self.pin = id.into();
         self
@@ -528,7 +528,7 @@ fn tidy(rows: Vec<Row>) -> Vec<Row> {
     out
 }
 
-/// What the bottom bar can show from the card: every line with a "stats." star, as the bar reads it. The window's own readouts (frame
+/// What the status bar can show from the card: every line with a "stats." star, as the bar reads it. The window's own readouts (frame
 /// rate, throughput, camera) are not offered here, the window has them.
 ///
 /// `s` is the stream the panels show; without it (it is not in the snapshot yet, a second stream that has just started) only the app's own

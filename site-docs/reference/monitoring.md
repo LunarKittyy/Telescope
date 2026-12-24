@@ -53,14 +53,14 @@ Webhook
   You get one banner until it works again. Telescope retries after 5 seconds, 15 seconds and a minute, then every 5 minutes. It also sends the current state when it starts, and shortly after you change the address. Quitting while on air sends the off request first, also when you log out or shut the computer down.
   {% </fold> %}
 
-While you're on air an **On air** button shows next to the settings button{{ <button_icon name="sliders" /> }}.
+While you're on air an **On air** button shows in the header bar, near **Settings**{{ <button_icon name="sliders" /> }}.
 
 {{ <shot src="steps/onair.webp" alt="The sign page in red with ON AIR in large letters" /> }}
 
 ## Monitoring {#monitoring}
 
 Frame rate
-: Frames per second and throughput are in the bar at the bottom. A stream that's falling behind gets a note that suggests what to try.
+: Frames per second and throughput are in the status bar at the bottom. A stream that's falling behind gets a note that suggests what to try.
 
 Dropped connection
 : It reconnects over any connection it has, such as Wi-Fi once the cable is out. After 10 seconds apps get a waiting screen instead of a frozen frame, and after 30 a banner reports that the phone can't be reached.
@@ -72,7 +72,7 @@ Stats
 : A card you switch on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Extras**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
 
 Adjustments
-: Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why. Most changes can be undone there, or switched off under **Automatic adjustments** on the Video tab in Settings.
+: Telescope makes small changes for a smoother stream. The header bar shows **Adjusting** with a count. Click it to see why. Most changes can be undone there, or switched off under **Automatic adjustments** on the Video tab in Settings.
 
   {% <upcoming version="5.5.0"> %}
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.

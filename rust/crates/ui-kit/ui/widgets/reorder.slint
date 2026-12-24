@@ -43,7 +43,7 @@ export component DragRow inherits Rectangle {
     callback drag-started(length);
     callback drag-moved(length, length);
     callback drag-ended;
-    // Where it is in words ("Left rail, 2/6"), said after a key has moved it
+    // Where it is in words ("Left column, 2/6"), said after a key has moved it
     in property <string> spot;
     changed spot => { if (focus.has-focus) { Spoken.say(spot, false); } }
     // An arrow key, with Alt or without: which way (-1, 0 or 1 across and down)

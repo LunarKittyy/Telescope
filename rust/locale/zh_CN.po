@@ -1135,8 +1135,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "选择点亮提示牌的触发条件。"
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "选择每张卡片放置在哪个导轨以及排列顺序。"
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "色度键"
@@ -3225,8 +3225,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "左栏"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "左倾"
@@ -4849,8 +4849,8 @@ msgstr "胶囊"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "固定此串流，解锁前不能移动或修改。"
 
-msgid "Pin to the bottom bar"
-msgstr "固定到底栏"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5467,8 +5467,8 @@ msgstr "重试"
 msgid "Revert"
 msgstr "还原"
 
-msgid "Right rail"
-msgstr "右栏"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "右倾"
@@ -7543,9 +7543,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "调整对比度时保持不变的基准亮度。"
 
@@ -8131,6 +8128,9 @@ msgid "The sound server didn't answer (pactl list failed)."
 msgstr "声音服务无响应（pactl list 失败）。"
 
 msgid "The source stays in your sources."
+msgstr ""
+
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
 msgstr ""
 
 #, python-brace-format
@@ -8873,8 +8873,8 @@ msgstr "正在解压…"
 msgid "Unpin"
 msgstr "取消固定"
 
-msgid "Unpin from the bottom bar"
-msgstr "从底栏取消固定"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "更新"
@@ -9288,7 +9288,7 @@ msgstr "何时自动开始串流"
 msgid "When to stop streaming automatically"
 msgstr "何时自动停止串流"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9472,8 +9472,8 @@ msgstr "若没有“拍照”插件，将没有“拍照”卡片，也没有“
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "没有“动体抓拍”插件，就没有“动体抓拍”卡片，也不会监视动作。"
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "没有“预设”插件，顶部栏就不会有“预设”按钮（你保存的预设不会删除）。"
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "没有“预览”插件，窗口不会显示画面，但使用虚拟相机的应用仍可获取画面。"
@@ -9776,10 +9776,6 @@ msgstr "蓝色"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "开机 自启 重启 持久化 每次启动 驱动 重启保留 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "亮度"
@@ -10245,6 +10241,10 @@ msgstr "春绿"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "稳定版 nightly 测试版 发布 通道 构建 测试 stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11213,6 +11213,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "选择图像…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "选择每张卡片放置在哪个导轨以及排列顺序。"
+
 #~ msgid "Choose…"
 #~ msgstr "选择…"
 
@@ -11798,6 +11801,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "分界线左侧的预览显示未调色画面（其他应用始终接收调色后的画面）"
 
+#~ msgid "Left rail"
+#~ msgstr "左栏"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "设备列表中已移除 LensLink Camera。"
 
@@ -12287,6 +12293,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "图片…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "固定到底栏"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "每帧的运动额外重复播放的次数"
 
@@ -12431,6 +12440,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "VB-Cable 安装完成后重启电脑，然后关闭并重新开启此项。"
+
+#~ msgid "Right rail"
+#~ msgstr "右栏"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "右键点击大多数控件即可为其添加快捷键。"
@@ -13253,6 +13265,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "仅限 USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "从底栏取消固定"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "解压副本"
 
@@ -13517,6 +13532,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "关闭后，此插件添加到 Telescope 的所有功能都将停用。其设置将保持保存状态，以便在重新开启时使用。"
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "没有“预设”插件，顶部栏就不会有“预设”按钮（你保存的预设不会删除）。"
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "若没有“多相机同屏”插件，将没有“单画面”卡片，每个串流只能输出到各自的相机。"

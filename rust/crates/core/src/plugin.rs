@@ -220,7 +220,7 @@ pub trait Plugin: Send {
     fn joined_picture(&mut self) -> Option<crate::joined::PictureSpec> {
         None
     }
-    /// For the list of what's on in the bottom bar: on when it changes the picture or the sound now, or acts by itself. Read after the plugin was
+    /// For the list of what's on in the status bar: on when it changes the picture or the sound now, or acts by itself. Read after the plugin was
     /// called, so it only looks at fields. None keeps it out of the list, and app/tests/whats_on.rs wants the reason for a built-in one with a card.
     fn switched_on(&self) -> Option<Switched> {
         self.card_controls().and_then(Controls::header_switch).map(Switched::from)

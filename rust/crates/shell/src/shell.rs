@@ -499,7 +499,7 @@ pub struct State {
     pub(crate) started_with: Value,
     pub collapse: Collapsing,
     pub banners: Banners,
-    /// The pins in the bottom bar and what plugins offer it (bar.rs).
+    /// The pins in the status bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
     pub whats_on: crate::whats_on::WhatsOn,
     /// The person hid it (Active cards in Settings).

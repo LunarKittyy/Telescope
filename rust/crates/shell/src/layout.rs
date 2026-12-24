@@ -6,9 +6,9 @@ use telescope_core::plugin::PLUGIN_CATEGORIES;
 /// The window's mode changes here (the generated document reads these).
 pub const WIDTH_THREE_COL: f32 = 1300.0;
 pub const WIDTH_TWO_COL: f32 = 900.0;
-/// Both rails share one width so the preview sits on the window's centre line.
+/// Both columns share one width so the preview sits on the window's centre line.
 pub const RAIL_WIDTH: f32 = 412.0;
-/// Two-column mode: the one rail holding every card.
+/// Two-column mode: the one column holding every card.
 pub const RAIL_WIDTH_SOLO: f32 = 440.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,12 +94,12 @@ impl Panels {
         (self.left, self.right) = (left, right);
     }
 
-    /// The two rails as they show now, by plugin name (cards without a name are left out).
+    /// The two columns as they show now, by plugin name (cards without a name are left out).
     pub fn layout(&self) -> CardLayout {
         self.named(&self.left, &self.right)
     }
 
-    /// The rails a saved layout (None: the default order) would give these cards, by plugin name.
+    /// The columns a saved layout (None: the default order) would give these cards, by plugin name.
     pub fn layout_for(&self, saved: Option<&CardLayout>) -> CardLayout {
         let (left, right) = self.arranged(saved);
         self.named(&left, &right)
@@ -112,7 +112,7 @@ impl Panels {
         CardLayout { left: names(left), right: names(right) }
     }
 
-    /// The side rails: the default order, or the saved layout with each card it lacks put after its default neighbour.
+    /// The side columns: the default order, or the saved layout with each card it lacks put after its default neighbour.
     fn arranged(&self, saved: Option<&CardLayout>) -> (Vec<usize>, Vec<usize>) {
         let rail = |region: Region| {
             let mut cards: Vec<&Entry> = self.entries.iter().filter(|e| e.region == region).collect();
@@ -273,7 +273,7 @@ mod tests {
     fn a_new_card_with_no_known_neighbour_goes_to_the_bottom_of_its_own_rail() {
         let mut p = named();
         p.apply_layout(&saved(&["e"], &["b"]));
-        // a has nothing before it: bottom of the left rail. c follows b (right rail), d follows c
+        // a has nothing before it: bottom of the left column. c follows b (right column), d follows c
         assert_eq!((p.left.clone(), p.right.clone()), (vec![4, 0], vec![1, 2, 3]));
         let mut q = named();
         q.apply_layout(&saved(&[], &["e", "d"]));

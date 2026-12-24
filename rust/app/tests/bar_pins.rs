@@ -1,4 +1,4 @@
-// The bottom bar's pins in the real window: the defaults, which stream they follow, what persists, what the camera pin does with two
+// The status bar's pins in the real window: the defaults, which stream they follow, what persists, what the camera pin does with two
 // streams, and a bar whose Stats plugin is switched off.
 use crate::rig;
 
@@ -44,7 +44,7 @@ fn settle(r: &Rig) {
     }
 }
 
-/// A stream's footer reports: its camera sentence, frame rate and throughput.
+/// A stream's status bar reports: its camera sentence, frame rate and throughput.
 fn reports(r: &Rig, worker: usize, camera: &str, fps: u32, mbps: &str) {
     let w = r.worker(worker);
     w.running(camera, (1920, 1080), 30);
@@ -564,7 +564,7 @@ fn why_a_key_did_nothing_shows_in_the_status_s_place_for_a_few_seconds() {
     assert_eq!(r.text("said"), said);
     assert_eq!(r.text("status"), "Not streaming", "it only covers the status");
     let heard = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, said).count();
-    assert_eq!(heard, 2, "the footer and what a screen reader reads out");
+    assert_eq!(heard, 2, "the status bar and what a screen reader reads out");
     r.start();
     reports(&r, 0, "Telescope", 30, "12.4 Mbps");
     ask(&r);

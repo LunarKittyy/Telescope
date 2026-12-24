@@ -306,7 +306,7 @@ pub struct FakeHost {
     pub appearance: Option<crate::host::Appearance>,
     /// What set_power_saving last said (None until it's called).
     pub power_saving: Option<bool>,
-    /// What the plugin last offered the bottom bar (offer_bar_stats), and the ids pinned to it (bar_pins), which pin_to_bar changes.
+    /// What the plugin last offered the status bar (offer_bar_stats), and the ids pinned to it (bar_pins), which pin_to_bar changes.
     pub bar_offers: Vec<crate::bar::BarStat>,
     /// What the window itself reads out (the camera, frame rate and throughput), which bar_stat() answers besides the offers.
     pub bar_own: Vec<crate::bar::BarStat>,

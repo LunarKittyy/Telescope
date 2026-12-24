@@ -1,4 +1,4 @@
-// Layout in Settings (General tab): the row that opens the Card order dialog and the bottom bar's active cards. The shell lists it itself, so it is no plugin's.
+// Layout in Settings (General tab): the row that opens the Card order dialog and the status bar's active cards. The shell lists it itself, so it is no plugin's.
 
 import { Theme, Icons, Card, RailRow, SwitchRow, Button } from "@ui-kit/ui-kit.slint";
 
@@ -7,14 +7,14 @@ export component CardOrderSettings inherits Card {
     callback open;
     callback active-cards-toggled(bool);
     title: @tr("Layout");
-    tip: @tr("Where the cards sit in the window and whether the bottom bar shows which ones are active.");
+    tip: @tr("Where the cards sit in the window and whether the status bar shows which ones are active.");
     keywords: @tr("search" => "window layout arrange rails columns");
     icon: Icons.layout;
     RailRow {
         icon: Icons.layout;
         label: @tr("Card order");
         named: true;
-        tip: @tr("Choose which rail each card goes on and in what order.");
+        tip: @tr("Choose which column each card goes on and in what order.");
         keywords: @tr("search" => "order arrange move cards rails");
         hue: root.hue;
         Button {
@@ -26,8 +26,8 @@ export component CardOrderSettings inherits Card {
         icon: Icons.layers;
         label: @tr("Active cards");
         tip: @tr("Active cards");
-        tip-detail: @tr("The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room.");
-        keywords: @tr("search" => "bottom bar footer list effects running switched on hide show");
+        tip-detail: @tr("The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room.");
+        keywords: @tr("search" => "status bar bottom bar footer list effects running switched on hide show");
         hue: root.hue;
         checked <=> root.active-cards;
         toggled(on) => { root.active-cards = on; root.active-cards-toggled(on); }
