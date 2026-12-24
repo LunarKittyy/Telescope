@@ -49,7 +49,7 @@ pub struct SourceKindOffer {
     /// "LensLink", and a few words under it in the list of kinds.
     pub title: String,
     pub sub: String,
-    /// What it's a way to add, for Add a source's first screen: any of "android", "ios", "browser" and "network". With none of them it has
+    /// What it's a way to add, for Add a source's first screen: any of "android", "ios", "browser", "network" and "program". With none of them it has
     /// a row of its own there.
     #[serde(default)]
     pub systems: Vec<String>,

@@ -609,8 +609,6 @@ export component Ask inherits Rectangle {
     callback answered(bool);
     // What the dialog is left with: Escape and a press beside it are a no
     property <bool> answer;
-    // The window dims and clears with the dialog
-    background: Theme.scrim.with-alpha(Theme.scrim-a * dlg.presence);
     TouchArea { }
     dlg := DialogFrame {
         x: (root.width - self.width) / 2;

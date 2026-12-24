@@ -500,6 +500,8 @@ const HEADER: &str = r#"
         y: 0;
         width: root.width;
         height: Theme.u(30);
+        // Like the cards: every picture of the preview draws the whole window again
+        cache-rendering-hint: true;
         background: Theme.chrome;
         bar-row := HorizontalLayout {
             padding-left: {margin_left}px;
@@ -634,6 +636,7 @@ const BODY_BOTTOM: &str = r#"        }
         ColumnScrollbar { x: root.bar2x - root.bar2-before; before: root.bar2-before; after: root.bar2-after; height: root.view-h; visible: root.bar2 && root.c2w > 0; content: root.col2-full; viewport: root.view-h; offset <=> root.scroll2; }
     }
     Footer {
+        cache-rendering-hint: true;
         x: 0;
         y: root.height - 40px;
         width: root.width;

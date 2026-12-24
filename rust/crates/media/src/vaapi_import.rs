@@ -106,25 +106,6 @@ impl Drop for AvBuffer {
     }
 }
 
-/// Waits until the decoder is done with a surface, as the export does; false when libva can't be asked, and the surface is exported again instead.
-fn wait_decoded(frame: &ff::AVFrame) -> bool {
-    type Sync = unsafe extern "C" fn(*mut libc::c_void, u32) -> i32;
-    static SYNC: OnceLock<Option<Sync>> = OnceLock::new();
-    // SAFETY: the name is libva's own, loaded with FFmpeg, and the type is its documented one
-    let sync = SYNC.get_or_init(|| unsafe {
-        let at = libc::dlsym(libc::RTLD_DEFAULT, c"vaSyncSurface".as_ptr());
-        (!at.is_null()).then(|| std::mem::transmute::<*mut libc::c_void, Sync>(at))
-    });
-    let Some(sync) = sync else { return false };
-    // SAFETY: a VA-API frame has its pool, device and display for as long as it lives; the display is the first field of AVVAAPIDeviceContext, the surface's number is in data[3]
-    unsafe {
-        let pool = (*frame.hw_frames_ctx).data as *const ff::AVHWFramesContext;
-        let device = (*(*pool).device_ref).data as *const ff::AVHWDeviceContext;
-        let display = *((*device).hwctx as *const *mut libc::c_void);
-        sync(display, frame.data[3] as usize as u32) == 0
-    }
-}
-
 struct AvFrame(*mut ff::AVFrame);
 
 // SAFETY: each reference owns an AVFrame; access is serialised and FFmpeg's buffer references are thread safe.
@@ -216,7 +197,12 @@ impl Surface {
                 *opened = None;
             }
             // SAFETY: source's lock keeps the frame alive for the call
-            if let Some(textures) = opened.as_ref().and_then(|o| o.textures.get(&number)).filter(|_| wait_decoded(unsafe { &*source.0 })) {
+            let finished = crate::card_wait::Picture::of(unsafe { &*source.0 }).finished();
+            if finished == Some(false) {
+                return Err("the card's decoder got stuck".into());
+            }
+            // A driver that can't be asked exports the surface again, which waits too
+            if let Some(textures) = opened.as_ref().and_then(|o| o.textures.get(&number)).filter(|_| finished.is_some()) {
                 return Ok(textures.clone());
             }
             // SAFETY: the mapping is private and its source reference stays locked and alive until import has finished.

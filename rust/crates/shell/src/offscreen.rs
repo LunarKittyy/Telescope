@@ -205,6 +205,19 @@ pub fn repaint(window: &slint::Window, whole: bool) -> Option<Picture> {
     rgba.map(|rgba| Picture { width: size.width, height: size.height, rgba })
 }
 
+/// Paints what changed in `window` since the last call over `kept`, its picture then (empty the first time), as a window without a graphics
+/// card is painted. The window can't go back to draw() after it.
+pub fn repaint_over(window: &slint::Window, kept: &mut Vec<PremultipliedRgbaColor>) -> Option<Picture> {
+    let adapter = WINDOWS.with(|w| w.borrow().iter().find(|a| std::ptr::eq(a.window(), window)).cloned())?;
+    let size = adapter.size();
+    kept.resize((size.width * size.height) as usize, PremultipliedRgbaColor::default());
+    adapter.draw_if_needed(|r| {
+        r.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+        r.render(kept, size.width as usize);
+    });
+    Some(Picture { width: size.width, height: size.height, rgba: opaque(kept) })
+}
+
 /// Draws `window` (the most recently created one if it isn't one of this platform's) at width x height logical pixels and scale.
 pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Option<Picture> {
     let adapter = WINDOWS.with(|w| w.borrow().iter().find(|a| std::ptr::eq(a.window(), window)).or(w.borrow().last()).cloned())?;

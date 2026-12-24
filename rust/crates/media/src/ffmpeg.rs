@@ -3,6 +3,7 @@
 use ffmpeg_sys_next as ff;
 use std::ffi::c_int;
 use std::ptr;
+use crate::card_wait;
 use crate::picture::{exif_orientation, kind, oriented, Kind};
 use crate::transfers;
 use crate::yuv;
@@ -80,6 +81,8 @@ pub enum Forced {
     Blank,
     /// Packets go in and nothing comes out.
     Silent,
+    /// The card doesn't finish a picture.
+    Stuck,
 }
 
 impl Forced {
@@ -98,11 +101,15 @@ impl Forced {
             "empty" => Forced::Empty,
             "blank" => Forced::Blank,
             "silent" => Forced::Silent,
+            "stuck" => Forced::Stuck,
             _ => return None,
         };
         Some((kind, after.parse().ok()?))
     }
 }
+
+/// What the log says when the card doesn't finish a picture.
+const STUCK: &str = "the card's decoder got stuck";
 
 /// Why decoding a piece of the stream went wrong.
 #[derive(Debug, PartialEq, Eq)]
@@ -244,6 +251,9 @@ pub struct Codec {
     /// Tests: how long each decode call and each copy off the card seem to take on the speed check's clock.
     #[cfg(test)]
     pub delays: (std::time::Duration, std::time::Duration),
+    /// The last picture the card was given that nobody took.
+    #[cfg(target_os = "linux")]
+    unseen: Option<card_wait::Picture>,
     // A JPEG decoder: JFIF pictures are always full range BT.601, whatever the frame says (OpenCV decodes them so)
     jpeg: bool,
     converter: yuv::Converter,
@@ -375,6 +385,8 @@ impl Codec {
                 mapping: false,
                 tags: None,
                 damaged: false,
+                #[cfg(target_os = "linux")]
+                unseen: None,
                 #[cfg(test)]
                 copy_ns: None,
                 #[cfg(test)]
@@ -414,6 +426,13 @@ impl Codec {
             }
             match hw {
                 Some(h) => {
+                    if card_wait::lost() {
+                        return Err(STUCK.into());
+                    }
+                    #[cfg(target_os = "linux")]
+                    if h == Hw::Vaapi {
+                        card_wait::keep_running();
+                    }
                     // On Windows D3D11VA opens the card the frame steps picked (by its DXGI adapter number), not Windows' default one
                     #[cfg(all(windows, ffmpeg))]
                     let (chosen, found) = if h == Hw::D3d11va {
@@ -558,7 +577,30 @@ impl Codec {
     /// Lets go of the picture decode_newest kept.
     pub fn drop_newest(&mut self) {
         // SAFETY: held is this codec's own frame
-        unsafe { ff::av_frame_unref(self.held) }
+        unsafe {
+            #[cfg(target_os = "linux")]
+            if !(*self.held).buf[0].is_null() && Hw::from_pixel_format((*self.held).format) == Some(Hw::Vaapi) {
+                self.unseen = Some(card_wait::Picture::of(&*self.held));
+            }
+            ff::av_frame_unref(self.held)
+        }
+    }
+
+    /// Waits until the card is done with a picture. One that is stuck on it is given up on.
+    ///
+    /// # Safety
+    /// picture is a live decoded frame.
+    unsafe fn finish(&self, picture: *const ff::AVFrame) -> Result<(), Fault> {
+        if self.forced_now() == Some(Forced::Stuck) {
+            card_wait::set_lost();
+            return Err(Fault::Broken(STUCK.into()));
+        }
+        #[cfg(target_os = "linux")]
+        if Hw::from_pixel_format((*picture).format) == Some(Hw::Vaapi) && card_wait::Picture::of(&*picture).finished() == Some(false) {
+            return Err(Fault::Broken(STUCK.into()));
+        }
+        let _ = picture;
+        Ok(())
     }
 
     fn feed(&mut self, unit: &[u8], pts: Option<i64>, mut done: Option<&mut dyn FnMut(Frame)>) -> Result<u32, Fault> {
@@ -572,6 +614,14 @@ impl Codec {
             Some(Forced::Broken) => return Err(Fault::Broken("forced by TELESCOPE_HW_FAULT".into())),
             Some(Forced::Silent) => return Ok(0),
             _ => {}
+        }
+        // One nobody waited for is long done by now, unless the card is stuck on it
+        #[cfg(target_os = "linux")]
+        if let Some(picture) = self.unseen.take() {
+            picture.finished();
+        }
+        if self.hw.is_some() && card_wait::lost() {
+            return Err(Fault::Broken(STUCK.into()));
         }
         #[cfg(test)]
         crate::slow::advance(self.delays.0);
@@ -804,6 +854,7 @@ impl Codec {
     /// self.frame holds a decoded picture.
     unsafe fn take_frame(&mut self) -> Result<(Frame, Option<i64>), Fault> {
         let began = monotonic_ns();
+        self.finish(self.frame)?;
         let spared = self.could_leave_on_card();
         let (frame, pts) = self.take_picture()?;
         let copied = spared && frame.surface().is_none();
@@ -1087,6 +1138,14 @@ unsafe fn unwritten(f: *const ff::AVFrame) -> bool {
 
 impl Drop for Codec {
     fn drop(&mut self) {
+        // Closing a decoder asks something of the card too
+        #[cfg(target_os = "linux")]
+        if let Some(picture) = self.unseen.take() {
+            picture.finished();
+        }
+        if self.hw.is_some() && card_wait::lost() {
+            return;
+        }
         // SAFETY: each was allocated in open() and is freed exactly once here (the free functions take null)
         unsafe {
             if !self.parser.is_null() {

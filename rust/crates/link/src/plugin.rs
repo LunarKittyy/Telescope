@@ -2,7 +2,7 @@
 //! setting. Its decisions are connection.rs's; its state is shared with
 //! LinkService (shared.rs), which the window's stream flow calls, so the window never reaches into this plugin.
 
-use telescope_core::source::{BROWSER_SOURCE, SCRCPY_SOURCE};
+use telescope_core::source::{is_phone_id, BROWSER_SOURCE, SCRCPY_SOURCE};
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
@@ -577,21 +577,45 @@ impl ConnectionPlugin {
         icons.push("plus".into());
         gaps.push(actions_from > 0);
         let at = selected.and_then(|id| self.picker_ids.iter().position(|i| i == id));
-        json!({"names": names, "icons": icons, "gaps": gaps, "actions-from": actions_from, "gone": gone,
+        let (systems, colours): (Vec<String>, Vec<String>) = self.picker_ids.iter().map(|id| self.colours_of(&self.conn(), id)).unzip();
+        json!({"names": names, "icons": icons, "systems": systems, "colours": colours, "gaps": gaps, "actions-from": actions_from, "gone": gone,
                "current": at.map_or(-1, |i| i as i64), "current-icon": at.map_or("phone", |i| self.picker_icons[i].as_str())})
+    }
+
+    /// What gives a listed source's icon its colour: what it comes from (SourceAbout::system) and the colour a person picked, "" for none.
+    fn colours_of(&self, c: &Connection, id: &str) -> (String, String) {
+        let system = match self.sources.iter().find(|s| s.id == id) {
+            Some(source) => source.about.system.as_str(),
+            None if self.remembered.iter().any(|r| r.id == id) => "browser",
+            None if is_phone_id(id) || id.starts_with("usb:") => "android", // paired, or plugged in
+            None => "", // unplugged, or not offered yet
+        };
+        (system.into(), c.source_colours.get(id).cloned().unwrap_or_default())
     }
 
     /// Phones with Telescope open on this network, as rows of Found on your network.
     fn found_phone_rows(&self) -> Vec<Value> {
         self.found_phones.iter().map(|f| {
             json!({"id": format!("{FOUND_PHONE}{}", f.id), "name": f.name, "sub": tr("Phone with Telescope · {ip}").field("ip", &f.address),
-                   "icon": "phone", "add-label": tr("Add {name}").field("name", &f.name)})
+                   "icon": "phone", "system": "android", "add-label": tr("Add {name}").field("name", &f.name)})
         }).collect()
+    }
+
+    /// One row of Found on your network, in the Sources tab and on a kind's step.
+    fn found_row(&self, f: &FoundSource) -> Value {
+        let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
+        // A kind that adds things from one system says what it found
+        let system = match self.kinds.values().find(|k| of_kind(&f.id, &k.id)).map(|k| k.systems.as_slice()) {
+            Some([system]) => system.as_str(),
+            _ => "",
+        };
+        json!({"id": f.id, "name": f.name, "sub": sub, "icon": if f.icon.is_empty() { "phone" } else { f.icon.as_str() }, "system": system,
+               "add-label": tr("Add {name}").field("name", &f.name)})
     }
 
     /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
     fn refresh_sources(&mut self, host: &mut dyn Host) {
-        let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(found_row)).collect();
+        let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(|f| self.found_row(f))).collect();
         let (mut yours, mut plugged, computer) = {
             let c = self.conn();
             let streaming = |id: &str| host.is_streaming_from(Some(id));
@@ -661,9 +685,14 @@ impl ConnectionPlugin {
                 row["hideable"] = json!(false);
                 yours.push(row);
             }
+            for row in yours.iter_mut().chain(&mut plugged) {
+                let (system, colour) = self.colours_of(&c, row["id"].as_str().unwrap_or_default());
+                row["system"] = json!(system);
+                row["colour"] = json!(colour);
+            }
             (yours, plugged, c.computer_name.clone())
         };
-        // What the field in Edit source shows once it's emptied
+        // What the field in Rename source shows once it's emptied
         for row in yours.iter_mut().chain(&mut plugged) {
             let id = row["id"].as_str().unwrap_or_default();
             let c = self.conn();
@@ -1975,9 +2004,9 @@ impl ConnectionPlugin {
         put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
         put("step-busy", json!(if step.is_some() { self.step_busy.as_str() } else { "" }));
-        put("step-found", json!(if step.is_some() && !editing { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
+        put("step-found", json!(if step.is_some() && !editing { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(|f| self.found_row(f)).collect() } else { Vec::new() }));
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
-        put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
+        put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(|f| self.found_row(f)).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
         // A program on this computer isn't plugged in
         put("step-plugged-title", json!(if program { tr("Sharing now") } else { tr("Plugged in") }));
@@ -2515,6 +2544,13 @@ impl ConnectionPlugin {
         self.refresh_picker(host);
     }
 
+    /// Colour in a row's menu: "" goes back to the colour of its kind.
+    fn colour_source(&mut self, host: &mut dyn Host, id: &str, colour: &str) {
+        self.conn().colour_source(id, colour);
+        host.save_now();
+        self.refresh_picker(host);
+    }
+
     /// The eye on a row: shows the source in the picker again, or keeps it out.
     fn set_visible(&mut self, host: &mut dyn Host, id: &str, visible: bool) {
         self.conn().set_visible(id, visible);
@@ -2525,6 +2561,7 @@ impl ConnectionPlugin {
     /// Remove on a row, once asked: a phone is unpaired, a browser that streamed is forgotten and the Browser camera is taken off the list.
     fn remove_row(&mut self, host: &mut dyn Host, id: &str) {
         if self.remembered.iter().any(|r| r.id == id) {
+            self.conn().colour_source(id, "");
             host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else if self.conn().phone(Some(id)).is_some() {
             self.forget_phone(host, id);
@@ -3012,20 +3049,13 @@ fn of_kind(id: &str, kind: &str) -> bool {
     id.strip_prefix(kind).is_some_and(|rest| rest.starts_with(':'))
 }
 
-/// One row of Found on your network, in the Sources tab and on a kind's step.
-fn found_row(f: &FoundSource) -> Value {
-    let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
-    json!({"id": f.id, "name": f.name, "sub": sub, "icon": if f.icon.is_empty() { "phone" } else { f.icon.as_str() },
-           "add-label": tr("Add {name}").field("name", &f.name)})
-}
-
 /// One row of Your sources or Plugged in. `removable` rows ask first, with confirm.
 #[allow(clippy::too_many_arguments)]
 fn source_row(id: &str, name: &str, sub: &str, icon: &str, status: (&str, &str), editable: bool, removable: bool, hidden: bool, confirm: String, confirm_title: String) -> Value {
     json!({"id": id, "name": name, "sub": sub, "icon": icon, "status": status.0, "status-kind": status.1,
            "editable": editable, "removable": removable, "hideable": true, "hidden": hidden,
-           "address-editable": false, "address-label": tr("Change address of {name}").field("name", name),
-           "edit-label": tr("Edit {name}").field("name", name), "remove-label": tr("Remove {name}").field("name", name),
+           "address-editable": false,
+           "more-label": tr("More for {name}").field("name", name),
            "eye-label": if hidden { tr("Show {name} in the picker").field("name", name) } else { tr("Hide {name} from the picker").field("name", name) },
            "confirm-title": confirm_title, "confirm": confirm})
 }
@@ -3411,6 +3441,7 @@ impl Plugin for ConnectionPlugin {
             }
             ("header", "manage") => host.open_settings("sources"),
             ("sources", "rename") => self.rename_source(host, &s(0), s(1).trim()),
+            ("sources", "colour-picked") => self.colour_source(host, &s(0), &s(1)),
             ("sources", "rename-computer") if !s(0).trim().is_empty() => self.set_computer_name(host, s(0).trim()),
             ("sources", "edit-address") => host.emit(Event::SourceAddressRequested { source_id: s(0) }),
             ("sources", "remove") => self.remove_row(host, &s(0)),
@@ -4399,8 +4430,7 @@ mod tests {
         assert_eq!(rows.as_array().unwrap().iter().map(|r| r["id"].clone()).collect::<Vec<_>>(), [json!("id-a")]);
         assert_eq!(rows[0]["sub"], "Phone with Telescope · 10.0.0.5");
         assert!(rows[0]["confirm"].as_str().unwrap().starts_with("Remove \"Pixel\"?"));
-        assert_eq!((&rows[0]["edit-label"], &rows[0]["remove-label"], &rows[0]["confirm-title"]),
-                   (&json!("Edit Pixel"), &json!("Remove Pixel"), &json!("Remove source")));
+        assert_eq!((&rows[0]["more-label"], &rows[0]["confirm-title"]), (&json!("More for Pixel"), &json!("Remove source")));
         e.ui("sources", "rename", vec![json!("id-a"), json!("Renamed")]);
         assert_eq!(e.props("sources")["yours"][0]["name"], "Renamed");
         e.ui("sources", "remove", vec![json!("id-a")]);
@@ -4416,9 +4446,12 @@ mod tests {
         e.plugin.on_event(&mut e.host, &Event::RememberedSources { sources: vec![browser] });
         let rows = e.props("sources")["yours"].clone();
         assert_eq!(rows.as_array().unwrap().iter().map(|r| r["name"].clone()).collect::<Vec<_>>(), [json!("A"), json!("Chrome on Android")]);
-        assert_eq!((&rows[1]["editable"], &rows[1]["hideable"], &rows[1]["remove-label"]), (&json!(false), &json!(false), &json!("Remove Chrome on Android")));
+        assert_eq!((&rows[1]["editable"], &rows[1]["hideable"], &rows[1]["removable"]), (&json!(false), &json!(false), &json!(true)));
         assert_eq!(rows[0]["editable"], true);
+        e.ui("sources", "colour-picked", vec![json!("browser:pixel-aaaaaaaa"), json!("rose")]);
+        assert_eq!((&e.props("sources")["yours"][1]["system"], &e.props("sources")["yours"][1]["colour"]), (&json!("browser"), &json!("rose")));
         e.ui("sources", "remove", vec![json!("browser:pixel-aaaaaaaa")]);
+        assert!(e.plugin.get_config().get("source_colours").is_none(), "its colour goes with it");
         assert_eq!(e.host.events.iter().filter(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "browser:pixel-aaaaaaaa")).count(), 1);
         assert_eq!(e.ids(), ["id-a"]);
     }
@@ -5402,11 +5435,11 @@ mod tests {
     }
 
     fn browser_camera() -> SourceName {
-        SourceName { id: "browser".into(), name: "Browser camera".into(), about: SourceAbout { icon: "wifi".into(), description: "Any device with a browser".into(), added: true } }
+        SourceName { id: "browser".into(), name: "Browser camera".into(), about: SourceAbout { icon: "wifi".into(), description: "Any device with a browser".into(), added: true, system: "browser".into() } }
     }
 
     fn webcams_plugged_in(e: &mut Env) {
-        let webcam = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), about: SourceAbout::found("video", "Webcam".into()) };
+        let webcam = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), about: SourceAbout::found("video", "Webcam".into()).from_system("webcam") };
         let sources = vec![browser_camera(), webcam("webcam:a", "HD Webcam"), webcam("webcam:b", "Brio")];
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
     }
@@ -5442,6 +5475,49 @@ mod tests {
     }
 
     #[test]
+    fn a_source_has_its_kinds_colour_until_a_person_picks_one_and_again_with_default() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        webcams_plugged_in(&mut e);
+        let header = e.props("header");
+        assert_eq!((&header["systems"], &header["colours"]), (&json!(["android", "browser", "webcam", "webcam"]), &json!(["", "", "", ""])));
+        e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("pink")]);
+        e.ui("sources", "colour-picked", vec![json!("id-a"), json!("blue")]);
+        assert_eq!(e.props("header")["colours"], json!(["blue", "", "pink", ""]));
+        assert_eq!((&e.props("sources")["yours"][0]["colour"], &e.props("sources")["plugged"][0]["colour"]), (&json!("blue"), &json!("pink")));
+        assert_eq!(e.plugin.get_config()["source_colours"], json!({"id-a": "blue", "webcam:a": "pink"}));
+        assert!(!e.plugin.diagnostics().iter().any(|(k, v)| format!("{k} {v}").contains("pink")), "left out of a copied report");
+        // A new name and pairing the phone again keep it
+        e.ui("sources", "rename", vec![json!("id-a"), json!("Desk")]);
+        e.pair(repaired("id-a", "Pixel", "token-2", "10.0.0.6"));
+        assert_eq!(e.props("header")["colours"], json!(["blue", "", "pink", ""]));
+        // Taking a typed name away again keeps it too
+        for name in ["Desk cam", ""] {
+            e.ui("sources", "rename", vec![json!("webcam:a"), json!(name)]);
+        }
+        e.ui("sources", "rename", vec![json!("id-a"), json!("")]);
+        let header = e.props("header");
+        assert_eq!((&header["names"], &header["colours"]), (&json!(["Pixel", "Browser camera", "HD Webcam", "Brio", "Add a source"]), &json!(["blue", "", "pink", ""])));
+        e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("")]);
+        assert_eq!(e.plugin.get_config()["source_colours"], json!({"id-a": "blue"}));
+        e.ui("sources", "remove", vec![json!("id-a")]);
+        assert!(e.plugin.get_config().get("source_colours").is_none(), "it goes with the phone");
+    }
+
+    #[test]
+    fn an_unplugged_source_loses_its_kinds_colour_and_keeps_a_picked_one() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        webcams_plugged_in(&mut e);
+        e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("pink")]);
+        // An open list keeps the rows of what goes away
+        e.ui("header", "picker-open", vec![json!(true)]);
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![browser_camera()] });
+        let header = e.props("header");
+        assert_eq!((&header["systems"], &header["colours"]), (&json!(["android", "browser", "", ""]), &json!(["", "", "pink", ""])));
+    }
+
+    #[test]
     fn a_source_is_listed_as_what_it_says_it_is_whatever_its_id() {
         let mut e = env();
         let connected = SourceName { id: "browser:phone".into(), name: "Safari".into(), ..browser_camera() };
@@ -5461,7 +5537,7 @@ mod tests {
     fn android_through_scrcpy_is_listed_only_once_it_is_added() {
         let mut e = env();
         let scrcpy = SourceName { id: SCRCPY_SOURCE.into(), name: "Android through scrcpy".into(),
-                                  about: SourceAbout { icon: "phone".into(), description: "Android phone".into(), added: true } };
+                                  about: SourceAbout { icon: "phone".into(), description: "Android phone".into(), added: true, system: "android".into() } };
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![scrcpy] });
         assert_eq!(e.props("header")["names"], json!(["Add a source"]), "not in the picker");
         assert_eq!(e.props("sources")["plugged"].as_array().unwrap().len(), 0, "and not under Plugged in");

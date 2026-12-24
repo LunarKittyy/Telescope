@@ -480,6 +480,9 @@ msgstr "Применение остановит трансляцию и пере
 msgid "Apps list it as “{name}”"
 msgstr "Приложения видят ее как «{name}»"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "Включено"
 
@@ -944,12 +947,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "Измени название этого источника."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Изменить цвет и яркость средних тонов, не затрагивая черный и белый."
@@ -2000,13 +2008,6 @@ msgstr "Редактировать картинку"
 
 msgid "Edit presets"
 msgstr ""
-
-msgid "Edit source"
-msgstr "Изменить источник"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "Изменить {name}"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3684,6 +3685,10 @@ msgstr "Однотонные"
 msgid "More"
 msgstr "Еще"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "Движение"
 
@@ -4363,6 +4368,9 @@ msgstr "Вариант"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Или подключи телефон по USB. Для этого нужна отладка USB."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4712,6 +4720,9 @@ msgstr "Заблокируй эту трансляцию, чтобы её нел
 msgid "Pin to the bottom bar"
 msgstr "Закрепить на нижней панели"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "Закреплено, пока идет несколько трансляций"
 
@@ -4787,9 +4798,6 @@ msgid "Point focus"
 msgstr "Фокус по точке"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5152,10 +5160,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "Убрать стук клавиш, гул вентиляторов и фоновое шипение."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "Убрать {name}"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "Удалить {plugin}"
 
@@ -5186,6 +5190,9 @@ msgstr "Переименовать"
 
 msgid "Rename layout"
 msgstr "Переименовать макет"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "Переименовать эту раскладку."
@@ -5342,6 +5349,9 @@ msgstr "Ходить"
 
 msgid "Room to move"
 msgstr "Свобода движений"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "Поворот"
@@ -5979,9 +5989,6 @@ msgstr "Показывать позади видеопотоков картин�
 
 msgid "Show all plugins"
 msgstr "Показать все плагины"
-
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Показывать каждый кадр на предпросмотре за счет чуть большей нагрузки на процессор."
 
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Показывать все измеряемые показатели, включая нагрузку от каждого плагина."
@@ -6801,8 +6808,8 @@ msgstr[0] "Переключатели возвращены в прежнее с�
 msgstr[1] "Переключатели возвращены в прежнее состояние. Еще {n} изменения все еще требуют перезапуска"
 msgstr[2] "Переключатели возвращены в прежнее состояние. Еще {n} изменений все еще требуют перезапуска"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Выключает контуры объектива и скелет и останавливает сглаживание."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Если выключить, пропадут список «Настраивается», настройки автоматических корректировок и баннер об отставании. Telescope по-прежнему снижает эффекты, частоту кадров и битрейт, как раньше."
@@ -6863,9 +6870,6 @@ msgstr "Сними пустую комнату, затем вернись в к�
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Серия по фокусу делается между двумя ползунками: от самого дальнего фокуса слева до самого ближнего справа. Метка показывает, на чем телефон сфокусирован сейчас."
-
-msgid "Take this source off your list."
-msgstr "Убери этот источник из списка."
 
 msgid "Take this stream out of the picture."
 msgstr "Убрать эту трансляцию из картинки."
@@ -8889,6 +8893,9 @@ msgstr "Видео вернется, когда всё будет готово."
 msgid "Vignette"
 msgstr "Виньетка"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "Виртуальная камера"
 
@@ -9332,6 +9339,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Желтый: лимитер удерживает пики. Красный: звук перегружен."
@@ -10924,6 +10934,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "Не удалось открыть {name}"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "Измени название этого источника."
+
 #~ msgid "Change name"
 #~ msgstr "Изменить имя"
 
@@ -11125,6 +11138,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "Изменить картинку…"
+
+#~ msgid "Edit source"
+#~ msgstr "Изменить источник"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "Изменить {name}"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "Выравнивает громкость тихой и громкой речи."
@@ -12115,6 +12135,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "Убрать телефон"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "Убрать {name}"
+
 #~ msgid "Rename phone"
 #~ msgstr "Переименовать телефон"
 
@@ -12247,6 +12271,9 @@ msgstr "∞"
 
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Показывать уведомление при сильном нагреве телефона"
+
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Показывать каждый кадр на предпросмотре за счет чуть большей нагрузки на процессор."
 
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Показывать горизонт по датчикам движения телефона"
@@ -12471,6 +12498,9 @@ msgstr "∞"
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Переключать при удержании (нажми и говори, когда звук выключен)"
 
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Выключает контуры объектива и скелет и останавливает сглаживание."
+
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "При включении потребуется ввести пароль."
 
@@ -12489,6 +12519,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Сначала сними пустую комнату, чтобы тебя можно было вырезать."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "Убери этот источник из списка."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Занимает чуть больше времени и меняет только фото, а не видео"
