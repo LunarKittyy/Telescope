@@ -168,8 +168,8 @@ mod tests {
         assert_eq!(hinted("rtsp://192.0.2.1:8554/garage"), ["garage", "8554"]);
         assert_eq!(hinted("rtsp://192.0.2.1/cam/front-door"), ["front-door"]);
         assert_eq!(hinted("rtsp://192.0.2.1/live/ch2"), ["ch2"]);
-        for secret in ["aBcDeFgHiJkL", "k3j4h5g6f7", "xkcdqwrtzpsd", "0123456789", "a%20b"] {
-            assert!(hinted(&format!("rtsp://192.0.2.1/{secret}")).is_empty(), "{secret}");
+        for path in ["aBcDeFgHiJkL", "k3j4h5g6f7", "xkcdqwrtzpsd", "0123456789", "a%20b"] {
+            assert!(hinted(&format!("rtsp://192.0.2.1/{path}")).is_empty(), "{path}");
         }
         assert!(hinted("rtsp://garage:pw@192.0.2.1/garage").is_empty(), "the user name");
         let stream = at("rtsp", "rtsp://admin:hunter%202@192.0.2.20/live?key=topsecret");
