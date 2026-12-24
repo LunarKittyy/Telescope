@@ -458,6 +458,8 @@ pub struct CompositePlugin {
     draft: Option<Layout>,
     /// Whether a layout clicked in the editor goes out right away.
     pick_shows: bool,
+    /// The small pictures of the saved layouts in the editor.
+    thumbs: std::cell::RefCell<crate::layout_thumbs::Thumbs>,
     /// What clicking around in the editor took away since it was opened, the last one at the end, for Undo.
     lost: Vec<Lost>,
     /// Every source there is, as the window knows them (Host::cameras).
@@ -487,7 +489,7 @@ impl CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
             clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
             max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
-            director: director::Director::new(), left: None, draft: None, pick_shows: false, lost: Vec::new(), cameras: Vec::new(),
+            director: director::Director::new(), left: None, draft: None, pick_shows: false, thumbs: Default::default(), lost: Vec::new(), cameras: Vec::new(),
         };
         plugin.prepare();
         plugin

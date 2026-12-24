@@ -186,6 +186,7 @@ impl CompositePlugin {
         if self.editor.is_none() {
             self.editor = Some(Editor::new(self.reader.clone()));
         }
+        self.thumbs.borrow_mut().show_again();
         host.schedule(PREVIEW_MS, T_PREVIEW);
         self.show(host);
     }
@@ -737,10 +738,10 @@ impl CompositePlugin {
         let layout = &Layout { tiles: self.shown_tiles(), ..self.edited().clone() };
         let names = self.names();
         let (saved, matched) = (names.contains(&self.edited().name), !self.saved_as(self.edited()).is_empty());
-        let layouts: Vec<Value> = self.layouts.iter().map(|l| {
-            let boxes: Vec<Value> = l.tiles.iter().map(|t| json!({"x": t.x, "y": t.y, "w": t.w, "h": t.h})).collect();
+        let (thumb_w, thumb_h) = self.thumbs.borrow().size(self.size());
+        let layouts: Vec<Value> = self.layouts.iter().enumerate().map(|(i, l)| {
             let picked = l.name == self.edited().name;
-            json!({"name": l.name, "picked": picked, "changed": picked && !matched, "on-now": self.on && self.target.is_some() && l.name == self.layout.name, "boxes": boxes})
+            json!({"name": l.name, "picked": picked, "changed": picked && !matched, "on-now": self.on && self.target.is_some() && l.name == self.layout.name, "thumb-y": i as u32 * thumb_h})
         }).collect();
         let streams = self.streams();
         let live: Vec<&str> = streams.iter().map(|s| s.0.as_str()).collect();
@@ -851,6 +852,9 @@ impl CompositePlugin {
             let (lost_name, deleted) = lost.map_or(("", false), |l| (l.layout.name.as_str(), l.from.is_some()));
             // Changes are right under the layout they were made in
             let lost_at = lost.and_then(|l| l.from.or_else(|| names.iter().position(|n| n == lost_name).map(|at| at + 1))).unwrap_or(names.len());
+            all.insert("thumb-w".into(), json!(thumb_w));
+            all.insert("thumb-h".into(), json!(thumb_h));
+            all.insert("thumbs-wanted".into(), json!(true));
             all.insert("lost-shown".into(), json!(lost.is_some()));
             all.insert("lost-deleted".into(), json!(deleted));
             all.insert("lost-name".into(), json!(lost_name));
@@ -867,6 +871,9 @@ impl CompositePlugin {
 
     pub(super) fn show_editor(&self, host: &mut dyn Host) {
         if self.editor.is_some() {
+            if let Some(sheet) = self.thumbs.borrow_mut().sheet(&self.layouts, self.size(), &self.reader) {
+                host.set_ui_image(WINDOW, "thumbs", &sheet);
+            }
             host.set_ui_props(WINDOW, &self.editor_props());
         }
     }
@@ -943,6 +950,7 @@ impl CompositePlugin {
                 }
             }
             "layout-moved" => self.move_layout(host, number(0) as usize, number(1) as usize),
+            "thumb-room" => self.thumbs.borrow_mut().set_room(number(0), number(1)),
             "save-clicked" => self.ask_save(),
             "update-clicked" => {
                 let name = self.edited().name.clone();
@@ -1043,6 +1051,9 @@ impl CompositePlugin {
     pub(super) fn editor_timer(&mut self, host: &mut dyn Host) {
         if self.editor.is_none() {
             return;
+        }
+        if self.thumbs.borrow_mut().take_drawn() {
+            self.show_editor(host);
         }
         let frames = self.frames_now();
         let (full_w, full_h) = self.size();

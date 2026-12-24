@@ -3,13 +3,14 @@
 use crate::rig;
 
 use i_slint_backend_testing::ElementHandle;
-use rig::{Picker, Rig};
+use rig::{Listener, Picker, Rig};
 use serde_json::{json, Value};
 use slint::ComponentHandle;
 use slint_interpreter::Value as SValue;
 use telescope_core::host::HostShell as _;
 use telescope_core::plugin::Plugin;
 use telescope_core::ui::UiEvent;
+use telescope_shell::worker::VideoWorker as _;
 use telescope_effects::composite_plugin::CompositePlugin;
 
 /// The number a stream with no virtual camera goes by.
@@ -336,6 +337,163 @@ fn the_window_knows_when_the_layout_isnt_saved() {
     editor(&r, "stream-picked", vec![json!(0)]);
     editor(&r, "radius-moved", vec![json!(30.0)]);
     assert!(r.flag("picture-changed") && !r.flag("picture-unseen"));
+}
+
+/// A part of the example scene as a camera's frame: where it starts and how wide it is, of 1.
+fn camera_picture(x: f32, y: f32, part: f32) -> telescope_core::frame::Frame {
+    use telescope_core::frame::{Frame, PixelFormat};
+    let image = image::open(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/effects/assets/framing-scene.jpg")).unwrap().to_rgb8();
+    let of = |whole: u32, part: f32| (whole as f32 * part) as u32 & !1;
+    let (w, h) = (of(image.width(), part), of(image.height(), part));
+    let rgb = image::imageops::crop_imm(&image, of(image.width(), x), of(image.height(), y), w, h).to_image().into_raw();
+    let mut data = vec![0; PixelFormat::I420.size(w, h)];
+    telescope_core::image::rgb_to_420(&rgb, w as usize, h as usize, &mut data, false);
+    let mut frame = Frame::new(w, h, PixelFormat::I420, data);
+    frame.time_ns = telescope_core::time::monotonic_ns();
+    frame
+}
+
+/// Waits until the list has every layout's small picture.
+fn small_pictures_drawn(r: &Rig) {
+    r.until("the small pictures", |r| {
+        r.skip(100);
+        let Some(SValue::Image(sheet)) = r.w.ui_property("composite", "editor", "thumbs") else { return false };
+        sheet.to_rgba8().is_some_and(|p| p.width() > 0 && p.as_slice().iter().all(|p| p.a == 255))
+    });
+}
+
+/// PICTURE_SHOTS=dir: the editor with four layouts, in Dark and Light.
+#[test]
+fn shots_of_the_editor() {
+    let Ok(dir) = std::env::var("PICTURE_SHOTS") else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    let t = |id: &str, x: f64, y: f64, w: f64, h: f64| json!({"source_id": id, "name": id, "x": x, "y": y, "w": w, "h": h});
+    let with = |mut a: Value, more: Value| { a.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); a };
+    let layouts = json!([
+        {"name": "Desk and me", "tiles": [t("oneplus", 0.0, 0.0, 1.0, 1.0), with(t("pixel", 0.70, 0.64, 0.27, 0.31), json!({"radius": 40, "border": 6}))]},
+        {"name": "Side by side", "tiles": [t("pixel", 0.02, 0.2, 0.47, 0.6), t("oneplus", 0.51, 0.2, 0.47, 0.6)], "background": "#3b2a63"},
+        {"name": "All three", "tiles": [t("oneplus", 0.0, 0.0, 0.62, 1.0), t("pixel", 0.62, 0.0, 0.38, 0.5), t("third", 0.62, 0.5, 0.38, 0.5)]},
+        {"name": "On a photo", "tiles": [with(t("pixel", 0.06, 0.12, 0.4, 0.76), json!({"radius": 90, "crop_l": 0.2, "crop_r": 0.2})), t("third", 0.55, 0.3, 0.4, 0.4)],
+         "picture": std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/effects/tests/fixtures/backdrop_small.png")},
+    ]);
+    let config = json!({"plugins": {"on": ["composite"]}, "selected_device": "fourth", "cameras": [{"source": "fourth", "output": 0}, {"source": "pixel"}, {"source": "oneplus"}, {"source": "third"}],
+        "plugin_configs": {"composite": {"on": true, "layout": layouts[0], "layouts": layouts}}});
+    let r = Rig::seeded("pic-shots", config, |link, _| {
+        link.pair("third", "Third");
+        link.pair("fourth", "Fourth");
+        let reader: telescope_effects::shared::PictureReader = std::sync::Arc::new(|path: &str| {
+            let image = image::open(path).map_err(|e| e.to_string())?.to_rgba8();
+            Ok(telescope_core::frame::Frame::new(image.width(), image.height(), telescope_core::frame::PixelFormat::Rgba, image.into_raw()))
+        });
+        vec![Box::new(CompositePlugin::with(reader, None)) as Box<dyn Plugin>, Box::new(Picker(link.clone()))]
+    });
+    stream(&r, 4);
+    let feed = || for (n, (x, y, part)) in [(0.0, 0.0, 1.0), (0.32, 0.0, 0.36), (0.0, 0.0, 1.0), (0.55, 0.0, 0.45)].into_iter().enumerate() {
+        r.worker(n).slot().publish(camera_picture(x, y, part));
+    };
+    feed();
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 950.0));
+    r.w.ui.show().unwrap();
+    r.w.open_cameras();
+    call(&r, "picture-edit", &[]);
+    for (look, theme) in [(0, "dark"), (3, "light")] {
+        r.w.ui.set_global_property("Theme", "look", SValue::Number(look.into())).unwrap();
+        for n in 0..4 {
+            feed();
+            editor(&r, "layout-clicked", vec![json!(n)]);
+            for _ in 0..8 {
+                r.skip(100);
+            }
+            small_pictures_drawn(&r);
+            let shot = telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 950.0, 1.0).expect("a picture");
+            shot.save_png(&std::path::Path::new(&dir).join(format!("{theme}-{}.png", n + 1))).unwrap();
+        }
+    }
+}
+
+/// How the solid green picture sits in a drawn window: its width and height, and whether anything but the dialog is right around it.
+fn stage(shot: &telescope_shell::offscreen::Picture) -> (u32, u32, Vec<String>) {
+    let (w, h) = (shot.width as usize, shot.height as usize);
+    let at = |x: usize, y: usize| -> [u8; 3] { shot.rgba[(y * w + x) * 4..][..3].try_into().unwrap() };
+    let green = |x: usize, y: usize| at(x, y) == [0, 255, 0];
+    let (x0, y0) = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).find(|&(x, y)| green(x, y)).expect("the picture");
+    let x1 = (x0..w).take_while(|&x| green(x, y0)).last().unwrap();
+    let y1 = (y0..h).take_while(|&y| green(x0, y)).last().unwrap();
+    let mut wrong = Vec::new();
+    let missing = (y0..=y1).flat_map(|y| (x0..=x1).map(move |x| (x, y))).filter(|&(x, y)| !green(x, y)).count();
+    if missing > 0 {
+        wrong.push(format!("{missing} pixels of it are missing"));
+    }
+    let dialog = at(x0, y0 - 6);
+    for d in 1..=6 {
+        for (side, there) in [("above", (x0..=x1).all(|x| at(x, y0 - d) == dialog)), ("below", (x0..=x1).all(|x| at(x, y1 + d) == dialog)),
+            ("left", (y0..=y1).all(|y| at(x0 - d, y) == dialog)), ("right", (y0..=y1).all(|y| at(x1 + d, y) == dialog))] {
+            if !there {
+                wrong.push(format!("something {side}, {d} px away"));
+            }
+        }
+    }
+    ((x1 + 1 - x0) as u32, (y1 + 1 - y0) as u32, wrong)
+}
+
+#[test]
+fn the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it() {
+    let mut wrong = Vec::new();
+    for (w, h) in [(1920, 1080), (1440, 1080), (1080, 1080), (1080, 1920)] {
+        let green = json!({"name": "Green", "tiles": [], "background": "#00ff00"});
+        let config = json!({"plugins": {"on": ["composite"]}, "selected_device": "pixel", "cameras": joined(),
+            "plugin_configs": {"composite": {"on": true, "layout": green, "layouts": [green]}}});
+        let r = Rig::seeded(&format!("pic-stage-{w}-{h}"), config, |link, heard| {
+            let mut setup = Listener::new("setup", heard);
+            setup.config = json!({"canvas_preset": telescope_core::canvas::CUSTOM, "custom_canvas_w": w, "custom_canvas_h": h});
+            vec![Box::new(setup) as Box<dyn Plugin>, Box::new(CompositePlugin::new()), Box::new(Picker(link.clone()))]
+        });
+        r.w.ui.show().unwrap();
+        r.w.open_cameras();
+        call(&r, "picture-edit", &[]);
+        r.skip(100);
+        for (width, height) in [(1380.0, 950.0), (1213.0, 871.0), (1537.0, 1101.0), (1001.0, 1303.0)] {
+            for scale in [1.0, 1.25, 1.5] {
+                let shot = telescope_shell::offscreen::draw(r.w.ui.window(), width, height, scale).expect("a picture");
+                let (pw, ph, mut faults) = stage(&shot);
+                if (f64::from(ph) - f64::from(pw) * f64::from(h) / f64::from(w)).abs() > 0.51 {
+                    faults.push("another shape".into());
+                }
+                println!("{w} x {h} in {width} x {height} at {scale}: {pw} x {ph} px {faults:?}");
+                if !faults.is_empty() {
+                    wrong.push(format!("{w} x {h} in {width} x {height} at {scale}: {pw} x {ph}, {faults:?}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The layouts' small pictures as the list has them: (image size, how many pixels each has).
+fn small_pictures(r: &Rig) -> ((u32, u32), (f64, f64)) {
+    let prop = |name: &str| r.w.ui_property("composite", "editor", name);
+    let Some(SValue::Image(sheet)) = prop("thumbs") else { panic!("the pictures") };
+    let number = |name: &str| match prop(name) { Some(SValue::Number(n)) => n, other => panic!("{name}: {other:?}") };
+    let size = sheet.size();
+    ((size.width, size.height), (number("thumb-w"), number("thumb-h")))
+}
+
+#[test]
+fn the_list_has_a_small_picture_of_each_layout_at_the_screens_own_pixels() {
+    let r = opened("pic-thumbs", joined(), true);
+    r.w.ui.show().unwrap();
+    call(&r, "picture-edit", &[]);
+    for scale in [1.0, 1.5] {
+        telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 950.0, scale).expect("a picture");
+        r.pump();
+        let ((w, h), one) = small_pictures(&r);
+        assert_eq!((f64::from(w), f64::from(h)), (one.0, one.1 * 2.0), "one under another");
+        assert_eq!(one.1, f64::from(34.0 * scale), "as many pixels as the list has for it");
+        small_pictures_drawn(&r);
+    }
+    call(&r, "picture-back", &[]);
+    call(&r, "picture-edit", &[]);
+    assert_eq!(small_pictures(&r).0.1, 102, "and they're there when it opens again");
 }
 
 #[test]

@@ -37,13 +37,6 @@ export struct StreamRow {
     leaves: bool,
 }
 
-export struct LayoutBox {
-    x: float,
-    y: float,
-    w: float,
-    h: float,
-}
-
 export struct LayoutRow {
     name: string,
     // It's the one in the editor, and that isn't as it was saved
@@ -51,7 +44,8 @@ export struct LayoutRow {
     changed: bool,
     // People see it
     on-now: bool,
-    boxes: [LayoutBox],
+    // Where its small picture begins in the one with all of them
+    thumb-y: int,
 }
 
 // _paint_chip: a small dark pill with text, for the drag's mode and the picked stream's name
@@ -105,17 +99,13 @@ component PictureView inherits Rectangle {
     callback pointer(string, length, length, length, length, bool, bool, bool, bool);
     callback wheel(length, length, length, length, float);
     callback key(string, bool);
-    property <length> pad: 0px;
-    property <length> room-w: root.width - 2 * pad;
-    property <length> room-h: root.height - 2 * pad;
-    out property <length> area-w: round(min(room-w, room-h * aspect) / 1px) * 1px;
-    out property <length> area-h: round(area-w / aspect / 1px) * 1px;
-    property <length> area-x: round((root.width - area-w) / 2 / 1px) * 1px;
-    property <length> area-y: round((root.height - area-h) / 2 / 1px) * 1px;
+    // The picture on whole pixels of the screen, which a scale like 125 % puts between the window's own
+    out property <length> area-w: round(min(root.width, root.height * aspect) / 1phx) * 1phx;
+    out property <length> area-h: round(area-w / aspect / 1phx) * 1phx;
+    property <length> area-x: round((root.absolute-position.x + (root.width - area-w) / 2) / 1phx) * 1phx - root.absolute-position.x;
+    property <length> area-y: round(root.absolute-position.y / 1phx) * 1phx - root.absolute-position.y;
     min-width: Theme.u(120);
     min-height: Theme.u(96);
-    border-radius: Theme.r-card;
-    background: Theme.stage;
     accessible-role: slider;
     accessible-label: @tr("Picture preview");
     accessible-value: selected < 0 ? @tr("no picture picked") : @tr("picked") + " " + selected-tile.name + ", " + Spoken.percent(selected-tile.x) + "% " + @tr("from the left") + ", " + Spoken.percent(selected-tile.y) + "% " + @tr("from the top");
@@ -126,6 +116,7 @@ component PictureView inherits Rectangle {
         width: area-w;
         height: area-h;
         clip: true;
+        background: Theme.stage;
         Image { width: parent.width; height: parent.height; source: picture; image-fit: fill; accessible-role: none; }
         for t in tiles: Rectangle {
             x: t.x * parent.width;
@@ -152,14 +143,6 @@ component PictureView inherits Rectangle {
         }
         for x in guide-xs: Dashes { x: x * parent.width; y: 0; width: 1px; height: parent.height; colour: Theme.accent-soft; }
         for y in guide-ys: Dashes { x: 0; y: y * parent.height; height: 1px; width: parent.width; across: true; colour: Theme.accent-soft; }
-    }
-    Rectangle {
-        x: area-x - 1px;
-        y: area-y - 1px;
-        width: area-w + Theme.u(1);
-        height: area-h + Theme.u(1);
-        border-width: 1px;
-        border-color: Theme.line-strong;
     }
     if selected >= 0: Rectangle {
         x: area-x + selected-tile.x * area-w;
@@ -451,6 +434,10 @@ component HeldList inherits Rectangle {
 // A saved layout: a small drawing of it, its name, its shortcut and whether people see it
 component LayoutLine inherits HeldRow {
     in property <LayoutRow> layout;
+    // Every layout's small picture, one under another, and how many pixels of the screen each has
+    in property <image> thumbs;
+    in property <int> thumb-w;
+    in property <int> thumb-h;
     property <string> action: "composite.layout=" + layout.name;
     property <[string]> caps: Shortcuts.key-chips(action, Shortcuts.version);
     label: layout.on-now ? layout.name + ", " + @tr("On now") : layout.name;
@@ -460,21 +447,20 @@ component LayoutLine inherits HeldRow {
         padding-left: root.grip-w + Theme.u(3);
         padding-right: Theme.u(5);
         spacing: Theme.u(5);
-        Rectangle {
-            width: Theme.u(27);
-            height: Theme.u(15);
-            y: (parent.height - self.height) / 2;
-            background: Theme.stage;
-            border-radius: Theme.r-handle;
-            clip: true;
-            for b in layout.boxes: Rectangle {
-                // A line of the stage shows round each one
-                x: b.x * parent.width + Theme.stroke / 2;
-                y: b.y * parent.height + Theme.stroke / 2;
-                width: b.w * parent.width - Theme.stroke;
-                height: b.h * parent.height - Theme.stroke;
-                background: Theme.stage.mix(Theme.plugin-hue("streaming"), 0.5);
-                border-radius: Theme.u(0.75);
+        thumb := Rectangle {
+            width: Theme.u(30);
+            Image {
+                // Pixel for pixel, or its edges would be soft
+                x: round((parent.absolute-position.x + (parent.width - self.width) / 2) / 1phx) * 1phx - parent.absolute-position.x;
+                y: round((parent.absolute-position.y + (parent.height - self.height) / 2) / 1phx) * 1phx - parent.absolute-position.y;
+                width: root.thumb-w * 1phx;
+                height: root.thumb-h * 1phx;
+                source: root.thumbs;
+                source-clip-y: root.layout.thumb-y;
+                source-clip-width: root.thumb-w;
+                source-clip-height: root.thumb-h;
+                image-fit: fill;
+                accessible-role: none;
             }
         }
         Text {
@@ -604,6 +590,15 @@ component PlaceField inherits Rectangle {
 export component CompositeEditor inherits Rectangle {
     // The saved layouts, and whether the one in the editor is one of them and as it was saved
     in property <[LayoutRow]> layouts;
+    in property <image> thumbs;
+    in property <int> thumb-w;
+    in property <int> thumb-h;
+    // The plugin is there to make them, and has to know how many pixels there are for one
+    in property <bool> thumbs-wanted;
+    property <int> thumb-room-w: round(Theme.u(30) / 1phx);
+    property <int> thumb-room-h: round(Theme.u(17) / 1phx);
+    changed thumbs-wanted => { root.thumb-room(root.thumb-room-w, root.thumb-room-h); }
+    changed thumb-room-h => { root.thumb-room(root.thumb-room-w, root.thumb-room-h); }
     in property <bool> saved;
     in property <bool> changed;
     // The layout deleted last, or whose changes were left behind last, and which row it has, for Undo
@@ -715,6 +710,7 @@ export component CompositeEditor inherits Rectangle {
     callback channel-moved(int, float);
     callback picture-clicked;
     callback no-picture;
+    callback thumb-room(int, int);
     callback layout-clicked(int);
     callback layout-moved(int, int);
     callback update-clicked;
@@ -765,6 +761,8 @@ export component CompositeEditor inherits Rectangle {
             y: 0px;
             width: root.main-w;
             height: root.narrow ? self.preferred-height : page.whole;
+            // A tall window leaves its room at the end: the picture has its own shape
+            alignment: start;
             spacing: Theme.u(5);
             HorizontalLayout {
                 spacing: Theme.u(3);
@@ -964,6 +962,9 @@ export component CompositeEditor inherits Rectangle {
                             width: parent.width;
                             height: layout-list.row-h;
                             layout: row;
+                            thumbs: root.thumbs;
+                            thumb-w: root.thumb-w;
+                            thumb-h: root.thumb-h;
                             tip: row.name;
                             tip-detail: row.changed ? @tr("Changed since it was saved. Click it to undo those changes.") : row.picked ? "" : root.pick-shows ? @tr("People see it as soon as you click it.") : @tr("Open it here. People see it once you show it.");
                             to: layout-list.slot-y(i) + (i >= layout-list.gone-at ? layout-list.pitch : 0px);

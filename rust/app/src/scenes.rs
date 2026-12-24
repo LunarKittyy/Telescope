@@ -987,7 +987,15 @@ fn cameras_with_picture(how: u8) -> Setup {
 }
 
 fn picture_editor(did: fn() -> Vec<(&'static str, Vec<Value>)>, size: (f32, f32)) -> Setup {
-    picture_window(move |w| telescope_shell::scenes::edit_picture(w, "composite", &did(), Some((0.84, 0.8))), size)
+    picture_window(move |w| {
+        telescope_shell::scenes::edit_picture(w, "composite", &did(), Some((0.84, 0.8)));
+        // The layouts' small pictures are drawn on a thread of their own
+        let drawn = || match w.ui_property("composite", "editor", "thumbs") {
+            Some(slint_interpreter::Value::Image(sheet)) => sheet.to_rgba8().is_some_and(|p| p.as_slice().iter().all(|p| p.a == 255)),
+            _ => false,
+        };
+        (0..100).take_while(|_| !drawn()).for_each(|_| wait(w, 50));
+    }, size)
 }
 
 /// The window right after a shortcut that could do nothing, streaming or not.
