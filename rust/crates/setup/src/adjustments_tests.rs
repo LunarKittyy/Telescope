@@ -339,6 +339,7 @@ fn the_chip_is_there_only_while_something_is_adjusted_and_counts_them() {
     assert_eq!((none["shown"].as_bool(), none["rows"].as_array().map(Vec::len)), (Some(false), Some(0)));
     let mut snap = stream(0);
     snap.app.effort = lighter();
+    snap.app.balance.on_card = false;
     p.on_stats_at(&mut host, &snap, 0);
     let two = p.header_props();
     assert_eq!((two["shown"].as_bool(), two["text"].as_str(), two["short-text"].as_str(), two["status"].as_str()), (Some(true), Some("Adjusting · 2"), Some("2"), Some("Smooth at 30 fps")));
