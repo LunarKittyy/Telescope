@@ -587,50 +587,15 @@ class MainActivity : LookActivity() {
 
     private fun renderUpdate() {
         val state = Updater.state
-        val streaming = streamBusyNow() || starting
-        val manifest = when (state) {
-            is Updater.State.Available -> state.manifest
-            is Updater.State.Downloading -> state.manifest
-            is Updater.State.Installing -> state.manifest
-            is Updater.State.Failed -> state.manifest
-            else -> null
-        }
+        val manifest = state.manifest
         val card = cardUpdate.show<View>(manifest != null)
         if (manifest == null || card == null) return
-        val tvUpdateText = card.findViewById<TextView>(R.id.tvUpdateText)
-        val btnUpdate = card.findViewById<MaterialButton>(R.id.btnUpdate)
-        val version = "Telescope ${UpdateLogic.displayVersion(manifest)}"
-        card.findViewById<CardHeader>(R.id.headerUpdate).title.setText(if (state is Updater.State.Failed) R.string.update_failed_title else R.string.update_available)
-        when (state) {
-            is Updater.State.Downloading -> {
-                tvUpdateText.text = getString(R.string.update_downloading, version, state.percent)
-                btnUpdate.setText(R.string.updating)
-                btnUpdate.isEnabled = false
-            }
-            is Updater.State.Installing -> {
-                tvUpdateText.text = getString(R.string.update_installing, version)
-                btnUpdate.setText(R.string.updating)
-                btnUpdate.isEnabled = false
-            }
-            is Updater.State.Failed -> {
-                tvUpdateText.text = state.message
-                btnUpdate.setText(R.string.try_again)
-                btnUpdate.isEnabled = !streaming
-            }
-            else -> {
-                tvUpdateText.text = if (streaming) getString(R.string.update_stop_streaming_first, version) else version
-                btnUpdate.setText(R.string.update)
-                btnUpdate.isEnabled = !streaming
-            }
-        }
+        card.findViewById<CardHeader>(R.id.headerUpdate).title.show(getString(if (state is Updater.State.Failed) R.string.update_failed_title else R.string.update_available))
+        showUpdate(state, manifest, streamBusyNow() || starting, card.findViewById(R.id.tvUpdateText), card.findViewById(R.id.btnUpdate)) { it }
     }
 
     private fun startUpdate() {
-        val manifest = when (val state = Updater.state) {
-            is Updater.State.Available -> state.manifest
-            is Updater.State.Failed -> state.manifest
-            else -> null
-        } ?: return
+        val manifest = Updater.state.installable ?: return
         if (streamBusyNow() || starting) return
         installUpdate(manifest) { pendingUpdate = it }
     }
@@ -862,9 +827,6 @@ class MainActivity : LookActivity() {
         unbind()
         bindToService()
     }
-
-    // Setting a text draws the screen again even when it says the same, and most of these are set every second
-    private fun TextView.show(said: String) { if (text.toString() != said) text = said }
 
     private fun updateStatusText() {
         val streaming = service?.isStreaming == true
