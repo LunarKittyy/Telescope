@@ -312,6 +312,21 @@ fn a_colour_is_picked_from_a_rows_menu_with_the_keys_and_the_focus_comes_back() 
     assert!(control(&w, "Rename").is_some());
 }
 
+fn a_right_click_on_a_row_opens_its_menu() {
+    let w = window(SOURCES);
+    w.set_property("rows", rows(2)).unwrap();
+    settle(&w);
+    assert!(control(&w, "Remove").is_none());
+    let name = place(&w, "Phone 1");
+    let position = slint::LogicalPosition::new(name[0] + 20.0, (name[1] + name[3]) / 2.0);
+    let button = slint::platform::PointerEventButton::Right;
+    w.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+    w.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+    w.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    wait(&w);
+    assert!(control(&w, "Rename").is_some() && control(&w, "Colour").is_some() && control(&w, "Remove").is_some());
+}
+
 fn a_rows_menu_opens_upwards_near_the_bottom_of_the_window() {
     let w = window(&SOURCES.replace("export { TextCap }", "import { WindowBox } from \"@ui-kit/ui-kit.slint\";\nexport { TextCap, WindowBox }"));
     w.set_global_property("WindowBox", "height", Value::Number(620.0)).unwrap();
@@ -605,6 +620,7 @@ fn connection_dialogs() {
     the_choice_field_says_when_its_list_opens_and_closes();
     your_sources_ask_before_they_rename_or_remove();
     a_colour_is_picked_from_a_rows_menu_with_the_keys_and_the_focus_comes_back();
+    a_right_click_on_a_row_opens_its_menu();
     a_rows_menu_opens_upwards_near_the_bottom_of_the_window();
     the_virtual_camera_question_comes_with_the_startup_choice();
     header_holds_the_source_picker_and_manage_button();
