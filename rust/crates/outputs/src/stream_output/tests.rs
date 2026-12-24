@@ -1602,3 +1602,23 @@ fn a_phone_without_the_mode_runs_as_usual_with_the_switch_on() {
     assert!(!sent(&host).iter().any(|b| b["action"] == "overdrive"), "{:?}", sent(&host));
     assert_eq!(p.get_config()["overdrive"], true, "for a lens that has it");
 }
+
+#[test]
+fn a_switch_to_the_lens_that_has_overdrive_turns_it_on_there() {
+    let mut p = plugin();
+    p.set_config(&json!({"resolution": "1920 x 1080", "fps": 30, "overdrive": true, "overdrive_fps": 60})).unwrap();
+    let mut host = FakeHost::new();
+    started(&mut p, &mut host);
+    let mut plain = state(&[(1920, 1080), (1280, 720)], Some((1920, 1080)));
+    (plain["cameras"][0]["id"], plain["cameras"][0]["maxFps"], plain["overdrive"]) = (json!("wide"), json!(30), json!(false));
+    p.on_phone_state(&mut host, &plain);
+    host.calls.clear();
+    p.on_event(&mut host, &Event::CameraSwitched { camera: fast_lens(1920, 1080)["cameras"][0].clone() });
+    let ours: Vec<Value> = sent(&host).into_iter().filter(|b| b["action"] == "overdrive").collect();
+    assert_eq!((ours.len(), &ours[0]["value"], &ours[0]["fps"]), (1, &json!(1), &json!(60)), "{:?}", sent(&host));
+    assert_eq!((p.fps(), p.sizes.current()), (60, Some((1280, 720))));
+    // And back: only the rate changes, the phone's own switch can stay
+    host.calls.clear();
+    p.on_event(&mut host, &Event::CameraSwitched { camera: plain["cameras"][0].clone() });
+    assert!(p.fps() == 30 && !sent(&host).iter().any(|b| b["action"] == "overdrive"), "{:?}", sent(&host));
+}

@@ -830,15 +830,15 @@ impl StreamOutputPlugin {
         }
     }
 
-    fn apply_fps(&self, host: &mut dyn Host) {
+    fn apply_fps(&mut self, host: &mut dyn Host) {
         self.send_fps(host, false);
     }
 
-    fn send_fps(&self, host: &mut dyn Host, keep_camera: bool) {
+    fn send_fps(&mut self, host: &mut dyn Host, keep_camera: bool) {
         let fps = self.fps();
         // By its id: the panels may be on another camera by the time this is done
         host.update_stream_output(OutputChange { fps: Some(Some(fps)), keep_camera, ..OutputChange::default() }, self.stream.as_deref());
-        self.send(host, &json!({"action": "fps_target", "value": fps}));
+        self.send_rate(host);
     }
 
     /// A saved rate (older versions took any 5-60) as the closest choice, the lower one on a tie.
@@ -889,7 +889,8 @@ impl StreamOutputPlugin {
     /// The rate for the phone, with Overdrive's switch and size first when it has to change, so the camera opens once.
     fn send_rate(&mut self, host: &mut dyn Host) {
         let on = self.overdriven() && self.overdrive_shown();
-        if on != self.phone_overdrive {
+        // On a lens without it the phone's switch does nothing, so it isn't touched for that
+        if on && !self.phone_overdrive || !self.overdrive && self.phone_overdrive {
             let mut body = json!({"action": "overdrive", "value": i32::from(on), "fps": self.fps()});
             if let Some((w, h)) = self.sizes.current() {
                 body["width"] = json!(w);

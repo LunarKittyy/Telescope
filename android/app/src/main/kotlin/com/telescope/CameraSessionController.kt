@@ -415,9 +415,11 @@ class CameraSessionController(
         val rated = rate != currentPhoneFps
         currentPhoneFps = rate
         if (rated || switched) forgetFrameRate()
+        if (size != null) wantedSize = size
         post {
             if (switched) overdriveRest.clear()
-            size?.let { askedWidth = it.first; askedHeight = it.second }
+            // A size asked for after it has its own turn
+            size?.takeIf { wantedSize === it }?.let { askedWidth = it.first; askedHeight = it.second }
             val (w, h) = effectiveSize()
             val resized = w != streamWidth || h != streamHeight
             streamWidth = w
