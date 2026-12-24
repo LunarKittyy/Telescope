@@ -16,9 +16,9 @@ object KeptPhotos {
     fun jobs(context: Context): StillJobs =
         made ?: StillJobs(File(context.applicationContext.noBackupFilesDir, "stills")).also { made = it }
 
-    // The folder a computer's photos wait in. Its id is whatever the computer sent, so it's hashed: no two share a folder
-    fun owner(computerId: String): String =
-        MessageDigest.getInstance("SHA-256").digest(computerId.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+    // The folder a pairing's photos wait in, by this phone's own id for it. Hashed, as older pairings have the id the computer sent
+    fun owner(pairingId: String): String =
+        MessageDigest.getInstance("SHA-256").digest(pairingId.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
 
     // The owner a request's token stands for, null once that computer is removed
     fun owner(context: Context, token: String?): String? = PairedComputers.list(context).matchToken(token)?.let { owner(it.id) }

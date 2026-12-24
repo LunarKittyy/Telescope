@@ -359,13 +359,16 @@ class MainActivity : LookActivity() {
                 addView(code, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             })
         }
-        // A computer this phone has already: Accept replaces its pairing, which the prompt says
-        val again = prompt.replaces(PairedComputers.list(this))
+        val kind = prompt.kind(PairedComputers.list(this), PairedComputers.phoneId(this), PhoneTls.identity(this).fingerprint)
         message.setTextAppearance(R.style.Telescope_DialogBody)
-        message.text = getString(if (again) R.string.pair_request_again_message else R.string.pair_request_message, name)
+        message.text = getString(when (kind) {
+            PairRequests.Kind.Again -> R.string.pair_request_again_message
+            PairRequests.Kind.Unproven -> R.string.pair_request_unproven_message
+            PairRequests.Kind.New -> R.string.pair_request_message
+        }, name)
         pairDialogSession = prompt.session
         val dialog = lookDialog()
-            .setTitle(getString(if (again) R.string.pair_request_again_title else R.string.pair_request_title, name))
+            .setTitle(getString(if (kind == PairRequests.Kind.Again) R.string.pair_request_again_title else R.string.pair_request_title, name))
             .setView(asked)
             .setNegativeButton(R.string.pair_request_decline) { _, _ -> NetworkPairing.requests.decline(prompt.session) }
             .setPositiveButton(R.string.pair_request_accept) { _, _ -> acceptPairRequest(prompt.session, name) }
@@ -415,13 +418,7 @@ class MainActivity : LookActivity() {
     private fun acceptPairRequest(session: String, name: String) {
         val app = applicationContext
         val answer = NetworkPairing.requests.accept(session) { computer, token ->
-            PairedComputers.add(app, PairedComputer(
-                id = computer.id,
-                name = name,
-                token = token,
-                pairedAtMs = System.currentTimeMillis(),
-                addresses = mergeComputerAddresses(computer.addresses, emptyList()),
-            ))
+            PairedComputers.add(app, computer.claim, token, name, mergeComputerAddresses(computer.addresses, emptyList()))
             runOnUiThread {
                 Toast.makeText(app, app.getString(R.string.paired_with, name), Toast.LENGTH_LONG).show()
                 askForCamera()
@@ -462,6 +459,7 @@ class MainActivity : LookActivity() {
             val startedAt = android.os.SystemClock.elapsedRealtime()
             var success = false
             var successfulAddress: String? = null
+            var proof = ""
             var untried = 0
             try {
                 for ((index, route) in routes.withIndex()) {
@@ -473,7 +471,7 @@ class MainActivity : LookActivity() {
                     }
                     val network = if (route.via == PairingRouteKind.WIFI) wifi else null
                     val problem =
-                        attemptPair(offer, route.candidate, network, deviceName, phoneId, myIps, timeout)
+                        attemptPair(offer, route.candidate, network, deviceName, phoneId, myIps, timeout) { proof = it }
                     if (problem == null) {
                         success = true
                         successfulAddress = route.candidate.ip
@@ -484,13 +482,9 @@ class MainActivity : LookActivity() {
                 if (success) {
                     // One token per computer: pairing this one leaves every other paired computer working.
                     // Servers read the list per request, so a running stream doesn't need restarting.
-                    PairedComputers.add(this, PairedComputer(
-                        id = offer.computerId,
-                        name = offer.computerName.ifBlank { getString(R.string.default_computer_name) },
-                        token = offer.token,
-                        pairedAtMs = System.currentTimeMillis(),
-                        addresses = mergeComputerAddresses(listOfNotNull(successfulAddress) + offer.candidates.map { it.ip }, offer.candidates),
-                    ))
+                    PairedComputers.add(this, PairClaim(offer.computerId, PairCode.tokenHash(offer.token), proof), offer.token,
+                        offer.computerName.ifBlank { getString(R.string.default_computer_name) },
+                        mergeComputerAddresses(listOfNotNull(successfulAddress) + offer.candidates.map { it.ip }, offer.candidates))
                 }
             } finally {
                 pairingRuns.end(offer.nonce, success)
@@ -523,6 +517,7 @@ class MainActivity : LookActivity() {
         phoneId: String,
         myIps: List<String>,
         timeoutMs: Int,
+        onProof: (String) -> Unit,
     ): String? {
         var conn: java.net.HttpURLConnection? = null
         return try {
@@ -545,7 +540,13 @@ class MainActivity : LookActivity() {
                 put("proof", pairingProof(offer.token, offer.nonce, phoneId, certSha256))
             }.toString()
             conn.outputStream.use { it.write(body.toByteArray()) }
-            if (conn.responseCode == 200) null else "HTTP ${conn.responseCode}"
+            if (conn.responseCode != 200) return "HTTP ${conn.responseCode}"
+            // A computer that was paired before proves it here. A real answer is far under this size
+            val answer = conn.inputStream.bufferedReader().use { from ->
+                generateSequence { from.read().takeIf { it >= 0 }?.toChar() }.take(1024).joinToString("")
+            }
+            onProof(proofInAnswer(answer))
+            null
         } catch (e: Exception) {
             describeNetworkError(e, strings())
         } finally {
