@@ -2001,6 +2001,9 @@ msgstr "Chênh lệch EV giữa các ảnh"
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Mỗi dải của hình ảnh chạy trễ hơn dải trước một chút."
 
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "Sự kiện và cập nhật thẻ của từng tiện ích bổ sung"
 
@@ -4338,9 +4341,6 @@ msgid "Only needed when the status isn't Ready."
 msgstr "Chỉ cần thiết khi trạng thái không phải là Sẵn sàng."
 
 msgid "Only seen while the border is thicker than 0."
-msgstr ""
-
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."

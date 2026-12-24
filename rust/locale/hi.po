@@ -2004,6 +2004,9 @@ msgstr "फ़ोटो के बीच EV"
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "तस्वीर की हर पट्टी पिछली पट्टी से थोड़ी देर बाद चलती है."
 
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "हर प्लगइन के इवेंट और कार्ड अपडेट"
 
@@ -4347,9 +4350,6 @@ msgid "Only needed when the status isn't Ready."
 msgstr "सिर्फ़ तब ज़रूरी है जब स्थिति 'तैयार' न हो."
 
 msgid "Only seen while the border is thicker than 0."
-msgstr ""
-
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
