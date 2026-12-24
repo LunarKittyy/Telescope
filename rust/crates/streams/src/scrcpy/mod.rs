@@ -987,7 +987,6 @@ impl Plugin for ScrcpyPlugin {
             name: PLUGIN_NAME.into(),
             title: n_("Android through scrcpy").into(),
             about: n_("Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it.").into(),
-            when_off: n_("Android through scrcpy is removed from Add a source and its phones from the source picker.").into(),
             category: "sources".into(),
             icon: "phone".into(),
             pinned: true,

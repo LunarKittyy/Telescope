@@ -161,7 +161,6 @@
     <string name="probe_error_too_hot">Телефон слишком горячий. Дай ему остыть и попробуй снова.</string>
     <string name="probe_error_no_permission">Нужно разрешение на камеру.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Сохранено в кэш приложения. Нажми «Скопировать отчет», чтобы скопировать его в буфер обмена.</string>
     <string name="probe_cache_failed">Не удалось сохранить файл кэша. Скопируй отчет отсюда, прежде чем закрывать.</string>
     <string name="probe_leave_title">Остановить проверку Camera2?</string>
     <string name="probe_leave_message">Результаты, собранные к этому моменту, сохранятся в отчете.</string>
@@ -189,9 +188,7 @@
     <string name="preview_may_stretch">Предпросмотр может выглядеть растянутым - не удалось прочитать данные камеры.</string>
     <string name="notes_close">Закрыть телесуфлёр</string>
     <string name="notif_channel_streaming">Трансляция</string>
-    <string name="notif_channel_streaming_desc">Показывается во время трансляции с камеры на компьютер</string>
     <string name="notif_channel_waiting">Ожидание компьютера</string>
-    <string name="notif_channel_waiting_desc">Показывается, пока Telescope ждет, когда подключенный компьютер запустит камеру</string>
     <string name="notif_channel_usb">USB-связь с компьютером</string>
     <string name="notif_streaming_title">Трансляция</string>
     <string name="notif_camera_streaming">Идет трансляция с камеры</string>

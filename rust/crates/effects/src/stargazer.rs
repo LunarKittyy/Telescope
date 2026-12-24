@@ -1809,7 +1809,6 @@ impl Plugin for StargazerPlugin {
             name: NAME.into(),
             title: n_("Stargazer").into(),
             about: n_("Stack frames from a phone clipped to a telescope into a sharper moon or planet, a clearer faint sky or a star trail.").into(),
-            when_off: n_("Without the Stargazer plugin there's no Stargazer card and no frames are stacked.").into(),
             category: "camera".into(),
             icon: "star".into(),
             frame_stage: FrameStage::Effects,

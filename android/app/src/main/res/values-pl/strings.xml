@@ -161,7 +161,6 @@
     <string name="probe_error_too_hot">Telefon jest za gorący. Poczekaj, aż ostygnie, i spróbuj ponownie.</string>
     <string name="probe_error_no_permission">Wymagane jest uprawnienie do kamery.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Zapisano w pamięci podręcznej aplikacji. Dotknij Skopiuj raport, aby skopiować go do schowka.</string>
     <string name="probe_cache_failed">Nie udało się zapisać pliku pamięci podręcznej. Skopiuj raport stąd, zanim zamkniesz.</string>
     <string name="probe_leave_title">Zatrzymać test kamery?</string>
     <string name="probe_leave_message">Wyniki zebrane do tej pory zostaną zapisane w raporcie.</string>
@@ -189,9 +188,7 @@
     <string name="preview_may_stretch">Podgląd może wyglądać na rozciągnięty - nie udało się odczytać informacji o kamerze.</string>
     <string name="notes_close">Zamknij teleprompter</string>
     <string name="notif_channel_streaming">Przesyłanie</string>
-    <string name="notif_channel_streaming_desc">Wyświetlane, gdy kamera strumieniuje obraz do komputera</string>
     <string name="notif_channel_waiting">Oczekiwanie na komputer</string>
-    <string name="notif_channel_waiting_desc">Wyświetlane, gdy Telescope czeka, aż sparowany komputer uruchomi kamerę</string>
     <string name="notif_channel_usb">Łącze USB z komputerem</string>
     <string name="notif_streaming_title">Przesyłanie</string>
     <string name="notif_camera_streaming">Kamera strumieniuje</string>

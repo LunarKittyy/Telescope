@@ -105,7 +105,6 @@ class WaitingService : Service() {
 
         private fun createChannel(context: Context): NotificationManager {
             val ch = NotificationChannel(CHANNEL_ID, context.getString(R.string.notif_channel_waiting), NotificationManager.IMPORTANCE_LOW)
-                .apply { description = context.getString(R.string.notif_channel_waiting_desc) }
             return (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).apply { createNotificationChannel(ch) }
         }
 

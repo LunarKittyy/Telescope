@@ -27,7 +27,7 @@ checked = "48c6c1683"
 
 Skip this if you only want each camera to stay separate.
 
-Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Several cameras in one picture** under **Streaming**, then click **Restart now**. The **One picture** card appears after the restart.
+Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Several cameras in one picture** under **Streaming**, then click **Restart now**.
 
 ## Start your cameras {#cameras .step}
 
@@ -58,7 +58,7 @@ With two saved layouts you can also turn on **Auto director**, which switches to
 
 ## Show your desk or a whiteboard {#desk}
 
-Set [Desk mode](@/guides/desk-and-whiteboard.md) on the desk camera's tile to straighten the page or board, then place it in the picture. Every effect belongs to the camera you set it on. Your face isn't touched.
+Set [Desk mode](@/guides/desk-and-whiteboard.md) on the desk camera's tile to straighten the page or board, then place it in the picture. Every effect belongs to the camera you set it on.
 
 {% <trouble> %}
 The picture froze

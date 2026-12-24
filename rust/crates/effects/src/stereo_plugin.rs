@@ -1409,7 +1409,6 @@ impl Plugin for StereoPlugin {
             name: NAME.into(),
             title: n_("3D").into(),
             about: n_("Turn two phones into one 3D picture, side by side for a headset or red and cyan for glasses.").into(),
-            when_off: n_("Without the 3D plugin there's no 3D card and two streams only go to their own cameras.").into(),
             category: "streaming".into(),
             icon: "cube".into(),
             frame_stage: FrameStage::Combine,

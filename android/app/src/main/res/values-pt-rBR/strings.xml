@@ -157,7 +157,6 @@
     <string name="probe_error_too_hot">O celular está quente demais. Deixe-o esfriar e tente de novo.</string>
     <string name="probe_error_no_permission">É preciso permissão para a câmera.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Salvo no cache do app. Toque em Copiar relatório para copiá-lo para a área de transferência.</string>
     <string name="probe_cache_failed">Não foi possível salvar o arquivo de cache. Copie o relatório daqui antes de fechar.</string>
     <string name="probe_leave_title">Parar o teste da câmera?</string>
     <string name="probe_leave_message">Os resultados coletados até agora serão salvos no relatório.</string>
@@ -185,9 +184,7 @@
     <string name="preview_may_stretch">A pré-visualização pode parecer esticada - não foi possível ler as informações da câmera.</string>
     <string name="notes_close">Fechar o teleprompter</string>
     <string name="notif_channel_streaming">Transmissão</string>
-    <string name="notif_channel_streaming_desc">Exibido enquanto a câmera está transmitindo para o seu computador</string>
     <string name="notif_channel_waiting">Aguardando o computador</string>
-    <string name="notif_channel_waiting_desc">Exibido enquanto o Telescope aguarda um computador pareado iniciar a câmera</string>
     <string name="notif_channel_usb">Link USB com o computador</string>
     <string name="notif_streaming_title">Transmitindo</string>
     <string name="notif_camera_streaming">A câmera está transmitindo</string>

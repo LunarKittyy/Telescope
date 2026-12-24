@@ -837,7 +837,6 @@ impl Plugin for PhotosPlugin {
             name: NAME.into(),
             title: n_("Photos").into(),
             about: n_("Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it.").into(),
-            when_off: n_("Without the Photos plugin there's no Photos card and no Take photo shortcut.").into(),
             category: "camera".into(),
             icon: "photo".into(),
             optional: true,

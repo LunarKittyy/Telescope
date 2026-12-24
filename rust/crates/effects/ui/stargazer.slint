@@ -228,7 +228,7 @@ export component StargazerCard inherits Card {
             enabled: active && !running;
             label: @tr("Every");
             tip: @tr("Time between photos");
-            tip-detail: @tr("At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up.");
+            tip-detail: @tr("At least this long from the start of one photo to the start of the next.");
             minimum: 0;
             maximum: 300;
             value: photo-every;

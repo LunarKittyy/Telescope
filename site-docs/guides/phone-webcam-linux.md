@@ -147,8 +147,6 @@ Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The
 {{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}
 {% </pictures> %}
 
-Your phone's picture shows up in the middle of the window.
-
 {% <trouble> %}
 "Couldn't set up the virtual camera"
 : The package from step 1 is missing, or Secure Boot blocked it. See [The virtual camera won't load](@/troubleshooting/virtual-camera-wont-load.md).

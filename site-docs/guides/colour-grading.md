@@ -21,7 +21,7 @@ Set exposure and white balance under **Camera** so the picture is neither too da
 
 ## Switch Colour grading on {#switch-on .step}
 
-To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Colour grading** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window.
+To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Colour grading** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 
 {{ <shot src="grading-poster.webp" alt="The Colour grading card with its four colour wheels next to the picture" /> }}
 

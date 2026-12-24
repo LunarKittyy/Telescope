@@ -954,8 +954,8 @@ impl State {
         } else {
             crate::texts::trn("{n} plugin stopped working", "{n} plugins stopped working", n)
         };
-        let text = crate::texts::trn("It ran into an error and is off until Telescope restarts. Everything else carries on.",
-                                         "They ran into errors and are off until Telescope restarts. Everything else carries on.", n);
+        let text = crate::texts::trn("It ran into an error and is off until Telescope restarts.",
+                                         "They ran into errors and are off until Telescope restarts.", n);
 
         self.banners.show("plugins_stopped", Issue {
             title, text, kind: "warn".into(), details, tell_dismiss: false,
@@ -1214,8 +1214,7 @@ impl State {
         } else {
             crate::texts::trn("Couldn't start {n} plugin", "Couldn't start {n} plugins", n)
         };
-        let text = crate::texts::trn("Telescope works without the plugin. The Plugins tab in Settings shows what went wrong.",
-                                     "Telescope works without them. The Plugins tab in Settings shows what went wrong.", n);
+        let text = tr("The Plugins tab in Settings shows what went wrong.");
         self.banners.show("plugins", Issue {
             title, text, kind: "warn".into(), details: String::new(), tell_dismiss: false,
             actions: vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }],
@@ -1234,8 +1233,8 @@ impl State {
         let list = crate::texts::and_list(&titles);
         let title = crate::texts::trn("{plugins} is turned off", "{plugins} are turned off", n).field("plugins", &list);
         let text = crate::texts::trn(
-            "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on.",
-            "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on.", n);
+            "You turned this off in Plugins.",
+            "You turned these off in Plugins.", n);
         self.banners.show("plugins_off", Issue {
             title, text, kind: "warn".into(), details: String::new(), tell_dismiss: true,
             actions: vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }],
@@ -3495,14 +3494,14 @@ mod tests {
         s.set_plugin_problems(&[broken("a", "Alpha")]);
         let issue = s.banners.issue("plugins").unwrap().clone();
         assert_eq!(issue.title, "Couldn't start Alpha");
-        assert_eq!(issue.text, "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong.");
+        assert_eq!(issue.text, "The Plugins tab in Settings shows what went wrong.");
         assert_eq!(issue.kind, "warn");
         assert_eq!(issue.actions, vec![IssueAction { label: "Plugins…".into(), does: IssueDoes::OpenSettings { tab: "plugins".into() } }]);
         assert_eq!(s.problems.get("a").map(String::as_str), Some("a broke"));
         s.set_plugin_problems(&[broken("a", "Alpha"), broken("b", "Beta"), broken("c", "Gamma")]);
         let issue = s.banners.issue("plugins").unwrap();
         assert_eq!(issue.title, "Couldn't start Alpha, Beta and Gamma");
-        assert_eq!(issue.text, "Telescope works without them. The Plugins tab in Settings shows what went wrong.");
+        assert_eq!(issue.text, "The Plugins tab in Settings shows what went wrong.");
         s.set_plugin_problems(&[broken("a", "A"), broken("b", "B"), broken("c", "C"), broken("d", "D")]);
         assert_eq!(s.banners.issue("plugins").unwrap().title, "Couldn't start 4 plugins");
     }

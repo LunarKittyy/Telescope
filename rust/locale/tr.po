@@ -74,8 +74,8 @@ msgstr "<a href=\"{get}\">Tekrar dene</a> veya <a href=\"{pick}\">zaten sahip ol
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Bağış yap veya daha fazla bilgi edin</a>"
 
-msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
-msgstr "Bu ağda bir Windows Defender Güvenlik Duvarı kuralı Telescope'u engelliyor. Windows bu kuralı, kendi sorusu iptal edildiğinde ekler. İzin ver bu kuralın yerine geçer ve bu ağdaki cihazların Telescope'a ulaşmasını sağlar, başka hiçbir şeye değil."
+msgid "A Windows Firewall rule blocks Telescope on this network. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
 msgstr "Bilgisayar açılırken mavi bir ekran gelir. Enroll MOK'u seç, Continue'ya bas, sonra seçtiğin parolayı yaz."
@@ -295,8 +295,8 @@ msgstr "Telefonda USB hata ayıklamasına izin ver"
 msgid "Allow USB debugging on the phone."
 msgstr "Telefonda USB hata ayıklamaya izin ver."
 
-msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr "Kareler gecikirken Arka plan ve Otomatik kadrajlama gibi ağır efektlerin daha seyrek çalışmasına izin ver. Yer açılınca tam kalite geri döner."
+msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late."
+msgstr ""
 
 msgid "Allow the camera on the phone"
 msgstr ""
@@ -332,8 +332,8 @@ msgstr "Önde başka bir uygulama varken de çalışır"
 msgid "Always fix lens distortion."
 msgstr "Lens bozulmasını her zaman düzelt."
 
-msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
-msgstr "Telefonun daha uzun lenslerinin ne gördüğünü her zaman çerçevele. Bu kamera çıkışında değil, sadece önizlemede görünür."
+msgid "Always outline what the phone's longer lenses see, on the preview only."
+msgstr ""
 
 msgid "An AI app"
 msgstr "Yapay zeka uygulaması"
@@ -382,9 +382,6 @@ msgstr "Android telefon"
 
 msgid "Android through scrcpy"
 msgstr "scrcpy üzerinden Android"
-
-msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
-msgstr "scrcpy üzerinden Android, Kaynak ekle penceresinden kaldırılır ve telefonları kaynak listesinden çıkarılır."
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Bir telefonla USB üzerinden iletişim kurmaya yarayan Android aracı"
@@ -461,6 +458,9 @@ msgstr "Uygulamak yayını durdurur ve sanal kamerayı yeniden yükler. Önce OB
 msgid "Apps list it as “{name}”"
 msgstr "Uygulamalar bunu “{name}” olarak listeler"
 
+msgid "Apps using the virtual camera still get the picture."
+msgstr ""
+
 msgid "Armed"
 msgstr "Etkin"
 
@@ -492,8 +492,8 @@ msgstr "{phone} soruluyor…"
 msgid "Aspect ratio"
 msgstr "En boy oranı"
 
-msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr "Bir fotoğrafın başlangıcından sonrakinin başlangıcına kadar en az bu kadar süre geçer. Daha uzun süren bir fotoğrafın ardından hemen sonraki çekilir, gerisini telafi etmek için ek fotoğraf çekilmez."
+msgid "At least this long from the start of one photo to the start of the next."
+msgstr ""
 
 msgid "Audio"
 msgstr "Ses"
@@ -544,8 +544,8 @@ msgstr "Otomatik"
 msgid "Automatic adjustments"
 msgstr "Otomatik ayarlamalar"
 
-msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr "Otomatik, sistemin seçtiğini kullanır. Sistem yanlış kartı seçerse buradan bir kart seç. Değişiklik yeniden başlatmadan sonra uygulanır."
+msgid "Automatic follows what your system picks. A change applies after a restart."
+msgstr ""
 
 msgid "Automatic streaming"
 msgstr "Otomatik yayın"
@@ -610,6 +610,9 @@ msgstr "Yazılıyor"
 
 msgid "Best quality"
 msgstr "En iyi kalite"
+
+msgid "Between streams apps might see a black picture or nothing at all."
+msgstr ""
 
 msgid "Big and small"
 msgstr "Büyük ve küçük"
@@ -1110,8 +1113,8 @@ msgstr "Önizlemede bir renge tıkla. Esc iptal eder."
 msgid "Click a point on the picture. Esc cancels."
 msgstr "Resim üzerinde bir noktaya tıkla. Esc iptal eder."
 
-msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr "Önizlemede bir kişiye tıkla, Otomatik kadrajlama sadece onu takip eder, görüntüdeki diğerlerini değil."
+msgid "Click one person on the preview to follow only them."
+msgstr ""
 
 msgid "Click something white or grey in the picture and the white balance is set from it."
 msgstr ""
@@ -1596,9 +1599,6 @@ msgstr ""
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Yaklaşık %40 CPU çekirdeği kullanımıyla saçlarını ve kenarları daha temiz kırp."
 
-msgid "Cut the wait for the next tooltip to a short rest."
-msgstr "Sonraki ipucundan önceki beklemeyi kısa tut."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Kendini kesip çıkar ve görüntüyü şeffaf arka planla paylaş; bir şeyin üzerine koyabilen programlar için."
 
@@ -1635,8 +1635,8 @@ msgstr "Datamosh bulaşması"
 msgid "Daylight"
 msgstr "Gün ışığı"
 
-msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
-msgstr "Bir sonraki yayından itibaren Hafif biçimini ekran kartında çöz. Ekran kartı arızalanırsa Telescope'u yeniden başlatana kadar işlemci kullanılır."
+msgid "Decode the Light format on the graphics card from the next stream on."
+msgstr ""
 
 msgid "Decoded"
 msgstr "Çözülen"
@@ -1861,8 +1861,8 @@ msgstr "Taşımak için sürükle. Ortalamak için çift tıkla."
 msgid "Drag towards a colour to add it."
 msgstr "Eklemek istediğin renge doğru sürükle."
 
-msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
-msgstr "MediaPipe'ın bulduğu iskeleti kamera çıkışında değil, sadece önizlemede çiz."
+msgid "Draw the skeleton MediaPipe finds on the preview only."
+msgstr ""
 
 msgid "Draw zone"
 msgstr "Bölge çiz"
@@ -2420,8 +2420,8 @@ msgstr "Süzülme"
 msgid "Global shortcuts"
 msgstr "Genel kısayollar"
 
-msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
-msgstr "Genel kısayollar bu masaüstü ortamında kullanılamaz. Bu kısayollar sadece Telescope içinde çalışır. Her yerde çalışan tuşlar için masaüstü ortamının klavye ayarlarında bir kısayolun Komut satırını kopyala seçeneğini ata."
+msgid "Global shortcuts aren't available on this desktop. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+msgstr ""
 
 msgid "Glow"
 msgstr "Işıma"
@@ -2543,8 +2543,8 @@ msgstr "VR gözlüğü başlatılamadı"
 msgid "Heavy"
 msgstr "Yoğun"
 
-msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr "Kareler gecikirken veya bilgisayar güç tasarrufu yaparken ağır efektler daha seyrek çalışır. Yer açılınca tam kaliteye döner."
+msgid "Heavy effects work less often while frames run late or the computer is saving power."
+msgstr ""
 
 msgid "Height"
 msgstr "Yükseklik"
@@ -2937,16 +2937,13 @@ msgid_plural "It needs {plugins}, which are switched off."
 msgstr[0] "{plugins} gerekiyor, ama kapalı."
 msgstr[1] "{plugins} gerekiyor, ama kapalı."
 
-msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
-msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] "Bir hatayla karşılaştı ve Telescope yeniden başlayana kadar kapalı. Diğer her şey çalışmaya devam ediyor."
-msgstr[1] "Hatalarla karşılaştılar ve Telescope yeniden başlayana kadar kapalılar. Diğer her şey çalışmaya devam ediyor."
+msgid "It ran into an error and is off until Telescope restarts."
+msgid_plural "They ran into errors and are off until Telescope restarts."
+msgstr[0] ""
+msgstr[1] ""
 
-msgid "It stays in your sources and shows in the picker again."
-msgstr "Kaynaklarında kalır ve listede yeniden görünür."
-
-msgid "It stays in your sources but leaves the picker."
-msgstr "Kaynaklarında kalır ama listeden çıkar."
+msgid "It stays in your sources."
+msgstr ""
 
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
@@ -2957,6 +2954,9 @@ msgstr ""
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Ayarları, tekrar açtığın zaman için kaydedilir."
 
+msgid "Its settings carry over. Like any added plugin, it's switched off at first."
+msgstr ""
+
 msgid "JPEG"
 msgstr "JPEG"
 
@@ -2965,9 +2965,6 @@ msgstr "JPEG kalitesi"
 
 msgid "JPEG quality is set by the camera"
 msgstr "JPEG kalitesi kamera tarafından belirlenir"
-
-msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
-msgstr "Önizleme üzerindeki odak vurgulama, zebralar, sahte renk, skoplar, kadraj kılavuzları ve su terazisiyle odak, pozlama, kadrajlama ve düz ufuk çizgisini değerlendir."
 
 msgid "Just one more step"
 msgstr "Bir adım daha"
@@ -3089,16 +3086,10 @@ msgstr "Lens geçişi"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
-msgstr "LensLink Camera, Kaynak ekle penceresinden kaldırılır ve telefonları kaynak listesinden çıkarılır."
-
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Daha az aralık daha hassas adımlar sağlar. Daha fazla aralık sessiz bir telefona yardımcı olur."
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Bağlantı yavaş olduğunda Dinamik'in bit hızını ve kare hızını düşürmesine izin ver. Bu, sadece Bit hızı Dinamik olarak ayarlıyken geçerli."
-
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3357,6 +3348,9 @@ msgstr ""
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Daha düşük sayılar lensi daha geniş açar ve içeri daha fazla ışık alır."
 
+msgid "Lower the bitrate and frame rate when the connection is slow and Bitrate is set to Dynamic."
+msgstr ""
+
 msgid "Lucky"
 msgstr "Şans"
 
@@ -3569,9 +3563,6 @@ msgstr "Dilin eksik mi veya kulağa yanlış gelen bir metin mi gördün?"
 msgid "Moblin"
 msgstr "Moblin"
 
-msgid "Moblin is removed from Add a source and its phones from the source picker."
-msgstr "Moblin, Kaynak ekle penceresinden kaldırılır ve telefonları kaynak listesinden çıkarılır."
-
 msgid "Mode"
 msgstr "Mod"
 
@@ -3692,9 +3683,6 @@ msgstr "Ağ varlığı kullanılamıyor"
 
 msgid "Network stream"
 msgstr "Ağ yayını"
-
-msgid "Network streams are removed from Add a source and the source picker."
-msgstr "Ağ yayınları, Kaynak ekle penceresinden ve kaynak listesinden kaldırılır."
 
 msgid "Never fix lens distortion."
 msgstr "Lens bozulmasını hiçbir zaman düzeltme."
@@ -3977,11 +3965,14 @@ msgstr "“{text}” ile hiçbir şey eşleşmiyor. Daha az sözcük dene veya n
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Hiçbir şeyin değişmesi gerekmiyor. Otomatik'in önceki değişiklikleri kaldırıldı."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
-msgstr "Hiçbir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve bilgisayarın görebilmesi için Dosya aktarımını seç. Bundan sonra kabloyu Telescope devralır."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "Kaldırılacak bir şey yok"
+
+msgid "Nothing warns you about a low battery or a hot phone."
+msgstr ""
 
 msgid "Nothing yet"
 msgstr "Henüz bir şey yok"
@@ -4593,8 +4584,8 @@ msgstr "Görüntüler (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pill"
 msgstr "Kapsül"
 
-msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr "Bu yayını sabitle; kilidini açana kadar taşınamaz ve değiştirilemez."
+msgid "Pin this stream so it can't be moved or changed."
+msgstr ""
 
 msgid "Pin to the bottom bar"
 msgstr "Alt çubuğa sabitle"
@@ -4980,8 +4971,8 @@ msgid "Remove"
 msgstr "Kaldır"
 
 #, python-brace-format
-msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
-msgstr "\"{name}\" kaynaklarından kaldırmak ister misin? Kaynak ekle penceresinden yeniden ekleyebilirsin."
+msgid "Remove \"{name}\" from your sources?"
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? Its link stops working."
@@ -4992,8 +4983,8 @@ msgid "Remove \"{name}\"? This deletes its camera settings on this computer and 
 msgstr "\"{name}\" ögesini kaldırmak istiyor musun? Bu işlem kameranın bu bilgisayardaki ayarlarını siler ve Telescope erişebiliyorsa telefondaki eşleştirmesini de kaldırır."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
-msgstr "\"{name}\" ögesini kaldırmak istiyor musun? Bu işlem aygıtın bu bilgisayardaki ayarlarını siler. Tarayıcı kodla yine de bağlanabilir ve varsayılan ayarlarla başlar."
+msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code."
+msgstr ""
 
 msgid "Remove LUT"
 msgstr "LUT'u kaldır"
@@ -5812,6 +5803,9 @@ msgstr "Görüntüyü macenta veya yeşile doğru kaydır."
 msgid "Shortcuts"
 msgstr "Kısayollar"
 
+msgid "Shorten the delay right after another tooltip."
+msgstr ""
+
 #, python-brace-format
 msgid "Shot {n} of {m}"
 msgstr "Çekim {n} / {m}"
@@ -6519,6 +6513,9 @@ msgstr "Yayın: durduruldu"
 msgid "Streams"
 msgstr "Yayınlar"
 
+msgid "Streams use the size and format the phone picks."
+msgstr ""
+
 msgid "Strength"
 msgstr "Yoğunluk"
 
@@ -6550,8 +6547,8 @@ msgstr "Gözleri değiştir"
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "3D görüntü ters görünüyorsa hangi telefonun sol göz, hangisinin sağ göz olduğunu değiştir."
 
-msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr "Kişiler hareket ettikçe kayıtlı düzenlerin arasında geçiş yapar. Başka bir yayının görüntüsünde eller görününce, o yayını en büyük gösteren düzene geçer. Eller çekilince seçtiğin düzen yeniden gösterilir."
+msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
+msgstr ""
 
 msgid "Swaps position and size with the stream you pick."
 msgstr "Seçtiğin yayınla yer ve boyut değiştirir."
@@ -6624,9 +6621,6 @@ msgstr[1] "Anahtarlar eski haline döndü. Başka {n} değişikliğin geçerli o
 
 msgid "Switches the lens outlines and skeleton off and stops smoothing."
 msgstr "Lens konturlarını ve iskeleti kapatır, yumuşatmayı durdurur."
-
-msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr "Kapatırsan Ayarlanıyor listesi, Otomatik ayarlamalar bölümü ve geride kalma uyarısı kaldırılır. Telescope yine de efektleri, kare hızını ve bit hızını eskisi gibi düşürür."
 
 msgid "Switching needs a restart."
 msgstr "Değiştirmek için yeniden başlatma gerekir."
@@ -6961,6 +6955,12 @@ msgstr "Telescope varsayılanlarıyla başlatıldı ve eşleştirilmiş telefonl
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
 msgstr "Telescope hâlâ kabloyu kullanamıyor. Ayarlar'da USB bağlantısını kaldır, sonra buradan yeniden kur."
 
+msgid "Telescope still lowers effects, frame rate and bitrate as before."
+msgstr ""
+
+msgid "Telescope still opens at sign-in if it did before."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope yayını durdurdu"
 
@@ -6988,11 +6988,6 @@ msgstr ""
 "Telescope, açtığın eklentilerin yeni sürümlerini önce sana göstermeden yükleyecek ve bunları açacaktır.\n"
 "\n"
 "GitHub'da bir eklentinin deposunu kontrol eden kişi (yazarı veya hesabını ele geçiren herhangi biri), her sürüm yayınladığında bu bilgisayarda yeni kod çalıştırabilir. Bunu sadece hepsine bu konuda güveniyorsan aç."
-
-msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
-msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
-msgstr[0] "Telescope eklenti olmadan da çalışır. Ayarlar'daki Eklentiler sekmesi neyin ters gittiğini gösterir."
-msgstr[1] "Telescope onlar olmadan da çalışır. Ayarlar'daki Eklentiler sekmesi neyin ters gittiğini gösterir."
 
 #, python-brace-format
 msgid "Telescope {version} is available"
@@ -7101,6 +7096,9 @@ msgstr "Sanal kamerayı sağlayan Linux bileşeni"
 
 msgid "The On Air webhook failed"
 msgstr "Yayında web kancası başarısız oldu"
+
+msgid "The Plugins tab in Settings shows what went wrong."
+msgstr ""
 
 msgid "The Telescope app on the phone was signed differently. Uninstall it on the phone, then try again."
 msgstr "Telefondaki Telescope uygulaması farklı imzalanmış. Telefondan kaldır, ardından tekrar dene."
@@ -7496,8 +7494,8 @@ msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz 
 msgstr "Telefon daha yavaş ve genellikle kalabalık olan 2,4 GHz Wi-Fi ağına bağlı. 5 GHz bir ağ veya kablo en çok faydayı sağlar."
 
 #, python-brace-format
-msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
-msgstr "Telefon hâlâ {live} kullanıyor, muhtemelen ortam çok karanlık veya {tele} için çok yakın. Bu durum değiştiğinde telefon {tele} lensine geçer."
+msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}."
+msgstr ""
 
 msgid "The phone is streaming to another computer."
 msgstr "Telefon başka bir bilgisayara yayın yapıyor."
@@ -7539,8 +7537,8 @@ msgstr "Telefon mikrofon isteğini reddetti (HTTP {code})."
 msgid "The phone rejected the request to start streaming ({error})."
 msgstr "Telefon yayını başlatma isteğini reddetti ({error})."
 
-msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr "Telefon, sanal kamerayı yine de dolduran en küçük görüntüyü gönderir; bu bilgisayarın çözmesi daha kolaydır. Yakınlaştırdığında ya da Otomatik kadrajlama kullandığında seçilen boyuta çıkar. Bir fotoğraf başladığı boyutu korur."
+msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."
+msgstr ""
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefon bu sürümün okuyamadığı veriler gönderdi. Her iki uygulamayı da aynı sürüme güncelle."
@@ -7553,6 +7551,9 @@ msgstr "Telefon yayın yapmayı durdurdu"
 
 msgid "The phone took too long to take the photo."
 msgstr "Telefonun fotoğrafı çekmesi çok uzun sürdü."
+
+msgid "The phone uses its own automatic settings."
+msgstr ""
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "Telefonun H.264 kodlayıcısı durdu"
@@ -7622,8 +7623,8 @@ msgid_plural "The photos arrived late. Saved {name} and {n} more"
 msgstr[0] "Fotoğraflar geç geldi. {name} ve {n} tane daha kaydedildi"
 msgstr[1] "Fotoğraflar geç geldi. {name} ve {n} tane daha kaydedildi"
 
-msgid "The picture already looks right and needs no changes."
-msgstr "Görüntü zaten düzgün görünüyor ve değişiklik gerekmiyor."
+msgid "The picture already looks right."
+msgstr ""
 
 msgid "The picture can wobble for a moment during the switch."
 msgstr "Geçiş sırasında görüntü bir anlığına titreyebilir."
@@ -7675,8 +7676,8 @@ msgid "The plugin's files couldn't be read."
 msgstr "Eklentinin dosyaları okunamadı."
 
 #, python-brace-format
-msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
-msgstr "Eklentinin klasörü ({folder}) eklentiler klasöründen silinir. Eklentiyi tekrar kullanmak için yeniden ekle."
+msgid "The plugin's folder ({folder}) is deleted from the plugins folder."
+msgstr ""
 
 msgid "The preset the shortcut applies"
 msgstr "Kısayolun uyguladığı ön ayar"
@@ -7687,8 +7688,8 @@ msgstr ""
 msgid "The processor"
 msgstr "İşlemci"
 
-msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr "Grafik kartı çok yavaş olduğu için işlemci bir süre kod çözüyor. Kart sonrasında tekrar sıra alır."
+msgid "The processor is decoding for a while because the graphics card was too slow."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "Çözünürlük ve FPS zaten en düşük seviyede."
@@ -7780,9 +7781,6 @@ msgstr "Güncelleme bilgileri okunamadı."
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "{file} kullanımdayken güncelleme yüklenmedi. Yeniden başlattıktan sonra tekrar dene."
-
-msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
-msgstr "Bu .zip dosyasındaki sürüm, yüklü sürümün yerini alır ve ayarları aktarılır. Eklenen tüm eklentiler gibi başlangıçta kapalıdır."
 
 msgid "The version of Telescope you're running"
 msgstr "Çalıştırdığın Telescope sürümü"
@@ -8024,8 +8022,8 @@ msgstr "Bu bir kaynak kodu kopyasıdır. Telescope'u git ile güncelle."
 msgid "This is a source checkout. Update it with git."
 msgstr "Bu bir kaynak kod kopyasıdır. Git ile güncelle."
 
-msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
-msgstr "Bu bir eklenti değil, vision paketidir. Arka planda denetlenip yükleniyor ve indirme başlığı durumunu gösteriyor."
+msgid "This is the vision pack, not a plugin. It's being checked and installed in the background."
+msgstr ""
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Boyut eksik olduğundan bu bir .cube LUT değil."
@@ -8106,8 +8104,8 @@ msgstr "Bu görüntü paylaşılamıyor."
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "Bu eklenti kapatılamaz. Telescope'un çalışması için buna ihtiyacı var."
 
-msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
-msgstr "Bu eklentinin muhtemelen hiçbir zaman çözülmeyecek teknik kısıtlamaları vardır. Kusursuz çalışmasını bekleme."
+msgid "This plugin has technical limitations that will likely never get resolved."
+msgstr ""
 
 msgid "This plugin is always on while `telescope-rs dev --plugin` loads it."
 msgstr "`telescope-rs dev --plugin` eklentiyi yüklediği sürece bu eklenti her zaman açıktır."
@@ -8639,8 +8637,8 @@ msgstr "Sürüm {version}"
 
 #. keep the <a href="{url}"> link
 #, python-brace-format
-msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
-msgstr "Sürüm {version} çıktı. Mevcut sürümün yerine geçmesi için <a href=\"{url}\">eklentinin sürüm sayfasından indir</a> ve buraya yükle."
+msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
 
 msgid "Version, log, bug reports and help."
 msgstr "Sürüm, günlük, hata raporları ve yardım."
@@ -8682,8 +8680,8 @@ msgstr "Vision indirmesi gerekiyor"
 msgid "Vulkan first"
 msgstr "Önce Vulkan"
 
-msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr "Önce Vulkan varsayılandır ve Telescope'un daha önce çizim yaptığı yöntemdir. Önce DirectX 12, grafik kartının görüntüleri bellek üzerinden kopyalamadan efektlere iletmesini sağlar; bu, karta bağlı olarak efektlerde daha az işlemci, ama daha fazla bellek kullanabilir. Değişiklik yeniden başlatmadan sonra uygulanır."
+msgid "Vulkan first is the default. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+msgstr ""
 
 msgid "W"
 msgstr "W"
@@ -8788,8 +8786,8 @@ msgstr "Web kameraları"
 msgid "Webcams and capture cards can't be used on a Mac yet."
 msgstr "Web kameraları ve yakalama kartları henüz Mac'te kullanılamıyor."
 
-msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
-msgstr "Bu bilgisayara bağlı web kameraları, kameralar ve telefonlar. Birini takınca burada görünür."
+msgid "Webcams, cameras and phones connected to this computer."
+msgstr ""
 
 msgid "Webhook"
 msgstr "Webhook"
@@ -8964,105 +8962,6 @@ msgstr "Spout yakalama olmadan göndericiler kaynak listesinde yok ve Spout yaka
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Spout gönderimi olmadan Spout gönderimi kartı kaybolur ve hiçbir görüntü paylaşılmaz."
 
-msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
-msgstr "Bu olmadan Filtreler kartı olmaz ve görüntü keskinleştirilmez, temizlenmez veya son haline getirilmez."
-
-msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
-msgstr "3D eklentisi olmadan 3D kartı olmaz ve iki yayın sadece kendi kameralarına gider."
-
-msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
-msgstr "Otomatik kadrajlama eklentisi olmadan Otomatik kadrajlama kartı olmaz ve yakınlaştırma sadece sen değiştirdiğinde değişir."
-
-msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
-msgstr "Otomatik yayın eklentisi olmadan Otomatik yayın durur; bu eklenti ve oturum açma seçeneği Ayarlar'dan kaybolur. Telescope daha önce açılıyorsa oturum açıldığında yine açılır."
-
-msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
-msgstr "Arka plan eklentisi olmadan Arka plan kartı olmaz ve arka plan kameranın gördüğü gibi gösterilir."
-
-msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
-msgstr "Chroma key eklentisi olmadan Chroma key kartı olmaz ve yeşil ekran değiştirilmez."
-
-msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
-msgstr "Sinema araçları eklentisi olmadan Sinema araçları kartı olmaz ve önizleme sadece görüntüyü gösterir."
-
-msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
-msgstr "Renk derecelendirme eklentisi olmadan Renk derecelendirme kartı olmaz ve görüntü kameradan gelen renklerle gösterilir."
-
-msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
-msgstr "Masa ve belge modu eklentisi olmadan Masa modu kartı olmaz ve görüntü kameranın gördüğü gibi gösterilir."
-
-msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
-msgstr "Yüzüm için pozla eklentisi olmadan Yüzüm için pozla kartı olmaz ve telefon dokunduğun noktayı veya tüm görüntüyü ölçer."
-
-msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
-msgstr "Eğlence paketi eklentisi olmadan Eğlence paketi kartı olmaz ve görüntüde efekt bulunmaz."
-
-msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
-msgstr "Klavye kısayolları eklentisi olmadan hiçbir kısayol bir şey yapmaz ve Klavye kısayolları Ayarlar'da yer almaz (kısayolların eklenti tekrar açıldığında kullanılmak üzere kaydedilir)."
-
-msgid "Without the MCP server plugin AI apps can't connect to Telescope."
-msgstr "MCP sunucusu eklentisi olmadan yapay zeka uygulamaları Telescope'a bağlanamaz."
-
-msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
-msgstr "Mikrofon eklentisi olmadan Mikrofon kartı veya sistem tepsisi menüsünde Sesi kapat seçeneği olmaz ve Telescope sanal mikrofon oluşturmaz."
-
-msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
-msgstr "İzleme eklentisi olmadan Telefon kartı olmaz ve düşük pil veya sıcak bir telefon hakkında seni hiçbir şey uyarmaz."
-
-msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
-msgstr "İsim etiketi eklentisi olmadan İsim etiketi kartı olmaz ve görüntünün üzerine hiçbir şey çizilmez."
-
-msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
-msgstr "Yayında tabelası eklentisi olmadan Ayarlar'da Yayında sekmesi ve tabela veya web kancası olmaz."
-
-msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
-msgstr "Fotoğraflar eklentisi olmadan Fotoğraflar kartı ve Fotoğraf çek kısayolu olmaz."
-
-msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr "Fototrap eklentisi olmadan Fototrap kartı olmaz ve hareket için hiçbir şey izlenmez."
-
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Ön ayarlar eklentisi olmadan üst bilgide Ön ayarlar düğmesi bulunmaz (kayıtlı ön ayarların silinmez)."
-
-msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
-msgstr "Önizleme eklentisi olmadan pencere görüntüyü göstermez ancak sanal kamerayı kullanan uygulamalar görüntüyü almaya devam eder."
-
-msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
-msgstr "Gizlilik bulanıklaştırma eklentisi olmadan Gizlilik bulanıklaştırma kartı olmaz ve içeri biri girdiğinde hiçbir şey gizlenmez."
-
-msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
-msgstr "QR kod okuyucu eklentisi olmadan QR kod kartı olmaz ve görüntüdeki kodlara dokunulmaz."
-
-msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
-msgstr "Kurulum kılavuzu eklentisi olmadan kurulum denetim listesi hiçbir zaman gösterilmez; henüz hiçbir şey kurulmamış olsa bile."
-
-msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
-msgstr "Tek görüntüde birden fazla kamera eklentisi olmadan Tek görüntü kartı olmaz ve her yayın sadece kendi kamerasına gider."
-
-msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr "Yıldız gözlemci eklentisi olmadan Yıldız gözlemci kartı olmaz ve hiçbir kare yığınlanmaz."
-
-msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
-msgstr "Stats eklentisi olmadan İstatistikler kartı olmaz. Yayın etkilenmez."
-
-msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
-msgstr "Yayın çıkışı eklentisi olmadan Yayın çıkışı kartı olmaz ve yayınlar telefonun seçtiği boyutu ve biçimi kullanır."
-
-msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
-msgstr "Teleprompter eklentisi olmadan Teleprompter kartı olmaz ve telefon hiçbir zaman metin göstermez."
-
-msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
-msgstr "Dönüştürmeler eklentisi olmadan Dönüştürmeler kartı olmaz ve görüntü tam olarak telefonun gönderdiği şekilde çıkar."
-
-msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
-msgstr "Bekleme ekranı eklentisi olmadan Bekleme ekranı Ayarlar'da yer almaz ve yayınlar arasında uygulamalar siyah bir görüntü görebilir veya hiçbir şey görmeyebilir."
-
-msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
-msgstr "Web kameraları eklentisi olmadan web kameraları kaynak listesinde yok ve Web kamerası kartı da kayboldu."
-
-msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
-msgstr "Eklenti olmadan Telescope'a eklediği şeyler kaybolur. Ayarları, tekrar açtığın zaman için kaydedilir."
-
 msgid "Work out the shape from the corners."
 msgstr "Şekli köşelerden hesapla."
 
@@ -9114,10 +9013,10 @@ msgstr "En son sürüme sahipsin."
 msgid "You picked a camera that isn't a phone."
 msgstr "Telefon olmayan bir kamera seçtin."
 
-msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
-msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
-msgstr[0] "Bunu Eklentiler'de kapattın. Geri getirmek için Ayarlar'dan Eklentiler'i açıp etkinleştir."
-msgstr[1] "Bunları Eklentiler'de kapattın. Geri getirmek için Ayarlar'dan Eklentiler'i açıp etkinleştir."
+msgid "You turned this off in Plugins."
+msgid_plural "You turned these off in Plugins."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Masaüstü ortamın genel kısayolları onaylamanı ister ve tuşlarını masaüstü ortamının ayarlarından değiştirebilirsin. Masaüstü ortamının atadığı tuş her kısayolun yanında gösterilir."
@@ -9148,6 +9047,9 @@ msgstr "Parolan gerekiyor."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Telefon kabloda. Telescope daha az gecikme için USB'yi doğrudan kullanabilir."
+
+msgid "Your saved presets aren't deleted."
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "Ayarların okunamadı"
@@ -10384,6 +10286,9 @@ msgstr "∞"
 #~ msgid "<a href=\"{get}\">Try again</a> or <a href=\"{pick}\">pick one you already have</a>."
 #~ msgstr "<a href=\"{get}\">Tekrar dene</a> veya <a href=\"{pick}\">zaten sende olan bir tanesini seç</a>."
 
+#~ msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+#~ msgstr "Bu ağda bir Windows Defender Güvenlik Duvarı kuralı Telescope'u engelliyor. Windows bu kuralı, kendi sorusu iptal edildiğinde ekler. İzin ver bu kuralın yerine geçer ve bu ağdaki cihazların Telescope'a ulaşmasını sağlar, başka hiçbir şeye değil."
+
 #~ msgid "A change takes effect the next time Telescope starts, and settings are kept either way."
 #~ msgstr "Değişiklik Telescope bir sonraki başlatılışında geçerli olur ve ayarlar her iki durumda da korunur."
 
@@ -10442,11 +10347,17 @@ msgstr "∞"
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "En sağdaki, bağlantının kaldırabileceği hıza göre ayarlanan Dinamik seçeneğidir."
 
+#~ msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
+#~ msgstr "Kareler gecikirken Arka plan ve Otomatik kadrajlama gibi ağır efektlerin daha seyrek çalışmasına izin ver. Yer açılınca tam kalite geri döner."
+
 #~ msgid "Already says Ready? Leave these alone; they're only for fixing a \"not ready\" status."
 #~ msgstr "Zaten Hazır mı yazıyor? Bunlara dokunma; bunlar sadece \"hazır değil\" durumunu düzeltmek içindir."
 
 #~ msgid "Also writes it to /etc/modprobe.d/ and /etc/modules-load.d/, so it survives a reboot."
 #~ msgstr "Yeniden başlatmanın ardından da kalması için bunu /etc/modprobe.d/ ve /etc/modules-load.d/ dizinlerine de yazar."
+
+#~ msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
+#~ msgstr "Telefonun daha uzun lenslerinin ne gördüğünü her zaman çerçevele. Bu kamera çıkışında değil, sadece önizlemede görünür."
 
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack it and run start.sh in it. It needs Python 3.12 or newer and finds your settings in the same place."
@@ -10458,6 +10369,9 @@ msgstr "∞"
 
 #~ msgid "An app or camera over RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT ya da RTMP üzerinden bir uygulama ya da kamera"
+
+#~ msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
+#~ msgstr "scrcpy üzerinden Android, Kaynak ekle penceresinden kaldırılır ve telefonları kaynak listesinden çıkarılır."
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "Web kamerasını başka bir uygulama kullanıyor. Orada kapattığında burada başlar."
@@ -10486,11 +10400,17 @@ msgstr "∞"
 #~ msgid "Asks for your password."
 #~ msgstr "Parolanı ister."
 
+#~ msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
+#~ msgstr "Bir fotoğrafın başlangıcından sonrakinin başlangıcına kadar en az bu kadar süre geçer. Daha uzun süren bir fotoğrafın ardından hemen sonraki çekilir, gerisini telafi etmek için ek fotoğraf çekilmez."
+
 #~ msgid "Auto couldn't get a steady picture to look at. Try again while nothing moves."
 #~ msgstr "Otomatik, bakacak sabit bir görüntü alamadı. Hiçbir şey hareket etmiyorken tekrar dene."
 
 #~ msgid "Auto works the shape out from the corners"
 #~ msgstr "Otomatik, şekli köşelerden hesaplar"
+
+#~ msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
+#~ msgstr "Otomatik, sistemin seçtiğini kullanır. Sistem yanlış kartı seçerse buradan bir kart seç. Değişiklik yeniden başlatmadan sonra uygulanır."
 
 #~ msgid "Back to just the one camera; Add camera sets them up again."
 #~ msgstr "Sadece tek kameraya dönüldü; Kamera ekle bunları yeniden ayarlar."
@@ -10651,6 +10571,9 @@ msgstr "∞"
 #~ msgid "Click a stream in the picture to change it."
 #~ msgstr "Değiştirmek için görüntüdeki bir yayına tıkla."
 
+#~ msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
+#~ msgstr "Önizlemede bir kişiye tıkla, Otomatik kadrajlama sadece onu takip eder, görüntüdeki diğerlerini değil."
+
 #~ msgid "Click the preview to focus there"
 #~ msgstr "Oraya odaklamak için önizlemeye tıkla"
 
@@ -10735,8 +10658,14 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "Şarj olurken bile düşmeye devam ediyorsa bu seviyede düşük sayılır"
 
+#~ msgid "Cut the wait for the next tooltip to a short rest."
+#~ msgstr "Sonraki ipucundan önceki beklemeyi kısa tut."
+
 #~ msgid "Decode the Light format on the graphics card from the next stream on. If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Sonraki yayından itibaren Hafif biçimini ekran kartında çöz. Kart başarısız olursa Telescope'u yeniden başlatana kadar işlemci devralır."
+
+#~ msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
+#~ msgstr "Bir sonraki yayından itibaren Hafif biçimini ekran kartında çöz. Ekran kartı arızalanırsa Telescope'u yeniden başlatana kadar işlemci kullanılır."
 
 #~ msgid "Decodes the Light format on the graphics card from the next stream on."
 #~ msgstr "Bir sonraki yayından itibaren grafik kartında Hafif biçiminin kodunu çözer."
@@ -10780,6 +10709,9 @@ msgstr "∞"
 
 #~ msgid "Drag towards a colour to add it. Double-click to reset."
 #~ msgstr "Eklemek için bir renge doğru sürükle. Sıfırlamak için çift tıkla."
+
+#~ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
+#~ msgstr "MediaPipe'ın bulduğu iskeleti kamera çıkışında değil, sadece önizlemede çiz."
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "MediaPipe'ın bulduğu iskeleti çizer. Kamera çıkışında görünmez."
@@ -10862,6 +10794,9 @@ msgstr "∞"
 #~ msgid "Global shortcuts aren't available on this desktop, so these work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
 #~ msgstr "Bu masaüstü ortamında genel kısayollar kullanılamıyor, bu yüzden bunlar sadece Telescope içinde çalışır. Her yerde çalışan tuşlar için, masaüstü ortamının klavye ayarlarında bir kısayolun Komut satırını kopyala seçeneğini ata."
 
+#~ msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+#~ msgstr "Genel kısayollar bu masaüstü ortamında kullanılamaz. Bu kısayollar sadece Telescope içinde çalışır. Her yerde çalışan tuşlar için masaüstü ortamının klavye ayarlarında bir kısayolun Komut satırını kopyala seçeneğini ata."
+
 #~ msgid "Go back"
 #~ msgstr "Geri dön"
 
@@ -10930,6 +10865,9 @@ msgstr "∞"
 
 #~ msgid "H.264. This phone has no H.264 encoder."
 #~ msgstr "H.264. Bu telefonda H.264 kodlayıcı yok."
+
+#~ msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
+#~ msgstr "Kareler gecikirken veya bilgisayar güç tasarrufu yaparken ağır efektler daha seyrek çalışır. Yer açılınca tam kaliteye döner."
 
 #~ msgid "Higher outlines softer edges too"
 #~ msgstr "Daha yüksek değer daha yumuşak kenarların da hatlarını çizer"
@@ -11094,8 +11032,19 @@ msgstr "∞"
 #~ msgid "It needs a newer Telescope (plugin API {wanted}; this one has {have})."
 #~ msgstr "Daha yeni bir Telescope gerekiyor (eklenti API'si {wanted}; bu sürümde {have} var)."
 
+#~ msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
+#~ msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
+#~ msgstr[0] "Bir hatayla karşılaştı ve Telescope yeniden başlayana kadar kapalı. Diğer her şey çalışmaya devam ediyor."
+#~ msgstr[1] "Hatalarla karşılaştılar ve Telescope yeniden başlayana kadar kapalılar. Diğer her şey çalışmaya devam ediyor."
+
 #~ msgid "It starts streaming by itself when it needs to."
 #~ msgstr "Gerektiğinde kendiliğinden yayın yapmaya başlar."
+
+#~ msgid "It stays in your sources and shows in the picker again."
+#~ msgstr "Kaynaklarında kalır ve listede yeniden görünür."
+
+#~ msgid "It stays in your sources but leaves the picker."
+#~ msgstr "Kaynaklarında kalır ama listeden çıkar."
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Yayınlarından ikisi çalıştığında kontrolü devralır."
@@ -11168,6 +11117,9 @@ msgstr "∞"
 #~ msgid "Its {file} isn't valid."
 #~ msgstr "{file} dosyası geçerli değil."
 
+#~ msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
+#~ msgstr "Önizleme üzerindeki odak vurgulama, zebralar, sahte renk, skoplar, kadraj kılavuzları ve su terazisiyle odak, pozlama, kadrajlama ve düz ufuk çizgisini değerlendir."
+
 #~ msgid "Keep showing what the phone's longer lenses see. Doesn't show in the camera output."
 #~ msgstr "Telefonun daha uzun lenslerinin gördüklerini göstermeye devam eder. Kamera çıkışında görünmez."
 
@@ -11189,8 +11141,14 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Önizleme, çizginin solunda görüntüyü derecelendirme olmadan gösterir (uygulamalar her zaman derecelendirilmiş halini alır)"
 
+#~ msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
+#~ msgstr "LensLink Camera, Kaynak ekle penceresinden kaldırılır ve telefonları kaynak listesinden çıkarılır."
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera, cihaz seçiciden kaldırıldı."
+
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Bağlantı yavaş olduğunda Dinamik'in bit hızını ve kare hızını düşürmesine izin ver. Bu, sadece Bit hızı Dinamik olarak ayarlıyken geçerli."
 
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Sanal kamera seçilen boyutun tamamını kullanamadığında, kareler gecikirken Telescope'un telefondan daha küçük bir görüntü istemesine izin ver."
@@ -11282,6 +11240,9 @@ msgstr "∞"
 #~ msgid "Mirror it, for apps that flip the camera"
 #~ msgstr "Kamerayı ters çeviren uygulamalar için aynala"
 
+#~ msgid "Moblin is removed from Add a source and its phones from the source picker."
+#~ msgstr "Moblin, Kaynak ekle penceresinden kaldırılır ve telefonları kaynak listesinden çıkarılır."
+
 #~ msgid "More magenta or more green"
 #~ msgstr "Daha fazla macenta veya daha fazla yeşil"
 
@@ -11358,6 +11319,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "{tools} gerekir (pulseaudio-utils içinde; PipeWire sistemleri de bunu kullanır)."
+
+#~ msgid "Network streams are removed from Add a source and the source picker."
+#~ msgstr "Ağ yayınları, Kaynak ekle penceresinden ve kaynak listesinden kaldırılır."
 
 #~ msgid "New notes"
 #~ msgstr "Yeni notlar"
@@ -11476,6 +11440,9 @@ msgstr "∞"
 
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Şu anda hiçbir şeyin değişmesi gerekmiyor, bu yüzden Otomatik'in önceki değişiklikleri geri alındı."
+
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+#~ msgstr "Hiçbir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve bilgisayarın görebilmesi için Dosya aktarımını seç. Bundan sonra kabloyu Telescope devralır."
 
 #~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
 #~ msgstr "Bir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve Dosya aktarımı'nı seç."
@@ -11666,6 +11633,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Resim…"
 
+#~ msgid "Pin this stream so it can't be moved or changed until it is unlocked."
+#~ msgstr "Bu yayını sabitle; kilidini açana kadar taşınamaz ve değiştirilemez."
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Her karenin hareketini bu kadar kez fazladan oynatır"
 
@@ -11754,12 +11724,20 @@ msgstr "∞"
 #~ msgstr "Kaydediliyor (yönetici erişimi gerekir)..."
 
 #, python-brace-format
+#~ msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+#~ msgstr "\"{name}\" kaynaklarından kaldırmak ister misin? Kaynak ekle penceresinden yeniden ekleyebilirsin."
+
+#, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "\"{name}\" öğesini kaldırmak istiyor musun? Bu işlem, bu bilgisayardaki kamera ayarlarını siler ve Telescope telefona ulaşabiliyorsa telefondaki eşleştirmeyi de kaldırır."
 
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "\"{name}\" öğesini kaldırmak istiyor musun? Bu işlem, bu bilgisayardaki ayarlarını siler. Kodla yine de bağlanabilir ve varsayılan ayarlarla başlar."
+
+#, python-brace-format
+#~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
+#~ msgstr "\"{name}\" ögesini kaldırmak istiyor musun? Bu işlem aygıtın bu bilgisayardaki ayarlarını siler. Tarayıcı kodla yine de bağlanabilir ve varsayılan ayarlarla başlar."
 
 #~ msgid "Remove phone"
 #~ msgstr "Telefonu kaldır"
@@ -12087,6 +12065,9 @@ msgstr "∞"
 #~ msgid "Swaps a green or blue screen behind you for a colour or a picture, with no download."
 #~ msgstr "Arkandaki yeşil veya mavi ekranı indirme yapmadan bir renk veya görüntüyle değiştirir."
 
+#~ msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
+#~ msgstr "Kişiler hareket ettikçe kayıtlı düzenlerin arasında geçiş yapar. Başka bir yayının görüntüsünde eller görününce, o yayını en büyük gösteren düzene geçer. Eller çekilince seçtiğin düzen yeniden gösterilir."
+
 #~ msgid "Switch every built-in plugin back on"
 #~ msgstr "Tüm yerleşik eklentileri tekrar aç"
 
@@ -12107,6 +12088,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Basılı tutulduğunda değiştir (ses kapalıyken bas-konuş)"
+
+#~ msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
+#~ msgstr "Kapatırsan Ayarlanıyor listesi, Otomatik ayarlamalar bölümü ve geride kalma uyarısı kaldırılır. Telescope yine de efektleri, kare hızını ve bit hızını eskisi gibi düşürür."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Açmak parolanı gerektirir."
@@ -12227,6 +12211,11 @@ msgstr "∞"
 #~ msgid_plural "Telescope works without them. The Plugins tab in Settings says what went wrong."
 #~ msgstr[0] "Telescope onsuz da çalışır. Ayarlar'daki Eklentiler sekmesinde neyin ters gittiği yazar."
 #~ msgstr[1] "Telescope onlar olmadan da çalışır. Ayarlar'daki Eklentiler sekmesinde neyin ters gittiği yazar."
+
+#~ msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
+#~ msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
+#~ msgstr[0] "Telescope eklenti olmadan da çalışır. Ayarlar'daki Eklentiler sekmesi neyin ters gittiğini gösterir."
+#~ msgstr[1] "Telescope onlar olmadan da çalışır. Ayarlar'daki Eklentiler sekmesi neyin ters gittiğini gösterir."
 
 #, python-brace-format
 #~ msgid "Telescope {version} didn't start after updating, so it's held back. Try again?"
@@ -12395,6 +12384,10 @@ msgstr "∞"
 #~ msgid "The phone got hot and lowered the frame rate to {fps} fps for now."
 #~ msgstr "Telefon ısındı ve kare hızı şimdilik {fps} fps değerine düşürüldü."
 
+#, python-brace-format
+#~ msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
+#~ msgstr "Telefon hâlâ {live} kullanıyor, muhtemelen ortam çok karanlık veya {tele} için çok yakın. Bu durum değiştiğinde telefon {tele} lensine geçer."
+
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "Telefon üreticisinin kendi Gece, HDR ve Bokeh modları çekim yaparken videoyu duraklatır"
 
@@ -12405,6 +12398,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone refused to start streaming ({error})."
 #~ msgstr "Telefon yayını başlatmayı reddetti ({error})."
+
+#~ msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
+#~ msgstr "Telefon, sanal kamerayı yine de dolduran en küçük görüntüyü gönderir; bu bilgisayarın çözmesi daha kolaydır. Yakınlaştırdığında ya da Otomatik kadrajlama kullandığında seçilen boyuta çıkar. Bir fotoğraf başladığı boyutu korur."
 
 #, python-brace-format
 #~ msgid "The phone stayed on {live} by itself, most likely too dark or too close for {tele}. It switches once it can."
@@ -12440,11 +12436,21 @@ msgstr "∞"
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Kamerada yapılan bir değişiklik fotoğraf çekimini kesti."
 
+#~ msgid "The picture already looks right and needs no changes."
+#~ msgstr "Görüntü zaten düzgün görünüyor ve değişiklik gerekmiyor."
+
 #~ msgid "The picture apps see on the virtual camera while nothing is streaming."
 #~ msgstr "Hiçbir yayın yapılmazken uygulamaların sanal kamerada gördüğü görüntü."
 
 #~ msgid "The picture changed, so take the empty room again."
 #~ msgstr "Görüntü değişti, bu yüzden boş odayı tekrar çek."
+
+#, python-brace-format
+#~ msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
+#~ msgstr "Eklentinin klasörü ({folder}) eklentiler klasöründen silinir. Eklentiyi tekrar kullanmak için yeniden ekle."
+
+#~ msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+#~ msgstr "Grafik kartı çok yavaş olduğu için işlemci bir süre kod çözüyor. Kart sonrasında tekrar sıra alır."
 
 #~ msgid "The pyrnnoise package isn't installed."
 #~ msgstr "pyrnnoise paketi yüklü değil."
@@ -12482,6 +12488,9 @@ msgstr "∞"
 #~ msgid "The update contains unexpected paths, so it wasn't installed."
 #~ msgstr "Güncelleme beklenmeyen yollar içeriyor, bu nedenle yüklenmedi."
 
+#~ msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
+#~ msgstr "Bu .zip dosyasındaki sürüm, yüklü sürümün yerini alır ve ayarları aktarılır. Eklenen tüm eklentiler gibi başlangıçta kapalıdır."
+
 #~ msgid "The version in this .zip takes its place with the same settings. Like any plugin you add it starts out switched off."
 #~ msgstr "Bu .zip dosyasındaki sürüm aynı ayarlarla onun yerini alır. Eklediğin diğer eklentiler gibi başlangıçta kapalı olur."
 
@@ -12515,6 +12524,9 @@ msgstr "∞"
 #~ msgid "This is a source checkout, so it doesn't update itself."
 #~ msgstr "Bu bir kaynak kod kopyası olduğu için kendisini güncellemez."
 
+#~ msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
+#~ msgstr "Bu bir eklenti değil, vision paketidir. Arka planda denetlenip yükleniyor ve indirme başlığı durumunu gösteriyor."
+
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Bu bir .cube LUT değil: boyutu belirtilmemiş."
 
@@ -12547,6 +12559,9 @@ msgstr "∞"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "Bu telefonun kayıtlı kamera, çıkış, dönüştürme, kadrajlama ve arka plan ayarları"
+
+#~ msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
+#~ msgstr "Bu eklentinin muhtemelen hiçbir zaman çözülmeyecek teknik kısıtlamaları vardır. Kusursuz çalışmasını bekleme."
 
 #, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
@@ -12662,6 +12677,13 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "Sürüm {version} yayınlandı. Bunun yerine kullanmak için <a href=\"{url}\">sürüm sayfasından indir</a> ve buraya yükle."
 
+#, python-brace-format
+#~ msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
+#~ msgstr "Sürüm {version} çıktı. Mevcut sürümün yerine geçmesi için <a href=\"{url}\">eklentinin sürüm sayfasından indir</a> ve buraya yükle."
+
+#~ msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+#~ msgstr "Önce Vulkan varsayılandır ve Telescope'un daha önce çizim yaptığı yöntemdir. Önce DirectX 12, grafik kartının görüntüleri bellek üzerinden kopyalamadan efektlere iletmesini sağlar; bu, karta bağlı olarak efektlerde daha az işlemci, ama daha fazla bellek kullanabilir. Değişiklik yeniden başlatmadan sonra uygulanır."
+
 #~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 #~ msgstr "Tarayıcı bekleniyor. Tarayıcı kamerası kartındaki kodu tara ve Başlat'a dokun."
 
@@ -12680,6 +12702,9 @@ msgstr "∞"
 
 #~ msgid "Warnings"
 #~ msgstr "Uyarılar"
+
+#~ msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
+#~ msgstr "Bu bilgisayara bağlı web kameraları, kameralar ve telefonlar. Birini takınca burada görünür."
 
 #~ msgid "What happens while someone else is in the picture"
 #~ msgstr "Görüntüde başka biri varken ne yapılacağı"
@@ -12792,6 +12817,9 @@ msgstr "∞"
 #~ msgid "Without it there's no Expose for my face card and the phone meters the point you tap or the whole picture."
 #~ msgstr "Bu olmadan Yüzüme göre pozla kartı gösterilmez ve telefon dokunduğun noktayı veya tüm görüntüyü ölçer."
 
+#~ msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
+#~ msgstr "Bu olmadan Filtreler kartı olmaz ve görüntü keskinleştirilmez, temizlenmez veya son haline getirilmez."
+
 #~ msgid "Without it there's no Fun pack card and the picture has no effects."
 #~ msgstr "Bu olmadan Eğlence paketi kartı gösterilmez ve görüntüde efekt bulunmaz."
 
@@ -12846,8 +12874,104 @@ msgstr "∞"
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Bu olmadan Telescope'a eklediği her şey kaybolur. Tekrar açtığın zaman için ayarları kayıtlı kalır."
 
+#~ msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
+#~ msgstr "3D eklentisi olmadan 3D kartı olmaz ve iki yayın sadece kendi kameralarına gider."
+
+#~ msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
+#~ msgstr "Otomatik kadrajlama eklentisi olmadan Otomatik kadrajlama kartı olmaz ve yakınlaştırma sadece sen değiştirdiğinde değişir."
+
+#~ msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
+#~ msgstr "Otomatik yayın eklentisi olmadan Otomatik yayın durur; bu eklenti ve oturum açma seçeneği Ayarlar'dan kaybolur. Telescope daha önce açılıyorsa oturum açıldığında yine açılır."
+
+#~ msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
+#~ msgstr "Arka plan eklentisi olmadan Arka plan kartı olmaz ve arka plan kameranın gördüğü gibi gösterilir."
+
+#~ msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
+#~ msgstr "Chroma key eklentisi olmadan Chroma key kartı olmaz ve yeşil ekran değiştirilmez."
+
+#~ msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
+#~ msgstr "Sinema araçları eklentisi olmadan Sinema araçları kartı olmaz ve önizleme sadece görüntüyü gösterir."
+
+#~ msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
+#~ msgstr "Renk derecelendirme eklentisi olmadan Renk derecelendirme kartı olmaz ve görüntü kameradan gelen renklerle gösterilir."
+
+#~ msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
+#~ msgstr "Masa ve belge modu eklentisi olmadan Masa modu kartı olmaz ve görüntü kameranın gördüğü gibi gösterilir."
+
+#~ msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
+#~ msgstr "Yüzüm için pozla eklentisi olmadan Yüzüm için pozla kartı olmaz ve telefon dokunduğun noktayı veya tüm görüntüyü ölçer."
+
+#~ msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
+#~ msgstr "Eğlence paketi eklentisi olmadan Eğlence paketi kartı olmaz ve görüntüde efekt bulunmaz."
+
+#~ msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
+#~ msgstr "Klavye kısayolları eklentisi olmadan hiçbir kısayol bir şey yapmaz ve Klavye kısayolları Ayarlar'da yer almaz (kısayolların eklenti tekrar açıldığında kullanılmak üzere kaydedilir)."
+
+#~ msgid "Without the MCP server plugin AI apps can't connect to Telescope."
+#~ msgstr "MCP sunucusu eklentisi olmadan yapay zeka uygulamaları Telescope'a bağlanamaz."
+
+#~ msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
+#~ msgstr "Mikrofon eklentisi olmadan Mikrofon kartı veya sistem tepsisi menüsünde Sesi kapat seçeneği olmaz ve Telescope sanal mikrofon oluşturmaz."
+
+#~ msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
+#~ msgstr "İzleme eklentisi olmadan Telefon kartı olmaz ve düşük pil veya sıcak bir telefon hakkında seni hiçbir şey uyarmaz."
+
+#~ msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
+#~ msgstr "İsim etiketi eklentisi olmadan İsim etiketi kartı olmaz ve görüntünün üzerine hiçbir şey çizilmez."
+
+#~ msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
+#~ msgstr "Yayında tabelası eklentisi olmadan Ayarlar'da Yayında sekmesi ve tabela veya web kancası olmaz."
+
+#~ msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
+#~ msgstr "Fotoğraflar eklentisi olmadan Fotoğraflar kartı ve Fotoğraf çek kısayolu olmaz."
+
+#~ msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
+#~ msgstr "Fototrap eklentisi olmadan Fototrap kartı olmaz ve hareket için hiçbir şey izlenmez."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Ön ayarlar eklentisi olmadan üst bilgide Ön ayarlar düğmesi bulunmaz (kayıtlı ön ayarların silinmez)."
+
+#~ msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
+#~ msgstr "Önizleme eklentisi olmadan pencere görüntüyü göstermez ancak sanal kamerayı kullanan uygulamalar görüntüyü almaya devam eder."
+
+#~ msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
+#~ msgstr "Gizlilik bulanıklaştırma eklentisi olmadan Gizlilik bulanıklaştırma kartı olmaz ve içeri biri girdiğinde hiçbir şey gizlenmez."
+
+#~ msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
+#~ msgstr "QR kod okuyucu eklentisi olmadan QR kod kartı olmaz ve görüntüdeki kodlara dokunulmaz."
+
+#~ msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
+#~ msgstr "Kurulum kılavuzu eklentisi olmadan kurulum denetim listesi hiçbir zaman gösterilmez; henüz hiçbir şey kurulmamış olsa bile."
+
+#~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
+#~ msgstr "Tek görüntüde birden fazla kamera eklentisi olmadan Tek görüntü kartı olmaz ve her yayın sadece kendi kamerasına gider."
+
+#~ msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
+#~ msgstr "Yıldız gözlemci eklentisi olmadan Yıldız gözlemci kartı olmaz ve hiçbir kare yığınlanmaz."
+
+#~ msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
+#~ msgstr "Stats eklentisi olmadan İstatistikler kartı olmaz. Yayın etkilenmez."
+
+#~ msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
+#~ msgstr "Yayın çıkışı eklentisi olmadan Yayın çıkışı kartı olmaz ve yayınlar telefonun seçtiği boyutu ve biçimi kullanır."
+
+#~ msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
+#~ msgstr "Teleprompter eklentisi olmadan Teleprompter kartı olmaz ve telefon hiçbir zaman metin göstermez."
+
+#~ msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
+#~ msgstr "Dönüştürmeler eklentisi olmadan Dönüştürmeler kartı olmaz ve görüntü tam olarak telefonun gönderdiği şekilde çıkar."
+
+#~ msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
+#~ msgstr "Bekleme ekranı eklentisi olmadan Bekleme ekranı Ayarlar'da yer almaz ve yayınlar arasında uygulamalar siyah bir görüntü görebilir veya hiçbir şey görmeyebilir."
+
 #~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
 #~ msgstr "Web kameraları eklentisi olmadan web kameraları aygıt seçicide yer almaz ve Web kamerası kartı da kaybolur."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+#~ msgstr "Web kameraları eklentisi olmadan web kameraları kaynak listesinde yok ve Web kamerası kartı da kayboldu."
+
+#~ msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
+#~ msgstr "Eklenti olmadan Telescope'a eklediği şeyler kaybolur. Ayarları, tekrar açtığın zaman için kaydedilir."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "iPhone'da veya tarayıcısı olan başka herhangi bir cihazda çalışır ve hiçbir şey yüklemen gerekmez."
@@ -12868,6 +12992,11 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version}, and settings that didn't exist then are ignored."
 #~ msgstr "O zamandan beri gelen yenilikleri kaybedersin. Lua ile yazılmış eklentiler {version} sürümünde çalışmaz ve o zamanlar var olmayan ayarlar yok sayılır."
+
+#~ msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
+#~ msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
+#~ msgstr[0] "Bunu Eklentiler'de kapattın. Geri getirmek için Ayarlar'dan Eklentiler'i açıp etkinleştir."
+#~ msgstr[1] "Bunları Eklentiler'de kapattın. Geri getirmek için Ayarlar'dan Eklentiler'i açıp etkinleştir."
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "Masaüstü ortamın genel kısayolları onaylamanı ister ve bu tuşları ortamın kendi ayarlarında değiştirebilirsin. Belirlenen tuş her birinin yanında gösterilir."

@@ -1065,7 +1065,7 @@ impl Plugin for StreamOutputPlugin {
             name: NAME.into(),
             title: n_("Stream output").into(),
             about: n_("Set the resolution, frame rate and format of the stream.").into(),
-            when_off: n_("Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks.").into(),
+            when_off: n_("Streams use the size and format the phone picks.").into(),
             category: "streaming".into(),
             icon: "broadcast".into(),
             pinned: true,

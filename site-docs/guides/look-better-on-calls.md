@@ -56,4 +56,4 @@ If you look orange or blue, set White balance{{ <button_icon name="thermometer" 
 
 ## Lock it in {#lock .step}
 
-Set Focus{{ <button_icon name="focus" /> }} to **Manual** or **Tap a point** if it goes on hunting. Then press **Presets**{{ <button_icon name="bookmark" /> }} and save the settings under a name. Next time it's one click.
+Set Focus{{ <button_icon name="focus" /> }} to **Manual** or **Tap a point** if it goes on hunting. Then press **Presets**{{ <button_icon name="bookmark" /> }} and save the settings under a name.

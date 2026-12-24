@@ -8,7 +8,7 @@ nav = "Framing and background"
 group = "Picture"
 hint = "Auto framing, Background, Chroma key, Desk and document mode"
 h1 = "Framing and background"
-lede = "Framing you and changing or hiding what's behind you. Each one is off until you switch it on in Settings, under **Plugins**. Press **Restart now** afterwards and its card appears."
+lede = "Framing you and changing or hiding what's behind you. Each one is off until you switch it on in Settings, under **Plugins**. Press **Restart now** afterwards."
 describes = "5.4"
 meta = "Looking for steps? [Blur or replace your background](@/guides/background.md) and [show paper or a whiteboard](@/guides/desk-and-whiteboard.md)."
 next = ["guides/background.md", "guides/desk-and-whiteboard.md", "reference/camera.md"]
@@ -53,7 +53,7 @@ If people walk past each other and it can't tell who's who, it drops your pick. 
 Blurs the room behind you or puts a picture there. It's under **Look** and needs the [vision download](#the-vision-download).
 
 Blur or Picture
-: **Blur** softens what's behind you, **Picture** puts an image there (PNG, JPEG, WebP or BMP).
+: **Picture** takes a PNG, JPEG, WebP or BMP file.
 
 Edges{{ <button_icon name="edges" /> }}
 : How soft the outline is.

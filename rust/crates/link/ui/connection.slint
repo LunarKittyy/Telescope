@@ -1349,7 +1349,7 @@ component SourceLine inherits Rectangle {
                 icon: item.hidden ? Icons.eye-off : Icons.eye;
                 label: item.eye-label;
                 tip: item.hidden ? @tr("Show in the picker") : @tr("Hide from the picker");
-                tip-detail: item.hidden ? @tr("It stays in your sources and shows in the picker again.") : @tr("It stays in your sources but leaves the picker.");
+                tip-detail: item.hidden ? "" : @tr("It stays in your sources.");
                 clicked => { root.toggle(); }
             }
         }
@@ -1583,7 +1583,7 @@ export component SourcesTab inherits VerticalLayout {
 
     if plugged.length > 0: Card {
         title: @tr("Plugged in");
-        tip: @tr("Webcams, cameras and phones connected to this computer. Plugging one in adds it here.");
+        tip: @tr("Webcams, cameras and phones connected to this computer.");
         icon: Icons.plug;
         hue: root.hue;
         ScrollList {

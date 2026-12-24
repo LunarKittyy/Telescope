@@ -39,7 +39,7 @@ pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 const STALE_NS: u64 = (STALE_S * 1e9) as u64;
 const SWITCH_TIP: &str = n_("Combine the running streams into one picture.");
 const DIRECTOR_NAME: &str = n_("Auto director");
-const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave.");
+const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest.");
 const LAYOUT_TIP: &str = n_("A layout you saved in the editor.");
 
 /// What the card calls a kind of transition.
@@ -992,7 +992,6 @@ impl Plugin for CompositePlugin {
             name: NAME.into(),
             title: n_("Several cameras in one picture").into(),
             about: n_("Put the streams you run side by side or inside each other on one virtual camera.").into(),
-            when_off: n_("Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera.").into(),
             category: "streaming".into(),
             icon: "layout".into(),
             frame_stage: FrameStage::Combine,

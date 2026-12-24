@@ -98,7 +98,7 @@ The camera can't scan the code
 
 ### Tap Start {#start}
 
-Tap **Start** on the page and let it use the camera and microphone. Telescope starts streaming and the picture shows up on your computer.
+Tap **Start** on the page and let it use the camera and microphone. Telescope starts streaming.
 
 {{ <shot src="steps/browser-page.webp" alt="The page in the phone's browser, with a short note and a Start button at the bottom" /> }}
 

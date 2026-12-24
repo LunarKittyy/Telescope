@@ -145,7 +145,7 @@ pub struct Item {
 /// The switches in Settings: whether each automatic system works. All on is how it comes.
 fn switches() -> Controls {
     Controls::new(NAME, n_("Automatic adjustments"), n_("Switch off any of the automatic changes Telescope makes for a smoother stream."), "sliders", vec![
-        switch("effects", n_("Lighter effects"), true).icon("sparkle").tip(n_("Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."))
+        switch("effects", n_("Lighter effects"), true).icon("sparkle").tip(n_("Allow heavy effects such as Background and Auto framing to work less often while frames run late."))
             .keywords(n_ctx("search", "effects step down quality lag late frames background auto framing")),
         switch("heads", n_("Framing by face"), true).icon("framing").tip(n_("While effects are lighter, let Auto framing find your face rather than your body. That costs a fraction as much and only happens at Head or Chest with Show hands off."))
             .keywords(n_ctx("search", "auto framing face head body tracking power saving lighter effects processor battery")),
@@ -153,9 +153,9 @@ fn switches() -> Controls {
             .keywords(n_ctx("search", "battery saver power saver profile mode laptop effects power saving")),
         switch("balance", n_("Effects off a busy graphics card"), true).icon("chip").tip(n_("Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."))
             .keywords(n_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
-        switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."))
+        switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Lower the bitrate and frame rate when the connection is slow and Bitrate is set to Dynamic."))
             .keywords(n_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
-        switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."))
+        switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late."))
             .keywords(n_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
     ]).resets(n_("Switch every automatic adjustment back on."))
     .in_settings("video", 10, "streaming", tr_ctx("search", "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"))
@@ -395,14 +395,14 @@ fn why_of(reason: &Reason) -> String {
 /// The tooltip's sentence for the row itself.
 fn row_tip_of(kind: Kind) -> String {
     match kind {
-        Kind::Effects => tr("Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."),
+        Kind::Effects => tr("Heavy effects work less often while frames run late or the computer is saving power."),
         Kind::Heads => tr("Finding your face costs a fraction of finding your body. Auto framing uses your body again when it finds no face or sees several people."),
         Kind::Balance => tr("Effects that can run on either the graphics card or the processor moved to the processor because the card is busy. They move back when it has room."),
         Kind::Bitrate => tr("Dynamic lowers how much video the phone sends when the connection can't carry more."),
         Kind::FrameRate => tr("Dynamic lowers the frame rate when the connection is too slow for the one asked for."),
         Kind::Heat => tr("The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."),
-        Kind::Decoding => tr("The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."),
-        Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."),
+        Kind::Decoding => tr("The processor is decoding for a while because the graphics card was too slow."),
+        Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."),
         Kind::Lighter => tr("This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."),
     }
 }
@@ -737,7 +737,7 @@ impl Plugin for AdjustmentsPlugin {
             name: NAME.into(),
             title: n_("Adjustments").into(),
             about: n_("Lists the changes Telescope makes for a smoother stream, with a button to undo each one.").into(),
-            when_off: n_("Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before.").into(),
+            when_off: n_("Telescope still lowers effects, frame rate and bitrate as before.").into(),
             category: "extras".into(),
             cards_like: "streaming".into(),
             icon: "sliders".into(),

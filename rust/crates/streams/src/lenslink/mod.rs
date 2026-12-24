@@ -340,7 +340,6 @@ impl Plugin for LensLinkPlugin {
             name: PLUGIN_NAME.into(),
             title: n_("LensLink Camera").into(),
             about: n_("Stream from the LensLink camera on your iPhone.").into(),
-            when_off: n_("LensLink Camera is removed from Add a source and its phones from the source picker.").into(),
             category: "sources".into(),
             icon: "video".into(),
             lab: true,

@@ -155,7 +155,6 @@
     <string name="probe_error_too_hot">スマートフォンが熱くなっています。冷ましてから、もう一度お試しください。</string>
     <string name="probe_error_no_permission">カメラの許可が必要です。</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">アプリのキャッシュに保存しました。「レポートをコピー」をタップすると、クリップボードにコピーされます。</string>
     <string name="probe_cache_failed">キャッシュ ファイルを保存できませんでした。閉じる前に、ここからレポートをコピーしてください。</string>
     <string name="probe_leave_title">カメラ検査を停止しますか？</string>
     <string name="probe_leave_message">ここまでの結果はレポートに保存されます。</string>
@@ -183,9 +182,7 @@
     <string name="preview_may_stretch">プレビューが引き伸ばされて表示される可能性があります - カメラ情報を読み取れませんでした。</string>
     <string name="notes_close">テレプロンプターを閉じる</string>
     <string name="notif_channel_streaming">ストリーミング</string>
-    <string name="notif_channel_streaming_desc">カメラがコンピューターへストリーミング中に表示されます</string>
     <string name="notif_channel_waiting">コンピューターを待機中</string>
-    <string name="notif_channel_waiting_desc">Telescopeがペアリング済みのコンピューターによるカメラの開始を待機している間に表示されます</string>
     <string name="notif_channel_usb">コンピューターとのUSB接続</string>
     <string name="notif_streaming_title">ストリーミング中</string>
     <string name="notif_camera_streaming">カメラがストリーミング中</string>

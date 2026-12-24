@@ -111,7 +111,7 @@ I want to use a cable
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. Your phone's picture appears in the middle of the window.
+Click **Start streaming**{{ <button_icon name="play" /> }} at the top right.
 
 {% <pictures> %}
 {{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}

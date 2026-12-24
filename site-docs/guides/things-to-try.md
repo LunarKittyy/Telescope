@@ -17,7 +17,7 @@ checked = "48c6c1683"
 {% <needs> %}
 **Switching on a plugin**
 
-Some of these need a plugin that's off at first. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming**, open **Plugins**{{ <button_icon name="plug" /> }}, flip the switch and click **Restart now**. The plugin's card appears after the restart. Plugins tagged **Lab** are early versions that work but may change.
+Some of these need a plugin that's off at first. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming**, open **Plugins**{{ <button_icon name="plug" /> }}, flip the switch and click **Restart now**. Plugins tagged **Lab** are early versions that work but may change.
 
 {% <pictures> %}
 {{ <picture src="steps/plugin-switch.webp" alt="The Plugins page with the switch of a plugin that's off outlined" caption="Switch it on" /> }}
@@ -66,7 +66,6 @@ A phone left outside needs power and a dry spot. With **Wait for my computer** i
 
 1. Install Tailscale on the phone and the computer and sign in to the same account.
 2. Open Telescope on both, click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and **Telescope app** and scan the code with the phone.
-3. Stream as usual.
 
 **A phone left at the cottage.** Plug it into power, switch on **Wait for my computer** and start its camera from your desk. [Away from home](@/guides/away-from-home.md) has the ports and checks.
 
@@ -106,7 +105,7 @@ The live picture on older cameras is small. More in [the DSLR section](@/guides/
 
 ### Read a script while looking at the lens {#read-a-script-while-looking-at-the-lens}
 
-The teleprompter puts your text on the phone's screen right under the front camera. You look almost at the lens while reading.
+The teleprompter puts your text on the phone's screen right under the front camera.
 
 1. Switch on **Teleprompter** under **On screen** and click **Restart now**.
 2. Use the front camera with the phone facing you. Type your lines on the **Teleprompter** card and press **Send to phone**{{ <button_icon name="send_phone" /> }}.
@@ -158,7 +157,7 @@ A second device that scans the same code takes over that camera. For another fri
 
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 
-With the MCP server, an AI app can look at Telescope and change its settings. Describe the look you want and it sets it up.
+With the MCP server, an AI app can look at Telescope and change its settings.
 
 1. Switch on **MCP server** under **Extras** and click **Restart now**.
 2. Add Telescope to the AI app's MCP settings, as shown in [MCP server](@/reference/mcp.md).
@@ -169,8 +168,6 @@ To let it look but not touch, set **Access** to **Read only** on the **MCP**{{ <
 ## Odd jobs {#odd-jobs}
 
 ### Put a phone on a microscope {#put-a-phone-on-a-microscope}
-
-The computer's window is a much bigger screen than the phone's.
 
 1. Hold the phone over the eyepiece and start the stream.
 2. Set **Focus**{{ <button_icon name="focus" /> }} to **Manual** on the **Camera** card and turn it until it's sharp.

@@ -596,7 +596,7 @@ impl Panel {
         if note.is_empty() {
             if let Some(release) = release {
                 // Translators: keep the <a href="{url}"> link
-                let text = fill(&tr("Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."),
+                let text = fill(&tr("Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."),
                                 &[("version", &release.tag), ("url", &release.page)]);
                 let (plain, link) = split_link(&text);
                 note = plain;
@@ -715,7 +715,7 @@ impl Panel {
                 let folder = item.folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 Step::Ask(question(
                     fill(&tr("Remove {plugin}?"), &[("plugin", &item.title)]),
-                    fill(&tr("The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."), &[("folder", &folder)]),
+                    fill(&tr("The plugin's folder ({folder}) is deleted from the plugins folder."), &[("folder", &folder)]),
                     tr("Remove"), true), Commit::Remove { name })
             }
             Request::RemovePack => Step::Ask(question(
@@ -800,7 +800,7 @@ impl Panel {
                          tr("A plugin can do anything on your computer. Only switch it on if you trust its source."), tr("Switch on"), true)
             } else {
                 question(fill(&tr("Switch off {plugin}?"), &[("plugin", &title)]),
-                         tr("Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."), tr("Switch off"), false)
+                         tr("Its settings are saved for when you switch it back on."), tr("Switch off"), false)
             }, Commit::Added { name: name.into(), on });
         }
         if tile.optional {
@@ -840,7 +840,7 @@ impl Panel {
             PackZip::Started => {
                 self.refresh();
                 let mut outcome = Outcome::default();
-                outcome.notices.push(info("Installing the vision pack", tr("This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes.")));
+                outcome.notices.push(info("Installing the vision pack", tr("This is the vision pack, not a plugin. It's being checked and installed in the background.")));
                 return Step::Done(outcome);
             }
             PackZip::Busy => {
@@ -860,7 +860,7 @@ impl Panel {
                 self.refresh();
                 return Step::Ask(question(
                     fill(&tr("Replace {plugin}?"), &[("plugin", &title)]),
-                    tr("The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."),
+                    tr("Its settings carry over. Like any added plugin, it's switched off at first."),
                     tr("Replace"), false), Commit::Install { path, replace: true });
             }
             Err(InstallFailure::Failed(why)) => {

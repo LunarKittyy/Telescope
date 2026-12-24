@@ -50,7 +50,6 @@ Telescope loads a plugin you're working on straight from its folder when it runs
   "api": 2,
   "category": "look",
   "icon": "colour",
-  "when_off": "Without it there's no Black and white card and the picture keeps its colours.",
   "device_local": true
 }
 ```
@@ -59,7 +58,7 @@ Telescope loads a plugin you're working on straight from its folder when it runs
 - `title`, `version`, `author` and `description` show on the Plugins tab. Write the description for someone who hasn't heard of your plugin.
 - `api` is the plugin API you wrote it for, which is `2` (Python plugins were `1`). It only goes up for a change that would break existing plugins.
 - `category` picks the group on the Plugins tab: `sources` (for something that brings pictures in), `camera`, `look`, `vision` (People), `preview`, `on_screen`, `sound` or `streaming`. Any other value lands under Extras.
-- `when_off` tells people what goes missing when they switch your plugin off.
+- `when_off` is optional. Use it for something people would miss and couldn't guess when they switch your plugin off, not that its card is gone.
 - `repo` is an optional `https://` link to your plugin's source, shown next to the author. A GitHub address also lets Telescope tell people about new versions (see [Sharing it](#sharing-it)).
 - `permissions` lists the parts of the host API your plugin needs that could surprise someone. See the table under [Events and the host](#events-and-the-host).
 - `needs` lists built-in plugins your plugin can't work without, by their `name` (`["preview", "photos"]`). Your plugin doesn't start while one of them is off. Telescope also stops your plugin and calls its shutdown when one of them stops later. Only its setup has run when that happens before the ready hooks. Its tile on the Plugins tab names the one to switch on. A name Telescope doesn't know gets its own note on the tile. Switching that one off asks first. It has to be a list of up to 16 names, or the plugin doesn't load.

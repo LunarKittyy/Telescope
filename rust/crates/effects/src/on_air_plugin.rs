@@ -589,7 +589,6 @@ impl Plugin for OnAirPlugin {
             name: NAME.into(),
             title: n_("On Air sign").into(),
             about: n_("Show the people around you that your camera or microphone is in use, on another device's screen or through a smart home light.").into(),
-            when_off: n_("Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook.").into(),
             category: "on_screen".into(),
             icon: "bell".into(),
             optional: true,

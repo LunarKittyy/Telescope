@@ -446,7 +446,7 @@ component LayerRow inherits Rectangle {
                     active: root.locked;
                     label: @tr("Lock");
                     tip: root.locked ? @tr("Locked") : @tr("Unlocked");
-                    tip-detail: root.locked ? @tr("Let this stream be moved and changed again.") : @tr("Pin this stream so it can't be moved or changed until it is unlocked.");
+                    tip-detail: root.locked ? @tr("Let this stream be moved and changed again.") : @tr("Pin this stream so it can't be moved or changed.");
                     clicked => { root.lock-clicked(!root.locked); }
                 }
             }

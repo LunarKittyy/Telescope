@@ -975,7 +975,7 @@ impl Settings {
                 let tags: Vec<SValue> = t.badges.iter().filter_map(|b| {
                     let (detail, group) = match b.kind.as_str() {
                         "lab" => (tr("This plugin is an early version. It may change or behave oddly."), "vision"),
-                        "limited" => (tr("This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."), "preview"),
+                        "limited" => (tr("This plugin has technical limitations that will likely never get resolved."), "preview"),
                         _ => return None,
                     };
                     let tint = SValue::Brush(slint::Brush::SolidColor(hue_of(group)));

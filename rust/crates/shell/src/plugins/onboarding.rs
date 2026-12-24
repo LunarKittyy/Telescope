@@ -364,7 +364,6 @@ impl Plugin for Onboarding {
             name: NAME.into(),
             title: n_("Setup guide").into(),
             about: n_("Follow a step by step checklist until the first stream works.").into(),
-            when_off: n_("Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet.").into(),
             category: "extras".into(),
             icon: "check".into(),
             ..Default::default()

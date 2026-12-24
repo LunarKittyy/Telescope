@@ -702,7 +702,6 @@ impl Plugin for PhototrapPlugin {
             name: NAME.into(),
             title: n_("Phototrap").into(),
             about: n_("Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking.").into(),
-            when_off: n_("Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement.").into(),
             category: "camera".into(),
             icon: "eye".into(),
             optional: true,

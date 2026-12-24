@@ -86,7 +86,7 @@ Width and height
 : Stretch or squash the picture from 50% to 200%.
 
 Lens correction{{ <button_icon name="distortion" /> }}
-: Straightens the curved lines of a wide lens and stops faces near the edge from looking stretched. 0% leaves the picture as it is.
+: Straightens the curved lines of a wide lens and stops faces near the edge from looking stretched.
 
 ## Presets {#presets}
 

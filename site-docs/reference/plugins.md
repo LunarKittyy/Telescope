@@ -18,8 +18,8 @@ checked = "48c6c1683"
 ## Switching plugins on and off {#switching-plugins-on-and-off}
 
 1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}.
-2. Flip the switch on a plugin's tile. Telescope lists what will go missing.
-3. Click **Restart now** at the bottom. A running stream stops for a few seconds. The plugin's card appears after the restart.
+2. Flip the switch on a plugin's tile.
+3. Click **Restart now** at the bottom. A running stream stops for a few seconds.
 
 {{ <shot src="steps/settings-plugins.webp" alt="The Plugins tab in settings, with a switch for each plugin and a Restart now button at the bottom" /> }}
 
@@ -103,7 +103,7 @@ The new version runs from the next start, and the bar at the bottom counts it. E
 
 ## When a plugin crashes {#when-a-plugin-crashes}
 
-It's switched off until you next start Telescope and a banner names it. Whatever it added goes away and its tile reads **Stopped after an error**. The diagnostics under **Updates & About** in settings have the details. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
+It's switched off until you next start Telescope and a banner names it. Its tile reads **Stopped after an error**. The diagnostics under **Updates & About** in settings have the details. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
 
 ## When an added plugin won't switch on {#when-an-added-plugin-wont-switch-on}
 

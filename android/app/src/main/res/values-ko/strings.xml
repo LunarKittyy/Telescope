@@ -155,7 +155,6 @@
     <string name="probe_error_too_hot">휴대폰이 너무 뜨거워요. 식힌 다음 다시 시도해 보세요.</string>
     <string name="probe_error_no_permission">카메라 권한이 필요해요.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">앱 캐시에 저장했어요. \'보고서 복사\'를 탭해서 클립보드에 복사하세요.</string>
     <string name="probe_cache_failed">캐시 파일을 저장할 수 없어요. 닫기 전에 여기에서 보고서를 복사하세요.</string>
     <string name="probe_leave_title">카메라 검사를 중지할까요?</string>
     <string name="probe_leave_message">지금까지의 결과는 보고서에 저장돼요.</string>
@@ -183,9 +182,7 @@
     <string name="preview_may_stretch">미리보기가 늘어나 보일 수 있어요 - 카메라 정보를 읽지 못했어요.</string>
     <string name="notes_close">텔레프롬프터 닫기</string>
     <string name="notif_channel_streaming">스트리밍</string>
-    <string name="notif_channel_streaming_desc">카메라가 컴퓨터로 스트리밍 중일 때 표시돼요</string>
     <string name="notif_channel_waiting">컴퓨터 기다리는 중</string>
-    <string name="notif_channel_waiting_desc">Telescope가 페어링된 컴퓨터에서 카메라를 시작하기를 기다리는 동안 표시됨</string>
     <string name="notif_channel_usb">컴퓨터와 USB 직결</string>
     <string name="notif_streaming_title">스트리밍 중</string>
     <string name="notif_camera_streaming">카메라 스트리밍 중</string>

@@ -1047,7 +1047,6 @@ impl Plugin for WebcamPlugin {
             } else {
                 n_("Stream from webcams and capture cards plugged into this computer.").into()
             },
-            when_off: n_("Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too.").into(),
             limited: cfg!(target_os = "macos"),
             category: "sources".into(),
             icon: "video".into(),

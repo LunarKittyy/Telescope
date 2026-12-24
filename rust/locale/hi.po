@@ -74,8 +74,8 @@ msgstr "<a href=\"{get}\">फिर कोशिश करें</a> या <a h
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">दान करें या अधिक पढ़ें</a>"
 
-msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
-msgstr "Windows फ़ायरवॉल का एक नियम इस नेटवर्क पर Telescope को रोक रहा है. Windows यह नियम तब जोड़ता है जब उसका अपना सवाल रद्द किया जाता है. “अनुमति दें” इस नियम की जगह लेता है, और इस नेटवर्क के डिवाइस सिर्फ़ Telescope तक पहुँच सकते हैं, और कुछ नहीं."
+msgid "A Windows Firewall rule blocks Telescope on this network. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
 msgstr "कंप्यूटर शुरू होते समय एक नीली स्क्रीन आती है. उसमें “Enroll MOK” चुनें, फिर “Continue” दबाएं, फिर वह पासवर्ड टाइप करें जो आपने चुना था."
@@ -295,8 +295,8 @@ msgstr "फ़ोन पर USB डीबगिंग की अनुमति 
 msgid "Allow USB debugging on the phone."
 msgstr "फ़ोन पर USB डीबगिंग की अनुमति दें."
 
-msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr "जब फ़्रेम देर से चल रहे हों, तो बैकग्राउंड और ऑटो फ़्रेमिंग जैसे भारी इफ़ेक्ट कम बार चलें. जगह होने पर पूरी क्वालिटी वापस आ जाएगी."
+msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late."
+msgstr ""
 
 msgid "Allow the camera on the phone"
 msgstr ""
@@ -332,8 +332,8 @@ msgstr "दूसरा ऐप सामने होने पर भी का
 msgid "Always fix lens distortion."
 msgstr "लेंस डिस्टॉर्शन हमेशा ठीक करें."
 
-msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
-msgstr "फ़ोन के लंबे लेंस जो देखते हैं उसकी आउटलाइन हमेशा दिखाएं. यह सिर्फ़ प्रीव्यू पर दिखता है, कैमरा आउटपुट में नहीं."
+msgid "Always outline what the phone's longer lenses see, on the preview only."
+msgstr ""
 
 msgid "An AI app"
 msgstr "एक AI ऐप"
@@ -382,9 +382,6 @@ msgstr "Android फ़ोन"
 
 msgid "Android through scrcpy"
 msgstr "scrcpy के ज़रिए Android"
-
-msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
-msgstr "“स्रोत जोड़ें” से scrcpy के ज़रिए Android हटा दिया जाएगा, और उसके फ़ोन स्रोत की सूची से भी हट जाएंगे."
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB पर फ़ोन से कम्यूनिकेट करने का Android का टूल"
@@ -461,6 +458,9 @@ msgstr "लागू करने से स्ट्रीम रुक जा�
 msgid "Apps list it as “{name}”"
 msgstr "ऐप इसे इस नाम से दिखाते हैं: “{name}”"
 
+msgid "Apps using the virtual camera still get the picture."
+msgstr ""
+
 msgid "Armed"
 msgstr "सक्रिय"
 
@@ -492,8 +492,8 @@ msgstr "{phone} से पूछ रहा…"
 msgid "Aspect ratio"
 msgstr "आस्पेक्ट रेशियो"
 
-msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr "एक फ़ोटो की शुरुआत से अगली फ़ोटो की शुरुआत तक कम से कम इतना समय लगे. जो फ़ोटो इससे ज़्यादा समय ले, उसके बाद अगली फ़ोटो तुरंत ली जाती है, छूटी हुई भरपाई के लिए अतिरिक्त फ़ोटो कभी नहीं."
+msgid "At least this long from the start of one photo to the start of the next."
+msgstr ""
 
 msgid "Audio"
 msgstr "ऑडियो"
@@ -544,8 +544,8 @@ msgstr "ऑटोमैटिक"
 msgid "Automatic adjustments"
 msgstr "ऑटोमैटिक समायोजन"
 
-msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr "ऑटोमैटिक वही चुनता है जो सिस्टम चुनता है. अगर सिस्टम गलत चुने, तो यहाँ कोई ग्राफ़िक्स कार्ड चुनें. बदलाव रीस्टार्ट के बाद लागू होगा."
+msgid "Automatic follows what your system picks. A change applies after a restart."
+msgstr ""
 
 msgid "Automatic streaming"
 msgstr "ऑटोमैटिक स्ट्रीमिंग"
@@ -610,6 +610,9 @@ msgstr "लिखा जा रहा है"
 
 msgid "Best quality"
 msgstr "सबसे अच्छी क्वालिटी"
+
+msgid "Between streams apps might see a black picture or nothing at all."
+msgstr ""
 
 msgid "Big and small"
 msgstr "बड़ा और छोटा"
@@ -1110,8 +1113,8 @@ msgstr "प्रीव्यू पर किसी रंग पर क्ल�
 msgid "Click a point on the picture. Esc cancels."
 msgstr "तस्वीर पर किसी पॉइंट पर क्लिक करें. Esc दबाकर रद्द करें."
 
-msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr "प्रीव्यू में किसी एक व्यक्ति पर क्लिक करें, तो ऑटो फ़्रेमिंग सिर्फ़ उसी को फ़ॉलो करेगी, बाकी दिखने वाले लोगों को नहीं."
+msgid "Click one person on the preview to follow only them."
+msgstr ""
 
 msgid "Click something white or grey in the picture and the white balance is set from it."
 msgstr ""
@@ -1596,9 +1599,6 @@ msgstr ""
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "लगभग 40% CPU कोर के इस्तेमाल से अपने बालों और किनारों को ज़्यादा साफ़-सुथरा काटें."
 
-msgid "Cut the wait for the next tooltip to a short rest."
-msgstr "अगले टूलटिप से पहले का इंतज़ार बस थोड़ी देर का रखें."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "खुद को अलग काटकर तस्वीर पारदर्शी बैकग्राउंड के साथ शेयर करें, उन प्रोग्रामों के लिए जो उसे किसी और चीज़ पर रख सकते हैं."
 
@@ -1635,8 +1635,8 @@ msgstr "डेटामाश स्मियर"
 msgid "Daylight"
 msgstr "दिन की रोशनी"
 
-msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
-msgstr "अगली स्ट्रीम से ग्राफ़िक्स कार्ड पर हल्का फ़ॉर्मैट डिकोड करें. यदि ग्राफ़िक्स कार्ड फ़ेल होता है तो Telescope रीस्टार्ट करने तक प्रोसेसर का इस्तेमाल किया जाएगा."
+msgid "Decode the Light format on the graphics card from the next stream on."
+msgstr ""
 
 msgid "Decoded"
 msgstr "डीकोड किए गए"
@@ -1861,8 +1861,8 @@ msgstr "खिसकाने के लिए खींचें. बीच म
 msgid "Drag towards a colour to add it."
 msgstr "कोई रंग जोड़ने के लिए उसकी तरफ़ खींचें."
 
-msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
-msgstr "MediaPipe को मिलने वाला स्केलेटन सिर्फ़ प्रीव्यू पर दिखाएं, कैमरा आउटपुट में नहीं."
+msgid "Draw the skeleton MediaPipe finds on the preview only."
+msgstr ""
 
 msgid "Draw zone"
 msgstr "ज़ोन बनाएँ"
@@ -2420,8 +2420,8 @@ msgstr "ग्लाइड"
 msgid "Global shortcuts"
 msgstr "ग्लोबल शॉर्टकट"
 
-msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
-msgstr "इस डेस्कटॉप पर ग्लोबल शॉर्टकट उपलब्ध नहीं हैं. ये शॉर्टकट केवल Telescope के अंदर काम करते हैं. हर जगह काम करने वाली कुंजियों के लिए, अपने डेस्कटॉप की कीबोर्ड सेटिंग्स में शॉर्टकट की कमांड लाइन कॉपी करके बाइंड करें."
+msgid "Global shortcuts aren't available on this desktop. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+msgstr ""
 
 msgid "Glow"
 msgstr "ग्लो"
@@ -2543,8 +2543,8 @@ msgstr "हेडसेट शुरू नहीं हो सका"
 msgid "Heavy"
 msgstr "भारी"
 
-msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr "फ़्रेम देर से आ रहे हों या कंप्यूटर पावर बचा रहा हो, तो भारी इफ़ेक्ट कम बार चलते हैं. जगह होने पर वे पूरी क्वालिटी पर लौट आते हैं."
+msgid "Heavy effects work less often while frames run late or the computer is saving power."
+msgstr ""
 
 msgid "Height"
 msgstr "ऊंचाई"
@@ -2937,16 +2937,13 @@ msgid_plural "It needs {plugins}, which are switched off."
 msgstr[0] "इसे {plugins} चाहिए, जो बंद है."
 msgstr[1] "इसे {plugins} चाहिए, जो बंद हैं."
 
-msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
-msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] "इसमें गड़बड़ हुई और Telescope रीस्टार्ट होने तक यह बंद है. बाकी सब चलता रहता है."
-msgstr[1] "इनमें गड़बड़ हुई और Telescope रीस्टार्ट होने तक ये बंद हैं. बाकी सब चलता रहता है."
+msgid "It ran into an error and is off until Telescope restarts."
+msgid_plural "They ran into errors and are off until Telescope restarts."
+msgstr[0] ""
+msgstr[1] ""
 
-msgid "It stays in your sources and shows in the picker again."
-msgstr "यह आपके स्रोतों में रहेगा और सूची में फिर से दिखेगा."
-
-msgid "It stays in your sources but leaves the picker."
-msgstr "यह आपके स्रोतों में रहेगा, पर सूची से हट जाएगा."
+msgid "It stays in your sources."
+msgstr ""
 
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
@@ -2957,6 +2954,9 @@ msgstr ""
 msgid "Its settings are saved for when you switch it back on."
 msgstr "इसकी सेटिंग्स तब के लिए सेव रहती हैं जब आप इसे वापस चालू करते हैं."
 
+msgid "Its settings carry over. Like any added plugin, it's switched off at first."
+msgstr ""
+
 msgid "JPEG"
 msgstr "JPEG"
 
@@ -2965,9 +2965,6 @@ msgstr "JPEG क्वालिटी"
 
 msgid "JPEG quality is set by the camera"
 msgstr "JPEG क्वालिटी कैमरे द्वारा सेट की जाती है"
-
-msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
-msgstr "प्रीव्यू पर फ़ोकस पीकिंग, ज़ेबरा, फ़ॉल्स कलर, स्कोप, फ़्रेमिंग गाइड और लेवल की मदद से फ़ोकस, एक्सपोज़र, फ़्रेमिंग और सीधे क्षितिज का अंदाज़ा लगाएं."
 
 msgid "Just one more step"
 msgstr "बस एक और कदम"
@@ -3089,16 +3086,10 @@ msgstr "लेंस बदलें"
 msgid "LensLink Camera"
 msgstr "LensLink कैमरा"
 
-msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
-msgstr "“स्रोत जोड़ें” से LensLink कैमरा हटा दिया जाएगा, और उसके फ़ोन स्रोत की सूची से भी हट जाएंगे."
-
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "कम रेंज बारीक़ स्टेप्स देती है. ज़्यादा रेंज धीमे फ़ोन में मदद करती है."
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "कनेक्शन धीमा हो तो डाइनैमिक को बिटरेट और फ़्रेम रेट कम करने दें. यह सिर्फ़ तब लागू होता है जब बिटरेट डाइनैमिक पर सेट हो."
-
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3357,6 +3348,9 @@ msgstr ""
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "कम नंबर से लेंस ज़्यादा खुलता है और ज़्यादा रोशनी अंदर आती है."
 
+msgid "Lower the bitrate and frame rate when the connection is slow and Bitrate is set to Dynamic."
+msgstr ""
+
 msgid "Lucky"
 msgstr "लकी"
 
@@ -3569,9 +3563,6 @@ msgstr "आपकी भाषा नहीं है, या कोई टे�
 msgid "Moblin"
 msgstr "Moblin"
 
-msgid "Moblin is removed from Add a source and its phones from the source picker."
-msgstr "“स्रोत जोड़ें” से Moblin हटा दिया जाएगा, और उसके फ़ोन स्रोत की सूची से भी हट जाएंगे."
-
 msgid "Mode"
 msgstr "मोड"
 
@@ -3692,9 +3683,6 @@ msgstr "नेटवर्क पर उपस्थिति उपलब्ध
 
 msgid "Network stream"
 msgstr "नेटवर्क स्ट्रीम"
-
-msgid "Network streams are removed from Add a source and the source picker."
-msgstr "नेटवर्क स्ट्रीम “स्रोत जोड़ें” और स्रोत की सूची, दोनों से हटा दी जाएंगी."
 
 msgid "Never fix lens distortion."
 msgstr "लेंस डिस्टॉर्शन कभी ठीक न करें."
@@ -3977,11 +3965,14 @@ msgstr "“{text}” से कुछ भी मेल नहीं खाता
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "कुछ भी बदलने की ज़रूरत नहीं है. ऑटो के पुराने बदलाव हटा दिए गए."
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
-msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएं, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB सूचना टैप करें और फ़ाइल ट्रांसफ़र करना चुनें, ताकि कंप्यूटर उसे देख सके. उसके बाद Telescope इसी केबल को संभाल लेता है."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
+
+msgid "Nothing warns you about a low battery or a hot phone."
+msgstr ""
 
 msgid "Nothing yet"
 msgstr "अभी कुछ नहीं"
@@ -4593,8 +4584,8 @@ msgstr "तस्वीरें (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pill"
 msgstr "पिल"
 
-msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr "इस स्ट्रीम को पिन करें ताकि अनलॉक होने तक इसे हिलाया या बदला न जा सके."
+msgid "Pin this stream so it can't be moved or changed."
+msgstr ""
 
 msgid "Pin to the bottom bar"
 msgstr "नीचे के बार में पिन करें"
@@ -4980,8 +4971,8 @@ msgid "Remove"
 msgstr "हटाएं"
 
 #, python-brace-format
-msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
-msgstr "क्या आप \"{name}\" को अपने स्रोतों से हटाना चाहते हैं? आप इसे “स्रोत जोड़ें” से फिर से जोड़ सकते हैं."
+msgid "Remove \"{name}\" from your sources?"
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? Its link stops working."
@@ -4992,8 +4983,8 @@ msgid "Remove \"{name}\"? This deletes its camera settings on this computer and 
 msgstr "क्या \"{name}\" को हटाना चाहते हैं? यह इस कंप्यूटर पर इसकी कैमरा सेटिंग्स को हटा देता है और अगर Telescope फ़ोन तक पहुंच सकता है तो उसे फ़ोन पर भी अनपेयर कर देता है."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
-msgstr "क्या \"{name}\" को हटाना चाहते हैं? यह इस कंप्यूटर पर मौजूद इसकी सेटिंग्स को हटा देता है. ब्राउज़र अभी भी कोड के साथ कनेक्ट हो सकता है और डिफ़ॉल्ट सेटिंग्स के साथ शुरू होता है."
+msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code."
+msgstr ""
 
 msgid "Remove LUT"
 msgstr "LUT हटाएं"
@@ -5812,6 +5803,9 @@ msgstr "तस्वीर को मैजेंटा या हरे रं�
 msgid "Shortcuts"
 msgstr "शॉर्टकट"
 
+msgid "Shorten the delay right after another tooltip."
+msgstr ""
+
 #, python-brace-format
 msgid "Shot {n} of {m}"
 msgstr "{m} में से फ़ोटो {n}"
@@ -6519,6 +6513,9 @@ msgstr "स्ट्रीमिंग: रुक गई"
 msgid "Streams"
 msgstr "स्ट्रीम्स"
 
+msgid "Streams use the size and format the phone picks."
+msgstr ""
+
 msgid "Strength"
 msgstr "तीव्रता"
 
@@ -6550,8 +6547,8 @@ msgstr "आंखें बदलें"
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "अगर 3D उल्टा दिखे तो बदलें कि कौन सा फ़ोन बाईं आंख है और कौन सा दाईं आंख."
 
-msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr "लोग हिलते हैं तो आपके सेव किए गए लेआउट के बीच बदलता है. किसी दूसरी स्ट्रीम में दिखते हाथ उस लेआउट को लाते हैं जो वह स्ट्रीम सबसे बड़ी दिखाए. हाथ हटने के बाद आपका चुना लेआउट फिर दिखता है."
+msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
+msgstr ""
 
 msgid "Swaps position and size with the stream you pick."
 msgstr "आपकी चुनी स्ट्रीम के साथ पोज़िशन और साइज़ बदलता है."
@@ -6624,9 +6621,6 @@ msgstr[1] "स्विच पहले जैसे हो गए हैं. {n
 
 msgid "Switches the lens outlines and skeleton off and stops smoothing."
 msgstr "लेंस की रूपरेखा और स्केलेटन बंद करता है और स्मूदिंग रोकता है."
-
-msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr "इसे बंद करने से समायोजन सूची, ऑटोमैटिक समायोजन सेटिंग्स और पिछड़ने वाला बैनर हट जाते हैं. Telescope पहले की तरह अब भी इफ़ेक्ट, फ़्रेम रेट और बिटरेट कम करता है."
 
 msgid "Switching needs a restart."
 msgstr "बदलने के लिए रीस्टार्ट की ज़रूरत है."
@@ -6961,6 +6955,12 @@ msgstr "Telescope अपने डिफ़ॉल्ट के साथ शु�
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
 msgstr "Telescope अब भी केबल इस्तेमाल नहीं कर पा रहा. सेटिंग्स में USB लिंक हटाएँ, फिर यहाँ से दोबारा सेट करें."
 
+msgid "Telescope still lowers effects, frame rate and bitrate as before."
+msgstr ""
+
+msgid "Telescope still opens at sign-in if it did before."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope ने स्ट्रीमिंग रोक दी"
 
@@ -6988,11 +6988,6 @@ msgstr ""
 "Telescope आपके द्वारा चालू किए गए प्लगइन्स के नए वर्ज़न पहले आपको दिखाए बिना इंस्टॉल करेगा और उन्हें चालू भी करेगा.\n"
 "\n"
 "GitHub पर प्लगइन के रेपो को नियंत्रित करने वाला कोई भी व्यक्ति (उसका लेखक, या उसके खाते का एक्सेस पाने वाला कोई भी व्यक्ति) हर बार रिलीज़ पब्लिश करने पर इस कंप्यूटर पर नया कोड चला सकता है. इसे तभी चालू करें जब आप इस मामले में उन सभी पर भरोसा करते हों."
-
-msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
-msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
-msgstr[0] "Telescope प्लगइन के बिना काम करता है. सेटिंग्स में प्लगइन्स टैब दिखाता है कि क्या समस्या हुई."
-msgstr[1] "Telescope उनके बिना काम करता है. सेटिंग्स में प्लगइन्स टैब दिखाता है कि क्या समस्या हुई."
 
 #, python-brace-format
 msgid "Telescope {version} is available"
@@ -7101,6 +7096,9 @@ msgstr "Linux का वह हिस्सा जो वर्चुअल क�
 
 msgid "The On Air webhook failed"
 msgstr "ऑन एयर वेबहुक विफल रहा"
+
+msgid "The Plugins tab in Settings shows what went wrong."
+msgstr ""
 
 msgid "The Telescope app on the phone was signed differently. Uninstall it on the phone, then try again."
 msgstr "फ़ोन पर Telescope ऐप अलग तरह से साइन किया गया था. फ़ोन पर इसे अनइंस्टॉल करें, फिर कोशिश करें."
@@ -7496,8 +7494,8 @@ msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz 
 msgstr "फ़ोन 2.4 GHz Wi-Fi पर है जो धीमा और अक्सर भीड़भाड़ वाला होता है. 5 GHz नेटवर्क या केबल से सबसे ज़्यादा मदद मिलेगी."
 
 #, python-brace-format
-msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
-msgstr "फ़ोन अभी भी {live} का इस्तेमाल कर रहा है, शायद इसलिए क्योंकि सीन {tele} के लिए बहुत अंधेरा या बहुत करीब है. स्थिति बदलने पर फ़ोन {tele} पर स्विच हो जाता है."
+msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}."
+msgstr ""
 
 msgid "The phone is streaming to another computer."
 msgstr "फ़ोन किसी दूसरे कंप्यूटर पर स्ट्रीम कर रहा है."
@@ -7539,8 +7537,8 @@ msgstr "फ़ोन ने माइक्रोफ़ोन रिक्वे
 msgid "The phone rejected the request to start streaming ({error})."
 msgstr "फ़ोन ने स्ट्रीमिंग शुरू करने के अनुरोध को अस्वीकार कर दिया ({error})."
 
-msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr "फ़ोन सबसे छोटी तस्वीर भेजता है जो वर्चुअल कैमरा को अब भी भर दे, जिसे इस कंप्यूटर के लिए डिकोड करना आसान है. ज़ूम इन करने या ऑटो फ़्रेमिंग इस्तेमाल करने पर यह चुने हुए साइज़ तक बढ़ जाती है. फ़ोटो उसी साइज़ पर रहती है जिस पर शुरू हुई थी."
+msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."
+msgstr ""
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "फ़ोन ने ऐसा डेटा भेजा जिसे यह वर्शन नहीं पढ़ सकता. दोनों ऐप्स को एक ही वर्शन पर अपडेट करें."
@@ -7553,6 +7551,9 @@ msgstr "फ़ोन ने स्ट्रीमिंग रोक दी"
 
 msgid "The phone took too long to take the photo."
 msgstr "फ़ोन को फ़ोटो लेने में बहुत ज़्यादा समय लगा."
+
+msgid "The phone uses its own automatic settings."
+msgstr ""
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "फ़ोन का H.264 एन्कोडर रुक गया"
@@ -7622,8 +7623,8 @@ msgid_plural "The photos arrived late. Saved {name} and {n} more"
 msgstr[0] "फ़ोटो देर से आईं. {name} और {n} अन्य सेव हुईं"
 msgstr[1] "फ़ोटो देर से आईं. {name} और {n} अन्य सेव हुईं"
 
-msgid "The picture already looks right and needs no changes."
-msgstr "तस्वीर पहले से ही ठीक दिख रही है और इसमें किसी बदलाव की ज़रूरत नहीं है."
+msgid "The picture already looks right."
+msgstr ""
 
 msgid "The picture can wobble for a moment during the switch."
 msgstr "स्विच के दौरान तस्वीर एक पल के लिए डगमगा सकती है."
@@ -7675,8 +7676,8 @@ msgid "The plugin's files couldn't be read."
 msgstr "प्लगइन की फ़ाइलें पढ़ी नहीं जा सकीं."
 
 #, python-brace-format
-msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
-msgstr "प्लगइन का फ़ोल्डर ({folder}) प्लगइन्स फ़ोल्डर से हटा दिया गया है. प्लगइन का फिर से इस्तेमाल करने के लिए, इसे दोबारा जोड़ें."
+msgid "The plugin's folder ({folder}) is deleted from the plugins folder."
+msgstr ""
 
 msgid "The preset the shortcut applies"
 msgstr "शॉर्टकट जिस प्रीसेट का इस्तेमाल करता है"
@@ -7687,8 +7688,8 @@ msgstr ""
 msgid "The processor"
 msgstr "प्रोसेसर"
 
-msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr "ग्राफ़िक्स कार्ड धीमा था, इसलिए कुछ देर के लिए प्रोसेसर डिकोड कर रहा है. इसके बाद कार्ड को फिर मौका मिलेगा."
+msgid "The processor is decoding for a while because the graphics card was too slow."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "रेज़ोल्यूशन और FPS पहले से ही सबसे कम स्तर पर हैं."
@@ -7780,9 +7781,6 @@ msgstr "अपडेट की जानकारी पढ़ी नहीं �
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "{file} के उपयोग में रहने के दौरान अपडेट इंस्टॉल नहीं किया गया. रीस्टार्ट के बाद फिर कोशिश करें."
-
-msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
-msgstr "इस .zip वाला वर्ज़न इंस्टॉल किए गए वर्ज़न को बदल देता है और इसकी सेटिंग्स बनी रहती हैं. जोड़े गए किसी भी प्लगइन की तरह, यह शुरुआत में बंद रहता है."
 
 msgid "The version of Telescope you're running"
 msgstr "Telescope का वह वर्ज़न जो आप चला रहे हैं"
@@ -8024,8 +8022,8 @@ msgstr "यह एक सोर्स चेकआउट है. Telescope क�
 msgid "This is a source checkout. Update it with git."
 msgstr "यह एक सोर्स चेकआउट है. इसे git से अपडेट करें."
 
-msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
-msgstr "यह विज़न पैक है, प्लगइन नहीं. बैकग्राउंड में इसकी जांच और इंस्टॉलेशन की जा रही है और डाउनलोड बैनर दिखाता है कि यह कैसा चल रहा है."
+msgid "This is the vision pack, not a plugin. It's being checked and installed in the background."
+msgstr ""
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "यह .cube LUT नहीं है क्योंकि इसमें साइज़ मौजूद नहीं है."
@@ -8106,8 +8104,8 @@ msgstr "यह तस्वीर शेयर नहीं की जा सक
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "यह प्लगइन बंद नहीं किया जा सकता. काम करने के लिए Telescope को इसकी ज़रूरत होती है."
 
-msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
-msgstr "इस प्लगइन में तकनीकी सीमाएं हैं जो शायद कभी हल नहीं होंगी. इसके पूरी तरह से सही काम करने की उम्मीद न करें."
+msgid "This plugin has technical limitations that will likely never get resolved."
+msgstr ""
 
 msgid "This plugin is always on while `telescope-rs dev --plugin` loads it."
 msgstr "जब `telescope-rs dev --plugin` इसे लोड करता है तो यह प्लगइन हमेशा चालू रहता है."
@@ -8639,8 +8637,8 @@ msgstr "वर्शन {version}"
 
 #. keep the <a href="{url}"> link
 #, python-brace-format
-msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
-msgstr "वर्ज़न {version} आ चुका है. <a href=\"{url}\">इसे प्लगइन के रिलीज़ पेज से डाउनलोड करें</a> और मौजूदा वर्ज़न को बदलने के लिए यहाँ इंस्टॉल करें."
+msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
 
 msgid "Version, log, bug reports and help."
 msgstr "वर्ज़न, लॉग, बग रिपोर्ट और मदद."
@@ -8682,8 +8680,8 @@ msgstr "Vision डाउनलोड आवश्यक है"
 msgid "Vulkan first"
 msgstr "पहले Vulkan"
 
-msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr "पहले Vulkan डिफ़ॉल्ट है और Telescope पहले ऐसे ही ड्रॉ करता था. पहले DirectX 12 ग्राफ़िक्स कार्ड को मेमोरी में कॉपी किए बिना इफ़ेक्ट तक तस्वीरें पहुँचाने देता है. इससे इफ़ेक्ट के साथ प्रोसेसर कम लगता है, पर कार्ड के हिसाब से मेमोरी ज़्यादा लग सकती है. बदलाव रीस्टार्ट के बाद लागू होगा."
+msgid "Vulkan first is the default. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+msgstr ""
 
 msgid "W"
 msgstr "W"
@@ -8788,8 +8786,8 @@ msgstr "वेबकैम"
 msgid "Webcams and capture cards can't be used on a Mac yet."
 msgstr "Mac पर वेबकैम और कैप्चर कार्ड अभी इस्तेमाल नहीं हो सकते."
 
-msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
-msgstr "इस कंप्यूटर से जुड़े वेबकैम, कैमरे और फ़ोन. कोई एक लगाने पर वह यहाँ जुड़ जाता है."
+msgid "Webcams, cameras and phones connected to this computer."
+msgstr ""
 
 msgid "Webhook"
 msgstr "वेबहुक"
@@ -8964,105 +8962,6 @@ msgstr "Spout कैप्चर के बिना Spout सेंडर स�
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Spout भेजें प्लगइन के बिना Spout भेजें कार्ड नहीं रहता और कोई तस्वीर शेयर नहीं होती."
 
-msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
-msgstr "इसके बिना कोई फ़िल्टर्स कार्ड नहीं होता और तस्वीर शार्प, साफ़ या फ़िनिश नहीं होती है."
-
-msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
-msgstr "3D प्लगइन के बिना कोई 3D कार्ड नहीं होता और दो स्ट्रीम केवल अपने कैमरों में जाती हैं."
-
-msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
-msgstr "ऑटो फ़्रेमिंग प्लगइन के बिना कोई ऑटो फ़्रेमिंग कार्ड नहीं होता और ज़ूम तभी बदलता है जब आप इसे बदलते हैं."
-
-msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
-msgstr "ऑटोमैटिक स्ट्रीमिंग प्लगइन के बिना, ऑटोमैटिक स्ट्रीमिंग बंद हो जाती है और यह व साइन-इन विकल्प सेटिंग्स से गायब हो जाते हैं. यदि Telescope पहले साइन-इन पर खुलता था तो अब भी खुलेगा."
-
-msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
-msgstr "बैकग्राउंड प्लगइन के बिना कोई बैकग्राउंड कार्ड नहीं होता और बैकग्राउंड वैसा ही दिखता है जैसा कैमरा देखता है."
-
-msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
-msgstr "क्रोमा की प्लगइन के बिना कोई क्रोमा की कार्ड नहीं होता और ग्रीन स्क्रीन को बदला नहीं जाता है."
-
-msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
-msgstr "सिनेमा टूल्स प्लगइन के बिना कोई सिनेमा टूल्स कार्ड नहीं होता और प्रीव्यू केवल तस्वीर दिखाता है."
-
-msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
-msgstr "कलर ग्रेडिंग प्लगइन के बिना कोई कलर ग्रेडिंग कार्ड नहीं होता और तस्वीर में कैमरे के रंग होते हैं."
-
-msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
-msgstr "डेस्क और डॉक्यूमेंट मोड प्लगइन के बिना कोई डेस्क मोड कार्ड नहीं होता और तस्वीर वैसी ही दिखती है जैसी कैमरा देखता है."
-
-msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
-msgstr "'मेरे चेहरे के लिए एक्सपोज़ करें' प्लगइन के बिना कोई 'मेरे चेहरे के लिए एक्सपोज़ करें' कार्ड नहीं होता और फ़ोन आपके टैप किए गए पॉइंट या पूरी तस्वीर को मीटर करता है."
-
-msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
-msgstr "फ़न पैक प्लगइन के बिना कोई फ़न पैक कार्ड नहीं होता और तस्वीर में कोई इफ़ेक्ट नहीं होता."
-
-msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
-msgstr "कीबोर्ड शॉर्टकट प्लगइन के बिना कोई भी शॉर्टकट कुछ नहीं करता और कीबोर्ड शॉर्टकट सेटिंग्स में नहीं होता (प्लगइन फिर से चालू होने पर आपके शॉर्टकट सुरक्षित रहते हैं)."
-
-msgid "Without the MCP server plugin AI apps can't connect to Telescope."
-msgstr "MCP सर्वर प्लगइन के बिना AI ऐप्स Telescope से कनेक्ट नहीं हो सकते."
-
-msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
-msgstr "माइक्रोफ़ोन प्लगइन के बिना माइक्रोफ़ोन कार्ड या ट्रे मेन्यू में म्यूट करने का विकल्प नहीं होता, और Telescope वर्चुअल माइक्रोफ़ोन नहीं बनाता."
-
-msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
-msgstr "मॉनिटरिंग प्लगइन के बिना कोई फ़ोन कार्ड नहीं होता और कम बैटरी या गर्म फ़ोन के बारे में कुछ भी चेतावनी नहीं देता."
-
-msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
-msgstr "नेम टैग प्लगइन के बिना कोई नेम टैग कार्ड नहीं होता और तस्वीर पर कुछ भी नहीं बनाया जाता है."
-
-msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
-msgstr "ऑन एयर साइन प्लगइन के बिना सेटिंग्स में कोई ऑन एयर टैब नहीं होता और कोई साइन या वेबहुक नहीं होता."
-
-msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
-msgstr "फ़ोटो प्लगइन के बिना कोई फ़ोटो कार्ड नहीं होता और कोई 'फ़ोटो लें' शॉर्टकट नहीं होता."
-
-msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr "फ़ोटोट्रैप प्लगइन के बिना फ़ोटोट्रैप कार्ड नहीं होता और कुछ भी हलचल के लिए नहीं देखा जाता."
-
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "प्रीसेट प्लगइन के बिना हेडर में कोई प्रीसेट बटन नहीं होता (आपके सेव किए गए प्रीसेट डिलीट नहीं होते)."
-
-msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
-msgstr "प्रीव्यू प्लगइन के बिना विंडो में तस्वीर नहीं दिखती लेकिन वर्चुअल कैमरे का इस्तेमाल करने वाले ऐप्स को यह मिलती रहती है."
-
-msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
-msgstr "प्राइवेसी ब्लर प्लगइन के बिना कोई प्राइवेसी ब्लर कार्ड नहीं होता और किसी के अंदर आने पर कुछ भी छिपाया नहीं जाता है."
-
-msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
-msgstr "QR कोड रीडर प्लगइन के बिना कोई QR कोड कार्ड नहीं होता और तस्वीर में मौजूद कोड को अनदेखा कर दिया जाता है."
-
-msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
-msgstr "सेटअप गाइड प्लगइन के बिना सेटअप चेकलिस्ट कभी नहीं दिखती, तब भी नहीं जब अभी कुछ भी सेट न किया गया हो."
-
-msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
-msgstr "कई कैमरे एक तस्वीर में प्लगइन के बिना कोई 'एक तस्वीर' कार्ड नहीं होता और हर स्ट्रीम सिर्फ़ अपने कैमरे पर जाती है."
-
-msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr "स्टारगेज़र प्लगइन के बिना स्टारगेज़र कार्ड नहीं होता और कोई फ़्रेम स्टैक नहीं होता."
-
-msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
-msgstr "Stats प्लगइन के बिना कोई Stats कार्ड नहीं होता. स्ट्रीम पर कोई असर नहीं पड़ता."
-
-msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
-msgstr "स्ट्रीम आउटपुट प्लगइन के बिना कोई स्ट्रीम आउटपुट कार्ड नहीं होता और स्ट्रीम उसी साइज़ और फ़ॉर्मैट का इस्तेमाल करती हैं जो फ़ोन चुनता है."
-
-msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
-msgstr "टेलीप्रॉम्प्टर प्लगइन के बिना कोई टेलीप्रॉम्प्टर कार्ड नहीं होता और फ़ोन कभी कोई स्क्रिप्ट नहीं दिखाता."
-
-msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
-msgstr "घुमाव और ज़ूम प्लगइन के बिना कोई घुमाव और ज़ूम कार्ड नहीं होता और तस्वीर बिल्कुल वैसे ही बाहर जाती है जैसे फ़ोन उसे भेजता है."
-
-msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
-msgstr "वेट स्क्रीन प्लगइन के बिना वेट स्क्रीन सेटिंग्स में नहीं दिखता और स्ट्रीम्स के बीच ऐप्स को काली तस्वीर या कुछ भी नहीं दिख सकता."
-
-msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
-msgstr "वेबकैम प्लगइन के बिना वेबकैम स्रोत की सूची में नहीं हैं, और वेबकैम कार्ड भी गायब है."
-
-msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
-msgstr "प्लगइन के बिना, इसने Telescope में जो जोड़ा था वह हट जाता है. इसकी सेटिंग्स तब के लिए सेव रहती हैं जब आप इसे वापस चालू करते हैं."
-
 msgid "Work out the shape from the corners."
 msgstr "कोनों के हिसाब से आकार तय करें."
 
@@ -9114,10 +9013,10 @@ msgstr "आपके पास सबसे नया वर्शन है."
 msgid "You picked a camera that isn't a phone."
 msgstr "आपने ऐसा कैमरा चुना है जो फ़ोन नहीं है."
 
-msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
-msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
-msgstr[0] "आपने इसे प्लगइन्स में बंद कर दिया था. इसे वापस पाने के लिए, सेटिंग्स में प्लगइन्स खोलें और इसे चालू करें."
-msgstr[1] "आपने इन्हें प्लगइन्स में बंद कर दिया था. इन्हें वापस पाने के लिए, सेटिंग्स में प्लगइन्स खोलें और उन्हें चालू करें."
+msgid "You turned this off in Plugins."
+msgid_plural "You turned these off in Plugins."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "आपका डेस्कटॉप आपसे ग्लोबल शॉर्टकट की पुष्टि करने के लिए कहता है और आप डेस्कटॉप की सेटिंग्स में उनकी कुंजियां बदल सकते हैं. डेस्कटॉप द्वारा असाइन की गई कुंजी प्रत्येक शॉर्टकट के बगल में दिखाई जाती है."
@@ -9148,6 +9047,9 @@ msgstr "आपके पासवर्ड की ज़रूरत है."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "फ़ोन केबल पर है. Telescope कम देरी के लिए USB सीधे इस्तेमाल कर सकता है."
+
+msgid "Your saved presets aren't deleted."
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "आपकी सेटिंग्स पढ़ी नहीं जा सकीं"
@@ -10384,6 +10286,9 @@ msgstr "∞"
 #~ msgid "<a href=\"{get}\">Try again</a> or <a href=\"{pick}\">pick one you already have</a>."
 #~ msgstr "<a href=\"{get}\">फिर कोशिश करें</a> या <a href=\"{pick}\">अपने पास मौजूद adb चुनें</a>."
 
+#~ msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+#~ msgstr "Windows फ़ायरवॉल का एक नियम इस नेटवर्क पर Telescope को रोक रहा है. Windows यह नियम तब जोड़ता है जब उसका अपना सवाल रद्द किया जाता है. “अनुमति दें” इस नियम की जगह लेता है, और इस नेटवर्क के डिवाइस सिर्फ़ Telescope तक पहुँच सकते हैं, और कुछ नहीं."
+
 #~ msgid "A change takes effect the next time Telescope starts, and settings are kept either way."
 #~ msgstr "बदलाव अगली बार Telescope शुरू होने पर लागू होता है, और सेटिंग्स दोनों ही स्थितियों में सुरक्षित रहती हैं."
 
@@ -10442,11 +10347,17 @@ msgstr "∞"
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "पूरी तरह दाईं ओर डाइनैमिक है, जो आपके कनेक्शन की क्षमता के अनुसार तालमेल बिठाता है."
 
+#~ msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
+#~ msgstr "जब फ़्रेम देर से चल रहे हों, तो बैकग्राउंड और ऑटो फ़्रेमिंग जैसे भारी इफ़ेक्ट कम बार चलें. जगह होने पर पूरी क्वालिटी वापस आ जाएगी."
+
 #~ msgid "Already says Ready? Leave these alone; they're only for fixing a \"not ready\" status."
 #~ msgstr "पहले से 'तैयार' दिख रहा है? इन्हें न छेड़ें; ये केवल \"तैयार नहीं\" स्टेटस को ठीक करने के लिए हैं."
 
 #~ msgid "Also writes it to /etc/modprobe.d/ and /etc/modules-load.d/, so it survives a reboot."
 #~ msgstr "इसे /etc/modprobe.d/ और /etc/modules-load.d/ में भी लिखता है, ताकि यह रीबूट के बाद भी बना रहे."
+
+#~ msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
+#~ msgstr "फ़ोन के लंबे लेंस जो देखते हैं उसकी आउटलाइन हमेशा दिखाएं. यह सिर्फ़ प्रीव्यू पर दिखता है, कैमरा आउटपुट में नहीं."
 
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack it and run start.sh in it. It needs Python 3.12 or newer and finds your settings in the same place."
@@ -10458,6 +10369,9 @@ msgstr "∞"
 
 #~ msgid "An app or camera over RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT या RTMP से कोई ऐप या कैमरा"
+
+#~ msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
+#~ msgstr "“स्रोत जोड़ें” से scrcpy के ज़रिए Android हटा दिया जाएगा, और उसके फ़ोन स्रोत की सूची से भी हट जाएंगे."
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "कोई दूसरा ऐप वेबकैम का इस्तेमाल कर रहा है. उसे वहां बंद करें और यह यहां शुरू हो जाएगा."
@@ -10486,11 +10400,17 @@ msgstr "∞"
 #~ msgid "Asks for your password."
 #~ msgstr "आपसे पासवर्ड मांगता है."
 
+#~ msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
+#~ msgstr "एक फ़ोटो की शुरुआत से अगली फ़ोटो की शुरुआत तक कम से कम इतना समय लगे. जो फ़ोटो इससे ज़्यादा समय ले, उसके बाद अगली फ़ोटो तुरंत ली जाती है, छूटी हुई भरपाई के लिए अतिरिक्त फ़ोटो कभी नहीं."
+
 #~ msgid "Auto couldn't get a steady picture to look at. Try again while nothing moves."
 #~ msgstr "ऑटो को देखने के लिए स्थिर तस्वीर नहीं मिली. जब कुछ हिल न रहा हो तब फिर कोशिश करें."
 
 #~ msgid "Auto works the shape out from the corners"
 #~ msgstr "ऑटो कोनों से आकार का पता लगा लेता है"
+
+#~ msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
+#~ msgstr "ऑटोमैटिक वही चुनता है जो सिस्टम चुनता है. अगर सिस्टम गलत चुने, तो यहाँ कोई ग्राफ़िक्स कार्ड चुनें. बदलाव रीस्टार्ट के बाद लागू होगा."
 
 #~ msgid "Back to just the one camera; Add camera sets them up again."
 #~ msgstr "वापस सिर्फ़ एक कैमरे पर; 'कैमरा जोड़ें' उन्हें फिर से सेट करता है."
@@ -10651,6 +10571,9 @@ msgstr "∞"
 #~ msgid "Click a stream in the picture to change it."
 #~ msgstr "बदलने के लिए तस्वीर में किसी स्ट्रीम पर क्लिक करें."
 
+#~ msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
+#~ msgstr "प्रीव्यू में किसी एक व्यक्ति पर क्लिक करें, तो ऑटो फ़्रेमिंग सिर्फ़ उसी को फ़ॉलो करेगी, बाकी दिखने वाले लोगों को नहीं."
+
 #~ msgid "Click the preview to focus there"
 #~ msgstr "वहां फ़ोकस करने के लिए प्रीव्यू पर क्लिक करें"
 
@@ -10735,8 +10658,14 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "इस स्तर पर कम माना जाता है, चार्ज होने के दौरान भी अगर यह लगातार घटता रहे"
 
+#~ msgid "Cut the wait for the next tooltip to a short rest."
+#~ msgstr "अगले टूलटिप से पहले का इंतज़ार बस थोड़ी देर का रखें."
+
 #~ msgid "Decode the Light format on the graphics card from the next stream on. If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "अगली स्ट्रीम से हल्का फ़ॉर्मैट ग्राफ़िक्स कार्ड पर डीकोड करें. अगर कार्ड विफल होता है, तो Telescope रीस्टार्ट करने तक प्रोसेसर काम संभालता है."
+
+#~ msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
+#~ msgstr "अगली स्ट्रीम से ग्राफ़िक्स कार्ड पर हल्का फ़ॉर्मैट डिकोड करें. यदि ग्राफ़िक्स कार्ड फ़ेल होता है तो Telescope रीस्टार्ट करने तक प्रोसेसर का इस्तेमाल किया जाएगा."
 
 #~ msgid "Decodes the Light format on the graphics card from the next stream on."
 #~ msgstr "अगली स्ट्रीम से ग्राफ़िक्स कार्ड पर हल्का फ़ॉर्मैट डिकोड करता है."
@@ -10780,6 +10709,9 @@ msgstr "∞"
 
 #~ msgid "Drag towards a colour to add it. Double-click to reset."
 #~ msgstr "रंग जोड़ने के लिए उसकी ओर ड्रैग करें. रीसेट करने के लिए डबल-क्लिक करें."
+
+#~ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
+#~ msgstr "MediaPipe को मिलने वाला स्केलेटन सिर्फ़ प्रीव्यू पर दिखाएं, कैमरा आउटपुट में नहीं."
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "MediaPipe द्वारा पहचाना गया स्केलेटन दिखाएं. कैमरे के आउटपुट में नहीं दिखता."
@@ -10862,6 +10794,9 @@ msgstr "∞"
 #~ msgid "Global shortcuts aren't available on this desktop, so these work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
 #~ msgstr "इस डेस्कटॉप पर ग्लोबल शॉर्टकट उपलब्ध नहीं हैं, इसलिए ये Telescope के अंदर काम करते हैं. हर जगह काम करने वाली कीज़ के लिए, अपने डेस्कटॉप की कीबोर्ड सेटिंग्स में शॉर्टकट की 'कमांड लाइन कॉपी करें' को बाइंड करें."
 
+#~ msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+#~ msgstr "इस डेस्कटॉप पर ग्लोबल शॉर्टकट उपलब्ध नहीं हैं. ये शॉर्टकट केवल Telescope के अंदर काम करते हैं. हर जगह काम करने वाली कुंजियों के लिए, अपने डेस्कटॉप की कीबोर्ड सेटिंग्स में शॉर्टकट की कमांड लाइन कॉपी करके बाइंड करें."
+
 #~ msgid "Go back"
 #~ msgstr "वापस जाएं"
 
@@ -10930,6 +10865,9 @@ msgstr "∞"
 
 #~ msgid "H.264. This phone has no H.264 encoder."
 #~ msgstr "H.264. इस फ़ोन में कोई H.264 एन्कोडर नहीं है."
+
+#~ msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
+#~ msgstr "फ़्रेम देर से आ रहे हों या कंप्यूटर पावर बचा रहा हो, तो भारी इफ़ेक्ट कम बार चलते हैं. जगह होने पर वे पूरी क्वालिटी पर लौट आते हैं."
 
 #~ msgid "Higher outlines softer edges too"
 #~ msgstr "ज़्यादा करने पर हल्के किनारों की भी आउटलाइन दिखती है"
@@ -11094,8 +11032,19 @@ msgstr "∞"
 #~ msgid "It needs a newer Telescope (plugin API {wanted}; this one has {have})."
 #~ msgstr "इसके लिए नए Telescope की आवश्यकता है (प्लगइन API {wanted}; इसमें {have} है)."
 
+#~ msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
+#~ msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
+#~ msgstr[0] "इसमें गड़बड़ हुई और Telescope रीस्टार्ट होने तक यह बंद है. बाकी सब चलता रहता है."
+#~ msgstr[1] "इनमें गड़बड़ हुई और Telescope रीस्टार्ट होने तक ये बंद हैं. बाकी सब चलता रहता है."
+
 #~ msgid "It starts streaming by itself when it needs to."
 #~ msgstr "ज़रूरत पड़ने पर यह अपने आप स्ट्रीमिंग शुरू कर देता है."
+
+#~ msgid "It stays in your sources and shows in the picker again."
+#~ msgstr "यह आपके स्रोतों में रहेगा और सूची में फिर से दिखेगा."
+
+#~ msgid "It stays in your sources but leaves the picker."
+#~ msgstr "यह आपके स्रोतों में रहेगा, पर सूची से हट जाएगा."
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "इसकी दो स्ट्रीम चालू होते ही यह काम संभाल लेता है."
@@ -11168,6 +11117,9 @@ msgstr "∞"
 #~ msgid "Its {file} isn't valid."
 #~ msgstr "इसकी {file} मान्य नहीं है."
 
+#~ msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
+#~ msgstr "प्रीव्यू पर फ़ोकस पीकिंग, ज़ेबरा, फ़ॉल्स कलर, स्कोप, फ़्रेमिंग गाइड और लेवल की मदद से फ़ोकस, एक्सपोज़र, फ़्रेमिंग और सीधे क्षितिज का अंदाज़ा लगाएं."
+
 #~ msgid "Keep showing what the phone's longer lenses see. Doesn't show in the camera output."
 #~ msgstr "फ़ोन के लंबे लेंस जो देखते हैं, उसे दिखाते रहें. कैमरे के आउटपुट में नहीं दिखता."
 
@@ -11189,8 +11141,14 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "लाइन के बाईं ओर प्रीव्यू बिना ग्रेडिंग वाली तस्वीर दिखाता है (ऐप्स को हमेशा ग्रेड की गई तस्वीर ही मिलती है)"
 
+#~ msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
+#~ msgstr "“स्रोत जोड़ें” से LensLink कैमरा हटा दिया जाएगा, और उसके फ़ोन स्रोत की सूची से भी हट जाएंगे."
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink कैमरा डिवाइस चुनने की सूची से हटा दिया जाता है."
+
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "कनेक्शन धीमा हो तो डाइनैमिक को बिटरेट और फ़्रेम रेट कम करने दें. यह सिर्फ़ तब लागू होता है जब बिटरेट डाइनैमिक पर सेट हो."
 
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "फ़्रेम देर से आ रहे हों और वर्चुअल कैमरा चुना गया पूरा साइज़ न ले सके, तो Telescope फ़ोन से छोटी तस्वीर माँगे."
@@ -11282,6 +11240,9 @@ msgstr "∞"
 #~ msgid "Mirror it, for apps that flip the camera"
 #~ msgstr "इसे मिरर करें, उन ऐप्स के लिए जो कैमरे को पलट देते हैं"
 
+#~ msgid "Moblin is removed from Add a source and its phones from the source picker."
+#~ msgstr "“स्रोत जोड़ें” से Moblin हटा दिया जाएगा, और उसके फ़ोन स्रोत की सूची से भी हट जाएंगे."
+
 #~ msgid "More magenta or more green"
 #~ msgstr "ज़्यादा मजेंटा या ज़्यादा हरा"
 
@@ -11358,6 +11319,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "{tools} की ज़रूरत है (pulseaudio-utils में; PipeWire सिस्टम भी इसका इस्तेमाल करते हैं)."
+
+#~ msgid "Network streams are removed from Add a source and the source picker."
+#~ msgstr "नेटवर्क स्ट्रीम “स्रोत जोड़ें” और स्रोत की सूची, दोनों से हटा दी जाएंगी."
 
 #~ msgid "New notes"
 #~ msgstr "नए नोट्स"
@@ -11476,6 +11440,9 @@ msgstr "∞"
 
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "अब कुछ बदलने की ज़रूरत नहीं है, इसलिए ऑटो के पिछले बदलाव हटा दिए गए."
+
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+#~ msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएं, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB सूचना टैप करें और फ़ाइल ट्रांसफ़र करना चुनें, ताकि कंप्यूटर उसे देख सके. उसके बाद Telescope इसी केबल को संभाल लेता है."
 
 #~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
 #~ msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएँ, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB की सूचना पर टैप करें और फ़ाइल ट्रांसफ़र चुनें."
@@ -11666,6 +11633,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "तस्वीर…"
 
+#~ msgid "Pin this stream so it can't be moved or changed until it is unlocked."
+#~ msgstr "इस स्ट्रीम को पिन करें ताकि अनलॉक होने तक इसे हिलाया या बदला न जा सके."
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "हर फ़्रेम के मोशन को इतनी अतिरिक्त बार चलाता है"
 
@@ -11754,12 +11724,20 @@ msgstr "∞"
 #~ msgstr "रजिस्टर किया जा रहा है (एडमिन ऐक्सेस आवश्यक)..."
 
 #, python-brace-format
+#~ msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+#~ msgstr "क्या आप \"{name}\" को अपने स्रोतों से हटाना चाहते हैं? आप इसे “स्रोत जोड़ें” से फिर से जोड़ सकते हैं."
+
+#, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "क्या आप \"{name}\" को हटाना चाहते हैं? इससे इस कंप्यूटर पर मौजूद इसकी कैमरा सेटिंग्स मिट जाएंगी, और अगर Telescope उस तक पहुंच सकता है तो यह फ़ोन पर भी अनपेयर हो जाएगा."
 
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "क्या आप \"{name}\" को हटाना चाहते हैं? इससे इस कंप्यूटर पर मौजूद इसकी सेटिंग्स मिट जाएंगी. यह कोड से अब भी कनेक्ट हो सकता है, और डिफ़ॉल्ट सेटिंग्स से शुरू होगा."
+
+#, python-brace-format
+#~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
+#~ msgstr "क्या \"{name}\" को हटाना चाहते हैं? यह इस कंप्यूटर पर मौजूद इसकी सेटिंग्स को हटा देता है. ब्राउज़र अभी भी कोड के साथ कनेक्ट हो सकता है और डिफ़ॉल्ट सेटिंग्स के साथ शुरू होता है."
 
 #~ msgid "Remove phone"
 #~ msgstr "फ़ोन हटाएं"
@@ -12087,6 +12065,9 @@ msgstr "∞"
 #~ msgid "Swaps a green or blue screen behind you for a colour or a picture, with no download."
 #~ msgstr "बिना किसी डाउनलोड के, आपके पीछे की हरी या नीली स्क्रीन को किसी रंग या तस्वीर से बदलता है."
 
+#~ msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
+#~ msgstr "लोग हिलते हैं तो आपके सेव किए गए लेआउट के बीच बदलता है. किसी दूसरी स्ट्रीम में दिखते हाथ उस लेआउट को लाते हैं जो वह स्ट्रीम सबसे बड़ी दिखाए. हाथ हटने के बाद आपका चुना लेआउट फिर दिखता है."
+
 #~ msgid "Switch every built-in plugin back on"
 #~ msgstr "हर इन-बिल्ट प्लगइन को फिर से चालू करें"
 
@@ -12107,6 +12088,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
+
+#~ msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
+#~ msgstr "इसे बंद करने से समायोजन सूची, ऑटोमैटिक समायोजन सेटिंग्स और पिछड़ने वाला बैनर हट जाते हैं. Telescope पहले की तरह अब भी इफ़ेक्ट, फ़्रेम रेट और बिटरेट कम करता है."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "इसे चालू करने पर आपका पासवर्ड मांगा जाएगा."
@@ -12227,6 +12211,11 @@ msgstr "∞"
 #~ msgid_plural "Telescope works without them. The Plugins tab in Settings says what went wrong."
 #~ msgstr[0] "Telescope इसके बिना काम करता है. सेटिंग्स में प्लगइन्स टैब बताता है कि क्या गड़बड़ी हुई."
 #~ msgstr[1] "Telescope इनके बिना काम करता है. सेटिंग्स में प्लगइन्स टैब बताता है कि क्या गड़बड़ी हुई."
+
+#~ msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
+#~ msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
+#~ msgstr[0] "Telescope प्लगइन के बिना काम करता है. सेटिंग्स में प्लगइन्स टैब दिखाता है कि क्या समस्या हुई."
+#~ msgstr[1] "Telescope उनके बिना काम करता है. सेटिंग्स में प्लगइन्स टैब दिखाता है कि क्या समस्या हुई."
 
 #, python-brace-format
 #~ msgid "Telescope {version} didn't start after updating, so it's held back. Try again?"
@@ -12395,6 +12384,10 @@ msgstr "∞"
 #~ msgid "The phone got hot and lowered the frame rate to {fps} fps for now."
 #~ msgstr "फ़ोन गर्म हो गया और उसने अभी के लिए फ़्रेम रेट घटाकर {fps} fps कर दिया."
 
+#, python-brace-format
+#~ msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
+#~ msgstr "फ़ोन अभी भी {live} का इस्तेमाल कर रहा है, शायद इसलिए क्योंकि सीन {tele} के लिए बहुत अंधेरा या बहुत करीब है. स्थिति बदलने पर फ़ोन {tele} पर स्विच हो जाता है."
+
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "फ़ोन निर्माता के अपने नाइट, HDR और बोकेह मोड फ़ोटो लेते समय वीडियो को रोक देते हैं"
 
@@ -12405,6 +12398,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone refused to start streaming ({error})."
 #~ msgstr "फ़ोन ने स्ट्रीमिंग शुरू करने से इनकार कर दिया ({error})."
+
+#~ msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
+#~ msgstr "फ़ोन सबसे छोटी तस्वीर भेजता है जो वर्चुअल कैमरा को अब भी भर दे, जिसे इस कंप्यूटर के लिए डिकोड करना आसान है. ज़ूम इन करने या ऑटो फ़्रेमिंग इस्तेमाल करने पर यह चुने हुए साइज़ तक बढ़ जाती है. फ़ोटो उसी साइज़ पर रहती है जिस पर शुरू हुई थी."
 
 #, python-brace-format
 #~ msgid "The phone stayed on {live} by itself, most likely too dark or too close for {tele}. It switches once it can."
@@ -12440,11 +12436,21 @@ msgstr "∞"
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "कैमरे में बदलाव के कारण फ़ोटो लेने में रुकावट आई."
 
+#~ msgid "The picture already looks right and needs no changes."
+#~ msgstr "तस्वीर पहले से ही ठीक दिख रही है और इसमें किसी बदलाव की ज़रूरत नहीं है."
+
 #~ msgid "The picture apps see on the virtual camera while nothing is streaming."
 #~ msgstr "जब कुछ भी स्ट्रीम नहीं हो रहा हो, तब ऐप्स को वर्चुअल कैमरे पर दिखने वाली तस्वीर."
 
 #~ msgid "The picture changed, so take the empty room again."
 #~ msgstr "तस्वीर बदल गई है, इसलिए खाली कमरे की तस्वीर फिर से लें."
+
+#, python-brace-format
+#~ msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
+#~ msgstr "प्लगइन का फ़ोल्डर ({folder}) प्लगइन्स फ़ोल्डर से हटा दिया गया है. प्लगइन का फिर से इस्तेमाल करने के लिए, इसे दोबारा जोड़ें."
+
+#~ msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+#~ msgstr "ग्राफ़िक्स कार्ड धीमा था, इसलिए कुछ देर के लिए प्रोसेसर डिकोड कर रहा है. इसके बाद कार्ड को फिर मौका मिलेगा."
 
 #~ msgid "The pyrnnoise package isn't installed."
 #~ msgstr "pyrnnoise पैकेज इंस्टॉल नहीं है."
@@ -12482,6 +12488,9 @@ msgstr "∞"
 #~ msgid "The update contains unexpected paths, so it wasn't installed."
 #~ msgstr "अपडेट में अनपेक्षित पाथ हैं, इसलिए इसे इंस्टॉल नहीं किया गया."
 
+#~ msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
+#~ msgstr "इस .zip वाला वर्ज़न इंस्टॉल किए गए वर्ज़न को बदल देता है और इसकी सेटिंग्स बनी रहती हैं. जोड़े गए किसी भी प्लगइन की तरह, यह शुरुआत में बंद रहता है."
+
 #~ msgid "The version in this .zip takes its place with the same settings. Like any plugin you add it starts out switched off."
 #~ msgstr "इस .zip वाला वर्ज़न उसी सेटिंग्स के साथ इसकी जगह ले लेगा. आपके द्वारा जोड़े गए किसी भी प्लगइन की तरह, यह शुरुआत में बंद रहेगा."
 
@@ -12515,6 +12524,9 @@ msgstr "∞"
 #~ msgid "This is a source checkout, so it doesn't update itself."
 #~ msgstr "यह एक सोर्स चेकआउट है, इसलिए यह खुद अपडेट नहीं होता."
 
+#~ msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
+#~ msgstr "यह विज़न पैक है, प्लगइन नहीं. बैकग्राउंड में इसकी जांच और इंस्टॉलेशन की जा रही है और डाउनलोड बैनर दिखाता है कि यह कैसा चल रहा है."
+
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "यह .cube LUT नहीं है: इसमें इसका साइज़ नहीं दिया गया है."
 
@@ -12547,6 +12559,9 @@ msgstr "∞"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "इस फ़ोन की सेव की गई कैमरा, आउटपुट, घुमाव और ज़ूम, फ़्रेमिंग और बैकग्राउंड सेटिंग्स"
+
+#~ msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
+#~ msgstr "इस प्लगइन में तकनीकी सीमाएं हैं जो शायद कभी हल नहीं होंगी. इसके पूरी तरह से सही काम करने की उम्मीद न करें."
 
 #, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
@@ -12662,6 +12677,13 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "वर्ज़न {version} आ चुका है. <a href=\"{url}\">इसके रिलीज़ पेज से इसे डाउनलोड करें</a> और इसे बदलने के लिए यहां इंस्टॉल करें."
 
+#, python-brace-format
+#~ msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
+#~ msgstr "वर्ज़न {version} आ चुका है. <a href=\"{url}\">इसे प्लगइन के रिलीज़ पेज से डाउनलोड करें</a> और मौजूदा वर्ज़न को बदलने के लिए यहाँ इंस्टॉल करें."
+
+#~ msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+#~ msgstr "पहले Vulkan डिफ़ॉल्ट है और Telescope पहले ऐसे ही ड्रॉ करता था. पहले DirectX 12 ग्राफ़िक्स कार्ड को मेमोरी में कॉपी किए बिना इफ़ेक्ट तक तस्वीरें पहुँचाने देता है. इससे इफ़ेक्ट के साथ प्रोसेसर कम लगता है, पर कार्ड के हिसाब से मेमोरी ज़्यादा लग सकती है. बदलाव रीस्टार्ट के बाद लागू होगा."
+
 #~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 #~ msgstr "ब्राउज़र का इंतज़ार है. ब्राउज़र कैमरा कार्ड पर दिख रहा कोड स्कैन करें और शुरू पर टैप करें."
 
@@ -12680,6 +12702,9 @@ msgstr "∞"
 
 #~ msgid "Warnings"
 #~ msgstr "चेतावनियां"
+
+#~ msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
+#~ msgstr "इस कंप्यूटर से जुड़े वेबकैम, कैमरे और फ़ोन. कोई एक लगाने पर वह यहाँ जुड़ जाता है."
 
 #~ msgid "What happens while someone else is in the picture"
 #~ msgstr "तस्वीर में किसी और के दिखने पर क्या हो"
@@ -12792,6 +12817,9 @@ msgstr "∞"
 #~ msgid "Without it there's no Expose for my face card and the phone meters the point you tap or the whole picture."
 #~ msgstr "इसके बिना 'मेरे चेहरे के लिए एक्सपोज़र' कार्ड नहीं होगा और फ़ोन आपके टैप किए गए पॉइंट या पूरी तस्वीर के हिसाब से मीटरिंग करेगा."
 
+#~ msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
+#~ msgstr "इसके बिना कोई फ़िल्टर्स कार्ड नहीं होता और तस्वीर शार्प, साफ़ या फ़िनिश नहीं होती है."
+
 #~ msgid "Without it there's no Fun pack card and the picture has no effects."
 #~ msgstr "इसके बिना 'फ़न पैक' कार्ड नहीं होगा और तस्वीर पर कोई इफ़ेक्ट नहीं दिखेगा."
 
@@ -12846,8 +12874,104 @@ msgstr "∞"
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "इसके बिना इसने Telescope में जो कुछ भी जोड़ा था वह हट जाता है. इसकी सेटिंग्स सुरक्षित रहती हैं ताकि जब आप इसे फिर से चालू करें तो वे काम आ सकें."
 
+#~ msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
+#~ msgstr "3D प्लगइन के बिना कोई 3D कार्ड नहीं होता और दो स्ट्रीम केवल अपने कैमरों में जाती हैं."
+
+#~ msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
+#~ msgstr "ऑटो फ़्रेमिंग प्लगइन के बिना कोई ऑटो फ़्रेमिंग कार्ड नहीं होता और ज़ूम तभी बदलता है जब आप इसे बदलते हैं."
+
+#~ msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
+#~ msgstr "ऑटोमैटिक स्ट्रीमिंग प्लगइन के बिना, ऑटोमैटिक स्ट्रीमिंग बंद हो जाती है और यह व साइन-इन विकल्प सेटिंग्स से गायब हो जाते हैं. यदि Telescope पहले साइन-इन पर खुलता था तो अब भी खुलेगा."
+
+#~ msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
+#~ msgstr "बैकग्राउंड प्लगइन के बिना कोई बैकग्राउंड कार्ड नहीं होता और बैकग्राउंड वैसा ही दिखता है जैसा कैमरा देखता है."
+
+#~ msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
+#~ msgstr "क्रोमा की प्लगइन के बिना कोई क्रोमा की कार्ड नहीं होता और ग्रीन स्क्रीन को बदला नहीं जाता है."
+
+#~ msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
+#~ msgstr "सिनेमा टूल्स प्लगइन के बिना कोई सिनेमा टूल्स कार्ड नहीं होता और प्रीव्यू केवल तस्वीर दिखाता है."
+
+#~ msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
+#~ msgstr "कलर ग्रेडिंग प्लगइन के बिना कोई कलर ग्रेडिंग कार्ड नहीं होता और तस्वीर में कैमरे के रंग होते हैं."
+
+#~ msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
+#~ msgstr "डेस्क और डॉक्यूमेंट मोड प्लगइन के बिना कोई डेस्क मोड कार्ड नहीं होता और तस्वीर वैसी ही दिखती है जैसी कैमरा देखता है."
+
+#~ msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
+#~ msgstr "'मेरे चेहरे के लिए एक्सपोज़ करें' प्लगइन के बिना कोई 'मेरे चेहरे के लिए एक्सपोज़ करें' कार्ड नहीं होता और फ़ोन आपके टैप किए गए पॉइंट या पूरी तस्वीर को मीटर करता है."
+
+#~ msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
+#~ msgstr "फ़न पैक प्लगइन के बिना कोई फ़न पैक कार्ड नहीं होता और तस्वीर में कोई इफ़ेक्ट नहीं होता."
+
+#~ msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
+#~ msgstr "कीबोर्ड शॉर्टकट प्लगइन के बिना कोई भी शॉर्टकट कुछ नहीं करता और कीबोर्ड शॉर्टकट सेटिंग्स में नहीं होता (प्लगइन फिर से चालू होने पर आपके शॉर्टकट सुरक्षित रहते हैं)."
+
+#~ msgid "Without the MCP server plugin AI apps can't connect to Telescope."
+#~ msgstr "MCP सर्वर प्लगइन के बिना AI ऐप्स Telescope से कनेक्ट नहीं हो सकते."
+
+#~ msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
+#~ msgstr "माइक्रोफ़ोन प्लगइन के बिना माइक्रोफ़ोन कार्ड या ट्रे मेन्यू में म्यूट करने का विकल्प नहीं होता, और Telescope वर्चुअल माइक्रोफ़ोन नहीं बनाता."
+
+#~ msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
+#~ msgstr "मॉनिटरिंग प्लगइन के बिना कोई फ़ोन कार्ड नहीं होता और कम बैटरी या गर्म फ़ोन के बारे में कुछ भी चेतावनी नहीं देता."
+
+#~ msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
+#~ msgstr "नेम टैग प्लगइन के बिना कोई नेम टैग कार्ड नहीं होता और तस्वीर पर कुछ भी नहीं बनाया जाता है."
+
+#~ msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
+#~ msgstr "ऑन एयर साइन प्लगइन के बिना सेटिंग्स में कोई ऑन एयर टैब नहीं होता और कोई साइन या वेबहुक नहीं होता."
+
+#~ msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
+#~ msgstr "फ़ोटो प्लगइन के बिना कोई फ़ोटो कार्ड नहीं होता और कोई 'फ़ोटो लें' शॉर्टकट नहीं होता."
+
+#~ msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
+#~ msgstr "फ़ोटोट्रैप प्लगइन के बिना फ़ोटोट्रैप कार्ड नहीं होता और कुछ भी हलचल के लिए नहीं देखा जाता."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "प्रीसेट प्लगइन के बिना हेडर में कोई प्रीसेट बटन नहीं होता (आपके सेव किए गए प्रीसेट डिलीट नहीं होते)."
+
+#~ msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
+#~ msgstr "प्रीव्यू प्लगइन के बिना विंडो में तस्वीर नहीं दिखती लेकिन वर्चुअल कैमरे का इस्तेमाल करने वाले ऐप्स को यह मिलती रहती है."
+
+#~ msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
+#~ msgstr "प्राइवेसी ब्लर प्लगइन के बिना कोई प्राइवेसी ब्लर कार्ड नहीं होता और किसी के अंदर आने पर कुछ भी छिपाया नहीं जाता है."
+
+#~ msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
+#~ msgstr "QR कोड रीडर प्लगइन के बिना कोई QR कोड कार्ड नहीं होता और तस्वीर में मौजूद कोड को अनदेखा कर दिया जाता है."
+
+#~ msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
+#~ msgstr "सेटअप गाइड प्लगइन के बिना सेटअप चेकलिस्ट कभी नहीं दिखती, तब भी नहीं जब अभी कुछ भी सेट न किया गया हो."
+
+#~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
+#~ msgstr "कई कैमरे एक तस्वीर में प्लगइन के बिना कोई 'एक तस्वीर' कार्ड नहीं होता और हर स्ट्रीम सिर्फ़ अपने कैमरे पर जाती है."
+
+#~ msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
+#~ msgstr "स्टारगेज़र प्लगइन के बिना स्टारगेज़र कार्ड नहीं होता और कोई फ़्रेम स्टैक नहीं होता."
+
+#~ msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
+#~ msgstr "Stats प्लगइन के बिना कोई Stats कार्ड नहीं होता. स्ट्रीम पर कोई असर नहीं पड़ता."
+
+#~ msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
+#~ msgstr "स्ट्रीम आउटपुट प्लगइन के बिना कोई स्ट्रीम आउटपुट कार्ड नहीं होता और स्ट्रीम उसी साइज़ और फ़ॉर्मैट का इस्तेमाल करती हैं जो फ़ोन चुनता है."
+
+#~ msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
+#~ msgstr "टेलीप्रॉम्प्टर प्लगइन के बिना कोई टेलीप्रॉम्प्टर कार्ड नहीं होता और फ़ोन कभी कोई स्क्रिप्ट नहीं दिखाता."
+
+#~ msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
+#~ msgstr "घुमाव और ज़ूम प्लगइन के बिना कोई घुमाव और ज़ूम कार्ड नहीं होता और तस्वीर बिल्कुल वैसे ही बाहर जाती है जैसे फ़ोन उसे भेजता है."
+
+#~ msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
+#~ msgstr "वेट स्क्रीन प्लगइन के बिना वेट स्क्रीन सेटिंग्स में नहीं दिखता और स्ट्रीम्स के बीच ऐप्स को काली तस्वीर या कुछ भी नहीं दिख सकता."
+
 #~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
 #~ msgstr "Webcams प्लगइन के बिना वेबकैम डिवाइस पिकर में नहीं होते और वेबकैम कार्ड भी हट जाता है."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+#~ msgstr "वेबकैम प्लगइन के बिना वेबकैम स्रोत की सूची में नहीं हैं, और वेबकैम कार्ड भी गायब है."
+
+#~ msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
+#~ msgstr "प्लगइन के बिना, इसने Telescope में जो जोड़ा था वह हट जाता है. इसकी सेटिंग्स तब के लिए सेव रहती हैं जब आप इसे वापस चालू करते हैं."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "यह iPhone या ब्राउज़र वाले किसी भी डिवाइस पर काम करता है और कुछ भी इंस्टॉल करने की ज़रूरत नहीं है."
@@ -12868,6 +12992,11 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version}, and settings that didn't exist then are ignored."
 #~ msgstr "तब से अब तक के नए फ़ीचर हट जाएंगे. Lua में लिखे प्लगइन्स {version} में नहीं चलते, और जो सेटिंग्स तब मौजूद नहीं थीं उन्हें अनदेखा कर दिया जाता है."
+
+#~ msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
+#~ msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
+#~ msgstr[0] "आपने इसे प्लगइन्स में बंद कर दिया था. इसे वापस पाने के लिए, सेटिंग्स में प्लगइन्स खोलें और इसे चालू करें."
+#~ msgstr[1] "आपने इन्हें प्लगइन्स में बंद कर दिया था. इन्हें वापस पाने के लिए, सेटिंग्स में प्लगइन्स खोलें और उन्हें चालू करें."
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "आपका डेस्कटॉप आपसे ग्लोबल शॉर्टकट की पुष्टि करने को कहता है, और आप इसकी अपनी सेटिंग्स में उनकी कीज़ बदल सकते हैं. तय की गई की प्रत्येक के आगे दिखती है."

@@ -299,7 +299,7 @@ export component PreviewCard inherits Rectangle {
                     hue: Theme.plugin-hue("preview");
                     checked: skeleton-on;
                     tip: @tr("Skeleton");
-                    tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only, not in the camera output.");
+                    tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only.");
                     shortcut: "skeleton";
                     toggled(on) => { root.skeleton-clicked(); }
                 }
@@ -313,7 +313,7 @@ export component PreviewCard inherits Rectangle {
                     checked: lenses-on;
                     enabled: lenses-enabled;
                     tip: @tr("Lens outlines");
-                    tip-detail: @tr("Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output.");
+                    tip-detail: @tr("Always outline what the phone's longer lenses see, on the preview only.");
                     shortcut: "lens_outlines";
                     toggled(on) => { root.lenses-clicked(); }
                 }

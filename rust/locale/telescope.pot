@@ -75,7 +75,7 @@ msgstr ""
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr ""
 
-msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgid "A Windows Firewall rule blocks Telescope on this network. Allow replaces it and lets devices on this network reach Telescope and nothing else."
 msgstr ""
 
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
@@ -289,7 +289,7 @@ msgstr ""
 msgid "Allow USB debugging on the phone."
 msgstr ""
 
-msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
+msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late."
 msgstr ""
 
 msgid "Allow the camera on the phone"
@@ -326,7 +326,7 @@ msgstr ""
 msgid "Always fix lens distortion."
 msgstr ""
 
-msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
+msgid "Always outline what the phone's longer lenses see, on the preview only."
 msgstr ""
 
 msgid "An AI app"
@@ -372,9 +372,6 @@ msgid "Android phone"
 msgstr ""
 
 msgid "Android through scrcpy"
-msgstr ""
-
-msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
@@ -452,6 +449,9 @@ msgstr ""
 msgid "Apps list it as “{name}”"
 msgstr ""
 
+msgid "Apps using the virtual camera still get the picture."
+msgstr ""
+
 msgid "Armed"
 msgstr ""
 
@@ -483,7 +483,7 @@ msgstr ""
 msgid "Aspect ratio"
 msgstr ""
 
-msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
+msgid "At least this long from the start of one photo to the start of the next."
 msgstr ""
 
 msgid "Audio"
@@ -535,7 +535,7 @@ msgstr ""
 msgid "Automatic adjustments"
 msgstr ""
 
-msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
+msgid "Automatic follows what your system picks. A change applies after a restart."
 msgstr ""
 
 msgid "Automatic streaming"
@@ -600,6 +600,9 @@ msgid "Being written"
 msgstr ""
 
 msgid "Best quality"
+msgstr ""
+
+msgid "Between streams apps might see a black picture or nothing at all."
 msgstr ""
 
 msgid "Big and small"
@@ -1101,7 +1104,7 @@ msgstr ""
 msgid "Click a point on the picture. Esc cancels."
 msgstr ""
 
-msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
+msgid "Click one person on the preview to follow only them."
 msgstr ""
 
 msgid "Click something white or grey in the picture and the white balance is set from it."
@@ -1587,9 +1590,6 @@ msgstr ""
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr ""
 
-msgid "Cut the wait for the next tooltip to a short rest."
-msgstr ""
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr ""
 
@@ -1626,7 +1626,7 @@ msgstr ""
 msgid "Daylight"
 msgstr ""
 
-msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
+msgid "Decode the Light format on the graphics card from the next stream on."
 msgstr ""
 
 msgid "Decoded"
@@ -1852,7 +1852,7 @@ msgstr ""
 msgid "Drag towards a colour to add it."
 msgstr ""
 
-msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
+msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr ""
 
 msgid "Draw zone"
@@ -2411,7 +2411,7 @@ msgstr ""
 msgid "Global shortcuts"
 msgstr ""
 
-msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+msgid "Global shortcuts aren't available on this desktop. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
 msgstr ""
 
 msgid "Glow"
@@ -2534,7 +2534,7 @@ msgstr ""
 msgid "Heavy"
 msgstr ""
 
-msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
+msgid "Heavy effects work less often while frames run late or the computer is saving power."
 msgstr ""
 
 msgid "Height"
@@ -2928,15 +2928,12 @@ msgid_plural "It needs {plugins}, which are switched off."
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
-msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
+msgid "It ran into an error and is off until Telescope restarts."
+msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "It stays in your sources and shows in the picker again."
-msgstr ""
-
-msgid "It stays in your sources but leaves the picker."
+msgid "It stays in your sources."
 msgstr ""
 
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
@@ -2948,6 +2945,9 @@ msgstr ""
 msgid "Its settings are saved for when you switch it back on."
 msgstr ""
 
+msgid "Its settings carry over. Like any added plugin, it's switched off at first."
+msgstr ""
+
 msgid "JPEG"
 msgstr ""
 
@@ -2955,9 +2955,6 @@ msgid "JPEG quality"
 msgstr ""
 
 msgid "JPEG quality is set by the camera"
-msgstr ""
-
-msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
 msgstr ""
 
 msgid "Just one more step"
@@ -3080,16 +3077,10 @@ msgstr ""
 msgid "LensLink Camera"
 msgstr ""
 
-msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
-msgstr ""
-
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr ""
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr ""
-
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3348,6 +3339,9 @@ msgstr ""
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr ""
 
+msgid "Lower the bitrate and frame rate when the connection is slow and Bitrate is set to Dynamic."
+msgstr ""
+
 msgid "Lucky"
 msgstr ""
 
@@ -3560,9 +3554,6 @@ msgstr ""
 msgid "Moblin"
 msgstr ""
 
-msgid "Moblin is removed from Add a source and its phones from the source picker."
-msgstr ""
-
 msgid "Mode"
 msgstr ""
 
@@ -3682,9 +3673,6 @@ msgid "Network presence unavailable"
 msgstr ""
 
 msgid "Network stream"
-msgstr ""
-
-msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3968,10 +3956,13 @@ msgstr ""
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr ""
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it."
 msgstr ""
 
 msgid "Nothing to remove"
+msgstr ""
+
+msgid "Nothing warns you about a low battery or a hot phone."
 msgstr ""
 
 msgid "Nothing yet"
@@ -4584,7 +4575,7 @@ msgstr ""
 msgid "Pill"
 msgstr ""
 
-msgid "Pin this stream so it can't be moved or changed until it is unlocked."
+msgid "Pin this stream so it can't be moved or changed."
 msgstr ""
 
 msgid "Pin to the bottom bar"
@@ -4971,7 +4962,7 @@ msgid "Remove"
 msgstr ""
 
 #, python-brace-format
-msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgid "Remove \"{name}\" from your sources?"
 msgstr ""
 
 #, python-brace-format
@@ -4983,7 +4974,7 @@ msgid "Remove \"{name}\"? This deletes its camera settings on this computer and 
 msgstr ""
 
 #, python-brace-format
-msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
+msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code."
 msgstr ""
 
 msgid "Remove LUT"
@@ -5803,6 +5794,9 @@ msgstr ""
 msgid "Shortcuts"
 msgstr ""
 
+msgid "Shorten the delay right after another tooltip."
+msgstr ""
+
 #, python-brace-format
 msgid "Shot {n} of {m}"
 msgstr ""
@@ -6510,6 +6504,9 @@ msgstr ""
 msgid "Streams"
 msgstr ""
 
+msgid "Streams use the size and format the phone picks."
+msgstr ""
+
 msgid "Strength"
 msgstr ""
 
@@ -6541,7 +6538,7 @@ msgstr ""
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr ""
 
-msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
+msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
 msgstr ""
 
 msgid "Swaps position and size with the stream you pick."
@@ -6614,9 +6611,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr ""
-
-msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr ""
 
 msgid "Switching needs a restart."
@@ -6942,6 +6936,12 @@ msgstr ""
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
 msgstr ""
 
+msgid "Telescope still lowers effects, frame rate and bitrate as before."
+msgstr ""
+
+msgid "Telescope still opens at sign-in if it did before."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr ""
 
@@ -6966,11 +6966,6 @@ msgid ""
 "\n"
 "Whoever controls a plugin's repo on GitHub (its author, or anyone who gets into their account) can then run new code on this computer every time they publish a release. Only switch this on if you trust all of them with that."
 msgstr ""
-
-msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
-msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
-msgstr[0] ""
-msgstr[1] ""
 
 #, python-brace-format
 msgid "Telescope {version} is available"
@@ -7078,6 +7073,9 @@ msgid "The Linux part that provides the virtual camera"
 msgstr ""
 
 msgid "The On Air webhook failed"
+msgstr ""
+
+msgid "The Plugins tab in Settings shows what went wrong."
 msgstr ""
 
 msgid "The Telescope app on the phone was signed differently. Uninstall it on the phone, then try again."
@@ -7461,7 +7459,7 @@ msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz 
 msgstr ""
 
 #, python-brace-format
-msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
+msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}."
 msgstr ""
 
 msgid "The phone is streaming to another computer."
@@ -7504,7 +7502,7 @@ msgstr ""
 msgid "The phone rejected the request to start streaming ({error})."
 msgstr ""
 
-msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
+msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."
 msgstr ""
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
@@ -7517,6 +7515,9 @@ msgid "The phone stopped streaming"
 msgstr ""
 
 msgid "The phone took too long to take the photo."
+msgstr ""
+
+msgid "The phone uses its own automatic settings."
 msgstr ""
 
 msgid "The phone's H.264 encoder stopped"
@@ -7581,7 +7582,7 @@ msgid_plural "The photos arrived late. Saved {name} and {n} more"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "The picture already looks right and needs no changes."
+msgid "The picture already looks right."
 msgstr ""
 
 msgid "The picture can wobble for a moment during the switch."
@@ -7634,7 +7635,7 @@ msgid "The plugin's files couldn't be read."
 msgstr ""
 
 #, python-brace-format
-msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
+msgid "The plugin's folder ({folder}) is deleted from the plugins folder."
 msgstr ""
 
 msgid "The preset the shortcut applies"
@@ -7646,7 +7647,7 @@ msgstr ""
 msgid "The processor"
 msgstr ""
 
-msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+msgid "The processor is decoding for a while because the graphics card was too slow."
 msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
@@ -7738,9 +7739,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
-msgstr ""
-
-msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
 msgstr ""
 
 msgid "The version of Telescope you're running"
@@ -7983,7 +7981,7 @@ msgstr ""
 msgid "This is a source checkout. Update it with git."
 msgstr ""
 
-msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
+msgid "This is the vision pack, not a plugin. It's being checked and installed in the background."
 msgstr ""
 
 msgid "This isn't a .cube LUT because the size is missing."
@@ -8065,7 +8063,7 @@ msgstr ""
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr ""
 
-msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
+msgid "This plugin has technical limitations that will likely never get resolved."
 msgstr ""
 
 msgid "This plugin is always on while `telescope-rs dev --plugin` loads it."
@@ -8598,7 +8596,7 @@ msgstr ""
 
 #. keep the <a href="{url}"> link
 #, python-brace-format
-msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
+msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
 msgstr ""
 
 msgid "Version, log, bug reports and help."
@@ -8641,7 +8639,7 @@ msgstr ""
 msgid "Vulkan first"
 msgstr ""
 
-msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+msgid "Vulkan first is the default. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
 msgstr ""
 
 msgid "W"
@@ -8747,7 +8745,7 @@ msgstr ""
 msgid "Webcams and capture cards can't be used on a Mac yet."
 msgstr ""
 
-msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer."
 msgstr ""
 
 msgid "Webhook"
@@ -8923,105 +8921,6 @@ msgstr ""
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr ""
 
-msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
-msgstr ""
-
-msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
-msgstr ""
-
-msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
-msgstr ""
-
-msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
-msgstr ""
-
-msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
-msgstr ""
-
-msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
-msgstr ""
-
-msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
-msgstr ""
-
-msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
-msgstr ""
-
-msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
-msgstr ""
-
-msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
-msgstr ""
-
-msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
-msgstr ""
-
-msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
-msgstr ""
-
-msgid "Without the MCP server plugin AI apps can't connect to Telescope."
-msgstr ""
-
-msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
-msgstr ""
-
-msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
-msgstr ""
-
-msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
-msgstr ""
-
-msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
-msgstr ""
-
-msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
-msgstr ""
-
-msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr ""
-
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr ""
-
-msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
-msgstr ""
-
-msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
-msgstr ""
-
-msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
-msgstr ""
-
-msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
-msgstr ""
-
-msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
-msgstr ""
-
-msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr ""
-
-msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
-msgstr ""
-
-msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
-msgstr ""
-
-msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
-msgstr ""
-
-msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
-msgstr ""
-
-msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
-msgstr ""
-
-msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
-msgstr ""
-
-msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
-msgstr ""
-
 msgid "Work out the shape from the corners."
 msgstr ""
 
@@ -9073,8 +8972,8 @@ msgstr ""
 msgid "You picked a camera that isn't a phone."
 msgstr ""
 
-msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
-msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
+msgid "You turned this off in Plugins."
+msgid_plural "You turned these off in Plugins."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -9106,6 +9005,9 @@ msgid "Your password is required."
 msgstr ""
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
+msgid "Your saved presets aren't deleted."
 msgstr ""
 
 msgid "Your settings couldn't be read"

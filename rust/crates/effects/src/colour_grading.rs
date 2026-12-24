@@ -59,7 +59,7 @@ const AUTO_LABEL_NO_STREAM: &str = n_("No stream");
 const AUTO_LABEL_NO_PICTURE: &str = n_("No picture");
 const AUTO_LOOKING: &str = n_("Analysing the picture…");
 const AUTO_NO_PICTURE: &str = n_("No steady picture to analyse. Try again while nothing moves.");
-const AUTO_NOTHING: &str = n_("The picture already looks right and needs no changes.");
+const AUTO_NOTHING: &str = n_("The picture already looks right.");
 const AUTO_TAKEN_OFF: &str = n_("Nothing needs changing. Auto's earlier changes were removed.");
 const AUTO_CHANGED: &str = n_("Auto changed {parts}.");
 const AUTO_NO_FACE: &str = n_("No face found. Auto used the background and brightness.");
@@ -1086,7 +1086,6 @@ impl Plugin for ColourGradingPlugin {
             name: NAME.into(),
             title: n_("Colour grading").into(),
             about: n_("Change the look of the picture with colour wheels, curves and LUT files.").into(),
-            when_off: n_("Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours.").into(),
             category: "look".into(),
             icon: "colour".into(),
             // Auto reads the picture clean, before the other steps change it

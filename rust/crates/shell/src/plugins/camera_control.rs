@@ -2331,7 +2331,7 @@ impl Plugin for CameraControl {
             name: "camera_control".into(),
             title: "Camera".into(),
             about: "Exposure, white balance, focus, lenses and the phone camera's other settings.".into(),
-            when_off: "Without it there's no Camera card and the phone uses its own automatic settings.".into(),
+            when_off: n_("The phone uses its own automatic settings.").into(),
             category: "camera".into(),
             icon: "camera".into(),
             in_presets: true,

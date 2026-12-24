@@ -656,7 +656,7 @@ impl FramingPlugin {
         let fits: Vec<String> = FRAMINGS.iter().chain(&SPEEDS).chain(&ROOMS).map(|t| tr(t)).collect();
         json!({"switch-name": tr(TITLE), "switch-help": tr(SWITCH_TIP), "framing-tip": tr(FRAMING_TIP), "speed-tip": tr(SPEED_TIP),
                "room-tip": tr(ROOM_TIP), "hand-name": tr(HAND_NAME), "hand-detail": tr(HAND_DETAIL), "pick-name": tr("Follow one person"), "pick-text": tr("Pick someone"), "pick-again-text": tr("Pick someone else"),
-               "pick-tip": tr("Click one person on the preview and Auto framing follows only them, not whoever else is in view."), "all-text": tr("Follow everyone"),
+               "pick-tip": tr("Click one person on the preview to follow only them."), "all-text": tr("Follow everyone"),
                "pick-blocked-tip": tr("People can't be picked while the preview shows a combined picture or another camera. Switch 3D or One picture off, or show a single camera."),
                "all-tip": tr("Frame everyone in view again."), "fits": fits.join("\n")})
     }
@@ -1180,7 +1180,6 @@ impl Plugin for FramingPlugin {
             name: NAME.into(),
             title: TITLE.into(),
             about: n_("Zoom and pan to keep you in the picture as you move.").into(),
-            when_off: n_("Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it.").into(),
             category: "vision".into(),
             icon: "framing".into(),
             optional: true,

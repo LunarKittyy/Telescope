@@ -90,9 +90,6 @@ Picture
 Orientation
 : **Auto**, **Portrait**, **Landscape left** or **Landscape right**. Only the phone's screen changes, and auto-rotate still works.
 
-Close preview
-: Ends Preview.
-
 Without a stream the cog shows only **Picture**, **Orientation** and **Close preview**.
 
 ## Auto-rotate {#auto-rotate}

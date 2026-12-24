@@ -47,7 +47,7 @@ It can't connect
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**{{ <button_icon name="play" /> }}. The stream, effects and virtual camera work as at home.
+Click **Start streaming**{{ <button_icon name="play" /> }}.
 
 ## Check the path {#path .step}
 
