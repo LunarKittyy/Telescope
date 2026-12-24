@@ -102,7 +102,7 @@ fn every_test_file_is_in_its_crates_one_test_program() {
     assert!(left_out.is_empty(), "add a `mod` line to tests/all.rs for {left_out:?}, or they never run");
 }
 
-/// CI's first part names its test programs one by one (.github/workflows/rust.yml), and one that isn't there would only run here.
+/// CI names most test programs one by one (.github/workflows/rust.yml), and one that isn't there would only run here.
 #[test]
 fn every_test_program_runs_on_ci() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -120,7 +120,7 @@ fn every_test_program_runs_on_ci() {
     }
     assert!(programs.len() > 10 && on_ci.contains(&"--lib") && on_ci.contains(&"--bins"), "{programs:?} {on_ci:?}");
     programs.retain(|name| !listed(name));
-    assert!(programs.is_empty(), "add --test {programs:?} to `programs` of part 1 in .github/workflows/rust.yml, or CI never runs it");
+    assert!(programs.is_empty(), "add --test {programs:?} to `programs` in .github/workflows/rust.yml, or CI never runs it");
 }
 
 // ── Who may use whom inside a crate ───────────────────────────────────────────────────
