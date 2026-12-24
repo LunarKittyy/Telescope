@@ -1562,9 +1562,6 @@ msgstr "Telescope'un oturum açılışında açılması durdurulamadı: {error}"
 msgid "Couldn't take the photo"
 msgstr "Fotoğraf çekilemedi"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "VB-Cable paketten çıkarılamadı. Tekrar dene veya kendi sitelerinden edin."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "adb paketten çıkarılamadı. Tekrar dene."
 
@@ -8745,9 +8742,6 @@ msgstr "VB-Audio Virtual Cable gerekli. VB-Audio tarafından sunulan ücretsiz b
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "VB-Audio'nun indirme dosyası Telescope'un bu sürümünden sonra değişti. Bunun yerine kendi sitelerinden edin."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "VB-Audio'nun sitesinde artık kurulum dosyası yok. Bunun yerine dosyayı kendi sitesinden edin."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "VB-Cable, vb-audio.com adresinden indirilir ve yönetici erişimi isteyen kurulumu açılır. Sonrasında bilgisayarı yeniden başlat."
 
@@ -10919,6 +10913,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "{version} sürümünün ihtiyaç duyduğu Python kütüphaneleri kurulamadı. Bunun için internet ve yazabileceği bir klasör ({folder}) gerekir. Hiçbir şey değiştirilmedi."
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "VB-Cable paketten çıkarılamadı. Tekrar dene veya kendi sitelerinden edin."
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "Bu resim kullanılamadı: {problem}. Geçerli bekleme ekranı korunuyor."
@@ -12854,6 +12851,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audio'nun indirme dosyasında artık eski kurulum bulunmuyor. Bunun yerine kendi sitelerinden edin."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "VB-Audio'nun sitesinde artık kurulum dosyası yok. Bunun yerine dosyayı kendi sitesinden edin."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-Audio sitesi VB-Cable'ı teslim etmedi. Daha sonra tekrar dene veya kendi sitelerinden edin."

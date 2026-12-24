@@ -1559,9 +1559,6 @@ msgstr "サインイン時にTelescopeを開く設定を解除できませんで
 msgid "Couldn't take the photo"
 msgstr "写真を撮影できませんでした"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "VB-Cableを展開できませんでした。再試行するか、公式サイトから入手してください。"
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "adbを展開できませんでした。再試行してください。"
 
@@ -8727,9 +8724,6 @@ msgstr "VB-Audio Virtual Cableが必要です。VB-Audioによる無料の仮想
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "このバージョンのTelescope以降にVB-Audioのダウンロード内容が変更されました。代わりに公式サイトから入手してください。"
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "VB-Audioのダウンロードにセットアップ ファイルが含まれなくなりました。VB-Audioのサイトから入手してください。"
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "vb-audio.comからVB-Cableがダウンロードされ、セットアップが開いて管理者権限を求められます。完了後にコンピューターを再起動してください。"
 
@@ -10892,6 +10886,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "{version}に必要なPythonライブラリを設定できませんでした。インターネット接続と書き込み可能なフォルダー（{folder}）が必要です。変更は行われませんでした。"
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "VB-Cableを展開できませんでした。再試行するか、公式サイトから入手してください。"
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "その画像を使用できませんでした: {problem}。現在の待機画面を保持します。"
@@ -12826,6 +12823,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audioのダウンロードに従来のインストーラーが含まれていません。代わりに公式サイトから入手してください。"
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "VB-Audioのダウンロードにセットアップ ファイルが含まれなくなりました。VB-Audioのサイトから入手してください。"
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-AudioのサイトからVB-Cableを取得できませんでした。後ほど再試行するか、公式サイトから入手してください。"

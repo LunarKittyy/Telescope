@@ -1559,9 +1559,6 @@ msgstr "无法取消 Telescope 登录时自动打开：{error}"
 msgid "Couldn't take the photo"
 msgstr "无法拍照"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "无法解压 VB-Cable。请重试，或从其网站获取。"
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "无法解压 adb。请重试。"
 
@@ -8727,9 +8724,6 @@ msgstr "需要 VB-Audio Virtual Cable。这是 VB-Audio 提供的免费虚拟音
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "VB-Audio 的下载内容自此 Telescope 版本发布后发生了变化。请改为从其网站获取。"
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "从 VB-Audio 下载的内容中不再包含安装程序。请直接前往其网站获取。"
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "将从 vb-audio.com 下载 VB-Cable 并打开安装程序，此操作需要管理员权限。完成后请重启电脑。"
 
@@ -10892,6 +10886,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "无法配置 {version} 所需的 Python 库。这需要联网以及可写入的文件夹（{folder}）。未做任何更改。"
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "无法解压 VB-Cable。请重试，或从其网站获取。"
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "无法使用此图像：{problem}。将保留当前等待画面。"
@@ -12826,6 +12823,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audio 的下载内容不再包含原有的安装程序。请改为从其网站获取。"
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "从 VB-Audio 下载的内容中不再包含安装程序。请直接前往其网站获取。"
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-Audio 网站未提供 VB-Cable 下载。稍后重试，或从其官方网站获取。"

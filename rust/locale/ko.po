@@ -1559,9 +1559,6 @@ msgstr "Telescope가 로그인 시 자동 시작되지 않도록 설정하지 �
 msgid "Couldn't take the photo"
 msgstr "사진을 찍을 수 없어요"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "VB-Cable 압축을 풀지 못했어요. 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "adb 압축을 풀지 못했어요. 다시 시도해 보세요."
 
@@ -8727,9 +8724,6 @@ msgstr "VB-Audio Virtual Cable이 필요해요. VB-Audio에서 제공하는 무�
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "이 Telescope 버전이 출시된 이후 VB-Audio의 다운로드 파일이 변경되었어요. 대신 해당 사이트에서 직접 다운로드하세요."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "VB-Audio의 다운로드 파일에 더 이상 설치 파일이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "vb-audio.com에서 VB-Cable을 다운로드하고 설치 프로그램을 열면 관리자 권한을 요청해요. 이후 컴퓨터를 다시 시작하세요."
 
@@ -10892,6 +10886,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "{version}에 필요한 Python 라이브러리를 설정할 수 없어요. 인터넷 연결과 쓰기 가능한 폴더({folder})가 필요해요. 아무것도 변경되지 않았어요."
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "VB-Cable 압축을 풀지 못했어요. 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "해당 이미지를 사용할 수 없어요: {problem}. 현재 대기 화면을 유지해요."
@@ -12826,6 +12823,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audio 다운로드 파일에 기존 설치 프로그램이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "VB-Audio의 다운로드 파일에 더 이상 설치 파일이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-Audio 사이트에서 VB-Cable을 제공하지 않았어요. 나중에 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."

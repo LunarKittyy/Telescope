@@ -2,6 +2,7 @@
 
 pub mod accessory;
 pub mod actions;
+pub mod admin_start;
 pub mod adb;
 pub mod audio;
 pub mod bar;

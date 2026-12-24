@@ -1559,9 +1559,6 @@ msgstr "Không thể dừng việc Telescope tự mở khi đăng nhập: {error
 msgid "Couldn't take the photo"
 msgstr "Không chụp được ảnh"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "Không thể giải nén VB-Cable. Hãy thử lại hoặc tải từ trang web của họ."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "Không thể giải nén adb. Hãy thử lại."
 
@@ -8727,9 +8724,6 @@ msgstr "Yêu cầu VB-Audio Virtual Cable. Đây là cáp âm thanh ảo miễn 
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "Bản tải về của VB-Audio đã thay đổi kể từ phiên bản Telescope này. Thay vào đó hãy tải từ trang web của họ."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "Bản tải về của VB-Audio không còn tệp cài đặt. Thay vào đó, hãy lấy tệp từ trang web của họ."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "VB-Cable được tải về từ vb-audio.com và trình cài đặt sẽ mở ra để yêu cầu quyền quản trị. Hãy khởi động lại máy tính sau đó."
 
@@ -10892,6 +10886,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "Không thể thiết lập các thư viện Python mà {version} cần. Việc này cần có mạng internet và một thư mục có quyền ghi ({folder}). Chưa có gì thay đổi."
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "Không thể giải nén VB-Cable. Hãy thử lại hoặc tải từ trang web của họ."
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "Không thể dùng ảnh đó: {problem}. Vẫn giữ màn hình chờ hiện tại."
@@ -12826,6 +12823,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "Bản tải về của VB-Audio không còn bộ cài đặt như trước. Thay vào đó hãy tải từ trang web của họ."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "Bản tải về của VB-Audio không còn tệp cài đặt. Thay vào đó, hãy lấy tệp từ trang web của họ."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "Trang web của VB-Audio không gửi VB-Cable. Hãy thử lại sau hoặc tải từ trang web của họ."
