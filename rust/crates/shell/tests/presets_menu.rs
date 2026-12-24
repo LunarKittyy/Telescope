@@ -208,7 +208,7 @@ fn the_tooltip_says_which_preset_is_in_use() {
         rest(&w);
         labelled(&w, "Presets").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap().accessible_description().unwrap_or_default().to_string()
     };
-    for width in [1300.0, 480.0] {
+    for width in [1300.0, 300.0] {
         *level.lock().unwrap() = 3;
         assert!(w.state.borrow_mut().save_now());
         w.process();
