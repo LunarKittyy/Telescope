@@ -107,6 +107,19 @@ fn a_section_hears_when_its_tab_comes_on_screen() {
 }
 
 #[test]
+fn settings_open_where_they_were_left_after_the_tray_put_them_away() {
+    let (r, win, _) = opened("settings-put-away", vec![("one", "general"), ("two", "video")]);
+    win.show_tab("video");
+    win.ui.hide().unwrap();
+    drop(win);
+    telescope_shell::asleep::there_and_back(&r.w).unwrap();
+    assert!(settings::current().is_none(), "the window went too");
+    settings::open(&r.w, "");
+    assert_eq!(settings::current().expect("built again").current_tab(), "video");
+    settings::forget();
+}
+
+#[test]
 fn a_section_that_cant_refresh_switches_its_plugin_off_and_the_window_carries_on() {
     let (r, win, heard) = opened("settings-cant-refresh", vec![("broken", "general"), ("fine", "general")]);
     assert!(shown(&heard).is_empty(), "the plugin is off after its first panic");

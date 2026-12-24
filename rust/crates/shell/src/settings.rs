@@ -191,6 +191,8 @@ fn poll_updates(admin: &dyn PluginAdmin) -> bool {
 
 thread_local! {
     static SETTINGS: RefCell<Option<Rc<Settings>>> = const { RefCell::new(None) };
+    /// The tab a window that was put away had open.
+    static LEFT_ON: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 /// The settings window, once it's been built.
@@ -265,8 +267,11 @@ pub fn open(window: &Rc<Window>, tab: &str) {
         slint::Timer::single_shot(std::time::Duration::from_millis(500), || (crate::window::app_hooks().release_memory)());
     }
     let coming_up = !settings.ui.window().is_visible();
+    let left_on = LEFT_ON.take();
     if !tab.is_empty() {
         settings.show_tab(tab);
+    } else if first && !left_on.is_empty() {
+        settings.show_tab(&left_on);
     }
     crate::window::set_app_icon(&settings.ui);
     let _ = settings.ui.show();
@@ -293,6 +298,14 @@ pub fn switch_on(window: &Rc<Window>, name: &str) {
     open(window, "plugins");
     if let Some(settings) = current() {
         settings.request(Request::Switch { name: name.into(), on: true });
+    }
+}
+
+/// Goes with the main window it belongs to. The next open is on the tab it was left on.
+pub(crate) fn put_away() {
+    if let Some(settings) = current() {
+        LEFT_ON.set(settings.current_tab());
+        forget();
     }
 }
 
