@@ -8,7 +8,7 @@ fn stat(id: &str, value: &str) -> BarStat {
 /// A bar 600 wide with the three readouts reading, each 40 wide.
 fn bar(width: f32) -> Bar {
     let mut b = Bar::new();
-    b.set_metrics(Metrics { width, pad: 16.0, gap: 16.0, chip: 24.0 });
+    b.set_metrics(Metrics { width, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
     b.set_own(vec![stat(CAMERA, "Phone"), stat(FPS, "30"), stat(THROUGHPUT, "12 Mbps")]);
     b
 }
@@ -111,7 +111,7 @@ fn a_narrow_bar_folds_the_innermost_pins_and_the_chip_sits_at_the_inner_end() {
     let mut b = bar(600.0);
     b.set_own(vec![stat(CAMERA, "Phone"), stat("a", "1"), stat("b", "1"), stat(FPS, "30"), stat(THROUGHPUT, "12")]);
     b.load(Some((vec!["camera".into(), "a".into(), "b".into()], vec!["fps".into(), "throughput".into()])));
-    b.set_metrics(Metrics { width: 232.0, pad: 16.0, gap: 16.0, chip: 24.0 });
+    b.set_metrics(Metrics { width: 232.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
     let v = b.view();
     // The camera, the outermost left pin, stays; the innermost left pins fold
     assert_eq!(row(&v, CAMERA).state, State::Shown);
@@ -131,7 +131,7 @@ fn one_full_side_folds_alone() {
     let ids: Vec<String> = (0..6).map(|i| format!("p{i}")).collect();
     b.set_own(ids.iter().map(|i| stat(i, "1")).collect());
     b.load(Some((vec![], ids.clone())));
-    b.set_metrics(Metrics { width: 232.0, pad: 16.0, gap: 16.0, chip: 24.0 });
+    b.set_metrics(Metrics { width: 232.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
     let v = b.view();
     assert!(v.left.is_none());
     let chip = v.right.expect("the right side folds");
@@ -146,9 +146,9 @@ fn one_full_side_folds_alone() {
 #[test]
 fn the_pins_come_back_when_the_bar_widens() {
     let mut b = bar(600.0);
-    b.set_metrics(Metrics { width: 100.0, pad: 16.0, gap: 16.0, chip: 24.0 });
+    b.set_metrics(Metrics { width: 100.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
     assert!(b.view().rows.iter().any(|r| r.state == State::Folded));
-    b.set_metrics(Metrics { width: 600.0, pad: 16.0, gap: 16.0, chip: 24.0 });
+    b.set_metrics(Metrics { width: 600.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
     assert!(b.view().rows.iter().filter(|r| r.id != LOAD).all(|r| r.state == State::Shown));
 }
 
@@ -180,7 +180,7 @@ fn a_pin_never_changes_side_by_itself() {
     let mut b = bar(600.0);
     let before = b.persisted();
     for width in [900.0, 120.0, 60.0, 600.0] {
-        b.set_metrics(Metrics { width, pad: 16.0, gap: 16.0, chip: 24.0 });
+        b.set_metrics(Metrics { width, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
         b.view();
     }
     assert_eq!(b.persisted(), before);
@@ -263,7 +263,7 @@ fn the_camera_is_the_last_to_fold_and_the_left_chip_sits_after_it() {
     b.load(Some((vec!["camera".into(), "a".into(), "b".into()], vec!["fps".into(), "throughput".into()])));
     b.measured(CAMERA, 171.0, 88.0);
     for width in [220.0, 160.0, 120.0] {
-        b.set_metrics(Metrics { width, pad: 16.0, gap: 16.0, chip: 24.0 });
+        b.set_metrics(Metrics { width, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
         let v = b.view();
         assert_eq!(row(&v, CAMERA).state, State::Shown, "the camera stays at {width}");
         assert_eq!(row(&v, "a").state, State::Folded, "{width}");
@@ -280,7 +280,7 @@ fn a_pin_too_wide_for_its_share_takes_only_what_it_needs_without_its_dim_text() 
     // Room for all of it: the whole width
     assert_eq!(row(&b.view(), CAMERA).w, 171.0);
     // Cut to a share of a small bar, the dim text goes and so does its room
-    b.set_metrics(Metrics { width: 330.0, pad: 16.0, gap: 16.0, chip: 24.0 });
+    b.set_metrics(Metrics { width: 330.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
     assert_eq!(row(&b.view(), CAMERA).w, 88.0);
 }
 

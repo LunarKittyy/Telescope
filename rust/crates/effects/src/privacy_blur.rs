@@ -12,7 +12,7 @@ use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::with_spares;
 use telescope_core::people;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::pose::Person;
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, UiEvent};
@@ -23,6 +23,8 @@ pub const NAME: &str = "privacy_blur";
 const FIRST_LOOK: &str = "privacy_blur.first_look";
 /// What it asks the host and the Wait screen for things under.
 const TITLE: &str = n_("Privacy blur");
+/// The two controls that blur.
+const BLURS: &[&str] = &["on", "now"];
 /// Under the name on the wait screen while it covers the picture, so it doesn't read as a broken camera.
 const COVER_NOTE: &str = n_("Paused for privacy");
 /// What happens while more than one person is in the picture: all of it gets blurred, or the wait screen goes up in place of it.
@@ -57,10 +59,6 @@ impl Trigger {
         }
         self.on
     }
-
-    pub fn reset(&mut self) {
-        *self = Trigger::default();
-    }
 }
 
 /// How many of these people have a usable box: what the model found, not what tracking has made steady.
@@ -74,6 +72,10 @@ struct Looked {
     /// The switch is on and people can be looked for.
     waits: AtomicBool,
     streams: Mutex<HashSet<String>>,
+    /// The streams with more than one person in them, each by its own count.
+    crowded: Mutex<HashSet<String>>,
+    /// The shown stream while the wait screen is over it.
+    covered: Mutex<Option<String>>,
 }
 
 impl Looked {
@@ -81,16 +83,23 @@ impl Looked {
         self.streams.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    fn crowded(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.crowded.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Whether this stream is hidden by itself, whatever the shown one does.
+    fn hides(&self, source_id: &str) -> bool {
+        self.waits_for(source_id) || self.crowded().contains(source_id)
+    }
+
     fn waits_for(&self, source_id: &str) -> bool {
         self.waits.load(Ordering::Relaxed) && !self.streams().contains(source_id)
     }
 }
 
-/// The step every stream gets: what it was handed out with stays when the panels move away, and a stream left behind blurs whenever the shown one does.
+/// The step every stream gets. What hides a stream is read live, since one behind the panels keeps the step it was handed.
 struct Step {
-    active: bool,
-    /// The stream with more than one person in it, which keeps this when it's left behind. Everything else goes by shown_blurs.
-    seen: Option<String>,
+    /// The wait screen is in the steps this one was handed out with.
     covered: bool,
     shown_blurs: Arc<AtomicBool>,
     looked: Arc<Looked>,
@@ -100,7 +109,7 @@ struct Step {
 impl Step {
     /// Whether this stream's picture is hidden now.
     fn wanted(&self, source_id: &str) -> bool {
-        self.seen.as_deref() == Some(source_id) || self.shown_blurs.load(Ordering::Relaxed) || self.looked.waits_for(source_id)
+        self.shown_blurs.load(Ordering::Relaxed) || self.looked.hides(source_id)
     }
 }
 
@@ -119,9 +128,9 @@ impl CpuStep for Step {
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        // the wait screen goes over the picture further on, so there's nothing to blur while it's up
-        let blurs = if self.seen.as_deref() == Some(ctx.source_id()) || self.active && self.shown_blurs.load(Ordering::Relaxed) { !self.covered } else { self.shown_blurs.load(Ordering::Relaxed) || self.looked.waits_for(ctx.source_id()) };
-        if !blurs {
+        // The wait screen goes over the picture further on, but not for certain on a stream the panels have left
+        let covered = self.covered && self.looked.covered.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(ctx.source_id());
+        if covered || !self.wanted(ctx.source_id()) {
             return;
         }
         let mut spares = std::mem::take(&mut self.spares);
@@ -132,18 +141,19 @@ impl CpuStep for Step {
 
 pub struct PrivacyBlurPlugin {
     controls: Controls,
-    trigger: Trigger,
+    /// When each running stream is hidden, by its own people count only.
+    triggers: HashMap<String, Trigger>,
+    /// The shown stream is hidden, and all the others with it.
     active: bool,
     /// Asked for people (the switch is on, or Blur now is down).
     wanting: bool,
     /// Asked for frames to keep running (the automatic switch is on).
     keeping_frames: bool,
-    /// The stream the trigger counts for.
-    shown: Option<String>,
-    behind: HashMap<String, Trigger>,
+    /// The shown stream at the last hook with a host.
+    shown: String,
     covered: bool,
     asked_cover: bool,
-    /// What the host was last told with set_hiding for each stream (an empty id is no stream), so a frozen stream keeps its own answer.
+    /// What the host was last told with set_hiding for each stream, and under an empty id for those without an answer of their own.
     told_hiding: HashMap<String, bool>,
     shown_blurs: Arc<AtomicBool>,
     looked: Arc<Looked>,
@@ -178,12 +188,11 @@ impl PrivacyBlurPlugin {
                     .shortcut("privacy_blur.mode", n_("Privacy blur: what happens")),
                 button("now", n_("Blur now")).icon("blur").tip(n_("Blur the picture until you click again.")).shortcut("privacy_blur.now", n_("Blur now")).with_vision(),
             ]).resets(n_("Set what happens with more than one person back to default.")),
-            trigger: Trigger::default(),
+            triggers: HashMap::new(),
             active: false,
             wanting: false,
             keeping_frames: false,
-            shown: None,
-            behind: HashMap::new(),
+            shown: String::new(),
             covered: false,
             asked_cover: false,
             told_hiding: HashMap::new(),
@@ -203,7 +212,11 @@ impl PrivacyBlurPlugin {
 
     /// The part of update that needs no host: whether frames get blurred now, from the switches and the people count.
     fn work_out(&mut self) {
-        self.active = self.controls.on("now") || (self.controls.on("on") && self.trigger.on);
+        if !self.controls.on("on") {
+            self.triggers.clear();
+        }
+        *self.looked.crowded() = self.triggers.iter().filter(|(_, t)| t.on).map(|(id, _)| id.clone()).collect();
+        self.active = self.controls.on("now") || self.triggers.get(&self.shown).is_some_and(|t| t.on);
     }
 
     /// Frames, what's asked of others, and the card.
@@ -219,6 +232,7 @@ impl PrivacyBlurPlugin {
             self.keeping_frames = auto;
             host.want_frames(TITLE, auto);
         }
+        self.shown = host.focused_source_id().unwrap_or_default();
         let before = (self.active, self.covered && self.wants_cover());
         self.work_out();
         // Without the model nobody will ever be found, and the card says so
@@ -228,34 +242,9 @@ impl PrivacyBlurPlugin {
             self.looked.streams().extend(Self::running(host));
         }
         self.looked.waits.store(waits, Ordering::Relaxed);
-        let blurred_before = self.shown_blurs.swap(self.active, Ordering::Relaxed);
-        let starts = self.active && !blurred_before;
-        // Only blurring or covering hides anything: the step it always hands out does nothing the rest of the time
-        // A stream with its own answer is read by it; the every-stream one ("") is for the others, and says blurring while any stream still is
-        let sid = host.focused_source_id().unwrap_or_default();
-        self.shown = Some(sid.clone());
-        if !sid.is_empty() && self.told_hiding.get(&sid) != Some(&self.active) {
-            self.told_hiding.insert(sid.clone(), self.active);
-            host.set_hiding(NAME, Some(sid.as_str()), self.active);
-        }
-        // Blur now is over for the streams behind too, but for one where someone was seen
-        if !self.controls.on("now") {
-            let behind = &self.behind;
-            for (id, on) in self.told_hiding.iter_mut().filter(|(id, on)| **on && !id.is_empty() && **id != sid && !behind.get(*id).is_some_and(|t| t.on)) {
-                *on = false;
-                host.set_hiding(NAME, Some(id), false);
-            }
-        }
-        let any = self.active || self.told_hiding.iter().any(|(id, on)| !id.is_empty() && *on);
-        // Every stream starts blurring with the shown one, also the ones that weren't when a stream behind was blurred already
-        if starts && self.told_hiding.get("") == Some(&true) {
-            host.set_hiding(NAME, None, false);
-            self.told_hiding.remove("");
-        }
-        if self.told_hiding.get("") != Some(&any) {
-            self.told_hiding.insert(String::new(), any);
-            host.set_hiding(NAME, None, any);
-        }
+        self.shown_blurs.store(self.active, Ordering::Relaxed);
+        *self.looked.covered.lock().unwrap_or_else(|e| e.into_inner()) = (self.covered && self.wants_cover()).then(|| self.shown.clone());
+        self.tell_hiding(host);
         if before != (self.active, self.covered && self.wants_cover()) {
             host.refresh_frame_step();
         }
@@ -267,6 +256,19 @@ impl PrivacyBlurPlugin {
         }
         self.tell_waiting(host);
         self.show(host);
+    }
+
+    /// Only blurring or covering hides anything: the step it always hands out does nothing the rest of the time. A stream that had an answer of its own is read by that one, and "" is for the others.
+    fn tell_hiding(&mut self, host: &mut dyn Host) {
+        let crowded = self.looked.crowded().clone();
+        let mut ids: Vec<String> = self.told_hiding.keys().chain(&crowded).filter(|id| **id != self.shown).cloned().collect();
+        ids.extend([self.shown.clone(), String::new()]);
+        for id in ids {
+            let on = self.active || crowded.contains(&id);
+            if self.told_hiding.insert(id.clone(), on) != Some(on) {
+                host.set_hiding(NAME, (!id.is_empty()).then_some(id.as_str()), on);
+            }
+        }
     }
 
     /// The streams that run now.
@@ -296,12 +298,6 @@ impl PrivacyBlurPlugin {
             self.update(host);
         }
     }
-
-    fn set_trigger(&mut self, host: &mut dyn Host, trigger: Trigger) {
-        self.trigger = trigger;
-        self.update(host);
-    }
-
 }
 
 impl Plugin for PrivacyBlurPlugin {
@@ -316,6 +312,7 @@ impl Plugin for PrivacyBlurPlugin {
             optional: true,
             needs_vision: true,
             limited: true,
+            all_cameras: n_("Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too.").into(),
             frame_stage: FrameStage::Privacy,
             ..Default::default()
         }
@@ -329,9 +326,19 @@ impl Plugin for PrivacyBlurPlugin {
         Some(&self.controls)
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        let detail = if self.controls.on("now") { tr("Blur now") } else { String::new() };
+        Some(Switched { detail, ..self.controls.any_on(BLURS) })
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.controls.set_any_on(host, BLURS, on, was);
+        self.on_control(host, "on");
+    }
+
     fn on_control(&mut self, host: &mut dyn Host, key: &str) {
         if key == "on" {
-            self.trigger.reset();
+            self.triggers.clear();
         }
         if key == "now" {
             host.schedule_save(); // it's kept over a restart
@@ -376,11 +383,9 @@ impl Plugin for PrivacyBlurPlugin {
         }
         match event {
             // the model's own count of this update, not the steadied one in PeopleTracked
-            Event::PeopleSeen { source_id, people } if *source_id == host.focused_source_id().unwrap_or_default() => {
-                if self.controls.on("on") {
-                    let now = (self.clock)();
-                    self.trigger.update(found_in(people), now);
-                }
+            Event::PeopleSeen { source_id, people } if self.controls.on("on") && host.is_streaming_from(Some(source_id)) => {
+                let now = (self.clock)();
+                self.triggers.entry(source_id.clone()).or_default().update(found_in(people), now);
                 self.update(host);
             }
             Event::StreamCovered { covered } => {
@@ -393,8 +398,9 @@ impl Plugin for PrivacyBlurPlugin {
                     let running = Self::running(host);
                     self.looked.streams().retain(|id| running.contains(id));
                     self.looks.retain(|id, _| running.contains(id));
+                    self.triggers.retain(|id, _| running.contains(id));
                 }
-                self.tell_waiting(host);
+                self.update(host);
             }
             _ => {}
         }
@@ -416,24 +422,19 @@ impl Plugin for PrivacyBlurPlugin {
     }
 
     fn on_focus_lost(&mut self, host: &mut dyn Host) {
-        // The stream carries on blurred (frame_step), and coming back to it picks up where it was
+        // It isn't a stop: the stream goes on by its own count
         self.catch_up(host);
-        self.behind.insert(host.focused_source_id().unwrap_or_default(), self.trigger.clone());
     }
 
     fn on_focus_gained(&mut self, host: &mut dyn Host, _stream: &StreamInfo) {
         self.catch_up(host);
         let sid = host.focused_source_id().unwrap_or_default();
-        if let Some(kept) = self.behind.remove(&sid) {
-            self.set_trigger(host, kept);
-            return;
+        if self.controls.on("on") && !self.triggers.contains_key(&sid) {
+            let mut trigger = Trigger::default();
+            trigger.update(host.tracked_people(Some(&sid)).1, (self.clock)());
+            self.triggers.insert(sid, trigger);
         }
-        let (_, count) = host.tracked_people(Some(&sid));
-        let mut trigger = Trigger::default();
-        if self.controls.on("on") {
-            trigger.update(count, (self.clock)());
-        }
-        self.set_trigger(host, trigger);
+        self.update(host);
     }
 
     fn on_camera_off(&mut self, host: &mut dyn Host) {
@@ -447,16 +448,13 @@ impl Plugin for PrivacyBlurPlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
         let sid = host.focused_source_id().unwrap_or_default();
-        self.behind.remove(&sid);
-        if !host.is_streaming() {
-            self.behind.clear();
-        }
         if host.is_restarting() {
             return; // back in a moment, and still hidden from its first frame if someone was there
         }
         self.looks.remove(&sid);
         self.looked.streams().remove(&sid);
-        self.set_trigger(host, Trigger::default());
+        self.triggers.remove(&sid);
+        self.update(host);
     }
 
     fn actions(&mut self) -> Vec<ActionSpec> {
@@ -488,8 +486,7 @@ impl Plugin for PrivacyBlurPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        let seen = self.shown.clone().filter(|_| self.controls.on("on") && self.trigger.on);
-        Some(FrameStep::Cpu(Box::new(Step { spares: Vec::new(), active: self.active, seen, covered: self.covered && self.wants_cover(), shown_blurs: self.shown_blurs.clone(), looked: self.looked.clone() })))
+        Some(FrameStep::Cpu(Box::new(Step { spares: Vec::new(), covered: self.covered && self.wants_cover(), shown_blurs: self.shown_blurs.clone(), looked: self.looked.clone() })))
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
@@ -500,7 +497,7 @@ impl Plugin for PrivacyBlurPlugin {
             self.controls.set("now", json!(true));
         }
         if auto != self.controls.on("on") {
-            self.trigger.reset();
+            self.triggers.clear();
         }
         self.work_out();
         self.shown_blurs.store(self.active, Ordering::Relaxed);

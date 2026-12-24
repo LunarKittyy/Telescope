@@ -22,7 +22,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep,
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, n_ctx, tr, Fields};
 use telescope_core::media::PipelineFrame;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use crate::spout_shared::here;
 use worker::{Problem, State, Worker};
@@ -183,6 +183,10 @@ impl Shared {
         self.entries.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|(_, e)| e.transparent).map(|(id, _)| id.clone()).collect()
     }
 
+    fn has(&self, source: &str) -> bool {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner()).contains_key(source)
+    }
+
     fn state(&self, source: &str) -> State {
         self.states.lock().unwrap_or_else(|e| e.into_inner()).get(source).cloned().unwrap_or(State::Idle)
     }
@@ -302,6 +306,15 @@ impl SpoutSendPlugin {
             }
         }
         host.background_streams().into_iter().find(|s| s.source_id == source).map(|s| s.name)
+    }
+
+    fn share(&mut self, host: &mut dyn Host, on: bool) {
+        let stream = Self::stream_name(host, &self.shown).unwrap_or_default();
+        if self.shared.set(&self.shown, &stream, on) {
+            self.sync_sharing(host);
+            host.schedule_save();
+            self.tell_cut_outs(host, false);
+        }
     }
 
     fn props(&self) -> Value {
@@ -504,6 +517,21 @@ impl Plugin for SpoutSendPlugin {
         self.follow(host, &stream.source_id);
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        let on = self.shared.backend.is_some() && self.shared.has(&self.shown);
+        Some(Switched::from(on).set_to(json!({"clear": self.shared.transparent().contains(&self.shown)})))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        if self.shown.is_empty() {
+            return;
+        }
+        self.share(host, on);
+        if on && was["clear"] == true && self.shared.set_transparent(&self.shown, true) {
+            self.tell_cut_outs(host, false);
+        }
+    }
+
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
         if self.config_changed {
             self.on_profile_applied(host);
@@ -513,14 +541,7 @@ impl Plugin for SpoutSendPlugin {
         }
         let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
         match event.callback.as_str() {
-            "toggled" => {
-                let stream = Self::stream_name(host, &self.shown).unwrap_or_default();
-                if self.shared.set(&self.shown, &stream, on) {
-                    self.sync_sharing(host);
-                    host.schedule_save();
-                    self.tell_cut_outs(host, false);
-                }
-            }
+            "toggled" => self.share(host, on),
             "transparent-toggled" => {
                 if self.shared.set_transparent(&self.shown, on) {
                     self.solid = 0;

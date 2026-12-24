@@ -3,6 +3,7 @@
 
 import { Theme } from "../theme.slint";
 import { FineAxis } from "fine.slint";
+import { Reveal } from "folds.slint";
 
 // A thumb over a trough, in `offset` terms (0 at the top); a drag or a click in the trough says where to go with scrolled.
 export component ScrollBar inherits Rectangle {
@@ -114,5 +115,57 @@ export component FlickWheel inherits TouchArea {
     scroll-event(e) => {
         root.position = clamp(root.position + e.delta-y, min(0px, root.viewport - root.content), 0px);
         accept
+    }
+}
+
+// Kind "helper". Rows as tall as they need that scroll where there is less room than that (`cap`): a dialog's step, a long list in a bubble. It reaches
+// a little past its edges, so a control's focus ring isn't cut, its bar sits in the margin beside it (`bar-gap` away), and a control that Tab comes to
+// scrolls into sight.
+export component FitScroll inherits Rectangle {
+    out property <string> control-kind: "helper";
+    in property <length> cap;
+    in property <length> spacing: Theme.u(7);
+    in property <length> bar-gap: Theme.u(3.5);
+    property <length> wanted: rows.preferred-height;
+    property <length> past: Theme.u(2);
+    out property <bool> scrolls: wanted > cap + 0.5px;
+    property <int> shown-focus: Reveal.count;
+    height: min(wanted, cap);
+    changed wanted => { flick.viewport-y = max(flick.viewport-y, min(0px, cap - wanted)); }
+    changed shown-focus => {
+        if (!scrolls) { return; }
+        if (Reveal.y < root.absolute-position.y) {
+            flick.viewport-y = min(0px, flick.viewport-y + root.absolute-position.y - Reveal.y);
+        } else if (Reveal.y + Reveal.height > root.absolute-position.y + root.height) {
+            flick.viewport-y = max(cap - wanted, flick.viewport-y - (Reveal.y + Reveal.height - root.absolute-position.y - root.height));
+        }
+    }
+    flick := Flickable {
+        x: -past;
+        y: -past;
+        width: parent.width + 2 * past;
+        height: parent.height + 2 * past;
+        viewport-width: self.width;
+        viewport-height: wanted + 2 * past;
+        interactive: scrolls;
+        rows := VerticalLayout {
+            x: past;
+            y: past;
+            width: root.width;
+            spacing: root.spacing;
+            alignment: start;
+            @children
+        }
+    }
+    if scrolls: FlickBar {
+        x: parent.width + root.bar-gap;
+        width: Theme.u(3);
+        height: parent.height;
+        content: flick.viewport-height;
+        viewport: flick.height;
+        position <=> flick.viewport-y;
+        least-thumb: Theme.u(12);
+        thumb-radius: Theme.u(1.5);
+        pages: false;
     }
 }

@@ -152,6 +152,8 @@ export component PinReadout inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; x: -Theme.u(2); width: parent.width + Theme.u(4); height: parent.height + 2 * Theme.stroke; }
     tip := Tip { says: pin.name; detail: pin.tip; hover: touch.has-hover && !dragging && pin.state == 0; focused: focus.has-focus && KeyFocus.keyboard; }
+    // Held, it goes over what else is in the bar
+    if dragging: Rectangle { x: -Theme.u(3); width: parent.width + Theme.u(6); background: Theme.chrome; border-radius: Theme.r-ctl; }
     sub-ruler := Text {
         visible: false;
         text: pin.sub;

@@ -17,7 +17,7 @@ use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
 use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -992,6 +992,18 @@ impl Plugin for BackgroundPlugin {
                 }
             }
         }
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        // Blur that only a cut-out switched on isn't shown behind anyone
+        let mode = if self.auto_on { 0 } else { self.mode };
+        Some(Switched::new(mode != 0, &tr(MODES[mode].1)).set_to(json!(MODES[mode].0)))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.mode = if on { MODES.iter().position(|m| was == m.0).unwrap_or(0) } else { 0 };
+        self.auto_on = false;
+        self.changed(host);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

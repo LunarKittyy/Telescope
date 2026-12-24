@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, FitScroll, QrCode, UnfoldGroup, Unfolding, CommandWell, TopBar } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -517,54 +517,6 @@ component PhoneStep inherits VerticalLayout {
     }
 }
 
-// What a step holds above its buttons: as tall as it needs, and it scrolls where the window is lower than that. It reaches a little
-// past its edges, so a control's focus ring isn't cut, and its bar sits in the dialog's margin.
-component StepScroll inherits Rectangle {
-    in property <length> cap;
-    property <length> wanted: rows.preferred-height;
-    property <length> past: Theme.u(2);
-    property <bool> scrolls: wanted > cap + 0.5px;
-    property <int> shown-focus: Reveal.count;
-    height: min(wanted, cap);
-    changed wanted => { flick.viewport-y = max(flick.viewport-y, min(0px, cap - wanted)); }
-    changed shown-focus => {
-        if (!scrolls) { return; }
-        if (Reveal.y < root.absolute-position.y) {
-            flick.viewport-y = min(0px, flick.viewport-y + root.absolute-position.y - Reveal.y);
-        } else if (Reveal.y + Reveal.height > root.absolute-position.y + root.height) {
-            flick.viewport-y = max(cap - wanted, flick.viewport-y - (Reveal.y + Reveal.height - root.absolute-position.y - root.height));
-        }
-    }
-    flick := Flickable {
-        x: -past;
-        y: -past;
-        width: parent.width + 2 * past;
-        height: parent.height + 2 * past;
-        viewport-width: self.width;
-        viewport-height: wanted + 2 * past;
-        interactive: scrolls;
-        rows := VerticalLayout {
-            x: past;
-            y: past;
-            width: root.width;
-            spacing: Theme.u(7);
-            alignment: start;
-            @children
-        }
-    }
-    if scrolls: FlickBar {
-        x: parent.width + Theme.u(3.5);
-        width: Theme.u(3);
-        height: parent.height;
-        content: flick.viewport-height;
-        viewport: flick.height;
-        position <=> flick.viewport-y;
-        least-thumb: Theme.u(12);
-        thumb-radius: Theme.u(1.5);
-        pages: false;
-    }
-}
-
 // The six digits to compare with the phone's.
 component PairCode inherits Text {
     in property <string> code;
@@ -615,7 +567,7 @@ component AddSourceBody inherits VerticalLayout {
     callback firewall-clicked;
     property <string> scan-detail: @tr("Scan it from the Telescope app. The phone's camera app can't pair.");
     spacing: Theme.u(7);
-    scroll := StepScroll {
+    scroll := FitScroll {
         cap: max(Theme.row, root.room - root.spacing - buttons.preferred-height);
         if view.kind == "": VerticalLayout {
             spacing: Theme.gap;
@@ -847,6 +799,8 @@ export component ConnectionCard inherits Card {
     in property <string> update-text;
     in property <bool> update-enabled: true;
     in property <bool> route-shown;
+    // The route goes for every phone, and there are several
+    in property <bool> several-phones;
     // False for a source that isn't a phone: its card is the status line alone
     in property <bool> route-row-shown: true;
     // 0 Automatic, 1 USB, 2 Wi-Fi
@@ -1044,6 +998,8 @@ export component ConnectionCard inherits Card {
                 hue: root.hue;
                 enabled: route-shown;
                 changed: route-current != 0;
+                HorizontalLayout {
+                spacing: Theme.gap;
                 Segmented {
                     hue: root.hue;
                     horizontal-stretch: 1;
@@ -1057,6 +1013,8 @@ export component ConnectionCard inherits Card {
                     current <=> root.route-current;
                     accessible-description: @tr("Automatic: USB when the phone's plugged in, Wi-Fi otherwise.");
                     picked(i) => { root.route-picked(i); }
+                }
+                if several-phones: VerticalLayout { alignment: center; Tag { text: @tr("All phones"); detail: @tr("There's one choice for all your paired phones, not one for each."); tint: Theme.ink2; } }
                 }
             }
         }
@@ -1191,6 +1149,11 @@ export component ConnectionCard inherits Card {
 export component PhonePicker inherits HorizontalLayout {
     // What the name may give up in the top bar before the buttons beside it lose their words: the rest stays about a dozen characters
     out property <length> bar-give: Theme.control-w - Theme.u(74);
+    // The gap before Sources closes up with the bar's others
+    out property <length> bar-collapse: Theme.u(2);
+    out property <length> bar-saving: TopBar.icons ? self.bar-collapse : 0px;
+    // What the word on Sources takes
+    out property <length> bar-words: sources.word-room;
     in property <[string]> names;
     in property <[string]> icons;
     // What each source comes from and the colour a person gave it
@@ -1206,12 +1169,12 @@ export component PhonePicker inherits HorizontalLayout {
     // The picker's list opened or closed
     in property <[bool]> gone;
     callback picker-open(bool);
-    spacing: Theme.u(4);
+    spacing: TopBar.icons ? Theme.u(2) : Theme.u(4);
 
     // The header's controls are one height, centred on the bar by the layout that holds this
     ChoiceField {
         // A narrow top bar takes from the name after the spare room
-        min-width: Theme.u(44);
+        min-width: Theme.u(44) - TopBar.missing * Theme.u(2);
         max-width: Theme.control-w;
         horizontal-stretch: 1000;
         height: Theme.u(18);
@@ -1237,23 +1200,19 @@ export component PhonePicker inherits HorizontalLayout {
         picked(i) => { root.picked(i); }
         changed open => { root.picker-open(self.open); }
     }
-    // A raised square like the picker and Presets beside it, so the three read as one row of controls
-    Rectangle {
-        width: Theme.u(18);
+    // Raised like the picker and Presets beside it, so the three read as one row of controls
+    sources := Button {
         height: Theme.u(18);
-        Button {
-            width: parent.width;
-            height: parent.height;
-            padding-x: 0px;
-            has-icon: true;
-            icon: Icons.v-devices;
-            icon-size: Theme.icon;
-            icon-tint: Theme.ink2;
-            tip: @tr("Sources");
-            tip-detail: @tr("Add, rename, hide or remove your sources.");
-            accessible-label: @tr("Your sources");
-            clicked => { root.manage(); }
-        }
+        min-width: self.preferred-width;
+        max-width: self.preferred-width;
+        text: @tr("Sources");
+        has-icon: true;
+        icon: Icons.v-devices;
+        collapsed: TopBar.bare;
+        collapsed-icon-size: Theme.icon;
+        tip: self.text;
+        tip-detail: @tr("Add, rename, hide or remove your sources.");
+        clicked => { root.manage(); }
     }
 }
 

@@ -163,6 +163,9 @@ msgstr "Åtkomst"
 msgid "Across"
 msgstr "I sidled"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Aktiv när två strömmar är igång."
 
@@ -189,6 +192,9 @@ msgstr "Lägg till en mjuk lyster runt ljusa partier, som med ett gammalt objekt
 
 msgid "Add a source"
 msgstr "Lägg till en källa"
+
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
 
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Öka kontrasten i mellanstora detaljer så att en platt bild ser mindre platt ut, eller gå under 0 för att mjuka upp den."
@@ -280,6 +286,9 @@ msgid "All frame steps"
 msgstr "Alla bildsteg"
 
 msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
+
+msgid "All phones"
 msgstr ""
 
 msgid "All settings"
@@ -1205,6 +1214,9 @@ msgstr "Klicka på skärmen bakom dig i förhandsvisningen. Esc avbryter."
 msgid "Click to clear"
 msgstr "Klicka för att rensa"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "Klippt"
 
@@ -1976,10 +1988,6 @@ msgid "Dynamic bitrate"
 msgstr "Dynamisk bithastighet"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Dynamisk följer anslutningen: {n} Mbit/s"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Dynamisk sänkte bildfrekvensen till {fps} fps för att hinna med en långsam anslutning."
 
@@ -1997,6 +2005,9 @@ msgstr "EV mellan foton"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Varje remsa av bilden ligger lite efter den förra."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Varje tilläggs händelser och kortuppdateringar"
@@ -2053,6 +2064,9 @@ msgstr "Ange ett portnummer från 1024 till 65535."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Ange först en adress som börjar med http:// eller https://."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter opens this layout. Up and down arrows move it in the list."
 msgstr ""
@@ -2400,6 +2414,10 @@ msgstr "Bildrutor per sekund för både telefonens kamera och den virtuella kame
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "Bildrutorna släpade och kameran kan inte använda mer än {sent}, valde {picked}"
 
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
+
 msgid "Frames to collect"
 msgstr "Bildrutor att samla in"
 
@@ -2536,6 +2554,9 @@ msgstr "Tryck på Gå Live i Moblin med en Mobcam-ström på port 7790 (mobcam:/
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Tryck på Gå Live i Moblin med en Mobcam-ström på port 7790 (mobcam://localhost:7790). Videokodeken måste vara H.264/AVC."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Gå till nästa rad."
 
@@ -2659,6 +2680,9 @@ msgstr ""
 
 msgid "Hide"
 msgstr "Dölj"
+
+msgid "Hide active cards"
+msgstr ""
 
 msgid "Hide from the picker"
 msgstr "Dölj från listan"
@@ -3170,6 +3194,9 @@ msgstr "Stor"
 msgid "Layout"
 msgstr "Layout"
 
+msgid "Layout in Settings brings them back."
+msgstr ""
+
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Layout {n}"
@@ -3338,6 +3365,10 @@ msgstr "Lättare effekter när ström sparas"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Som kameran"
 
@@ -3502,6 +3533,10 @@ msgstr "Sänk bildfrekvensen"
 msgid "Lower frame rate for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Lägre värden öppnar objektivet mer och släpper in mer ljus."
 
@@ -3530,6 +3565,12 @@ msgstr "Inställningar för MCP-server"
 #, python-brace-format
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Skapad av <a href=\"{url}\">LunarKittyy</a>"
+
+msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
 
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
@@ -4775,6 +4816,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Välj färgen som ska visas bakom dig."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Välj bilden som ska visas bakom dig."
@@ -6269,6 +6313,10 @@ msgstr "Liten"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Mindre strömstorlek"
 
@@ -6857,6 +6905,12 @@ msgstr "Byter mellan dina sparade layouter när personer rör sig. Händer som h
 msgid "Swaps position and size with the stream you pick."
 msgstr "Byter plats och storlek med strömmen du väljer."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "Slå på alla automatiska justeringar igen."
 
@@ -7204,6 +7258,10 @@ msgstr "Telescope skickar inte vidare den här kamerans mikrofon. För att anvä
 msgid "Telescope had to close"
 msgstr "Telescope var tvungen att stängas"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope körs redan"
 
@@ -7215,6 +7273,10 @@ msgstr "Telescope jämnar ut de två telefonernas ljusstyrka och färg, vilket t
 
 msgid "Telescope is falling behind"
 msgstr "Telescope släpar efter"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope körs fortfarande"
@@ -7507,6 +7569,9 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Batterinivån som räknas som låg, även under laddning om nivån fortsätter att sjunka."
 
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Ljusstyrkenivån som kontrasten lämnar oförändrad."
 
@@ -7634,6 +7699,10 @@ msgstr ""
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "Anslutningen är bara inställd på USB: {why}. Byt till Auto för att använda Wi-Fi i stället."
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8254,6 +8323,9 @@ msgstr "Det finns inget Vision-paket för den här datorn."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8331,6 +8403,9 @@ msgstr "Den här datorn låter redan Telescope använda USB-kabeln utan adb. Det
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Den här datorn kan inte nå {phone} ännu. Lås upp telefonen, tryck på USB-aviseringen, välj Filöverföring och försök igen."
@@ -8363,6 +8438,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Den här datorn är inte ansluten till något nätverk just nu. Parkoppla via USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -9249,8 +9327,8 @@ msgstr "När strömning ska starta automatiskt"
 msgid "When to stop streaming automatically"
 msgstr "När strömning ska stoppa automatiskt"
 
-msgid "Where the cards sit in the window."
-msgstr "Var korten är placerade i fönstret."
+msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "Var fotona sparas. Klicka för att öppna mappen."
@@ -9360,6 +9438,9 @@ msgstr "Med Väntebild avstängd i Tillägg blir hela bilden oskarp i stället."
 
 msgid "With a free app or the browser"
 msgstr "Med en gratis app eller webbläsaren"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9519,6 +9600,9 @@ msgstr "Ja, {level}"
 
 msgid "You"
 msgstr "Du"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You can undo it until this window is closed."
 msgstr ""
@@ -9732,6 +9816,10 @@ msgstr "blå"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "uppstart start omstart spara permanent varje start modprobe v4l2loopback drivrutin kvar starta om boot startup reboot persist driver restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "ljusstyrka"
@@ -10649,6 +10737,10 @@ msgid "{n} ms"
 msgstr "{n} ms"
 
 #, python-brace-format
+msgid "{n} on"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
 msgstr[0] "{n} foto"
@@ -11336,6 +11428,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Rita upp skelettet som MediaPipe hittar. Visas inte i den utgående kamerabilden."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Dynamisk följer anslutningen: {n} Mbit/s"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Varje telefon behåller sina egna kamerainställningar, och det gör även en webbläsare när du väl ändrar en. Tar du bort en telefon tas parkopplingen också bort på telefonen."
@@ -13330,6 +13426,9 @@ msgstr "∞"
 
 #~ msgid "Where photos are saved"
 #~ msgstr "Var foton sparas"
+
+#~ msgid "Where the cards sit in the window."
+#~ msgstr "Var korten är placerade i fönstret."
 
 #~ msgid "Where the line between before and after is"
 #~ msgstr "Var linjen mellan före och efter är"

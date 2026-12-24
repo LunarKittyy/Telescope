@@ -164,6 +164,9 @@ msgstr "权限"
 msgid "Across"
 msgstr "横向"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "两个串流运行后生效。"
 
@@ -190,6 +193,9 @@ msgstr "在高光区域周围添加柔和的光晕，类似老镜头或柔光镜
 
 msgid "Add a source"
 msgstr "添加来源"
+
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
 
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "增强中等尺寸细节的对比度，使平淡的画面更有层次感；设为 0 以下则可柔化画面。"
@@ -281,6 +287,9 @@ msgid "All frame steps"
 msgstr "全部帧处理步骤"
 
 msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
+
+msgid "All phones"
 msgstr ""
 
 msgid "All settings"
@@ -1205,6 +1214,9 @@ msgstr "在预览中点击身后的幕布。按 Esc 键取消。"
 msgid "Click to clear"
 msgstr "点击清除"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "过曝"
 
@@ -1974,10 +1986,6 @@ msgid "Dynamic bitrate"
 msgstr "动态码率"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "动态码率正在跟随连接：{n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "动态模式已将帧率降至 {fps} fps，以适应较慢的连接。"
 
@@ -1995,6 +2003,9 @@ msgstr "照片之间的 EV 差"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "画面的每一条带都稍稍落后于前一条。"
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "各插件的事件与卡片更新"
@@ -2051,6 +2062,9 @@ msgstr "请输入 1024 到 65535 之间的端口号。"
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter opens this layout. Up and down arrows move it in the list."
 msgstr ""
@@ -2398,6 +2412,10 @@ msgstr "手机采集和虚拟相机输出的每秒帧数。调低可节省流量
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "帧处理延迟，相机无法使用超过 {sent} 的尺寸，已改选 {picked}"
 
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
+
 msgid "Frames to collect"
 msgstr "要收集的帧数"
 
@@ -2534,6 +2552,9 @@ msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam �
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam 串流（mobcam://localhost:7790）。这个串流的视频编码格式必须是 H.264/AVC。"
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "跳到下一行。"
 
@@ -2657,6 +2678,9 @@ msgstr ""
 
 msgid "Hide"
 msgstr "隐藏"
+
+msgid "Hide active cards"
+msgstr ""
 
 msgid "Hide from the picker"
 msgstr "从来源列表中隐藏"
@@ -3165,6 +3189,9 @@ msgstr "大"
 msgid "Layout"
 msgstr "布局"
 
+msgid "Layout in Settings brings them back."
+msgstr ""
+
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "布局 {n}"
@@ -3333,6 +3360,10 @@ msgstr "节电时使用轻量效果"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "与相机一致"
 
@@ -3497,6 +3528,10 @@ msgstr "降低帧率"
 msgid "Lower frame rate for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "数值越小，光圈越大，进光越多。"
 
@@ -3525,6 +3560,12 @@ msgstr "MCP 服务器设置"
 #, python-brace-format
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "开发者：<a href=\"{url}\">LunarKittyy</a>"
+
+msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
 
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
@@ -4767,6 +4808,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "选择放在你身后的背景颜色。"
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "选择放在你身后的背景图片。"
@@ -6258,6 +6302,10 @@ msgstr "小"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "缩小串流尺寸"
 
@@ -6843,6 +6891,12 @@ msgstr "人物移动时，在你保存的布局之间切换。手伸入另一个
 msgid "Swaps position and size with the stream you pick."
 msgstr "与你选择的串流交换位置和大小。"
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "重新开启所有自动调整。"
 
@@ -7189,6 +7243,10 @@ msgstr "Telescope 不会转发此相机的麦克风。如需使用，请在使�
 msgid "Telescope had to close"
 msgstr "Telescope 已意外关闭"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope 已在运行"
 
@@ -7200,6 +7258,10 @@ msgstr "Telescope 正在均衡两台手机的亮度和色彩，这需要几秒�
 
 msgid "Telescope is falling behind"
 msgstr "Telescope 运行落后"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope 仍在运行"
@@ -7491,6 +7553,9 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
 
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "调整对比度时保持不变的基准亮度。"
 
@@ -7618,6 +7683,10 @@ msgstr ""
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "连接仅设为 USB：{why}。切换到自动即可改用 Wi-Fi。"
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8237,6 +8306,9 @@ msgstr "没有适用于这台电脑的视觉包。"
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8314,6 +8386,9 @@ msgstr "这台电脑已允许 Telescope 不经 adb 使用 USB 线，无需配置
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "此电脑暂时无法连接 {phone}。请解锁手机，点按 USB 通知，选择“文件传输”，然后再试一次。"
@@ -8346,6 +8421,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "这台电脑当前未连接网络。请通过 USB 配对。"
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -9232,8 +9310,8 @@ msgstr "何时自动开始串流"
 msgid "When to stop streaming automatically"
 msgstr "何时自动停止串流"
 
-msgid "Where the cards sit in the window."
-msgstr "卡片在窗口中的位置。"
+msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "照片保存的位置。点按即可打开文件夹。"
@@ -9343,6 +9421,9 @@ msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整
 
 msgid "With a free app or the browser"
 msgstr "使用免费应用或浏览器"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9502,6 +9583,9 @@ msgstr "是，{level}"
 
 msgid "You"
 msgstr "你"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You can undo it until this window is closed."
 msgstr ""
@@ -9714,6 +9798,10 @@ msgstr "蓝色"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "开机 自启 重启 持久化 每次启动 驱动 重启保留 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "亮度"
@@ -10628,6 +10716,10 @@ msgid "{n} ms"
 msgstr "{n} ms"
 
 #, python-brace-format
+msgid "{n} on"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
 msgstr[0] "{n} 张照片"
@@ -11309,6 +11401,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "绘制 MediaPipe 检测到的人体骨架。不会显示在相机输出中。"
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "动态码率正在跟随连接：{n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "每台手机都有各自的相机设置，浏览器修改过设置后也一样。移除手机时，会同时在手机上取消配对。"
@@ -13309,6 +13405,9 @@ msgstr "∞"
 
 #~ msgid "Where photos are saved"
 #~ msgstr "照片保存位置"
+
+#~ msgid "Where the cards sit in the window."
+#~ msgstr "卡片在窗口中的位置。"
 
 #~ msgid "Where the line between before and after is"
 #~ msgstr "调整前后对比分界线的位置"

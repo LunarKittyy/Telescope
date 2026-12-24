@@ -164,6 +164,9 @@ msgstr "Akses"
 msgid "Across"
 msgstr "Menyamping"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Aktif setelah dua stream berjalan."
 
@@ -190,6 +193,9 @@ msgstr "Tambahkan pendaran lembut di sekitar bagian yang terang, seperti lensa l
 
 msgid "Add a source"
 msgstr "Tambahkan sumber"
+
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
 
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Tambahkan kontras pada detail berukuran sedang agar gambar tidak terlihat datar, atau atur di bawah 0 untuk melembutkannya."
@@ -281,6 +287,9 @@ msgid "All frame steps"
 msgstr "Semua tahapan frame"
 
 msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
+
+msgid "All phones"
 msgstr ""
 
 msgid "All settings"
@@ -1205,6 +1214,9 @@ msgstr "Klik layar di belakang Anda pada pratinjau. Esc untuk membatalkan."
 msgid "Click to clear"
 msgstr "Klik untuk membersihkan"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "Clipped"
 
@@ -1974,10 +1986,6 @@ msgid "Dynamic bitrate"
 msgstr "Bitrate dinamis"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Dinamis mengikuti koneksi: {n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Dinamis menurunkan frame rate ke {fps} fps untuk mengimbangi koneksi yang lambat."
 
@@ -1995,6 +2003,9 @@ msgstr "EV antarfoto"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Setiap pita gambar berjalan sedikit di belakang pita sebelumnya."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Event dan pembaruan kartu tiap plugin"
@@ -2051,6 +2062,9 @@ msgstr "Masukkan nomor port dari 1024 sampai 65535."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter opens this layout. Up and down arrows move it in the list."
 msgstr ""
@@ -2398,6 +2412,10 @@ msgstr "Frame per detik untuk perekaman ponsel maupun kamera virtual. Lebih rend
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "Frame terlambat dan kamera tidak bisa memakai lebih dari {sent}, dipilih {picked}"
 
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
+
 msgid "Frames to collect"
 msgstr "Frame yang akan dikumpulkan"
 
@@ -2534,6 +2552,9 @@ msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 (mobcam://localhost:7790). Codec video-nya harus H.264/AVC."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Maju ke baris berikutnya."
 
@@ -2657,6 +2678,9 @@ msgstr ""
 
 msgid "Hide"
 msgstr "Sembunyikan"
+
+msgid "Hide active cards"
+msgstr ""
 
 msgid "Hide from the picker"
 msgstr "Sembunyikan dari daftar sumber"
@@ -3165,6 +3189,9 @@ msgstr "Besar"
 msgid "Layout"
 msgstr "Tata letak"
 
+msgid "Layout in Settings brings them back."
+msgstr ""
+
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Tata letak {n}"
@@ -3333,6 +3360,10 @@ msgstr "Efek lebih ringan saat menghemat daya"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Seperti kamera"
 
@@ -3497,6 +3528,10 @@ msgstr "Turunkan frame rate"
 msgid "Lower frame rate for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Angka yang lebih kecil membuka lensa lebih lebar dan memasukkan lebih banyak cahaya."
 
@@ -3525,6 +3560,12 @@ msgstr "Pengaturan server MCP"
 #, python-brace-format
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Dibuat oleh <a href=\"{url}\">LunarKittyy</a>"
+
+msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
 
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
@@ -4767,6 +4808,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Pilih warna untuk latar belakang Anda."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Pilih gambar untuk latar belakang Anda."
@@ -6258,6 +6302,10 @@ msgstr "Kecil"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Ukuran stream lebih kecil"
 
@@ -6843,6 +6891,12 @@ msgstr "Bergantian antara tata letak yang tersimpan saat orang bergerak. Tangan 
 msgid "Swaps position and size with the stream you pick."
 msgstr "Menukar posisi dan ukuran dengan stream yang Anda pilih."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "Nyalakan kembali semua penyesuaian otomatis."
 
@@ -7189,6 +7243,10 @@ msgstr "Telescope tidak meneruskan mikrofon kamera ini. Untuk menggunakannya, pi
 msgid "Telescope had to close"
 msgstr "Telescope harus ditutup"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope sudah berjalan"
 
@@ -7200,6 +7258,10 @@ msgstr "Telescope sedang menyelaraskan kecerahan dan warna kedua ponsel, yang me
 
 msgid "Telescope is falling behind"
 msgstr "Telescope tertinggal"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope masih berjalan"
@@ -7491,6 +7553,9 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Level baterai yang dianggap lemah, termasuk saat mengisi daya jika levelnya terus turun."
 
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Tingkat kecerahan yang tidak diubah oleh kontras."
 
@@ -7618,6 +7683,10 @@ msgstr ""
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "Koneksi diatur hanya ke USB: {why}. Beralih ke Otomatis untuk memakai Wi-Fi."
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8237,6 +8306,9 @@ msgstr "Tidak ada paket vision untuk komputer ini."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8314,6 +8386,9 @@ msgstr "Komputer ini sudah memungkinkan Telescope memakai kabel USB tanpa adb, t
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Komputer ini belum bisa menjangkau {phone}. Buka kuncinya, ketuk notifikasi USB, pilih Transfer file, lalu coba lagi."
@@ -8346,6 +8421,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Komputer ini tidak berada di jaringan saat ini. Sambungkan via USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -9232,8 +9310,8 @@ msgstr "Kapan harus mulai streaming secara otomatis"
 msgid "When to stop streaming automatically"
 msgstr "Kapan harus menghentikan streaming secara otomatis"
 
-msgid "Where the cards sit in the window."
-msgstr "Posisi kartu di jendela."
+msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "Tempat foto disimpan. Klik untuk membuka folder."
@@ -9343,6 +9421,9 @@ msgstr "Jika Layar tunggu dinonaktifkan di Plugin, seluruh gambar akan diburamka
 
 msgid "With a free app or the browser"
 msgstr "Dengan aplikasi gratis atau browser"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9502,6 +9583,9 @@ msgstr "Ya, {level}"
 
 msgid "You"
 msgstr "Anda"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You can undo it until this window is closed."
 msgstr ""
@@ -9714,6 +9798,10 @@ msgstr "biru"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "mulai menyala mulai ulang permanen setiap menyala boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "kecerahan"
@@ -10628,6 +10716,10 @@ msgid "{n} ms"
 msgstr "{n} mdtk"
 
 #, python-brace-format
+msgid "{n} on"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
 msgstr[0] "{n} foto"
@@ -11309,6 +11401,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Gambar kerangka yang dideteksi MediaPipe. Tidak ditampilkan pada output kamera."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Dinamis mengikuti koneksi: {n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Setiap ponsel menyimpan pengaturan kameranya sendiri, begitu juga browser setelah Anda mengubahnya. Menghapus ponsel juga akan membatalkan penyandingannya di ponsel."
@@ -13309,6 +13405,9 @@ msgstr "∞"
 
 #~ msgid "Where photos are saved"
 #~ msgstr "Lokasi penyimpanan foto"
+
+#~ msgid "Where the cards sit in the window."
+#~ msgstr "Posisi kartu di jendela."
 
 #~ msgid "Where the line between before and after is"
 #~ msgstr "Posisi garis antara sebelum dan sesudah"

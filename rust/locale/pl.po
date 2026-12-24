@@ -164,6 +164,9 @@ msgstr "Dostęp"
 msgid "Across"
 msgstr "W poprzek"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Aktywne, gdy uruchomione są dwa strumienie."
 
@@ -190,6 +193,9 @@ msgstr "Dodaj delikatną poświatę wokół jasnych partii, jak w starym obiekty
 
 msgid "Add a source"
 msgstr "Dodaj źródło"
+
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
 
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Dodaj kontrast w średnich detalach, aby płaski obraz zyskał głębię, lub wybierz wartość poniżej 0, aby go zmiękczyć."
@@ -281,6 +287,9 @@ msgid "All frame steps"
 msgstr "Wszystkie kroki klatki"
 
 msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
+
+msgid "All phones"
 msgstr ""
 
 msgid "All settings"
@@ -1207,6 +1216,9 @@ msgstr "Kliknij tło za sobą na podglądzie. Esc anuluje."
 msgid "Click to clear"
 msgstr "Kliknij, by wyczyścić"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "Prześwietlone"
 
@@ -1980,10 +1992,6 @@ msgid "Dynamic bitrate"
 msgstr "Dynamiczna przepływność"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Format Dynamiczny dopasowuje się do połączenia: {n} Mb/s"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Dynamiczny format obniżył klatkaż do {fps} fps, aby nadążyć przy wolnym połączeniu."
 
@@ -2001,6 +2009,9 @@ msgstr "EV między zdjęciami"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Każdy pasek obrazu opóźnia się względem poprzedniego."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Zdarzenia i odświeżanie kart każdej wtyczki"
@@ -2057,6 +2068,9 @@ msgstr "Wpisz numer portu od 1024 do 65535."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Wprowadź najpierw adres zaczynający się od http:// lub https://."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter opens this layout. Up and down arrows move it in the list."
 msgstr ""
@@ -2404,6 +2418,10 @@ msgstr "Liczba klatek na sekundę nagrywania w telefonie i wirtualnej kamery. Ni
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "Klatki się spóźniały, a kamera nie może użyć więcej niż {sent}, wybrano {picked}"
 
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
+
 msgid "Frames to collect"
 msgstr "Klatki do zebrania"
 
@@ -2540,6 +2558,9 @@ msgstr "Naciśnij „Zacznij live'a” w Moblin dla strumienia Mobcam na porcie 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Naciśnij „Zacznij live'a” w Moblin dla strumienia Mobcam na porcie 7790 (mobcam://localhost:7790). Jego kodek wideo musi być H.264/AVC."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Przejdź do następnego wiersza."
 
@@ -2663,6 +2684,9 @@ msgstr ""
 
 msgid "Hide"
 msgstr "Ukryj"
+
+msgid "Hide active cards"
+msgstr ""
 
 msgid "Hide from the picker"
 msgstr "Ukryj na liście źródeł"
@@ -3177,6 +3201,9 @@ msgstr "Duży"
 msgid "Layout"
 msgstr "Układ"
 
+msgid "Layout in Settings brings them back."
+msgstr ""
+
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Układ {n}"
@@ -3345,6 +3372,10 @@ msgstr "Lżejsze efekty przy oszczędzaniu energii"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Tak jak kamera"
 
@@ -3509,6 +3540,10 @@ msgstr "Niższa liczba klatek"
 msgid "Lower frame rate for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Niższe wartości szerzej otwierają obiektyw i wpuszczają więcej światła."
 
@@ -3537,6 +3572,12 @@ msgstr "Ustawienia serwera MCP"
 #, python-brace-format
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Autor: <a href=\"{url}\">LunarKittyy</a>"
+
+msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
 
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
@@ -4785,6 +4826,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Wybierz kolor, który ma być widoczny za tobą."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Wybierz obraz, który ma być widoczny za tobą."
@@ -6282,6 +6326,10 @@ msgstr "Mały"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Mniejszy rozmiar strumienia"
 
@@ -6873,6 +6921,12 @@ msgstr "Przełącza między zapisanymi układami, gdy ludzie się ruszają. Ręc
 msgid "Swaps position and size with the stream you pick."
 msgstr "Zamienia położenie i rozmiar z wybranym strumieniem."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "Włącz z powrotem wszystkie automatyczne dostosowania."
 
@@ -7221,6 +7275,10 @@ msgstr "Telescope nie przekazuje mikrofonu tej kamery. Aby z niego korzystać, w
 msgid "Telescope had to close"
 msgstr "Telescope musiał się zamknąć"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope jest już uruchomiony"
 
@@ -7232,6 +7290,10 @@ msgstr "Telescope wyrównuje jasność i kolory w obu telefonach, co zajmuje kil
 
 msgid "Telescope is falling behind"
 msgstr "Telescope zostaje w tyle"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope nadal działa"
@@ -7525,6 +7587,9 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Poziom baterii uznawany za niski, również podczas ładowania, jeśli nadal spada."
 
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Poziom jasności, którego nie zmienia kontrast."
 
@@ -7652,6 +7717,10 @@ msgstr ""
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "Połączenie jest ustawione tylko na USB: {why}. Przełącz na Auto, żeby używać Wi-Fi."
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8273,6 +8342,9 @@ msgstr "Brak pakietu rozpoznawania obrazu dla tego komputera."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8350,6 +8422,9 @@ msgstr "Ten komputer już pozwala Telescope używać kabla USB bez adb, nie trze
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Ten komputer nie może jeszcze połączyć się z {phone}. Odblokuj go, stuknij powiadomienie USB, wybierz Transfer plików i spróbuj ponownie."
@@ -8382,6 +8457,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Ten komputer nie jest obecnie w sieci. Sparuj przez USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -9268,8 +9346,8 @@ msgstr "Kiedy uruchamiać strumieniowanie automatycznie"
 msgid "When to stop streaming automatically"
 msgstr "Kiedy zatrzymywać strumieniowanie automatycznie"
 
-msgid "Where the cards sit in the window."
-msgstr "Rozmieszczenie kart w oknie."
+msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "Tu trafiają zdjęcia. Kliknij, aby otworzyć folder."
@@ -9379,6 +9457,9 @@ msgstr "Gdy opcja Ekran oczekiwania jest wyłączona w sekcji Wtyczki, zamiast t
 
 msgid "With a free app or the browser"
 msgstr "Z darmową aplikacją lub przeglądarką"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9538,6 +9619,9 @@ msgstr "Tak, {level}"
 
 msgid "You"
 msgstr "Ty"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You can undo it until this window is closed."
 msgstr ""
@@ -9752,6 +9836,10 @@ msgstr "niebieski"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "rozruch start uruchamianie restart na stałe trwałe każdy start sterownik przetrwanie ponowne uruchomienie boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "jasność"
@@ -10672,6 +10760,10 @@ msgid "{n} ms"
 msgstr "{n} ms"
 
 #, python-brace-format
+msgid "{n} on"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
 msgstr[0] "{n} zdjęcie"
@@ -11365,6 +11457,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Rysuj szkielet wykryty przez MediaPipe. Nie jest widoczny na wyjściu kamery."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Format Dynamiczny dopasowuje się do połączenia: {n} Mb/s"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Każdy telefon zachowuje własne ustawienia kamery, podobnie jak przeglądarka po zmianie ustawienia. Usunięcie telefonu powoduje też rozparowanie go na telefonie."
@@ -13367,6 +13463,9 @@ msgstr "∞"
 
 #~ msgid "Where photos are saved"
 #~ msgstr "Miejsce zapisywania zdjęć"
+
+#~ msgid "Where the cards sit in the window."
+#~ msgstr "Rozmieszczenie kart w oknie."
 
 #~ msgid "Where the line between before and after is"
 #~ msgstr "Położenie linii dzielącej obraz przed i po"
