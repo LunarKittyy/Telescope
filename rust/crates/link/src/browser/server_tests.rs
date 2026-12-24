@@ -155,15 +155,7 @@ fn server() -> Run {
 
 /// The logger is process-wide, so a test that reads it reruns itself alone: true once that passed, false inside that rerun.
 fn on_its_own(test: &str) -> bool {
-    const ALONE: &str = "TELESCOPE_TEST_ALONE";
-    if std::env::var_os(ALONE).is_some() {
-        return false;
-    }
-    let name = format!("browser::server_tests::{test}");
-    let out = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", &name, "--nocapture"]).env(ALONE, "1").output().unwrap();
-    let said = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success() && said.contains("1 passed"), "{said}\n{}", String::from_utf8_lossy(&out.stderr));
-    true
+    telescope_core::testing::on_its_own(module_path!(), test)
 }
 
 struct Lines(Arc<Mutex<Vec<String>>>);

@@ -259,7 +259,7 @@ fn standby_reports_the_wait_and_can_start_on_the_same_socket() {
     let (shown, wait) = mpsc::channel();
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&packet(1, false, STANDBY)).unwrap();
-        assert_eq!(wait.recv_timeout(Duration::from_secs(2)).unwrap(), "Start the camera in LensLink");
+        assert_eq!(wait.recv_timeout(Duration::from_secs(30)).unwrap(), "Start the camera in LensLink");
         // One that doesn't ping may stay quiet for as long as it likes
         thread::sleep(Duration::from_millis(2500));
         socket.write_all(&[start(), packet(3, true, KEYFRAME)].concat()).unwrap();
@@ -299,10 +299,10 @@ fn stop_during_connect_closes_the_socket_while_hello_is_partial() {
             let result = source.open_feed_stoppable(&open);
             done.send(result.err().unwrap()).ok();
         });
-        partial.recv_timeout(Duration::from_secs(2)).unwrap();
+        partial.recv_timeout(Duration::from_secs(30)).unwrap();
         thread::sleep(Duration::from_millis(80));
         cancellation.stop();
-        assert_eq!(ended.recv_timeout(Duration::from_secs(1)).unwrap(), "LensLink: stopped");
+        assert_eq!(ended.recv_timeout(Duration::from_secs(30)).unwrap(), "LensLink: stopped");
     });
     peer.join().unwrap();
 }
@@ -313,8 +313,9 @@ fn stopper_interrupts_a_partial_video_read() {
     let (source, peer) = peer(move |mut socket| {
         let bytes = [start(), packet(3, true, KEYFRAME), header(3, false, DEPENDENT.len() as u32), DEPENDENT[..2].to_vec()].concat();
         socket.write_all(&bytes).unwrap();
-        sent.send(()).unwrap();
+        // Only once Telescope's greeting is through, which a stop would cut off
         greeted(&mut socket);
+        sent.send(()).unwrap();
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     let (_, mut feed) = source.open_feed().unwrap();
@@ -323,10 +324,11 @@ fn stopper_interrupts_a_partial_video_read() {
     let (done, ended) = mpsc::channel();
     thread::scope(|scope| {
         scope.spawn(move || done.send(feed.read().unwrap_err()).ok());
-        partial.recv_timeout(Duration::from_secs(2)).unwrap();
+        partial.recv_timeout(Duration::from_secs(30)).unwrap();
         thread::sleep(Duration::from_millis(80));
         stop.stop();
-        assert_eq!(ended.recv_timeout(Duration::from_secs(1)).unwrap(), FeedEnd::Stopped);
+        // A packet that ran out of time instead ends as Failed
+        assert_eq!(ended.recv_timeout(Duration::from_secs(30)).unwrap(), FeedEnd::Stopped);
     });
     peer.join().unwrap();
 }
@@ -498,8 +500,10 @@ fn a_phone_already_sending_h264_in_standard_colour_is_left_alone() {
 fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
     let (source, peer) = peer(|mut socket| {
         let state = br#"{"codec":"hevc","hdr":true,"codecs":["hevc"]}"#;
-        socket.write_all(&[packet(1, false, HELLO), packet(8, false, state), packet(2, false, HEVC)].concat()).unwrap();
+        socket.write_all(&[packet(1, false, HELLO), packet(8, false, state)].concat()).unwrap();
         greeted(&mut socket);
+        // Sent after the greeting: Telescope hangs up on it, and the greeting would be lost with the connection
+        socket.write_all(&packet(2, false, HEVC)).unwrap();
         socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
         assert!(matches!(socket.read(&mut [0; 1]), Ok(0) | Err(_)), "a command arrived");
     });
@@ -777,30 +781,36 @@ fn a_large_packet_is_handed_on_in_small_pieces_at_playing_speed() {
 
 #[test]
 fn a_late_reader_doesnt_slow_the_pace() {
-    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
-    let (mut audio, _video, _) = holding(&mic, 290);
-    audio.read().unwrap();
-    // Past the time of the next 19 pieces
-    thread::sleep(Duration::from_millis(220));
-    let started = Instant::now();
-    for _ in 0..19 {
+    // The quickest of a few, so only the pacing counts and not a busy computer
+    let took = (0..5).map(|_| {
+        let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
+        let (mut audio, _video, _) = holding(&mic, 290);
         audio.read().unwrap();
-    }
+        // Past the time of the next 19 pieces
+        thread::sleep(Duration::from_millis(220));
+        let started = Instant::now();
+        for _ in 0..19 {
+            audio.read().unwrap();
+        }
+        started.elapsed()
+    }).min().unwrap();
     // They're all overdue. Paced from when the late read came, they'd take 176 ms or more
-    let took = started.elapsed();
     assert!(took < Duration::from_millis(150), "{took:?}");
 }
 
 #[test]
 fn a_worker_that_fell_behind_gets_the_backlog_at_once_and_only_the_newest_of_it() {
-    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
-    let (mut audio, _video, _) = holding(&mic, 2000);
-    assert_eq!(mic.queued(), 600 * 96);
-    let started = Instant::now();
-    for _ in 0..30 {
-        audio.read().unwrap();
-    }
-    assert!(started.elapsed() < Duration::from_millis(150), "{:?}", started.elapsed());
+    let took = (0..5).map(|_| {
+        let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
+        let (mut audio, _video, _) = holding(&mic, 2000);
+        assert_eq!(mic.queued(), 600 * 96);
+        let started = Instant::now();
+        for _ in 0..30 {
+            audio.read().unwrap();
+        }
+        started.elapsed()
+    }).min().unwrap();
+    assert!(took < Duration::from_millis(150), "{took:?}");
 }
 
 #[test]

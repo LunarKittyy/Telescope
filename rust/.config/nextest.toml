@@ -7,6 +7,8 @@ final-status-level = "slow"
 failure-output = "immediate"
 success-output = "never"
 fail-fast = false
+# Ends a test that hangs, so one that waits for something needs no limit of its own that a busy machine could miss. The slowest take 3 minutes on CI
+slow-timeout = { period = "60s", terminate-after = 15 }
 
 [test-groups]
 # The virtual mic's source name is claimed machine-wide, so a copy that finds it taken leaves it alone

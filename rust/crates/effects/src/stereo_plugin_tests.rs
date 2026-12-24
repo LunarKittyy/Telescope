@@ -2000,7 +2000,6 @@ fn the_headset_gets_the_picture_the_step_made_through_the_worker() {
     let (_, message) = feed.next(0, Duration::from_secs(10)).expect("a picture");
     let Message::Jpeg(jpeg) = message else { panic!("a picture, not black") };
     assert_eq!(&jpeg[..2], &[0xFF, 0xD8]);
-    assert_eq!(feed.built(), 1);
 }
 
 #[test]

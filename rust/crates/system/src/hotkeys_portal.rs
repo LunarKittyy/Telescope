@@ -907,7 +907,7 @@ mod tests {
         assert!(wait_for(|| working(&s.backend, "b1")));
         let old = s.portal.state.lock().unwrap().session.clone();
         s.portal.close_session();
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("BindShortcuts") == 2 && working(&s.backend, "b1")));
         assert_ne!(s.portal.state.lock().unwrap().session, old);
         assert_eq!(s.portal.count("Register"), 2);
         s.portal.emit("Activated", "b1");
@@ -923,7 +923,7 @@ mod tests {
         // A restart: the name is let go and taken again
         s.portal.conn.release_name(BUS_NAME).unwrap();
         s.portal.conn.request_name(BUS_NAME).unwrap();
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("BindShortcuts") == 2 && working(&s.backend, "b1")));
         s.backend.stop();
     }
 
@@ -948,7 +948,7 @@ mod tests {
         // The dialog's request is gone with the old portal, and the new one answers at once
         s.portal.state.lock().unwrap().hold = false;
         s.portal.close_session();
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("BindShortcuts") == 2 && working(&s.backend, "b1")));
         s.backend.stop();
     }
 
@@ -971,9 +971,9 @@ mod tests {
         s.portal.state.lock().unwrap().hold = true;
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| s.portal.count("BindShortcuts") == 1));
-        let started = Instant::now();
+        let thread = s.backend.thread.take().unwrap();
         s.backend.stop();
-        assert!(started.elapsed() < Duration::from_millis(1900), "{:?}", started.elapsed());
+        assert!(wait_for(|| thread.is_finished()));
     }
 
     #[test]
@@ -988,7 +988,7 @@ mod tests {
         // The key is let go while the portal is away: no Deactivated will ever come for that session
         s.portal.close_session();
         assert!(wait_for(|| kinds(&s.posted) == ["pressed", "released"]));
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("BindShortcuts") == 2 && working(&s.backend, "b1")));
         s.backend.stop();
     }
 
@@ -1000,7 +1000,7 @@ mod tests {
         s.portal.emit("Activated", "b1");
         s.portal.emit("Deactivated", "b1");
         s.portal.close_session();
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("BindShortcuts") == 2 && working(&s.backend, "b1")));
         let released = s.posted.lock().unwrap().iter().filter(|(_, d)| d["kind"] == "released").count();
         assert_eq!(released, 1);
         s.backend.stop();

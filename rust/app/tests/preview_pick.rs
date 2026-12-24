@@ -63,7 +63,7 @@ fn a_pick_carries_the_picture_shown_before_any_tint() {
     r.w.paint_preview();
     let id = r.w.ui.definition().properties().map(|p| p.0).find(|n| n.ends_with("-has-frame")).expect("the preview card");
     // A tint is made on a worker, and its first picture asks for a repaint
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     while r.w.ui.get_property(&id).unwrap() != SValue::Bool(true) && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(5));
         r.w.paint_preview();
