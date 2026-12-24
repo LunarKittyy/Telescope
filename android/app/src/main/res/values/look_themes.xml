@@ -12,6 +12,8 @@
         <item name="tsSel">#3b3b3b</item>
         <item name="tsPress">#4a4a4a</item>
         <item name="tsBubble">#282828</item>
+        <item name="tsMenu">#3a3a3a</item>
+        <item name="tsMenuHover">#464646</item>
         <item name="tsLine">#333333</item>
         <item name="tsLineStrong">#4a4a4a</item>
         <item name="tsLineHover">#5c5c5c</item>
@@ -23,12 +25,12 @@
         <item name="tsWell">#40000000</item>
         <item name="tsPopOutline">#00000000</item>
         <item name="tsShadow">#80000000</item>
-        <item name="tsShadowStrong">#a0000000</item>
         <item name="tsScrim">#000000</item>
         <item name="tsInk">#eeeeee</item>
         <item name="tsInk2">#d9d9d9</item>
         <item name="tsFaint">#c8c8c8</item>
         <item name="tsDis">#6f6f6f</item>
+        <item name="tsMenuDis">#7a7a7a</item>
         <item name="tsHot">#ffffff</item>
         <item name="tsDim">#b8b8b8</item>
         <item name="tsAccent">#aa9cf5</item>
@@ -60,6 +62,8 @@
         <item name="tsUpdateInk">#ffffff</item>
         <item name="tsWarn">#ef8a4e</item>
         <item name="tsErr">#ec6b69</item>
+        <item name="tsErrMenu">#ff827f</item>
+        <item name="tsErrMenuLit">#ff9a97</item>
         <item name="tsHueCamera">#4fbcb3</item>
         <item name="tsHueLook">#dc7ea2</item>
         <item name="tsHueVision">#79bf8e</item>
@@ -89,6 +93,8 @@
         <item name="tsSel">#2f3641</item>
         <item name="tsPress">#3a4452</item>
         <item name="tsBubble">#191e25</item>
+        <item name="tsMenu">#242a33</item>
+        <item name="tsMenuHover">#2f3744</item>
         <item name="tsLine">#232932</item>
         <item name="tsLineStrong">#2f3641</item>
         <item name="tsLineHover">#4a5462</item>
@@ -100,12 +106,12 @@
         <item name="tsWell">#40000000</item>
         <item name="tsPopOutline">#00000000</item>
         <item name="tsShadow">#80000000</item>
-        <item name="tsShadowStrong">#a0000000</item>
         <item name="tsScrim">#000000</item>
         <item name="tsInk">#e7eaef</item>
         <item name="tsInk2">#a1abb8</item>
         <item name="tsFaint">#7f8996</item>
         <item name="tsDis">#525b67</item>
+        <item name="tsMenuDis">#5b6571</item>
         <item name="tsHot">#74777a</item>
         <item name="tsDim">#8792a0</item>
         <item name="tsAccent">#aa9cf5</item>
@@ -137,6 +143,8 @@
         <item name="tsUpdateInk">#101010</item>
         <item name="tsWarn">#f0b65c</item>
         <item name="tsErr">#ef6f6b</item>
+        <item name="tsErrMenu">#ef6f6b</item>
+        <item name="tsErrMenuLit">#f4807c</item>
         <item name="tsHueCamera">#7fd3c4</item>
         <item name="tsHueLook">#e6a6e0</item>
         <item name="tsHueVision">#bcd98c</item>
@@ -166,6 +174,8 @@
         <item name="tsSel">#1a1a1a</item>
         <item name="tsPress">#262626</item>
         <item name="tsBubble">#000000</item>
+        <item name="tsMenu">#000000</item>
+        <item name="tsMenuHover">#121212</item>
         <item name="tsLine">#404040</item>
         <item name="tsLineStrong">#5c5c5c</item>
         <item name="tsLineHover">#8c8c8c</item>
@@ -177,12 +187,12 @@
         <item name="tsWell">#00000000</item>
         <item name="tsPopOutline">#7a7a7a</item>
         <item name="tsShadow">#80000000</item>
-        <item name="tsShadowStrong">#a0000000</item>
         <item name="tsScrim">#000000</item>
         <item name="tsInk">#eeeeee</item>
         <item name="tsInk2">#d9d9d9</item>
         <item name="tsFaint">#c8c8c8</item>
         <item name="tsDis">#6f6f6f</item>
+        <item name="tsMenuDis">#6f6f6f</item>
         <item name="tsHot">#ffffff</item>
         <item name="tsDim">#b8b8b8</item>
         <item name="tsAccent">#aa9cf5</item>
@@ -214,6 +224,8 @@
         <item name="tsUpdateInk">#ffffff</item>
         <item name="tsWarn">#ef8a4e</item>
         <item name="tsErr">#ec6b69</item>
+        <item name="tsErrMenu">#ec6b69</item>
+        <item name="tsErrMenuLit">#ec6b69</item>
         <item name="tsHueCamera">#4fbcb3</item>
         <item name="tsHueLook">#dc7ea2</item>
         <item name="tsHueVision">#79bf8e</item>
@@ -243,6 +255,8 @@
         <item name="tsSel">#dedede</item>
         <item name="tsPress">#cfcfcf</item>
         <item name="tsBubble">#f7f7f7</item>
+        <item name="tsMenu">#ffffff</item>
+        <item name="tsMenuHover">#ebebeb</item>
         <item name="tsLine">#d4d4d4</item>
         <item name="tsLineStrong">#bdbdbd</item>
         <item name="tsLineHover">#9e9e9e</item>
@@ -254,12 +268,12 @@
         <item name="tsWell">#12000000</item>
         <item name="tsPopOutline">#00000000</item>
         <item name="tsShadow">#33000000</item>
-        <item name="tsShadowStrong">#40000000</item>
         <item name="tsScrim">#000000</item>
         <item name="tsInk">#161616</item>
         <item name="tsInk2">#333333</item>
         <item name="tsFaint">#404040</item>
         <item name="tsDis">#9a9a9a</item>
+        <item name="tsMenuDis">#9a9a9a</item>
         <item name="tsHot">#000000</item>
         <item name="tsDim">#4d4d4d</item>
         <item name="tsAccent">#6353c5</item>
@@ -291,6 +305,8 @@
         <item name="tsUpdateInk">#ffffff</item>
         <item name="tsWarn">#aa4d00</item>
         <item name="tsErr">#b63a3d</item>
+        <item name="tsErrMenu">#b63a3d</item>
+        <item name="tsErrMenuLit">#b63a3d</item>
         <item name="tsHueCamera">#007d75</item>
         <item name="tsHueLook">#a14a6e</item>
         <item name="tsHueVision">#377c4f</item>
