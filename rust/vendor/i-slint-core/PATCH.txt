@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with eight additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with nine additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -47,3 +47,6 @@ are kept when a hidden window lets go of its elements. Drop it with the interpre
 
 Eighth addition, in graphics/wgpu_30.rs (search for "Telescope patch"): telescope_set_card. A window that asks for an automatic graphics card gets the one the app has open. The app
 can then close its card while no window is shown, which it couldn't when Slint held one from the start (crates/shell/src/asleep.rs).
+
+Ninth addition, in renderer.rs (search for "Telescope patch"): telescope_let_go and telescope_open, for a window whose native window stays while it's hidden.
+What they do is in ../i-slint-renderer-femtovg/PATCH.txt. Drop them with that folder.

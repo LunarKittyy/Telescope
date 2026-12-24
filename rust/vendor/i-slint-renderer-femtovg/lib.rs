@@ -81,6 +81,20 @@ pub trait GraphicsBackend {
     const NAME: &'static str;
     fn new_suspended() -> Self;
     fn clear_graphics_context(&self);
+    /// Telescope patch: whether a window that is only hidden can let go of this and open it again.
+    const TELESCOPE_REOPENS: bool = false;
+    /// Telescope patch
+    #[cfg(feature = "unstable-wgpu-30")]
+    fn telescope_open(
+        _renderer: &FemtoVGRenderer<Self>,
+        _window: Box<dyn wgpu_30::DisplayAndWindowHandle + 'static>,
+        _size: i_slint_core::api::PhysicalSize,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
+    where
+        Self: Sized,
+    {
+        Ok(())
+    }
     fn begin_surface_rendering(
         &self,
     ) -> Result<BeginRendering<Self::WindowSurface>, Box<dyn std::error::Error + Send + Sync>>;
@@ -436,6 +450,22 @@ impl<B: GraphicsBackend> RendererSealed for FemtoVGRenderer<B> {
 
     fn supports_transformations(&self) -> bool {
         true
+    }
+
+    fn telescope_let_go(&self) -> Result<(), PlatformError> {
+        if B::TELESCOPE_REOPENS { self.clear_graphics_context() } else { Ok(()) }
+    }
+
+    #[cfg(feature = "unstable-wgpu-30")]
+    fn telescope_open(
+        &self,
+        window: Box<dyn wgpu_30::DisplayAndWindowHandle + 'static>,
+        size: i_slint_core::api::PhysicalSize,
+    ) -> Result<(), PlatformError> {
+        if self.canvas.borrow().is_some() {
+            return Ok(());
+        }
+        B::telescope_open(self, window, size).map_err(PlatformError::OtherError)
     }
 }
 

@@ -187,6 +187,18 @@ impl GraphicsBackend for WGPUBackend {
     type Renderer = femtovg::renderer::WGPURenderer;
     type WindowSurface = WGPUWindowSurface;
     const NAME: &'static str = "WGPU";
+    const TELESCOPE_REOPENS: bool = true;
+
+    #[cfg(feature = "unstable-wgpu-30")]
+    fn telescope_open(
+        renderer: &FemtoVGRenderer<Self>,
+        window: Box<dyn wgpu::DisplayAndWindowHandle + 'static>,
+        size: i_slint_core::api::PhysicalSize,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        // An automatic request is the one that takes the card the app has open
+        let card = i_slint_core::graphics::wgpu_30::api::WGPUConfiguration::Automatic(Default::default());
+        renderer.set_surface(window, size, Some(RequestedGraphicsAPI::WGPU30(card)), false)
+    }
 
     fn new_suspended() -> Self {
         Self {
@@ -206,7 +218,7 @@ impl GraphicsBackend for WGPUBackend {
         self.surface.borrow_mut().take();
         self.queue.borrow_mut().take();
         self.device.borrow_mut().take();
-        // Telescope lab: the instance keeps every graphics driver loaded
+        // Telescope patch: the instance keeps every graphics driver loaded
         self.instance.borrow_mut().take();
     }
 

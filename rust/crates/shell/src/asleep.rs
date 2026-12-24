@@ -7,6 +7,7 @@ use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
 use slint_interpreter::Value;
 use std::cell::{Cell, RefCell};
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -82,6 +83,10 @@ fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
             log::info!("The hidden window stays: {why}");
             return false;
         }
+    }
+    // Where hiding keeps the native window (Windows, X11) its renderer would keep the card and all it drew
+    if let Err(why) = renderer(window, |r| r.telescope_let_go()) {
+        log::warn!("The hidden window keeps its graphics memory: {why}");
     }
     telescope_core::zone::trim();
     // A stream draws on the same card, so it goes once nothing streams
@@ -160,6 +165,23 @@ pub fn there_and_back(window: &Rc<Window>) -> Result<(), String> {
     if window.ui.is_asleep() { Err("it couldn't be built again".into()) } else { Ok(()) }
 }
 
+fn renderer<T>(window: &Window, then: impl FnOnce(&dyn i_slint_core::renderer::Renderer) -> T) -> T {
+    then(WindowInner::from_pub(window.ui.window()).window_adapter().renderer())
+}
+
+/// A native window that outlived the hiding is drawn on again, on the card the preview uses. A new one gets its surface as it's made.
+fn open_surface(window: &Window) -> Result<(), slint::PlatformError> {
+    let slint_window = window.ui.window();
+    if !slint_window.has_winit_window() {
+        return Ok(());
+    }
+    let native = std::pin::pin!(slint_window.winit_window()).poll(&mut std::task::Context::from_waker(std::task::Waker::noop()));
+    match native {
+        std::task::Poll::Ready(native) => renderer(window, |r| r.telescope_open(Box::new(native?), slint_window.size())),
+        std::task::Poll::Pending => Ok(()),
+    }
+}
+
 fn bring_back(window: &Rc<Window>, started: Instant) {
     let card_gone = CARD_GONE.replace(false);
     let early_card = card_gone.then(crate::preview::begin_wgpu_backend).flatten();
@@ -172,6 +194,9 @@ fn bring_back(window: &Rc<Window>, started: Instant) {
             Some(painter) => window.use_painter(painter),
             None => window.use_default_painter(),
         }
+    }
+    if let Err(why) = open_surface(window) {
+        log::error!("The window has nothing to draw on: {why}");
     }
     note("card", started);
 }
