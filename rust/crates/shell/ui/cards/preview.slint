@@ -255,6 +255,8 @@ export component PreviewCard inherits Rectangle {
             }
         }
         Rectangle {
+            // The picture above changes all the time, this hardly ever does
+            cache-rendering-hint: true;
             background: Theme.card;
             // Every control is an icon with its word in the tooltip. Actions are plain icon buttons, the ones that stay on are tiles with the outline
             HorizontalLayout {
