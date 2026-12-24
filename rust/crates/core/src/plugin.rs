@@ -192,6 +192,10 @@ pub trait Plugin: Send {
     fn header_widget(&mut self) -> Option<UiSpec> {
         None
     }
+    /// The picture it makes of several cameras, which the Cameras window offers for the first virtual camera. Asked for once, after card().
+    fn joined_picture(&mut self) -> Option<crate::joined::PictureSpec> {
+        None
+    }
     /// Asked for once when the settings window first opens.
     fn settings_sections(&mut self) -> Vec<SettingsSection> {
         self.card_controls().map(Controls::settings_sections).unwrap_or_default()

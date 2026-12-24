@@ -144,7 +144,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `stepper` | Stepper | range |
 | `shot` | ShotControls | shutter, ISO, focus |
 | `strip` | SettingRow | title, controls: a row of a Settings card, on the card itself (no box of its own) |
-| `badge` | Tag, ProblemMark | text, tint, detail (tooltip); the round red "!" and its reason |
+| `badge` | Tag, ProblemMark, KeyCap | text, tint, detail (tooltip); the round red "!" and its reason; one key of a shortcut |
 | `status` | Status | one coloured word or short phrase, kind (quiet, ok, warn, err), detail (tooltip) |
 | `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |

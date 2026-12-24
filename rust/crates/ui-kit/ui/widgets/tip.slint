@@ -138,7 +138,8 @@ export global Tips {
 }
 
 // One key of a shortcut, as a small cap.
-component KeyCap inherits Rectangle {
+export component KeyCap inherits Rectangle {
+    out property <string> control-kind: "badge";
     in property <string> text;
     height: Theme.u(8);
     border-radius: Theme.r-handle;

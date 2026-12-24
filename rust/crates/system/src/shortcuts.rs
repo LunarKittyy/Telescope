@@ -89,6 +89,12 @@ pub struct Binding {
     pub global: bool,
 }
 
+/// The option a shortcut picks, "" for one that doesn't pick a certain one.
+fn picks(b: &Binding) -> String {
+    let set = b.params.get("op").and_then(Value::as_str) == Some("set");
+    b.params.get("option").and_then(Value::as_str).filter(|_| set).unwrap_or_default().into()
+}
+
 impl Binding {
     pub fn to_json(&self) -> Value {
         json!({"id": self.id, "keys": self.keys, "action": self.action, "params": self.params, "global": self.global})
@@ -986,17 +992,20 @@ impl ShortcutsPlugin {
     /// The saved shortcuts as a control's right-click lists them: "Ctrl+Alt+M: Mute".
     fn menu_entries(&self) -> Vec<ShortcutEntry> {
         self.bindings.iter().map(|b| ShortcutEntry {
-            id: b.id.clone(), action: b.action.clone(), text: format!("{}: {}", keys::native_keys(&b.keys), self.describe(b)),
+            id: b.id.clone(), action: b.action.clone(), option: picks(b), text: format!("{}: {}", keys::native_keys(&b.keys), self.describe(b)),
         }).collect()
     }
 
-    /// A right-click menu's item: a new shortcut for an action ("add") or a saved one ("edit"), in Settings' editor.
+    /// A right-click menu's item: a new shortcut for an action, or for one option of it as "id=option" ("add"), or a saved one ("edit"), in
+    /// Settings' editor.
     fn on_menu(&mut self, host: &mut dyn Host, callback: &str, args: &[Value]) {
         self.sync_actions(host);
         let id = args.first().and_then(Value::as_str).unwrap_or_default();
+        let (action, option) = id.split_once('=').map_or((id, None), |(action, option)| (action, Some(option)));
         let binding = match callback {
-            "add" if self.action(id).is_some() => {
-                Some(Binding { id: new_binding_id(), keys: String::new(), action: id.into(), params: Map::new(), global: true })
+            "add" if self.action(action).is_some() => {
+                let params = option.map(|o| [("op".to_string(), json!("set")), ("option".to_string(), json!(o))]).into_iter().flatten().collect();
+                Some(Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params, global: true })
             }
             "edit" => self.bindings.iter().find(|b| b.id == id).cloned(),
             _ => None,
