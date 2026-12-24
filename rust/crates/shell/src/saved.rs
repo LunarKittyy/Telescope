@@ -4,7 +4,8 @@
 //!
 //! A file is named by a hash of everything the compiler could read, and starts with a hash of that name and what's in it. Without a right one
 //! the window is compiled. TELESCOPE_SAVED_WINDOWS=off never saves or reads any, and TELESCOPE_SAVED_WINDOWS=FOLDER keeps them there, also for
-//! scenes and tests, which is how CI compiles the windows many tests share only once. A test that says where (use_folder) isn't asked again.
+//! scenes and tests, which is how CI compiles the windows many tests share only once and keeps them for the next run. A test that says where
+//! (use_folder) isn't asked again.
 //!
 //! A package comes with a fresh start's windows, in the kit's `compiled` folder under fixed names so an update replaces them. One that was made
 //! from anything else than this start's doesn't match and isn't used.

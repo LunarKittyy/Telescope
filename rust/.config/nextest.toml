@@ -57,12 +57,13 @@ path = "junit.xml"
 filter = """
 (package(telescope-shell) & test(/^worker::tests::/)) | (package(telescope-streams) & test(/^(mobcam|lenslink)::/))
 | (package(telescope-link) & test(/^(udp|https|phone_client)::tests::/)) | binary(network_streams)
+| (package(telescope-app) & test(/^(stream_(sound|shuffle|services|recovery|http)|idle_redraws)::/))
 """
 threads-required = 1
 
-# These wait half of the time, for whatever a scene's plugins started on their threads
+# These wait at least half of the time, for whatever a scene's plugins started on their threads or for the window to settle
 [[profile.ci.overrides]]
-filter = "test(/^scenes_by_keyboard::every_kind/)"
+filter = "test(/^scenes_by_keyboard::every_kind/) | (package(telescope-app) & test(/^(adjustments_shots|layouts_hide|stream_per_camera|whats_on)::/))"
 threads-required = 2
 
 [[profile.ci.overrides]]
