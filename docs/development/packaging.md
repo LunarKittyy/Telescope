@@ -7,7 +7,7 @@ How the desktop app is packaged and what each workflow does. [Building](building
 
 The desktop app packages into the shape the old Python release had, which lets the Python app's updater install it ([the update path](#the-update-path)). `release.yml` runs everything below through `rust-package.yml`.
 
-FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens and the demuxers and protocols for RTSP, SRT and RTMP streams (about 6 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
+FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens and the demuxers and protocols for RTSP, SRT, RTMP and HTTP streams (about 6 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 bash -c '
