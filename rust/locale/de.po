@@ -194,6 +194,9 @@ msgstr "Einen weichen Schein um helle Bereiche erzeugen, ähnlich wie bei einem 
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Kontrast in mittleren Details verstärken, damit ein flaues Bild plastischer wirkt, oder unter 0 stellen, um es weicher zu machen."
 
@@ -2003,6 +2006,9 @@ msgstr "EV zwischen Fotos"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Jeder Bildstreifen läuft etwas zeitversetzt zum vorherigen."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Ereignisse und Karten-Updates jedes Plugins"
@@ -4349,9 +4355,6 @@ msgstr "Nur nötig, wenn der Status nicht Bereit ist."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Nur wer an diesem Computer angemeldet ist, kann ein Telefon über USB nutzen. Melde dich dort an und versuche es erneut."
 
@@ -4807,6 +4810,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Wähle die Farbe, die hinter dir erscheint."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Wähle das Bild, das hinter dir erscheint."

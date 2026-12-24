@@ -194,6 +194,9 @@ msgstr "Додає м'яке свічення навколо яскравих д
 msgid "Add a source"
 msgstr "Додати джерело"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Додає контраст середнім деталям, щоб плоска картинка виглядала об'ємнішою; значення нижче 0 пом'якшують її."
 
@@ -2006,6 +2009,9 @@ msgstr "Різниця EV між знімками"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Кожна смуга зображення трохи відстає від попередньої."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Події та оновлення карток кожного плагіна"
@@ -4358,9 +4364,6 @@ msgstr "Потрібно лише тоді, коли статус не «Гот�
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Використовувати телефон через USB може лише той, хто ввійшов в обліковий запис на цьому комп'ютері. Увійдіть там і спробуйте знову."
 
@@ -4816,6 +4819,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Виберіть колір, який буде позаду вас."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Виберіть картинку, яка буде позаду вас."

@@ -374,7 +374,7 @@ export component W inherits Window {
     w.set_callback("managed", move |_| { *m.borrow_mut() += 1; Value::Void }).unwrap();
     offscreen::draw(w.window(), 600.0, 100.0, 1.0);
     assert_eq!(ElementHandle::find_by_accessible_label(&w, "Source").count(), 1);
-    ElementHandle::find_by_accessible_label(&w, "Your sources").next().expect("the manage button").invoke_accessible_default_action();
+    ElementHandle::find_by_accessible_label(&w, "Sources").next().expect("the manage button").invoke_accessible_default_action();
     assert_eq!(*managed.borrow(), 1);
 }
 

@@ -194,6 +194,9 @@ msgstr "Tạo quầng sáng dịu quanh các vùng sáng, như hiệu ứng củ
 msgid "Add a source"
 msgstr "Thêm nguồn"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Thêm độ tương phản cho các chi tiết kích thước trung bình để ảnh bớt phẳng hơn, hoặc giảm xuống dưới 0 để làm mềm ảnh."
 
@@ -2000,6 +2003,9 @@ msgstr "Chênh lệch EV giữa các ảnh"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Mỗi dải của hình ảnh chạy trễ hơn dải trước một chút."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Sự kiện và cập nhật thẻ của từng tiện ích bổ sung"
@@ -4340,9 +4346,6 @@ msgstr "Chỉ cần thiết khi trạng thái không phải là Sẵn sàng."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Chỉ người đăng nhập trên máy tính này mới dùng được điện thoại qua USB. Hãy đăng nhập ở đó rồi thử lại."
 
@@ -4798,6 +4801,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Chọn màu làm nền phía sau bạn."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Chọn ảnh làm nền phía sau bạn."

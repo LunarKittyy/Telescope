@@ -194,6 +194,9 @@ msgstr "Tambahkan pendaran lembut di sekitar bagian yang terang, seperti lensa l
 msgid "Add a source"
 msgstr "Tambahkan sumber"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Tambahkan kontras pada detail berukuran sedang agar gambar tidak terlihat datar, atau atur di bawah 0 untuk melembutkannya."
 
@@ -2000,6 +2003,9 @@ msgstr "EV antarfoto"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Setiap pita gambar berjalan sedikit di belakang pita sebelumnya."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Event dan pembaruan kartu tiap plugin"
@@ -4340,9 +4346,6 @@ msgstr "Hanya diperlukan saat statusnya bukan Siap."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Hanya orang yang masuk di komputer ini yang bisa memakai ponsel lewat USB. Masuk di sana lalu coba lagi."
 
@@ -4798,6 +4801,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Pilih warna untuk latar belakang Anda."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Pilih gambar untuk latar belakang Anda."

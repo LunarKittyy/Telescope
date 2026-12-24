@@ -194,6 +194,9 @@ msgstr "Aggiungi un bagliore morbido attorno alle parti luminose, come con un ve
 msgid "Add a source"
 msgstr "Aggiungi sorgente"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Aggiungi contrasto ai dettagli intermedi per rendere l'immagine meno piatta, oppure scendi sotto lo 0 per ammorbidirla."
 
@@ -2003,6 +2006,9 @@ msgstr "EV tra le foto"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Ogni fascia dell'immagine è un po' in ritardo rispetto a quella precedente."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Eventi e aggiornamenti scheda di ogni plugin"
@@ -4349,9 +4355,6 @@ msgstr "Serve solo quando lo stato non è Pronto."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Solo chi ha effettuato l'accesso a questo computer può usare un telefono via USB. Accedi lì e riprova."
 
@@ -4807,6 +4810,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Scegli il colore da mettere dietro di te."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Scegli l'immagine da mettere dietro di te."
