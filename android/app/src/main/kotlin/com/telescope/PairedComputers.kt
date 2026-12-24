@@ -157,6 +157,12 @@ object PairedComputers {
         return id
     }
 
+    // A phone that was paired and has a new certificate gets a new id with it: computers keep the old one's under the old id
+    @Synchronized
+    fun newIdentity(context: Context) {
+        if (list(context).computers.isNotEmpty()) prefs(context).edit().remove(KEY_PHONE_ID).apply()
+    }
+
     // The name the user gave the phone in Android settings ("Pixel 8 Pro"), else the model.
     fun phoneName(context: Context): String =
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
