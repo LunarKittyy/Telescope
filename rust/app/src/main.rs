@@ -842,6 +842,9 @@ fn main() {
     if let Some(tidying) = tidying {
         let _ = tidying.join();
     }
+    if !telescope_core::busy::CARD.wait(std::time::Duration::from_secs(3)) {
+        log::warn!("Something is still using the graphics card; ending without waiting for it any longer");
+    }
     // A phone that was switching to the cable link as the window closed is sent back before the process ends
     let link = LINK.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(link) = link {
