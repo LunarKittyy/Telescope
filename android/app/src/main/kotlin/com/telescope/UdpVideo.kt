@@ -132,6 +132,7 @@ class UdpLink {
         const val SPARE_HOLES_SHARE = 0.3
         const val SPARE_START_MS = 500L  // ...for this long, by when the reports say whether datagrams get lost or only come out of order
         const val SPARE_QUEUE_MS = 30L // with a queue this long on the way the link is full, and more data would only lose more
+        const val REPAIR_MS = 150L     // having pieces sent again takes a frame less than this: what takes longer queued
         const val PEAK_MS = 5_000L     // peakBps is the fastest the video came in over this long...
         const val PEAK_QUEUE_MS = 20L  // ...while every frame that came in meanwhile queued at least this long on the way
         const val PEAK_SPAN_MS = 250L  // over at least this long, so a report that came late doesn't read as a burst
@@ -139,8 +140,9 @@ class UdpLink {
         private const val KEEP = 120  // frames whose send time is kept, for the reports about them
     }
 
+    private val asked = HashSet<Int>()  // those of sentAt that the desktop asked for pieces of again
     private val sentAt = object : LinkedHashMap<Int, Long>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Long>) = size > KEEP
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Long>) = (size > KEEP).also { if (it) asked.remove(eldest.key) }
     }
     private var last: UdpReport? = null
     private val trips = ArrayDeque<LongArray>()  // (when, trip ms), rising: its first is the quickest lately
@@ -195,12 +197,12 @@ class UdpLink {
     fun stale(waitedMs: Long) { staleMs = maxOf(staleMs, waitedMs) }
 
     /**
-     * The desktop asked for these pieces (rising) of a frame's [count] again: it's whole late because of the loss, which says
-     * nothing about a queue on the way. Many at once start the spare data without waiting for the next [take].
+     * The desktop asked for these pieces (rising) of a frame's [count] again: when it's whole late, that may be because of the loss
+     * and not a queue on the way ([trip]). Many at once start the spare data without waiting for the next [take].
      */
     @Synchronized
     fun repaired(frame: Int, missing: List<Int>, count: Int, nowMs: Long) {
-        sentAt.remove(frame)
+        if (frame in sentAt) asked.add(frame)
         // The end of a frame may just be on its way. A piece is lost when one behind it came
         val holes = missing.withIndex().count { (before, piece) -> piece - before < count - missing.size }
         if (holes < maxOf(SPARE_HOLES.toDouble(), count * SPARE_HOLES_SHARE)) return
@@ -247,6 +249,9 @@ class UdpLink {
         // By the desktop's clock, or a late report would look like a late frame; the clocks have no common zero, so only the difference to the quickest trip counts
         if (clockFrom == null) clockFrom = r.clockMs - nowMs
         val trip = (((r.clockMs - clockFrom!! - at) and U32).toInt() - r.sinceMs).toLong()
+        // Behind a full router every frame is late enough to be asked for, so those only don't count when the loss explains it
+        val quickest = trips.firstOrNull()?.get(1)
+        if (r.frame in asked && quickest != null && (nowMs < spareUntilMs || trip - quickest < REPAIR_MS)) return
         while (trips.isNotEmpty() && trips.last()[1] >= trip) trips.removeLast()
         trips.addLast(longArrayOf(nowMs, trip))
         while (nowMs - trips.first()[0] > FLOOR_MS) trips.removeFirst()

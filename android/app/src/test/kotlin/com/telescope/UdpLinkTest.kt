@@ -56,16 +56,22 @@ class UdpLinkTest {
     }
 
     @Test
-    fun `a frame that was sent again in part doesn't look like a queue on the way`() {
-        val link = UdpLink()
-        link.report(report(0, 0), 0)
-        link.take(0, 0)
-        for ((frame, late) in listOf(1 to 5L, 2 to 200L)) {
-            link.sent(frame, frame * 1000L, frame * 1000L)
-            if (frame == 2) link.repaired(2, listOf(3), 10, 2_100)
-            link.report(report(10L * frame, 10L * frame, frame = frame), frame * 1000L + late)
+    fun `a frame that was sent again in part only looks like a queue on the way when the loss can't explain it`() {
+        fun queue(tripMs: Long, holes: List<Int>): Long {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            for ((frame, trip) in listOf(1 to 5L, 2 to tripMs)) {
+                link.sent(frame, frame * 1000L, frame * 1000L)
+                if (frame == 2) link.repaired(2, holes, 10, 2_010)
+                link.report(report(10L * frame, 10L * frame, clockMs = frame * 1000L + trip, frame = frame), frame * 1000L + trip)
+                if (frame == 1) link.take(1_250, 0)
+            }
+            return link.take(2_400, 0)!!.queueMs
         }
-        assertEquals(0L, link.take(2_250, 0)!!.queueMs)
+        assertEquals(0L, queue(100, listOf(3)))
+        assertEquals(200L, queue(205, listOf(3)))
+        assertEquals(0L, queue(205, listOf(1, 2, 3, 4)))  // that many holes start the spare data: the link is a lossy one
     }
 
     @Test
