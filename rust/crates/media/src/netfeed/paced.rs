@@ -168,7 +168,7 @@ fn read_sound(mut download: Box<Download>, line: &Arc<Line>) {
         unsafe {
             let mut packet = ff::av_packet_alloc();
             input.control.wait_for_ever();
-            while !packet.is_null() && ff::av_read_frame(input.ctx, packet) >= 0 {
+            while !packet.is_null() && input.read(packet) >= 0 {
                 track.take(input.ctx, packet);
                 ff::av_packet_unref(packet);
             }

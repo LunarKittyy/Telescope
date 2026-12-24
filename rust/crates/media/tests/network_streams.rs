@@ -1005,6 +1005,8 @@ fn wrapped(video: &[&str], format: &[&str]) -> Vec<u8> {
 
 const SOUND: [&str; 4] = ["-map", "1:a", "-c:a", "aac"];
 const TITLED: [&str; 4] = ["-metadata", "title=Shed", "-metadata", "service_name=Shed"];
+/// One fragment for each picture and each bit of sound, as go2rtc sends them.
+const A_PICTURE_EACH: [&str; 4] = ["-movflags", "frag_every_frame+empty_moov+default_base_moof", "-f", "mp4"];
 const FRAGMENTED: [&str; 4] = ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"];
 
 #[test]
@@ -1012,7 +1014,7 @@ fn downloaded_video_is_read_whatever_it_is_wrapped_in() {
     let Some(encoder) = sender_ready("http") else { return };
     let h264 = [encoder, "-g", "15", "-bf", "0"];
     for (container, format) in [
-        (Container::MpegTs, [&SOUND[..], &["-f", "mpegts"]].concat()), (Container::Flv, [&SOUND[..], &["-f", "flv"]].concat()), (Container::Mp4, [&SOUND[..], &FRAGMENTED].concat()),
+        (Container::MpegTs, [&SOUND[..], &["-f", "mpegts"]].concat()), (Container::Flv, [&SOUND[..], &["-f", "flv"]].concat()), (Container::Mp4, [&SOUND[..], &FRAGMENTED].concat()), (Container::Mp4, [&SOUND[..], &A_PICTURE_EACH].concat()),
         (Container::Matroska, [&SOUND[..], &["-f", "matroska"]].concat()), (Container::H264, vec!["-f", "h264"]),
     ] {
         let notes = NetworkNotes::default();

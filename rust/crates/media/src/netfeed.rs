@@ -172,6 +172,14 @@ impl Drop for Input {
 }
 
 impl Input {
+    /// Reads the next packet. FFmpeg remembers every fragment of an MP4 stream until it's told that one is where the stream begins.
+    unsafe fn read(&mut self, packet: *mut ff::AVPacket) -> c_int {
+        if self.download.as_ref().and_then(|d| d.boxes.as_ref()).is_some_and(Boxes::between_fragments) && (*self.io).buf_ptr >= (*self.io).buf_end {
+            (*self.io).pos = 0;
+        }
+        ff::av_read_frame(self.ctx, packet)
+    }
+
     /// What a failed call is reported as: the download's own words where it was at fault.
     fn failed(&self, what: &str, code: c_int) -> NetworkError {
         match self.download.as_ref().and_then(|d| d.error.as_ref()) {
@@ -187,6 +195,54 @@ struct Download {
     control: Arc<Control>,
     /// Why the last read failed, which FFmpeg's codes can't say.
     error: Option<String>,
+    /// Where an MP4 stream is among its boxes; None for the others.
+    boxes: Option<Boxes>,
+}
+
+/// How far into an MP4 stream's outermost boxes it has been read.
+#[derive(Default)]
+struct Boxes {
+    /// Bytes until the box being read ends.
+    left: u64,
+    /// Fragments whose pictures and sound haven't been read yet.
+    open: i64,
+}
+
+impl Boxes {
+    /// Reads no further than the end of the box, so nothing of the next one waits in FFmpeg's buffer.
+    fn read(&mut self, from: &mut dyn std::io::Read, into: &mut [u8]) -> std::io::Result<usize> {
+        if self.left > 0 {
+            let most = into.len().min(usize::try_from(self.left).unwrap_or(usize::MAX));
+            let got = from.read(&mut into[..most])?;
+            self.left -= got as u64;
+            return Ok(got);
+        }
+        use std::io::Read as _;
+        let mut header = Vec::new();
+        (&mut *from).take(8).read_to_end(&mut header)?;
+        if header.starts_with(&[0, 0, 0, 1]) {
+            (&mut *from).take(8).read_to_end(&mut header)?;
+        }
+        let size = match header[..] {
+            [a, b, c, d, _, _, _, _] => u64::from(u32::from_be_bytes([a, b, c, d])),
+            [_, _, _, _, _, _, _, _, ref long @ ..] => long.try_into().map_or(0, u64::from_be_bytes),
+            _ => 0,
+        };
+        // One without a size, or with one that makes no sense, goes on to the end
+        self.left = size.checked_sub(header.len() as u64).unwrap_or(u64::MAX);
+        self.open += match header.get(4..8) {
+            Some(b"moof") => 1,
+            Some(b"mdat") => -1,
+            _ => 0,
+        };
+        into[..header.len()].copy_from_slice(&header);
+        Ok(header.len())
+    }
+
+    /// Whether everything FFmpeg knows of has been read, so it could as well start over here.
+    fn between_fragments(&self) -> bool {
+        self.left == 0 && self.open <= 0
+    }
 }
 
 unsafe extern "C" fn read_download(opaque: *mut c_void, buf: *mut u8, size: c_int) -> c_int {
@@ -197,7 +253,10 @@ unsafe extern "C" fn read_download(opaque: *mut c_void, buf: *mut u8, size: c_in
     }
     let into = std::slice::from_raw_parts_mut(buf, size.max(0) as usize);
     // A panic can't cross into C
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| download.bytes.read(into))) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &mut download.boxes {
+        Some(boxes) => boxes.read(&mut download.bytes, into),
+        None => download.bytes.read(into),
+    })) {
         Ok(Ok(0)) => ff::AVERROR_EOF,
         Ok(Ok(got)) => got as c_int,
         Ok(Err(why)) => {
@@ -603,9 +662,9 @@ pub fn open_bytes(stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> 
     let _ = control.download.set(stream.stop);
     let abort = control.clone();
     open.watch(move || abort.stop());
-    let download = |bytes| Box::new(Download { bytes, control: control.beside(), error: None });
+    let download = |bytes| Box::new(Download { bytes, control: control.beside(), error: None, boxes: None });
     let result = match stream.pace {
-        None => open_piece(Box::new(Download { bytes: stream.video, control: control.clone(), error: None }), notes, STALL_TIME).map(|(feed, _)| Box::new(feed) as Box<dyn VideoFeed>),
+        None => open_piece(Box::new(Download { bytes: stream.video, control: control.clone(), error: None, boxes: None }), notes, STALL_TIME).map(|(feed, _)| Box::new(feed) as Box<dyn VideoFeed>),
         Some(pace) => paced::Paced::open(download(stream.video), stream.sound.map(download), pace, &control, notes).map(|feed| Box::new(feed) as Box<dyn VideoFeed>),
     };
     result.map_err(|error| if control.stopped() { NetworkError::Stopped } else { error })
@@ -626,6 +685,7 @@ fn demuxer(container: Container) -> &'static str {
 fn open_download(mut download: Box<Download>) -> Result<(Input, u32), NetworkError> {
     let Some(piece) = download.bytes.next_piece() else { return Err(NetworkError::Failed("the stream has no more to give".into())) };
     let format = demuxer(piece.container);
+    download.boxes = (piece.container == Container::Mp4).then(Boxes::default);
     let mut options = limits();
     // What was read to know the stream is played too, or an HLS part with one keyframe would be lost
     options.retain(|(name, _)| *name != "fflags");
@@ -942,7 +1002,7 @@ impl NetFeed {
             control.deadline_ns.store(limit, Ordering::Release);
             // SAFETY: packet and ctx are ours and the data is copied out before the packet is released
             let read = unsafe {
-                let code = ff::av_read_frame(self.input.ctx, self.packet);
+                let code = self.input.read(self.packet);
                 if code < 0 {
                     Err(code)
                 } else {
@@ -1077,6 +1137,27 @@ impl VideoFeed for NetFeed {
 mod tests {
     use super::*;
     use std::io::ErrorKind;
+
+    #[test]
+    fn an_mp4_stream_is_read_box_by_box() {
+        let short = |name: &[u8], body: &[u8]| [&(body.len() as u32 + 8).to_be_bytes()[..], name, body].concat();
+        let long = [&1u32.to_be_bytes()[..], b"mdat", &20u64.to_be_bytes(), b"abcd"].concat();
+        let stream = [short(b"moov", &[0; 40]), short(b"moof", &[0; 9]), long, short(b"styp", b""), short(b"moof", b"x"), 0u32.to_be_bytes().to_vec(), b"mdat rest".to_vec()].concat();
+        let (mut boxes, mut from, mut read, mut starts) = (Boxes::default(), &stream[..], Vec::<u8>::new(), Vec::new());
+        let mut into = [0; 32];
+        loop {
+            if boxes.between_fragments() {
+                starts.push(read.len());
+            }
+            match boxes.read(&mut from, &mut into).unwrap() {
+                0 => break,
+                got => read.extend(&into[..got]),
+            }
+        }
+        assert_eq!(read, stream);
+        // The beginning, after the header box, after the first fragment's pictures and after the box that follows
+        assert_eq!(starts, [0, 48, 85, 93]);
+    }
 
     #[test]
     fn only_a_transport_the_camera_wont_take_asks_for_the_other() {
