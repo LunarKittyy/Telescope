@@ -1592,8 +1592,9 @@ pub fn all() -> Vec<Scene> {
     };
     scenes.push(Scene::new("menu-control-webcam", move || {
         let mut config = main_window_config(true);
-        config["plugin_configs"]["shortcuts"]["bindings"] = json!([{"id": "a", "keys": "Ctrl+Alt+G", "action": "webcam.gain", "params": {"op": "up", "amount": 10.0}}]);
-        with_webcam(Page::ControlMenu { label: "Gain".into(), size: (420.0, 110.0) }, config, (WIDTH_THREE_COL, 900.0))
+        config["plugin_configs"]["shortcuts"]["bindings"] = json!([{"id": "a", "keys": "Ctrl+Alt+E", "action": "webcam.exposure_auto", "params": {"op": "next"}}]);
+        config["plugins"] = json!({"off": ["camera_control"]}); // whose hidden Exposure would be found first
+        with_webcam(Page::ControlMenu { label: "Exposure".into(), size: (420.0, 110.0) }, config, (WIDTH_THREE_COL, 900.0))
     }));
     scenes.push(Scene::new("dialog-shortcut-webcam", move || with_webcam(Page::SettingsDialog {
         tab: "shortcuts".into(),

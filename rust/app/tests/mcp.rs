@@ -265,11 +265,9 @@ fn an_ai_app_moves_a_webcams_setting_and_takes_it_back() {
     let (failed, why) = mcp.tool(Some(&w), 2, "run_action", up.clone());
     assert!(failed && why.contains("Pick a webcam to use this"), "{why}");
 
-    let until = Instant::now() + Duration::from_secs(10);
-    while !w.streams.plugin_sources.borrow().contains_key("webcam:usb-1.2") && Instant::now() < until {
-        w.process();
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    // No timers run in this window: the first look for webcams is started by hand
+    w.state.borrow_mut().bus.emit(telescope_core::Event::TimerFired { owner: "webcam".into(), token: "scan".into() });
+    w.process();
     w.state.borrow_mut().bus.emit(telescope_core::Event::SourceSelected { source_id: "webcam:usb-1.2".into() });
     w.process();
     let (failed, said) = mcp.tool(Some(&w), 3, "run_action", up);

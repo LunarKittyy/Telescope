@@ -223,7 +223,7 @@ impl ShortcutsPlugin {
             return;
         }
         self.started = true;
-        self.actions = all_actions(host);
+        self.sync_actions(host);
         if let (Some(factory), Some(poster)) = (self.factory.take(), self.poster.clone()) {
             self.backend = factory(Signals(poster));
         }
