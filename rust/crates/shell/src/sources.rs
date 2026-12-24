@@ -901,6 +901,11 @@ impl PhoneKind {
         }
     }
 
+    /// The last look's answer has landed and the next look has its time.
+    pub fn next_look_is_set(&self) -> bool {
+        self.recovery_timer.running()
+    }
+
     pub fn retry_recovery(&self) {
         let (cb, sid) = (self.on_timer.clone(), self.sid());
         let round = {

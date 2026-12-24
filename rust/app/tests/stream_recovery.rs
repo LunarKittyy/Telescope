@@ -37,8 +37,15 @@ fn dropped(name: &str, answer: Resolution) -> Rig {
     r.pump();
     r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
     r.until("the first probe", |r| checks(r) == 1);
-    r.pump();
+    landed(&r);
     r
+}
+
+/// Waits for the answer of the look under way: the next one has its time then, or there is none.
+fn landed(r: &Rig) {
+    let source = r.source("pixel");
+    r.until("the look's answer", |_| !source.recovering() || source.kind.as_phone().unwrap().next_look_is_set());
+    r.pump();
 }
 
 /// Asks again, as the retry timer does, and lets the answer land.
@@ -46,7 +53,7 @@ fn probe_again(r: &Rig) {
     let before = checks(r);
     r.skip(RETRY);
     r.until("another probe", |r| checks(r) > before);
-    r.pump();
+    landed(r);
 }
 
 fn unreachable(name: &str) -> Rig {
@@ -271,6 +278,7 @@ fn recovery_keeps_looking_while_the_phone_is_unreachable() {
 
 #[test]
 fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_coming_back() {
+    let _clock = telescope_shell::offscreen::freeze_clock(); // a slow machine's own time would come on top of the minute
     let r = unreachable("drop-calms-down");
     // The first minute or so it looks every few seconds
     for _ in 0..20 {
@@ -279,7 +287,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..60 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     let looked = checks(&r) - before;
     assert!((10..=13).contains(&looked), "{looked} looks in the next minute, 20 at the old pace");
@@ -289,7 +297,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..5 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     r.until("it looked again within 5 s", |r| checks(r) > before);
     r.until("the worker moved", |r| r.worker(0).did("retarget https://usb-SER:8080/v1/video.h264"));
