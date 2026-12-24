@@ -7012,23 +7012,30 @@ mod tests {
     fn frames_published_while_the_camera_is_parked_are_not_counted_as_dropped_after() {
         // The camera gets each of the first 20 and the last 50. The 80 between them come while it's parked
         let (cams, parked, back) = (Arc::new(Cams::default()), Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-        let between = (30..110).flat_map(|y| [Step::Frame(y), Step::Pause(Duration::from_millis(1))]);
+        let slot = telescope_media_free_slot(Duration::ZERO);
+        // Each is published before the next comes: a slow computer sheds frames that pile up, and those do count as dropped
+        let between = (30..110u8).flat_map(|y| {
+            let slot = slot.clone();
+            [Step::Frame(y), Step::Until(Arc::new(move || slot.latest_picture().is_some_and(|(_, count)| count == u64::from(y) - 9)))]
+        });
         let steps: Vec<Step> = (10..30).flat_map(|y| taken(&cams, y)).chain([flag(&parked)]).chain(between).chain([flag(&back)]).chain((110..160).flat_map(|y| taken(&cams, y))).collect();
         let (opener, _opens) = scripted(vec![Some(steps)]);
         let events: Events = Arc::new(|_| {});
-        let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "park-test".into(), url: "https://127.0.0.1:40005/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
+        let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "park-test".into(), url: "https://127.0.0.1:40005/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
         // Arrived isn't enough: parked before the last one went out, the stream would wait for it forever
         wait_for(|| cams.sent.lock().unwrap().contains(&29));
         w.set_parked(true);
+        // set_parked gives up waiting after a second, sooner than a slow computer may take
+        wait_for(|| w.shared.vcam_free.is_set());
         parked.store(true, Ordering::SeqCst);
-        wait_for(|| w.shared.stats.totals().received == 100);
+        wait_for(|| *w.shared.published.lock().unwrap() == 100);
         w.set_parked(false);
         back.store(true, Ordering::SeqCst);
         wait_for(|| cams.sent.lock().unwrap().contains(&159));
-        let snap = Hub::shared().snapshot();
+        // A gap counted by mistake is counted with the first send after the park, long before this
+        let drops = w.shared.stats.drops();
         w.stop();
-        let s = snap.sources.iter().find(|s| s.source_id == "park-test").expect("the stream is in the snapshot");
-        assert!(s.drops.paced < 10, "frames that came in while parked are not skipped ones: {s:?}");
+        assert_eq!(drops.paced, 0, "frames that came in while parked are not skipped ones: {drops:?}");
     }
 
     #[test]
