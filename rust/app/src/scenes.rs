@@ -1096,6 +1096,8 @@ fn adjusting(more: bool, width: f32, height: f32) -> Setup {
     config["devices"]["phone-3"] = json!({"plugin_configs": {"stream_output": {"bitrate_mbps": -1}}});
     Setup {
         then: Some(Box::new(move |w| adjusting_cameras(w, more, (width, height)))),
+        // At the small window's own height, where the list has to scroll
+        page: if more { Page::WindowTop } else { Page::Window },
         ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), config, width, height)
     }
 }
@@ -1591,7 +1593,7 @@ pub fn all() -> Vec<Scene> {
         Scene::new("lighter-stream-list", || Setup {
             then: Some(Box::new(|w| {
                 lighter_stream(w);
-                assert!(telescope_shell::scenes::click(w, "Adjusting · 1", (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                assert!(telescope_shell::scenes::click(w, &tr("Adjusting · {n}").field("n", 1), (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
                 wait(w, 600);
             })),
             ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
