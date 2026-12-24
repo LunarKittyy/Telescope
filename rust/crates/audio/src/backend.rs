@@ -218,7 +218,7 @@ impl WindowsMic {
         let mic = WindowsMic::new(
             Box::new(system_devices),
             Box::new(move || crate::vb_cable::download_vb_cable(None, &temp, fetch.clone(), &Default::default(), &stop)),
-            Box::new(|setup| crate::vb_cable::run_vb_cable_setup(setup, &crate::vb_cable::start_as_admin, &Default::default())),
+            Box::new(|pack| crate::vb_cable::run_vb_cable_setup(pack, &telescope_core::admin_start::start, &Default::default())),
         );
         WindowsMic { closing, ..mic }
     }

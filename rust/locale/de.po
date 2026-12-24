@@ -1562,9 +1562,6 @@ msgstr "Autostart von Telescope bei der Anmeldung konnte nicht ausgeschaltet wer
 msgid "Couldn't take the photo"
 msgstr "Das Foto konnte nicht aufgenommen werden"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "VB-Cable konnte nicht entpackt werden. Versuche es erneut oder lade es direkt von deren Website herunter."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "adb konnte nicht entpackt werden. Versuche es erneut."
 
@@ -8745,9 +8742,6 @@ msgstr "VB-Audio Virtual Cable erforderlich. Es ist ein kostenloses virtuelles A
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "Der Download von VB-Audio hat sich seit dieser Version von Telescope geändert. Lade es stattdessen direkt von deren Website herunter."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "Der Download von VB-Audio enthält die Installationsdatei nicht mehr. Lade sie stattdessen von deren Website herunter."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "VB-Cable wird von vb-audio.com heruntergeladen. Das Installationsprogramm wird geöffnet und fragt nach Administratorrechten. Starte den Computer danach neu."
 
@@ -10919,6 +10913,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "Die für {version} nötigen Python-Bibliotheken konnten nicht eingerichtet werden. Dafür sind Internet und ein beschreibbarer Ordner ({folder}) nötig. Es wurde nichts geändert."
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "VB-Cable konnte nicht entpackt werden. Versuche es erneut oder lade es direkt von deren Website herunter."
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "Das Bild konnte nicht verwendet werden: {problem}. Das bisherige Wartebild wird beibehalten."
@@ -12854,6 +12851,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "Der Download von VB-Audio enthält nicht mehr den gewohnten Installer. Lade es stattdessen direkt von deren Website herunter."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "Der Download von VB-Audio enthält die Installationsdatei nicht mehr. Lade sie stattdessen von deren Website herunter."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "Die Website von VB-Audio hat VB-Cable nicht bereitgestellt. Versuche es später erneut oder lade es direkt von deren Website herunter."

@@ -1553,9 +1553,6 @@ msgstr ""
 msgid "Couldn't take the photo"
 msgstr ""
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr ""
-
 msgid "Couldn't unpack adb. Try again."
 msgstr ""
 
@@ -8702,9 +8699,6 @@ msgid "VB-Audio Virtual Cable required. It's a free virtual audio cable by VB-Au
 msgstr ""
 
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
-msgstr ""
-
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
 msgstr ""
 
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."

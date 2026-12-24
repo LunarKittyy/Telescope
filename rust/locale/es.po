@@ -1562,9 +1562,6 @@ msgstr "No se pudo evitar que Telescope se abra al iniciar sesión: {error}"
 msgid "Couldn't take the photo"
 msgstr "No se pudo tomar la foto"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "No se pudo descomprimir VB-Cable. Intenta de nuevo o descárgalo desde su sitio web."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "No se pudo descomprimir adb. Intenta de nuevo."
 
@@ -8745,9 +8742,6 @@ msgstr "Se requiere VB-Audio Virtual Cable. Es un cable de audio virtual gratuit
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "La descarga de VB-Audio cambió desde esta versión de Telescope. Descárgalo desde su sitio web en su lugar."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "La descarga de VB-Audio ya no incluye el archivo de instalación. Descárgalo desde su sitio web."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "VB-Cable se descarga desde vb-audio.com y se abre su instalador, que solicita acceso de administrador. Reinicia la computadora después."
 
@@ -10919,6 +10913,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "No se pudieron preparar las bibliotecas de Python que necesita {version}. Para eso hace falta internet y una carpeta donde se pueda escribir ({folder}). No se cambió nada."
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "No se pudo descomprimir VB-Cable. Intenta de nuevo o descárgalo desde su sitio web."
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "No se pudo usar esa imagen: {problem}. Se mantiene la pantalla de espera actual."
@@ -12854,6 +12851,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "La descarga de VB-Audio no incluye el instalador habitual. Descárgalo desde su sitio web en su lugar."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "La descarga de VB-Audio ya no incluye el archivo de instalación. Descárgalo desde su sitio web."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "El sitio de VB-Audio no entregó VB-Cable. Intenta de nuevo más tarde o descárgalo desde su sitio web."

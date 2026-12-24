@@ -1559,9 +1559,6 @@ msgstr "Tidak dapat menghentikan Telescope agar tidak terbuka saat masuk: {error
 msgid "Couldn't take the photo"
 msgstr "Foto tidak dapat diambil"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "Tidak dapat mengekstrak VB-Cable. Coba lagi, atau dapatkan dari situs mereka."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "Tidak dapat mengekstrak adb. Coba lagi."
 
@@ -8727,9 +8724,6 @@ msgstr "VB-Audio Virtual Cable diperlukan. Ini adalah kabel audio virtual gratis
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "Unduhan VB-Audio telah berubah sejak versi Telescope ini. Dapatkan dari situs mereka sebagai gantinya."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "Unduhan VB-Audio tidak lagi memiliki file setup. Dapatkan dari situs mereka."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "VB-Cable diunduh dari vb-audio.com, lalu file setup-nya dibuka dan meminta akses admin. Setelah itu, mulai ulang komputer."
 
@@ -10892,6 +10886,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "Tidak dapat menyiapkan pustaka Python yang diperlukan {version}. Itu memerlukan internet dan folder yang dapat ditulisi ({folder}). Tidak ada yang diubah."
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "Tidak dapat mengekstrak VB-Cable. Coba lagi, atau dapatkan dari situs mereka."
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "Tidak dapat menggunakan gambar tersebut: {problem}. Tetap menggunakan layar tunggu saat ini."
@@ -12826,6 +12823,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "Unduhan VB-Audio tidak lagi memiliki penginstal seperti sebelumnya. Dapatkan dari situs mereka sebagai gantinya."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "Unduhan VB-Audio tidak lagi memiliki file setup. Dapatkan dari situs mereka."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "Situs VB-Audio tidak menyediakan VB-Cable. Coba lagi nanti, atau dapatkan dari situs mereka."

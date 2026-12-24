@@ -12,7 +12,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use telescope_core::i18n::tr;
-use telescope_core::powershell;
+use telescope_core::powershell::{self, GET_SHA256, OWN_MODULES};
 
 /// UnityCapture at the commit whose DLLs the hashes below are of.
 pub const UC_URL_BASE: &str = "https://raw.githubusercontent.com/schellingb/UnityCapture/3ed54c325e0ad71afcf4f246c07e5e17b3d7f2d2/Install";
@@ -99,14 +99,9 @@ pub fn admin_install_script(src: &Path, folder: &str, digests: &[(String, String
     format!(r#"$ErrorActionPreference = 'Stop'
 # Anything unexpected gets its own exit code, so it isn't mistaken for a cancelled admin prompt
 trap {{ exit {EXIT_ERROR} }}
-# Started from PowerShell 7, this inherits its module path and can't load its own modules: use the system's
-$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
-# .NET directly rather than Get-FileHash and Get-Acl, so nothing here depends on loading a module
-function Get-Sha256($path) {{
-    $stream = [IO.File]::OpenRead($path)
-    try {{ return -join ([Security.Cryptography.SHA256]::Create().ComputeHash($stream) | ForEach-Object {{ $_.ToString('X2') }}) }}
-    finally {{ $stream.Dispose() }}
-}}
+{OWN_MODULES}
+# .NET directly rather than Get-Acl, so nothing here depends on loading a module
+{GET_SHA256}
 $src = {src}
 # Resolved here, as admin, from the system's settings: nothing the unelevated app passes decides where the DLLs go
 $telescope = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Telescope'
