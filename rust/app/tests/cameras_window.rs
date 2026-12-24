@@ -1,8 +1,10 @@
 //! The Cameras window: what goes to each virtual camera, picked, swapped and taken out, and what Start does with it.
 use crate::rig;
 
+use i_slint_backend_testing::ElementHandle;
 use rig::{FakeSource, Listener, Picker, Rig};
 use serde_json::{json, Value};
+use slint::ComponentHandle;
 use slint_interpreter::Value as SValue;
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
@@ -413,5 +415,40 @@ fn blur_now_covers_the_cameras_past_the_virtual_ones_from_their_first_picture() 
             }
         }
         assert!(frame.data[..] != stripes[..], "{:?} is clear", w.source_id());
+    }
+}
+
+#[test]
+fn the_button_that_sends_a_camera_on_is_lit_while_it_does() {
+    let r = with_five("cams-send-lit");
+    r.w.state.borrow_mut().register(Box::new(Sender)).unwrap();
+    r.cameras.extras.store(3, Ordering::SeqCst);
+    sends(&r, &["p5"]);
+    pick(&r, 5, "p6");
+    r.w.state.borrow_mut().grid.borrow_mut().set_joined(true, true); // both have a use, so both have the button
+    r.w.ui.window().set_size(slint::LogicalSize::new(1400.0, 900.0));
+    r.w.ui.show().unwrap();
+    r.pump();
+    let lit = || {
+        r.w.process();
+        ElementHandle::find_by_accessible_label(&r.w.ui, "Test sender").filter_map(|b| b.accessible_checked()).collect::<Vec<_>>()
+    };
+    assert_eq!((place(&r, 4)["sent"].as_str(), place(&r, 5)["sent"].as_str()), ("true", "false"));
+    assert_eq!(lit(), [true, false]);
+    sends(&r, &["p5", "p6"]);
+    assert_eq!(lit(), [true, true]);
+    sends(&r, &["p6"]);
+    assert_eq!(lit(), [false, true]);
+}
+
+/// Offers to send cameras on.
+struct Sender;
+
+impl Plugin for Sender {
+    fn info(&self) -> telescope_core::plugin::PluginInfo {
+        telescope_core::plugin::PluginInfo { name: "sender".into(), title: "Test sender".into(), ..Default::default() }
+    }
+    fn stream_sender(&mut self) -> Option<telescope_core::joined::StreamSender> {
+        Some(telescope_core::joined::StreamSender { name: "Test sender".into(), icon: "grid".into() })
     }
 }

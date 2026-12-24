@@ -3,7 +3,7 @@
 // The first one can show several cameras in one picture. The plugin that draws that hands over its editor, which comes up in here in place of
 // the places, in a window of the same size.
 
-import { Theme, Icons, Icon, SourceIcon, Button, IconButton, DialogFrame, FlickBar, FlickWheel, KeyFocus, Tip, Settle, Spoken, MenuSurface, MenuItem, DragTile, RowHover } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, SourceIcon, Button, IconButton, ToggleTile, DialogFrame, FlickBar, FlickWheel, KeyFocus, Tip, Settle, Spoken, MenuSurface, MenuItem, DragTile, RowHover } from "@ui-kit/ui-kit.slint";
 import { StatusColors } from "frame.slint";
 
 // A camera in the joined picture: dim while it isn't to be seen in it
@@ -323,13 +323,26 @@ component PlaceTile inherits Rectangle {
             }
             if place.filled && !place.unused && place.sender != "" && !root.tight: VerticalLayout {
                 alignment: center;
-                IconButton {
+                // With the plugin off there is nothing to switch on here yet, so it's a button that leads there
+                if place.sender-off: IconButton {
                     on-strip: true;
                     icon: Icons.named(place.sender-icon);
                     label: place.sender;
                     tip: place.sender;
-                    tip-detail: place.sent ? @tr("Other programs get this camera. Click to stop that.") : root.send-detail;
+                    tip-detail: root.send-detail;
                     clicked => { root.send(); }
+                }
+                if !place.sender-off: ToggleTile {
+                    width: Theme.row;
+                    height: Theme.row;
+                    horizontal-stretch: 0;
+                    on-strip: true;
+                    icon: Icons.named(place.sender-icon);
+                    name: place.sender;
+                    checked: place.sent;
+                    tip: place.sender;
+                    tip-detail: place.sent ? @tr("Other programs get this camera. Click to stop that.") : root.send-detail;
+                    toggled => { root.send(); }
                 }
             }
             if place.filled && !root.tight: VerticalLayout {
