@@ -9,11 +9,12 @@ use telescope_core::json as text;
 const BROWSER: &str = "browser:aaaaaaaaaaaaaaaaaaaaaaaa";
 
 /// What changes on purpose: the last release that saved it the old way, and where. `moved_on_purpose` checks where each went.
-const MEANT: [(&str, &str); 7] = [
+const MEANT: [(&str, &str); 8] = [
     ("5.0.0", "collapsed.2"),                         // the Notes card is called Teleprompter
     ("5.0.0", "plugin_configs.photos"),               // each phone has its own
     ("5.0.0", "plugin_configs.privacy_blur.mode"),    // blurring only some people went away
     ("5.4.1", "plugin_configs.browser_camera.known"), // cameras with a link each
+    ("5.4.1", "plugin_configs.preview.smooth"),       // the preview always shows every frame
     // Names nobody typed come from what the stream is
     ("5.4.1", "plugin_configs.network_stream.streams.0.numbered"),
     ("5.4.1", "plugin_configs.network_stream.streams.1.numbered"),

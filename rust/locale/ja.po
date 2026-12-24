@@ -5953,9 +5953,6 @@ msgstr "色の代わりにストリームの背後に画像を表示します。
 msgid "Show all plugins"
 msgstr "すべてのプラグインを表示"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "CPUを少し多く使用して、プレビューにすべてのフレームを表示します。"
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "各プラグインの負荷を含め、計測可能なすべての数値を表示します。"
 
@@ -6766,8 +6763,8 @@ msgid "Switches are back as they were. {n} other change still needs a restart"
 msgid_plural "Switches are back as they were. {n} other changes still need a restart"
 msgstr[0] "スイッチは元の状態に戻りました。他に{n}件の変更を適用するには再起動が必要です"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "レンズの輪郭とスケルトンをオフにし、スムージングを止めます。"
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "オフにすると「調整中」の一覧、「自動調整」の設定、「遅れ」のお知らせが消えます。Telescopeは、これまで通り効果、フレームレート、ビットレートを下げます。"
@@ -12192,6 +12189,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "本体が高温になった時に通知を表示"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "CPUを少し多く使用して、プレビューにすべてのフレームを表示します。"
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "スマートフォンのモーション センサーをもとに水平線を表示"
 
@@ -12414,6 +12414,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "押している間のみ切り替え（ミュート時のプッシュ トゥ トーク）"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "レンズの輪郭とスケルトンをオフにし、スムージングを止めます。"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "オンにするとパスワードを求められます。"

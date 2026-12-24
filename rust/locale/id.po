@@ -5953,9 +5953,6 @@ msgstr "Tampilkan gambar di belakang stream sebagai ganti warna."
 msgid "Show all plugins"
 msgstr "Tampilkan semua plugin"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Tampilkan setiap frame di pratinjau dengan sedikit tambahan beban CPU."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Tampilkan setiap angka yang dapat diukur, termasuk beban tiap plugin."
 
@@ -6766,8 +6763,8 @@ msgid "Switches are back as they were. {n} other change still needs a restart"
 msgid_plural "Switches are back as they were. {n} other changes still need a restart"
 msgstr[0] "Sakelar telah dikembalikan seperti semula. {n} perubahan lain masih memerlukan mulai ulang"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Mematikan garis lensa dan skeleton serta menghentikan penghalusan."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Mematikan ini menghapus daftar Penyesuaian, pengaturan Penyesuaian otomatis, dan spanduk tertinggal. Telescope tetap menurunkan efek, frame rate, dan bitrate seperti sebelumnya."
@@ -12192,6 +12189,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Tampilkan notifikasi saat ponsel terlalu panas"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Tampilkan setiap frame di pratinjau dengan sedikit tambahan beban CPU."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Tampilkan garis horizon dari sensor gerak ponsel"
 
@@ -12414,6 +12414,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Beralih saat ditahan (push to talk saat dibisukan)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Mematikan garis lensa dan skeleton serta menghentikan penghalusan."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Mengaktifkannya akan meminta kata sandi Anda."

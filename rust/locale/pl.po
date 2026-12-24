@@ -5977,9 +5977,6 @@ msgstr "Pokaż obraz za strumieniami zamiast koloru."
 msgid "Show all plugins"
 msgstr "Pokaż wszystkie wtyczki"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Pokazuj każdą klatkę na podglądzie kosztem nieco większego obciążenia procesora."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Pokaż każdą mierzoną wartość, w tym obciążenie każdej wtyczki."
 
@@ -6798,8 +6795,8 @@ msgstr[0] "Przełączniki wróciły do poprzedniego stanu. {n} inna zmiana nadal
 msgstr[1] "Przełączniki wróciły do poprzedniego stanu. {n} inne zmiany nadal wymagają ponownego uruchomienia"
 msgstr[2] "Przełączniki wróciły do poprzedniego stanu. {n} innych zmian nadal wymaga ponownego uruchomienia"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Wyłącza kontury obiektywów i szkielet oraz zatrzymuje wygładzanie."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Wyłączenie usuwa listę Dostosowań, ustawienia automatycznych dostosowań i baner o opóźnieniu. Telescope nadal obniża efekty, liczbę klatek i przepływność tak jak wcześniej."
@@ -12248,6 +12245,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Pokaż powiadomienie, gdy telefon stanie się za gorący"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Pokazuj każdą klatkę na podglądzie kosztem nieco większego obciążenia procesora."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Pokazuj horyzont na podstawie czujników ruchu telefonu"
 
@@ -12470,6 +12470,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Przełączaj przy przytrzymaniu (push-to-talk po wyciszeniu)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Wyłącza kontury obiektywów i szkielet oraz zatrzymuje wygładzanie."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Włączenie jej wymaga podania hasła."

@@ -5965,9 +5965,6 @@ msgstr "रंग के बजाय स्ट्रीम के पीछे 
 msgid "Show all plugins"
 msgstr "सभी प्लगइन्स दिखाएं"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "थोड़े ज़्यादा CPU इस्तेमाल पर प्रीव्यू में हर फ़्रेम दिखाएं."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "मापा जा सकने वाला हर आंकड़ा दिखाएं, जिसमें हर प्लगइन का लोड भी शामिल है."
 
@@ -6782,8 +6779,8 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "स्विच पहले जैसे हो गए हैं. {n} अन्य बदलाव के लिए अब भी रीस्टार्ट की ज़रूरत है"
 msgstr[1] "स्विच पहले जैसे हो गए हैं. {n} अन्य बदलावों के लिए अब भी रीस्टार्ट की ज़रूरत है"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "लेंस की रूपरेखा और स्केलेटन बंद करता है और स्मूदिंग रोकता है."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "इसे बंद करने से समायोजन सूची, ऑटोमैटिक समायोजन सेटिंग्स और पिछड़ने वाला बैनर हट जाते हैं. Telescope पहले की तरह अब भी इफ़ेक्ट, फ़्रेम रेट और बिटरेट कम करता है."
@@ -12220,6 +12217,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "फ़ोन बहुत गर्म होने पर नोटिफ़िकेशन दिखाएं"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "थोड़े ज़्यादा CPU इस्तेमाल पर प्रीव्यू में हर फ़्रेम दिखाएं."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "फ़ोन के मोशन सेंसर की मदद से होराइज़न दिखाएं"
 
@@ -12442,6 +12442,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "लेंस की रूपरेखा और स्केलेटन बंद करता है और स्मूदिंग रोकता है."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "इसे चालू करने पर आपका पासवर्ड मांगा जाएगा."

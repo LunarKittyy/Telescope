@@ -5953,9 +5953,6 @@ msgstr "스트림 뒤에 색상 대신 사진을 표시해요."
 msgid "Show all plugins"
 msgstr "모든 플러그인 표시"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "CPU를 조금 더 사용하여 미리보기에 모든 프레임을 표시해요."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "각 플러그인의 리소스 사용량을 포함해 측정 가능한 모든 수치를 표시해요."
 
@@ -6766,8 +6763,8 @@ msgid "Switches are back as they were. {n} other change still needs a restart"
 msgid_plural "Switches are back as they were. {n} other changes still need a restart"
 msgstr[0] "스위치가 원래대로 돌아갔어요. 다른 변경 사항 {n}개를 적용하려면 여전히 다시 시작해야 해요"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "렌즈 윤곽과 스켈레톤을 끄고 스무딩을 멈춰요."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "끄면 조정 중 목록, 자동 조정 설정, 지연 알림이 사라져요. Telescope는 그래도 이전처럼 효과, 프레임 레이트, 비트레이트를 낮춰요."
@@ -12192,6 +12189,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "휴대폰이 너무 뜨거워지면 알림 표시"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "CPU를 조금 더 사용하여 미리보기에 모든 프레임을 표시해요."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "휴대폰의 모션 센서로 수평선 표시"
 
@@ -12414,6 +12414,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "누르고 있는 동안 전환(음소거 중 누르고 말하기)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "렌즈 윤곽과 스켈레톤을 끄고 스무딩을 멈춰요."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "가상 카메라를 켜려면 비밀번호를 입력해야 해요."

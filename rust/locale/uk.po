@@ -5977,9 +5977,6 @@ msgstr "Показувати позаду потоків картинку зам
 msgid "Show all plugins"
 msgstr "Показати всі плагіни"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Показувати кожен кадр у попередньому перегляді ціною трохи більшого навантаження на процесор."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Показати всі доступні показники, зокрема витрати кожного плагіна."
 
@@ -6798,8 +6795,8 @@ msgstr[0] "Перемикачі повернуто до попереднього
 msgstr[1] "Перемикачі повернуто до попереднього стану. {n} інші зміни все ще потребують перезапуску"
 msgstr[2] "Перемикачі повернуто до попереднього стану. {n} інших змін все ще потребують перезапуску"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Вимикає контури об'єктива та скелет і зупиняє згладжування."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Після вимкнення зникнуть список «Коригується», налаштування автоматичних коригувань і банер про відставання. Telescope, як і раніше, знижуватиме ефекти, частоту кадрів і бітрейт."
@@ -12248,6 +12245,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Показувати сповіщення, коли телефон стає занадто гарячим"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Показувати кожен кадр у попередньому перегляді ціною трохи більшого навантаження на процесор."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Показує горизонт за датчиками руху телефону"
 
@@ -12470,6 +12470,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Перемикати під час утримання (натисніть, щоб говорити, коли звук вимкнено)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Вимикає контури об'єктива та скелет і зупиняє згладжування."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Для її ввімкнення знадобиться ваш пароль."

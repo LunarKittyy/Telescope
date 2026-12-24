@@ -405,6 +405,14 @@ fn a_decoder_that_cant_keep_up_makes_the_computer_the_slow_part() {
 }
 
 #[test]
+fn a_decoder_is_full_before_it_falls_behind_but_not_for_one_late_picture() {
+    let nearly = decoding(&[(30, 900); 3]);
+    assert_eq!((nearly.decoder_is_full(), nearly.decoder_is_slow()), (true, false));
+    assert!(!decoding(&[(30, 900); 2]).decoder_is_full(), "too early to say");
+    assert!(!decoding(&[(30, 150), (22, 950), (30, 900)]).decoder_is_full());
+}
+
+#[test]
 fn a_slow_network_and_a_late_picture_are_not_a_slow_decoder() {
     assert!(!decoding(&[(11, 60); 4]).computer_is_slow(), "the decoder waits for the network most of the time");
     assert!(!decoding(&[(30, 150), (30, 150), (22, 950), (30, 150)]).computer_is_slow(), "one picture took most of a second");

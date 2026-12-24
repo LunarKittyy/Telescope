@@ -5965,9 +5965,6 @@ msgstr "Yayınların arkasında renk yerine bir görüntü göster."
 msgid "Show all plugins"
 msgstr "Tüm eklentileri göster"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Biraz daha fazla işlemci kullanımı karşılığında önizlemede her kareyi göster."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Her eklentinin maliyeti dahil ölçülebilen tüm sayıları göster."
 
@@ -6782,8 +6779,8 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "Anahtarlar eski haline döndü. Başka {n} değişikliğin geçerli olması için yeniden başlatma gerekiyor"
 msgstr[1] "Anahtarlar eski haline döndü. Başka {n} değişikliğin geçerli olması için yeniden başlatma gerekiyor"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Lens konturlarını ve iskeleti kapatır, yumuşatmayı durdurur."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Kapatırsan Ayarlanıyor listesi, Otomatik ayarlamalar bölümü ve geride kalma uyarısı kaldırılır. Telescope yine de efektleri, kare hızını ve bit hızını eskisi gibi düşürür."
@@ -12220,6 +12217,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Telefon çok ısındığında bildirim göster"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Biraz daha fazla işlemci kullanımı karşılığında önizlemede her kareyi göster."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Telefonun hareket sensörleriyle ufuk çizgisini göster"
 
@@ -12442,6 +12442,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Basılı tutulduğunda değiştir (ses kapalıyken bas-konuş)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Lens konturlarını ve iskeleti kapatır, yumuşatmayı durdurur."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Açmak parolanı gerektirir."
