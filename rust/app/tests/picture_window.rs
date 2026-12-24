@@ -333,6 +333,7 @@ fn the_window_knows_when_the_layout_isnt_saved() {
     stream(&r, 2);
     call(&r, "picture-edit", &[]);
     assert!(!r.flag("picture-changed"));
-    editor(&r, "start-from", vec![json!(1)]);
+    editor(&r, "stream-picked", vec![json!(0)]);
+    editor(&r, "radius-moved", vec![json!(30.0)]);
     assert!(r.flag("picture-changed") && !r.flag("picture-unseen"));
 }
