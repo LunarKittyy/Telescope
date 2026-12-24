@@ -250,6 +250,8 @@ pub struct FakeHost {
     pub clipboard_deaf: bool,
     /// The banners that are up, as (key, issue): show_issue puts one up in place of that key's, clear_issue takes it down.
     pub issues: Vec<(String, Issue)>,
+    /// When each key's latest banner goes by itself.
+    pub untils: HashMap<String, Until>,
     /// What each plugin has on the preview, by owner.
     pub layers: HashMap<String, PreviewLayer>,
     /// The messages on each stream, by (owner, source id).
@@ -541,10 +543,11 @@ impl HostSources for FakeHost {
 }
 
 impl HostShell for FakeHost {
-    fn show_issue(&mut self, key: &str, issue: Issue, _until: Until) {
+    fn show_issue(&mut self, key: &str, issue: Issue, until: Until) {
         self.note(format!("show_issue {key} {}", issue.title));
         self.issues.retain(|(k, _)| k != key);
         self.issues.push((key.to_string(), issue));
+        self.untils.insert(key.to_string(), until);
     }
     fn clear_issue(&mut self, key: Option<&str>, issue: Option<&Issue>) {
         self.note(format!("clear_issue {key:?}"));

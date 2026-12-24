@@ -1528,9 +1528,12 @@ fn a_phone_that_cant_do_it_turns_the_switch_off_and_says_why_once() {
         p.on_event(&mut host, &polled);
         assert!(issue(&host, "overdrive").unwrap().text.contains(says));
         assert_eq!(host.calls.iter().filter(|c| c.starts_with("show_issue overdrive")).count(), 1);
+        assert_eq!(host.untils["overdrive"], Until::Cleared, "the stream connects again right after, at the usual rate");
         assert_eq!(p.get_config()["overdrive"], false, "the next start doesn't try again");
         assert_eq!((p.sizes.current(), p.fps()), (Some((1920, 1080)), 24));
         assert_eq!(sent(&host).iter().filter(|b| b["action"] == "overdrive").count(), 1);
+        p.apply_preset(&mut host, &json!({"overdrive": true, "overdrive_fps": 60, "format": "h264"})).unwrap();
+        assert!(p.overdrive && issue(&host, "overdrive").is_none(), "it's on again");
     }
 }
 

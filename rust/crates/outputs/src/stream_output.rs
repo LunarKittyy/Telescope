@@ -906,6 +906,9 @@ impl StreamOutputPlugin {
         if on == self.overdrive {
             return;
         }
+        if on {
+            host.clear_issue(Some("overdrive"), None);
+        }
         let pick = parse_size_label(&self.picked_text());
         let was = self.sizes.current();
         self.end_trim(host);
@@ -946,8 +949,9 @@ impl StreamOutputPlugin {
             "preview" => n_("The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."),
             _ => n_("The picture stopped in the phone's slow motion mode."),
         });
+        // The stream starts over at the usual rate right after this, which must not take the reason away
         host.show_issue("overdrive", Issue { title: tr("Overdrive turned off"), text, actions: Vec::new(), kind: "warn".into(),
-                                             details: String::new(), tell_dismiss: false }, Until::Connected);
+                                             details: String::new(), tell_dismiss: false }, Until::Cleared);
     }
 
     // ── Format ────────────────────────────────────────────────────────────
@@ -1537,7 +1541,6 @@ impl StreamOutputPlugin {
                 }
             }
             "overdrive-toggled" => {
-                host.clear_issue(Some("overdrive"), None);
                 self.set_overdrive(host, arg(0).as_bool() == Some(true));
             }
             "format-picked" => {
@@ -1669,7 +1672,6 @@ impl StreamOutputPlugin {
                     return None;
                 }
                 let want = telescope_core::actions::toggle_wanted(params, self.overdrive, &mut self.overdrive_held);
-                host.clear_issue(Some("overdrive"), None);
                 self.set_overdrive(host, want);
                 Some(telescope_core::actions::toggle_text(&tr("Overdrive"), want))
             }
