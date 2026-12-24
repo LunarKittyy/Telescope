@@ -993,6 +993,10 @@ fn automatic_streaming_starts_for_a_camera_app_without_any_one_optional_plugin()
         w.emit(telescope_core::Event::IdleOutputs { slots: vec![0] });
         w.process();
         assert_eq!(black(), stands_in);
+        // And come back to it
+        w.emit(telescope_core::Event::IdleOutputs { slots: vec![] });
+        w.process();
+        assert!(!black(), "the stream has the camera again");
         w.stop_all_streams();
         w.process();
         assert!(!w.is_streaming());

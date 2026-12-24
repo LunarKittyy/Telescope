@@ -18,20 +18,23 @@ struct Log {
 struct FakeScreen {
     slot: u32,
     log: Arc<Mutex<Log>>,
+    up: AtomicBool,
 }
 
 impl Held for FakeScreen {
     fn start(&self) {}
     fn stop(&self) {
+        self.up.store(false, Ordering::SeqCst);
         self.log.lock().unwrap().stops.push(self.slot);
     }
     fn running(&self) -> bool {
-        true
+        self.up.load(Ordering::SeqCst)
     }
 }
 
 impl WaitScreen for FakeScreen {
     fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool) {
+        self.up.store(true, Ordering::SeqCst);
         self.log.lock().unwrap().shown.push((self.slot, (width, height), path.map(String::from), mirror));
     }
     fn set_watched(&self, watched: bool) {
@@ -77,7 +80,7 @@ impl Outputs for FakeOutputs {
         Err("no camera".into())
     }
     fn wait_screen(&self, slot: u32) -> Option<Box<dyn WaitScreen>> {
-        Some(Box::new(FakeScreen { slot, log: self.log.clone() }))
+        Some(Box::new(FakeScreen { slot, log: self.log.clone(), up: AtomicBool::new(false) }))
     }
     fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
         assert_ne!(slot, 0, "the main camera's watch is the window's");
@@ -268,6 +271,22 @@ fn the_main_camera_shows_it_while_only_extra_ones_stream() {
     r.plugin.on_stream_starting(&mut r.host); // a stream takes the main camera again
     r.idle(&[2, 3]);
     assert_eq!(r.stops(0), 1);
+    r.plugin.shutdown(&mut r.host);
+}
+
+#[test]
+fn a_stream_that_starts_right_after_another_one_gets_the_main_camera() {
+    let mut r = Rig::new();
+    r.host.streaming = true;
+    // The first took an extra camera; the second is told about before that news arrives
+    r.plugin.on_stream_starting(&mut r.host);
+    r.idle(&[0, 2, 3]);
+    r.idle(&[2, 3]);
+    assert!(!r.plugin.screen.as_ref().unwrap().running(), "nothing else draws on the stream's camera");
+    r.host.streaming = false;
+    r.plugin.on_stream_stop(&mut r.host);
+    r.idle(&[1, 2, 3]);
+    assert!(r.plugin.screen.as_ref().unwrap().running(), "it's back once nothing streams");
     r.plugin.shutdown(&mut r.host);
 }
 
