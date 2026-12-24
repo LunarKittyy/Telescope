@@ -40,7 +40,7 @@ struct SceneLink {
     found: Option<&'static str>,
     /// Linux's direct cable link, and how far Add a source gets with it.
     aoa: Option<CableScene>,
-    /// The first phones of CAMERA_PHONES are paired, as many as this (the Cameras window).
+    /// This many phones are paired: the first ones of CAMERA_PHONES, or for more than those ones with long names (the Cameras window).
     paired: usize,
 }
 
@@ -121,7 +121,11 @@ impl PairingOffer for SceneOffer {
 
 impl Link for SceneLink {
     fn phones(&self) -> Vec<PairedPhone> {
-        CAMERA_PHONES[..self.paired].iter().map(|(id, name)| PairedPhone { id: (*id).into(), name: (*name).into(), token: "token".into(), ips: Vec::new(), active_ip: None, cert_sha256: String::new() }).collect()
+        let named: Vec<(String, String)> = match CAMERA_PHONES.get(..self.paired) {
+            Some(few) => few.iter().map(|(id, name)| (id.to_string(), name.to_string())).collect(),
+            None => (0..self.paired).map(|i| (format!("phone-{}", i + 1), many::name(i))).collect(),
+        };
+        named.into_iter().map(|(id, name)| PairedPhone { id, name, token: "token".into(), ips: Vec::new(), active_ip: None, cert_sha256: String::new() }).collect()
     }
     fn new_identity(&self) -> (String, String) {
         ("computer-id".into(), telescope_link::connection::default_computer_name())
