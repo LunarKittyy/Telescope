@@ -563,8 +563,8 @@ impl Pipeline {
                 self.drop_card_work(&mut chain);
                 break;
             }
-            // A step that measures the clean picture waits for one the phone drew nothing into
-            if phone_drew && self.steps[i].stage == FrameStage::Reading && self.steps[i].touch(ctx) == Touch::Changes {
+            // A step that looks at the clean picture waits for one the phone drew nothing into
+            if phone_drew && self.steps[i].stage == FrameStage::Reading {
                 continue;
             }
             // One that hides may have woken up since this frame began, so only what it says now counts
@@ -880,6 +880,10 @@ impl Pipeline {
         for (i, e) in self.steps.iter().enumerate() {
             if !e.drawn && e.idle && !e.skipped() {
                 continue;
+            }
+            // Looks at the clean picture, now or on one of the next
+            if e.stage == FrameStage::Reading {
+                break;
             }
             // Left out here for want of a card, which the phone has
             let broken = e.skipped() && !(cardless && matches!(e.kind, Kind::Shader(_)));

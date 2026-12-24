@@ -15,9 +15,9 @@ class PictureStepsTest {
     private fun packed(text: String): String =
         Base64.getEncoder().encodeToString(ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(text.toByteArray()) } }.toByteArray())
 
-    private fun list(width: Int = 1080, passes: Int = 1, rgba: String = "AAAAAA==") = """{"width":$width,"height":1920,"there":[0,1,0,-1,0,1],"back":[0,-1,1,1,0,0],"steps":[
+    private fun list(width: Int = 1080, passes: Int = 1, rgba: String = "AAAAAA==", id: String = "a") = """{"width":$width,"height":1920,"there":[0,1,0,-1,0,1],"back":[0,-1,1,1,0,0],"steps":[
         {"vertex":"v","passes":[${List(passes) { """{"source":"f","width":1080,"height":1920,"textures":{"a":"input"},"blocks":{"b":"frame"}}""" }.joinToString(",")}],
-         "pictures":[{"width":1,"height":1,"rgba":"$rgba"}],"params":"AAAAAA==","last":false}]}"""
+         "pictures":[{"width":1,"height":1,"id":"$id","rgba":"$rgba"}],"params":"AAAAAA==","last":false}]}"""
 
     @Test
     fun `a list is read and one that is broken, too big or out of bounds is refused`() {
@@ -30,6 +30,16 @@ class PictureStepsTest {
         assertNull(StepList.parse(7, packed(list(rgba = "AAAAAAAAAAA="))), "a picture of another size than it says")
         assertNull(StepList.parse(7, "not base64 !"))
         assertNull(StepList.parse(7, packed(" ".repeat(5_000_000) + list())), "a small body that unpacks to far too much")
+    }
+
+    @Test
+    fun `a picture without its pixels is the one the list before it had`() {
+        val first = StepList.parse(1, packed(list(rgba = "AQIDBA==")))
+        val second = StepList.parse(2, packed(list(rgba = "")), before = first)
+        val third = StepList.parse(3, packed(list(rgba = "")), before = second)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), third!!.steps[0].pictures[0].bytes)
+        assertNull(StepList.parse(4, packed(list(rgba = "", id = "b")), before = third))
+        assertNull(StepList.parse(4, packed(list(rgba = ""))), "a phone app that started over")
     }
 
     @Test

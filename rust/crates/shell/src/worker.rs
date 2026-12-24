@@ -189,6 +189,13 @@ pub struct VisionFeed {
     pub owner: u64,
 }
 
+impl VisionFeed {
+    /// Whether anything looks for people or motion now.
+    fn watched(&self) -> bool {
+        self.service.wants_people() || self.motion.as_ref().is_some_and(|m| m.watching())
+    }
+}
+
 /// Which worker each stream's vision and motion state belongs to: the newest one started for that source id. A worker that is
 /// slow to finish then only forgets the state it made, not a replacement's that started for the same source in the meantime.
 #[derive(Default)]
@@ -1132,7 +1139,8 @@ impl Shared {
         }
         let pipeline = publish.0.as_mut();
         if !self.plugin_source {
-            pipeline.let_phone_draw(phone_helps());
+            // What looks for people or motion gets the picture as it came, which an effect could hide them in
+            pipeline.let_phone_draw(phone_helps() && !self.vision.as_ref().is_some_and(VisionFeed::watched));
         }
         let arrived = frame.time_ns;
         let Ok(prepared) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1494,6 +1502,8 @@ impl Shared {
         let now_s = telescope_core::time::monotonic_ns() as f64 / 1e9;
         let motion_due = self.vision.as_ref().and_then(|f| f.motion.as_ref()).is_some_and(|m| m.due(&self.source_id, now_s));
         // A copy for them: the frame keeps the decoder's picture, so a stream converting it on the card does so for every frame and the colours never switch ways
+        // One the phone still drew something into isn't looked at: it stops as soon as they watch
+        let (people_due, motion_due) = (people_due && frame.phone_drew == 0, motion_due && frame.phone_drew == 0);
         let seen = (people_due || motion_due).then(|| frame.materialise());
         if let (true, Some(seen)) = (people_due, &seen) {
             let feed = self.vision.as_ref().expect("a feed");
@@ -2929,12 +2939,17 @@ mod tests {
 
     impl Decoder for Jpeg {
         fn decode(&mut self, packet: &Packet) -> Decoded {
-            Decoded { newest: Some(grey(4, 2, packet.data[0])), count: 1 }
+            let mut frame = grey(4, 2, packet.data[0]);
+            frame.phone_drew = (packet.data[0] == DRAWN_ON) as u32;
+            Decoded { newest: Some(frame), count: 1 }
         }
         fn hardware(&self) -> bool {
             false
         }
     }
+
+    /// The luma of a picture the phone drew an effect into.
+    const DRAWN_ON: u8 = 211;
 
     struct Pass;
 
@@ -6143,6 +6158,8 @@ mod tests {
         numbers: Mutex<Vec<u64>>,
         /// How many steps the pipeline had at each frame.
         steps_at_first: Mutex<Vec<usize>>,
+        /// Whether the phone could draw effects, at each frame.
+        may_draw: Mutex<Vec<bool>>,
         /// The first byte of each frame's person mask.
         masks: Mutex<Vec<u8>>,
         /// Each tap this media handed out, and whether a decoder got the first, which is the one the worker keeps.
@@ -6193,6 +6210,9 @@ mod tests {
             self.0.sources.lock().unwrap().push(ctx.source_id().to_string());
             self.0.numbers.lock().unwrap().push(frame.number);
             frame
+        }
+        fn let_phone_draw(&mut self, on: bool) {
+            self.0.may_draw.lock().unwrap().push(on);
         }
         fn forget_history(&mut self) {
             self.0.forgotten.fetch_add(1, Ordering::SeqCst);
@@ -6322,8 +6342,13 @@ mod tests {
     }
 
     fn running(seen: &Arc<Seen>, steps: Vec<StagedStep>, vision: Option<VisionFeed>, gate: Option<Arc<crate::handover::ViewGate>>) -> StreamWorker {
-        let opener: Opener = Arc::new(|_| {
-            Ok((Codec::Mjpeg, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(5) }) as Box<dyn VideoFeed>).into())
+        running_on(5, seen, steps, vision, gate)
+    }
+
+    /// The same on pictures of this luma.
+    fn running_on(luma: u8, seen: &Arc<Seen>, steps: Vec<StagedStep>, vision: Option<VisionFeed>, gate: Option<Arc<crate::handover::ViewGate>>) -> StreamWorker {
+        let opener: Opener = Arc::new(move |_| {
+            Ok((Codec::Mjpeg, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(luma) }) as Box<dyn VideoFeed>).into())
         });
         let setup = WorkerSetup { label: String::new(), url: "https://phone/v1/video".into(), opener, width: None, height: None, fps: 30, canvas: (None, None), slot: 0,
                                   waiting_text: None, source_id: "phone-1".into(), hardware_decode: false, hardware_default: false, plugin_source: false, vision, steps, gate, idle: None };
@@ -6895,6 +6920,33 @@ mod tests {
         s.upright.lock().unwrap().show(telescope_core::vision::Upright::default());
         with_steps(Vec::new(), s.vision_feed(), 1);
         assert_eq!(fed.lock().unwrap()[0].1, *upright);
+    }
+
+    #[test]
+    fn what_looks_for_people_or_motion_gets_the_picture_as_it_came() {
+        PHONE_HELPS.store(true, Ordering::Relaxed);
+        let feed = |people: bool, motion: bool| {
+            let (fed, watch) = (Fed::default(), Arc::new(telescope_core::motion::Motion::new(Box::new(|_, _, _| {}))));
+            if motion {
+                watch.watch("phototrap", &[[0.0, 0.0, 1.0, 1.0]], 50);
+            }
+            let service = Arc::new(Masks(people.then(|| fed.clone()), Mutex::new(None), Mutex::default()));
+            (VisionFeed { service, upright: Arc::default(), frame_sizes: Arc::default(), motion: Some(watch.clone()), owners: Arc::default(), owner: 1 }, fed, watch)
+        };
+        for (people, motion) in [(false, false), (true, false), (false, true)] {
+            for luma in [5, DRAWN_ON] {
+                let (vision, fed, watch) = feed(people, motion);
+                let seen = Arc::new(Seen::default());
+                let w = running_on(luma, &seen, Vec::new(), Some(vision), None);
+                wait_for(|| seen.sources.lock().unwrap().len() >= 5);
+                let looked = motion && !watch.due("phone-1", f64::NEG_INFINITY);
+                w.stop();
+                assert!(seen.may_draw.lock().unwrap().iter().all(|on| *on != (people || motion)), "people {people}, motion {motion}");
+                let clean = luma != DRAWN_ON;
+                assert_eq!(!fed.lock().unwrap().is_empty(), people && clean, "a picture drawn on isn't looked at for people");
+                assert_eq!(looked, motion && clean, "nor for motion");
+            }
+        }
     }
 
     // Which kind of feed a URL gets is link's (feeds::a_feed_goes_by_what_the_url_asks_for); here the worker gets what link hands it

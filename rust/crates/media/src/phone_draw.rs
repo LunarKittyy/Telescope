@@ -17,6 +17,8 @@ const LISTS_KEPT: usize = 64;
 /// A list that no picture shows after this long is asked for again, four times later each time: a warm phone holds on to it and starts by itself.
 const ASK_AGAIN_NS: u64 = 3_000_000_000;
 const ASK_AGAIN_MOST_NS: u64 = 300_000_000_000;
+/// What a slider being dragged may send, so the lists leave a weak Wi-Fi to the video: a list as big as this has the next change wait a second.
+const BYTES_A_SECOND: u64 = 200_000;
 /// The phone's own limit for a picture's side (PictureSteps.kt), and what its 1 MB for a control leaves for a step's pictures.
 const MOST_SIDE: u32 = 4096;
 const MOST_PICTURE_BYTES: usize = 400_000;
@@ -49,6 +51,13 @@ struct List {
     left: Vec<(String, FrameStage, u64)>,
 }
 
+/// What a picture is known by on the phone, the same for the same pixels.
+fn picture_id(f: &Frame) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (f.width, f.height, &**f.data).hash(&mut hasher);
+    hasher.finish()
+}
+
 fn shader_id(step: &ShaderStep) -> u64 {
     let mut hasher = DefaultHasher::new();
     step.wgsl.hash(&mut hasher);
@@ -78,6 +87,12 @@ pub(crate) struct PhoneDraws {
     asked: Option<(u64, u64, u64)>,
     /// The pictures of the last list, told apart by where they are in memory: held so a new one can't be put in an old one's place.
     held: Vec<Arc<Vec<u8>>>,
+    /// What those are known by on the phone.
+    ids: Vec<u64>,
+    /// The pictures the phone has for certain: in the list it was seen drawing and in every one sent since. They go out by their number alone.
+    there: Vec<u64>,
+    /// When the next change may go out.
+    next: u64,
     body: Option<Value>,
     translated: HashMap<String, Option<Arc<Translated>>>,
     /// Whether the newest picture came with a list drawn into it.
@@ -126,6 +141,12 @@ impl PhoneDraws {
     /// The steps the phone should draw now, on a picture of `size` that `turn` turns, and the ones that stay here. `drew` is the list the newest picture came with.
     pub fn want(&mut self, parts: &[Part], left: Vec<(String, FrameStage, &ShaderStep)>, size: (u32, u32), turn: Orientation, drew: u32, now: u64) {
         let parts = if self.on { parts } else { &[] };
+        let current = self.lists.back().map_or(0, |(n, list)| if list.drawn.is_empty() { 0 } else { *n });
+        if drew == 0 {
+            self.there.clear();
+        } else if drew == current {
+            self.there.clone_from(&self.ids);
+        }
         let mut hasher = DefaultHasher::new();
         let left: Vec<_> = left.into_iter().map(|(owner, stage, step)| (owner, stage, shader_id(step))).collect();
         (size, turn, &left).hash(&mut hasher);
@@ -134,27 +155,34 @@ impl PhoneDraws {
             part.all_pictures().for_each(|f| (f.width, Arc::as_ptr(&f.data) as usize).hash(&mut hasher));
         }
         let wanted = if parts.is_empty() { 0 } else { hasher.finish() };
-        let current = self.lists.back().map_or(0, |(n, list)| if list.drawn.is_empty() { 0 } else { *n });
         match self.asked {
             Some((had, at, wait)) if had == wanted && (drew == current || now.saturating_sub(at) < wait) => return,
             None if wanted == 0 && drew == 0 => return,
+            // The newest change goes out with a later picture; an end never waits
+            _ if wanted != 0 && now < self.next => return,
             _ => {}
         }
-        let steps: Vec<Value> = parts.iter().filter_map(|part| Some(for_phone(part, &*self.translate(part.step)?, turn.size(size)))).collect();
+        let there = std::mem::take(&mut self.there);
+        let steps: Vec<Value> = parts.iter().filter_map(|part| Some(for_phone(part, &*self.translate(part.step)?, turn.size(size), &there))).collect();
         // Starts where the clock says, so a list left on the phone by an earlier run isn't taken for one of these
         self.number = if self.number == 0 { (now >> 20) as u32 | 1 } else { self.number.wrapping_add(1).max(1) };
         self.lists.push_back((self.number, List { drawn: parts.iter().map(|p| (p.owner.to_string(), p.stage)).collect(), left }));
         if self.lists.len() > LISTS_KEPT {
             self.lists.pop_front();
         }
-        let wait = self.asked.filter(|a| a.0 == wanted).map_or(ASK_AGAIN_NS, |a| (a.2 * 4).min(ASK_AGAIN_MOST_NS));
+        // An end is asked for every time: something needs the clean picture
+        let wait = self.asked.filter(|a| a.0 == wanted && wanted != 0).map_or(ASK_AGAIN_NS, |a| (a.2 * 4).min(ASK_AGAIN_MOST_NS));
         self.asked = Some((wanted, now, wait));
         self.held = parts.iter().flat_map(Part::all_pictures).map(|f| f.data.clone()).collect();
+        self.ids = parts.iter().flat_map(Part::all_pictures).map(picture_id).collect();
+        self.there = there.into_iter().filter(|id| self.ids.contains(id)).collect();
         let (w, h) = turn.size(size);
         log::info!("Asking the phone to draw {} steps at {w}x{h}: {}", parts.len(), parts.iter().map(|p| p.owner).collect::<Vec<_>>().join(", "));
         let (there, back) = turns(turn);
         let list = json!({"width": w, "height": h, "there": there, "back": back, "steps": steps});
-        self.body = Some(json!({"action": "draw", "id": self.number, "steps": if steps.is_empty() { String::new() } else { packed(&list) }}));
+        let text = if steps.is_empty() { String::new() } else { packed(&list) };
+        self.next = now + text.len() as u64 * 1_000_000_000 / BYTES_A_SECOND;
+        self.body = Some(json!({"action": "draw", "id": self.number, "steps": text}));
     }
 }
 
@@ -182,8 +210,8 @@ fn packed(list: &Value) -> String {
     coded(&out.finish().unwrap_or_default())
 }
 
-/// The step as the phone gets it: each pass with its size, and by name what every texture and block of it is.
-fn for_phone(part: &Part, made: &Translated, (w, h): (u32, u32)) -> Value {
+/// The step as the phone gets it: each pass with its size, and by name what every texture and block of it is. The pictures in `there` go without their pixels.
+fn for_phone(part: &Part, made: &Translated, (w, h): (u32, u32), there: &[u64]) -> Value {
     let own = part.step.textures.len() as u32;
     let first_pass = shader::pass_binding(part.step);
     let texture = |group: u32, binding: u32| match (group, binding) {
@@ -205,7 +233,8 @@ fn for_phone(part: &Part, made: &Translated, (w, h): (u32, u32)) -> Value {
     let pictures: Vec<Value> = (0..own as usize).map(|i| {
         let (name, set) = &part.step.textures[i];
         let f = part.pictures.iter().find(|(n, _)| n == name).map_or(set, |(_, f)| f);
-        json!({"width": f.width, "height": f.height, "rgba": coded(&f.data)})
+        let id = picture_id(f);
+        json!({"width": f.width, "height": f.height, "id": format!("{id:x}"), "rgba": if there.contains(&id) { String::new() } else { coded(&f.data) }})
     }).collect();
     let params = shader::pack_uniforms(&part.step.wgsl, part.uniforms).unwrap_or_default();
     json!({"vertex": made.vertex, "passes": passes, "pictures": pictures, "params": coded(&params), "last": shader::uses_history(&part.step.wgsl)})

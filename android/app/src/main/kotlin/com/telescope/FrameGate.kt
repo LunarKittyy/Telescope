@@ -54,28 +54,30 @@ class FrameGate(private val width: Int, private val height: Int, output: Surface
     /** Whether the phone has room to draw now; the pictures go on plain while it hasn't. */
     @Volatile var mayDraw = true
 
-    /** What to draw from now on, null for nothing. It's built beside the running pictures and shows once it's ready. */
+    /** What to draw from now on, null for nothing, which doesn't wait for one still being built. A list is built beside the running pictures and shows once it's ready. */
     fun setSteps(list: StepList?) {
         wanted = list
+        if (list == null) {
+            handler.post { if (!released && wanted == null) player?.show(null) }
+            return
+        }
         building.post {
             if (released || wanted !== list) return@post  // a slider being dragged sends more than can be built
             val steps = player ?: return@post
             val built = try {
-                if (list != null) {
-                    useBuildContext()
-                    steps.build(list) { !released }.also {
-                        if (tried == list.shape) return@also
-                        val trial = StepPlayer()
-                        val ms = trial.trial(it) { !released }
-                        if (ms > budgetMs) { trial.show(null); throw TooSlow(ms, budgetMs) }
-                        tried = list.shape
-                    }
-                } else null
+                useBuildContext()
+                steps.build(list) { !released }.also {
+                    if (tried == list.shape) return@also
+                    val trial = StepPlayer()
+                    val ms = trial.trial(it) { !released }
+                    if (ms > budgetMs) { trial.show(null); throw TooSlow(ms, budgetMs) }
+                    tried = list.shape
+                }
             } catch (e: Throwable) {
                 handler.post { if (!released) stopSteps(e) }
                 return@post
             }
-            handler.post { if (!released) try { steps.show(built) } catch (e: Throwable) { stopSteps(e) } }
+            handler.post { if (!released) try { if (wanted == null) steps.drop(built) else steps.show(built) } catch (e: Throwable) { stopSteps(e) } }
         }
     }
 

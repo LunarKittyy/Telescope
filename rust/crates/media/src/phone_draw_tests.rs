@@ -3,7 +3,7 @@ use crate::pipeline::Pipeline;
 use std::io::Read;
 use std::sync::atomic::{AtomicU32, Ordering};
 use telescope_core::balance::{Balance, Place};
-use telescope_core::frame::{CpuStep, FrameContext, FrameStep};
+use telescope_core::frame::{CpuStep, FrameContext, FrameStep, Touch};
 use telescope_core::media::{FramePipeline, StagedStep};
 
 const DIM: &str = "struct Params {\n    by: f32,\n}\nfn effect(uv: vec2<f32>) -> vec4<f32> {\n    return vec4<f32>(sample(uv).rgb * params.by, 1.0);\n}\n";
@@ -75,7 +75,7 @@ fn a_shader_goes_to_the_phone_with_everything_it_reads_by_name() {
     let logo = Frame::new(2, 1, PixelFormat::Rgba, vec![9; 8]);
     let step = ShaderStep { keeps_geometry: false, wgsl: LAST.into(), uniforms: json!({"pass_sizes": [[4, 3]]}), textures: vec![("logo".into(), logo)] };
     let made = translate(&step).unwrap();
-    let out = for_phone(&Part { owner: "x", stage: FrameStage::Effects, step: &step, uniforms: &step.uniforms, pictures: &[] }, &made, (64, 32));
+    let out = for_phone(&Part { owner: "x", stage: FrameStage::Effects, step: &step, uniforms: &step.uniforms, pictures: &[] }, &made, (64, 32), &[]);
     assert!(out["vertex"].as_str().unwrap().starts_with("#version 300 es"));
     assert_eq!((out["last"].as_bool(), out["passes"].as_array().unwrap().len()), (Some(true), 2));
     assert_eq!((&out["passes"][0]["width"], &out["passes"][0]["height"], &out["passes"][1]["width"]), (&json!(4), &json!(3), &json!(64)));
@@ -89,7 +89,7 @@ fn a_shader_goes_to_the_phone_with_everything_it_reads_by_name() {
 fn a_soft_pass_says_so_and_one_that_is_not_wanted_goes_without_a_shader() {
     let wgsl = "fn pass_0(at: vec2<i32>) -> telescope_soft { return vec4<f32>(2.0); }\nfn pass_1(at: vec2<i32>) -> vec4<f32> { return passed_0(at); }\nfn effect(uv: vec2<f32>) -> vec4<f32> { return passed_smooth_0(uv) + passed_1(vec2<i32>(0)); }";
     let step = ShaderStep { wgsl: wgsl.into(), uniforms: json!({"pass_sizes": [2, 0]}), ..dim(1.0) };
-    let out = for_phone(&Part { owner: "x", stage: FrameStage::Effects, step: &step, uniforms: &step.uniforms, pictures: &[] }, &translate(&step).unwrap(), (64, 32));
+    let out = for_phone(&Part { owner: "x", stage: FrameStage::Effects, step: &step, uniforms: &step.uniforms, pictures: &[] }, &translate(&step).unwrap(), (64, 32), &[]);
     let passes = out["passes"].as_array().unwrap();
     assert_eq!(passes.iter().map(|p| p["soft"].as_bool().unwrap()).collect::<Vec<_>>(), [true, false, false]);
     assert_eq!(passes.iter().map(|p| p["source"] == "").collect::<Vec<_>>(), [false, true, false]);
@@ -164,20 +164,88 @@ fn a_changed_setting_asks_again_and_the_old_look_stays_until_the_phone_has_it() 
     assert_eq!(pipeline.take_phone_drawing().unwrap()["steps"], json!(""));
 }
 
+/// A grade with a table no packing makes smaller, a new one for each `shade`.
+fn grade(shade: u32) -> ShaderStep {
+    let noise = (0..33 * 33 * 33 * 4u32).map(|i| ((i + shade).wrapping_mul(2654435761) >> 24) as u8).collect();
+    ShaderStep { textures: vec![("lut".into(), Frame::new(33 * 33, 33, PixelFormat::Rgba, noise))], ..dim(0.5) }
+}
+
+const SECOND: u64 = 1_000_000_000;
+
+/// The list that goes out for a filter and a grade at `now`, while pictures come drawn with `drew`.
+fn asked(phone: &mut PhoneDraws, filter: f32, grade: &ShaderStep, drew: u32, now: u64) -> Option<Value> {
+    let filter = dim(filter);
+    let parts = [("filters", &filter), ("colour", grade)].map(|(owner, step)| Part { owner, stage: FrameStage::Colour, step, uniforms: &step.uniforms, pictures: &[] });
+    phone.want(&parts, Vec::new(), (64, 32), Orientation::default(), drew, now);
+    phone.take()
+}
+
 #[test]
 fn a_grade_that_only_changes_its_table_reaches_the_phone_each_time() {
-    let mut pipeline = on_the_computer();
-    pipeline.let_phone_draw(true);
+    let mut phone = PhoneDraws { on: true, ..Default::default() };
     for shade in 1..20 {
-        let table = Frame::new(33 * 33, 33, PixelFormat::Rgba, vec![shade; 33 * 33 * 33 * 4]);
-        let step = ShaderStep { textures: vec![("lut".into(), table)], ..dim(0.5) };
-        pipeline.set_steps(vec![staged("colour", FrameStage::Colour, FrameStep::Either(step, Box::new(Counted(Arc::default(), false))))]);
-        pipeline.process(drawn(0), &Here);
-        let body = pipeline.take_phone_drawing().unwrap_or_else(|| panic!("change {shade} wasn't sent"));
-        assert_eq!(unpacked(&body)["steps"][0]["pictures"][0]["rgba"], json!(coded(&[shade; 33 * 33 * 33 * 4])));
-        pipeline.process(drawn(0), &Here);
-        assert!(pipeline.take_phone_drawing().is_none(), "nothing changed");
+        let (grade, now) = (grade(shade), shade as u64 * 2 * SECOND);
+        let body = asked(&mut phone, 0.5, &grade, 0, now).unwrap_or_else(|| panic!("change {shade} wasn't sent"));
+        assert_eq!(unpacked(&body)["steps"][1]["pictures"][0]["rgba"], json!(coded(&grade.textures[0].1.data)));
+        assert!(asked(&mut phone, 0.5, &grade, 0, now + SECOND).is_none(), "nothing changed");
     }
+}
+
+#[test]
+fn a_dragged_slider_leaves_the_network_to_the_video() {
+    for drags_the_grade in [false, true] {
+        let (mut phone, mut sent, mut shown, mut last) = (PhoneDraws { on: true, ..Default::default() }, 0, 0, Value::Null);
+        let mut table = grade(0);
+        // Ten seconds of dragging at 30 pictures a second, then a hand off the slider
+        for n in 0..400u64 {
+            let at = n.min(300) as u32;
+            if drags_the_grade && n <= 300 {
+                table = grade(at);
+            }
+            let value = if drags_the_grade { 0.5 } else { at as f32 / 300.0 };
+            if let Some(body) = asked(&mut phone, value, &table, shown, SECOND + n * SECOND / 30) {
+                sent += body.to_string().len();
+                shown = id(&body);
+                last = unpacked(&body);
+            }
+        }
+        assert!(sent < 13 * 220_000 + 300_000, "{sent} bytes in 13 seconds");
+        let filter = coded(&shader::pack_uniforms(DIM, &json!({"by": if drags_the_grade { 0.5 } else { 1.0 }})).unwrap());
+        assert_eq!(last["steps"][0]["params"], json!(filter), "the last change always goes out");
+        let pixels = if drags_the_grade { coded(&grade(300).textures[0].1.data) } else { String::new() };
+        assert_eq!(last["steps"][1]["pictures"][0]["rgba"], json!(pixels), "and a table the phone has doesn't");
+    }
+}
+
+#[test]
+fn a_table_goes_out_again_until_the_phone_is_seen_to_have_it() {
+    let (mut phone, table) = (PhoneDraws { on: true, ..Default::default() }, grade(0));
+    let whole = |body: &Value| unpacked(body)["steps"][1]["pictures"][0]["rgba"] != "";
+    let first = asked(&mut phone, 0.1, &table, 0, 2 * SECOND).unwrap();
+    let second = asked(&mut phone, 0.2, &table, 0, 4 * SECOND).unwrap();
+    assert!(whole(&first) && whole(&second));
+    // Pictures of the first say nothing about the second, which may have replaced it on the way
+    assert!(whole(&asked(&mut phone, 0.3, &table, id(&first), 6 * SECOND).unwrap()));
+    let current = phone.number;
+    assert!(!whole(&asked(&mut phone, 0.4, &table, current, 8 * SECOND).unwrap()));
+    assert!(!whole(&asked(&mut phone, 0.5, &table, current, 10 * SECOND).unwrap()), "every list since has it too");
+    // The phone app started over
+    assert!(whole(&asked(&mut phone, 0.6, &table, 0, 12 * SECOND).unwrap()));
+}
+
+#[test]
+fn an_end_goes_out_at_once_and_again_until_the_phone_stops() {
+    let mut phone = PhoneDraws { on: true, ..Default::default() };
+    let list = id(&asked(&mut phone, 0.1, &grade(0), 0, SECOND).unwrap());
+    phone.on = false;
+    let mut ends = Vec::new();
+    for n in 0..100 {
+        if let Some(body) = asked(&mut phone, 0.1, &grade(0), list, SECOND + n * SECOND / 5) {
+            assert_eq!(body["steps"], json!(""));
+            ends.push(n);
+        }
+    }
+    assert_eq!(ends, [0, 15, 30, 45, 60, 75, 90]);
 }
 
 #[test]
@@ -199,6 +267,34 @@ fn hiding_never_goes_to_the_phone_and_runs_on_every_picture() {
             }
         }
         assert_eq!(hid.load(Ordering::SeqCst), 4, "{stage:?}");
+    }
+}
+
+#[test]
+fn a_step_that_looks_at_the_clean_picture_keeps_the_ones_after_it_here() {
+    /// Looks at a picture now and then, as the QR reader does.
+    struct Looks(Arc<AtomicU32>, Touch);
+    impl CpuStep for Looks {
+        fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
+            self.1
+        }
+        fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    for now in [Touch::Reads, Touch::Nothing] {
+        let ran = Arc::new(AtomicU32::new(0));
+        let mut pipeline = on_the_computer();
+        pipeline.set_steps(vec![
+            staged("qr", FrameStage::Reading, FrameStep::Cpu(Box::new(Looks(ran.clone(), now)))),
+            staged("filters", FrameStage::Effects, FrameStep::Either(dim(0.5), Box::new(Counted(Arc::default(), false)))),
+        ]);
+        pipeline.let_phone_draw(true);
+        for list in [0, 77] {
+            pipeline.process(drawn(list), &Here);
+            assert!(pipeline.take_phone_drawing().is_none_or(|b| b["steps"] == ""), "{now:?}");
+        }
+        assert_eq!(ran.load(Ordering::SeqCst), (now == Touch::Reads) as u32, "not at a picture that was drawn on");
     }
 }
 

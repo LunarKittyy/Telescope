@@ -160,6 +160,7 @@ class PhoneControls(
     // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
     private var orientation: Int? = null
     private var closed = false
+    private var pictureSteps: StepList? = null  // the last list the computer sent, which the next one may take pictures from
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
     // Inside transaction(): listeners hear the last change once, after it, not each step with the lock held
     private var transactionDepth = 0
@@ -542,7 +543,8 @@ class PhoneControls(
             "draw" -> {
                 val id = params["id"]?.toLongOrNull()?.toInt() ?: return err("bad id")
                 val steps = params["steps"].orEmpty()
-                val list = if (steps.isEmpty()) null else StepList.parse(id, steps)
+                val list = if (steps.isEmpty()) null else StepList.parse(id, steps, before = pictureSteps)
+                pictureSteps = list
                 target.setPictureSteps(list)
                 if (list == null && steps.isNotEmpty()) err("bad steps") else ControlResult(ok = true)
             }

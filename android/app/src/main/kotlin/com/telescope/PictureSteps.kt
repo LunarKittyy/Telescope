@@ -9,6 +9,7 @@ import java.nio.ByteOrder
 import java.util.Base64
 import java.util.zip.InflaterInputStream
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
 /** What a computer that can't keep up wants drawn into the picture before it is encoded: its own shaders, one step after the other (docs/development/protocol.md, `draw`). */
@@ -29,9 +30,15 @@ class StepList(
     @Serializable
     class Pass(val source: String, val width: Int, val height: Int, val soft: Boolean = false, val textures: Map<String, String>, val blocks: Map<String, String>)
 
+    /** [rgba]: empty for one the list before it had, known by its [id]. */
     @Serializable
-    class Picture(val width: Int, val height: Int, val rgba: String) {
-        val bytes: ByteArray by lazy { Base64.getDecoder().decode(rgba) }
+    class Picture(val width: Int, val height: Int, val id: String, private val rgba: String) {
+        @Transient private var same: Picture? = null
+        val bytes: ByteArray by lazy { same?.bytes ?: Base64.getDecoder().decode(rgba) }
+
+        fun find(had: List<Picture>) {
+            if (rgba.isEmpty()) same = had.firstOrNull { it.id == id }?.let { it.same ?: it }
+        }
     }
 
     /** What its cost and its textures come from: the shaders and the sizes, without the settings. */
@@ -59,8 +66,8 @@ class StepList(
         private const val MAX_BYTES = 4 * 1024 * 1024
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** The list in a `draw` control, null for one that is broken or too big. */
-        fun parse(id: Int, text: String): StepList? = try {
+        /** The list in a `draw` control, null for one that is broken, too big or needs a picture that [before] doesn't have. */
+        fun parse(id: Int, text: String, before: StepList? = null): StepList? = try {
             val out = ByteArrayOutputStream()
             InflaterInputStream(Base64.getDecoder().decode(text).inputStream()).use { from ->
                 val part = ByteArray(64 * 1024)
@@ -71,7 +78,8 @@ class StepList(
                     require(out.size() <= MAX_BYTES)
                 }
             }
-            json.decodeFromString(serializer(), out.toString("UTF-8")).takeIf { it.sound() }?.also { it.id = id }
+            val had = before?.steps.orEmpty().flatMap { it.pictures }
+            json.decodeFromString(serializer(), out.toString("UTF-8")).also { list -> list.steps.forEach { s -> s.pictures.forEach { it.find(had) } } }.takeIf { it.sound() }?.also { it.id = id }
         } catch (_: Exception) { null }
 
         /** Whether the phone has room to draw for the computer: not once it's warm or its battery runs low. [was] keeps it from going back and forth. */
@@ -160,8 +168,7 @@ class StepPlayer {
     fun show(built: Built?) {
         val old = now
         now = built
-        old?.pictures?.flatten()?.takeIf { it.isNotEmpty() }?.let { GLES20.glDeleteTextures(it.size, it.toIntArray(), 0) }
-        old?.buffers?.filter { it != 0 }?.takeIf { it.isNotEmpty() }?.let { GLES20.glDeleteBuffers(it.size, it.toIntArray(), 0) }
+        old?.let(::drop)
         val list = built?.list ?: return
         if (list.shape == shape) return
         shape = list.shape
@@ -173,6 +180,12 @@ class StepPlayer {
         } }
         kept = list.steps.indices.filter { list.steps[it].last }.associateWith { IntArray(2) { texture(list.width, list.height, null) } }
         lastNs = 0
+    }
+
+    /** Lets go of a list that isn't shown. */
+    fun drop(old: Built) {
+        old.pictures.flatten().takeIf { it.isNotEmpty() }?.let { GLES20.glDeleteTextures(it.size, it.toIntArray(), 0) }
+        old.buffers.filter { it != 0 }.takeIf { it.isNotEmpty() }?.let { GLES20.glDeleteBuffers(it.size, it.toIntArray(), 0) }
     }
 
     /** The camera's picture through every step and out to the encoder's surface, which is bound as framebuffer 0. */
