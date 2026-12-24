@@ -317,7 +317,8 @@ impl Paced {
             line.end(end);
         }))?;
         if let Some(sound) = sound {
-            spawn("stream-sound", Box::new(move |line| read_sound(sound, line)))?;
+            // The pictures' thread would wait for a reader that never comes
+            spawn("stream-sound", Box::new(move |line| read_sound(sound, line))).inspect_err(|_| Stop(control.clone(), line.clone()).stop())?;
         }
         Ok(Paced { line, control: control.clone(), player: Player::new(pace), shown: monotonic_ns(), rate, skipped: Arc::default() })
     }

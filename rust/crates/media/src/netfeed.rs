@@ -852,7 +852,7 @@ fn describe(input: Input, notes: &NetworkNotes, patience: Duration) -> Result<Ne
         if let Some(said) = stated {
             rate.stated(said);
         }
-        let first_keyframe_by = now + (FIRST_KEYFRAME_TIME + patience).as_nanos() as u64;
+        let first_keyframe_by = now + FIRST_KEYFRAME_TIME.max(patience).as_nanos() as u64;
         Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by, last_picture: now, picture_time: None, patience, end: None, rate, stated, sound: None })
     }
 }
