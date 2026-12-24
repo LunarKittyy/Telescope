@@ -18,7 +18,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx, trn, Fields};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::stack::{sharpness, Lucky, Plane, StackMode, Stacker};
 use telescope_core::system::free_space;
@@ -1785,6 +1785,11 @@ impl StargazerPlugin {
         }
     }
 
+    /// Whether the camera shows the stack instead of the picture.
+    fn on_camera(&self) -> bool {
+        self.camera && self.shared.result.lock().unwrap().is_some()
+    }
+
     fn set_camera(&mut self, host: &mut dyn Host, on: bool) {
         self.camera = on;
         self.shared.camera.store(on, Ordering::SeqCst);
@@ -1931,6 +1936,27 @@ impl Plugin for StargazerPlugin {
             _ => {}
         }
         self.sync_clean_video(host);
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        let (runs, shown) = (self.phase == Phase::Collecting, self.on_camera());
+        Some(Switched::from(runs || shown).set_to(json!({"runs": runs, "on_camera": shown})))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        if on {
+            if was["on_camera"] == true {
+                self.set_camera(host, true);
+            }
+            if was["runs"] == true {
+                self.start(host);
+            }
+        } else {
+            self.stop(host);
+            if self.on_camera() {
+                self.set_camera(host, false);
+            }
+        }
     }
 
     fn card(&mut self) -> Option<CardSpec> {

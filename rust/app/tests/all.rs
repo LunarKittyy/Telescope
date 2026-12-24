@@ -130,6 +130,7 @@ mod vision_cards;
 mod web;
 mod webcam_card_ui;
 mod webcam_mjpeg;
+mod whats_on;
 mod widgets_drawn;
 mod window_frames;
 mod window_saving;

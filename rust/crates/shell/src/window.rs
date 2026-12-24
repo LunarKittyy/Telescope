@@ -68,6 +68,8 @@ pub(crate) struct PieceRef {
     pub plugin: String,
     pub ui: String,
     pub id: String,
+    /// A card's key in the folds, blank for a header widget.
+    pub fold_key: String,
 }
 
 pub struct Window {
@@ -130,6 +132,9 @@ pub struct Window {
     /// The bar's pins, one row for each pin that has had one. It is changed in place, never replaced, so each pin's element in the bar
     /// lives on (and keeps its motion, or a drag that is under way) while a row's numbers change.
     bar_rows: Rc<VecModel<SValue>>,
+    /// The list of what's on: its rows and the bar's chips, changed in place like the pins.
+    on_rows: Rc<VecModel<SValue>>,
+    on_chips: Rc<VecModel<SValue>>,
     /// The banners the window draws, and their rows. Changed in place too, so a banner that is up keeps its motion, and a banner that
     /// has gone keeps its row until its strip has shut (banners.rs `View`).
     banner_view: RefCell<crate::banners::View>,
@@ -472,8 +477,23 @@ pub(crate) fn card_place(info: &PluginInfo, card: &CardSpec, id: &str) -> (CardP
         region: Region::from_name(&card.region),
         fold_key: format!("{}/{}", info.name, crate::slint_source::heading(&text, &card.ui.component).unwrap_or(title)),
         category: info.card_group().to_string(),
+        all_cameras: info.all_cameras.clone(),
     };
     (place, (file, text))
+}
+
+/// Makes a list hold these rows, touching only the ones that are different so the others keep their elements still.
+fn put_rows(list: &VecModel<SValue>, rows: Vec<SValue>) {
+    while list.row_count() > rows.len() {
+        list.remove(list.row_count() - 1);
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        match list.row_data(i) {
+            Some(old) if crate::same::equal(&old, &row) => {}
+            Some(_) => list.set_row_data(i, row),
+            None => list.push(row),
+        }
+    }
 }
 
 /// A plugin's header widget as the window's document places it, with the file it imports.
@@ -513,16 +533,17 @@ impl Document {
             if let Some(card) = &slot.card {
                 let id = format!("p{i}");
                 let (place, file) = card_place(&slot.info, card, &id);
+                let fold_key = place.fold_key.clone();
                 cards.push(place);
                 files.push(file);
-                pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id });
+                pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id, fold_key });
             }
             if let Some(header) = &slot.header {
                 let id = format!("h{i}");
                 let (place, file) = header_place(&slot.info, header, &id);
                 headers.push(place);
                 files.push(file);
-                pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
+                pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id, fold_key: String::new() });
             }
             // The Cameras window has room for one
             if let Some(picture) = slot.picture.as_ref().filter(|_| editor.is_none()) {
@@ -530,7 +551,7 @@ impl Document {
                 let (piece, file) = editor_place(&slot.info, picture, &id);
                 editor = Some(piece);
                 files.push(file);
-                pieces.push(PieceRef { plugin: name.clone(), ui: picture.id.clone(), id });
+                pieces.push(PieceRef { plugin: name.clone(), ui: picture.id.clone(), id, fold_key: String::new() });
             }
         }
         // Cards are numbered by their slot, so the panels' indexes are slot indexes too
@@ -632,6 +653,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         bar_timer: slint::Timer::default(),
         said_timer: slint::Timer::default(),
         bar_rows: Rc::new(VecModel::default()),
+        on_rows: Rc::default(),
+        on_chips: Rc::default(),
         banner_view: RefCell::default(),
         banner_rows: Rc::new(VecModel::default()),
         picture_banner_view: RefCell::default(),
@@ -714,6 +737,18 @@ impl Window {
         }
     }
 
+    /// Folds or unfolds a card or a section, and remembers it.
+    fn fold(self: &Rc<Self>, key: &str, folded: bool) {
+        if !self.state.borrow_mut().collapse.set_folded(key, folded) {
+            return;
+        }
+        self.state.borrow_mut().bus.emit(Event::CardFolded { key: key.to_string(), folded });
+        self.fold_version.set(self.fold_version.get() + 1);
+        let _ = self.ui.set_global_property("Folds", "version", SValue::Number(self.fold_version.get() as f64));
+        self.schedule_save();
+        self.process();
+    }
+
     /// The TextCap global behind a text field with a cap.
     fn wire_text_cap(&self) {
         let _ = self.ui.set_global_callback("TextCap", "fit", |args| match args {
@@ -733,14 +768,8 @@ impl Window {
         let _ = ui.set_global_callback("Folds", "toggle", move |args| {
             let Some(w) = weak.upgrade() else { return SValue::Void };
             if let Some(SValue::String(key)) = args.first() {
-                if w.state.borrow_mut().collapse.toggle(key) {
-                    let folded = w.state.borrow().collapse.is_folded(key);
-                    w.state.borrow_mut().bus.emit(Event::CardFolded { key: key.to_string(), folded });
-                    w.fold_version.set(w.fold_version.get() + 1);
-                    let _ = w.ui.set_global_property("Folds", "version", SValue::Number(w.fold_version.get() as f64));
-                    w.schedule_save();
-                    w.process();
-                }
+                let folded = !w.state.borrow().collapse.is_folded(key);
+                w.fold(key, folded);
             }
             SValue::Void
         });
@@ -886,6 +915,42 @@ impl Window {
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
+        let _ = ui.set_property("on-rows", SValue::Model(ModelRc::from(self.on_rows.clone())));
+        let _ = ui.set_property("on-chips", SValue::Model(ModelRc::from(self.on_chips.clone())));
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("on-opening", move |_| {
+            if let Some(w) = weak.upgrade() {
+                let mut st = w.state.borrow_mut();
+                st.whats_on.opening();
+                st.on_stale = true;
+                drop(st);
+                let on: Vec<SValue> = w.on_chips.iter().collect();
+                put_rows(&w.on_rows, on);
+                w.process();
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("on-switched", move |args| {
+            if let (Some(w), [id, on]) = (weak.upgrade(), args) {
+                w.switch_from_bar(&text(id), *on == SValue::Bool(true));
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("on-picked", move |args| {
+            if let (Some(w), Some(id)) = (weak.upgrade(), args.first()) {
+                w.go_to_card(&text(id));
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("on-hidden", move |_| {
+            if let Some(w) = weak.upgrade() {
+                w.show_active_cards(false);
+            }
+            SValue::Void
+        });
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("bar-resized", move |_| {
             if let Some(w) = weak.upgrade() {
@@ -947,6 +1012,114 @@ impl Window {
         });
     }
 
+    /// The list of what's on in the bar, when a plugin was called since the last look.
+    fn show_whats_on(self: &Rc<Self>, several: bool) {
+        let _ = crate::same::set(&self.ui, "several-cameras", SValue::Bool(several));
+        let Ok(mut st) = self.state.try_borrow_mut() else { return };
+        if st.hides_active_cards {
+            if self.on_rows.row_count() > 0 {
+                st.whats_on = Default::default();
+                st.on_stale = true;
+                drop(st);
+                put_rows(&self.on_rows, Vec::new());
+                put_rows(&self.on_chips, Vec::new());
+            }
+            return;
+        }
+        let camera = st.selected.clone();
+        if several != st.whats_on.several() || camera.as_deref() != st.whats_on.camera() {
+            st.on_stale = true;
+        }
+        let Some(mut now) = st.what_plugins_say() else { return };
+        // A card that is hidden is one the shown camera has no use for
+        now.retain(|e| camera.is_some() && self.card_shown(&e.plugin));
+        if !st.whats_on.update(now, camera, several) {
+            return;
+        }
+        let title = |e: &crate::whats_on::Entry| match self.pieces.iter().find(|r| r.plugin == e.plugin && r.ui == "card").map(|r| self.ui.get_property(&format!("{}-card-title", r.id))) {
+            Some(Ok(SValue::String(title))) => title,
+            _ => e.plugin.as_str().into(),
+        };
+        let entry = |e: &crate::whats_on::Entry, rest: &str| {
+            SValue::Struct(Struct::from_iter([
+                ("id".to_string(), SValue::String(e.plugin.as_str().into())),
+                ("name".to_string(), SValue::String(title(e))),
+                ("detail".to_string(), SValue::String(e.now.detail.as_str().into())),
+                ("icon".to_string(), SValue::String(e.icon.as_str().into())),
+                ("group".to_string(), SValue::String(e.group.as_str().into())),
+                ("on".to_string(), SValue::Bool(e.now.on)),
+                ("rest".to_string(), SValue::String(rest.into())),
+            ]))
+        };
+        let rows: Vec<SValue> = st.whats_on.rows().iter().map(|e| entry(e, "")).collect();
+        let names: Vec<String> = st.whats_on.on().map(|e| title(e).to_string()).collect();
+        let chips: Vec<SValue> = st.whats_on.on().enumerate().map(|(i, e)| entry(e, &names[i..].join(", "))).collect();
+        let camera = st.whats_on.camera().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
+        let split = st.whats_on.split();
+        drop(st);
+        let set = |name: &str, value: SValue| { let _ = crate::same::set(&self.ui, name, value); };
+        // The count stays while the last one fades away
+        if !chips.is_empty() {
+            set("on-count", SValue::String(tr("{n} on").field("n", chips.len()).into()));
+        }
+        set("on-camera", SValue::String(camera.into()));
+        set("on-split", SValue::Number(split as f64));
+        put_rows(&self.on_rows, rows);
+        put_rows(&self.on_chips, chips);
+    }
+
+    /// What a running stream's source is called.
+    fn stream_name(&self, source_id: &str) -> Option<String> {
+        let flow = self.streams.flow.try_borrow().ok()?;
+        flow.sessions.streams.iter().find(|s| s.id_str() == source_id).map(|s| s.kind.name())
+    }
+
+    /// A switch of that list, which puts a plugin's switch where the person wants it.
+    pub fn switch_from_bar(self: &Rc<Self>, plugin: &str, on: bool) {
+        let mut st = self.state.borrow_mut();
+        let Some(i) = st.index(plugin) else { return };
+        let was = st.whats_on.setting(plugin);
+        st.call(i, |p, host| p.set_switched_on(host, on, &was));
+        st.deliver_events();
+        drop(st);
+        self.process();
+        // Refused: the switch shows where it's going by itself and has to be told where it is
+        let row = (0..self.on_rows.row_count()).find(|r| self.on_rows.row_data(*r).is_some_and(|v| matches!(v, SValue::Struct(s) if s.get_field("id") == Some(&SValue::String(plugin.into())))));
+        if let Some((r, SValue::Struct(row))) = row.and_then(|r| Some((r, self.on_rows.row_data(r)?))) {
+            if row.get_field("on") == Some(&SValue::Bool(!on)) {
+                let mut wanted = row.clone();
+                wanted.set_field("on".into(), SValue::Bool(on));
+                self.on_rows.set_row_data(r, SValue::Struct(wanted));
+                self.on_rows.set_row_data(r, SValue::Struct(row));
+            }
+        }
+    }
+
+    /// Active cards in Settings, and Hide active cards in the bar's menu.
+    pub fn show_active_cards(self: &Rc<Self>, on: bool) {
+        let mut st = self.state.borrow_mut();
+        st.hides_active_cards = !on;
+        st.effects.push(Effect::SaveSoon);
+        drop(st);
+        self.process();
+        if let Some(settings) = crate::settings::current() {
+            settings.set_props(crate::card_order::SHELL, "card-order", &crate::card_order::section_props(on));
+        }
+    }
+
+    /// Opens a plugin's card if it's folded, brings it into view and outlines it for a moment. With the keyboard in use the focus goes there too.
+    pub fn go_to_card(self: &Rc<Self>, plugin: &str) {
+        let Some(card) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == "card") else { return };
+        self.fold(&card.fold_key, false);
+        let _ = self.ui.invoke(&format!("show-{}", card.id), &[]);
+        self.touch_settings(&[format!("card:{}", card.fold_key)], true);
+        if self.ui.get_global_property("KeyFocus", "keyboard") == Ok(SValue::Bool(true)) {
+            if let Ok(SValue::String(title)) = self.ui.get_property(&format!("{}-card-title", card.id)) {
+                crate::input::focus_card(&self.ui, &title);
+            }
+        }
+    }
+
     /// Takes a readout off the bar (its menu's Unpin), and tells the plugins.
     pub fn unpin_from_bar(self: &Rc<Self>, id: &str) {
         let mut st = self.state.borrow_mut();
@@ -986,6 +1159,10 @@ impl Window {
             BarStat { tip: tr("How much data per second reaches this computer."), tone: tone("net-tone"), ..BarStat::new(bar::THROUGHPUT, &tr("Throughput"), "gauge", &reading(text("net"))) },
         ];
         let streams = self.streams.flow.try_borrow().ok().map(|flow| flow.sessions.streams.len());
+        // While the flow is busy nothing is known about its streams, and a call follows when it's done
+        if let Some(n) = streams {
+            self.show_whats_on(n > 1);
+        }
         let status_shown = camera.is_empty();
         let _ = crate::same::set(&self.ui, "bar-status-shown", SValue::Bool(status_shown));
         let view = {
@@ -994,7 +1171,7 @@ impl Window {
                 st.bar.set_streams(n);
             }
             st.bar.set_own(own);
-            st.bar.set_metrics(crate::bar::Metrics { width: number("bar-width"), pad: number("bar-pad"), gap: number("bar-gap"), chip: number("bar-chip") });
+            st.bar.set_metrics(crate::bar::Metrics { width: number("bar-width"), pad: number("bar-pad"), gap: number("bar-gap"), chip: number("bar-chip"), free: number("bar-free") });
             if let Some(ids) = st.bar.pins_changed() {
                 st.bus.emit(Event::BarPinsChanged { pinned: ids });
             }
@@ -1029,13 +1206,7 @@ impl Window {
         };
         let set_all = |view: &crate::bar::View, hold: &[String]| {
             let ui = &self.ui;
-            for (i, row) in rows(view, hold).into_iter().enumerate() {
-                match self.bar_rows.row_data(i) {
-                    Some(old) if crate::same::equal(&old, &row) => {}
-                    Some(_) => self.bar_rows.set_row_data(i, row),
-                    None => self.bar_rows.push(row),
-                }
-            }
+            put_rows(&self.bar_rows, rows(view, hold));
             let chip = |c: &Option<crate::bar::Chip>| c.map_or((0.0, 0.0), |c| (c.count as f64, c.x as f64));
             let ((ln, lx), (rn, rx)) = (chip(&view.left), chip(&view.right));
             let _ = crate::same::set(ui, "bar-left-folded", SValue::Number(ln));

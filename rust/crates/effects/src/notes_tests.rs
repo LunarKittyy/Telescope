@@ -545,3 +545,19 @@ fn a_refused_shortcut_says_what_is_missing() {
     r.type_text("Hello");
     assert_eq!(why(&mut r, "notes.send"), None);
 }
+
+#[test]
+fn a_script_comes_down_and_back_from_the_list_of_whats_on() {
+    let mut r = Rig::new();
+    r.streaming("p", default_state());
+    r.type_text("Hello everyone");
+    r.click("send-clicked");
+    let sent = r.sent();
+    let was = r.plugin.switched_on().unwrap();
+    assert!(was.on);
+    r.plugin.set_switched_on(&mut r.host, false, &was.setting);
+    assert!(r.sent().contains(&json!({"action": "notes", "text": ""})));
+    assert!(!r.plugin.switched_on().unwrap().on);
+    r.plugin.set_switched_on(&mut r.host, true, &was.setting);
+    assert_eq!((r.sent(), r.plugin.switched_on().unwrap()), (sent, was));
+}

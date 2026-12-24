@@ -357,8 +357,8 @@ pub(crate) fn page(state: &mut State) -> Page {
             None => log::error!("Plugin {name} couldn't list its settings"),
         }
     }
-    // The window's own row, which no plugin lists
-    sections.push((crate::card_order::SHELL.to_string(), crate::card_order::settings_section()));
+    // The window's own section, which no plugin lists
+    sections.push((crate::card_order::SHELL.to_string(), crate::card_order::settings_section(!state.hides_active_cards)));
     let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
     let tabs = ordered_tabs(&sections, &Panel::tab_title(state.off.len()));
     let plugins_tab = tabs.iter().position(|(id, _, _)| id == "plugins");
@@ -564,6 +564,10 @@ impl Settings {
                     let (plugin, section_id, callback, weak) = (plugin.clone(), section_id.clone(), cb.clone(), Rc::downgrade(self));
                     let _ = ui.set_callback(&format!("{}-{cb}", piece.id), move |args| {
                         if let Some((s, w)) = weak.upgrade().and_then(|s| s.window.upgrade().map(|w| (s, w))) {
+                            if plugin == crate::card_order::SHELL && callback == "active-cards-toggled" {
+                                w.show_active_cards(args.first() == Some(&SValue::Bool(true)));
+                                return SValue::Void;
+                            }
                             if plugin == crate::card_order::SHELL {
                                 // The dialog is the main window's, so this window gives way to it
                                 s.tell_hidden();

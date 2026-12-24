@@ -10,15 +10,22 @@ use std::rc::Rc;
 use telescope_core::i18n::tr;
 use telescope_core::ui::{SettingsSection, SlintSource, UiSpec};
 
-/// What the settings window calls the owner of its Card order row, which the shell lists itself.
+/// What the settings window calls the owner of its Layout section, which the shell lists itself.
 pub const SHELL: &str = "shell";
 
-/// The row on the General tab that opens the dialog, after every plugin's sections.
-pub fn settings_section() -> SettingsSection {
+/// What the Layout section shows.
+pub fn section_props(active_cards: bool) -> serde_json::Value {
+    serde_json::json!({"active-cards": active_cards})
+}
+
+/// The Layout section on the General tab, after every plugin's sections: the row that opens the dialog and the bottom bar's Active cards.
+pub fn settings_section(active_cards: bool) -> SettingsSection {
+    let mut props = section_props(active_cards);
+    props["card-group"] = "extras".into();
     SettingsSection {
         id: "card-order".into(),
         tab: "general".into(),
-        ui: UiSpec { source: SlintSource::Text(include_str!("../ui/card-order-settings.slint").into()), component: "CardOrderSettings".into(), props: serde_json::json!({"card-group": "extras"}) },
+        ui: UiSpec { source: SlintSource::Text(include_str!("../ui/card-order-settings.slint").into()), component: "CardOrderSettings".into(), props },
         order: 1000,
         tab_title: String::new(),
         keywords: String::new(),

@@ -164,6 +164,9 @@ msgstr "접근 권한"
 msgid "Across"
 msgstr "가로로"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "두 개의 스트림이 실행되면 활성화돼요."
 
@@ -284,6 +287,9 @@ msgid "All frame steps"
 msgstr "모든 프레임 단계"
 
 msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
+
+msgid "All phones"
 msgstr ""
 
 msgid "All settings"
@@ -1208,6 +1214,9 @@ msgstr "미리보기에서 등 뒤의 스크린을 클릭해 보세요. Esc를 �
 msgid "Click to clear"
 msgstr "클릭하여 지우기"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "클리핑됨"
 
@@ -2051,6 +2060,9 @@ msgstr "1024부터 65535까지의 포트 번호를 입력하세요."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "먼저 http:// 또는 https://로 시작하는 주소를 입력하세요."
 
+msgid "Enter goes to its card."
+msgstr ""
+
 msgid "Enter opens this layout. Up and down arrows move it in the list."
 msgstr ""
 
@@ -2537,6 +2549,9 @@ msgstr "Moblin에서 포트 7790번 Mobcam 스트림을 만들고 방송 시작�
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Moblin에서 포트 7790번 Mobcam 스트림을 만들고 방송 시작을 누르세요 (mobcam://localhost:7790). 비디오 코덱은 H.264/AVC여야 해요."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "다음 줄로 가요."
 
@@ -2660,6 +2675,9 @@ msgstr ""
 
 msgid "Hide"
 msgstr "숨기기"
+
+msgid "Hide active cards"
+msgstr ""
 
 msgid "Hide from the picker"
 msgstr "선택 목록에서 숨기기"
@@ -3165,6 +3183,9 @@ msgstr "크게"
 msgid "Layout"
 msgstr "레이아웃"
 
+msgid "Layout in Settings brings them back."
+msgstr ""
+
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "레이아웃 {n}"
@@ -3529,6 +3550,12 @@ msgstr "MCP 서버 설정"
 #, python-brace-format
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "제작: <a href=\"{url}\">LunarKittyy</a>"
+
+msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
 
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
@@ -4314,6 +4341,9 @@ msgid "Only needed when the status isn't Ready."
 msgstr "상태가 준비됨이 아닐 때만 필요해요."
 
 msgid "Only seen while the border is thicker than 0."
+msgstr ""
+
+msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
@@ -6851,6 +6881,12 @@ msgstr "사람이 움직이면 저장한 레이아웃 사이를 바꿔요. 다�
 msgid "Swaps position and size with the stream you pick."
 msgstr "고른 스트림과 위치와 크기를 맞바꿔요."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "모든 자동 조정을 다시 켜요."
 
@@ -7506,6 +7542,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "배터리 부족으로 간주할 잔량이에요. 충전 중에도 잔량이 계속 줄어들면 적용돼요."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "대비를 조절할 때 변하지 않는 기준 밝기 레벨이에요."
@@ -8243,6 +8282,9 @@ msgid "There's no vision pack for this computer."
 msgstr "이 컴퓨터용 Vision 팩이 없어요."
 
 msgid "There's nothing new to save in this layout."
+msgstr ""
+
+msgid "There's one choice for all your paired phones, not one for each."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -9246,8 +9288,8 @@ msgstr "스트리밍을 자동으로 시작할 시점"
 msgid "When to stop streaming automatically"
 msgstr "스트리밍을 자동으로 중지할 시점"
 
-msgid "Where the cards sit in the window."
-msgstr "창에서 카드가 배치되는 위치예요."
+msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "사진이 저장되는 위치예요. 클릭하면 폴더가 열려요."
@@ -9357,6 +9399,9 @@ msgstr "플러그인에서 대기 화면이 꺼져 있으면 대신 전체 화�
 
 msgid "With a free app or the browser"
 msgstr "무료 앱 또는 브라우저로"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9516,6 +9561,9 @@ msgstr "예, {level}"
 
 msgid "You"
 msgstr "사용자"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You can undo it until this window is closed."
 msgstr ""
@@ -9728,6 +9776,10 @@ msgstr "파란색"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "부팅 시작 재부팅 유지 영구 시작마다 modprobe v4l2loopback 드라이버 재시작 유지 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "밝기"
@@ -10640,6 +10692,10 @@ msgstr "{n}분"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"
@@ -13323,6 +13379,9 @@ msgstr "∞"
 
 #~ msgid "Where photos are saved"
 #~ msgstr "사진이 저장되는 위치"
+
+#~ msgid "Where the cards sit in the window."
+#~ msgstr "창에서 카드가 배치되는 위치예요."
 
 #~ msgid "Where the line between before and after is"
 #~ msgstr "적용 전후를 나누는 기준선의 위치예요"

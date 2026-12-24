@@ -164,6 +164,9 @@ msgstr "アクセス"
 msgid "Across"
 msgstr "横"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "2つのストリームが実行されると有効になります。"
 
@@ -284,6 +287,9 @@ msgid "All frame steps"
 msgstr "全フレーム処理"
 
 msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
+
+msgid "All phones"
 msgstr ""
 
 msgid "All settings"
@@ -1208,6 +1214,9 @@ msgstr "プレビュー上の背後のスクリーンをクリックしてくだ
 msgid "Click to clear"
 msgstr "クリックでクリア"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "白飛び"
 
@@ -2051,6 +2060,9 @@ msgstr "1024から65535までのポート番号を入力してください。"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
 
+msgid "Enter goes to its card."
+msgstr ""
+
 msgid "Enter opens this layout. Up and down arrows move it in the list."
 msgstr ""
 
@@ -2537,6 +2549,9 @@ msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamスト�
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamストリームを開始してください（mobcam://localhost:7790）。映像コーデックはH.264/AVCにしてください。"
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "次の行に進みます。"
 
@@ -2660,6 +2675,9 @@ msgstr ""
 
 msgid "Hide"
 msgstr "非表示"
+
+msgid "Hide active cards"
+msgstr ""
 
 msgid "Hide from the picker"
 msgstr "ソース選択リストから非表示"
@@ -3165,6 +3183,9 @@ msgstr "大"
 msgid "Layout"
 msgstr "レイアウト"
 
+msgid "Layout in Settings brings them back."
+msgstr ""
+
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "レイアウト {n}"
@@ -3529,6 +3550,12 @@ msgstr "MCPサーバー設定"
 #, python-brace-format
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "作成者: <a href=\"{url}\">LunarKittyy</a>"
+
+msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
 
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
@@ -4314,6 +4341,9 @@ msgid "Only needed when the status isn't Ready."
 msgstr "ステータスが「準備完了」でない場合にのみ必要です。"
 
 msgid "Only seen while the border is thicker than 0."
+msgstr ""
+
+msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
@@ -6851,6 +6881,12 @@ msgstr "人の動きに合わせて、保存したレイアウトを切り替え
 msgid "Swaps position and size with the stream you pick."
 msgstr "選んだストリームと位置とサイズを入れ替えます。"
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "自動調整をすべてオンに戻します。"
 
@@ -7506,6 +7542,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "低バッテリーとみなす残量です。充電中でも残量が減り続けている場合は対象になります。"
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "コントラストを変更しても変化しない明るさの基準レベルです。"
@@ -8243,6 +8282,9 @@ msgid "There's no vision pack for this computer."
 msgstr "このコンピューター用のVisionパックはありません。"
 
 msgid "There's nothing new to save in this layout."
+msgstr ""
+
+msgid "There's one choice for all your paired phones, not one for each."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -9246,8 +9288,8 @@ msgstr "自動的にストリーミングを開始するタイミング"
 msgid "When to stop streaming automatically"
 msgstr "自動的にストリーミングを停止するタイミング"
 
-msgid "Where the cards sit in the window."
-msgstr "ウィンドウ内でのカードの配置場所。"
+msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "写真の保存先です。クリックするとフォルダーを開きます。"
@@ -9357,6 +9399,9 @@ msgstr "「プラグイン」で待機画面がオフになっている場合、
 
 msgid "With a free app or the browser"
 msgstr "無料アプリまたはブラウザーで"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9516,6 +9561,9 @@ msgstr "あり（{level}）"
 
 msgid "You"
 msgstr "自分"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You can undo it until this window is closed."
 msgstr ""
@@ -9728,6 +9776,10 @@ msgstr "青"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "起動 スタートアップ 再起動 保持 自動起動 毎回 modprobe v4l2loopback ドライバー 再起動後 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "明るさ"
@@ -10640,6 +10692,10 @@ msgstr "{n}分"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"
@@ -13323,6 +13379,9 @@ msgstr "∞"
 
 #~ msgid "Where photos are saved"
 #~ msgstr "写真の保存先"
+
+#~ msgid "Where the cards sit in the window."
+#~ msgstr "ウィンドウ内でのカードの配置場所。"
 
 #~ msgid "Where the line between before and after is"
 #~ msgstr "適用前後の境界線の位置"
