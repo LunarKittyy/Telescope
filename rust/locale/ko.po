@@ -194,6 +194,9 @@ msgstr "오래된 렌즈나 디퓨전 필터처럼 밝은 부분 주변에 부�
 msgid "Add a source"
 msgstr "소스 추가"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "중간 크기 디테일에 대비를 더해 밋밋한 화면을 입체적으로 만들거나, 0 아래로 내려 부드럽게 만들어요."
 
@@ -2008,6 +2011,9 @@ msgstr "사진 사이 EV"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "화면의 각 띠가 바로 이전 띠보다 조금씩 늦게 움직여요."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "플러그인별 이벤트 및 카드 업데이트"
@@ -4363,9 +4369,6 @@ msgstr "상태가 준비됨이 아닐 때만 필요해요."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "이 컴퓨터에 로그인한 사용자만 USB로 휴대폰을 사용할 수 있어요. 그 사용자로 로그인한 뒤 다시 시도해 주세요."
 
@@ -4827,6 +4830,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "뒤에 넣을 색상을 선택하세요."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "뒤에 넣을 사진을 선택하세요."

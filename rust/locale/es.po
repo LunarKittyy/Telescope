@@ -194,6 +194,9 @@ msgstr "Agrega un brillo suave alrededor de las partes brillantes, como un lente
 msgid "Add a source"
 msgstr "Agregar fuente"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Agrega contraste a los detalles medianos para que una imagen plana se vea menos apagada, o usa valores menores a 0 para suavizarla."
 
@@ -2011,6 +2014,9 @@ msgstr "EV entre fotos"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Cada franja de la imagen va un poco detrás de la anterior."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Eventos y tarjetas de cada complemento"
@@ -4372,9 +4378,6 @@ msgstr "Solo hace falta cuando el estado no es Listo."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Solo quien ha iniciado sesión en esta computadora puede usar un teléfono por USB. Inicia sesión allí e inténtalo de nuevo."
 
@@ -4836,6 +4839,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Elige el color que va detrás de ti."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Elige la imagen que va detrás de ti."

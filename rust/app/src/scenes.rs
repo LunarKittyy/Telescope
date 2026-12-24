@@ -3204,11 +3204,19 @@ mod tests {
                 let reads = || format!("{:?} {}", telescope_shell::input::focused_box(&w.ui), (0..3).map(|c| number(&w.ui, &format!("scroll{c}")).to_string()).collect::<Vec<_>>().join("/"));
                 let (content, view) = (number(&w.ui, "content-height"), number(&w.ui, "view-height"));
                 assert!(content > 3.0 * view, "the window has to be longer than its view: {content} in {view}");
-                let forward = pressed(&w.ui, Key::Tab, 800, reads);
+                // How far down each stop is, to tell the header's from the cards'
+                let tops = std::cell::RefCell::new(Vec::new());
+                let forward = pressed(&w.ui, Key::Tab, 800, || {
+                    tops.borrow_mut().push(telescope_shell::input::focused_box(&w.ui).map_or(0.0, |b| b.1 as f64));
+                    reads()
+                });
                 let round = cycle(&forward).unwrap_or_else(|| panic!("Tab comes round to nothing it has been to: {forward:?}"));
                 // The first pass starts with the columns at the top and the others from wherever the last one left them, which is
                 // all the header's stops can show of it; from the first card on it is the same list of places each time
-                assert!(forward[6..round] == forward[round + 6..2 * round], "the first pass went another way than the second");
+                let header = tops.borrow().iter().take_while(|y| **y < number(&w.ui, "view-top")).count();
+                assert!((1..round).contains(&header), "the walk starts in the header and leaves it: {header} of {round}");
+                let other = (header..round).find(|&i| forward[i] != forward[round + i]);
+                assert!(other.is_none(), "the first pass went another way than the second: {:?}", other.map(|i| (i, &forward[i], &forward[round + i])));
                 let scrolled = forward[..round].iter().filter_map(|s| s.rsplit(' ').next()?.split('/').next()?.parse::<f64>().ok()).fold(0.0, f64::max);
                 assert!(scrolled > view * 3.0, "Tab brought the column up to {scrolled}, so it stayed in what was in view");
                 // And back the way it came, from wherever it is: the same control, wherever it scrolled to (going back reveals it at the other edge)

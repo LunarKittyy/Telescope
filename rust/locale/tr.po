@@ -194,6 +194,9 @@ msgstr "Eski bir lens veya difüzyon filtresi gibi, parlak kısımların etrafı
 msgid "Add a source"
 msgstr "Kaynak ekle"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Düz bir görüntünün daha az düz görünmesi için orta boyutlu ayrıntılara kontrast ekle veya yumuşatmak için 0'ın altına in."
 
@@ -2011,6 +2014,9 @@ msgstr "Fotoğraflar arası EV"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Görüntünün her şeridi bir öncekinin biraz gerisinden gelir."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Her eklentinin olayları ve kart güncellemeleri"
@@ -4372,9 +4378,6 @@ msgstr "Sadece durum Hazır olmadığında gerekir."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
-msgstr ""
-
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB üzerinden telefon kullanmaya sadece bu bilgisayarda oturum açmış kişi izinlidir. Orada oturum aç ve yeniden dene."
 
@@ -4836,6 +4839,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Arkana gelecek rengi seç."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Arkana gelecek görüntüyü seç."

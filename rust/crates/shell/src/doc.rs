@@ -142,10 +142,16 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     out.push_str(&format!("    property <length> bar-saving: start-button.bar-saving + {};\n", room("bar-saving")));
     out.push_str(&format!("    property <length> bar-give: start-button.bar-give + {};\n", room("bar-give")));
     out.push_str(&format!("    property <length> bar-label: start-button.bar-label + {};\n", room("bar-label")));
+    out.push_str(&format!("    property <length> bar-words: settings-button.word-room + plugins-button.word-room + cameras-button.word-room + {};\n", room("bar-words")));
 
     // What closing up the bar's gaps gains: those inside the left group, and those between the groups
     let left = headers.iter().filter(|h| !h.right).count().saturating_sub(1);
-    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + 5 * Theme.u(2);\n"));
+    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + 6 * Theme.u(2);\n"));
+    // And what closing them further gains once every button is its icon, which is the room the Plugins button takes
+    let right = headers.iter().filter(|h| h.right).count().saturating_sub(1);
+    out.push_str(&format!("    property <length> bar-tighten: {} * Theme.u(2);\n", left + right + 6));
+    // The Plugins button is 18 units and a gap of 4, so 11 gaps have to close by 2 each: these and the picker's own, or the picker gives the rest
+    out.push_str(&format!("    property <int> bar-missing: {};\n", 11usize.saturating_sub(left + right + 6 + 1)));
 
     // The header
     let header = |right: bool| -> String {
@@ -452,6 +458,7 @@ export component TelescopeWindow inherits Window {
     public function open-card-order() { card-order.open(); }
     callback start-clicked;
     callback settings-clicked;
+    callback plugins-clicked;
     // The Cameras window (cameras.slint): its places, the one whose list is open and what it lists, and what the person does in it
     in property <[CameraPlace]> camera-places;
     in property <int> camera-columns: 2;
@@ -525,6 +532,8 @@ export component TelescopeWindow inherits Window {
     init => {
         WindowBox.width = self.width;
         WindowBox.height = self.height;
+        TopBar.missing = bar-missing;
+        TopBar.bare = short-of-room;
         TopBar.short = short-of-labels;
         TopBar.icons = short-of-words;
     }
@@ -543,12 +552,15 @@ export component TelescopeWindow inherits Window {
     in property <length> least-width: 560px;
     in property <length> least-height: 520px;
     // Never narrower than the top bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
-    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse));
-    // What the bar needs with everything in full. It doesn't follow what is showing, so showing less can't undo itself
-    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px);
-    // Gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
+    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse + bar-tighten) - (TopBar.bare ? 0px : bar-words));
+    // What the bar needs with everything but bar-words in full. It doesn't follow what is showing, so showing less can't undo itself
+    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px) + (TopBar.icons ? bar-tighten : 0px) - (TopBar.bare ? 0px : bar-words);
+    // The words on Sources, Settings, Plugins and Cameras go before anything else gives way (the half pixel keeps a rounded sum from flipping them back)
+    property <bool> short-of-room: root.mode == 2 || root.width < in-full + bar-give + bar-words - (TopBar.bare ? 0px : 0.5px);
+    // Then gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
     property <bool> short-of-labels: root.width < in-full;
     property <bool> short-of-words: root.width < in-full - bar-squeeze - bar-label;
+    changed short-of-room => { TopBar.bare = self.short-of-room; }
     changed short-of-labels => { TopBar.short = self.short-of-labels; }
     changed short-of-words => { TopBar.icons = self.short-of-words; }
     min-width: narrowest;
@@ -584,13 +596,13 @@ const HEADER: &str = r#"
             padding-right: Theme.pad;
             padding-top: Theme.u(4);
             padding-bottom: Theme.u(4);
-            spacing: TopBar.short ? Theme.u(4) : Theme.u(6);
+            spacing: TopBar.icons ? Theme.u(2) : TopBar.short ? Theme.u(4) : Theme.u(6);
             // Every control is centred on the bar's height by a layout of its own: a y in a layout is ignored
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
                     // Header widgets keep their own width, like Qt's header row; the gap takes the rest
-                    spacing: TopBar.short ? Theme.u(4) : Theme.u(7);
+                    spacing: TopBar.icons ? Theme.u(2) : TopBar.short ? Theme.u(4) : Theme.u(7);
 {left}                }
             }
             // Takes all the spare room, so nothing that can shrink grows
@@ -598,26 +610,35 @@ const HEADER: &str = r#"
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
-                    spacing: Theme.u(4);
+                    spacing: TopBar.icons ? Theme.u(2) : Theme.u(4);
 {right}                }
             }
             VerticalLayout {
                 alignment: center;
-                HeaderIconButton {
+                settings-button := HeaderIconButton {
                     icon: Icons.v-gear;
-                    icon-size: Theme.icon;
-                    label: @tr("Settings");
-                    tip: @tr("Settings");
+                    text: @tr("Settings");
+                    collapsed: TopBar.bare;
+                    tip-detail: @tr("Pick the look and language and set up keyboard shortcuts.");
                     clicked => { root.settings-clicked(); }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                HeaderIconButton {
+                plugins-button := HeaderIconButton {
+                    icon: Icons.plug;
+                    text: @tr("Plugins");
+                    collapsed: TopBar.bare;
+                    tip-detail: @tr("Add cards and features and switch off those you don't use.");
+                    clicked => { root.plugins-clicked(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                cameras-button := HeaderIconButton {
                     icon: Icons.grid;
-                    icon-size: Theme.icon;
-                    label: @tr("Cameras");
-                    tip: @tr("Cameras");
+                    text: @tr("Cameras");
+                    collapsed: TopBar.bare;
                     tip-detail: @tr("Choose what goes to each virtual camera and stream several at the same time.");
                     clicked => { root.cameras-clicked(); }
                 }
