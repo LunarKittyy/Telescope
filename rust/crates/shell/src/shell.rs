@@ -526,10 +526,10 @@ pub struct State {
     pub adding_camera: bool,
     /// A pick nobody made is under way (a source came or went): it isn't written into a grid of several.
     pub picks_itself: bool,
-    /// The source that was picked at the last quit, until one is picked now. Another one can stand in for it while it isn't here yet.
-    last_pick: Option<String>,
+    /// The source picked at the last quit, which wasn't there at the start: what is shown stands in for it until it is, or until one is picked.
+    waits_for: Option<String>,
     /// The switch under way is to that stand-in.
-    stands_in: bool,
+    standing_in: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
@@ -682,8 +682,8 @@ impl State {
             grid: Rc::default(),
             adding_camera: false,
             picks_itself: false,
-            last_pick: None,
-            stands_in: false,
+            waits_for: None,
+            standing_in: false,
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
@@ -1361,7 +1361,6 @@ impl State {
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
         }
-        self.last_pick = self.selected.clone();
         *self.grid.borrow_mut() = crate::grid::Grid::load(&window.cameras, self.selected.as_deref());
     }
 
@@ -1868,7 +1867,6 @@ impl State {
     /// under the stream that had it, and the new phone's settings would be filed there.
     pub fn switch_device(&mut self, prev: Option<&str>, new: Option<&str>) {
         self.let_go();
-        self.stands_in = prev.is_none() && self.last_pick.is_some() && self.selected == self.last_pick;
         let loaded = self.file.load_strict();
         let sections = self.profile_sections(loaded.as_ref().unwrap_or(&json!({})), prev);
         let saved = loaded.is_ok_and(|mut cfg| {
@@ -1898,18 +1896,16 @@ impl State {
             self.file.save(&mut cfg);
         }
         let prev = std::mem::replace(&mut self.selected, new.map(String::from));
+        let waited = self.waits_for.take();
         // Nobody picked the stand-in, nor the saved pick that is here now
-        let stands_in = std::mem::take(&mut self.stands_in);
-        let is_back = new.is_some() && self.last_pick.as_deref() == new;
-        if !stands_in {
-            self.last_pick = None;
-        }
+        let stands_in = std::mem::take(&mut self.standing_in);
+        let is_back = waited.is_some() && waited.as_deref() == new;
         if !(self.picks_itself || stands_in || is_back) || self.grid.borrow().len() < 2 {
-            let before = self.grid.borrow().saved();
-            self.grid.borrow_mut().show(prev.as_deref(), new);
-            if self.grid.borrow().saved() != before {
-                self.effects.push(Effect::SaveSoon);
-            }
+            let place_of = prev.clone().filter(|id| waited.is_none() || self.grid.borrow().holds(id)).or(waited);
+            self.show_in_grid(place_of.as_deref(), new);
+        }
+        if stands_in {
+            self.waits_for = prev;
         }
         let mut cfg = self.file.load();
         // A phone that was switched away from while saving failed gets back what it had, not the older file's
@@ -1924,6 +1920,38 @@ impl State {
         if start {
             self.effects.push(Effect::Start { interactive: true });
         }
+    }
+
+    /// new is a camera to start now, in the place of prev.
+    fn show_in_grid(&mut self, prev: Option<&str>, new: Option<&str>) {
+        let before = self.grid.borrow().saved();
+        self.grid.borrow_mut().show(prev, new);
+        if self.grid.borrow().saved() != before {
+            self.effects.push(Effect::SaveSoon);
+        }
+    }
+
+    /// The source picked last isn't there, and new is shown until it is. Among several cameras it gets no place, as nobody picked it.
+    pub(crate) fn stand_in(&mut self, new: Option<&str>) {
+        self.standing_in = true;
+        self.switch_device(None, new);
+    }
+
+    /// The source that stands in was picked by hand, so it takes the place of the one it stood in for. One that streams stays where it is.
+    pub(crate) fn pick_shown(&mut self) {
+        if self.streams.streaming || self.streams.starting {
+            return;
+        }
+        if let Some(waited) = self.waits_for.take() {
+            let shown = self.selected.clone();
+            self.show_in_grid(Some(&waited), shown.as_deref());
+        }
+    }
+
+    /// The source shown in place of the one picked last, unless it's one of the cameras to start anyway.
+    pub(crate) fn stands_in(&self) -> Option<String> {
+        let shown = self.selected.clone().filter(|_| self.waits_for.is_some())?;
+        (!self.grid.borrow().holds(&shown)).then_some(shown)
     }
 
     pub fn forget_device_settings(&mut self, id: &str) {

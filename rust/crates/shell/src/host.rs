@@ -152,6 +152,15 @@ impl HostSettings for Ctx<'_> {
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>) {
         self.state.switch_device(prev_name, new_name);
     }
+    fn stand_in(&mut self, name: Option<&str>) {
+        self.state.stand_in(name);
+    }
+    fn pick_shown(&mut self) {
+        self.state.pick_shown();
+    }
+    fn takes_back(&self) -> bool {
+        self.state.stands_in().is_none() || !(self.state.streams.streaming || self.state.streams.starting)
+    }
     fn forget_device_settings(&mut self, name: &str) {
         self.state.forget_device_settings(name);
     }
