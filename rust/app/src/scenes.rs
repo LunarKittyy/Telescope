@@ -1081,7 +1081,8 @@ fn adjusting_cameras(w: &std::rc::Rc<telescope_shell::window::Window>, more: boo
     }
     w.emit(Event::StatsUpdated { snapshot });
     wait(w, 600);
-    let count = tr("Adjusting · {n}").field("n", if more { 11 } else { 4 });
+    // The narrow window's chip has only the number
+    let count = if more { "10".to_string() } else { tr("Adjusting · {n}").field("n", 4) };
     assert!(telescope_shell::scenes::click(w, &count, window), "no {count} to click");
     wait(w, 600);
     telescope_shell::scenes::hold_still(w);
@@ -1090,6 +1091,8 @@ fn adjusting_cameras(w: &std::rc::Rc<telescope_shell::window::Window>, more: boo
 /// The main window with these cameras, the one on a slow link set to Dynamic.
 fn adjusting(more: bool, width: f32, height: f32) -> Setup {
     let mut config = main_window_config(true);
+    let phone = |id: &str, name: &str| json!({"id": id, "name": name, "token": "token", "ips": [], "active_ip": null});
+    config["plugin_configs"]["connection"]["phones"] = json!([phone("phone-1", "My phone"), phone("phone-2", "Tripod"), phone("phone-3", "The phone by the front door")]);
     config["devices"]["phone-3"] = json!({"plugin_configs": {"stream_output": {"bitrate_mbps": -1}}});
     Setup {
         then: Some(Box::new(move |w| adjusting_cameras(w, more, (width, height)))),
@@ -1574,7 +1577,7 @@ pub fn all() -> Vec<Scene> {
         Scene::new("banner-slow-decoder", || Setup {
             then: Some(Box::new(|w| {
                 use telescope_setup::adjustments::{behind_issue, SlowPart};
-                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None));
+                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None, &[]));
                 wait(w, 600);
                 telescope_shell::scenes::hold_still(w);
             })),

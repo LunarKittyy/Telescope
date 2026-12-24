@@ -63,11 +63,14 @@ component AdjustItem inherits Rectangle {
 // What the rows below it are about: a camera with its icon and how its stream does, or all of them
 component AdjustHeading inherits Rectangle {
     in property <AdjustRow> item;
-    height: Theme.u(12);
+    // More room above than below, so it belongs to the rows under it
+    height: Theme.u(15);
     accessible-role: AccessibleRole.text;
     accessible-label: item.name;
     accessible-description: item.why;
     HorizontalLayout {
+        y: parent.height - self.height;
+        height: Theme.u(10);
         padding-left: Theme.u(4);
         padding-right: Theme.u(4);
         spacing: Theme.u(3);
@@ -178,9 +181,10 @@ export component AdjustmentsChip inherits Rectangle {
                 property <length> above: (root.status != "" ? Theme.row : 0px) + (root.costs.length > 0 ? Theme.u(14) : 0px);
                 spacing: 0px;
                 bar-gap: Theme.u(0.5);
-                for r[i] in root.rows: Unfolding {
+                for r in root.rows: Unfolding {
                     open: r.here;
-                    lead: i == 0 && root.status == "" && root.costs.length == 0 ? 0px : Theme.u(4);
+                    // By what it is and not by its place, so nothing moves when a line above it is gone. A heading has its gap in its own height
+                    lead: r.heading ? 0px : Theme.u(4);
                     if r.heading: AdjustHeading { item: r; }
                     if !r.heading: AdjustItem {
                         item: r;
