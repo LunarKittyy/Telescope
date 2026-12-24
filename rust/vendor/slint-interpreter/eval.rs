@@ -2423,7 +2423,7 @@ fn call_builtin_function(
                             .map_err(|e| format!("Cannot load custom font {}: {e}", s.as_str()))
                     });
                 match result {
-                    Ok(()) => LOADED.with(|l| drop(l.borrow_mut().insert(s))),
+                    Ok(()) => _ = LOADED.with(|l| l.borrow_mut().insert(s)),
                     Err(err) => i_slint_core::debug_log!("{err}"),
                 }
             }

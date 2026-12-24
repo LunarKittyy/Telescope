@@ -259,15 +259,17 @@ impl Slot {
     /// Builds the tree again as it was. `definition` is needed when sleep() didn't keep it.
     pub(crate) fn wake(self: &Rc<Self>, definition: Option<ComponentDefinitionInner>) -> Result<WakeTimes, String> {
         let mut times = WakeTimes::default();
-        if !self.is_asleep() {
+        if !self.is_asleep() || self.waking.get() {
             return Ok(times);
         }
-        let asleep = self.asleep.borrow_mut().take().ok_or("nothing to wake")?;
-        let Some(definition) = definition.or_else(|| asleep.definition.clone()) else {
-            *self.asleep.borrow_mut() = Some(asleep);
-            return Err("no definition".into());
-        };
         let adapter = self.adapter.get().ok_or("no window")?.clone();
+        // The values stay where they are until the tree is there: a change handler of the new one may have the program set or read some
+        let (definition, tree, globals) = {
+            let mut asleep = self.asleep.borrow_mut();
+            let asleep = asleep.as_mut().ok_or("nothing to wake")?;
+            let definition = definition.or_else(|| asleep.definition.clone()).ok_or("no definition")?;
+            (definition, std::mem::take(&mut asleep.tree), std::mem::take(&mut asleep.globals))
+        };
         let mut last = std::time::Instant::now();
         let mut lap = || {
             let now = std::time::Instant::now();
@@ -283,15 +285,16 @@ impl Slot {
         }
         times.callbacks = lap();
         live.0.attach_to_window();
-        restore_globals(live.vrc(), &asleep.globals);
-        restore_instance(live.vrc(), &asleep.tree);
+        restore_globals(live.vrc(), &globals);
+        restore_instance(live.vrc(), &tree);
         times.restore = lap();
         // Change handlers run on what was just restored; a second pass puts back whatever they moved
         WindowInner::from_pub(adapter.window()).ensure_tree_instantiated();
-        restore_globals(live.vrc(), &asleep.globals);
-        restore_instance(live.vrc(), &asleep.tree);
+        restore_globals(live.vrc(), &globals);
+        restore_instance(live.vrc(), &tree);
         times.settle = lap();
         *self.live.borrow_mut() = Some(live.clone());
+        let asleep = self.asleep.borrow_mut().take().ok_or("woken twice")?;
         for k in &asleep.late {
             if let Some(v) = asleep.values.get(k) {
                 let _ = if k.0.is_empty() { live.set_property(&k.1, v.clone()) } else { live.set_global_property(&k.0, &k.1, v.clone()) };
