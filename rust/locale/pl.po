@@ -769,6 +769,10 @@ msgstr "Mikrofon w przeglądarce"
 msgid "Browser microphone"
 msgstr "Mikrofon w przeglądarce"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "Przeglądarka ostrzega, że połączenie nie jest prywatne?"
 
@@ -903,6 +907,9 @@ msgstr "Rozmiar obszaru roboczego"
 
 msgid "Canvas updated"
 msgstr "Zaktualizowano obszar roboczy"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "Kolory kart"
@@ -2547,9 +2554,6 @@ msgstr "HEIC"
 msgid "HTTP address"
 msgstr ""
 
-msgid "HTTP camera"
-msgstr ""
-
 msgid "Hardware acceleration"
 msgstr "Akceleracja sprzętowa"
 
@@ -4073,6 +4077,12 @@ msgstr "Liczba zdjęć w serii."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Liczba zdjęć w sekwencji ekspozycji, równomiernie rozłożonych wokół ekspozycji wideo."
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "OK"
 
@@ -4906,8 +4916,9 @@ msgstr "Parada RGB"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "W tej kopii programu Telescope brakuje RNNoise. Zainstaluj Telescope ponownie, aby go przywrócić."
 
-msgid "RTMP stream"
-msgstr "Strumień RTMP"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4915,9 +4926,6 @@ msgstr "RTMP · port {port}"
 
 msgid "RTSP address"
 msgstr "Adres RTSP"
-
-msgid "RTSP camera"
-msgstr "Kamera RTSP"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5318,8 +5326,9 @@ msgstr "Uruchamia efekty w pełnej jakości, aż zamkniesz Telescope, nawet gdy 
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Uruchamia efekty na karcie graficznej, aż zamkniesz Telescope, nawet gdy jest zajęta."
 
-msgid "SRT stream"
-msgstr "Strumień SRT"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6329,6 +6338,12 @@ msgstr "Uruchom kamerę w LensLink"
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Najpierw rozpocznij strumieniowanie, aby funkcja Auto miała obraz do analizy."
 
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
+
 msgid "Start this camera next to the ones that stream."
 msgstr ""
 
@@ -6546,8 +6561,15 @@ msgstr "Przesyłaj obraz z kamery LensLink na Twoim iPhone’ie."
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "Przesyłaj obraz z aplikacji Moblin na Twoim iPhone’ie kablem USB."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Przesyłaj strumieniowo z kamer i kart przechwytujących podłączonych do tego komputera."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -10060,12 +10082,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "Aplikacja {app} używa kamery. Wyłącz tam kamerę, a potem rozpocznij strumieniowanie tutaj."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -10082,6 +10120,10 @@ msgstr "Urządzenie {device} jest zablokowane w rozdzielczości {width}x{height}
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "Brakuje {device}, ponieważ v4l2loopback został już załadowany z innymi ustawieniami. Zamknij wszystkie aplikacje korzystające z wirtualnej kamery, kliknij Wyładuj, a następnie Załaduj."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10436,6 +10478,10 @@ msgstr "{phone} zatrzymał strumieniowanie"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} znowu przyjmuje próśby za {seconds} s."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11912,6 +11958,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "W tej kopii Telescope brakuje RNNoise. Ponowna instalacja go przywróci."
 
+#~ msgid "RTMP stream"
+#~ msgstr "Strumień RTMP"
+
+#~ msgid "RTSP camera"
+#~ msgstr "Kamera RTSP"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT lub RTMP"
 
@@ -11972,6 +12024,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "Lekko obróć prawy obraz, gdy jeden telefon jest przechylony względem drugiego."
+
+#~ msgid "SRT stream"
+#~ msgstr "Strumień SRT"
 
 #~ msgid "Save as…"
 #~ msgstr "Zapisz jako…"

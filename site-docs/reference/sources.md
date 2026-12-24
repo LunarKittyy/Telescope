@@ -18,6 +18,10 @@ checked = "48c6c1683"
 
 You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
 
+{% <upcoming version="5.5.0"> %}
+A source you haven't named is called by what Telescope can find out about it, like "Firefox on Android" for a browser. Clear the name of one you did name to get that back.
+{% </upcoming> %}
+
 ## Phone with the Telescope app {#android}
 
 An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-from-home.md). This is the source with the most controls: lenses, exposure, focus, zoom, the mic and photos. See [Camera and quality](@/reference/camera.md) and [pairing](@/reference/connection.md).
@@ -99,6 +103,10 @@ Microphone
 Not listed
 : Telescope's own virtual cameras and others like OBS Virtual Camera. You can hide a camera you don't use with the eye button{{ <button_icon name="eye" /> }} in the **Sources**{{ <button_icon name="devices" /> }} tab. To hide them all, switch off **Webcams** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
+{% <upcoming version="5.5.0"> %}
+On Linux **OBS Virtual Camera** is listed while OBS sends to it.
+{% </upcoming> %}
+
 {% <pictures> %}
 {{ <picture src="steps/sources-eye-off.webp" alt="The Sources page in settings with the crossed-out eye next to a hidden webcam outlined" /> }}
 {% </pictures> %}
@@ -146,7 +154,7 @@ On Linux this is called **PipeWire input**. It takes the picture of any program 
 
 Another app's screen share, a picture meant for one particular program and Telescope's own cameras aren't listed. Webcams are in the source picker without this.
 
-A program has to offer an ordinary 8-bit RGB picture. One that only has compressed or YUV video isn't listed. OBS can only send its picture here on Windows, with a Spout plugin. On Linux it reads from PipeWire but doesn't share anything there.
+A program has to offer an ordinary 8-bit RGB picture. One that only has compressed or YUV video isn't listed. OBS can only send its picture here on Windows, with a Spout plugin. On Linux use [its virtual camera](@/guides/obs.md#from-obs).
 {% </upcoming> %}
 
 ## iPhone with LensLink {#lenslink}
@@ -215,7 +223,7 @@ There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, Octo
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
-The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
+The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. A name you gave it and its settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}

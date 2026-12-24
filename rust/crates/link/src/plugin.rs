@@ -589,7 +589,7 @@ impl ConnectionPlugin {
     /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
     fn refresh_sources(&mut self, host: &mut dyn Host) {
         let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(found_row)).collect();
-        let (yours, plugged, computer) = {
+        let (mut yours, mut plugged, computer) = {
             let c = self.conn();
             let streaming = |id: &str| host.is_streaming_from(Some(id));
             let mut yours = Vec::new();
@@ -660,6 +660,13 @@ impl ConnectionPlugin {
             }
             (yours, plugged, c.computer_name.clone())
         };
+        // What the field in Edit source shows once it's emptied
+        for row in yours.iter_mut().chain(&mut plugged) {
+            let id = row["id"].as_str().unwrap_or_default();
+            let c = self.conn();
+            let own = c.phone(Some(id)).map(|p| c.own_name(p).to_string()).or_else(|| self.source_name(Some(id)));
+            row["auto-name"] = json!(own.unwrap_or_default());
+        }
         let props = json!({"found": found, "yours": yours, "plugged": plugged, "computer-name": computer});
         self.sources_props = props.clone();
         host.set_ui_props("sources", &props);
@@ -1229,8 +1236,8 @@ impl ConnectionPlugin {
         }
     }
 
-    /// A phone that paired by itself (over the cable or the network) under the id of a saved phone with another certificate:
-    /// never saved over it. Only pairing it on purpose (the QR code or Pair) replaces a saved phone's certificate.
+    /// A phone that paired under the id of a saved phone with another certificate: never saved over it. A reinstalled phone has both new, so
+    /// this is another phone until the saved one is removed.
     fn replaces_pin(&self, phone: &PairedPhone) -> bool {
         let clash = self.conn().phone(Some(&phone.id)).is_some_and(|saved| saved.cert_sha256 != phone.cert_sha256);
         if clash {
@@ -2331,7 +2338,9 @@ impl ConnectionPlugin {
         if let Some(offer) = self.add.take().and_then(|add| add.offer.clone()) {
             offer.revoke();
             while let Some(phone) = offer.poll() {
-                self.phone_paired(host, phone);
+                if !self.replaces_pin(&phone) {
+                    self.phone_paired(host, phone);
+                }
             }
         }
         host.cancel_schedule(T_PAIR_POLL);
@@ -2346,17 +2355,29 @@ impl ConnectionPlugin {
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
-        log::info!("Paired with {} ({})", phone.name, phone.id);
-        add.paired = Some(phone.name.clone());
         offer.revoke();
         add.offer = None;
+        let other = self.replaces_pin(&phone);
+        let saved_name = self.conn().phone(Some(&phone.id)).map(|p| p.name.clone()).unwrap_or_default();
+        let Some(add) = self.add.as_mut() else { return };
+        if other {
+            // The code is used up, so the step has nothing else left to say
+            add.qr = (Vec::new(), 0);
+            add.wifi_text = tr("{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again.").field("phone", &saved_name);
+            (add.usb_text, add.usb_action, add.usb_pick_action) = Default::default();
+        } else {
+            log::info!("Paired with {} ({})", phone.name, phone.id);
+            add.paired = Some(phone.name.clone());
+        }
         // The picks go with the rest of the pairing
         add.usb_states.clear();
         add.chosen = None;
         host.cancel_schedule(T_PAIR_USB);
         host.cancel_schedule(T_FIREWALL);
         self.render_add(host, self.add_open);
-        self.phone_paired(host, phone);
+        if !other {
+            self.phone_paired(host, phone);
+        }
     }
 
     /// A phone paired: it's saved at once. A new one with an earlier one's name may be that phone again, which takes a check first.
@@ -2366,7 +2387,7 @@ impl ConnectionPlugin {
             let c = self.conn();
             let known = c.phone(Some(&phone.id)).is_some();
             let checked = |old: &PairedPhone| c.resolution.as_ref().filter(|_| c.selected_id.as_deref() == Some(old.id.as_str())).map(|r| r.status);
-            c.phones.iter().filter(|old| !known && old.name == phone.name && !host.is_streaming_from(Some(&old.id)))
+            c.phones.iter().filter(|old| !known && c.own_name(old) == phone.name && !host.is_streaming_from(Some(&old.id)))
                 .map(|old| (old.clone(), checked(old))).collect()
         };
         let new = phone.id.clone();
@@ -3357,7 +3378,7 @@ impl Plugin for ConnectionPlugin {
                 }
             }
             ("header", "manage") => host.open_settings("sources"),
-            ("sources", "rename") if !s(1).trim().is_empty() => self.rename_source(host, &s(0), s(1).trim()),
+            ("sources", "rename") => self.rename_source(host, &s(0), s(1).trim()),
             ("sources", "rename-computer") if !s(0).trim().is_empty() => self.set_computer_name(host, s(0).trim()),
             ("sources", "edit-address") => host.emit(Event::SourceAddressRequested { source_id: s(0) }),
             ("sources", "remove") => self.remove_row(host, &s(0)),
@@ -4848,6 +4869,33 @@ mod tests {
         assert_eq!(e.props("card")["add-open"], false);
     }
 
+    #[test]
+    fn a_scanned_phone_with_a_saved_ones_id_and_another_certificate_isnt_saved() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let saved = e.shared.phones();
+        for cert in ["cd".repeat(32), saved[0].cert_sha256.clone()] {
+            let same = cert == saved[0].cert_sha256;
+            e.ui("card", "add-kind-picked", vec![json!("phone")]);
+            let offer = e.link.offer.lock().unwrap().clone().unwrap();
+            *offer.paired.lock().unwrap() = Some(PairedPhone { token: "new".into(), cert_sha256: cert, ..phone("id-a", "Pixel") });
+            e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+            e.settle();
+            let card = e.props("card");
+            assert_eq!((card["paired"] == true, card["qr-size"] == 0 && card["wifi-text"].as_str().unwrap().contains("Remove it in Settings")), (same, !same));
+            let now = e.shared.phones();
+            assert_eq!((now.len(), now[0].token == "new", &now[0].cert_sha256), (1, same, &saved[0].cert_sha256));
+            assert!(offer.revoked.load(std::sync::atomic::Ordering::SeqCst), "the code is used up");
+            e.ui("card", "add-closed", vec![]);
+        }
+        // One that paired just before the dialog closed
+        let saved = e.shared.phones();
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        *e.link.offer.lock().unwrap().clone().unwrap().paired.lock().unwrap() = Some(PairedPhone { token: "newer".into(), cert_sha256: "cd".repeat(32), ..phone("id-a", "Pixel") });
+        e.ui("card", "add-closed", vec![]);
+        assert_eq!(e.shared.phones(), saved);
+    }
+
     fn told_guide(e: &Env, about: &str) -> Vec<Value> {
         e.host.events.iter().filter_map(|ev| match ev {
             Event::Posted { owner, token, data } if owner == GUIDE && token == about => Some(data.clone()),
@@ -5395,6 +5443,24 @@ mod tests {
         e.ui("sources", "rename", vec![json!("webcam:a"), json!("Desk cam")]);
         assert_eq!(e.props("header")["names"], json!(["Browser camera", "Desk cam", "Brio", "Add a source"]));
         assert_eq!(e.plugin.get_config()["source_names"], json!({"webcam:a": "Desk cam"}));
+        let row = e.props("sources")["plugged"][0].clone();
+        assert_eq!((&row["name"], &row["auto-name"]), (&json!("Desk cam"), &json!("HD Webcam")));
+        e.ui("sources", "rename", vec![json!("webcam:a"), json!("")]);
+        assert_eq!(e.props("header")["names"], json!(["Browser camera", "HD Webcam", "Brio", "Add a source"]));
+        assert!(e.plugin.get_config().get("source_names").is_none());
+    }
+
+    #[test]
+    fn a_better_automatic_name_shows_unless_someone_typed_one() {
+        let mut e = env();
+        let offer = |e: &mut Env, name: &str| {
+            let sources = ["webcam:a", "webcam:b"].map(|id| SourceName { id: id.into(), name: name.into(), ..Default::default() }).to_vec();
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
+        };
+        offer(&mut e, "Before");
+        e.ui("sources", "rename", vec![json!("webcam:a"), json!("Before")]);
+        offer(&mut e, "Better");
+        assert_eq!(e.props("header")["names"], json!(["Before", "Better", "Add a source"]), "typed the same as the automatic one, it's still typed");
     }
 
     #[test]

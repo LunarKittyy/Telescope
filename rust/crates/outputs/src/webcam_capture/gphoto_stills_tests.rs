@@ -1328,6 +1328,19 @@ fn a_photo_whose_folder_stops_taking_it_goes_to_another_one_and_says_where() {
     files.iter().chain([&blocker]).for_each(|f| std::fs::remove_file(f).unwrap());
 }
 
+#[cfg(unix)]
+#[test]
+fn the_folder_for_a_photo_nothing_else_takes_is_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = folder("spare");
+    std::fs::create_dir_all(temp.join("elsewhere")).unwrap();
+    std::os::unix::fs::symlink(temp.join("elsewhere"), temp.join("Telescope photos")).unwrap();
+    let spare = spare_folders(&temp).next().unwrap();
+    assert_eq!(spare, temp.join("Telescope photos 2"));
+    assert_eq!(std::fs::metadata(&spare).unwrap().permissions().mode() & 0o777, 0o700);
+    std::fs::remove_dir_all(temp).unwrap();
+}
+
 #[test]
 fn cancellation_discards_a_photo_already_handed_to_the_waiter() {
     let shared = Shared::default();
