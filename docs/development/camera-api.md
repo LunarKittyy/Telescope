@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/streams/src/network/camera.rs rust/crates/streams/src/network/camera_api.rs docs/development/pretend_camera.py; checked: 6096f3817 -->
+<!-- covers: rust/crates/streams/src/network/camera.rs rust/crates/streams/src/network/camera_api.rs docs/development/pretend_camera.py; checked: 8c88389cd -->
 # The camera API
 
 Any device that sends video can let Telescope control its camera. It needs one web address and two requests, which even a small ESP32 board can manage.
