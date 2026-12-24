@@ -247,7 +247,11 @@ impl MicBackend for WindowsMic {
     fn install(&self) -> String {
         let err = match (self.download)() {
             _ if self.closing.load(Ordering::SeqCst) => return String::new(),
-            Ok(setup) => (self.run_setup)(&setup),
+            Ok(pack) => {
+                let said = (self.run_setup)(&pack);
+                crate::vb_cable::clear(&pack);
+                said
+            }
             Err(e) => e,
         };
         self.setup_opened.store(err.is_empty(), Ordering::SeqCst);

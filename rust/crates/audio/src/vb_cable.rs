@@ -114,6 +114,14 @@ fn clear_old_tries(temp: &Path) {
     }
 }
 
+/// Deletes a pack and the folder it was downloaded into: the setup runs from a copy, and another try downloads it again.
+pub fn clear(pack: &Path) {
+    let _ = std::fs::remove_file(pack);
+    if let Some(folder) = pack.parent() {
+        let _ = std::fs::remove_dir(folder);
+    }
+}
+
 fn new_folder(temp: &Path) -> std::io::Result<PathBuf> {
     for n in 0..1000u32 {
         let nanos = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);

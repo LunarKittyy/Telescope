@@ -1,5 +1,5 @@
 //! Starting a downloaded program as admin on Windows. It runs from a new folder in Program Files that only admins can change and that's
-//! deleted once the program ends. The download is copied there and that copy is what gets checked.
+//! deleted once the program ends, or at the next sign-in if the computer restarts first. The download is copied there and that copy is what gets checked.
 
 use crate::powershell::{self, GET_SHA256, OWN_MODULES};
 use std::path::Path;
@@ -9,6 +9,7 @@ const ERROR_CANCELLED: i32 = 1223;
 const EXIT_CHANGED: i32 = 2;
 const EXIT_ERROR: i32 = 5;
 /// What the folders in Program Files are called, before a number of their own.
+#[cfg(windows)]
 const FOLDER: &str = "Telescope setup ";
 /// The file the script leaves beside the program once that has started.
 const STARTED: &str = "started";
@@ -60,6 +61,16 @@ pub fn script(download: &Download, folder: &str) -> String {
     let (file, copy) = (powershell::text(&download.file.to_string_lossy()), powershell::text(&name));
     let (sha256, folder, rights) = (powershell::text(download.sha256), powershell::text(folder), powershell::text(RIGHTS));
     let (program, args) = (powershell::text(download.program.unwrap_or(&name)), powershell::text(download.args));
+    // A setup that is one file unpacks itself into the temp folder and runs from there. One out of a pack can open a web page, and the browser
+    // would take over a temp folder that goes
+    let own_temp = if download.program.is_none() {
+        r#"$temp = Join-Path $folder 'temp'
+    [void][IO.Directory]::CreateDirectory($temp)
+    foreach ($name in 'TEMP', 'TMP') { $start.EnvironmentVariables[$name] = $temp }
+    "#
+    } else {
+        ""
+    };
     let unpack = if download.program.is_some() {
         r#"Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($copy)
@@ -77,12 +88,14 @@ trap {{ exit {EXIT_ERROR} }}
 {OWN_MODULES}
 {GET_SHA256}
 $programs = [Environment]::GetFolderPath('ProgramFiles')
-# What a restart in the middle of an earlier one left
-Get-ChildItem -LiteralPath $programs -Directory -Filter '{FOLDER}*' | Where-Object {{ $_.Name -match '^{FOLDER}[0-9a-f]+$' -and $_.CreationTime -lt (Get-Date).AddDays(-1) }} | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-$folder = Join-Path $programs {folder}
+$own = {folder}
+$folder = Join-Path $programs $own
 if (Test-Path -LiteralPath $folder) {{ exit {EXIT_ERROR} }}
 $rights = New-Object Security.AccessControl.DirectorySecurity
 $rights.SetSecurityDescriptorSddlForm({rights})
+# Should the computer restart before the end, or something still have the folder open then, Windows deletes it at the next sign-in
+$later = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce')
+$later.SetValue($own, ('rundll32.exe "' + [Environment]::SystemDirectory + '\advpack.dll",DelNodeRunDLL32 "' + $folder + '"'))
 [void][IO.Directory]::CreateDirectory($folder, $rights)
 try {{
     $copy = Join-Path $folder {copy}
@@ -97,14 +110,13 @@ try {{
     $start.Arguments = {args}
     $start.WorkingDirectory = $folder
     $start.UseShellExecute = $false
-    # A setup unpacks itself into the temp folder and runs from there
-    $temp = Join-Path $folder 'temp'
-    [void][IO.Directory]::CreateDirectory($temp)
-    foreach ($name in 'TEMP', 'TMP') {{ $start.EnvironmentVariables[$name] = $temp }}
-    $running = [Diagnostics.Process]::Start($start)
+    {own_temp}$running = [Diagnostics.Process]::Start($start)
     [IO.File]::WriteAllText((Join-Path $folder '{STARTED}'), '')
     $running.WaitForExit()
-}} finally {{ Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }}
+}} finally {{
+    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $folder)) {{ $later.DeleteValue($own, $false) }}
+}}
 exit 0
 "#)
 }
@@ -170,8 +182,8 @@ mod tests {
     fn the_copy_is_checked_before_anything_in_the_folder_runs() {
         let download = Download { file: Path::new("pack.zip"), sha256: "ab12", program: Some("setup.exe"), args: "/quiet" };
         let script = script(&download, "Telescope setup 1");
-        let steps = ["CreateDirectory($folder, $rights)", "$from.CopyTo($to)", "(Get-Sha256 $copy) -ne", "ExtractToFile($entry", "$start.FileName = Join-Path $folder ",
-                     "::Start($start)", "'started'", "$running.WaitForExit()", "Remove-Item -LiteralPath $folder"].map(|part| at(&script, part));
+        let steps = ["$later.SetValue($own", "CreateDirectory($folder, $rights)", "$from.CopyTo($to)", "(Get-Sha256 $copy) -ne", "ExtractToFile($entry", "$start.FileName = Join-Path $folder ",
+                     "::Start($start)", "'started'", "$running.WaitForExit()", "Remove-Item -LiteralPath $folder", "$later.DeleteValue($own"].map(|part| at(&script, part));
         assert!(steps.is_sorted(), "{steps:?} in {script}");
         assert_eq!(text_after(&script, "$start.FileName = Join-Path $folder "), "setup.exe");
         assert_eq!([text_after(&script, "$copy) -ne "), text_after(&script, "$start.Arguments = ")], ["ab12", "/quiet"]);
@@ -230,6 +242,12 @@ mod tests {
             admin.then_some(programs)
         }
 
+        /// If Windows still has the folder down for its clean-up at the next sign-in.
+        fn cleaned_later(folder: &str) -> bool {
+            let look = format!("exit [int]($null -ne [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce').GetValue({}))", powershell::text(folder));
+            Command::new(powershell_exe()).args(powershell::arguments(&look)).status().unwrap().code() == Some(1)
+        }
+
         fn sha256(file: &Path) -> String {
             let find = format!("{GET_SHA256}\n[Console]::Out.Write((Get-Sha256 {}))", powershell::text(&file.to_string_lossy()));
             let out = Command::new(powershell_exe()).args(powershell::arguments(&find)).output().unwrap();
@@ -257,7 +275,7 @@ mod tests {
             assert_eq!(run(&Download { file: &setup, sha256: &hash, program: None, args: &args }, &folder), 0);
             let own = programs.join(&folder);
             assert_eq!(std::fs::read_to_string(&said).unwrap().trim(), format!("{0}|{0}\\temp", own.display()));
-            assert!(!own.exists());
+            assert!(!own.exists() && !cleaned_later(&folder));
         }
 
         #[test]
