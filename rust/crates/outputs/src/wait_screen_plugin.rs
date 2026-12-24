@@ -114,6 +114,8 @@ fn picture_in(rgb: &Rgb, format: PixelFormat, mirror: bool) -> Option<Frame> {
 /// The stand-ins, made on threads of their own: a long animation takes a while to load, and the stream never waits for it.
 pub struct Covers {
     loader: Loader,
+    /// How long after a stream last asked for a stand-in it still counts as showing it.
+    showing: Duration,
     cache: Mutex<CoverCache>,
     /// Told whenever a cover has been made, so a stream that stalled on the black stand-in can show it.
     on_made: Mutex<Option<Arc<dyn Poster>>>,
@@ -121,7 +123,7 @@ pub struct Covers {
 
 impl Covers {
     fn new(loader: Loader) -> Arc<Covers> {
-        Arc::new(Covers { loader, cache: Mutex::new(CoverCache::default()), on_made: Mutex::new(None) })
+        Arc::new(Covers { loader, showing: SHOWING, cache: Mutex::new(CoverCache::default()), on_made: Mutex::new(None) })
     }
 
     fn tell_when_made(&self, poster: Arc<dyn Poster>) {
@@ -185,10 +187,10 @@ impl Covers {
         } else {
             let total = frames.iter().map(|(_, s)| s).sum();
             // This picture's other sizes stay for a moment (a stream that changes size comes back), the rest go
-            cache.made.retain(|(k, _, asked)| *k != key && (asked.elapsed() < SHOWING || k.image == key.image && k.mirror == key.mirror && k.note == key.note));
+            cache.made.retain(|(k, _, asked)| *k != key && (asked.elapsed() < self.showing || k.image == key.image && k.mirror == key.mirror && k.note == key.note));
             cache.made.push((key.clone(), Arc::new(Cover { frames, total }), Instant::now()));
             while cache.made.len() > 2 {
-                let Some(old) = cache.made.iter().position(|(_, _, asked)| asked.elapsed() >= SHOWING) else { break };
+                let Some(old) = cache.made.iter().position(|(_, _, asked)| asked.elapsed() >= self.showing) else { break };
                 cache.made.remove(old);
             }
             cache.failed.retain(|(k, _)| *k != key);

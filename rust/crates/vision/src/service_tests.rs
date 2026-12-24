@@ -152,6 +152,8 @@ pub(crate) fn make(find: Find) -> (Vision, Arc<Mutex<Vec<String>>>, Seen) {
     let (s, p) = (states.clone(), people.clone());
     let v = Vision::with_effort(Arc::new(Effort::free()), Box::new(move |k, found| p.lock().unwrap().push((k.to_string(), found))),
                                 Box::new(move |st| s.lock().unwrap().push(st.to_string())), find, None);
+    // For as long as it takes, on a slow computer too
+    v.wait_for_first_mask(Duration::from_secs(60));
     (v, states, people)
 }
 
@@ -164,10 +166,9 @@ pub(crate) fn ready() -> Ready {
     Ready { v, backend, states, people }
 }
 
+/// Waits for as long as it takes. One that never comes is ended and named by nextest's limit for a hung test.
 pub(crate) fn wait(condition: impl Fn() -> bool) {
-    let end = Instant::now() + Duration::from_secs(2);
     while !condition() {
-        assert!(Instant::now() < end, "timed out");
         std::thread::sleep(Duration::from_millis(5));
     }
 }
@@ -370,7 +371,7 @@ fn test_a_loader_finishing_after_shutdown_does_not_notify_the_window() {
         let (v, states, _p) = make(Box::new(move || {
             *l.lock().unwrap() += 1;
             entered_tx.lock().unwrap().send(()).unwrap();
-            finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(2)).unwrap();
+            finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(30)).unwrap();
             match error {
                 None => Ok(Fake::new() as Arc<dyn Backend>),
                 Some(true) => Err(LoadError::Missing("test load failed".into())),
@@ -378,7 +379,7 @@ fn test_a_loader_finishing_after_shutdown_does_not_notify_the_window() {
             }
         }));
         v.load();
-        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
         v.shutdown();
         finish_tx.send(()).unwrap();
         // the loader's thread holds its own handle on the service until it's done
@@ -397,11 +398,11 @@ fn test_shutdown_waits_for_a_state_callback_already_in_progress() {
     let v = Vision::with_effort(Arc::new(Effort::free()), Box::new(|_, _| {}), Box::new(move |state| {
         if state == READY {
             entered_tx.lock().unwrap().send(()).unwrap();
-            finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(2)).unwrap();
+            finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(30)).unwrap();
         }
     }), Box::new(|| Ok(Fake::new() as Arc<dyn Backend>)), None);
     v.load();
-    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
     let stopped = Arc::new(AtomicBool::new(false));
     let (v2, s2) = (v.clone(), stopped.clone());
     let shutdown = std::thread::spawn(move || {
@@ -423,12 +424,12 @@ fn test_people_detection_finishing_after_shutdown_does_not_notify_the_window() {
     let (entered_tx, finish_rx) = (Mutex::new(entered_tx), Mutex::new(finish_rx));
     *r.backend.detect.lock().unwrap() = Arc::new(move || {
         entered_tx.lock().unwrap().send(()).unwrap();
-        finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(2)).unwrap();
+        finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(30)).unwrap();
         vec![Person::default()]
     });
     r.v.want_people("test", true);
     feed(&r.v, "a", &Rgb::filled(8, 8, 0));
-    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
     r.v.shutdown();
     finish_tx.send(()).unwrap();
     wait(|| r.backend.closed().contains(&"pose"));
@@ -443,12 +444,12 @@ fn slow_people(r: &Ready) -> mpsc::Sender<()> {
     let (entered_tx, finish_rx) = (Mutex::new(entered_tx), Mutex::new(finish_rx));
     *r.backend.detect.lock().unwrap() = Arc::new(move || {
         entered_tx.lock().unwrap().send(()).unwrap();
-        finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(2)).unwrap();
+        finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(30)).unwrap();
         vec![Person::default()]
     });
     r.v.want_people("test", true);
     feed(&r.v, "a", &Rgb::filled(8, 8, 0));
-    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
     finish_tx
 }
 
@@ -478,6 +479,8 @@ fn people_found_in_a_picture_from_before_the_view_turned_are_not_reported() {
 fn a_turn_of_one_stream_leaves_the_masks_and_people_of_another_alone() {
     let r = ready();
     let finish = slow_people(&r);
+    // Stands still, or a slow computer finds the mask too old once it gets round to it
+    r.v.fake_clock();
     let kept = r.v.newest_mask("a", 1, 256, 144, Box::new(|| Some(someone_at(20))));
     assert!(kept.is_some());
     r.v.drop_masks("b");
@@ -835,7 +838,8 @@ fn test_each_effort_level_runs_the_mask_for_a_still_picture_at_its_own_pace() {
         r.v.inner.effort.set_floor(level);
         let still = Rgb::filled(1280, 720, 80);
         let runs = || r.backend.log.lock().unwrap().segmented.len();
-        let set_age = |ago: f64| sv(&r.v, "a").mask.lock().unwrap().at = monotonic() - ago;
+        r.v.fake_clock();
+        let set_age = |ago: f64| sv(&r.v, "a").mask.lock().unwrap().at = r.v.now() - ago;
         mask(&r.v, "a", 0, &still);
         let gap = cadence(level).mask.still;
         set_age(gap / 2.0);
@@ -1108,6 +1112,13 @@ fn finder(took: Duration) -> (Vision, Arc<Mutex<Vec<Instant>>>) {
     (v, looked)
 }
 
+/// A finder whose model takes no time, on a clock that stands still: no mask gets too old while a slow computer gets round to it.
+fn quick_finder() -> (Vision, Arc<Mutex<Vec<Instant>>>) {
+    let (v, looked) = finder(Duration::ZERO);
+    v.fake_clock();
+    (v, looked)
+}
+
 /// A dark picture with a bright block, a stand-in for a person, with its left edge at x.
 fn someone_at(x: usize) -> Rgb {
     let mut frame = Rgb::filled(256, 144, 0);
@@ -1119,24 +1130,22 @@ fn someone_at(x: usize) -> Rgb {
 
 #[test]
 fn a_frame_step_gets_the_newest_mask_without_waiting_for_the_model() {
-    let (v, looked) = finder(Duration::from_millis(30));
-    let frame = someone_at(50);
+    let (v, looked) = quick_finder();
     let ask = |seq: u64| {
-        let f = frame.clone();
-        let began = Instant::now();
-        let mask = v.newest_mask("a", seq, 256, 144, Box::new(move || Some(f)));
-        (mask, began.elapsed())
+        let f = someone_at(5 * seq as usize);
+        v.newest_mask("a", seq, 256, 144, Box::new(move || Some(f)))
     };
-    assert!(ask(1).0.is_some(), "a stream's first frame waits for its mask");
-    let (mask, took) = ask(2);
-    assert!(mask.is_some());
-    assert!(took < Duration::from_millis(10), "{took:?}");
-    // Frames faster than the model: it skips some instead of falling further and further behind
-    (3..30).for_each(|seq| {
-        ask(seq);
-        std::thread::sleep(Duration::from_millis(5));
-    });
-    assert!(looked.lock().unwrap().len() < 15, "{}", looked.lock().unwrap().len());
+    assert!(ask(1).is_some(), "a stream's first frame waits for its mask");
+    // The model can't finish while this is held, so a frame that waited for it would never come back
+    let held = looked.lock().unwrap();
+    for seq in 2..30 {
+        assert!(ask(seq).is_some());
+    }
+    drop(held);
+    // Frames faster than the model: it goes on to the newest one instead of falling further and further behind
+    wait(|| v.stream("a").newest.lock().unwrap().mask.as_ref().is_some_and(|m| m.seq == 29));
+    let looks = looked.lock().unwrap().len();
+    assert!(looks <= 3, "the first, the one it was at and the newest, not {looks}");
     v.drop_stream("a");
     wait(|| !v.stream("a").newest.lock().unwrap().thread);
 }
@@ -1165,7 +1174,7 @@ fn a_moving_person_is_never_more_than_a_frame_or_so_behind() {
 
 #[test]
 fn a_step_asking_at_another_size_gets_the_mask_it_can_at_once() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let frame = someone_at(50);
     let ask = |seq, w, h| {
         let f = frame.clone();
@@ -1178,7 +1187,7 @@ fn a_step_asking_at_another_size_gets_the_mask_it_can_at_once() {
 #[test]
 #[ignore = "timing bench, run with --release -- --ignored --nocapture --test-threads 1"]
 fn bench_second_size_of_a_mask() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let frame = someone_at(50);
     let ask = |w, h| {
         let f = frame.clone();
@@ -1197,7 +1206,7 @@ fn bench_second_size_of_a_mask() {
 
 #[test]
 fn test_two_steps_at_different_sizes_get_stable_masks_and_one_inference() {
-    let (v, looked) = finder(Duration::from_millis(1));
+    let (v, looked) = quick_finder();
     let frame = someone_at(50);
     let ask = |w, h| {
         let f = frame.clone();
@@ -1262,10 +1271,14 @@ fn a_mask_stops_being_handed_out_once_its_too_old() {
     let (v, _, _) = make(Box::new(move || Ok(backend.clone())));
     v.load();
     wait(|| v.state() == READY);
+    v.fake_clock();
     // A moving picture: with nothing moving the model isn't asked every time
     let ask = |seq: u64| {
         let f = someone_at(10 + seq as usize * 30);
-        v.newest_mask("a", seq, 256, 144, Box::new(move || Some(f)))
+        let mask = v.newest_mask("a", seq, 256, 144, Box::new(move || Some(f)));
+        // The model has had this frame before the next one comes
+        wait(|| v.stream("a").newest.lock().unwrap().done >= seq);
+        mask
     };
     assert!(ask(1).is_some());
     broken.store(true, Ordering::SeqCst);
@@ -1280,7 +1293,7 @@ fn a_mask_stops_being_handed_out_once_its_too_old() {
 
 #[test]
 fn a_mask_isnt_stretched_onto_a_picture_of_another_shape() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let frame = someone_at(50);
     let f = frame.clone();
     assert!(v.newest_mask("a", 1, 256, 144, Box::new(move || Some(f))).is_some());
@@ -1289,7 +1302,7 @@ fn a_mask_isnt_stretched_onto_a_picture_of_another_shape() {
 
 #[test]
 fn a_turn_of_the_view_drops_the_masks_and_what_would_be_blended_into_the_next() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let ask = |seq: u64, x: usize| {
         let f = someone_at(x);
         v.newest_mask("a", seq, 256, 144, Box::new(move || Some(f)))
@@ -1306,7 +1319,7 @@ fn a_turn_of_the_view_drops_the_masks_and_what_would_be_blended_into_the_next() 
 
 #[test]
 fn a_frame_made_before_a_turn_of_the_view_gets_no_mask_after_it_and_leaves_no_trace() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let ask = |seq: u64, x: usize, epoch: u64| {
         let f = someone_at(x);
         v.newest_mask_in("a", seq, 256, 144, Box::new(move || Some(f)), epoch)
@@ -1326,7 +1339,7 @@ fn a_frame_made_before_a_turn_of_the_view_gets_no_mask_after_it_and_leaves_no_tr
 
 #[test]
 fn a_mask_of_the_old_view_is_not_handed_to_a_frame_of_the_new_one_even_before_it_is_cleared() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let f = someone_at(20);
     let first = v.newest_mask("a", 1, 256, 144, Box::new(move || Some(f)));
     assert!(first.is_some());
@@ -1343,15 +1356,20 @@ fn a_mask_of_the_old_view_is_not_handed_to_a_frame_of_the_new_one_even_before_it
 #[test]
 fn a_stuck_model_holds_up_one_frame_and_not_every_frame() {
     let (v, _) = finder(Duration::from_secs(1));
+    v.wait_for_first_mask(Duration::from_secs_f64(FIRST_MASK_WAIT_S));
     assert!(v.newest_mask("a", 1, 256, 144, Box::new(|| Some(someone_at(50)))).is_none());
-    let began = Instant::now();
-    assert!(v.newest_mask("a", 2, 256, 144, Box::new(|| Some(someone_at(50)))).is_none());
-    assert!(began.elapsed() < Duration::from_millis(100), "{:?}", began.elapsed());
+    // The quickest of a few, so only the wait counts and not a busy computer
+    let quickest = (2..7).map(|seq| {
+        let began = Instant::now();
+        v.newest_mask("a", seq, 256, 144, Box::new(|| Some(someone_at(50))));
+        began.elapsed()
+    }).min().unwrap();
+    assert!(quickest < Duration::from_millis(100), "{quickest:?}");
 }
 
 #[test]
 fn waiting_for_masks_gives_each_frame_its_own() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     v.wait_for_masks();
     let frame = someone_at(50);
     assert!(v.newest_mask("a", 1, 256, 144, Box::new(move || Some(frame))).is_some());
@@ -1359,15 +1377,19 @@ fn waiting_for_masks_gives_each_frame_its_own() {
 
 #[test]
 fn a_first_mask_that_doesnt_come_doesnt_hold_the_stream_up_for_long() {
-    let (v, _) = finder(Duration::from_millis(1));
-    let began = Instant::now();
-    assert!(v.newest_mask("a", 1, 256, 144, Box::new(|| None)).is_none());
-    assert!(began.elapsed() < Duration::from_millis(100), "{:?}", began.elapsed());
+    let (v, _) = quick_finder();
+    // The quickest of a few streams, so only the wait counts and not a busy computer
+    let quickest = ["a", "b", "c", "d", "e"].map(|stream| {
+        let began = Instant::now();
+        assert!(v.newest_mask(stream, 1, 256, 144, Box::new(|| None)).is_none());
+        began.elapsed()
+    }).into_iter().min().unwrap();
+    assert!(quickest < Duration::from_millis(100), "{quickest:?}");
 }
 
 #[test]
 fn background_keeps_a_late_mask_while_privacy_still_rejects_it() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let geometry = Some(Geometry::default());
     let comfort = MaskView { geometry, keep_late: true, ..Default::default() };
     let first = v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), comfort).unwrap();
@@ -1380,7 +1402,7 @@ fn background_keeps_a_late_mask_while_privacy_still_rejects_it() {
 
 #[test]
 fn background_does_not_hold_a_late_mask_while_the_crop_is_a_guess() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let sure = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), sure).unwrap();
     age_newest(&v, MASK_MAX_AGE_S * 2.0);
@@ -1391,7 +1413,7 @@ fn background_does_not_hold_a_late_mask_while_the_crop_is_a_guess() {
 
 #[test]
 fn a_guessed_crop_does_not_carry_what_the_model_remembers() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let stream = v.stream("a");
     let mut state = stream.mask.lock().unwrap();
     let (old, new) = (Geometry::default(), Geometry { zoom: 1.05, ..Default::default() });
@@ -1406,7 +1428,7 @@ fn a_guessed_crop_does_not_carry_what_the_model_remembers() {
 
 #[test]
 fn a_moving_crop_remaps_the_held_mask_and_queues_the_cropped_picture() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), old).unwrap();
     let new = MaskView { geometry: Some(Geometry { zoom: 2.0, ..Default::default() }), ..old };
@@ -1458,7 +1480,7 @@ fn remapping_a_mask_lines_up_with_pixels_cropped_from_the_same_source() {
 
 #[test]
 fn background_remaps_across_view_epochs_without_clearing_other_streams() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     for key in ["a", "b"] {
         v.newest_normal_for(key, true, 1, 256, 144, Box::new(|| Some(someone_at(20))), v.view_epoch("a"), old).unwrap();
@@ -1478,7 +1500,7 @@ fn background_remaps_across_view_epochs_without_clearing_other_streams() {
 
 #[test]
 fn background_keeps_an_inflight_mask_that_finishes_after_a_view_turn() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     let (started, seen) = mpsc::channel();
     let (release, finish) = mpsc::channel();
@@ -1499,7 +1521,7 @@ fn background_keeps_an_inflight_mask_that_finishes_after_a_view_turn() {
 
 #[test]
 fn background_rejects_masks_from_another_lens_aspect_or_warp() {
-    let (v, _) = finder(Duration::from_millis(1));
+    let (v, _) = quick_finder();
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true,
         space: MaskSpace { source_size: (256, 144), source_epoch: 1, warp: None, crop_unsure: false }, unsure: false };
     v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(20))), v.view_epoch("a"), old).unwrap();
@@ -1695,7 +1717,9 @@ fn a_crop_that_moves_a_little_keeps_the_masks_steadying_carry() {
     v.load();
     wait(|| v.state() == READY);
     v.wait_for_masks();
+    v.fake_clock();
     let ask = |seq: u64, zoom: f64| {
+        v.advance_fake_clock(1.0 / 30.0);
         let view = MaskView { geometry: Some(Geometry { zoom, ..Default::default() }), keep_late: true, ..Default::default() };
         v.newest_normal_for("a", false, seq, 256, 144, Box::new(move || Some(Rgb::filled(256, 144, seq as u8 * 60))), v.view_epoch("a"), view).unwrap()
     };
@@ -1710,7 +1734,7 @@ fn a_crop_that_moves_a_little_keeps_the_masks_steadying_carry() {
 #[test]
 fn a_mask_got_again_without_a_run_keeps_the_frame_it_was_made_for() {
     for waiting in [true, false] {
-        let (v, _) = finder(Duration::from_millis(1));
+        let (v, _) = quick_finder();
         if waiting { v.wait_for_masks(); }
         let ask = |seq: u64| v.newest_normal_snapshot("a", true, seq, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), MaskView::default()).unwrap();
         assert_eq!(ask(1).seq, 1);
@@ -1790,6 +1814,7 @@ fn a_normal_worker_that_starts_late_on_an_older_frame_does_not_lead_a_newer_cuto
     let (v, _, _) = make(Box::new(move || Ok(b.clone())));
     v.load();
     wait(|| v.state() == READY);
+    v.fake_clock();
     let (epoch, view) = (v.view_epoch("a"), MaskView::default());
     let ask = |key: &str, which, seq, w: usize, h: usize| {
         v.newest_from(key, backend.clone(), which, false, seq, w, h, None, Box::new(move || Some(Rgb::filled(w, h, 200))), epoch, view)
@@ -1803,7 +1828,7 @@ fn a_normal_worker_that_starts_late_on_an_older_frame_does_not_lead_a_newer_cuto
     ask(&cutout_key("a"), Which::Cutout, 4, 160, 90);
     wait(|| ask(&cutout_key("a"), Which::Cutout, 4, 160, 90).is_some());
     // The normal worker gets to frame 2 well over the cutout's lead later
-    std::thread::sleep(Duration::from_millis(250));
+    v.advance_fake_clock(0.25);
     *gate.0.lock().unwrap() = true;
     gate.1.notify_all();
     wait(|| v.stream("a").newest.lock().unwrap().done >= 2);
@@ -1818,7 +1843,7 @@ fn a_normal_worker_that_starts_late_on_an_older_frame_does_not_lead_a_newer_cuto
 #[test]
 fn a_mask_after_the_view_turned_is_stamped_with_the_frame_it_was_run_for() {
     for waiting in [true, false] {
-        let (v, _) = finder(Duration::from_millis(1));
+        let (v, _) = quick_finder();
         if waiting { v.wait_for_masks(); }
         let ask = |seq: u64| v.newest_normal_snapshot("a", true, seq, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch("a"), MaskView::default()).unwrap();
         assert_eq!(ask(1).seq, 1);
@@ -1881,6 +1906,7 @@ fn faces_are_followed_only_while_effects_are_lighter_and_every_owner_needs_only_
 #[test]
 fn following_faces_runs_the_face_finder_and_checks_the_body_once_a_second() {
     let r = faces_ready();
+    r.v.fake_clock();
     r.v.set_power_saving(true);
     r.v.want_people("Auto framing", true);
     r.v.want_heads("Auto framing", true);

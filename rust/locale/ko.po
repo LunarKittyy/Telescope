@@ -1020,6 +1020,10 @@ msgstr "APK 선택"
 msgid "Choose a picture"
 msgstr "사진 선택"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "대기 화면 선택"
 
@@ -2139,6 +2143,9 @@ msgstr "필터"
 
 msgid "Find"
 msgstr "찾기"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "현재 adb 찾는 중…"
@@ -3521,6 +3528,10 @@ msgstr "얼굴을 기준으로 휴대폰의 노출을 측광해요."
 msgid "Method"
 msgstr "메서드"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "마이크"
 
@@ -4750,6 +4761,9 @@ msgstr "분리된 경계선을 안쪽으로 당겨요."
 
 msgid "Push"
 msgstr "푸시"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "배경막이 있던 자리에 색상이나 사진을 넣어요."
@@ -6570,9 +6584,6 @@ msgstr "가볍게 포맷으로 전환"
 
 msgid "Switch to USB"
 msgstr "USB로 전환"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "누르고 있는 동안 전환(음소거 중 누르고 말하기)"
 
 msgid "Switch while held, back on release"
 msgstr "누르고 있는 동안 전환, 떼면 복귀"
@@ -12054,6 +12065,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "휴대폰 화면이 앞을 향하도록 전면 카메라로 전환하세요."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "누르고 있는 동안 전환(음소거 중 누르고 말하기)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "가상 카메라를 켜려면 비밀번호를 입력해야 해요."

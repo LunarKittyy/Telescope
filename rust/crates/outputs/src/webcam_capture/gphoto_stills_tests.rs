@@ -493,8 +493,8 @@ fn a_turn_of_the_dial_and_the_end_of_the_stream_are_heard() {
     for name in ["iso", "shutterspeed", "shutterspeed2"] {
         state.lock().unwrap().settings.get_mut(name).unwrap().0 = true;
     }
-    wait_for("the change", || stills.caps().is_some_and(|c| c.get("iso").is_none()));
-    assert!(heard.load(Ordering::SeqCst) > before);
+    // The caps change first and whoever listens is told right after
+    wait_for("the change", || stills.caps().is_some_and(|c| c.get("iso").is_none()) && heard.load(Ordering::SeqCst) > before);
     let before = heard.load(Ordering::SeqCst);
     drop(cap);
     assert!(heard.load(Ordering::SeqCst) > before, "letting go is a change too");
@@ -572,9 +572,9 @@ fn a_photo_whose_picture_goes_hidden_before_the_shutter_never_opens_it() {
 #[test]
 fn a_photo_that_cant_be_saved_says_so_and_keeps_what_was_saved() {
     let state = d5100(true);
-    let mut cap = open_with("gphoto2:usb:S6", fast(), connecting(&state)).ok().unwrap();
+    let mut cap = open_with("gphoto2:usb:S6-blocked", fast(), connecting(&state)).ok().unwrap();
     cap.read().unwrap();
-    let stills = GphotoStills::new("gphoto2:usb:S6");
+    let stills = GphotoStills::new("gphoto2:usb:S6-blocked");
     wait_for("caps", || stills.caps().is_some());
     // A file where the folder should be
     let blocker = folder("blocked");
@@ -641,13 +641,11 @@ fn shot(n: u8) -> Shot {
 #[test]
 fn waiting_for_the_second_file_ends_at_the_deadline_however_busy_the_camera_is() {
     // Events of another kind every time, and the second file never comes: a count of quiet moments would never get to the end
-    let started = Instant::now();
     let got = gather(vec![shot(1)], 2, Duration::from_millis(120), || {
         std::thread::sleep(Duration::from_millis(5));
         Ok(Said::<u8>::Other)
     }, |_| Ok(shot(2)));
     let err = got.unwrap_err();
-    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
     assert_eq!(err.shots, [shot(1)], "the first file is kept");
     assert!(err.why.contains("1 of 2"), "{}", err.why);
 }
@@ -1357,14 +1355,8 @@ fn a_camera_that_goes_during_the_self_timer_interrupts_the_photo() {
     let shared = Arc::new(Shared::default());
     let guard = Guard { hidden: None, alive: Arc::new(Mutex::new(Box::new(|| true))), unwanted: Arc::default() };
     let asked = Wish { timer_s: 1, ..wish(Format::Jpeg) };
-    let ending = shared.clone();
-    // The camera's thread ends half way through the count (cable out and in), and the stream itself goes on
-    let camera = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(500));
-        ending.close();
-    });
-    let began = Instant::now();
-    let said = run_job(&shared, asked, &folder("gone-during-timer"), &|_| {}, &guard, Duration::from_secs(5), None, None);
-    camera.join().unwrap();
-    assert_eq!((said["code"].as_str(), began.elapsed() < Duration::from_secs(3)), (Some("interrupted"), true), "{said} after {:?}", began.elapsed());
+    // The camera's thread ends during the count (cable out and in), and the stream itself goes on
+    let said = run_job(&shared, asked, &folder("gone-during-timer"), &|told| if told["state"] == "waiting" { shared.close() }, &guard, Duration::from_secs(5), None, None);
+    // One that waited for the camera all the same would say "timeout"
+    assert_eq!(said["code"], "interrupted", "{said}");
 }

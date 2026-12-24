@@ -560,7 +560,7 @@ pub mod tests {
     #[test]
     fn a_phone_port_nobody_listens_on_closes_the_connection() {
         let (link, _phone, _) = linked(quick());
-        let closed = TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port();
+        let closed = telescope_core::testing::free_port();
         let port = link.forward(closed).unwrap();
         let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
         client.set_read_timeout(Some(Duration::from_secs(3))).unwrap();

@@ -1021,6 +1021,10 @@ msgstr "APK चुनें"
 msgid "Choose a picture"
 msgstr "तस्वीर चुनें"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "वेट स्क्रीन चुनें"
 
@@ -2142,6 +2146,9 @@ msgstr "फ़िल्टर्स"
 
 msgid "Find"
 msgstr "खोजें"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "मौजूदा adb खोजा जा रहा है…"
@@ -3528,6 +3535,10 @@ msgstr "अपने चेहरे पर फ़ोन का एक्सप�
 msgid "Method"
 msgstr "मेथड"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "माइक्रोफ़ोन"
 
@@ -4759,6 +4770,9 @@ msgstr "कटआउट के बॉर्डर को अपनी ओर अ
 
 msgid "Push"
 msgstr "पुश"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "जहाँ स्क्रीन थी वहाँ कोई रंग या तस्वीर लगाएं."
@@ -6585,9 +6599,6 @@ msgstr "हल्का पर स्विच करें"
 
 msgid "Switch to USB"
 msgstr "USB पर स्विच करें"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
 
 msgid "Switch while held, back on release"
 msgstr "दबाए रखने पर स्विच करें, छोड़ने पर वापस"
@@ -12081,6 +12092,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "फ़्रंट कैमरे पर स्विच करें ताकि फ़ोन की स्क्रीन आपके सामने हो."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "इसे चालू करने पर आपका पासवर्ड मांगा जाएगा."

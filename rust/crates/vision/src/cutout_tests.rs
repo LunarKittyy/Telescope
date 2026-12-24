@@ -16,14 +16,17 @@ struct Counts {
 
 struct Memory {
     counts: Arc<Counts>,
-    took: Duration,
+    /// While this is on a run goes on, so nothing that waits for one comes back.
+    held: Arc<AtomicBool>,
     broken: Arc<AtomicBool>,
 }
 
 impl Segmenter for Memory {
     fn segment(&mut self, frame: &Rgb, _ts: i64) -> Result<Gray, VisionError> {
         self.counts.runs.fetch_add(1, Ordering::SeqCst);
-        std::thread::sleep(self.took);
+        while self.held.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         if self.broken.load(Ordering::SeqCst) {
             return Err(VisionError::new("RuntimeError", "broken"));
         }
@@ -51,7 +54,8 @@ impl Drop for Memory {
 
 struct Cutouts {
     counts: Arc<Counts>,
-    took: Duration,
+    /// While this is on a run goes on, so nothing that waits for one comes back.
+    held: Arc<AtomicBool>,
     broken: Arc<AtomicBool>,
 }
 
@@ -61,7 +65,7 @@ impl Backend for Cutouts {
     }
     fn segmenter(&self) -> Result<Box<dyn Segmenter>, VisionError> {
         self.counts.made.fetch_add(1, Ordering::SeqCst);
-        Ok(Box::new(Memory { counts: self.counts.clone(), took: self.took, broken: self.broken.clone() }))
+        Ok(Box::new(Memory { counts: self.counts.clone(), held: self.held.clone(), broken: self.broken.clone() }))
     }
     fn pose(&self) -> Result<Box<dyn PoseModel>, VisionError> {
         Err(VisionError::new("Nope", "no pose in the cutout"))
@@ -71,18 +75,28 @@ impl Backend for Cutouts {
 struct Rig {
     normal: Ready,
     counts: Arc<Counts>,
+    held: Arc<AtomicBool>,
     broken: Arc<AtomicBool>,
     states: Arc<Mutex<Vec<String>>>,
 }
 
-fn rig_taking(took: Duration) -> Rig {
+fn rig() -> Rig {
     let normal = ready();
-    let (counts, broken): (Arc<Counts>, Arc<AtomicBool>) = Default::default();
-    let backend: Arc<dyn Backend> = Arc::new(Cutouts { counts: counts.clone(), took, broken: broken.clone() });
+    let (counts, held, broken): (Arc<Counts>, Arc<AtomicBool>, Arc<AtomicBool>) = Default::default();
+    let backend: Arc<dyn Backend> = Arc::new(Cutouts { counts: counts.clone(), held: held.clone(), broken: broken.clone() });
     let states: Arc<Mutex<Vec<String>>> = Default::default();
     let heard = states.clone();
     normal.v.set_cutout(Box::new(move || Ok(backend.clone())), None, Box::new(move |s| heard.lock().unwrap().push(s.to_string())));
-    Rig { normal, counts, broken, states }
+    Rig { normal, counts, held, broken, states }
+}
+
+/// Less than any wait for a mask. The quickest of several asks is held against it, since a busy computer can hold up a single one.
+const A_WAIT: Duration = Duration::from_millis(50);
+
+fn timed(ask: impl FnOnce()) -> Duration {
+    let began = Instant::now();
+    ask();
+    began.elapsed()
 }
 
 fn frame() -> Rgb {
@@ -123,7 +137,7 @@ fn a_service_without_a_cutout_says_it_is_missing_and_gives_no_mask() {
 
 #[test]
 fn at_the_lightest_effort_level_the_cutout_rests_and_comes_back_after() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     first_mask(v);
     let runs = || r.counts.runs.load(Ordering::SeqCst);
@@ -149,7 +163,7 @@ fn at_the_lightest_effort_level_the_cutout_rests_and_comes_back_after() {
 
 #[test]
 fn the_cutout_loads_when_first_asked_and_makes_masks_of_the_frames_size() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     assert_eq!(r.normal.v.cutout_state(), OFF);
     assert!(ask(&r.normal.v, 1).is_none(), "nothing yet while it loads");
     let mask = first_mask(&r.normal.v);
@@ -163,7 +177,7 @@ fn the_cutout_loads_when_first_asked_and_makes_masks_of_the_frames_size() {
 fn a_cutout_not_downloaded_stays_missing_until_it_is() {
     let normal = ready();
     let there = Arc::new(AtomicBool::new(false));
-    let backend: Arc<dyn Backend> = Arc::new(Cutouts { counts: Default::default(), took: Duration::ZERO, broken: Default::default() });
+    let backend: Arc<dyn Backend> = Arc::new(Cutouts { counts: Default::default(), held: Default::default(), broken: Default::default() });
     let (t, states): (Arc<AtomicBool>, Arc<Mutex<Vec<String>>>) = (there.clone(), Default::default());
     let heard = states.clone();
     normal.v.set_cutout(
@@ -197,18 +211,15 @@ fn a_cutout_that_wont_load_fails_alone_and_the_normal_mask_carries_on() {
 
 #[test]
 fn a_slow_cutout_never_holds_a_frame_up() {
-    let r = rig_taking(Duration::from_millis(300));
+    let r = rig();
+    r.held.store(true, Ordering::SeqCst);
     let v = &r.normal.v;
     ask(v, 1);
     wait(|| v.cutout_state() == READY);
-    // Its first mask is 300 ms away, and nothing waits for it: every ask is quick and has no mask to give yet
-    for seq in 2..12 {
-        let began = Instant::now();
-        let mask = ask(v, seq);
-        assert!(began.elapsed() < Duration::from_millis(50), "{:?}", began.elapsed());
-        assert!(mask.is_none() || seq > 2);
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    // Its first mask doesn't come while it's held, and no ask waits for it
+    let quickest = (2..12).map(|seq| timed(|| assert!(ask(v, seq).is_none()))).min().unwrap();
+    assert!(quickest < A_WAIT, "{quickest:?}");
+    r.held.store(false, Ordering::SeqCst);
     wait(|| ask(v, 100).is_some());
     // Frames come faster than the model: it skips some instead of queueing them
     (200..230).for_each(|seq| {
@@ -220,7 +231,7 @@ fn a_slow_cutout_never_holds_a_frame_up() {
 
 #[test]
 fn a_cutout_mask_that_gets_too_old_is_not_handed_out() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     first_mask(v);
     let sv = cutout_stream(v);
@@ -235,7 +246,7 @@ fn a_cutout_mask_that_gets_too_old_is_not_handed_out() {
 
 #[test]
 fn the_models_memory_starts_again_after_a_gap_a_new_size_and_a_new_stream() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     v.wait_for_masks();
     let (frame, bigger) = (frame(), Rgb::filled(128, 72, 90));
@@ -274,7 +285,7 @@ fn the_models_memory_starts_again_after_a_gap_a_new_size_and_a_new_stream() {
 
 #[test]
 fn ending_a_stream_ends_its_cutout_and_its_thread() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     first_mask(v);
     assert!(v.inner.streams.lock().unwrap().contains_key(&cutout_key("a")));
@@ -285,7 +296,7 @@ fn ending_a_stream_ends_its_cutout_and_its_thread() {
 
 #[test]
 fn a_cutout_that_keeps_failing_is_given_up_without_touching_the_normal_model() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     first_mask(v);
     r.broken.store(true, Ordering::SeqCst);
@@ -302,7 +313,7 @@ fn a_cutout_that_keeps_failing_is_given_up_without_touching_the_normal_model() {
 
 #[test]
 fn the_cutout_closes_when_nobody_asks_and_comes_back_when_asked() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     first_mask(v);
     assert_eq!(r.counts.closed.load(Ordering::SeqCst), 0);
@@ -314,7 +325,7 @@ fn the_cutout_closes_when_nobody_asks_and_comes_back_when_asked() {
 
 #[test]
 fn a_turn_of_the_view_leaves_no_cutout_mask_of_the_old_picture_and_clears_the_models_memory() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     v.wait_for_masks();
     let f = frame();
@@ -336,20 +347,19 @@ fn a_turn_of_the_view_leaves_no_cutout_mask_of_the_old_picture_and_clears_the_mo
 
 #[test]
 fn the_fallback_to_the_normal_mask_never_holds_a_frame_up() {
-    let (counts, broken): (Arc<Counts>, Arc<AtomicBool>) = Default::default();
-    let slow = Cutouts { counts, took: Duration::from_millis(400), broken };
+    let held = Arc::new(AtomicBool::new(true));
+    let slow = Cutouts { counts: Default::default(), held: held.clone(), broken: Default::default() };
     let backend: Arc<dyn Backend> = Arc::new(slow);
     let (v, _, _) = super::tests::make(Box::new(move || Ok(backend.clone())));
     v.load();
     wait(|| v.state() == READY);
-    // the normal model's first mask is 400 ms away and no cutout is ready: the old waiting ask would sit here for up to FIRST_MASK_WAIT_S
-    for seq in 1..6 {
+    // the normal model's first mask doesn't come and no cutout is ready: an ask that waited would sit here for FIRST_MASK_WAIT_S
+    let quickest = (1..11).map(|seq| {
         let f = frame();
-        let began = Instant::now();
-        v.newest_mask_nowait_in("a", seq, f.w, f.h, Box::new(move || Some(f)), v.view_epoch("a"));
-        assert!(began.elapsed() < Duration::from_millis(100), "{:?}", began.elapsed());
-        std::thread::sleep(Duration::from_millis(5));
-    }
+        timed(|| drop(v.newest_mask_nowait_in("a", seq, f.w, f.h, Box::new(move || Some(f)), v.view_epoch("a"))))
+    }).min().unwrap();
+    assert!(quickest < A_WAIT, "{quickest:?}");
+    held.store(false, Ordering::SeqCst);
     wait(|| {
         let f = frame();
         v.newest_mask_nowait_in("a", 100, f.w, f.h, Box::new(move || Some(f)), v.view_epoch("a")).is_some()
@@ -358,21 +368,18 @@ fn the_fallback_to_the_normal_mask_never_holds_a_frame_up() {
 
 #[test]
 fn ending_a_stream_does_not_wait_for_a_mask_still_being_made() {
-    let r = rig_taking(Duration::from_millis(1500));
+    let r = rig();
+    r.held.store(true, Ordering::SeqCst);
     // the first asks load the cutout and then hand the frame to its thread, whose run takes a while
     wait(|| {
         ask(&r.normal.v, 1);
         r.counts.runs.load(Ordering::SeqCst) > 0
     });
-    let began = Instant::now();
+    // comes back though the run can't end before it does, and the model closes once that ends
     r.normal.v.drop_stream("a");
-    assert!(began.elapsed() < Duration::from_millis(500), "ending the stream waited {:?} for the model", began.elapsed());
-    // the model closes once its run ends
-    let end = Instant::now() + Duration::from_secs(5);
-    while r.counts.closed.load(Ordering::SeqCst) == 0 {
-        assert!(Instant::now() < end, "the model was never closed");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    assert_eq!(r.counts.closed.load(Ordering::SeqCst), 0);
+    r.held.store(false, Ordering::SeqCst);
+    wait(|| r.counts.closed.load(Ordering::SeqCst) > 0);
 }
 
 fn ask_snapshot(v: &Vision, seq: u64, f: &Rgb) -> MaskSnapshot {
@@ -382,7 +389,7 @@ fn ask_snapshot(v: &Vision, seq: u64, f: &Rgb) -> MaskSnapshot {
 
 #[test]
 fn a_cutout_over_a_still_picture_runs_a_few_times_a_second_and_never_looks_behind() {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     v.wait_for_masks();
     let (still, runs) = (frame(), || r.counts.runs.load(Ordering::SeqCst));
@@ -408,7 +415,7 @@ fn a_cutout_over_a_still_picture_runs_a_few_times_a_second_and_never_looks_behin
 
 /// The same half minute of picture at each level: how many times the mask, the cutout and people's looks ran.
 fn runs_at(level: u8) -> [usize; 3] {
-    let r = rig_taking(Duration::ZERO);
+    let r = rig();
     let v = &r.normal.v;
     v.wait_for_masks();
     ask(v, 1);
