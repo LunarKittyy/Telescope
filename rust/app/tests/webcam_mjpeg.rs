@@ -35,6 +35,7 @@ fn mjpeg_frames_are_decoded_by_the_streams_decoders() {
         opener: Arc::new(move |_, _| Ok(Box::new(OneFrame(frames.lock().unwrap().take().unwrap_or_default())) as Box<dyn Capture>)),
         users: Arc::new(|_| String::new()),
         exists: Arc::new(|_| true),
+        gone: telescope_outputs::webcam_capture::GONE_TEXT,
     };
     let (choice, mut feed) = open(&deps, &Arc::default()).unwrap();
     assert!(is_jpeg(&choice)); // several JPEGs at once on the stream's decoder threads

@@ -1,7 +1,7 @@
 //! Webcams plugged into this computer, for the Webcam plugin: finding them, picking how to capture and
 //! which ones are virtual. Linux finds them in sysfs and asks each V4L2 node what it is and which formats it has.
 //! Telescope's own virtual cameras and other loopback or virtual ones are never listed, so a stream can't feed back
-//! into itself.
+//! into itself. OBS's virtual camera on Linux is the exception, listed while OBS sends to it.
 
 use std::collections::HashMap;
 
@@ -343,6 +343,33 @@ pub fn list_modes(io: &dyn Ioctl) -> Vec<Mode> {
     modes
 }
 
+/// The key of OBS's virtual camera, whichever node it has. Fixed, since a loopback camera has no name under /dev/v4l.
+pub const OBS_KEY: &str = "obs-virtual-camera";
+
+/// Whether a program is sending to the v4l2loopback camera behind this sysfs folder.
+fn loopback_sends(folder: &std::path::Path) -> bool {
+    match read(&folder.join("state")).as_str() {
+        // Before 0.13 there is no state, and a format only while something sends
+        "" => !read(&folder.join("format")).is_empty(),
+        state => state == "capture",
+    }
+}
+
+/// The sysfs folder of a /dev/video node when that is a v4l2loopback camera.
+fn loopback_folder(sysfs: &std::path::Path, node: &str) -> Option<std::path::PathBuf> {
+    let folder = sysfs.join(std::path::Path::new(node).file_name()?);
+    folder.join("max_openers").exists().then_some(folder)
+}
+
+pub fn is_loopback(sysfs: &std::path::Path, node: &str) -> bool {
+    loopback_folder(sysfs, node).is_some()
+}
+
+/// Whether a node is there to read: a loopback camera's stays when nothing sends to it.
+pub fn node_there(sysfs: &std::path::Path, node: &str) -> bool {
+    std::path::Path::new(node).exists() && loopback_folder(sysfs, node).is_none_or(|folder| loopback_sends(&folder))
+}
+
 fn read(path: &std::path::Path) -> String {
     std::fs::read_to_string(path).map(|s| s.trim().to_string()).unwrap_or_default()
 }
@@ -413,7 +440,7 @@ pub type OpenNode = Box<dyn Fn(&str) -> Option<NodeInfo> + Send>;
 /// How many times a node that answered badly is asked before the answer is kept.
 const PROBE_TRIES: u8 = 3;
 
-/// What tells a node apart from itself later: (real sysfs path, inode, the dev file's text).
+/// What tells a node apart from itself later: (real sysfs path, inode, the dev file's text and what OBS sends).
 type NodeIdent = (String, u64, String);
 
 /// Lists webcams from sysfs, opening each node only when it first shows up (opening wakes a sleeping camera).
@@ -434,6 +461,9 @@ impl LinuxScanner {
     }
 
     fn key(&self, folder: &std::path::Path, path: &str, node: &str, keys: &HashMap<String, String>) -> String {
+        if read(&folder.join("name")) == crate::linux_setup::OBS_LABEL {
+            return OBS_KEY.into();
+        }
         let usb = usb_key(folder, &self.devices);
         if !usb.is_empty() {
             return usb;
@@ -454,14 +484,17 @@ impl LinuxScanner {
             let name = read(&folder.join("name"));
             // v4l2loopback's own sysfs files tell its devices apart without opening them
             let loopback = folder.join("max_openers").exists();
-            if is_virtual(&name, "") || (loopback && !self.allow_loopback) {
+            let obs = loopback && name == crate::linux_setup::OBS_LABEL;
+            let left_out = if obs { !loopback_sends(&folder) } else { is_virtual(&name, "") || (loopback && !self.allow_loopback) };
+            if left_out {
                 continue;
             }
             let Ok(meta) = std::fs::metadata(&folder) else { continue };
             let real = std::fs::canonicalize(&folder).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-            let ident = (real, inode(&meta), read(&folder.join("dev")));
+            let sent = if obs { read(&folder.join("format")) } else { String::new() };
+            let ident = (real, inode(&meta), read(&folder.join("dev")) + &sent);
             // A node that answered badly (no caps, no modes) is asked again a few times, as that may have been a hiccup
-            if let Some(cached) = self.known.get(&node).filter(|c| c.0 == ident && !loopback && (c.2 == 0 || c.2 >= PROBE_TRIES)).cloned() {
+            if let Some(cached) = self.known.get(&node).filter(|c| c.0 == ident && (obs || !loopback) && (c.2 == 0 || c.2 >= PROBE_TRIES)).cloned() {
                 let mut cached = cached;
                 if let Some(dev) = cached.1.as_mut().filter(|d| d.key == node) {
                     // udev hadn't made its link yet: look again
@@ -483,9 +516,9 @@ impl LinuxScanner {
                 if !captures || !modes.is_empty() {
                     failed = false;
                 }
-                let virtual_ = VIRTUAL_DRIVERS.contains(&driver.as_str()) && !(self.allow_loopback && driver == "v4l2 loopback");
+                let virtual_ = !obs && VIRTUAL_DRIVERS.contains(&driver.as_str()) && !(self.allow_loopback && driver == "v4l2 loopback");
                 let shown = if card.is_empty() { name.clone() } else { card.clone() };
-                if captures && !modes.is_empty() && !virtual_ && !is_virtual(&shown, "") {
+                if captures && !modes.is_empty() && !virtual_ && (obs || !is_virtual(&shown, "")) {
                     let k = keys.get_or_insert_with(|| (self.stable_keys)());
                     device = Some(Device { key: self.key(&folder, &path, &node, k), name: tidy_name(&shown), location: path, modes });
                 }
