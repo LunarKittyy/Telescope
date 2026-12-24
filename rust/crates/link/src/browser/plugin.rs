@@ -1145,7 +1145,7 @@ impl BrowserCameraPlugin {
             h.clear_issue(ISSUE_LINKS); // this banner says the same
             let again = IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: None, before: None } };
             h.show_issue("start", Issue { title: tr("Browser camera isn't available"), text: self.problem.clone(), actions: vec![again],
-                                          ..issue() }, Until::Connected);
+                                          ..issue() }, Until::CameraConnects(id.into()));
             return;
         }
         self.shared.set_waiting(Some(id));

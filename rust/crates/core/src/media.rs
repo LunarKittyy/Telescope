@@ -325,6 +325,10 @@ pub trait Media: Send + Sync {
     fn opus_decoder(&self) -> Result<Box<dyn AudioDecoder>, String> {
         Err("Opus decoding isn't in this build".into())
     }
+    /// AAC-LC in packets of one frame, as its AudioSpecificConfig describes it.
+    fn aac_decoder(&self, _config: &[u8]) -> Result<Box<dyn AudioDecoder>, String> {
+        Err("AAC decoding isn't in this build".into())
+    }
 
     /// A decoder whose H.264 goes through tap's packet steps first (StreamWorker.packets); other codecs ignore the tap.
     fn decoder_with_tap(&self, codec: Codec, options: &DecodeOptions, tap: Arc<dyn PacketTap>) -> Result<Box<dyn Decoder>, String> {

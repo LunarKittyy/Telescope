@@ -1,0 +1,266 @@
+//! Moblin's sound next to its picture, from the stand-in phone to what an app hears. `TELESCOPE_SOUND_SECONDS` runs each for longer, to see
+//! whether the two drift apart.
+
+use super::fake_phone::{audio_at, audio_config, clip, config, frame_at, hello, message, FakePhone, Timing, CLOCK_US, FRAME_US};
+use super::protocol::SoundFormat;
+use super::sound::Sound;
+use super::tests::{source, IDR, RECORD};
+use super::*;
+use crate::usbmux::fake::{self, usb_phone};
+use std::io::Write;
+use std::net::TcpListener;
+use std::thread;
+use telescope_audio::worker::{AudioWorker, MicSink, OpenSink};
+use telescope_core::media::{DecodeOptions, FrameReader};
+use telescope_core::testing::FakeHost;
+use telescope_media::FfmpegMedia;
+
+/// The virtual microphone's stand-in: takes sound at the speed it plays and notes when each beep starts.
+struct Listener {
+    began: Option<Instant>,
+    samples: u64,
+    quiet: u64,
+    beeps: Arc<Mutex<Vec<Instant>>>,
+}
+
+impl MicSink for Listener {
+    fn write(&mut self, samples: &[i16]) -> std::io::Result<()> {
+        let began = *self.began.get_or_insert_with(Instant::now);
+        let at = |sample: u64| began + Duration::from_micros(sample * 1000 / 48);
+        for (n, sample) in samples.iter().enumerate() {
+            if sample.unsigned_abs() < 2000 {
+                self.quiet += 1;
+                continue;
+            }
+            if self.quiet > 24_000 {
+                self.beeps.lock().unwrap().push(at(self.samples + n as u64));
+            }
+            self.quiet = 0;
+        }
+        self.samples += samples.len() as u64;
+        thread::sleep(at(self.samples).saturating_duration_since(Instant::now()));
+        Ok(())
+    }
+}
+
+/// How much later than its flash each beep was heard, in ms. A microphone whose clock runs fast records them earlier and earlier, which isn't Telescope's doing.
+fn offsets(flashes: &[Instant], beeps: &[Instant], began: Instant, fast_ppm: u64) -> Vec<f64> {
+    let ms = |to: &Instant, from: &Instant| to.saturating_duration_since(*from).as_secs_f64() * 1000.0;
+    let late = |beep: &Instant, flash: &Instant| ms(beep, flash) - ms(flash, beep) + ms(flash, &began) * fast_ppm as f64 / 1e6;
+    flashes.iter()
+        .filter_map(|flash| beeps.iter().map(|beep| late(beep, flash)).min_by(|a, b| a.abs().total_cmp(&b.abs())))
+        .filter(|offset| offset.abs() < 1000.0).collect()
+}
+
+/// Whether the last beeps came with their flashes, as far as anyone notices.
+fn close(offsets: &[f64]) -> bool {
+    offsets.len() >= 6 && offsets[offsets.len() - 3..].iter().filter(|offset| !(-45.0..=125.0).contains(*offset)).count() <= 1
+}
+
+/// What the app does with an added phone: its stream, opened again when it's lost, and the Microphone card's worker once there's sound.
+struct App {
+    plugin: MobcamPlugin,
+    host: FakeHost,
+    reader: Option<Box<dyn FrameReader>>,
+    worker: Option<AudioWorker>,
+    flashes: Vec<Instant>,
+    beeps: Arc<Mutex<Vec<Instant>>>,
+    dark: bool,
+    /// When the phone's clocks started, and how much faster its microphone's runs.
+    began: Instant,
+    fast_ppm: u64,
+    _mux: fake::FakeMux,
+}
+
+impl App {
+    fn new(port: u16, began: Instant, fast_ppm: u64) -> App {
+        let mux = fake::start(vec![usb_phone(1)], move |socket| fake::proxy(socket, port));
+        let mut plugin = MobcamPlugin::new(Arc::new(FfmpegMedia), true).with_cables(Cables::of(mux.daemon.clone())).without_discovery();
+        let mut host = FakeHost::new();
+        plugin.setup(&mut host);
+        assert!(!plugin.mics().has(SOURCE_ID), "nothing is known about its sound yet");
+        App { plugin, host, reader: None, worker: None, flashes: Vec::new(), beeps: Arc::default(), dark: false, began, fast_ppm, _mux: mux }
+    }
+
+    fn open(&self) -> Option<Box<dyn FrameReader>> {
+        let (codec, feed) = self.host.stream_sources[0].open_feed().ok()?;
+        let decoder = FfmpegMedia.decoder(codec, &DecodeOptions { hardware: false }).unwrap();
+        Some(FfmpegMedia.frame_reader(feed, decoder).unwrap())
+    }
+
+    /// Streams for `long`, or up to two minutes more until sound and picture are close, since a busy computer leaves the sound late for a few
+    /// seconds. Gives how much later than its flash each beep since then was heard, in ms.
+    fn play(&mut self, long: Duration) -> Vec<f64> {
+        let (began, first) = (Instant::now(), self.flashes.len());
+        loop {
+            let offsets = offsets(&self.flashes[first..], &self.beeps.lock().unwrap(), self.began, self.fast_ppm);
+            if began.elapsed() >= long && (close(&offsets) || began.elapsed() >= long + Duration::from_secs(120)) {
+                return offsets;
+            }
+            let Some(reader) = &mut self.reader else {
+                self.reader = self.open();
+                continue;
+            };
+            let Ok(read) = reader.read() else {
+                self.reader = None;
+                continue;
+            };
+            let bright = read.frame.data[320 * 120 + 160] > 128;
+            if bright && self.dark {
+                self.flashes.push(Instant::now());
+            }
+            self.dark = !bright;
+            if self.worker.is_none() && self.plugin.mics().has(SOURCE_ID) {
+                self.listen();
+            }
+        }
+    }
+
+    fn listen(&mut self) {
+        let (mics, beeps) = (self.plugin.mics(), self.beeps.clone());
+        assert_eq!(mics.mic_of(SOURCE_ID), Some(MicOf::Stream));
+        let open_sink: OpenSink = Arc::new(move || Ok(Box::new(Listener { began: None, samples: 0, quiet: 0, beeps: beeps.clone() })));
+        let mut worker = AudioWorker::with(&mics.key(SOURCE_ID), Arc::new(move |stop| mics.open_stoppable(SOURCE_ID, stop).unwrap()), open_sink,
+                                           Arc::new(|_, _| {}), Duration::from_millis(200), Box::new(|| Ok(None)));
+        worker.start();
+        self.worker = Some(worker);
+    }
+}
+
+fn say(name: &str, offsets: &[f64]) {
+    let middle = |part: &[f64]| {
+        let mut part = part.to_vec();
+        part.sort_by(f64::total_cmp);
+        part.get(part.len() / 2).copied().unwrap_or(f64::NAN)
+    };
+    let settled = &offsets[offsets.len().min(3)..];
+    let (least, most) = settled.iter().fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+    let part = offsets.len().min(10);
+    eprintln!("{name}: {} beeps, sound after picture by {:.0} ms in the first {part}, {:.0} ms in the last {part}, {least:.0} to {most:.0} from the fourth on; all: {:.0?}",
+              offsets.len(), middle(&offsets[..part]), middle(&offsets[offsets.len() - part..]), &offsets[..offsets.len().min(20)]);
+}
+
+fn together(name: &str, aac: bool, timing: Timing) {
+    let Some((video, audio)) = clip(aac) else { return };
+    let phone = FakePhone::start_with(video, Some(audio), timing);
+    let mut app = App::new(phone.port, Instant::now(), timing.fast_ppm);
+    let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
+    let before = app.play(Duration::from_secs(seconds));
+    say(name, &before);
+    assert!(close(&before), "{name}: {before:?}");
+
+    phone.cut();
+    let after = app.play(Duration::from_secs(16));
+    say(&format!("{name}, after the cable was out"), &after);
+    assert!(close(&after), "{name}, after the cable was out: {after:?}");
+
+    // The card heard of it, once
+    let posts = app.host.take_posted();
+    assert_eq!(posts, [(P_SOUND.to_string(), Value::from(SOURCE_ID))]);
+    app.plugin.on_event(&mut app.host, &Event::Posted { owner: PLUGIN_NAME.into(), token: P_SOUND.into(), data: posts[0].1.clone() });
+    assert!(app.host.events.iter().any(|e| matches!(e, Event::SourceSoundFound { source_id } if source_id == SOURCE_ID)));
+}
+
+#[test]
+fn aac_is_heard_with_its_picture_also_after_the_cable_was_out() {
+    together("AAC", true, Timing { encoding: Duration::from_millis(40), fast_ppm: 100 });
+}
+
+#[test]
+fn opus_is_heard_with_a_picture_that_takes_long_to_encode() {
+    together("Opus, slow pictures", false, Timing { encoding: Duration::from_millis(150), fast_ppm: 0 });
+}
+
+/// Opus for 20 ms of silence.
+const QUIET: &[u8] = &[0xF8, 0xFF, 0xFE];
+/// What it decodes to, in bytes.
+const PIECE: usize = 1920;
+const MS: u64 = 1_000_000;
+
+/// A connection's sound with someone listening, and the mic that shows what was handed on.
+fn listened() -> (Sound, Arc<mic::Mic>) {
+    let mic = Arc::new(mic::Mic::with_silence(&SOUND, Duration::from_secs(60)));
+    let listening = mic.clone();
+    thread::spawn(move || {
+        // Kept, so the mic stays listened to without anyone taking its sound
+        std::mem::forget(listening.listen(&OpenStop::default()));
+    });
+    while !mic.listened() {
+        thread::sleep(Duration::from_millis(1));
+    }
+    let mut sound = Sound::new(Arc::new(FfmpegMedia), mic.connection(), Box::new(|| {}));
+    sound.configure(Some(SoundFormat::Opus));
+    (sound, mic)
+}
+
+#[test]
+fn sound_waits_for_its_picture_within_limits() {
+    let (mut sound, mic) = listened();
+    sound.take(QUIET, 0, 0);
+    assert_eq!(mic.queued(), 0, "there's no picture yet");
+    sound.picture(1000 * MS, 0);
+    for ahead in [0, 40, 60, 80] {
+        sound.take(QUIET, (1000 + ahead) * MS, 0);
+    }
+    assert_eq!(mic.queued(), 2 * PIECE, "the picture is behind");
+    sound.picture(1033 * MS, 33 * MS);
+    assert_eq!(mic.queued(), 3 * PIECE);
+    sound.picture(1066 * MS, 66 * MS);
+    assert_eq!(mic.queued(), 4 * PIECE);
+    // No picture for a while: it waits 300 ms and no longer
+    sound.take(QUIET, 1200 * MS, 100 * MS);
+    sound.take(QUIET, 1220 * MS, 399 * MS);
+    assert_eq!(mic.queued(), 4 * PIECE);
+    sound.take(QUIET, 1240 * MS, 401 * MS);
+    assert_eq!(mic.queued(), 5 * PIECE);
+    // Stamps that have nothing to do with the pictures' hold nothing up
+    let (mut sound, mic) = listened();
+    sound.picture(1000 * MS, 0);
+    for stamp in [0, 5_000 * MS, u64::MAX] {
+        sound.take(QUIET, stamp, 0);
+    }
+    assert_eq!(mic.queued(), 3 * PIECE);
+}
+
+#[test]
+fn a_phone_that_floods_the_sound_fills_no_memory() {
+    let (mut sound, mic) = listened();
+    sound.picture(0, 0);
+    // All at one moment, so nothing has waited long
+    for _ in 0..20_000 {
+        sound.take(QUIET, 500 * MS, 0);
+        assert!(sound.held_bytes() <= 96_000 + PIECE);
+    }
+    assert!(mic.queued() <= 57_600);
+}
+
+#[test]
+fn sound_that_makes_no_sense_leaves_the_picture_alone() {
+    let broken = [
+        message(5, &[]), message(5, &[0, 0, 0]), message(5, &[0, 0, 0, 0xbb, 0x80, 2, 0, 0, 0, 9, 0x11]), audio_config(7, &[1, 2, 3]), audio_config(0, &[]),
+        audio_config(0, &[0xff; 60_000]), audio_config(1, b"OpusHead"), audio_at(CLOCK_US, &[0xff; 60_000]), audio_config(0, &[0x11, 0x90]),
+        message(6, &[]), message(6, &[1; 7]), audio_at(CLOCK_US, &[]), audio_at(CLOCK_US, &[0; 40]), audio_at(u64::MAX, &[0xff; 60_000]), message(77, &[1; 100]),
+    ];
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = source(listener.local_addr().unwrap().port());
+    let sent = broken.concat();
+    let peer = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut bytes = [hello(), sent.clone(), config(0, (1280, 720), RECORD)].concat();
+        for round in 0..50 {
+            bytes.extend(frame_at(CLOCK_US + round * FRAME_US, IDR, true));
+            bytes.extend(&sent);
+        }
+        let _ = socket.write_all(&bytes);
+        socket
+    });
+    // With someone listening, so everything reaches a decoder
+    let mic = source.mic.clone();
+    let listening = thread::spawn(move || drop(mic.listen(&OpenStop::default())));
+    let (_, mut feed) = source.open_feed().unwrap();
+    for _ in 0..50 {
+        feed.read().unwrap();
+    }
+    drop(peer.join().unwrap());
+    listening.join().unwrap();
+}
