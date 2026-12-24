@@ -239,7 +239,7 @@ fn systems() -> [System; 5] {
      System { id: "browser", title: tr("Browser camera"), sub: tr("Anything with a browser"), icon: "wifi" },
      System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" },
      System { id: "program", title: tr("Another program"), icon: "monitor",
-              sub: tr(if cfg!(target_os = "linux") { n_("On this computer, through PipeWire") } else { n_("On this computer, through Spout") }) }]
+              sub: tr(if cfg!(target_os = "linux") { n_("Through PipeWire on this computer") } else { n_("Through Spout on this computer") }) }]
 }
 
 pub struct ConnectionPlugin {
