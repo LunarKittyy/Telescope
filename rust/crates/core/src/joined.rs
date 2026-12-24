@@ -40,12 +40,20 @@ pub struct PictureNow {
     pub can_show: bool,
 }
 
+/// A source's icon by its name, what it comes from (SourceAbout::system) and the colour a person gave it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SourceLook {
+    pub icon: String,
+    pub system: String,
+    pub colour: String,
+}
+
 /// One source there is to put in the picture (HostSources::cameras).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CameraInfo {
     pub id: String,
     pub name: String,
-    pub icon: String,
+    pub look: SourceLook,
     /// The virtual camera it has for itself, as apps list it. "" for one that has none.
     pub place: String,
     /// It's one of the cameras in the Cameras window or streams already.

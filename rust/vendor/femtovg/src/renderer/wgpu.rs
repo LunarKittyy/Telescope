@@ -265,6 +265,9 @@ struct CachedBindGroup {
     textures: [Option<wgpu::Texture>; 2],
 }
 
+/// Telescope patch: every pass starts with an empty stencil buffer, which lets images of a size share one (see PATCH.txt)
+type StencilBuffers = HashMap<(u32, u32), (wgpu::Texture, bool)>;
+
 type BindGroupCache = Rc<RefCell<HashMap<[Option<ImageId>; 2], CachedBindGroup>>>;
 
 /// WGPU renderer.
@@ -284,7 +287,8 @@ pub struct WGPURenderer {
     uniform_stride: u64,
     vertex_buffer: wgpu::Buffer,
     stencil_buffer: Option<wgpu::Texture>,
-    stencil_buffer_for_textures: HashMap<wgpu::Texture, wgpu::Texture>,
+    /// Telescope patch: by size, with whether the last flush drew with it
+    stencil_buffer_for_textures: StencilBuffers,
 
     bind_group_layout: wgpu::BindGroupLayout,
     viewport_bind_group_layout: wgpu::BindGroupLayout,
@@ -619,9 +623,11 @@ impl Renderer for WGPURenderer {
 
         let mut current_render_target = RenderTarget::Screen;
 
+        let mut stencil_wanted = targets_drawn_with_stencil(&commands).into_iter();
         for command in commands {
             match command.cmd_type {
                 super::CommandType::SetRenderTarget(render_target) => {
+                    render_pass_builder.stencil_wanted = stencil_wanted.next().unwrap_or(true);
                     current_render_target = render_target;
                     match render_target {
                         RenderTarget::Screen => {
@@ -720,6 +726,7 @@ impl Renderer for WGPURenderer {
         }
 
         drop(render_pass_builder);
+        self.stencil_buffer_for_textures.retain(|_, (_, used)| std::mem::replace(used, false));
 
         // write_buffer is ordered ahead of the caller's submit.
         let uniform_staging = &pipeline_and_bindgroup_mapper.uniform_staging;
@@ -863,15 +870,30 @@ impl Renderer for WGPURenderer {
 
     fn delete_image(&mut self, image: Self::Image, image_id: crate::ImageId) {
         self.bind_groups.borrow_mut().retain(|images, _| !images.contains(&Some(image_id)));
-        if let Texture::Internal(texture) = &image.texture {
-            self.stencil_buffer_for_textures.remove(texture);
-        }
         drop(image);
     }
 
     fn screenshot(&mut self) -> Result<imgref::ImgVec<rgb::RGBA8>, crate::ErrorKind> {
         return Err(crate::ErrorKind::UnsupportedOperation);
     }
+}
+
+/// Telescope patch: for each switch of target, whether anything drawn to it needs a stencil buffer. Only shapes with holes and some strokes do, and a
+/// window has a hundred small cached layers without any (see PATCH.txt).
+fn targets_drawn_with_stencil(commands: &[super::Command]) -> Vec<bool> {
+    let mut wanted = Vec::new();
+    for command in commands {
+        match command.cmd_type {
+            super::CommandType::SetRenderTarget(_) => wanted.push(false),
+            super::CommandType::ConcaveFill { .. } | super::CommandType::StencilStroke { .. } => {
+                if let Some(last) = wanted.last_mut() {
+                    *last = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    wanted
 }
 
 /// Telescope patch: what is drawn to one target between two switches of it, and the images it reads.
@@ -1743,9 +1765,11 @@ struct RenderPassBuilder<'a> {
     /// None after a switch of target until something is drawn to it (Telescope patch: a pass with nothing in it costs as much as one with something)
     rpass: Option<wgpu::RenderPass<'a>>,
     screen_stencil_buffer: wgpu::Texture,
+    /// Telescope patch: an image drawn to now gets a stencil buffer
+    stencil_wanted: bool,
     screen_view: [f32; 2],
     screen_surface_format: wgpu::TextureFormat,
-    stencil_buffer_for_textures: &'a mut HashMap<wgpu::Texture, wgpu::Texture>,
+    stencil_buffer_for_textures: &'a mut StencilBuffers,
     viewport_bind_group: wgpu::BindGroup,
     current_pipeline_state: Option<PipelineState>,
     current_stencil_reference: Option<u32>,
@@ -1759,7 +1783,7 @@ impl<'a> RenderPassBuilder<'a> {
         screen_surface_format: wgpu::TextureFormat,
         screen_view: [f32; 2],
         viewport_bind_group_layout: wgpu::BindGroupLayout,
-        stencil_buffer_for_textures: &'a mut HashMap<wgpu::Texture, wgpu::Texture>,
+        stencil_buffer_for_textures: &'a mut StencilBuffers,
         texture_view: wgpu::TextureView,
         stencil_buffer: wgpu::Texture,
         vertex_buffer: wgpu::Buffer,
@@ -1778,6 +1802,7 @@ impl<'a> RenderPassBuilder<'a> {
             viewport_bind_group_layout,
             rpass: None,
             screen_stencil_buffer: stencil_buffer,
+            stencil_wanted: true,
             screen_view,
             screen_surface_format,
             stencil_buffer_for_textures,
@@ -1907,28 +1932,26 @@ impl<'a> RenderPassBuilder<'a> {
         let image = images.get(image_id).unwrap();
 
         if let Texture::Internal(texture) = &image.texture {
-            let stencil_buffer = self
-                .stencil_buffer_for_textures
-                .entry(texture.clone())
-                .or_insert_with(|| {
-                    self.device.create_texture(&wgpu::TextureDescriptor {
+            let size = (texture.width(), texture.height());
+            let stencil_buffer = self.stencil_wanted.then(|| {
+                let (stencil_buffer, used) = self.stencil_buffer_for_textures.entry(size).or_insert_with(|| {
+                    let stencil_buffer = self.device.create_texture(&wgpu::TextureDescriptor {
                         label: Some("Stencil buffer"),
-                        size: wgpu::Extent3d {
-                            width: texture.width(),
-                            height: texture.height(),
-                            depth_or_array_layers: 1,
-                        },
+                        size: texture.size(),
                         mip_level_count: 1,
                         sample_count: 1,
                         dimension: wgpu::TextureDimension::D2,
                         format: wgpu::TextureFormat::Stencil8,
                         view_formats: &[],
                         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                    })
-                })
-                .clone();
+                    });
+                    (stencil_buffer, true)
+                });
+                *used = true;
+                stencil_buffer.clone()
+            });
 
-            self.set_render_target_texture(&texture.clone(), Some(stencil_buffer), load);
+            self.set_render_target_texture(&texture.clone(), stencil_buffer, load);
         }
     }
 
@@ -1975,9 +1998,10 @@ impl<'a> RenderPassBuilder<'a> {
                 .map(|view| wgpu::RenderPassDepthStencilAttachment {
                     view,
                     depth_ops: None,
+                    // Telescope patch: no shape goes on into another pass, and some leave marks that the next image must not get
                     stencil_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
+                        load: wgpu::LoadOp::Clear(0),
+                        store: wgpu::StoreOp::Discard,
                     }),
                 }),
             timestamp_writes: None,

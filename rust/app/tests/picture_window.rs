@@ -357,8 +357,7 @@ fn camera_picture(x: f32, y: f32, part: f32) -> telescope_core::frame::Frame {
 fn small_pictures_drawn(r: &Rig) {
     r.until("the small pictures", |r| {
         r.skip(100);
-        let Some(SValue::Image(sheet)) = r.w.ui_property("composite", "editor", "thumbs") else { return false };
-        sheet.to_rgba8().is_some_and(|p| p.width() > 0 && p.as_slice().iter().all(|p| p.a == 255))
+        telescope_shell::scenes::layouts_drawn(&r.w, "composite")
     });
 }
 

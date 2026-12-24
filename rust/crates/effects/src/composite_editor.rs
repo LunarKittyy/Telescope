@@ -71,7 +71,8 @@ impl Entry {
             _ => (tr("Not in use"), tr("It starts when this layout is shown.")),
         };
         json!({
-            "text": self.name, "icon": c.map(|c| c.icon.as_str()).filter(|i| !i.is_empty()).unwrap_or("camera"), "word": word, "about": about,
+            "text": self.name, "icon": c.map(|c| c.look.icon.as_str()).filter(|i| !i.is_empty()).unwrap_or("camera"),
+            "system": c.map_or("", |c| c.look.system.as_str()), "colour": c.map_or("", |c| c.look.colour.as_str()), "word": word, "about": about,
             "streaming": self.running, "status": if self.running { tr("Streaming") } else { tr("Not streaming") },
             // One with no virtual camera is stopped when it's taken out of here
             "leaves": c.is_some_and(|c| c.used && c.place.is_empty()),
@@ -860,7 +861,9 @@ impl CompositePlugin {
             all.insert("lost-name".into(), json!(lost_name));
             all.insert("lost-at".into(), json!(lost_at));
             all.insert("add-items".into(), json!(addable.iter().map(|c| c.name.clone()).chain([tr("Add a source")]).collect::<Vec<_>>()));
-            all.insert("add-icons".into(), json!(addable.iter().map(|c| c.icon.as_str()).chain(["plus"]).collect::<Vec<_>>()));
+            all.insert("add-icons".into(), json!(addable.iter().map(|c| c.look.icon.as_str()).chain(["plus"]).collect::<Vec<_>>()));
+            all.insert("add-systems".into(), json!(addable.iter().map(|c| c.look.system.as_str()).chain([""]).collect::<Vec<_>>()));
+            all.insert("add-colours".into(), json!(addable.iter().map(|c| c.look.colour.as_str()).chain([""]).collect::<Vec<_>>()));
             all.insert("add-enabled".into(), json!(self.cameras.iter().filter(|c| c.used).count() < MAX_TILES));
             all.insert("picked-name".into(), json!(self.edited().name));
             all.insert("ask-problem".into(), json!(e.ask_problem));

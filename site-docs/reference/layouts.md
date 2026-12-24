@@ -95,6 +95,10 @@ The Streams list also has the cameras that aren't running, with the virtual came
 
 In the editor, **Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. **Save as** saves a layout under a name, for you to pick on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
 
+{% <upcoming version="5.5.0"> %}
+A new preset leaves the layout as it is. To have it bring one back, switch **Several cameras in one picture** on for it in **Edit presets**.
+{% </upcoming> %}
+
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
 
 {% <upcoming version="5.6.0"> %}

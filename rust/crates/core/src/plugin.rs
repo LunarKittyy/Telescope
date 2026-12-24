@@ -68,6 +68,8 @@ pub struct PluginInfo {
     pub pinned: bool,
     /// Presets save its get_config() and bring it back through apply_preset().
     pub in_presets: bool,
+    /// What presets save of it is about every camera, not only the one the preset belongs to.
+    pub presets_for_all: bool,
     /// Each phone (or other source) gets its own copy of its settings.
     pub device_local: bool,
     #[serde(deserialize_with = "stage_or_effects")]
@@ -113,6 +115,7 @@ impl Default for PluginInfo {
             icon: "plug".into(),
             pinned: false,
             in_presets: false,
+            presets_for_all: false,
             device_local: false,
             frame_stage: FrameStage::Effects,
             follows_focus: true,
@@ -137,15 +140,6 @@ pub struct StreamInfo {
 /// A set_config that couldn't take what it was given; the host then loads what fields it can (load_config_tolerantly).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConfigRejected(pub String);
-
-/// One question a plugin adds to the Save preset dialog: a label and the values to choose from, the first being the default.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PresetOption {
-    pub id: String,
-    pub label: String,
-    /// (value, text) pairs
-    pub items: Vec<(String, String)>,
-}
 
 /// One plugin. Every method gets the host it may call; nothing is shared between plugins except through it and the bus.
 pub trait Plugin: Send {
@@ -301,14 +295,16 @@ pub trait Plugin: Send {
     fn preset_config(&self) -> Value {
         self.get_config()
     }
-    /// Choices the Save preset question asks for this plugin, like whether the preset brings a layout along. None by default.
-    fn preset_options(&self) -> Vec<PresetOption> {
-        Vec::new()
-    }
-    /// preset_config() with the answers to preset_options(): (option id, picked value) pairs.
-    fn preset_config_with(&self, _picks: &[(String, String)]) -> Value {
+    /// What Update puts in a preset that has `saved` of this plugin: preset_config() unless the preset leaves part of it out.
+    fn preset_update(&self, _saved: &Value) -> Value {
         self.preset_config()
     }
+    /// What a preset's part for this plugin says in a few words ("1920 × 1080, 30 fps"). "" when it holds nothing for the camera shown.
+    fn preset_words(&self, saved: &Value) -> String {
+        crate::settings::on_words(saved)
+    }
+    /// Before the preset in use is compared with the settings now: takes out of both what moves by itself or makes no difference.
+    fn preset_compare(&self, _saved: &mut Value, _now: &mut Value) {}
     /// Load settings from a preset or a tool outside the window; plugins that drive the phone also send them while streaming. A plugin that shows or
     /// does something else with its settings has to do so here: no other hook is sure to follow. Its frame step is asked for again anyway.
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
@@ -318,6 +314,10 @@ pub trait Plugin: Send {
             self.on_control(host, ALL);
         }
         Ok(())
+    }
+    /// Take back everything get_config() gave before, for an undo. Only a plugin whose apply_preset() leaves some of it alone needs its own.
+    fn put_back(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.apply_preset(host, cfg)
     }
     /// The settings a tool outside the window (the MCP server) may list and change, with their ranges. They are keys of get_config(),
     /// and a change goes in through apply_preset() so the plugin's own checks apply. Nothing by default.

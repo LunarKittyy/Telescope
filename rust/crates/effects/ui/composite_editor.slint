@@ -23,6 +23,8 @@ export struct TileGrip {
 export struct StreamRow {
     text: string,
     icon: string,
+    system: string,
+    colour: string,
     // Which virtual camera it has besides, or what else is to say, and a line more about it
     word: string,
     about: string,
@@ -475,10 +477,7 @@ component LayoutLine inherits HeldRow {
             vertical-alignment: center;
             accessible-role: none;
         }
-        if caps.length > 0: HorizontalLayout {
-            spacing: Theme.u(1);
-            for cap in caps: VerticalLayout { alignment: center; KeyCap { text: cap; } }
-        }
+        if caps.length > 0: VerticalLayout { alignment: center; KeyCaps { keys: root.caps; } }
         if layout.on-now: Text { text: @tr("On now"); font-family: Theme.font; font-size: Theme.small; font-weight: Theme.w-value; color: Theme.ok; vertical-alignment: center; accessible-role: none; }
     }
 }
@@ -499,7 +498,7 @@ component StreamLine inherits HeldRow {
         padding-left: stream.on ? root.grip-w + Theme.u(3) : Theme.u(3);
         padding-right: Theme.u(1);
         spacing: Theme.u(4);
-        Icon { y: (parent.height - self.height) / 2; source: Icons.named(stream.icon); tint: stream.streaming ? Theme.ink2 : Theme.faint; width: Theme.icon-small; height: Theme.icon-small; }
+        SourceIcon { y: (parent.height - self.height) / 2; named: stream.icon; system: stream.system; colour: stream.colour; off: !stream.streaming; width: Theme.icon-small; height: Theme.icon-small; }
         Text {
             horizontal-stretch: 1;
             min-width: 0px;
@@ -609,6 +608,8 @@ export component CompositeEditor inherits Rectangle {
     // The sources that aren't used yet, then Add a source
     in property <[string]> add-items;
     in property <[string]> add-icons;
+    in property <[string]> add-systems;
+    in property <[string]> add-colours;
     in property <bool> add-enabled;
     // The name of the layout in the editor
     in property <string> picked-name;
@@ -1079,6 +1080,8 @@ export component CompositeEditor inherits Rectangle {
                         placeholder: @tr("Add a camera");
                         items: add-items;
                         item-icons: add-icons;
+                        item-systems: add-systems;
+                        item-colours: add-colours;
                         current: -1;
                         follows: true;
                         enabled: add-enabled;

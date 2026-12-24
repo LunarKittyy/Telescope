@@ -948,6 +948,17 @@ fn quitting_stops_a_vb_cable_download_at_once_and_leaves_nothing_of_it() {
 }
 
 #[test]
+fn the_download_is_gone_once_the_setup_has_started() {
+    let folder = crate::vb_cable::tests::scratch("gone").join("telescope-vbcable-1");
+    std::fs::create_dir(&folder).unwrap();
+    let pack = folder.join("pack.zip");
+    std::fs::write(&pack, "pack").unwrap();
+    let backend = crate::backend::WindowsMic::new(Box::new(Vec::new), Box::new(move || Ok(pack.clone())), Box::new(|pack| if pack.exists() { String::new() } else { "no pack".into() }));
+    assert_eq!(backend.install(), "");
+    assert!(!folder.exists());
+}
+
+#[test]
 fn a_failed_install_falls_back_to_the_link() {
     let calls: Shared<Vec<String>> = Default::default();
     let backend = windows_mic(Err("Couldn't download VB-Cable: offline".into()), "", &calls);
@@ -1079,6 +1090,24 @@ fn a_preset_brings_back_the_sound_settings_and_leaves_the_microphone_switch_alon
     preset["enabled"] = json!(false);
     r.p.apply_preset(&mut host, &preset).unwrap();
     assert_eq!(r.p.get_config(), config(true, 9, true, false));
+}
+
+#[test]
+fn an_undo_switches_the_microphone_back_too() {
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": false, "gain_db": 3}));
+    let before = r.p.get_config();
+    let mut host = telescope_core::testing::FakeHost::new();
+    r.p.run_action(&mut host, "microphone.on", &json!({"mode": "on"})).unwrap();
+    assert_eq!(r.p.get_config()["enabled"], true);
+    r.p.put_back(&mut host, &before).unwrap();
+    assert_eq!(r.p.get_config(), before);
+    // On another camera's stream by now, it's that one's
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    host.focused = Some("webcam:b".into());
+    r.p.put_back(&mut host, &before).unwrap();
+    assert_eq!(r.p.get_config()["enabled"], true);
 }
 
 #[test]

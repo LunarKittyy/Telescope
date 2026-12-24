@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -22,6 +22,10 @@ export struct BannerData {
 export struct TileData {
     id: string,
     name: string,
+    // Its icon as a SourceIcon takes it
+    icon: string,
+    system: string,
+    colour: string,
     // "to Telescope", already in the person's language (texts with named blanks are filled in by the shell)
     output: string,
     stop-label: string,
@@ -141,7 +145,7 @@ component FoldedPin inherits Rectangle {
         spacing: Theme.u(3);
         if pin.icon != "": Icon { y: (parent.height - self.height) / 2; source: Icons.named(pin.icon); tint: Theme.faint; width: Theme.icon-small; height: Theme.icon-small; }
         Text { text: pin.name; accessible-role: none; horizontal-stretch: 1; min-width: 0px; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
-        Text { text: pin.value; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: pin.tone == "err" ? Theme.err : pin.tone == "warn" ? Theme.warn : Theme.ink; vertical-alignment: center; horizontal-alignment: right; }
+        Text { text: pin.value; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: pin.tone == "err" ? Theme.err-menu : pin.tone == "warn" ? Theme.warn : Theme.ink; vertical-alignment: center; horizontal-alignment: right; }
     }
 }
 
@@ -616,7 +620,15 @@ component StreamTile inherits Rectangle {
         VerticalLayout {
             spacing: Theme.u(1);
             alignment: start;
-            Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            HorizontalLayout {
+                spacing: Theme.u(3);
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    SourceIcon { named: data.icon; system: data.system; colour: data.colour; width: Theme.icon-small; height: self.width; }
+                }
+                Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            }
             Text { text: data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
             if data.joined && data.layouts.length > 0: ChoiceField {
                 width: Theme.u(68);

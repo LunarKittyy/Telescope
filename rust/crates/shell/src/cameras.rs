@@ -12,7 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use telescope_core::event::Event;
 use telescope_core::i18n::{n_, tr, Fields};
-use telescope_core::joined::{CameraInfo, PictureNow, PictureSpec, CAMERAS_CHANGED};
+use telescope_core::joined::{CameraInfo, PictureNow, PictureSpec, SourceLook, CAMERAS_CHANGED};
 use telescope_core::ui::UiEvent;
 
 /// How many of these places go side by side: two for up to four, three for up to nine.
@@ -74,13 +74,18 @@ struct Choice {
     id: String,
     name: String,
     detail: String,
-    icon: String,
+    look: SourceLook,
     /// Why it can't be picked, "" when it can.
     why: String,
 }
 
 fn text(s: impl Into<slint::SharedString>) -> SValue {
     SValue::String(s.into())
+}
+
+/// A look as the fields of a row that has a SourceIcon.
+pub(crate) fn look_fields(look: SourceLook) -> [(String, SValue); 3] {
+    [("icon", look.icon), ("system", look.system), ("colour", look.colour)].map(|(key, value)| (key.to_string(), text(value)))
 }
 
 impl Window {
@@ -155,10 +160,9 @@ impl Window {
     /// Opens a place's list, or shuts it with None.
     fn pick_for(&self, output: Option<u32>) {
         if let Some(output) = output {
-            let rows: Vec<SValue> = self.choices_for(output).into_iter().map(|c| SValue::Struct(Struct::from_iter([
-                ("id".to_string(), text(c.id)), ("name".to_string(), text(c.name)), ("detail".to_string(), text(c.detail)), ("icon".to_string(), text(c.icon)),
-                ("why".to_string(), text(c.why)),
-            ]))).collect();
+            let rows: Vec<SValue> = self.choices_for(output).into_iter().map(|c| SValue::Struct(Struct::from_iter(look_fields(c.look).into_iter().chain([
+                ("id".to_string(), text(c.id)), ("name".to_string(), text(c.name)), ("detail".to_string(), text(c.detail)), ("why".to_string(), text(c.why)),
+            ])))).collect();
             let _ = self.ui.set_property("camera-choices", SValue::Model(ModelRc::new(VecModel::from(rows))));
         }
         self.cameras.picking.set(output);
@@ -171,20 +175,19 @@ impl Window {
         let mut sources = self.source_choices();
         sources.sort_by_key(|(id, _)| self.state.borrow().slot_memory.borrow().get(id) != Some(&output));
         let mut choices: Vec<Choice> = sources.into_iter().map(|(id, name)| {
-            let (icon, about) = self.source_look(&id);
             let place = self.place_of_source(&id);
             let detail = match &place {
                 Some(n) if *n == Some(output) && !(picture.on && output == 0) => tr("Here now"),
                 Some(Some(n)) if !(picture.on && *n == 0) => self.output_name(*n),
                 Some(_) if picture.on => tr("In One picture"),
-                _ => about,
+                _ => self.streams.plugin_sources.borrow().get(&id).map(|s| s.lock().unwrap().about().description).unwrap_or_default(),
             };
             let why = if picture.on && place == Some(Some(0)) && output != 0 && !self.can_carry_without(&id, output) {
                 tr("The picture needs a camera that has no virtual camera of its own.")
             } else {
                 String::new()
             };
-            Choice { id, name, detail, icon, why }
+            Choice { look: self.source_look(&id), id, name, detail, why }
         }).collect();
         choices.extend(self.picture_choice(output, picture.on));
         choices
@@ -196,7 +199,7 @@ impl Window {
         let (name, icon) = known?;
         let detail = if self.picture_plugin().is_none() { tr("Off in Plugins") } else if on && output == 0 { tr("Here now") } else { String::new() };
         let why = if output == 0 { String::new() } else { tr("Only {camera} can show it.").field("camera", self.output_name(0)) };
-        Some(Choice { id: PICTURE_ID.into(), name, detail, icon, why })
+        Some(Choice { id: PICTURE_ID.into(), name, detail, look: SourceLook { icon, ..Default::default() }, why })
     }
 
     /// Where a source goes: the virtual camera it has, Some(None) for one that is only in the picture, None for one that isn't used.
@@ -223,16 +226,6 @@ impl Window {
 
     fn output_name(&self, output: u32) -> String {
         self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(output))
-    }
-
-    /// A source's icon, and what it is in a few words.
-    fn source_look(&self, id: &str) -> (String, String) {
-        let about = self.streams.plugin_sources.borrow().get(id).map(|s| s.lock().unwrap().about());
-        match about {
-            Some(about) => (if about.icon.is_empty() { "camera".into() } else { about.icon }, about.description),
-            None if telescope_core::source::is_phone_id(id) || self.source_there(id) => ("phone".into(), String::new()),
-            None => ("camera".into(), String::new()), // unplugged
-        }
     }
 
     /// The source picked for a virtual camera. One camera alone is whatever the picker shows.
@@ -575,13 +568,13 @@ impl Window {
             let used = place.is_some() || self.state.borrow().grid.borrow().keeps(&id);
             let own = place.flatten().filter(|n| !(on && *n == 0)).map(|n| self.output_name(n)).unwrap_or_default();
             let running = self.streams.flow.borrow().sessions.is_streaming_from(Some(&id));
-            CameraInfo { icon: self.source_look(&id).0, place: own, used, running, there: true, name, id }
+            CameraInfo { look: self.source_look(&id), place: own, used, running, there: true, name, id }
         }).collect();
         // Those that are gone for now, like an unplugged webcam
         let kept = self.state.borrow().grid.borrow().kept();
         for id in kept.into_iter().filter(|id| !cameras.iter().any(|c| c.id == *id)).collect::<Vec<_>>() {
             let place = self.place_of_source(&id).flatten().filter(|n| !(on && *n == 0)).map(|n| self.output_name(n)).unwrap_or_default();
-            cameras.push(CameraInfo { name: self.camera_name(&id), icon: self.source_look(&id).0, place, used: true, running: false, there: false, id });
+            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, used: true, running: false, there: false, id });
         }
         cameras.sort_by_key(|c| !c.used);
         let mut state = self.state.borrow_mut();
@@ -646,16 +639,21 @@ impl Window {
         let thumb = self.streams.thumb(if place.joined { PICTURE_ID } else { &place.id }).filter(|_| place.filled);
         let spec = self.picture_plugin().map(|(_, spec)| spec);
         let (short, picture_icon) = spec.map(|s| (s.short, s.icon)).unwrap_or_default();
-        let icon = if place.joined { picture_icon.clone() } else if place.filled { self.source_look(&place.id).0 } else { String::new() };
-        let cameras: Vec<SValue> = place.cameras.iter().map(|c| SValue::Struct(Struct::from_iter([
-            ("name".to_string(), text(c.name.as_str())), ("icon".to_string(), text(self.source_look(&c.id).0)), ("dim".to_string(), SValue::Bool(!c.missing.is_empty())),
-        ]))).collect();
+        let cameras: Vec<SValue> = place.cameras.iter().map(|c| SValue::Struct(Struct::from_iter(self.source_icon(&c.id).into_iter().chain([
+            ("name".to_string(), text(c.name.as_str())), ("dim".to_string(), SValue::Bool(!c.missing.is_empty())),
+        ])))).collect();
         let missing: Vec<&str> = place.cameras.iter().map(|c| c.missing.as_str()).filter(|m| !m.is_empty()).collect();
         let named = |s: String| text(s.field("name", &place.name));
-        SValue::Struct(Struct::from_iter([
+        let look = look_fields(if place.joined {
+            SourceLook { icon: picture_icon.clone(), ..Default::default() }
+        } else if place.filled {
+            self.source_look(&place.id)
+        } else {
+            SourceLook::default()
+        });
+        SValue::Struct(Struct::from_iter(look.into_iter().chain([
             ("filled".to_string(), SValue::Bool(place.filled)),
             ("name".to_string(), text(place.name.as_str())),
-            ("icon".to_string(), text(icon)),
             ("state".to_string(), text(place.state)),
             ("kind".to_string(), text(place.kind)),
             ("problem".to_string(), text(place.problem)),
@@ -675,7 +673,7 @@ impl Window {
             ("cameras".to_string(), SValue::Model(ModelRc::new(VecModel::from(cameras)))),
             ("missing".to_string(), text(missing.join(" "))),
             ("output".to_string(), text(label)),
-        ]))
+        ])))
     }
 
     /// What goes to a virtual camera and how it's doing: the stream there, or else what's picked for it.

@@ -122,18 +122,18 @@ pub struct ShortcutEntry {
     /// The binding's id, which "edit" gives back.
     pub id: String,
     pub action: String,
-    /// The one option it picks of an action that has several, "" for one that doesn't.
-    #[serde(default)]
-    pub option: String,
     /// Its keys and what it does: "Ctrl+Alt+M: Mute".
     pub text: String,
+    /// What it picks, for an action with a choice (a preset's or a layout's name), "" for one that picks nothing.
+    #[serde(default)]
+    pub value: String,
 }
 
 impl ShortcutEntry {
-    /// Whether it belongs on a control for `action`: several ids with spaces between, or one with the option the control picks ("id=option").
+    /// Whether it belongs on a control for `action`: several ids with spaces between, or one with what the control picks ("id=option").
     pub fn is_for(&self, action: &str) -> bool {
         match action.split_once('=') {
-            Some((id, option)) => id == self.action && option == self.option,
+            Some((id, option)) => id == self.action && option == self.value,
             None => action.split(' ').any(|a| a == self.action),
         }
     }

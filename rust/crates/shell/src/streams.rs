@@ -2,6 +2,7 @@
 //! id, workers, the footer and tiles, and what phones' threads report back.
 
 use telescope_core::i18n::Fields;
+use crate::cameras::look_fields;
 use crate::session::{Source, SourceRef, Worker};
 use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
 use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow};
@@ -19,6 +20,7 @@ use std::time::Duration;
 use telescope_core::colour::Baked;
 use telescope_core::event::Event;
 use telescope_core::i18n::tr;
+use telescope_core::joined::SourceLook;
 use telescope_core::media::FrameSlot;
 use telescope_core::py::truthy;
 use telescope_core::source::{RouteSpec, StreamSource};
@@ -186,7 +188,7 @@ impl ThumbWorker {
                 }
                 std::mem::take(&mut waiting.frames)
             };
-            let mut made = false;
+            let (mut made, _card) = (false, telescope_core::busy::CARD.hold());
             for (id, job) in batch {
                 let (w, h) = job.size;
                 let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(w, h);
@@ -841,15 +843,18 @@ impl Window {
         let posts = self.state.borrow().posts.clone();
         let Some(outputs) = self.services.as_ref().map(|s| s.outputs.clone()) else { return };
         let extras = (1..outputs.max_slots()).any(|n| outputs.slot_ready(n));
-        if !extras || self.streams.flow.borrow().sessions.streams.iter().any(|s| s.slot() != 0) {
+        // One still starting counts as well
+        if !extras || (1..outputs.max_slots()).any(|n| self.streams.flow.borrow().at(n).is_some()) {
             let message = if extras { tr("Stop the streams going to them first") } else { tr("There are none to remove") };
             return posts.push_event(plugin, Event::RequestDone { request, ok: false, message, data: serde_json::json!({}) });
         }
         let plugin = plugin.to_string();
+        self.removing_extras();
         std::thread::spawn(move || {
-            let result = outputs.set_up(telescope_core::output::SetupAction::RemoveSlots, &|_| {});
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| outputs.set_up(telescope_core::output::SetupAction::RemoveSlots, &|_| {})))
+                .unwrap_or_else(|_| telescope_core::output::SetupResult { ok: false, message: "the removal stopped unexpectedly".into(), command: None });
             let _ = slint::invoke_from_event_loop(move || crate::window::with_window(|w| {
-                w.with_flow(|flow, host| flow.announce_idle_outputs(host, &[]));
+                w.extras_removed();
                 w.state.borrow_mut().deliver_to(&plugin, &Event::RequestDone { request, ok: result.ok, message: result.message, data: serde_json::json!({}) });
                 w.process();
             }));
@@ -1350,6 +1355,23 @@ impl Window {
         *self.streams.reconnecting.borrow_mut() = Some((timer, base.to_string(), Cell::new(1)));
     }
 
+    /// A phone's or source's icon as the kit's SourceIcon takes it: its name, what it comes from and the colour a person gave it.
+    pub(crate) fn source_look(&self, id: &str) -> SourceLook {
+        let about = self.streams.plugin_sources.borrow().get(id).map(|s| s.lock().unwrap().about());
+        let (icon, system) = match about {
+            Some(about) => (if about.icon.is_empty() { "camera".into() } else { about.icon }, about.system),
+            None if telescope_core::source::is_phone_id(id) || self.source_there(id) => ("phone".into(), "android".into()),
+            None => ("camera".into(), String::new()), // unplugged
+        };
+        let colour = self.services.as_ref().and_then(|s| s.link.source_colour(id)).unwrap_or_default();
+        SourceLook { icon, system, colour }
+    }
+
+    /// source_look() as a row's fields.
+    pub(crate) fn source_icon(&self, id: &str) -> [(String, SValue); 3] {
+        look_fields(self.source_look(id))
+    }
+
     /// The tile row: one per stream while there's more than one.
     pub fn refresh_tiles(&self) {
         let flow = self.streams.flow.borrow();
@@ -1392,7 +1414,7 @@ impl Window {
                 let thumb = self.streams.thumb(crate::cameras::PICTURE_ID);
                 let layouts: Vec<SValue> = now.layouts.iter().map(|name| SValue::String(name.as_str().into())).collect();
                 let current = now.layouts.iter().position(|name| *name == now.layout).map_or(-1.0, |at| at as f64);
-                SValue::Struct(Struct::from_iter([
+                SValue::Struct(Struct::from_iter(look_fields(SourceLook { icon: spec.icon.clone(), ..Default::default() }).into_iter().chain([
                     ("id".to_string(), SValue::String(crate::cameras::PICTURE_ID.into())),
                     ("name".to_string(), SValue::String(spec.short.as_str().into())),
                     ("output".to_string(), SValue::String(goes_to(0).into())),
@@ -1405,12 +1427,13 @@ impl Window {
                     ("joined".to_string(), SValue::Bool(true)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::from(layouts)))),
                     ("layout".to_string(), SValue::Number(current)),
-                ]))
+                ])))
             });
             picture.into_iter().chain(entries.iter().map(|(src, slot, state, kind)| {
                 let name = src.kind.name();
                 let thumb = self.streams.thumbs.borrow().get(src.id_str()).map(|(image, _)| image.clone());
-                SValue::Struct(Struct::from_iter([
+                let look = self.source_icon(src.id_str());
+                SValue::Struct(Struct::from_iter(look.into_iter().chain([
                     ("id".to_string(), SValue::String(src.id_str().into())),
                     ("name".to_string(), SValue::String(name.as_str().into())),
                     ("output".to_string(), SValue::String(where_to(src.id_str(), *slot).into())),
@@ -1423,7 +1446,7 @@ impl Window {
                     ("joined".to_string(), SValue::Bool(false)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::<SValue>::default()))),
                     ("layout".to_string(), SValue::Number(-1.0)),
-                ]))
+                ])))
             })).collect()
         } else {
             Vec::new()
@@ -1702,6 +1725,7 @@ impl Window {
                 self.streams.plugin_sources.borrow_mut().insert(id.clone(), Arc::new(Mutex::new(source)));
                 // Asked for before it was offered, it was taken for a phone
                 self.streams.sources.borrow_mut().remove(&id);
+                self.state.borrow_mut().banners.source_is_back(&id);
             }
         }
         self.note_changes_only();
@@ -2077,6 +2101,9 @@ impl FlowHost for Host<'_> {
     fn plugins(&self) -> Vec<(String, bool)> {
         self.w.plugin_list()
     }
+    fn stands_in(&self) -> Option<String> {
+        self.w.state.borrow().stands_in()
+    }
     fn show_selected(&mut self, source_id: Option<&str>) {
         let mut st = self.w.state.borrow_mut();
         st.selected = source_id.map(str::to_string);
@@ -2112,7 +2139,9 @@ impl FlowHost for Host<'_> {
         // and the snapshot only catches up after the flow
         if self.w.selected_now().as_deref() != source_id {
             let mut st = self.w.state.borrow_mut();
-            st.streams.streaming = false;
+            // A start that just came to nothing still reads as waking there, and Connection would leave the pick and its settings to the flow
+            (st.streams.streaming, st.streams.starting, st.streams.waking, st.streams.waking_id) = (false, false, false, None);
+            st.streams.ids.clear();
             st.picks_itself = true;
             st.bus.emit(Event::SelectSource { source_id: source_id.unwrap_or("").to_string() });
             st.deliver_events();
@@ -2746,6 +2775,20 @@ mod thumb_tests {
         let scaled_with: Vec<u8> = scaled.try_iter().collect();
         assert!(!scaled_with.contains(&2), "the frame that was replaced is never scaled: {scaled_with:?}");
         assert!(worker.take().is_empty(), "a picture is taken once");
+    }
+
+    #[test]
+    fn the_end_of_the_process_waits_for_a_picture_being_scaled() {
+        use telescope_core::busy::CARD;
+        let (seen, scaled) = mpsc::channel();
+        let (release, hold) = mpsc::channel();
+        let worker = ThumbWorker::start(Box::new(Grey { seen, hold_first: Some(hold) }), || {}).expect("a thread");
+        assert!(!CARD.is_busy(), "a thread with nothing to do holds nobody up");
+        worker.ask("a".into(), job(1, 10));
+        assert_eq!(scaled.recv_timeout(Duration::from_secs(5)), Ok(1));
+        assert!(!CARD.wait(Duration::from_millis(20)));
+        release.send(()).unwrap();
+        assert!(CARD.wait(Duration::from_secs(5)));
     }
 
     #[test]

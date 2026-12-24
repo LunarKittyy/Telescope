@@ -205,7 +205,7 @@ fn a_copy_goes_under_its_original_and_is_the_one_edited() {
 }
 
 fn camera(id: &str, place: &str, used: bool) -> CameraInfo {
-    CameraInfo { id: id.into(), name: format!("Camera {id}"), icon: "phone".into(), place: place.into(), used, running: used, there: true }
+    CameraInfo { id: id.into(), name: format!("Camera {id}"), look: telescope_core::joined::SourceLook { icon: "phone".into(), system: "android".into(), ..Default::default() }, place: place.into(), used, running: used, there: true }
 }
 
 #[test]

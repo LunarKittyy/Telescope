@@ -1,83 +1,69 @@
-// The Presets button in the header: a menu of the saved presets with Save, Rename and Delete under
-// them, and the two questions those ask (a name, and whether to replace a preset). The plugin says which question is open.
+// The Presets button in the header: the preset in use, a menu of all of them with Update, Save as new and Edit presets under them, and the
+// questions Save as new asks (a name, and whether to replace a preset). The plugin says which question is open. "Edit presets" opens the window in
+// presets_window.slint, which is part of this source.
 
-import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, MenuRows, Motion, Gone, TopBar, KeyFocus } from "@ui-kit/ui-kit.slint";
-
-// One more question in the Save preset dialog: a label over the choices
-export struct SaveOption {
-    label: string,
-    items: [string],
-    disabled: [bool],
-    has-icons: [bool],
-    current: int,
-}
-
-// A row that opens a submenu: the kit's menu row with the arrow at its end
-component SubmenuItem inherits Rectangle {
-    in property <string> title;
-    in property <bool> enabled: true;
-    in property <bool> current;
-    callback hovered;
-    callback left;
-    callback activate;
-    height: Theme.u(13);
-    MenuItem {
-        title: root.title;
-        enabled: root.enabled;
-        current: root.current;
-        hovered => { root.hovered(); }
-        left => { root.left(); }
-        activate => { root.activate(); }
-    }
-    Text {
-        x: parent.width - Theme.u(10);
-        y: -1phx;
-        height: parent.height;
-        text: "›";
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: root.enabled ? Theme.ink2 : Theme.dis;
-        vertical-alignment: center;
-        accessible-role: none;
-    }
-}
+import { Theme, Icons, Button, TextField, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, MenuRows, KeyCaps, TipLayer, Gone, TopBar, KeyFocus, Shortcuts, PickRow } from "@ui-kit/ui-kit.slint";
 
 export component PresetsHeader inherits HorizontalLayout {
     // For the window: what dropping the word frees, and how much narrower than with it this is now
     out property <length> bar-collapse: button.word-room;
     out property <length> bar-saving: TopBar.icons ? button.word-room : 0px;
-    in property <string> label;
-    in property <string> tip;
     in property <[string]> names;
-    in property <string> save-text;
-    in property <string> rename-text;
-    in property <string> delete-text;
-    // "" (nothing asked), "name" (the Save and Rename question) or "replace"
+    // The name with the most letters, which the menu makes room for
+    in property <string> longest;
+    // The preset in use ("" for none), its place in names, and whether something was changed since
+    in property <string> current-name;
+    in property <int> current-at: -1;
+    in property <bool> changed-since;
+    // "Preset: Talking", for the tooltip where the button is only an icon
+    in property <string> in-use-text;
+    in property <string> update-text;
+    // "" (nothing asked), "name" (the name of a new preset) or "replace"
     in property <string> dialog;
-    in property <string> dialog-title;
-    in property <string> dialog-label;
     in property <string> dialog-text;
-    in property <string> ok-text;
-    in property <[SaveOption]> options;
     in property <string> confirm-text;
-    in property <string> replace-title;
-    in property <string> replace-text;
-    in property <string> cancel-text;
     callback apply(string);
+    callback update-clicked;
     callback save-clicked;
-    callback rename-clicked(string);
-    callback delete-clicked(string);
+    callback edit-clicked;
     callback name-accepted(string);
-    callback option-picked(int, int);
     callback replace-answered(bool);
     callback dialog-cancelled;
 
-    // Which of the menu's submenus is open: "", "rename" or "delete"
-    property <string> sub;
-    // The row the pointer is on in the menu (names, then 1000 Save, 1001 Rename, 1002 Delete) and in the submenu
+    // The Presets window
+    in property <bool> window-open;
+    in property <[PickRow]> rows;
+    in property <[int]> places;
+    in property <[int]> order;
+    in property <int> picked: -1;
+    in property <string> picked-name;
+    in property <bool> picked-gone;
+    in property <bool> can-update;
+    in property <bool> can-undo;
+    in property <[PresetPart]> parts;
+    in property <int> for-all;
+    in property <bool> renaming;
+    in property <string> rename-problem;
+    in property <string> says;
+    callback picked-row(int);
+    callback moved-row(int, int);
+    callback remove-row(int);
+    callback undo-clicked;
+    callback copy-clicked;
+    callback update-picked;
+    callback undo-update;
+    callback new-clicked;
+    callback rename-clicked;
+    callback name-typed(string);
+    callback renamed(string);
+    callback rename-cancelled;
+    callback part-toggled(string, bool);
+    callback window-closed;
+
+    // The row the pointer or the keys are on in the menu: names, then 1000 Update, 1001 Save as new, 1002 Edit presets
     property <int> current: -1;
-    property <int> sub-current: -1;
-    // A pick runs at once and the menus ease out after it, then the pop-ups go
+    property <bool> in-use: root.current-name != "";
+    // A pick runs at once and the menu eases out after it, then the pop-up goes
     property <bool> leaving;
     // From the keyboard the focus is back on the button at once, so no key goes to a menu that is fading out
     function leave() {
@@ -88,30 +74,26 @@ export component PresetsHeader inherits HorizontalLayout {
         if (row >= 0 && row < names.length) {
             root.apply(names[row]);
             root.leave();
-        } else if (row == 1000) {
+        } else if (row == 1000 && root.changed-since) {
+            root.leave();
+            root.update-clicked();
+        } else if (row == 1001) {
             root.leave();
             root.save-clicked();
-        } else if (row > 1000 && names.length > 0) {
-            root.sub = row == 1001 ? "rename" : "delete";
-            root.sub-current = KeyFocus.keyboard ? 0 : -1;
+        } else if (row == 1002 && names.length > 0) {
+            root.leave();
+            root.edit-clicked();
         }
     }
-    function pick-sub(row: int) {
-        if (row < 0 || row >= names.length) { return; }
-        if (root.sub == "rename") { root.rename-clicked(names[row]); } else { root.delete-clicked(names[row]); }
-        root.leave();
-    }
-    // The arrow keys: over the names, Save, Rename and Delete, or over the names of the list beside them
+    // The arrow keys: over the names and the commands that can be used
     function step(by: int) {
-        if (root.sub != "") {
-            root.sub-current = clamp(root.sub-current + by, 0, names.length - 1);
-        } else {
-            let last = names.length + (names.length > 0 ? 2 : 0);
-            let at = clamp((root.current >= 1000 ? names.length + root.current - 1000 : root.current) + by, 0, last);
-            root.current = at < names.length ? at : 1000 + at - names.length;
-        }
+        let last = names.length > 0 ? 1002 : 1001;
+        let to = root.current + by;
+        if (root.current < 1000 && to >= names.length) { root.current = root.changed-since ? 1000 : 1001; }
+        else if (root.current >= 1000 && (to < 1000 || (to == 1000 && !root.changed-since))) { root.current = names.length > 0 ? names.length - 1 : 1001; }
+        else { root.current = clamp(to, 0, last); }
     }
-    // The name being typed in the Save and Rename question
+    // The name being typed for a new preset
     property <string> name-text;
     // Where the popups open: 6px under the button, which the header bar centres
     property <length> below: (root.height + button.height) / 2 + Theme.u(3);
@@ -140,84 +122,98 @@ export component PresetsHeader inherits HorizontalLayout {
         }
     }
 
+    changed window-open => {
+        if (self.window-open) { window-popup.show(); }
+    }
+
     button := Button {
-        text: label;
+        text: root.in-use ? root.current-name : @tr("Presets");
+        name: @tr("Presets");
+        note: root.changed-since ? @tr("changed") : "";
+        opens: true;
         has-icon: true;
         icon: Icons.bookmark;
         height: Theme.u(18);
         collapsed: TopBar.icons;
-        max-width: self.preferred-width;
-        tip: root.label;
-        tip-detail: root.tip;
+        max-width: min(self.preferred-width, Theme.u(120));
+        tip: !root.in-use ? @tr("Presets") : self.collapsed ? root.in-use-text : root.current-name;
+        tip-detail: root.changed-since ? @tr("Something was changed since it was saved.") : root.in-use ? @tr("Nothing has changed since it was saved.") : @tr("Saved camera, output, transform, framing and background settings for this phone.");
         shortcut: "presets.apply";
         clicked => {
-            root.sub = "";
-            root.current = !KeyFocus.keyboard ? -1 : names.length > 0 ? 0 : 1000;
+            root.current = !KeyFocus.keyboard ? -1 : names.length > 0 ? max(0, root.current-at) : 1001;
             root.leaving = false;
             menu.show();
         }
-        // Measures the menu's longest command: in here, since the header lays out its own children
-        save-words := Text { visible: false; text: save-text; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+        // Measure the menu's longest texts: in here, since the header lays out its own children
+        most-keys := KeyCaps { visible: false; keys: Shortcuts.choice-chips("presets.apply", "", Shortcuts.version); }
+        name-words := Text { visible: false; text: longest; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+        update-words := Text { visible: false; text: update-text; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+        save-words := Text { visible: false; text: @tr("Save as new"); font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+        edit-words := Text { visible: false; text: @tr("Edit presets"); font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
         // In here for the same reason
         Gone {
             leaving: root.leaving;
             done => {
                 root.leaving = false;
-                root.sub = "";
                 menu.close();
             }
         }
     }
 
-    // How tall each list is on its own: its rows and the padding (the three commands and the divider under the names)
-    property <length> main-content: Theme.u(5) + Theme.u(13) * (names.length + 3) + (names.length > 0 ? Theme.u(4.5) : 0px);
-    property <length> sub-content: Theme.u(5) + Theme.u(13) * names.length;
+    property <int> commands: root.in-use ? 3 : 2;
+    property <length> foot-h: Theme.u(5) + Theme.u(13) * root.commands;
+    property <length> names-h: names.length > 0 ? Theme.u(5) + Theme.u(13) * names.length : 0px;
     // What the window leaves below the button, once its edge is allowed for (unknown: no limit)
     property <length> room: WindowBox.height > 0px ? max(Theme.u(40), WindowBox.height - root.absolute-position.y - root.below - Theme.u(4)) : 100000px;
-    property <length> main-h: min(main-content, room);
-    property <length> sub-h: min(sub-content, room);
-    // Level with the row that opened it, moved up as far as it takes to keep the whole list in the room
-    property <length> sub-y: max(0px, min(Theme.u(2.5) + Theme.u(13) * names.length + (names.length > 0 ? Theme.u(4.5) : 0px) + Theme.u(13) * (root.sub == "rename" ? 1 : 2), room - sub-h));
-    // Wide enough for the longest command; in a small window the Rename and Delete list beside it gives way first
-    property <length> main-w: clamp(save-words.preferred-width + Theme.u(14), Theme.u(95), max(Theme.u(95), WindowBox.width - Theme.u(75)));
-    property <length> sub-w: WindowBox.width > 0px ? clamp(WindowBox.width - main-w - Theme.u(10), Theme.u(65), Theme.u(95)) : Theme.u(95);
-    // One pop-up holds the menu and, beside it, the Rename or Delete list once that is asked for: a second pop-up would take the first one's place
+    property <length> menu-h: min(root.names-h + root.foot-h, room);
+    // Room for the longest name with its keys
+    property <length> menu-w: clamp(max(name-words.preferred-width + most-keys.preferred-width + Theme.u(26), update-words.preferred-width + Theme.u(20), save-words.preferred-width + Theme.u(20), edit-words.preferred-width + Theme.u(20)),
+        Theme.u(100), max(Theme.u(100), min(Theme.u(220), WindowBox.width > 0px ? WindowBox.width - Theme.u(8) : 100000px)));
     menu := PopupWindow {
-        x: 0;
+        // Under the button, and further left where the window ends before a wide menu does
+        x: WindowBox.width > 0px ? min(0px, WindowBox.width - root.absolute-position.x - root.menu-w - Theme.u(4)) : 0px;
         y: root.below;
-        width: root.main-w + Theme.u(2) + root.sub-w;
-        height: root.sub != "" ? max(root.main-h, root.sub-y + root.sub-h) : root.main-h;
+        width: root.menu-w;
+        height: root.menu-h;
         close-policy: close-on-click-outside;
         FocusScope {
             width: parent.width;
             height: parent.height;
             init => { self.focus(); }
             accessible-role: AccessibleRole.list;
-            accessible-label: root.label;
-            accessible-delegate-focus: root.sub != "" && root.sub-current >= 0 ? names.length + 3 + root.sub-current : root.current >= 1000 ? names.length + root.current - 1000 : root.current;
+            accessible-label: @tr("Presets");
+            accessible-delegate-focus: root.current >= 1000 ? names.length + root.current - (root.in-use ? 1000 : 1001) : root.current;
             key-pressed(e) => {
                 // Enter held down a moment too long would pick a row of the menu it has just opened
                 if (root.leaving || (e.repeat && (e.text == " " || e.text == "\n"))) { return accept; }
                 if (e.text == Key.UpArrow) { root.step(-1); return accept; }
                 if (e.text == Key.DownArrow) { root.step(1); return accept; }
-                if (e.text == Key.LeftArrow || (e.text == Key.Escape && root.sub != "")) { root.sub = ""; return accept; }
-                if (e.text == Key.RightArrow) { if (root.sub == "" && root.current > 1000) { root.pick(root.current); } return accept; }
+                if (e.text == Key.Home) { root.current = names.length > 0 ? 0 : 1001; return accept; }
+                if (e.text == Key.End) { root.current = names.length > 0 ? 1002 : 1001; return accept; }
                 if (e.text == Key.Escape || e.text == Key.Tab || e.text == Key.Backtab) { root.leave(); return accept; }
-                if (e.text == " " || e.text == "\n") { if (root.sub != "") { root.pick-sub(root.sub-current); } else { root.pick(root.current); } return accept; }
+                if (e.text == " " || e.text == "\n") { root.pick(root.current); return accept; }
                 reject
             }
             MenuSurface {
                 x: 0px;
                 y: 0px;
-                width: root.main-w;
-                height: root.main-h;
+                width: root.menu-w;
+                height: root.menu-h;
                 leaving: root.leaving;
-                // A list longer than the room scrolls
-                main-rows := MenuRows {
+                // Only the names scroll, the commands stay in sight under them
+                if names.length > 0: list := MenuRows {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: root.menu-h - root.foot-h;
+                    init => { if (root.current >= 0 && root.current < names.length) { self.keep(Theme.u(2.5) + root.current * Theme.u(13), Theme.u(13)); } }
                     for name[i] in names: MenuItem {
                         title: name;
+                        ticks: true;
+                        ticked: root.current-at == i;
+                        keys: Shortcuts.choice-chips("presets.apply", name, Shortcuts.version);
                         current: root.current == i;
-                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
+                        changed current => { if (self.current) { list.keep(self.y, self.height); } }
                         hovered => { root.current = i; }
                         left => { root.current = -1; }
                         activate => {
@@ -225,53 +221,85 @@ export component PresetsHeader inherits HorizontalLayout {
                             root.pick(i);
                         }
                     }
-                    if names.length > 0: MenuItem { separator: true; }
-                    MenuItem {
-                        title: save-text;
+                }
+                if names.length > 0: Rectangle {
+                    y: root.menu-h - root.foot-h;
+                    height: Theme.stroke / 2;
+                    background: Theme.line-strong;
+                }
+                VerticalLayout {
+                    x: 0px;
+                    y: root.menu-h - root.foot-h;
+                    width: parent.width;
+                    height: root.foot-h;
+                    padding: Theme.u(2.5);
+                    if root.in-use: MenuItem {
+                        title: root.update-text;
+                        enabled: root.changed-since;
                         current: root.current == 1000;
-                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
                         hovered => { root.current = 1000; }
                         left => { root.current = -1; }
                         activate => { root.pick(1000); }
                     }
-                    SubmenuItem {
-                        title: rename-text;
-                        enabled: names.length > 0;
-                        current: root.current == 1001 || root.sub == "rename";
-                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
+                    MenuItem {
+                        title: @tr("Save as new");
+                        current: root.current == 1001;
                         hovered => { root.current = 1001; }
                         left => { root.current = -1; }
                         activate => { root.pick(1001); }
                     }
-                    SubmenuItem {
-                        title: delete-text;
+                    MenuItem {
+                        title: @tr("Edit presets");
                         enabled: names.length > 0;
-                        current: root.current == 1002 || root.sub == "delete";
-                        changed current => { if (self.current) { main-rows.keep(self.y, self.height); } }
+                        current: root.current == 1002;
                         hovered => { root.current = 1002; }
                         left => { root.current = -1; }
                         activate => { root.pick(1002); }
                     }
                 }
+                TipLayer { }
             }
-            // The Rename or Delete list: the names again, level with the row that opened it
-            if root.sub != "": MenuSurface {
-                x: root.main-w + Theme.u(2);
-                y: root.sub-y;
-                width: root.sub-w;
-                height: root.sub-h;
-                leaving: root.leaving;
-                sub-rows := MenuRows {
-                    for name[i] in names: MenuItem {
-                        title: name;
-                        current: root.sub-current == i;
-                        changed current => { if (self.current) { sub-rows.keep(self.y, self.height); } }
-                        hovered => { root.sub-current = i; }
-                        left => { root.sub-current = -1; }
-                        activate => { root.pick-sub(i); }
-                    }
-                }
-            }
+        }
+    }
+
+    window-popup := PopupWindow {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: WindowBox.cover-w(window.width);
+        height: WindowBox.cover-h(window.height);
+        close-policy: no-auto-close;
+        window := PresetsWindow {
+            x: 0px;
+            y: 0px;
+            // The plugin shut it (another camera was picked)
+            open: root.window-open;
+            rows: root.rows;
+            places: root.places;
+            order: root.order;
+            picked: root.picked;
+            name: root.picked-name;
+            gone: root.picked-gone;
+            can-update: root.can-update;
+            can-undo: root.can-undo;
+            parts: root.parts;
+            for-all: root.for-all;
+            renaming: root.renaming;
+            problem: root.rename-problem;
+            says: root.says;
+            picked-row(i) => { root.picked-row(i); }
+            moved-row(i, to) => { root.moved-row(i, to); }
+            remove-row(i) => { root.remove-row(i); }
+            undo-clicked => { root.undo-clicked(); }
+            copy-clicked => { root.copy-clicked(); }
+            update-clicked => { root.update-picked(); }
+            undo-update => { root.undo-update(); }
+            new-clicked => { root.new-clicked(); }
+            rename-clicked => { root.rename-clicked(); }
+            name-typed(text) => { root.name-typed(text); }
+            renamed(text) => { root.renamed(text); }
+            rename-cancelled => { root.rename-cancelled(); }
+            part-toggled(part, on) => { root.part-toggled(part, on); }
+            left => { root.window-closed(); window-popup.close(); }
         }
     }
 
@@ -297,48 +325,25 @@ export component PresetsHeader inherits HorizontalLayout {
             dismissable: true;
             dismissed => { root.dialog-cancelled(); }
             left => { root.name-going = false; root.name-up = false; name-popup.close(); }
-            title: dialog-title;
-            // Each question is a label over its control, the same gap under every label and the same room between questions
+            title: @tr("Save preset");
             VerticalLayout {
-                spacing: Theme.u(4);
-                VerticalLayout {
-                    spacing: Theme.u(2);
-                    Text {
-                        text: dialog-label;
-                        font-family: Theme.font;
-                        font-size: Theme.body;
-                        color: Theme.ink;
-                    }
-                    TextField {
-                        label: dialog-label;
-                        text <=> root.name-text;
-                        init => { self.focus-all(); }
-                        accepted => { root.name-accepted(root.name-text); }
-                    }
+                spacing: Theme.u(2);
+                Text {
+                    text: @tr("Name");
+                    font-family: Theme.font;
+                    font-size: Theme.body;
+                    color: Theme.ink;
                 }
-                for option[n] in options: VerticalLayout {
-                    spacing: Theme.u(2);
-                    Text {
-                        text: option.label;
-                        font-family: Theme.font;
-                        font-size: Theme.body;
-                        color: Theme.ink;
-                    }
-                    Segmented {
-                        hue: Theme.plugin-hue("extras");
-                        items: option.items;
-                        tips: option.items;
-                        disabled: option.disabled;
-                        has-icons: option.has-icons;
-                        label: option.label;
-                        current: option.current;
-                        picked(i) => { root.option-picked(n, i); }
-                    }
+                TextField {
+                    label: @tr("Name");
+                    text <=> root.name-text;
+                    init => { self.focus-all(); }
+                    accepted => { root.name-accepted(root.name-text); }
                 }
             }
             DialogButtons {
-                Button { text: cancel-text; dialog: true; clicked => { root.dialog-cancelled(); } }
-                Button { text: ok-text; role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.name-accepted(root.name-text); } }
+                Button { text: @tr("Cancel"); dialog: true; clicked => { root.dialog-cancelled(); } }
+                Button { text: @tr("Save"); role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.name-accepted(root.name-text); } }
             }
         }
     }
@@ -364,11 +369,11 @@ export component PresetsHeader inherits HorizontalLayout {
             dismissable: true;
             dismissed => { root.replace-answered(false); }
             left => { root.replace-going = false; root.replace-up = false; replace-popup.close(); }
-            title: replace-title;
+            title: @tr("Replace preset");
             subtitle: confirm-text;
             DialogButtons {
-                Button { text: cancel-text; dialog: true; clicked => { root.replace-answered(false); } }
-                Button { text: replace-text; role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.replace-answered(true); } }
+                Button { text: @tr("Cancel"); dialog: true; clicked => { root.replace-answered(false); } }
+                Button { text: @tr("Replace"); role: "primary"; dialog: true; hue: Theme.plugin-hue("extras"); clicked => { root.replace-answered(true); } }
             }
         }
     }

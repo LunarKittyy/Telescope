@@ -533,6 +533,10 @@ pub struct State {
     pub adding_camera: bool,
     /// A pick nobody made is under way (a source came or went): it isn't written into a grid of several.
     pub picks_itself: bool,
+    /// The source picked at the last quit, which wasn't there at the start: what is shown stands in for it until it is, or until one is picked.
+    waits_for: Option<String>,
+    /// The switch under way is to that stand-in.
+    standing_in: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
@@ -689,6 +693,8 @@ impl State {
             grid: Rc::default(),
             adding_camera: false,
             picks_itself: false,
+            waits_for: None,
+            standing_in: false,
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
@@ -848,14 +854,14 @@ impl State {
         }
     }
 
-    /// What plugin i leaves for a preset, read like read_config.
-    fn read_preset_config(&self, i: usize, picks: &[(String, String)]) -> Option<Value> {
+    /// What plugin i says about a preset, read like read_config.
+    fn read_preset<R>(&self, i: usize, read: impl FnOnce(&dyn Plugin) -> R) -> Option<R> {
         let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
         let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| plugin.preset_config_with(picks)) {
+        match telescope_core::diagnostics::catch_plugin(|| read(plugin.as_ref())) {
             Ok(v) => Some(v),
             Err(panic) => {
-                self.stop_later(i, format!("preset_config: {}", panic_text(panic.as_ref())));
+                self.stop_later(i, format!("reading a preset: {}", panic_text(panic.as_ref())));
                 None
             }
         }
@@ -1845,6 +1851,7 @@ impl State {
             self.save_failure_notified = false;
             self.unsaved_profiles.clear();
             self.unsaved_copies.clear();
+            self.bus.emit(Event::SettingsSaved);
             for old in std::mem::take(&mut self.forget_after_save) {
                 self.forget_device_settings(&old);
             }
@@ -1906,12 +1913,16 @@ impl State {
             self.file.save(&mut cfg);
         }
         let prev = std::mem::replace(&mut self.selected, new.map(String::from));
-        if !self.picks_itself || self.grid.borrow().len() < 2 {
-            let before = self.grid.borrow().saved();
-            self.grid.borrow_mut().show(prev.as_deref(), new);
-            if self.grid.borrow().saved() != before {
-                self.effects.push(Effect::SaveSoon);
-            }
+        let waited = self.waits_for.take();
+        // Nobody picked the stand-in, nor the saved pick that is here now
+        let stands_in = std::mem::take(&mut self.standing_in);
+        let is_back = waited.is_some() && waited.as_deref() == new;
+        if !(self.picks_itself || stands_in || is_back) || self.grid.borrow().len() < 2 {
+            let place_of = prev.clone().filter(|id| waited.is_none() || self.grid.borrow().holds(id)).or(waited);
+            self.show_in_grid(place_of.as_deref(), new);
+        }
+        if stands_in {
+            self.waits_for = prev;
         }
         let mut cfg = self.file.load();
         // A phone that was switched away from while saving failed gets back what it had, not the older file's
@@ -1926,6 +1937,38 @@ impl State {
         if start {
             self.effects.push(Effect::Start { interactive: true });
         }
+    }
+
+    /// new is a camera to start now, in the place of prev.
+    fn show_in_grid(&mut self, prev: Option<&str>, new: Option<&str>) {
+        let before = self.grid.borrow().saved();
+        self.grid.borrow_mut().show(prev, new);
+        if self.grid.borrow().saved() != before {
+            self.effects.push(Effect::SaveSoon);
+        }
+    }
+
+    /// The source picked last isn't there, and new is shown until it is. Among several cameras it gets no place, as nobody picked it.
+    pub(crate) fn stand_in(&mut self, new: Option<&str>) {
+        self.standing_in = true;
+        self.switch_device(None, new);
+    }
+
+    /// The source that stands in was picked by hand, so it takes the place of the one it stood in for. One that streams stays where it is.
+    pub(crate) fn pick_shown(&mut self) {
+        if self.streams.streaming || self.streams.starting {
+            return;
+        }
+        if let Some(waited) = self.waits_for.take() {
+            let shown = self.selected.clone();
+            self.show_in_grid(Some(&waited), shown.as_deref());
+        }
+    }
+
+    /// The source shown in place of the one picked last, unless it's one of the cameras to start anyway.
+    pub(crate) fn stands_in(&self) -> Option<String> {
+        let shown = self.selected.clone().filter(|_| self.waits_for.is_some())?;
+        (!self.grid.borrow().holds(&shown)).then_some(shown)
     }
 
     pub fn forget_device_settings(&mut self, id: &str) {
@@ -2224,19 +2267,25 @@ impl State {
     }
 
     pub fn plugin_preset_config(&self, name: &str) -> Option<Value> {
-        self.plugin_preset_config_with(name, &[])
+        self.read_preset(self.index(name)?, |p| p.preset_config()).filter(Value::is_object)
     }
 
-    /// What a plugin leaves for a preset given the answers to its preset_options().
-    pub fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        let i = self.index(name)?;
-        self.read_preset_config(i, picks).filter(Value::is_object)
+    pub fn preset_update(&self, name: &str, saved: &Value) -> Option<Value> {
+        self.read_preset(self.index(name)?, |p| p.preset_update(saved)).filter(Value::is_object)
     }
 
-    /// The questions plugin `name` adds to the Save preset dialog.
-    pub fn plugin_preset_options(&self, name: &str) -> Vec<telescope_core::PresetOption> {
-        let Some(plugin) = self.index(name).and_then(|i| self.slots.get(i)).filter(|s| s.stopped.is_none()).and_then(|s| s.plugin.as_ref()) else { return Vec::new() };
-        telescope_core::diagnostics::catch_plugin(|| plugin.preset_options()).unwrap_or_default()
+    pub fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.index(name).and_then(|i| self.read_preset(i, |p| p.preset_words(saved))).unwrap_or_default()
+    }
+
+    pub fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        let Some(i) = self.index(name) else { return false };
+        let defaults = &self.slots[i].defaults;
+        self.read_preset(i, |p| {
+            let (mut saved, mut now) = (saved.clone(), p.preset_config());
+            p.preset_compare(&mut saved, &mut now);
+            telescope_core::settings::moved_away(&saved, &now, defaults)
+        }).unwrap_or(false)
     }
 
     /// The built-in plugins off this run, the way the Plugins tab and diagnostics count them.
@@ -3577,8 +3626,10 @@ mod tests {
             fn get_config(&self) -> Value {
                 json!({"x": self.0.lock().unwrap().len()})
             }
-            fn on_event(&mut self, _h: &mut dyn telescope_core::Host, _e: &Event) {
-                self.0.lock().unwrap().push("last".into());
+            fn on_event(&mut self, _h: &mut dyn telescope_core::Host, e: &Event) {
+                if *e == Event::StreamStopped {
+                    self.0.lock().unwrap().push("last".into());
+                }
             }
         }
         let mut s = state();

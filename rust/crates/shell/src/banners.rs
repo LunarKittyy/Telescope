@@ -129,6 +129,12 @@ impl Banners {
         });
     }
 
+    /// A source that wasn't there is offered again, so its last start says nothing about the next one.
+    pub fn source_is_back(&mut self, id: &str) {
+        self.start_problems.remove(id);
+        self.shown.retain(|b| b.key != START || !matches!(&b.until, Until::CameraConnects(of) if of == id));
+    }
+
     /// Why this source's last start came to nothing.
     pub fn start_problem(&self, id: &str) -> Option<&str> {
         self.start_problems.get(id).map(String::as_str)

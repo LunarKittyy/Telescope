@@ -486,16 +486,14 @@ fn a_nikon_that_is_busy_through_a_long_exposure_still_gives_the_photo() {
 }
 
 #[test]
-fn a_stop_ends_the_wait_for_a_photo_and_keeps_live_view_from_starting_again() {
+fn a_stop_during_the_exposure_still_gives_the_photo_and_keeps_live_view_from_starting_again() {
     let mock = Mock::nikon();
-    mock.state().silent_photos = true;
+    mock.state().ready_busy = 5;
     let mut rig = open(&mock);
     let stop = Arc::new(AtomicBool::new(false));
     rig.set_stop(stop.clone());
     stop.store(true, Ordering::SeqCst);
-    let start = Instant::now();
-    let Err(Incomplete { why, .. }) = rig.capture(1, &|| false) else { panic!("the camera was stopped") };
-    assert!(why.contains("stopped") && start.elapsed() < Duration::from_secs(5), "{why}");
+    assert_eq!(rig.capture(1, &|| false).unwrap().len(), 1);
     assert!(rig.write("viewfinder", "1").is_err());
 }
 

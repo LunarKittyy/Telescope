@@ -31,6 +31,9 @@ pub enum Page {
     /// A popup the settings window opens on one of its tabs, by running a plugin's settings callback (plugin, section,
     /// callback), cut out like Dialog. `then`: more of the section's callbacks to run after it, with their arguments.
     SettingsDialog { tab: String, call: (String, String, String), then: Vec<(String, Vec<Value>)>, frame: String },
+    /// The settings window on a tab after pressing the controls with these accessible labels, one after the other, and with the tooltip of
+    /// `hover` up ("" for none).
+    SettingsPress { tab: String, press: Vec<String>, hover: String },
     /// A control's right-click menu: the first control with this accessible label that isn't plain text, right-clicked in the
     /// middle, and this much (width, height) of the window from there.
     ControlMenu { label: String, size: (f32, f32) },
@@ -277,11 +280,9 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, scale) }
         }),
         Page::ControlMenu { label, size } => {
-            use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::{PointerEventButton, WindowEvent};
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
-                .ok_or_else(|| format!("no control called {label}"))?;
+            let control = control_called(&w.ui, label)?;
             let (at, middle) = (control.absolute_position(), control.size());
             let position = slint::LogicalPosition::new(at.x + middle.width / 2.0, at.y + middle.height / 2.0);
             let button = PointerEventButton::Right;
@@ -289,6 +290,9 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             w.ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
             w.ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
             settle(&w);
+            if i_slint_core::window::WindowInner::from_pub(w.ui.window()).active_popups().is_empty() {
+                return Err(format!("{label} opened no menu"));
+            }
             crate::offscreen::draw(w.ui.window(), width, shown.height as f32 / scale, scale)
                 .and_then(|p| crop(&p, position.x * scale, position.y * scale, size.0 * scale, size.1 * scale))
         }
@@ -304,11 +308,9 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
                 .and_then(|p| crop(&p, 0.0, 0.0, size.0 * scale, size.1 * scale))
         }
         Page::ControlTip { label, from, size } => {
-            use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::WindowEvent;
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
-                .ok_or_else(|| format!("no control called {label}"))?;
+            let control = control_called(&w.ui, label)?;
             let (at, middle) = (control.absolute_position(), control.size());
             let position = slint::LogicalPosition::new(at.x + middle.width / 2.0, at.y + middle.height / 2.0);
             w.ui.window().dispatch_event(WindowEvent::PointerMoved { position });
@@ -331,6 +333,35 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             crate::offscreen::draw(settings.ui.window(), width, height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
                 .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, scale) });
+            elsewhere = Some(looked_at(&settings.ui));
+            crate::settings::forget();
+            picture
+        }
+        Page::SettingsPress { tab, press, hover } => {
+            use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+            crate::settings::open(&w, tab);
+            let settings = crate::settings::current().ok_or("no settings window")?;
+            settle(&w);
+            crate::offscreen::draw(settings.ui.window(), width, height, scale);
+            let control = |label: &str| ElementHandle::find_by_accessible_label(&settings.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+                .ok_or_else(|| format!("no control called {label}"));
+            for label in press {
+                control(label)?.invoke_accessible_default_action();
+                // What it opens may wait for a menu to go, and is drawn once before it settles
+                for _ in 0..3 {
+                    crate::offscreen::skip(Duration::from_millis(200));
+                    settle(&w);
+                    crate::offscreen::draw(settings.ui.window(), width, height, scale);
+                }
+            }
+            if !hover.is_empty() {
+                let (at, size) = control(hover).map(|c| (c.absolute_position(), c.size()))?;
+                let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+                settings.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+                crate::offscreen::skip(Duration::from_millis(700));
+                settle(&w);
+            }
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
             elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
@@ -557,6 +588,13 @@ fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen
     crop(picture, pos.x * scale, pos.y * scale, size.width * scale, size.height * scale)
 }
 
+/// The control with this name, not the text or the search's mark that carries the same one.
+fn control_called(ui: &slint_interpreter::ComponentInstance, label: &str) -> Result<i_slint_backend_testing::ElementHandle, String> {
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    ElementHandle::find_by_accessible_label(ui, &said(label)).find(|e| !matches!(e.accessible_role(), None | Some(AccessibleRole::None | AccessibleRole::Text)))
+        .ok_or_else(|| format!("no control called {label}"))
+}
+
 /// The part of picture in this rectangle, in its pixels (clamped to the picture).
 fn crop(picture: &crate::offscreen::Picture, x: f32, y: f32, w: f32, h: f32) -> Option<Cut> {
     let px = |v: f32| v.round().max(0.0) as u32;
@@ -685,6 +723,14 @@ pub fn edit_picture(w: &std::rc::Rc<window::Window>, plugin: &str, did: &[(&str,
         }
     }
     settle(w);
+}
+
+/// Whether every layout in the picture editor's list has its small picture.
+pub fn layouts_drawn(w: &std::rc::Rc<window::Window>, plugin: &str) -> bool {
+    match w.ui_property(plugin, "editor", "thumbs") {
+        Some(slint_interpreter::Value::Image(sheet)) => sheet.to_rgba8().is_some_and(|p| p.as_slice().iter().all(|p| p.a == 255)),
+        _ => false,
+    }
 }
 
 /// Puts a banner up, as a plugin's show_issue does.

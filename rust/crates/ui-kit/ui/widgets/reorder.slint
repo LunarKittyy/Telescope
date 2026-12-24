@@ -2,10 +2,27 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
-import { Icons } from "../icons.slint";
 import { Icon, FocusRing, KeyFocus } from "basics.slint";
-import { Tip } from "tip.slint";
-import { Settle, Tone } from "motion.slint";
+import { Tip, KeyCaps } from "tip.slint";
+import { Settle, Tone, Motion } from "motion.slint";
+import { Icons } from "../icons.slint";
+import { Shortcuts } from "shortcut-menu.slint";
+import { FlickBar, FlickWheel } from "scroll.slint";
+
+// The grip: two columns of three dots.
+component DragDots inherits Rectangle {
+    width: Theme.u(4.5);
+    height: Theme.u(7);
+    accessible-role: none;
+    for i in 6: Rectangle {
+        x: Math.mod(i, 2) * Theme.u(3);
+        y: Math.floor(i / 2) * Theme.u(3);
+        width: Theme.u(1.5);
+        height: Theme.u(1.5);
+        border-radius: self.width / 2;
+        background: Theme.faint;
+    }
+}
 
 // Kind "list-row": a raised strip like a list row: the card's icon in its plugin's colour and its title, and a grip at the right. Held, it follows
 // the pointer (up and down) and the owner says where the others go; let go, it glides into its place. The arrow keys move it too.
@@ -79,21 +96,9 @@ export component DragRow inherits Rectangle {
         overflow: elide;
         accessible-role: none;
     }
-    // The grip: two columns of three dots
-    Rectangle {
+    DragDots {
         x: parent.width - Theme.u(10);
-        y: (parent.height - Theme.u(7)) / 2;
-        width: Theme.u(4.5);
-        height: Theme.u(7);
-        accessible-role: none;
-        for i in 6: Rectangle {
-            x: Math.mod(i, 2) * Theme.u(3);
-            y: Math.floor(i / 2) * Theme.u(3);
-            width: Theme.u(1.5);
-            height: Theme.u(1.5);
-            border-radius: self.width / 2;
-            background: Theme.faint;
-        }
+        y: (parent.height - self.height) / 2;
     }
     Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? root.title : ""; hover: touch.has-hover && !root.any-held; }
     touch := TouchArea {
@@ -126,6 +131,268 @@ export component DragRow inherits Rectangle {
     }
 }
 
+// A small icon in a PickList's row, by its name and its card's group.
+export struct PickMark {
+    icon: string,
+    group: string,
+}
+
+export struct PickRow {
+    title: string,
+    marks: [PickMark],
+    // A word at the end, "warn" or "ok" for its colour
+    note: string,
+    kind: string,
+    // Deleted, until the list closes
+    gone: bool,
+}
+
+component PickListRow inherits Rectangle {
+    in property <PickRow> entry;
+    in property <string> shortcut;
+    in property <bool> picked;
+    in property <bool> focused;
+    in property <length> to;
+    in property <bool> held;
+    in property <length> held-y;
+    in property <bool> any-held;
+    // What is far outside the list isn't drawn
+    in property <bool> near;
+    callback pick;
+    callback drag-started(length);
+    callback drag-moved(length, length);
+    callback drag-ended;
+    property <[string]> keys: shortcut != "" && !entry.gone ? Shortcuts.choice-chips(shortcut, entry.title, Shortcuts.version) : [];
+    place := Settle { to: (root.held ? root.held-y : root.to) / 1px; snap: root.held; }
+    y: round(place.value * 1px / 1phx) * 1phx;
+    z: root.held ? 10 : 0;
+    property <bool> lit: touch.has-hover && !root.any-held;
+    background: root.picked ? Theme.tint(Theme.accent) : root.held || root.lit ? Theme.hover : Theme.raise;
+    animate background { duration: Motion.tone-for(false); easing: Motion.tone; }
+    border-radius: Theme.r-ctl;
+    border-width: root.picked ? Theme.stroke : Theme.ctl-outline-w(root.lit, root.held);
+    border-color: root.picked ? Theme.accent : Theme.ctl-outline(root.lit, root.held);
+    drop-shadow-blur: root.held ? Theme.u(4) : 0px;
+    drop-shadow-offset-y: root.held ? Theme.u(1) : 0px;
+    drop-shadow-color: root.held ? Theme.shadow : transparent;
+    accessible-role: list-item;
+    accessible-label: entry.title;
+    accessible-description: entry.note;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.picked;
+    accessible-action-default => { root.pick(); }
+    FocusRing { shown: root.focused; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
+    if root.near: Rectangle {
+        DragDots {
+            x: Theme.u(4);
+            y: (parent.height - self.height) / 2;
+        }
+        side := HorizontalLayout {
+            x: parent.width - self.width - Theme.u(5);
+            width: self.preferred-width;
+            spacing: Theme.u(4);
+            VerticalLayout {
+                alignment: center;
+                KeyCaps { height: Theme.u(8); keys: root.keys; }
+            }
+            if entry.note != "": Text {
+                text: entry.note;
+                font-family: Theme.font;
+                font-size: Theme.small;
+                font-weight: Theme.w-value;
+                color: entry.kind == "warn" ? Theme.warn : entry.kind == "ok" ? Theme.ok : Theme.ink2;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        property <length> words-w: max(0px, side.x - Theme.u(13) - Theme.u(4));
+        title-text := Text {
+            x: Theme.u(13);
+            y: entry.marks.length > 0 ? Theme.u(3) : (parent.height - self.height) / 2 - 1phx;
+            width: parent.words-w;
+            text: entry.title;
+            font-family: Theme.font;
+            font-size: Theme.body;
+            font-weight: Theme.w-value;
+            color: entry.gone ? Theme.dis : Theme.ink;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? entry.title : ""; hover: touch.has-hover && !root.any-held; }
+        property <length> mark-w: Theme.icon-small + Theme.u(3);
+        for mark[i] in entry.marks: Icon {
+            visible: (i + 1) * parent.mark-w <= parent.words-w;
+            x: Theme.u(13) + i * parent.mark-w;
+            y: parent.height - self.height - Theme.u(3.5);
+            width: Theme.icon-small;
+            height: Theme.icon-small;
+            source: Icons.named(mark.icon);
+            tint: entry.gone ? Theme.dis : Theme.plugin-hue(mark.group);
+        }
+    }
+    touch := TouchArea {
+        property <length> grab;
+        property <bool> down;
+        property <bool> dragging;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                down = true;
+                grab = self.mouse-y;
+                root.pick();
+            } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                down = false;
+                if (dragging) {
+                    dragging = false;
+                    root.drag-ended();
+                }
+            }
+        }
+        moved => {
+            if (down && !dragging && abs(self.mouse-y - grab) > Theme.u(2)) {
+                dragging = true;
+                root.drag-started(root.y);
+            }
+            if (dragging) { root.drag-moved(root.y + self.mouse-y - grab, grab); }
+        }
+    }
+}
+
+// Kind "list-row". A list whose rows are picked with a click or the arrow keys and moved by dragging them or with Alt and an arrow. It is one
+// stop for Tab. `rows` stay where they are in the model and `places` says where each is shown, so a row that moves glides.
+export component PickList inherits Rectangle {
+    out property <string> control-kind: "list-row";
+    in property <string> label;
+    in property <[PickRow]> rows;
+    in property <[int]> places;
+    // Which row is at each place
+    in property <[int]> order;
+    in property <int> picked: -1;
+    // The action whose choices the rows are, for the keys on them
+    in property <string> shortcut;
+    callback pick(int);
+    // A row, and the place it goes to
+    callback moved(int, int);
+    // Delete and F2 on the picked row
+    callback remove(int);
+    callback rename(int);
+    property <length> row-h: Theme.u(24);
+    property <length> pitch: row-h + Theme.u(3);
+    out property <length> content: max(0px, rows.length * pitch - Theme.u(3));
+    property <int> held: -1;
+    property <int> drop;
+    property <length> held-y;
+    property <length> grab;
+    property <bool> scrolls: content > root.height + 0.5px;
+    preferred-height: content;
+    min-height: min(content, 2 * pitch);
+    clip: true;
+    pure function slot(row: int) -> length {
+        if (held < 0 || row == held) { return places[row] * pitch; }
+        let e = places[row] - (places[row] > places[held] ? 1 : 0);
+        return (e + (e >= drop ? 1 : 0)) * pitch;
+    }
+    function hold-at(top: length) {
+        held-y = clamp(top, 0px, max(0px, content - row-h));
+        drop = clamp(Math.floor((held-y + row-h / 2) / pitch), 0, rows.length - 1);
+    }
+    public function reveal() {
+        if (picked < 0 || picked >= places.length) { return; }
+        let top = places[picked] * pitch;
+        if (top < -flick.viewport-y) { flick.viewport-y = -top; }
+        else if (top + row-h > root.height - flick.viewport-y) { flick.viewport-y = min(0px, root.height - top - row-h); }
+    }
+    changed picked => { reveal(); }
+    changed places => { reveal(); }
+    changed height => { flick.viewport-y = clamp(flick.viewport-y, min(0px, root.height - content), 0px); }
+    function go(place: int) {
+        if (rows.length > 0) { root.pick(order[clamp(place, 0, rows.length - 1)]); }
+    }
+    function carry(by: int) {
+        let to = places[picked] + by;
+        if (picked >= 0 && to >= 0 && to < rows.length) {
+            root.moved(picked, to);
+            Spoken.say((to + 1) + "/" + rows.length, false);
+        }
+    }
+    forward-focus: focus;
+    focus := FocusScope {
+        accessible-role: list;
+        accessible-label: root.label;
+        accessible-description: @tr("Alt with an arrow key moves a row");
+        accessible-delegate-focus: root.picked;
+        focus-gained(reason) => { if (root.picked < 0) { root.go(0); } }
+        key-pressed(e) => {
+            if (rows.length == 0 || root.picked < 0) { return reject; }
+            if (e.text == Key.UpArrow) { if (e.modifiers.alt) { root.carry(-1); } else { root.go(places[picked] - 1); } return accept; }
+            if (e.text == Key.DownArrow) { if (e.modifiers.alt) { root.carry(1); } else { root.go(places[picked] + 1); } return accept; }
+            if (e.text == Key.Home) { root.go(0); return accept; }
+            if (e.text == Key.End) { root.go(rows.length - 1); return accept; }
+            if (e.text == Key.PageUp) { root.go(places[picked] - 8); return accept; }
+            if (e.text == Key.PageDown) { root.go(places[picked] + 8); return accept; }
+            if (e.text == Key.Delete) { root.remove(picked); return accept; }
+            if (e.text == Key.F2) { root.rename(picked); return accept; }
+            reject
+        }
+        flick := Flickable {
+            width: parent.width;
+            height: parent.height;
+            interactive: false;
+            viewport-width: self.width;
+            viewport-height: max(self.height, root.content);
+            FlickWheel { width: parent.width; height: root.content; content: root.content; viewport: root.height; position <=> flick.viewport-y; }
+            for row[i] in root.rows: PickListRow {
+                x: Theme.stroke;
+                width: root.width - 2 * Theme.stroke - (root.scrolls ? Theme.u(5) : 0px);
+                height: root.row-h;
+                entry: row;
+                shortcut: root.shortcut;
+                picked: root.picked == i;
+                focused: focus.has-focus && root.picked == i;
+                to: root.slot(i);
+                held: root.held == i;
+                held-y: root.held-y;
+                any-held: root.held >= 0;
+                near: self.held || (self.to + 2 * root.pitch > -flick.viewport-y && self.to - root.pitch < root.height - flick.viewport-y);
+                pick => { focus.focus(); root.pick(i); }
+                drag-started(top) => { root.held = i; root.drop = root.places[i]; root.held-y = top; }
+                drag-moved(top, grab) => { root.grab = grab; root.hold-at(top); }
+                drag-ended => {
+                    let row = root.held;
+                    let to = root.drop;
+                    if (to != root.places[row]) { root.moved(row, to); }
+                    root.held = -1;
+                }
+            }
+        }
+    }
+    // Near the top or bottom edge, a held row takes the list with it
+    Timer {
+        interval: 16ms;
+        running: root.held >= 0 && root.scrolls;
+        triggered => {
+            let pointer = root.held-y + root.grab + flick.viewport-y;
+            let before = flick.viewport-y;
+            if (pointer < Theme.u(12)) {
+                flick.viewport-y = min(0px, before + Theme.u(4));
+            } else if (pointer > root.height - Theme.u(12)) {
+                flick.viewport-y = max(min(0px, root.height - root.content), before - Theme.u(4));
+            }
+            if (flick.viewport-y != before) { root.hold-at(pointer - flick.viewport-y - root.grab); }
+        }
+    }
+    if root.scrolls: FlickBar {
+        x: parent.width - self.width;
+        width: Theme.u(3);
+        height: parent.height;
+        content: root.content;
+        viewport: root.height;
+        position <=> flick.viewport-y;
+        least-thumb: Theme.u(12);
+        thumb-radius: Theme.u(1.5);
+        pages: false;
+    }
+}
+
 // Kind "list-row" too: a picture with a strip under it for whatever the owner puts there, in a grid. Dragged onto another tile it swaps with
 // it, which the owner does; the arrow keys ask for the same. Empty, it has a plus and is one big button.
 export component DragTile inherits Rectangle {
@@ -140,6 +407,7 @@ export component DragTile inherits Rectangle {
     in property <image> picture;
     // In place of the picture: an icon, or a sentence that says why there is none
     in property <image> icon;
+    in property <color> icon-tint: Theme.faint;
     in property <string> problem;
     // A word or two over the picture's corner
     in property <string> badge;
@@ -198,7 +466,7 @@ export component DragTile inherits Rectangle {
             width: Theme.u(14);
             height: Theme.u(14);
             source: root.icon;
-            tint: Theme.faint;
+            tint: root.icon-tint;
         }
         if root.problem != "" && !root.has-picture: Text {
             x: Theme.u(8);

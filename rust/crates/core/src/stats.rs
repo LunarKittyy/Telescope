@@ -603,6 +603,12 @@ impl SourceSnapshot {
         ((decoder + steps + camera) / cores.max(1) as f32).max(decoder).max(steps).max(camera).min(1.0)
     }
 
+    /// Whether the decoder has hardly any room left, whether or not it falls behind already: the preview makes room for it before pictures are lost.
+    pub fn decoder_is_full(&self) -> bool {
+        let busy = &self.series.decoder_busy;
+        busy.len() >= DECODER_SECONDS && busy[busy.len() - DECODER_SECONDS..].iter().all(|b| *b > DECODER_ROOM)
+    }
+
     /// Whether the decoder is the slow part: at work all the time and still under the stream's rate. Over TCP the phone then waits, so nothing is shed.
     pub fn decoder_is_slow(&self) -> bool {
         let (busy, fps) = (&self.series.decoder_busy, &self.series.decoded_fps);
@@ -877,6 +883,9 @@ impl Hub {
             let mut entries = self.sources.lock().unwrap_or_else(|p| p.into_inner());
             entries.iter_mut().map(|e| sample(e, now_ns)).collect::<Vec<_>>()
         };
+        if sources.iter().any(SourceSnapshot::decoder_is_full) {
+            self.effort.note_full_decoder();
+        }
         let mut app = self.app.lock().unwrap_or_else(|p| p.into_inner());
         let cpu_percent = cpu_ns.and_then(|cpu| {
             let (before_ns, before_cpu) = app.prev.replace((now_ns, cpu))?;

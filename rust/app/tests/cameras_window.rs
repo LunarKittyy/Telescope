@@ -215,8 +215,10 @@ fn a_webcam_that_is_unplugged_keeps_its_place_and_its_name() {
     r.start();
     is_going(&r, &[("pixel", 0)]);
     assert_eq!(place(&r, 1)["can-start"], "false");
+    assert_eq!(r.w.state.borrow().banners.keys(), ["start"], "Start says it isn't there");
     r.offer(FakeSource { name: "Desk cam".into(), ..FakeSource::new("webcam:desk") });
-    assert_eq!(place(&r, 1)["can-start"], "true");
+    assert_eq!((place(&r, 1)["can-start"].as_str(), place(&r, 1)["problem"].as_str()), ("true", ""));
+    assert!(r.w.state.borrow().banners.keys().is_empty(), "and stops saying so once it is");
     r.w.stop_all_streams();
     r.w.remove_plugin_source("webcam:desk");
     assert_eq!(names(&r), ["Pixel", "Desk cam", "", ""]);

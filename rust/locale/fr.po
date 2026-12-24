@@ -136,6 +136,9 @@ msgstr ""
 "\n"
 "Voulez-vous ouvrir le journal ?"
 
+msgid "A preset of how everything is set now."
+msgstr ""
+
 msgid "A record of what the app did to help track down a problem"
 msgstr "Un journal de l'activité de l'application pour aider à identifier un problème"
 
@@ -271,6 +274,9 @@ msgctxt "plugins"
 msgid "All"
 msgstr "Tous"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "Toutes les étapes d'image"
 
@@ -331,6 +337,9 @@ msgstr "L'activer également à chaque démarrage"
 
 msgid "Also works while another app is in front"
 msgstr "Fonctionne aussi lorsqu'une autre application est au premier plan"
+
+msgid "Alt with an arrow key moves a row"
+msgstr ""
 
 msgid "Always fix lens distortion."
 msgstr "Toujours corriger la distorsion de l'objectif."
@@ -417,6 +426,10 @@ msgstr "Une autre application utilise peut-être la webcam. Fermez la webcam dan
 msgid "Another app on the phone is using the camera"
 msgstr "Une autre application sur le téléphone utilise la caméra"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -424,6 +437,9 @@ msgid "Another network stream already uses this address."
 msgstr ""
 
 msgid "Another one goes out right away."
+msgstr ""
+
+msgid "Another preset has this name"
 msgstr ""
 
 msgid "Another program"
@@ -469,6 +485,9 @@ msgstr "Appliquer arrête le flux et recharge la caméra virtuelle. Fermez d'abo
 #, python-brace-format
 msgid "Apps list it as “{name}”"
 msgstr "Les applications l'affichent sous le nom \"{name}\""
+
+msgid "Aqua"
+msgstr ""
 
 msgid "Armed"
 msgstr "Armé"
@@ -751,9 +770,6 @@ msgstr ""
 msgid "Bring the deleted layout back. That works until this window is closed."
 msgstr ""
 
-msgid "Bring this layout"
-msgstr "Utiliser cette mise en page"
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "Vif"
@@ -820,6 +836,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "L'accès à la caméra est désactivé sous Windows (Paramètres > Confidentialité et sécurité > Caméra). Activez-le, puis réessayez"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -938,12 +958,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "Modifiez le nom de cette source."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Modifier la couleur et la luminosité des tons moyens sans toucher aux noirs ni aux blancs."
@@ -974,6 +999,9 @@ msgstr "Modifiez l'apparence de l'image à l'aide de roues chromatiques, de cour
 
 #, python-brace-format
 msgid "Change what goes to {camera}"
+msgstr ""
+
+msgid "Changed"
 msgstr ""
 
 msgid "Changed since it was saved. Click it to undo those changes."
@@ -1583,9 +1611,6 @@ msgstr "Impossible d'empêcher Telescope de s'ouvrir à la connexion : {error}"
 msgid "Couldn't take the photo"
 msgstr "Impossible de prendre la photo"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "Impossible de décompresser VB-Cable. Réessayez ou téléchargez-le depuis leur site."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "Impossible de décompresser adb. Réessayez."
 
@@ -1996,12 +2021,8 @@ msgstr "Modifier"
 msgid "Edit picture"
 msgstr "Modifier l'image"
 
-msgid "Edit source"
-msgstr "Modifier la source"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "Modifier {name}"
+msgid "Edit presets"
+msgstr ""
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -2045,6 +2066,9 @@ msgstr ""
 
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Saisissez l'adresse et le code à six chiffres affiché par le téléphone."
+
+msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
+msgstr ""
 
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
 msgstr ""
@@ -2485,6 +2509,9 @@ msgstr "Donner une couleur différente à chaque carte de la fenêtre principale
 
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Redonner au cadre le format d'origine du flux, sans recadrer ni étirer."
+
+msgid "Gives the preset its settings from before the update."
+msgstr ""
 
 msgid "Glide"
 msgstr "Glissement"
@@ -3048,6 +3075,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its layouts and cameras are in the Cameras window now, where you also choose it for Telescope."
 msgstr ""
 
@@ -3156,9 +3186,6 @@ msgstr "Pencher"
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "Ignorer les détails plus petits que cette valeur pour préserver la douceur de la peau et des murs."
 
-msgid "Leave the layout"
-msgstr "Garder la mise en page"
-
 msgid "Leave the names as they are."
 msgstr ""
 
@@ -3172,6 +3199,9 @@ msgid "Left and right arrows move it a step."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
+msgid "Left as it is"
 msgstr ""
 
 msgid "Left rail"
@@ -3552,6 +3582,9 @@ msgstr "Faire ressortir l'écriture sur la feuille."
 msgid "Make the writing stand out"
 msgstr "Faire ressortir l'écriture"
 
+msgid "Makes a second preset with the same settings."
+msgstr ""
+
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "Le téléphone envoie à débit constant jusqu'à la fermeture de Telescope, à la place de Dynamique."
 
@@ -3708,6 +3741,10 @@ msgstr "Monochrome"
 
 msgid "More"
 msgstr "Plus"
+
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
 
 msgid "Motion"
 msgstr "Animations"
@@ -3953,6 +3990,9 @@ msgstr "Aucun flux"
 msgid "No wait"
 msgstr "Sans attente"
 
+msgid "No zones"
+msgstr ""
+
 msgid "Noise reduction"
 msgstr "Réduction du bruit"
 
@@ -4078,6 +4118,9 @@ msgstr "Aucune"
 
 msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
 msgstr "Rien n'a changé. Cliquez de nouveau sur « Autoriser » et choisissez « Oui » quand Windows le demande."
+
+msgid "Nothing has changed since it was saved."
+msgstr ""
 
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
@@ -4245,9 +4288,6 @@ msgstr ""
 msgid "One picture"
 msgstr "Image unique"
 
-msgid "One picture layout"
-msgstr "Une seule image"
-
 msgid "One picture still shows it."
 msgstr ""
 
@@ -4407,11 +4447,17 @@ msgstr "Ouvrir l'indicateur dans un navigateur sur une tablette, un téléphone 
 msgid "Opening the image…"
 msgstr ""
 
+msgid "Opens it in Settings."
+msgstr ""
+
 msgid "Option"
 msgstr "Option"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Ou branchez le téléphone par USB. Cela nécessite le débogage USB."
+
+msgid "Orange"
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
@@ -4771,6 +4817,9 @@ msgstr "Verrouillez ce flux pour qu'il ne puisse pas être déplacé ni modifié
 msgid "Pin to the bottom bar"
 msgstr "Épingler à la barre inférieure"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "Épinglé pendant que plusieurs flux sont actifs"
 
@@ -4846,9 +4895,6 @@ msgid "Point focus"
 msgstr "Mise au point par point"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5220,10 +5266,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "Éliminer les bruits de clavier, de ventilateur et le souffle de la pièce."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "Retirer {name}"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "Retirer {plugin}"
 
@@ -5255,8 +5297,8 @@ msgstr "Renommer"
 msgid "Rename layout"
 msgstr "Renommer la disposition"
 
-msgid "Rename preset"
-msgstr "Renommer le préréglage"
+msgid "Rename source"
+msgstr ""
 
 msgid "Reorder cards"
 msgstr "Réorganiser les cartes"
@@ -5407,6 +5449,9 @@ msgstr "Déambuler"
 msgid "Room to move"
 msgstr "Marge de mouvement"
 
+msgid "Rose"
+msgstr ""
+
 msgid "Rotation"
 msgstr "Rotation"
 
@@ -5460,8 +5505,8 @@ msgstr "Enregistrez et chargez des groupes de paramètres en un clic."
 msgid "Save as new"
 msgstr ""
 
-msgid "Save current as…"
-msgstr "Enregistrer la configuration actuelle sous…"
+msgid "Save how everything is set now in this preset, for the cards that are on."
+msgstr ""
 
 msgid "Save in"
 msgstr "Enregistrer dans"
@@ -6054,9 +6099,6 @@ msgstr ""
 msgid "Show all plugins"
 msgstr "Afficher tous les plugins"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Afficher chaque image dans l'aperçu au prix d'un peu plus de processeur."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Afficher toutes les mesures possibles, y compris le coût de chaque plugin."
 
@@ -6256,6 +6298,9 @@ msgstr "Un autre élément contrôle le zoom et le panoramique."
 #, python-brace-format
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Une autre application sur {phone} répond à la place de Telescope. Fermez-la sur ce téléphone, puis réessayez."
+
+msgid "Something was changed since it was saved."
+msgstr ""
 
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Un problème est survenu. Le détail se trouve dans Copier le diagnostic."
@@ -6856,6 +6901,12 @@ msgstr "Passer à l'USB"
 msgid "Switch while held, back on release"
 msgstr "Basculer tant que la touche est enfoncée, rétablir au relâchement"
 
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
+
 msgid "Switched to Heavy"
 msgstr "Passé à Lourd"
 
@@ -6869,8 +6920,8 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "Les commutateurs sont revenus à leur état initial. {n} autre modification nécessite encore un redémarrage"
 msgstr[1] "Les commutateurs sont revenus à leur état initial. {n} autres modifications nécessitent encore un redémarrage"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Désactive les contours des objectifs et le squelette, et arrête le lissage."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "La désactivation supprime la liste Réglage en cours, les réglages automatiques et la bannière de retard. Telescope réduit toujours les effets, la fréquence d'images et le débit binaire comme avant."
@@ -6901,9 +6952,6 @@ msgstr "Prend une rafale de photos quand quelque chose bouge dans les zones que 
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Prendre une photo sur le téléphone avec les paramètres ci-dessous."
-
-msgid "Take an MJPEG stream and enter its address."
-msgstr ""
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Prendre des photos en pleine qualité sur le téléphone ou un appareil reflex, y compris en RAW si la caméra le prend en charge."
@@ -6937,9 +6985,6 @@ msgstr "Capturez la pièce vide, puis revenez dans le champ."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Prenez la série de mise au point entre les deux poignées, du point le plus éloigné à gauche au plus proche à droite. La marque indique où le téléphone est mis au point actuellement."
-
-msgid "Take this source off your list."
-msgstr "Retirez cette source de votre liste."
 
 msgid "Take this stream out of the picture."
 msgstr "Retirer ce flux de l'image."
@@ -7037,6 +7082,13 @@ msgstr "Telescope ne trouve pas adb. Fermez cette fenêtre et utilisez Obtenir a
 
 msgid "Telescope can't open that file."
 msgstr "Telescope ne peut pas ouvrir ce fichier."
+
+#, python-brace-format
+msgid "Telescope can't play this stream's sound ({codec})."
+msgstr ""
+
+msgid "Telescope can't read encrypted streams."
+msgstr ""
 
 msgid "Telescope can't read that file as an image"
 msgstr ""
@@ -7325,11 +7377,21 @@ msgstr "La requête de test a réussi."
 msgid "Text size"
 msgstr "Taille du texte"
 
-msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+#, python-brace-format
+msgid "That address doesn't send video that Telescope can read ({kind})."
+msgstr ""
+
+msgid "That address doesn't send video that Telescope can read."
+msgstr ""
+
+msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
+msgstr ""
+
+msgid "That address is a web page. Enter the address of the video itself."
 msgstr ""
 
 #, python-brace-format
-msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
 msgstr ""
 
 msgid "That isn't a folder in the plugins folder."
@@ -7340,6 +7402,13 @@ msgstr "Cette source n'est plus disponible."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "Cette zone n'a presque pas de couleur. Cliquez sur le fond lui-même."
+
+msgid "That stream has no video."
+msgstr ""
+
+#, python-brace-format
+msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
+msgstr ""
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
 msgstr ""
@@ -7491,9 +7560,6 @@ msgstr "La caméra génère moins d'images que demandé. Une faible luminosité 
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La caméra n'a envoyé qu'une partie de la photo. La partie reçue est enregistrée."
-
-msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
-msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "La caméra a mis trop de temps pour prendre la photo. La photo est enregistrée et vous recevez une notification si elle finit par arriver."
@@ -7899,9 +7965,6 @@ msgstr "L'image peut osciller brièvement lors du changement."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "L'image a changé. Capturez à nouveau la pièce vide."
-
-msgid "The picture from that address is broken or isn't a JPEG."
-msgstr ""
 
 msgid "The picture needs a camera that has no virtual camera of its own."
 msgstr ""
@@ -8638,6 +8701,9 @@ msgstr "Activation de la caméra du téléphone…"
 msgid "Two streams required"
 msgstr "Deux flux requis"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "Saisissez ou collez ce que vous voulez lire sur le téléphone."
 
@@ -8698,6 +8764,12 @@ msgstr "Modifications de l'IA annulées, sauf {n} impossible à restaurer"
 
 msgid "Undo"
 msgstr "Annuler"
+
+msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
+msgstr ""
 
 msgid "Undo what the AI changed"
 msgstr "Annuler les modifications de l'IA"
@@ -8771,6 +8843,10 @@ msgstr "Mettre à jour cette application"
 
 msgid "Update this unzipped folder in place instead of installing Telescope for your user."
 msgstr "Mettre à jour ce dossier décompressé sur place au lieu d'installer Telescope pour votre utilisateur."
+
+#, python-brace-format
+msgid "Update {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
@@ -8906,9 +8982,6 @@ msgstr "VB-Audio Virtual Cable requis. Il s'agit d'un câble audio virtuel gratu
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "Le téléchargement de VB-Audio a changé depuis cette version de Telescope. Obtenez-le plutôt depuis leur site."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "Le fichier d'installation n'est plus présent dans le téléchargement de VB-Audio. Récupérez-le plutôt sur leur site."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "VB-Cable est téléchargé depuis vb-audio.com et son programme d'installation s'ouvre en demandant les droits administrateur. Redémarrez l'ordinateur ensuite."
 
@@ -8956,6 +9029,9 @@ msgstr "La vidéo reprendra à la fin."
 
 msgid "Vignette"
 msgstr "Vignettage"
+
+msgid "Violet"
+msgstr ""
 
 msgid "Virtual camera"
 msgstr "Caméra virtuelle"
@@ -9407,6 +9483,9 @@ msgstr "X"
 msgid "Y"
 msgstr "Y"
 
+msgid "Yellow"
+msgstr ""
+
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Jaune : le limiteur atténue les crêtes. Rouge : le son a saturé."
 
@@ -9421,6 +9500,9 @@ msgid "You"
 msgstr "Vous"
 
 msgid "You can undo it until this window is closed."
+msgstr ""
+
+msgid "You can undo it until you close this window."
 msgstr ""
 
 msgid "You find its cameras and layouts again when you pick it the next time."
@@ -9584,6 +9666,9 @@ msgctxt "search"
 msgid "audio sound voice input volume"
 msgstr "audio son voix entree volume sound voice input"
 
+msgid "auto exposure"
+msgstr ""
+
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
 msgstr "cadrage automatique visage tête corps suivi économie d'énergie effets allégés processeur batterie auto framing face head body tracking power saving lighter effects processor battery"
@@ -9640,6 +9725,9 @@ msgstr "limité à {n}"
 
 msgid "centred"
 msgstr "centré"
+
+msgid "changed"
+msgstr ""
 
 msgid "close to throttling"
 msgstr "proche de la limitation"
@@ -9860,6 +9948,9 @@ msgstr "réduit à {n} en raison de la connexion"
 msgid "magenta"
 msgstr "magenta"
 
+msgid "manual focus"
+msgstr ""
+
 msgctxt "search"
 msgid "mcp ai claude model assistant agent connect access read only"
 msgstr "mcp ia claude modèle assistant agent connecter accès lecture seule ai model connect access read only"
@@ -9886,6 +9977,9 @@ msgstr "miroir mirror"
 msgctxt "search"
 msgid "mirror upside down"
 msgstr "miroir à l'envers inverser mirror upside down"
+
+msgid "mirrored"
+msgstr ""
 
 msgid "modprobe -r failed"
 msgstr "échec de modprobe -r"
@@ -10188,6 +10282,9 @@ msgstr "en haut"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "mise à jour mettre à jour nouvelle version version téléchargement installer dernière update upgrade new version release download install latest"
+
+msgid "upside down"
+msgstr ""
 
 msgctxt "search"
 msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
@@ -10551,6 +10648,12 @@ msgid "{n} s ago"
 msgstr "il y a {n} s"
 
 #, python-brace-format
+msgid "{n} zone"
+msgid_plural "{n} zones"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
 msgid "{n} °C"
 msgstr "{n} °C"
 
@@ -10637,6 +10740,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} diffuse vers {computer}"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone} n'accepte pas de demandes pour l'instant. L'application Telescope est-elle ouverte ?"
 
@@ -10667,6 +10774,14 @@ msgstr "{phone} est introuvable sur le réseau. Ouvrez LensLink sur l'iPhone. Si
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "La batterie de {phone} est à {level} %"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -10941,6 +11056,9 @@ msgstr "∞"
 #~ msgid "Brightens or darkens the darker parts"
 #~ msgstr "Éclaircit ou assombrit les zones sombres"
 
+#~ msgid "Bring this layout"
+#~ msgstr "Utiliser cette mise en page"
+
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "Le navigateur indique que la connexion n'est pas privée ?"
 
@@ -10985,6 +11103,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Can't open {name}"
 #~ msgstr "Impossible d'ouvrir {name}"
+
+#~ msgid "Change how this source is named."
+#~ msgstr "Modifiez le nom de cette source."
 
 #~ msgid "Change name"
 #~ msgstr "Changer le nom"
@@ -11126,6 +11247,9 @@ msgstr "∞"
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "Impossible de configurer les bibliothèques Python requises par {version}. Cela nécessite Internet et un dossier accessible en écriture ({folder}). Rien n'a été modifié."
 
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "Impossible de décompresser VB-Cable. Réessayez ou téléchargez-le depuis leur site."
+
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
 #~ msgstr "Impossible d'utiliser cette image : {problem}. L'écran d'attente actuel est conservé."
@@ -11193,6 +11317,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "Modifier l'image…"
+
+#~ msgid "Edit source"
+#~ msgstr "Modifier la source"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "Modifier {name}"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "Équilibre les voix faibles et fortes."
@@ -11593,6 +11724,9 @@ msgstr "∞"
 #~ msgid "Keys for Telescope's controls, with how much each one changes. Right-click most controls to add one for it."
 #~ msgstr "Touches pour les réglages de Telescope et leur pas de modification. Faites un clic droit sur la plupart des réglages pour en ajouter un."
 
+#~ msgid "Leave the layout"
+#~ msgstr "Garder la mise en page"
+
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "À gauche de la ligne, l'aperçu montre l'image sans étalonnage (les applications la reçoivent toujours étalonnée)"
 
@@ -11915,6 +12049,9 @@ msgstr "∞"
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Une fois l'installation de VB-Cable terminée, redémarrez l'ordinateur, puis désactivez et réactivez cette option."
 
+#~ msgid "One picture layout"
+#~ msgstr "Une seule image"
+
 #~ msgid "Only High quality cutout works on this computer's processor."
 #~ msgstr "Avec le processeur de cet ordinateur, seul « Détourage haute qualité » fonctionne."
 
@@ -12186,8 +12323,15 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "Retirer le téléphone"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "Retirer {name}"
+
 #~ msgid "Rename phone"
 #~ msgstr "Renommer le téléphone"
+
+#~ msgid "Rename preset"
+#~ msgstr "Renommer le préréglage"
 
 #~ msgid "Rename this computer"
 #~ msgstr "Renommer cet ordinateur"
@@ -12234,6 +12378,9 @@ msgstr "∞"
 
 #~ msgid "Save as…"
 #~ msgstr "Enregistrer sous…"
+
+#~ msgid "Save current as…"
+#~ msgstr "Enregistrer la configuration actuelle sous…"
 
 #~ msgid "Save the grade, LUT included, as a .cube file for other apps"
 #~ msgstr "Enregistrer l'étalonnage, LUT comprise, dans un fichier .cube pour d'autres applications"
@@ -12327,6 +12474,9 @@ msgstr "∞"
 
 #~ msgid "Show a picture behind the streams instead of the colour."
 #~ msgstr "Afficher une image derrière les flux au lieu de la couleur."
+
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Afficher chaque image dans l'aperçu au prix d'un peu plus de processeur."
 
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Afficher l'horizon grâce aux capteurs de mouvement du téléphone"
@@ -12551,6 +12701,9 @@ msgstr "∞"
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Activer tant que maintenu (push-to-talk lorsque le son est coupé)"
 
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Désactive les contours des objectifs et le squelette, et arrête le lissage."
+
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Son activation nécessite votre mot de passe."
 
@@ -12569,6 +12722,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Capturez d'abord la pièce vide pour pouvoir être détouré."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "Retirez cette source de votre liste."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Prend un peu plus de temps et ne modifie que la photo, pas la vidéo"
@@ -13091,6 +13247,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "Le fichier téléchargé de VB-Audio ne contient plus le programme d'installation habituel. Obtenez-le plutôt depuis leur site."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "Le fichier d'installation n'est plus présent dans le téléchargement de VB-Audio. Récupérez-le plutôt sur leur site."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "Le site de VB-Audio n'a pas transmis VB-Cable. Réessayez plus tard ou téléchargez-le directement depuis leur site."

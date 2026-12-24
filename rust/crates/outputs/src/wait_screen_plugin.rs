@@ -423,6 +423,12 @@ impl WaitScreenPlugin {
         if self.main_idle && !was_idle {
             self.show(host);
         } else {
+            // This event waits its turn, so the news that a stream was about to take the camera can have come before it
+            if was_idle && !self.main_idle && host.is_streaming() {
+                if let Some(screen) = self.screen.as_ref().filter(|s| s.running()) {
+                    screen.stop();
+                }
+            }
             self.show_extras(host);
         }
     }

@@ -160,8 +160,6 @@ pub struct FakeHost {
     pub plugins: Vec<String>,
     /// What share() put in, for shared() to read.
     pub registry: crate::host::Registry,
-    /// What plugin_looks() lists.
-    pub looks: Vec<crate::host::PluginLook>,
     /// What plugin_settings() lists.
     pub settings: Vec<PluginSettings>,
     pub streaming: bool,
@@ -242,8 +240,10 @@ pub struct FakeHost {
     pub preset_plugins: Vec<String>,
     /// What reduced_motion() says: (reduced, off).
     pub reduced_motion: (bool, bool),
-    /// The Save preset questions for a plugin; saving adds the answers to its config as "picks".
-    pub preset_options: Vec<(String, crate::plugin::PresetOption)>,
+    /// The words preset_words() gives for a plugin; its saved settings as text without any.
+    pub preset_words: std::collections::BTreeMap<String, String>,
+    /// What plugin_looks() lists.
+    pub looks: Vec<crate::host::PluginLook>,
     /// What's on the clipboard: copy_text puts text there unless the clipboard is deaf (Wayland ignores a copy from a window
     /// in the background).
     pub clipboard: Option<String>,
@@ -386,17 +386,11 @@ impl HostSettings for FakeHost {
     fn preset_plugins(&self) -> Vec<String> {
         self.preset_plugins.clone()
     }
-    fn plugin_preset_options(&self, name: &str) -> Vec<crate::plugin::PresetOption> {
-        self.preset_options.iter().filter(|(p, _)| p == name).map(|(_, o)| o.clone()).collect()
+    fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.preset_words.get(name).cloned().unwrap_or_else(|| crate::settings::on_words(saved))
     }
-    fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        let mut cfg = self.plugin_configs.get(name).cloned()?;
-        if let Value::Object(map) = &mut cfg {
-            if !picks.is_empty() {
-                map.insert("picks".into(), json!(picks));
-            }
-        }
-        Some(cfg)
+    fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        self.plugin_configs.get(name).is_some_and(|now| crate::settings::moved_away(saved, now, &json!({})))
     }
     fn plugin_settings(&self) -> Vec<PluginSettings> {
         self.settings.clone()

@@ -2,10 +2,12 @@
 
 pub mod accessory;
 pub mod actions;
+pub mod admin_start;
 pub mod adb;
 pub mod audio;
 pub mod bar;
 pub mod bus;
+pub mod busy;
 pub mod canvas;
 pub mod clock;
 pub mod balance;
@@ -33,6 +35,7 @@ pub mod i18n;
 pub mod image;
 pub mod joined;
 pub mod json;
+pub mod lan;
 pub mod launch;
 pub mod lens;
 pub mod machine;
@@ -88,5 +91,5 @@ pub use bus::{BusSender, EventBus};
 pub use event::Event;
 pub use frame::{Frame, FrameStage, FrameStep, PixelFormat};
 pub use host::Host;
-pub use plugin::{Plugin, PluginInfo, PresetOption};
+pub use plugin::{Plugin, PluginInfo};
 pub use serde_json::{json, Value};

@@ -1121,6 +1121,10 @@ impl Plugin for BackgroundPlugin {
         ]
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        tr(MODES.iter().find(|(key, _)| saved["mode"] == *key).unwrap_or(&MODES[0]).1)
+    }
+
     fn get_config(&self) -> Value {
         let mut cfg = Map::new();
         // Blur that a cut-out switched on is not what was chosen, so the settings keep Off

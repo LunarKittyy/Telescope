@@ -1,16 +1,22 @@
 //! One stream source for the standard protocols other camera apps and IP cameras speak: RTSP and HTTP (Telescope pulls from the phone
 //! or camera), SRT and RTMP (the app sends to Telescope, which listens only while this source is in use). FFmpeg does the
-//! reading of the first three kinds but HTTP (telescope-media) and this side holds what people add in Add a source, the texts and the status.
-//! HTTP carries MJPEG and is read here (`http`, `multipart`).
+//! reading (telescope-media) and this side holds what people add in Add a source, the texts and the status. What comes over HTTP is
+//! downloaded here (`client`, `http`, `hls`, `playlist`), and MJPEG is read here too (`multipart`).
 
 mod address;
+mod client;
+mod connection;
+mod hls;
 mod http;
+mod lookup;
 mod multipart;
 mod naming;
+mod playlist;
 
 pub use address::{parse_http, parse_port, parse_rtsp};
 
-use self::http::HttpError;
+use self::client::{Client, HttpError};
+use self::http::Opened;
 use self::naming::Named;
 use crate::added::Added;
 use crate::mic::{self, Kind, Mics};
@@ -18,12 +24,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use telescope_core::audio::{MicOf, SoundSink, SourceAudio};
 use telescope_core::event::{Event, KindChoice, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
-use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
+use telescope_core::media::{pack_camera_fit, unpack_camera_fit, Codec, FeedStopper, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_core::host::Poster;
 use telescope_core::names::tag_for;
 use telescope_core::plugin::ConfigRejected;
@@ -36,6 +42,8 @@ pub const PLUGIN_NAME: &str = "network_stream";
 pub const KIND: &str = "network";
 /// The dev launcher's source.
 const DEV_SOURCE_ID: &str = "network:stream";
+/// The picture's size while Setup's canvas is Auto, for picking a quality.
+const AUTO_SIZE: (u32, u32) = (1920, 1080);
 /// The lowest port to listen on: the ones under it need an administrator.
 const FIRST_PORT: u16 = 1024;
 
@@ -136,6 +144,8 @@ pub struct NetworkStreamPlugin {
     mics: Mics,
     /// Reaches this plugin from the streams' threads, once it's set up.
     poster: Option<Arc<dyn Poster>>,
+    /// Setup's canvas (pack_camera_fit), 0 for Auto.
+    canvas: Arc<AtomicU64>,
     /// The added streams as they were offered, by id.
     sources: BTreeMap<String, Arc<NetworkSource>>,
 }
@@ -143,7 +153,7 @@ pub struct NetworkStreamPlugin {
 impl NetworkStreamPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(media: Arc<dyn Media>, dev: Option<NetworkStream>) -> Self {
-        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None, mics: Mics::default(), poster: None, sources: BTreeMap::new() }
+        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None, mics: Mics::default(), poster: None, sources: BTreeMap::new(), canvas: Arc::default() }
     }
 
     pub fn with_web(self, web: Arc<dyn Web>) -> Self {
@@ -196,7 +206,7 @@ impl NetworkStreamPlugin {
     }
 
     fn source_at(&self, id: &str, stream: NetworkStream) -> NetworkSource {
-        NetworkSource { id: id.into(), mic: self.mics.of(id, &SOUND), poster: self.poster.clone(), ..NetworkSource::new(self.media.clone(), stream) }
+        NetworkSource { id: id.into(), mic: self.mics.of(id, &SOUND), poster: self.poster.clone(), canvas: self.canvas.clone(), ..NetworkSource::new(self.media.clone(), stream) }
     }
 
     /// Offers every source there is; one offered before carries on.
@@ -240,12 +250,17 @@ impl NetworkStreamPlugin {
                 listen("srt", "SRT", tr("Send H.264 as the caller, with no passphrase."), "9000", ""),
                 // Any app path and stream key is taken; a full one suits the apps that want one
                 listen("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), "1935", "/live/telescope"),
-                choice("http", "HTTP", tr("Take an MJPEG stream and enter its address."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
+                choice("http", "HTTP", tr("Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
             ],
             sources,
             addressable,
             ..SourceKindOffer::default()
         }
+    }
+
+    fn read_canvas(&self, host: &dyn Host) {
+        let (width, height) = host.canvas_size();
+        self.canvas.store(width.zip(height).map_or(0, pack_camera_fit), Ordering::Relaxed);
     }
 
     fn announce(&self, host: &mut dyn Host) {
@@ -361,18 +376,21 @@ impl Plugin for NetworkStreamPlugin {
 
     fn setup(&mut self, host: &mut dyn Host) {
         self.poster = host.poster();
+        self.read_canvas(host);
         self.register(host);
         self.announce(host);
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
-        // The saved streams: setup() runs before the settings are loaded
+        // The saved streams and the canvas: setup() runs before the settings are loaded
+        self.read_canvas(host);
         self.register(host);
         self.announce(host);
     }
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
+            Event::StreamStartBegan | Event::VcamOpened { .. } => self.read_canvas(host),
             Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_SOUND => {
                 if let Some(source_id) = data.as_str() {
                     host.emit(Event::SourceSoundFound { source_id: source_id.into() });
@@ -416,6 +434,7 @@ struct NetworkSource {
     rate: crate::feed::LastRate,
     mic: Arc<mic::Mic>,
     poster: Option<Arc<dyn Poster>>,
+    canvas: Arc<AtomicU64>,
 }
 
 /// Hands one connection's sound to the source's mic.
@@ -427,16 +446,39 @@ struct Sound {
 
 impl SoundSink for Sound {
     fn wanted(&mut self) -> bool {
-        if self.mic.heard() {
-            if let Some(poster) = &self.poster {
-                poster.post(P_SOUND, Value::from(self.source_id.as_str()));
-            }
-        }
+        self.heard(None);
         self.mic.listened()
     }
 
     fn push(&mut self, pcm: &[u8]) {
         self.mic.push_mono(pcm);
+    }
+
+    fn cannot_play(&mut self, codec: &str) {
+        self.heard(Some(codec));
+    }
+}
+
+impl Sound {
+    /// Sound arrives, in a format that can't be played when one is named.
+    fn heard(&self, unplayable: Option<&str>) {
+        if self.mic.heard(unplayable.map(format_name)) {
+            if let Some(poster) = &self.poster {
+                poster.post(P_SOUND, Value::from(self.source_id.as_str()));
+            }
+        }
+    }
+}
+
+/// A codec by the name people know it by, from FFmpeg's.
+fn format_name(codec: &str) -> String {
+    match codec {
+        "hevc" => "H.265".into(),
+        "mpeg2video" => "MPEG-2".into(),
+        "mpeg4" => "MPEG-4".into(),
+        "ac3" => "AC-3".into(),
+        "eac3" => "E-AC-3".into(),
+        other => other.to_uppercase(),
     }
 }
 
@@ -444,7 +486,7 @@ impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
         Self {
             id: DEV_SOURCE_ID.into(), saved: Mutex::new(None), web: None, naming: AtomicBool::new(false), media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default(),
-            mic: Arc::new(mic::Mic::new(&SOUND)), poster: None,
+            mic: Arc::new(mic::Mic::new(&SOUND)), poster: None, canvas: Arc::default(),
         }
     }
 
@@ -480,33 +522,56 @@ impl NetworkSource {
         }
     }
 
-    /// MJPEG over HTTP, read here: the pictures are JPEGs for the decoder as they come.
+    /// Opens an http(s) address, whatever it holds.
     fn open_http(&self, url: &str, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
-        let (url, auth) = http::split_credentials(url);
-        let opened = http::open(&url, auth, open);
+        let wanted = unpack_camera_fit(self.canvas.load(Ordering::Relaxed)).unwrap_or(AUTO_SIZE);
+        let opened = Client::new(url).and_then(|(client, url)| {
+            let stop = client.stopper();
+            open.watch(move || stop.stop());
+            let stream = match http::open(&client, &url, wanted)? {
+                Opened::Pictures(feed) => return Ok((Codec::Mjpeg, feed)),
+                Opened::Video(stream) => stream,
+            };
+            match self.media.open_byte_stream(stream, open, &self.notes) {
+                Ok(mut feed) => {
+                    self.listen_to(feed.as_mut());
+                    Ok((Codec::H264, feed))
+                }
+                Err(NetworkError::Stopped) => Err(HttpError::Stopped),
+                Err(NetworkError::Unsupported(codec)) => Err(HttpError::Codec(format_name(&codec))),
+                Err(NetworkError::NoVideo) => Err(HttpError::NoVideo),
+                // A part of the stream the server wouldn't give says more than what FFmpeg made of it
+                Err(NetworkError::Failed(why)) => Err(client.last_error().unwrap_or(HttpError::Unreachable(why))),
+                Err(_) => Err(HttpError::Unreachable("the stream didn't open".into())),
+            }
+        });
         let problem = match &opened {
             Err(HttpError::Unauthorized) => tr("The camera turned down the user name or password. Check them in the stream address."),
-            Err(HttpError::DigestOnly) => tr("The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."),
             Err(HttpError::NotFound) => tr("The camera has nothing at that address. Check the path at the end of it."),
-            Err(HttpError::NotMjpeg(kind)) => tr("That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here.").field("kind", kind),
-            Err(HttpError::NotJpeg) => tr("The picture from that address is broken or isn't a JPEG."),
-            Err(HttpError::NoType) => tr("That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."),
+            Err(HttpError::Codec(codec)) => tr("That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from.").field("codec", codec),
+            Err(HttpError::Unread(format)) => tr("That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one.").field("format", format),
+            Err(HttpError::WebPage) => tr("That address is a web page. Enter the address of the video itself."),
+            Err(HttpError::Recording) => tr("That address is a recording, or a live stream that has ended. Telescope only plays live streams."),
+            Err(HttpError::Encrypted) => tr("Telescope can't read encrypted streams."),
+            Err(HttpError::NoVideo) => tr("That stream has no video."),
+            Err(HttpError::NotVideo(kind)) if kind.is_empty() => tr("That address doesn't send video that Telescope can read."),
+            Err(HttpError::NotVideo(kind)) => tr("That address doesn't send video that Telescope can read ({kind}).").field("kind", kind),
             Err(HttpError::Status(code)) => tr("The camera answered with an error ({code}).").field("code", code),
             Err(HttpError::Certificate) => tr("The camera's certificate isn't trusted. Use an http:// address if it has one."),
             Err(HttpError::Unreachable(_)) => self.not_started(),
             Err(HttpError::Stopped) | Ok(_) => String::new(),
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
-        match opened {
-            Ok(feed) => {
-                self.rate.remember(feed.as_ref());
-                self.find_name();
-                Ok((Codec::Mjpeg, feed))
-            }
-            Err(HttpError::Stopped) => Err("Network stream: stopped".into()),
-            Err(HttpError::Unauthorized) => Err("Network stream: the camera refused the user name or password".into()),
-            Err(e) => Err(format!("Network stream: {e}")),
+        if let Ok((_, feed)) = &opened {
+            self.rate.remember(feed.as_ref());
+            self.find_name();
         }
+        opened.map_err(|e| format!("Network stream: {e}"))
+    }
+
+    /// Sends the stream's sound to the source's mic.
+    fn listen_to(&self, feed: &mut dyn VideoFeed) {
+        feed.send_sound_to(Box::new(Sound { mic: self.mic.connection(), source_id: self.id.clone(), poster: self.poster.clone() }));
     }
 
     fn waiting_for(&self) -> String {
@@ -528,7 +593,7 @@ impl StreamSource for NetworkSource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("stream", tr("Network stream"))
+        SourceAbout::found("stream", tr("Network stream")).from_system("network")
     }
 
     fn url(&self) -> String {
@@ -550,7 +615,8 @@ impl StreamSource for NetworkSource {
         }
         let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
-            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", codec),
+            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", format_name(codec)),
+            Err(NetworkError::NoVideo) => tr("That stream has no video."),
             Err(NetworkError::WrongLogin) => tr("The camera turned down the user name or password. Check them in the stream address."),
             Err(NetworkError::PortInUse(port)) => tr("Port {port} is already used by another program. Close it or pick another port.").field("port", port),
             Err(NetworkError::Failed(_)) => self.not_started(),
@@ -561,11 +627,12 @@ impl StreamSource for NetworkSource {
             Ok(mut feed) => {
                 self.rate.remember(feed.as_ref());
                 self.find_name();
-                feed.send_sound_to(Box::new(Sound { mic: self.mic.connection(), source_id: self.id.clone(), poster: self.poster.clone() }));
+                self.listen_to(feed.as_mut());
                 Ok((Codec::H264, feed))
             }
             Err(NetworkError::Stopped) => Err("Network stream: stopped".into()),
             Err(NetworkError::Unsupported(codec)) => Err(format!("Network stream: unsupported video ({codec})")),
+            Err(NetworkError::NoVideo) => Err("Network stream: the stream has no video".into()),
             Err(NetworkError::WrongLogin) => Err("Network stream: the camera refused the user name or password".into()),
             Err(NetworkError::PortInUse(port)) => Err(format!("Network stream: port {port} is already in use")),
             Err(NetworkError::Failed(why)) => Err(format!("Network stream: {why}")),
@@ -595,6 +662,10 @@ impl StreamSource for NetworkSource {
     }
 }
 
+#[cfg(test)]
+mod client_tests;
+#[cfg(test)]
+mod hls_tests;
 #[cfg(test)]
 mod http_tests;
 #[cfg(test)]

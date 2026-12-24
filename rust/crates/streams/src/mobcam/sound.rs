@@ -14,6 +14,8 @@ const MAX_AHEAD_NS: u64 = 1_000_000_000;
 const MAX_WAIT_NS: u64 = 300_000_000;
 /// The most bytes held, a second of sound.
 const MAX_HELD: usize = 96_000;
+/// How many pictures tell how long one usually takes to get here, about a second of them.
+const PICTURES: usize = 30;
 
 /// One connection's sound. Moblin sends each packet once it's encoded, which is sooner than the picture taken at that moment.
 pub(super) struct Sound {
@@ -29,13 +31,17 @@ pub(super) struct Sound {
     held_bytes: usize,
     /// When the newest picture was captured.
     picture: Option<u64>,
+    /// How much later than their stamps the latest pictures arrived, the phone's clock against ours.
+    delays: VecDeque<i64>,
+    /// The middle one of them.
+    usual_delay: i64,
     /// Sound that can't be played was noted in the log.
     said: bool,
 }
 
 impl Sound {
     pub(super) fn new(media: Arc<dyn Media>, mic: mic::Connection, found: Box<dyn Fn() + Send>) -> Self {
-        Self { media, mic, found, format: None, decoder: None, held: VecDeque::new(), held_bytes: 0, picture: None, said: false }
+        Self { media, mic, found, format: None, decoder: None, held: VecDeque::new(), held_bytes: 0, picture: None, delays: VecDeque::new(), usual_delay: 0, said: false }
     }
 
     /// Takes the format of what follows. A repeat of the same one changes nothing.
@@ -55,7 +61,7 @@ impl Sound {
         if self.picture.is_none() {
             return;
         }
-        if self.mic.heard() {
+        if self.mic.heard(None) {
             (self.found)();
         }
         if !self.mic.listened() {
@@ -86,14 +92,23 @@ impl Sound {
     /// A picture captured then arrived.
     pub(super) fn picture(&mut self, captured_ns: u64, arrived_ns: u64) {
         self.picture = Some(captured_ns);
+        if self.delays.len() == PICTURES {
+            self.delays.pop_front();
+        }
+        self.delays.push_back(arrived_ns.wrapping_sub(captured_ns).cast_signed());
+        let mut sorted: Vec<i64> = self.delays.iter().copied().collect();
+        sorted.sort_unstable();
+        self.usual_delay = sorted[sorted.len() / 2];
         self.hand_on(arrived_ns);
     }
 
-    /// Passes on the sound that needn't wait anymore.
+    /// Passes on the sound whose picture is here, or would be by now if the phone weren't pausing them for another size.
     fn hand_on(&mut self, now: u64) {
         while let Some((captured, arrived, _)) = self.held.front() {
             let ahead = captured.saturating_sub(self.picture.unwrap_or(0));
-            let early = ahead > LEAD_NS && ahead <= MAX_AHEAD_NS;
+            let taken = now.wrapping_sub(*captured).cast_signed();
+            let due = taken >= self.usual_delay.saturating_sub_unsigned(LEAD_NS);
+            let early = ahead > LEAD_NS && ahead <= MAX_AHEAD_NS && !due;
             if early && self.held_bytes <= MAX_HELD && now.saturating_sub(*arrived) < MAX_WAIT_NS {
                 break;
             }

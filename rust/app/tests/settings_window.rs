@@ -107,6 +107,30 @@ fn a_section_hears_when_its_tab_comes_on_screen() {
 }
 
 #[test]
+fn escape_closes_the_window_unless_something_in_it_takes_the_key() {
+    let (r, win, heard) = opened("settings-escape", vec![("one", "general")]);
+    let there = || win.ui.window().is_visible();
+    win.ui.invoke("focus-search", &[]).unwrap();
+    typed(&win, "z");
+    press(&win, Key::Escape);
+    assert!(there() && text(&win, "query").is_empty(), "the search box empties first");
+    win.ui.set_property("asking", SValue::Bool(true)).unwrap();
+    r.pump();
+    press(&win, Key::Escape);
+    assert!(there(), "a question takes it as a no");
+    r.until("the question goes", |_| win.ui.get_property("asking") == Ok(SValue::Bool(false)));
+    win.ui.window().dispatch_event(WindowEvent::KeyPressRepeated { text: Key::Escape.into() });
+    assert!(there(), "a key still held from that closes nothing");
+    heard.lock().unwrap().clear();
+    press(&win, Key::Escape);
+    assert!(!there());
+    assert!(heard.lock().unwrap().iter().any(|h| h == "one hidden"), "{:?}", heard.lock().unwrap());
+    settings::open(&r.w, "");
+    assert!(there(), "and it opens again");
+    settings::forget();
+}
+
+#[test]
 fn a_section_that_cant_refresh_switches_its_plugin_off_and_the_window_carries_on() {
     let (r, win, heard) = opened("settings-cant-refresh", vec![("broken", "general"), ("fine", "general")]);
     assert!(shown(&heard).is_empty(), "the plugin is off after its first panic");
@@ -162,7 +186,7 @@ impl Plugin for Menu {
         PluginInfo { name: "keys".into(), ..Default::default() }
     }
     fn setup(&mut self, host: &mut dyn Host) {
-        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), option: String::new(), text: "Ctrl+M: Mute".into() }]));
+        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), text: "Ctrl+M: Mute".into(), value: String::new() }]));
     }
     fn on_ui(&mut self, _host: &mut dyn Host, event: &UiEvent) {
         self.0.lock().unwrap().push(format!("{} {} {}", event.ui, event.callback, event.args[0]));

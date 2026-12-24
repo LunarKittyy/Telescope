@@ -79,6 +79,27 @@ impl SensorReader for NoSensors {
     }
 }
 
+impl Ctx<'_> {
+    /// A preset's part for a plugin, or everything it had for an undo (`whole`).
+    fn hand_config(&mut self, name: &str, cfg: &Value, whole: bool) {
+        if let Some(i) = self.state.index(name) {
+            let cfg = cfg.clone();
+            self.state.note_config_baseline(i);
+            let rejected = self.state.call(i, |p, host| if whole { p.put_back(host, &cfg) } else { p.apply_preset(host, &cfg) });
+            // A preset moves settings whether or not the plugin saves for it
+            self.state.note_config(i);
+            // The picture follows whether or not the plugin asks for it
+            let step = Effect::FrameStep(name.to_string());
+            if !self.state.effects.contains(&step) {
+                self.state.effects.push(step);
+            }
+            if let Some(Err(why)) = rejected {
+                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
+            }
+        }
+    }
+}
+
 impl HostSettings for Ctx<'_> {
     fn schedule_save(&mut self) {
         self.saving();
@@ -99,28 +120,20 @@ impl HostSettings for Ctx<'_> {
     fn plugin_preset_config(&self, name: &str) -> Option<Value> {
         self.state.plugin_preset_config(name)
     }
-    fn plugin_preset_options(&self, name: &str) -> Vec<telescope_core::PresetOption> {
-        self.state.plugin_preset_options(name)
+    fn preset_update(&self, name: &str, saved: &Value) -> Option<Value> {
+        self.state.preset_update(name, saved)
     }
-    fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        self.state.plugin_preset_config_with(name, picks)
+    fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.state.preset_words(name, saved)
+    }
+    fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        self.state.preset_changed(name, saved)
     }
     fn apply_preset(&mut self, name: &str, cfg: &Value) {
-        if let Some(i) = self.state.index(name) {
-            let cfg = cfg.clone();
-            self.state.note_config_baseline(i);
-            let rejected = self.state.call(i, |p, host| p.apply_preset(host, &cfg));
-            // A preset moves settings whether or not the plugin saves for it
-            self.state.note_config(i);
-            // The picture follows whether or not the plugin asks for it
-            let step = Effect::FrameStep(name.to_string());
-            if !self.state.effects.contains(&step) {
-                self.state.effects.push(step);
-            }
-            if let Some(Err(why)) = rejected {
-                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
-            }
-        }
+        self.hand_config(name, cfg, false);
+    }
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.hand_config(name, cfg, true);
     }
     fn setting_revision(&self, plugin: &str, key: &str) -> u64 {
         let Some(i) = self.state.index(plugin) else { return 0 };
@@ -141,6 +154,15 @@ impl HostSettings for Ctx<'_> {
     }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>) {
         self.state.switch_device(prev_name, new_name);
+    }
+    fn stand_in(&mut self, name: Option<&str>) {
+        self.state.stand_in(name);
+    }
+    fn pick_shown(&mut self) {
+        self.state.pick_shown();
+    }
+    fn takes_back(&self) -> bool {
+        self.state.stands_in().is_none() || !(self.state.streams.streaming || self.state.streams.starting)
     }
     fn forget_device_settings(&mut self, name: &str) {
         self.state.forget_device_settings(name);
@@ -166,7 +188,8 @@ impl HostSettings for Ctx<'_> {
         self.state.slots.iter().filter(|s| !s.info.name.is_empty() && s.stopped.is_none()).map(|s| (s.info.name.clone(), s.info.title.clone())).collect()
     }
     fn plugin_looks(&self) -> Vec<telescope_core::host::PluginLook> {
-        self.state.slots.iter().filter(|s| !s.info.name.is_empty()).map(|s| telescope_core::host::PluginLook { name: s.info.name.clone(), title: s.info.title.clone(), icon: s.info.icon.clone() }).collect()
+        self.state.slots.iter().filter(|s| !s.info.name.is_empty()).map(|s| telescope_core::host::PluginLook { name: s.info.name.clone(), title: s.info.title.clone(), icon: s.info.icon.clone(),
+            group: s.info.card_group().into(), presets_for_all: s.info.presets_for_all }).collect()
     }
 }
 
@@ -238,6 +261,9 @@ impl HostStreams for Ctx<'_> {
             self.state.effects.push(Effect::PickSource(source_id.map(String::from)));
         }
         takes
+    }
+    fn adding_to_place(&self) -> bool {
+        self.state.adding_camera
     }
     fn main_stream(&self) -> Option<(String, String)> {
         self.state.streams.main.clone()

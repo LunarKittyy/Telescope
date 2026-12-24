@@ -322,7 +322,7 @@ impl OnAirPlugin {
 
     fn start_server(&mut self) {
         self.problem.clear();
-        self.fill_address();
+        self.address = self.address_now();
         let folder = self.cert_folder.clone().or_else(|| telescope_core::config::config_path().parent().map(PathBuf::from)).unwrap_or_default();
         let started = self.web.certificate(&folder, &self.addresses()).and_then(|certificate| {
             let sign = Arc::new(Sign::new(&self.token));
@@ -352,20 +352,11 @@ impl OnAirPlugin {
         }
     }
 
-    fn fill_address(&mut self) {
-        let candidates = self.addresses();
-        if !candidates.contains(&self.address) {
-            self.address = candidates.first().cloned().unwrap_or_default();
-        }
-    }
-
-    /// The network may have changed since the server started: the link points at an address this computer has.
-    fn refresh_address(&mut self, host: &mut dyn Host) {
-        let before = self.address.clone();
-        self.fill_address();
-        if self.address != before {
-            host.schedule_save();
-        }
+    /// The address the link points at: the picked one while this computer has it, else the first (none without a network).
+    fn address_now(&self) -> String {
+        let mut candidates = self.addresses();
+        let at = candidates.iter().position(|a| *a == self.address).unwrap_or(0);
+        if candidates.is_empty() { String::new() } else { candidates.swap_remove(at) }
     }
 
     pub fn addresses(&self) -> Vec<String> {
@@ -373,10 +364,9 @@ impl OnAirPlugin {
     }
 
     pub fn url(&self) -> String {
-        match &self.server {
-            Some(server) if !self.address.is_empty() => format!("https://{}:{}/#{}", self.address, server.port(), self.token),
-            _ => String::new(),
-        }
+        let Some(server) = &self.server else { return String::new() };
+        let address = self.address_now();
+        if address.is_empty() { address } else { format!("https://{address}:{}/#{}", server.port(), self.token) }
     }
 
     pub fn token(&self) -> &str {
@@ -712,7 +702,11 @@ impl Plugin for OnAirPlugin {
         match event.callback.as_str() {
             // The window shows it: the network may have changed since the server started
             "shown" => {
-                self.refresh_address(host);
+                let now = self.address_now();
+                if now != self.address {
+                    self.address = now;
+                    host.schedule_save();
+                }
                 self.refresh(host);
             }
             "trigger-picked" => {

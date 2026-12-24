@@ -811,11 +811,11 @@ fn a_preset_saved_with_keep_what_is_on_leaves_the_current_layout_alone() {
     let mut r = rig();
     r.two_streams(0.0);
     r.plugin.save_layout(&mut r.host, "Two");
-    let options = r.plugin.preset_options();
-    assert_eq!(options.len(), 1);
-    assert_eq!(options[0].items[0].0, "layout", "a new preset brings its layout, as before");
-    assert!(r.plugin.preset_config_with(&[("layout".into(), "layout".into())])["layout"]["name"] == "Two");
-    let kept = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    let full = r.plugin.preset_config();
+    assert_eq!(full["layout"]["name"], "Two");
+    assert_eq!(r.plugin.preset_update(&full), full);
+    // Saved by 5.4 with "Leave the layout": Update keeps it that way
+    let kept = r.plugin.preset_update(&json!({"on": false}));
     assert!(kept.get("layout").is_none() && kept["on"] == true, "{kept}");
     let mut other = rig();
     other.two_streams(0.0);
@@ -982,7 +982,7 @@ fn a_layout_from_settings_or_a_preset_with_cut_outs_asks_for_them() {
     assert!(r.plugin.layout().tiles[1].cut_out && !r.plugin.layout().tiles[0].cut_out);
     assert_eq!(cut_out_events(&mut r), told(&[("b", true)]));
     // "Leave the layout" keeps the current tiles, cut-outs included
-    let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    let keep = r.plugin.preset_update(&json!({"on": true}));
     assert!(keep.get("layout").is_none());
     r.plugin.apply_preset(&mut r.host, &keep).unwrap();
     assert!(r.plugin.layout().tiles[1].cut_out);
@@ -1044,7 +1044,7 @@ fn a_preset_that_leaves_the_layout_doesnt_strand_the_picture_on_the_directors_cu
     r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
     r.plugin.pick(&mut r.host, "A big");
     r.plugin.director.picked(0.0, "A big");
-    let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    let keep = r.plugin.preset_update(&json!({"on": true}));
     r.direct_with_hands(10.0, 20.0, true);
     assert_eq!(r.plugin.layout().name, "B big");
     r.plugin.apply_preset(&mut r.host, &keep).unwrap();

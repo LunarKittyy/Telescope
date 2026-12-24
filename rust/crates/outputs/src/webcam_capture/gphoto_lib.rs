@@ -92,7 +92,7 @@ pub trait Rig: Send {
     fn capture(&mut self, _expect: usize, _stop: &dyn Fn() -> bool) -> Result<Vec<Shot>, Incomplete> {
         Err("this camera can't take photos".into())
     }
-    /// A flag that is set when the camera's thread is asked to end, which a photo being waited for ends its wait for.
+    /// A flag that is set when the camera's thread is asked to end: live view doesn't start again after that. A photo under way still comes.
     fn set_stop(&mut self, _stop: Arc<AtomicBool>) {}
     /// Live view off and the camera let go.
     fn close(&mut self);
