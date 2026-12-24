@@ -6,20 +6,26 @@
 mod address;
 mod http;
 mod multipart;
+mod naming;
 
 pub use address::{parse_http, parse_port, parse_rtsp};
 
 use self::http::HttpError;
+use self::naming::Named;
 use crate::added::Added;
 use crate::mic::{self, Kind, Mics};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::sync::{Arc, Mutex};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use telescope_core::audio::{MicOf, SoundSink, SourceAudio};
 use telescope_core::event::{Event, KindChoice, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_core::host::Poster;
+use telescope_core::names::tag_for;
 use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::web::Web;
@@ -35,6 +41,8 @@ const FIRST_PORT: u16 = 1024;
 
 /// Posted with a source's id once its first sound arrives.
 const P_SOUND: &str = "sound";
+/// Posted once a stream's first connection told what it's called.
+const P_NAMED: &str = "named";
 
 /// A stream's own sound. Whether there's any shows once some arrived.
 static SOUND: Kind = Kind { key: "network://wifi/audio", mic_of: MicOf::Stream, once_heard: true, silent: |_| tr("No sound is coming from the stream") };
@@ -47,9 +55,9 @@ struct Saved {
     protocol: String,
     /// The camera's rtsp:// or http(s):// address (with its password), or the port listened on.
     address: String,
-    /// The name carries the address or port, to tell it from the first of its protocol.
-    #[serde(default)]
-    numbered: bool,
+    /// What it's called while nobody has named it (Connection keeps the names people type).
+    #[serde(default, skip_serializing_if = "Named::is_empty")]
+    named: Named,
 }
 
 impl crate::added::Saved for Saved {
@@ -64,28 +72,13 @@ impl Saved {
     }
 
     fn name(&self) -> String {
-        let name = match self.protocol.as_str() {
-            "rtsp" => tr("RTSP camera"),
-            "http" => tr("HTTP camera"),
-            "srt" => tr("SRT stream"),
-            _ => tr("RTMP stream"),
-        };
-        match self.stream() {
-            Ok(stream) if self.numbered => format!("{name} ({})", told_apart(&stream)),
-            _ => name,
-        }
+        self.stream().map_or_else(|_| tr("Network stream"), |stream| self.named.shown(&stream))
     }
-}
 
-/// The part of the address that tells two sources of one protocol apart.
-fn told_apart(stream: &NetworkStream) -> String {
-    match stream {
-        NetworkStream::Rtsp { .. } | NetworkStream::Http { .. } => {
-            let shown = address::shown(stream);
-            let rest = shown.split_once("://").map_or(shown.as_str(), |(_, rest)| rest);
-            rest.split('/').next().unwrap_or(rest).to_string()
-        }
-        NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
+    /// Sets it apart from others that have its name already.
+    fn tell_apart(&mut self, others: &[String]) {
+        let Ok(stream) = self.stream() else { return };
+        self.named.tag = tag_for(&self.named.base(&stream), &naming::hints(&stream), |name| others.iter().any(|o| o == name));
     }
 }
 
@@ -143,12 +136,14 @@ pub struct NetworkStreamPlugin {
     mics: Mics,
     /// Reaches this plugin from the streams' threads, once it's set up.
     poster: Option<Arc<dyn Poster>>,
+    /// The added streams as they were offered, by id.
+    sources: BTreeMap<String, Arc<NetworkSource>>,
 }
 
 impl NetworkStreamPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(media: Arc<dyn Media>, dev: Option<NetworkStream>) -> Self {
-        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None, mics: Mics::default(), poster: None }
+        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None, mics: Mics::default(), poster: None, sources: BTreeMap::new() }
     }
 
     pub fn with_web(self, web: Arc<dyn Web>) -> Self {
@@ -160,9 +155,44 @@ impl NetworkStreamPlugin {
         Arc::new(self.mics.clone())
     }
 
-    fn source(&self, saved: &Saved) -> Option<Arc<NetworkSource>> {
-        let source = NetworkSource { saved: Some(saved.clone()), ..self.source_at(&saved.id, saved.stream().ok()?) };
-        Some(Arc::new(source))
+    fn source(&mut self, saved: &Saved) -> Option<Arc<NetworkSource>> {
+        let source = NetworkSource { saved: Mutex::new(Some(saved.clone())), web: self.web.clone(), ..self.source_at(&saved.id, saved.stream().ok()?) };
+        let source = Arc::new(source);
+        self.sources.insert(saved.id.clone(), source.clone());
+        Some(source)
+    }
+
+    /// The names of the added streams but one.
+    fn names_but(&self, source_id: &str) -> Vec<String> {
+        self.added.saved.iter().filter(|s| s.id != source_id).map(Saved::name).collect()
+    }
+
+    /// The first connection told what the stream is called: it gets that name, and keeps it from then on.
+    fn name_found(&mut self, host: &mut dyn Host, source_id: &str, address: &str, found: &Value) {
+        let (others, Ok(found)) = (self.names_but(source_id), Named::deserialize(found)) else { return };
+        let Some(saved) = self.added.saved.iter_mut().find(|s| s.id == source_id && s.address == address && !s.named.settled) else { return };
+        let before = saved.name();
+        let tag = std::mem::take(&mut saved.named.tag);
+        saved.named = Named { tag, settled: true, ..found };
+        if saved.name() != before {
+            saved.tell_apart(&others);
+        }
+        let saved = saved.clone();
+        if let Some(source) = self.sources.get(source_id).cloned() {
+            let renamed = saved.name() != before;
+            *source.saved() = Some(saved);
+            if renamed {
+                host.add_stream_source(source);
+                self.hide_names();
+            }
+        }
+        host.schedule_save();
+    }
+
+    /// Titles and device names stay out of Copy diagnostics.
+    fn hide_names(&self) {
+        let names: Vec<String> = self.added.saved.iter().flat_map(|s| [s.named.title.clone(), s.named.device.clone()]).filter(|n| !n.is_empty()).collect();
+        telescope_core::redact::set_hidden("stream", &names);
     }
 
     fn source_at(&self, id: &str, stream: NetworkStream) -> NetworkSource {
@@ -170,12 +200,14 @@ impl NetworkStreamPlugin {
     }
 
     /// Offers every source there is; one offered before carries on.
-    fn register(&self, host: &mut dyn Host) {
+    fn register(&mut self, host: &mut dyn Host) {
         if let Some(stream) = &self.added.dev {
             host.add_stream_source(Arc::new(self.source_at(DEV_SOURCE_ID, stream.clone())));
         }
-        for source in self.added.saved.iter().filter_map(|s| self.source(s)) {
-            host.add_stream_source(source);
+        for saved in self.added.saved.clone() {
+            if let Some(source) = self.source(&saved) {
+                host.add_stream_source(source);
+            }
         }
     }
 
@@ -229,8 +261,8 @@ impl NetworkStreamPlugin {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
         let address = address_of(&stream);
-        let numbered = self.added.saved.iter().any(|s| s.protocol == protocol);
-        let saved = Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, numbered };
+        let mut saved = Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, named: Named::default() };
+        saved.tell_apart(&self.names_but(""));
         let Some(source) = self.source(&saved) else { return };
         let source_id = saved.id.clone();
         self.added.add(host, saved, source);
@@ -260,10 +292,19 @@ impl NetworkStreamPlugin {
         }
         let address = address_of(&stream);
         if self.added.saved[at].address != address {
-            self.added.saved[at].address = address;
+            let others = self.names_but(source_id);
+            let saved = &mut self.added.saved[at];
+            let moved = saved.stream().ok().and_then(|s| naming::host_of(&s)) != naming::host_of(&stream);
+            saved.address = address;
+            if moved {
+                // Its name was about the camera at the old address
+                saved.named = Named::default();
+                saved.tell_apart(&others);
+            }
+            let saved = saved.clone();
             // Another camera may have no sound
             self.mics.remove(source_id);
-            if let Some(source) = self.source(&self.added.saved[at]) {
+            if let Some(source) = self.source(&saved) {
                 host.add_stream_source(source);
             }
             host.save_now();
@@ -278,6 +319,7 @@ impl NetworkStreamPlugin {
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
         if self.added.forget(host, source_id) {
             self.mics.remove(source_id);
+            self.sources.remove(source_id);
             self.announce(host);
         }
     }
@@ -304,6 +346,16 @@ impl Plugin for NetworkStreamPlugin {
     fn set_config(&mut self, config: &Value) -> Result<(), ConfigRejected> {
         self.added.load(config);
         self.added.saved.retain(|s| s.stream().is_ok());
+        let mut names: Vec<String> = Vec::new();
+        for saved in &mut self.added.saved {
+            saved.named = std::mem::take(&mut saved.named).cleaned();
+            // Streams from before names were told apart
+            if names.contains(&saved.name()) {
+                saved.tell_apart(&names);
+            }
+            names.push(saved.name());
+        }
+        self.hide_names();
         Ok(())
     }
 
@@ -326,6 +378,11 @@ impl Plugin for NetworkStreamPlugin {
                     host.emit(Event::SourceSoundFound { source_id: source_id.into() });
                 }
             }
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_NAMED => {
+                if let (Some(id), Some(address)) = (data["id"].as_str(), data["address"].as_str()) {
+                    self.name_found(host, id, address, &data["named"]);
+                }
+            }
             Event::SourceAddressEntered { kind, address, choice } if kind == KIND => self.add(host, choice, address),
             Event::SourceKindStepOpened { kind } if kind == KIND => self.announce(host),
             Event::SourceAddressRequested { source_id } => self.offer_address(host, source_id),
@@ -344,7 +401,11 @@ impl Plugin for NetworkStreamPlugin {
 struct NetworkSource {
     id: String,
     /// The added stream; None for the dev launcher's.
-    saved: Option<Saved>,
+    saved: Mutex<Option<Saved>>,
+    /// Asks a device for its name.
+    web: Option<Arc<dyn Web>>,
+    /// Finding out what the stream is called has begun.
+    naming: AtomicBool,
     media: Arc<dyn Media>,
     stream: NetworkStream,
     /// Why the last open failed, when the sender itself has to change something.
@@ -382,8 +443,33 @@ impl SoundSink for Sound {
 impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
         Self {
-            id: DEV_SOURCE_ID.into(), saved: None, media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default(),
+            id: DEV_SOURCE_ID.into(), saved: Mutex::new(None), web: None, naming: AtomicBool::new(false), media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default(),
             mic: Arc::new(mic::Mic::new(&SOUND)), poster: None,
+        }
+    }
+
+    fn saved(&self) -> MutexGuard<'_, Option<Saved>> {
+        self.saved.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The first connection got through: tells the plugin what the stream and its device call themselves, from a thread as a device takes a moment to answer.
+    fn find_name(&self) {
+        let (Some(saved), Some(poster)) = (self.saved().clone().filter(|s| !s.named.settled), self.poster.clone()) else { return };
+        if self.naming.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (stream, web, origin) = (self.stream.clone(), self.web.clone(), self.notes.origin());
+        let named = Named {
+            title: naming::title_of(&stream, &origin.title).unwrap_or_default(), app: naming::app_of(&origin.encoder).into(),
+            sender: origin.sender, settled: true, ..Named::default()
+        };
+        let work = move || {
+            let at: Option<IpAddr> = named.sender.or_else(|| naming::host_of(&stream)?.parse().ok()).filter(|_| named.title.is_empty());
+            let device = at.zip(web).and_then(|(at, web)| web.device_name(at)).unwrap_or_default();
+            poster.post(P_NAMED, json!({"id": saved.id, "address": saved.address, "named": Named { device, ..named }}));
+        };
+        if let Err(e) = std::thread::Builder::new().name("stream-name".into()).spawn(work) {
+            log::warn!("Network stream: couldn't look for a name: {e}");
         }
     }
 
@@ -415,6 +501,7 @@ impl NetworkSource {
         match opened {
             Ok(feed) => {
                 self.rate.remember(feed.as_ref());
+                self.find_name();
                 Ok((Codec::Mjpeg, feed))
             }
             Err(HttpError::Stopped) => Err("Network stream: stopped".into()),
@@ -438,7 +525,7 @@ impl StreamSource for NetworkSource {
     }
 
     fn name(&self) -> String {
-        self.saved.as_ref().map_or_else(|| tr("Network stream"), Saved::name)
+        self.saved().as_ref().map_or_else(|| tr("Network stream"), Saved::name)
     }
 
     fn about(&self) -> SourceAbout {
@@ -474,6 +561,7 @@ impl StreamSource for NetworkSource {
         match opened {
             Ok(mut feed) => {
                 self.rate.remember(feed.as_ref());
+                self.find_name();
                 feed.send_sound_to(Box::new(Sound { mic: self.mic.connection(), source_id: self.id.clone(), poster: self.poster.clone() }));
                 Ok((Codec::H264, feed))
             }

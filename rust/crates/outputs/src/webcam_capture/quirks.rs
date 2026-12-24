@@ -49,10 +49,15 @@ pub fn model_name(listed: &str) -> &str {
     }
 }
 
+/// The model the way people know it ("Nikon D5100" for libgphoto2's "Nikon DSC D5100 (PTP mode)").
+pub fn shown_name(listed: &str) -> String {
+    telescope_core::names::clean_name(&model_name(listed).replacen("Nikon DSC ", "Nikon ", 1))
+}
+
 /// What this camera is known to do.
 pub fn quirks_of(model: &str) -> &'static [Quirk] {
-    let name = model_name(model);
-    KNOWN.iter().find(|e| e.model.eq_ignore_ascii_case(name)).map_or(&[], |e| e.quirks)
+    let name = shown_name(model);
+    KNOWN.iter().find(|e| shown_name(e.model).eq_ignore_ascii_case(&name)).map_or(&[], |e| e.quirks)
 }
 
 /// Whether a change to this setting (the card's name for it) only reaches the picture once live view starts again on this camera.

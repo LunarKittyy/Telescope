@@ -61,6 +61,8 @@ struct Inner {
 pub(super) struct Control {
     inner: Mutex<Inner>,
     changed: Condvar,
+    /// The name the phone said it has at its last connection.
+    phone_name: Mutex<String>,
 }
 
 /// One connection's share of the controls, let go of when the feed is dropped.
@@ -370,6 +372,14 @@ enum Step {
 }
 
 impl Control {
+    pub(super) fn set_phone_name(&self, name: String) {
+        *self.phone_name.lock().unwrap_or_else(|e| e.into_inner()) = name;
+    }
+
+    pub(super) fn phone_name(&self) -> String {
+        self.phone_name.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }

@@ -12,13 +12,14 @@
 //! which camera is waited for, the rate) is shared and what they ask for (prepare, cancel) is posted to the plugin.
 
 use telescope_core::i18n::Fields;
-use super::feed::{BrowserFeed, BrowserHub, BrowserVideo, Sent};
+use super::feed::{BrowserFeed, BrowserHub, BrowserVideo, Device, Sent};
 use super::links::{Links, LINKS_FILE};
 use super::names::{Names, NoNames};
 use super::rtc::str_maker;
 use super::server::{BrowserServer, Camera, BROWSER_PORT};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use telescope_core::names::clean_name;
+use telescope_core::names::{clean_name, tag_for, with_tag};
 use telescope_core::settings::{off_default, reset_config};
 use std::net::IpAddr;
 use std::path::PathBuf;
@@ -376,12 +377,32 @@ fn about() -> SourceAbout {
     SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true }
 }
 
-/// What a camera is called: the first plain, later ones numbered, one made from a remembered browser by that browser.
+/// What a camera is called before a device has opened its link: the first plain, later ones numbered, one made from a remembered browser by that browser.
 fn camera_name(number: u32, label: &str) -> String {
     match (label, number) {
         ("", 0 | 1) => tr("Browser camera"),
         ("", n) => tr("Browser camera {n}").field("n", n.to_string()),
         (label, _) => label.to_string(),
+    }
+}
+
+/// The device that first opened a camera's link, which the camera is called by, as the settings file keeps it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct Named {
+    #[serde(flatten)]
+    device: Device,
+    /// What tells it from another camera called the same.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    tag: String,
+}
+
+impl Named {
+    /// As it was saved, with nothing in it that couldn't be shown.
+    fn read(value: &Value) -> Option<Named> {
+        let named = Named::deserialize(value).ok()?;
+        let device = Device { browser: clean_name(&named.device.browser), system: clean_name(&named.device.system), model: clean_name(&named.device.model) };
+        Some(Named { device, tag: clean_name(&named.tag) }).filter(|n| !n.device.shown().is_empty())
     }
 }
 
@@ -393,6 +414,14 @@ pub struct BrowserSource {
     /// Its place among the added ones (1 is the first), 0 for one with a name of its own.
     number: u32,
     label: String,
+    /// None until a device has opened its link.
+    named: Mutex<Option<Named>>,
+}
+
+impl BrowserSource {
+    fn named(&self) -> std::sync::MutexGuard<'_, Option<Named>> {
+        self.named.lock().unwrap_or_else(|e| e.into_inner())
+    }
 }
 
 impl StreamSource for BrowserSource {
@@ -400,7 +429,8 @@ impl StreamSource for BrowserSource {
         self.id.clone()
     }
     fn name(&self) -> String {
-        camera_name(self.number, &self.label)
+        let named = self.named().as_ref().map(|n| with_tag(&n.device.shown(), &n.tag));
+        named.filter(|_| self.label.is_empty()).unwrap_or_else(|| camera_name(self.number, &self.label))
     }
     fn about(&self) -> SourceAbout {
         about()
@@ -541,7 +571,7 @@ impl BrowserCameraPlugin {
         }));
         let shared = Arc::new(Shared { fps: AtomicU32::new(DEFAULT_FPS), ..Shared::default() });
         let first = Arc::new(BrowserSource { shared: shared.clone(), id: SOURCE_ID.into(), feed: hub.ensure(SOURCE_ID), number: 1,
-                                             label: String::new() });
+                                             label: String::new(), named: Mutex::default() });
         BrowserCameraPlugin {
             make_server, clock: Box::new(unix_now), addresses: Box::new(addresses), names: Box::new(NoNames), links: Links::default(),
             hub, shared, room, cameras: vec![first], started: Vec::new(), joining: false, join_again: false, cutting: false,
@@ -586,7 +616,9 @@ impl BrowserCameraPlugin {
         let ids: Vec<String> = self.cameras.iter().map(|c| c.id.clone()).collect();
         self.links.keep(&ids);
         self.tell_unsaved(h);
-        for camera in &self.cameras[1..] {
+        // The first one was offered before the settings were in and may have a name now
+        let first = usize::from(self.cameras[0].named().is_none());
+        for camera in &self.cameras[first..] {
             h.add_stream_source(camera.clone());
         }
         let offer = self.offer();
@@ -632,11 +664,34 @@ impl BrowserCameraPlugin {
     fn push_camera(&mut self, entry: Entry) {
         let feed = self.hub.ensure(&entry.id);
         let number = if entry.label.is_empty() { entry.number.max(2) } else { 0 };
-        self.cameras.push(Arc::new(BrowserSource { shared: self.shared.clone(), id: entry.id, feed, number, label: entry.label }));
+        self.cameras.push(Arc::new(BrowserSource { shared: self.shared.clone(), id: entry.id, feed, number, label: entry.label, named: Mutex::default() }));
     }
 
     fn camera(&self, id: &str) -> Option<&Arc<BrowserSource>> {
         self.cameras.iter().find(|c| c.id == id)
+    }
+
+    /// Each camera a device just opened for the first time is called by that device from now on.
+    fn name_cameras(&mut self, h: &mut dyn BrowserHost) {
+        for camera in &self.cameras {
+            let device = camera.feed.device();
+            if !camera.feed.connected() || device.shown().is_empty() || !camera.label.is_empty() || camera.named().is_some() {
+                continue;
+            }
+            let others: Vec<String> = self.cameras.iter().filter(|c| c.id != camera.id).map(|c| c.name()).collect();
+            let tag = tag_for(&device.shown(), &device.hints(), |name| others.iter().any(|o| o == name));
+            *camera.named() = Some(Named { device, tag });
+            h.add_stream_source(camera.clone());
+            h.schedule_save();
+        }
+    }
+
+    /// The link is for another device now, which the camera will be called by.
+    fn forget_name(&self, h: &mut dyn BrowserHost, camera: &Arc<BrowserSource>) {
+        if camera.named().take().is_some() {
+            h.add_stream_source(camera.clone());
+            h.schedule_save();
+        }
     }
 
     /// One nothing has connected to or bookmarked yet, which Add a source picks rather than making another.
@@ -740,7 +795,7 @@ impl BrowserCameraPlugin {
         let (kind, text) = if server.is_none() {
             if self.problem.is_empty() { ("status_dim", tr("Off")) } else { ("status_err", self.problem.clone()) }
         } else if let Some(feed) = feed.as_ref().filter(|f| f.connected()) {
-            let device = feed.device();
+            let device = feed.device().shown();
             let rtc_error = feed.rtc_error();
             if !rtc_error.is_empty() {
                 ("status_err", rtc_error)
@@ -760,7 +815,7 @@ impl BrowserCameraPlugin {
         let lines: Vec<String> = connected.iter().map(|c| {
             let out = h.stream_output(&c.id);
             let value = if out.is_empty() { tr("not streaming") } else { out };
-            let device = c.feed.device();
+            let device = c.feed.device().shown();
             tr("{label}: {value}").field("label", if device.is_empty() { c.name() } else { device }).field("value", &value)
         }).collect();
         let mic = match (&server, &feed) {
@@ -1042,6 +1097,7 @@ impl BrowserCameraPlugin {
         let Some(camera) = self.camera(&self.selected_id).cloned() else { return };
         self.links.renew(&camera.id);
         self.cut_off(h, &camera);
+        self.forget_name(h, &camera);
         self.tell_unsaved(h);
         let offer = self.offer();
         h.emit(offer);
@@ -1146,6 +1202,7 @@ impl BrowserCameraPlugin {
             let offer = self.offer();
             h.emit(offer);
         }
+        self.name_cameras(h);
         self.note_streams(h);
         self.update_room(h);
         self.join_waiting(h);
@@ -1173,7 +1230,7 @@ impl BrowserCameraPlugin {
     }
 
     /// The cameras and the address picked are not part of the card's Reset.
-    const RESET_KEPT: &'static [&'static str] = &["cameras", "known", "address"];
+    const RESET_KEPT: &'static [&'static str] = &["cameras", "devices", "known", "address"];
 
     fn defaults() -> Value {
         json!({"size": DEFAULT_SIZE, "fps": DEFAULT_FPS, "address": "", "cameras": []})
@@ -1229,6 +1286,7 @@ impl BrowserCameraPlugin {
         if sid == SOURCE_ID {
             self.links.renew(sid);
             self.cut_off(h, &camera);
+            self.forget_name(h, &camera);
         } else {
             self.cameras.retain(|c| c.id != sid);
             self.links.remove(sid);
@@ -1253,6 +1311,10 @@ impl BrowserCameraPlugin {
         let cameras: Vec<Value> = self.cameras[1..].iter()
             .map(|c| Entry { id: c.id.clone(), number: c.number, label: c.label.clone() }.value()).collect();
         let mut out = json!({"size": self.size, "fps": self.fps, "address": self.picked, "cameras": cameras});
+        let devices: Map<String, Value> = self.cameras.iter().filter_map(|c| Some((c.id.clone(), serde_json::to_value(c.named().as_ref()?).ok()?))).collect();
+        if !devices.is_empty() {
+            out["devices"] = Value::Object(devices);
+        }
         // An earlier version's list, until ready() has made cameras of it
         if !self.known.is_empty() {
             let known: Map<String, Value> = self.known.iter().map(|(bid, s)| (bid.clone(), json!({"name": s.name, "seen": s.seen}))).collect();
@@ -1274,6 +1336,13 @@ impl BrowserCameraPlugin {
         for value in cfg.get("cameras").and_then(Value::as_array).into_iter().flatten() {
             if let Some(entry) = Entry::read(value).filter(|e| self.camera(&e.id).is_none()) {
                 self.push_camera(entry);
+            }
+        }
+        for camera in &self.cameras {
+            let named = cfg.get("devices").and_then(|d| d.get(&camera.id)).and_then(Named::read);
+            let mut now = camera.named();
+            if now.is_none() {
+                *now = named;
             }
         }
         self.known = cfg.get("known").and_then(Value::as_object).map(|known| known.iter().filter_map(|(bid, e)| {
