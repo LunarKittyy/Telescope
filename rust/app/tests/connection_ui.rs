@@ -25,6 +25,7 @@ fn window(doc: &str) -> ComponentInstance {
     offscreen::install();
     let mut compiler = Compiler::default();
     compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
+    compiler.set_include_paths(vec![telescope_ui_kit::library_path().join("menus")]); // the kit's menus, as the app has them
     compiler.set_file_loader(|path: &Path| {
         let found = path.ends_with("plugin/connection.slint").then(|| Ok(include_str!("../../crates/link/ui/connection.slint").to_string()));
         Box::pin(async move { found })
@@ -181,11 +182,23 @@ fn wait(w: &ComponentInstance) {
     }
 }
 
+/// What does something under this name, not a text with the same words.
+fn control(w: &ComponentInstance, label: &str) -> Option<ElementHandle> {
+    use i_slint_backend_testing::AccessibleRole::Text;
+    ElementHandle::find_by_accessible_label(w, label).find(|e| e.accessible_role().is_some_and(|role| role != Text))
+}
+
+/// Picks what's called this in a menu or a bubble, where a place in the window isn't known.
+fn pick(w: &ComponentInstance, label: &str) {
+    control(w, label).unwrap_or_else(|| panic!("nothing called {label} to pick")).invoke_accessible_default_action();
+    settle(w);
+}
+
 /// Picks something in the menu of a source's row.
 fn from_menu(w: &ComponentInstance, source: &str, what: &str) {
     press(w, &format!("More for {source}"));
     wait(w);
-    press(w, what);
+    pick(w, what);
     wait(w);
 }
 
@@ -255,26 +268,47 @@ fn a_colour_is_picked_from_a_rows_menu_with_the_keys_and_the_focus_comes_back() 
     let said = said_by(&w);
     w.set_property("rows", rows(3)).unwrap();
     settle(&w);
-    from_menu(&w, "Phone 2", "Colour");
+    let key = |k: slint::platform::Key| { press_key(&w, &slint::SharedString::from(k)); settle(&w); };
+    // Tab as far as the last row's eye, which says when Enter presses it; its three dots are next
+    for _ in 0..20 {
+        key(slint::platform::Key::Tab);
+        press_key(&w, "\n");
+        if said.borrow().last().is_some_and(|s| s == "hide id-2") {
+            break;
+        }
+        if control(&w, "Rename").is_some() {
+            wait(&w);
+            key(slint::platform::Key::Escape);
+            wait(&w);
+        }
+    }
+    assert_eq!(said.borrow().last().unwrap(), "hide id-2");
+    said.borrow_mut().clear();
+    key(slint::platform::Key::Tab);
+    press_key(&w, "\n");
+    wait(&w);
+    key(slint::platform::Key::DownArrow);
+    key(slint::platform::Key::DownArrow);
+    press_key(&w, "\n");
+    wait(&w);
     let picked = |name: &str| ElementHandle::find_by_accessible_label(&w, &format!("Colour: {name}")).next().unwrap_or_else(|| panic!("no {name}")).accessible_checked();
     assert_eq!(picked("Default"), Some(true));
-    let key = |k: slint::platform::Key| { press_key(&w, &slint::SharedString::from(k)); settle(&w); };
     key(slint::platform::Key::RightArrow);
     key(slint::platform::Key::DownArrow);
     assert_eq!(*said.borrow(), ["id-2 rose", "id-2 green"], "the arrows pick as they move");
     for (name, colour) in telescope_core::source::SOURCE_COLOURS.map(|c| (format!("{}{}", c[..1].to_uppercase(), &c[1..]), c)) {
-        press(&w, &format!("Colour: {name}"));
+        pick(&w, &format!("Colour: {name}"));
         assert_eq!(said.borrow().last().unwrap(), &format!("id-2 {colour}"));
     }
-    press(&w, "Colour: Default");
+    pick(&w, "Colour: Default");
     assert_eq!(said.borrow().last().unwrap(), "id-2 ", "one click goes back to its kind's");
     key(slint::platform::Key::Escape);
     wait(&w);
-    assert_eq!(ElementHandle::find_by_accessible_label(&w, "Colour: Default").count(), 0);
+    assert!(control(&w, "Colour: Default").is_none());
     // Back on the row's button: Enter opens its menu again
     press_key(&w, "\n");
     wait(&w);
-    assert_eq!(ElementHandle::find_by_accessible_label(&w, "Rename").count(), 1);
+    assert!(control(&w, "Rename").is_some());
 }
 
 fn a_rows_menu_opens_upwards_near_the_bottom_of_the_window() {
@@ -287,10 +321,17 @@ fn a_rows_menu_opens_upwards_near_the_bottom_of_the_window() {
         if up {
             w.set_global_property("WindowBox", "height", Value::Number(f64::from(button[3]) + 40.0)).unwrap();
         }
+        let picture = || offscreen::draw(w.window(), 600.0, 620.0, 1.0).unwrap();
+        let before = picture();
         press(&w, &format!("More for Phone {row}"));
         wait(&w);
-        let (first, last) = (place(&w, "Rename"), place(&w, "Remove"));
-        assert!(if up { last[3] <= button[1] } else { first[1] >= button[3] }, "row {row}: {first:?} to {last:?} at {button:?}");
+        assert!(control(&w, "Remove").is_some());
+        // Only the menu reaches this far right of the button
+        let after = picture();
+        let x = button[2] as u32 + 40;
+        let drawn: Vec<u32> = (0..after.height).filter(|y| { let at = ((y * after.width + x) * 4) as usize; before.rgba[at..at + 3] != after.rgba[at..at + 3] }).collect();
+        let (first, last) = (drawn[0] as f32, drawn[drawn.len() - 1] as f32);
+        assert!(if up { last <= button[3] && first < button[1] - 60.0 } else { first >= button[1] && last > button[3] + 60.0 }, "row {row}: {first} to {last} at {button:?}");
         press_key(&w, &slint::SharedString::from(slint::platform::Key::Escape));
         wait(&w);
     }
@@ -405,10 +446,11 @@ fn a_remembered_browser_can_be_removed_but_not_renamed_or_hidden() {
     }]));
     w.set_property("rows", browser).unwrap();
     settle(&w);
-    let count = |label: &str| ElementHandle::find_by_accessible_label(&w, label).count();
-    assert_eq!(count("Hide Chrome from the picker"), 0);
+    let there = |label: &str| control(&w, label).is_some();
+    assert!(!there("Hide Chrome from the picker"));
     press(&w, "More for Chrome");
-    assert_eq!((count("Rename"), count("Colour"), count("Remove")), (0, 1, 1));
+    wait(&w);
+    assert_eq!((there("Rename"), there("Colour"), there("Remove")), (false, true, true));
 }
 
 fn the_virtual_camera_question_comes_with_the_startup_choice() {
