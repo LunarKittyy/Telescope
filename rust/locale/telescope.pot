@@ -1977,10 +1977,6 @@ msgid "Dynamic bitrate"
 msgstr ""
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr ""
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr ""
 
@@ -2402,6 +2398,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
+msgstr ""
+
+#, python-brace-format
+msgid "Frames ran late: {size}"
 msgstr ""
 
 msgid "Frames to collect"
@@ -3348,6 +3348,10 @@ msgstr ""
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr ""
 
@@ -3506,6 +3510,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6281,6 +6289,10 @@ msgstr ""
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr ""
 
@@ -7219,6 +7231,10 @@ msgstr ""
 msgid "Telescope had to close"
 msgstr ""
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr ""
 
@@ -7229,6 +7245,10 @@ msgid "Telescope is evening out the two phones' brightness and colour, which tak
 msgstr ""
 
 msgid "Telescope is falling behind"
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
 msgstr ""
 
 msgid "Telescope is still running"
@@ -7631,6 +7651,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
 msgstr ""
 
 #, python-brace-format
@@ -8311,6 +8335,9 @@ msgstr ""
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr ""
@@ -8342,6 +8369,9 @@ msgid "This computer isn't on a network"
 msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
+msgstr ""
+
+msgid "This counts for every camera."
 msgstr ""
 
 #, python-brace-format

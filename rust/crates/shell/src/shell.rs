@@ -325,6 +325,8 @@ pub struct Streams {
     pub can_hand_over: Vec<String>,
     /// The streams the panels don't show (Sessions.background), for host.background_streams.
     pub background: Vec<telescope_core::host::BackgroundStream>,
+    /// Every stream, the shown one first, for host.running_cameras.
+    pub running: Vec<telescope_core::host::RunningCamera>,
     /// The shown stream's URL, for host.packets_problem.
     pub url: Option<String>,
 }
@@ -549,7 +551,7 @@ pub struct State {
     pub save_failure_notified: bool,
     /// A reset has written the settings file and saving is shut until the restart: the copy it set aside first (None: there was no file).
     pub(crate) reset_pending: Option<Option<std::path::PathBuf>>,
-    /// Settings of phones that were switched away from while the file couldn't be written: saved again with the next save, and handed back if their phone comes back first.
+    /// Settings of phones the panels left while the file couldn't be written: saved again with the next save, and handed back if their phone comes back first.
     unsaved_profiles: Vec<PluginSection>,
     /// Phones whose settings were copied to a new id: the old entries go once a save has written the new pairing.
     forget_after_save: Vec<String>,
@@ -1424,23 +1426,46 @@ impl State {
     /// _save_profile: the named plugins' device-local settings stored as id's.
     pub fn save_profile(&mut self, id: Option<&str>, names: &[String]) {
         let Some(id) = id.filter(|i| !i.is_empty()) else { return };
-        let Ok(mut cfg) = self.file.load_strict() else { return };
-        let saved = profiles::device_plugin_configs(&cfg, Some(id));
+        let loaded = self.file.load_strict();
+        let saved = loaded.as_ref().map(|cfg| profiles::device_plugin_configs(cfg, Some(id))).unwrap_or_default();
         let sections: Vec<PluginSection> = (0..self.slots.len())
             .filter(|&i| self.slots[i].info.device_local && names.contains(&self.slots[i].info.name))
             .filter_map(|i| {
                 let name = &self.slots[i].info.name;
                 self.config_of(i, saved.get(name)).map(|config| PluginSection { plugin: name.clone(), device: Some(id.into()), config })
             }).collect();
-        let window = WindowState::from_config(&cfg);
-        merge_for_save(&mut cfg, &window, &sections);
-        profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
-        self.file.save(&mut cfg);
+        self.save_sections(loaded, sections);
+    }
+
+    /// Saves these settings of a camera the panels leave, or keeps them until a save works, since the next camera's are about to replace them.
+    fn save_sections(&mut self, loaded: std::io::Result<Value>, sections: Vec<PluginSection>) {
+        let saved = loaded.is_ok_and(|mut cfg| {
+            let window = WindowState::from_config(&cfg);
+            merge_for_save(&mut cfg, &window, &sections);
+            profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
+            self.file.save(&mut cfg)
+        });
+        self.unsaved_profiles.retain(|u| !sections.iter().any(|s| (&s.plugin, &s.device) == (&u.plugin, &u.device)));
+        if !saved && !sections.is_empty() {
+            self.unsaved_profiles.extend(sections);
+            self.note_save_failure();
+            self.effects.push(Effect::SaveSoon);
+        }
+    }
+
+    /// The settings file with what couldn't be saved yet.
+    pub(crate) fn settings_now(&self) -> Value {
+        let mut cfg = self.file.load();
+        if !self.unsaved_profiles.is_empty() {
+            let window = WindowState::from_config(&cfg);
+            merge_for_save(&mut cfg, &window, &self.unsaved_profiles);
+        }
+        cfg
     }
 
     /// _apply_device_profile for the named plugins only: their defaults, then id's saved settings.
     pub fn apply_profile(&mut self, id: Option<&str>, names: &[String]) {
-        let cfg = self.file.load();
+        let cfg = self.settings_now();
         let saved = profiles::device_plugin_configs(&cfg, id);
         for i in 0..self.slots.len() {
             let (name, local, defaults) = (self.slots[i].info.name.clone(), self.slots[i].info.device_local, self.slots[i].defaults.clone());
@@ -1815,6 +1840,8 @@ impl State {
         if let Some(read) = self.file.reread_after_unread_start() {
             return match read {
                 Ok(mut cfg) => {
+                    // What was kept of cameras left meanwhile came from the defaults too
+                    self.unsaved_profiles.clear();
                     self.apply_config(&mut cfg);
                     // As at the start: Connection takes the restored selection as the one whose settings the panels hold
                     self.each(|p, host| p.on_plugins_ready(host));
@@ -1888,18 +1915,7 @@ impl State {
         self.let_go();
         let loaded = self.file.load_strict();
         let sections = self.profile_sections(loaded.as_ref().unwrap_or(&json!({})), prev);
-        let saved = loaded.is_ok_and(|mut cfg| {
-            let window = WindowState::from_config(&cfg);
-            merge_for_save(&mut cfg, &window, &sections);
-            profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
-            self.file.save(&mut cfg)
-        });
-        self.unsaved_profiles.retain(|u| !sections.iter().any(|s| (&s.plugin, &s.device) == (&u.plugin, &u.device)));
-        if !saved && !sections.is_empty() {
-            // The old phone's settings are about to be replaced by the new one's: keep them here until a save works
-            self.unsaved_profiles.extend(sections);
-            self.note_save_failure();
-        }
+        self.save_sections(loaded, sections);
         if self.streams.streaming || self.streams.starting {
             self.effects.push(Effect::StopAll);
             self.effects.push(Effect::FinishSwitch { new: new.map(String::from), start: true });
@@ -1926,14 +1942,7 @@ impl State {
         if stands_in {
             self.waits_for = prev;
         }
-        let mut cfg = self.file.load();
-        // A phone that was switched away from while saving failed gets back what it had, not the older file's
-        let (back, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unsaved_profiles).into_iter().partition(|s| s.device.is_some() && s.device.as_deref() == new);
-        self.unsaved_profiles = rest;
-        if !back.is_empty() {
-            let window = WindowState::from_config(&cfg);
-            merge_for_save(&mut cfg, &window, &back);
-        }
+        let cfg = self.settings_now();
         self.apply_device_profile(new, &cfg);
         self.bus.emit(Event::DeviceChanged { source_id: new.unwrap_or("").to_string() });
         if start {
@@ -2583,6 +2592,20 @@ mod tests {
         assert!(!s.save_now(), "the window tries again");
         locked(&s, 0o600);
         assert_eq!(s.file.load()["devices"]["PhoneB"]["plugin_configs"]["transforms"]["zoom"], 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_camera_left_while_the_file_could_not_be_read_keeps_its_saved_settings() {
+        let mut s = state();
+        s.file.save(&mut json!({"devices": {"A": {"plugin_configs": {"transforms": {"zoom": 3}}}}}));
+        s.register(stub("transforms", json!({"zoom": 2}), true).0).unwrap();
+        locked(&s, 0o000);
+        s.apply_saved_config();
+        s.save_profile(Some("A"), &["transforms".into()]);
+        locked(&s, 0o600);
+        assert!(s.save_now() && s.save_now());
+        assert_eq!(s.file.load()["devices"]["A"]["plugin_configs"]["transforms"]["zoom"], 3);
     }
 
     fn stub_added(name: &str, title: &str, added: bool) -> Box<dyn Plugin> {

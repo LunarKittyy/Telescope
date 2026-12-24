@@ -144,7 +144,7 @@ impl HostSettings for Ctx<'_> {
         self.state.slots.iter().filter(|s| s.info.in_presets && !s.info.name.is_empty()).map(|s| s.info.name.clone()).collect()
     }
     fn device_config(&self, source_id: Option<&str>, plugin_name: &str) -> Value {
-        profiles::device_config(&self.state.file.load(), source_id, plugin_name)
+        profiles::device_config(&self.state.settings_now(), source_id, plugin_name)
     }
     fn has_device_settings(&self, name: &str) -> bool {
         profiles::has_device_settings(&self.state.file.load(), name)
@@ -247,6 +247,9 @@ impl HostStreams for Ctx<'_> {
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.state.streams.background.clone()
+    }
+    fn running_cameras(&self) -> Vec<telescope_core::host::RunningCamera> {
+        self.state.streams.running.clone()
     }
     /// StreamFlow::pick_source's answer, known now from the streams as they are: the host takes over (moving the panels
     /// to a stream that's up, or swapping the focused stream while several run or are in the grid); false leaves the pick to the caller.

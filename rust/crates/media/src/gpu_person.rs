@@ -12,7 +12,9 @@ const PIXELS: usize = WIDTH * HEIGHT;
 /// Where person.wgsl leaves how certain the model was, after the two pictures it keeps.
 const WORD_AT: u64 = (2 * PIXELS * 16) as u64;
 /// Pictures' worth of room the shader works in after the layers' own.
-const WORK: usize = 7;
+const WORK: usize = 10;
+/// The layers of what the composite reads, as person.wgsl's lines_down, carry and hairs fill them.
+const LAYERS: u32 = 5;
 const NONE: u32 = u32::MAX;
 /// A card that takes longer than this for one mask leaves the finding to the processor.
 const SLOWEST: std::time::Duration = std::time::Duration::from_millis(10);
@@ -34,7 +36,8 @@ pub(super) struct PersonKit {
     layers: [Vec<(wgpu::ComputePipeline, u32, [u32; 3])>; 2],
     before: wgpu::ComputePipeline,
     certain: wgpu::ComputePipeline,
-    after: Vec<wgpu::ComputePipeline>,
+    /// What happens to the mask after the model, in order, each with where its settings start.
+    after: Vec<(wgpu::ComputePipeline, u32)>,
     net_group: wgpu::BindGroup,
     picture_layout: wgpu::BindGroupLayout,
     data: wgpu::Buffer,
@@ -105,11 +108,11 @@ fn settings_entry(binding: u32, has_dynamic_offset: bool) -> wgpu::BindGroupLayo
     }
 }
 
-fn target_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+fn target_entry(binding: u32, view_dimension: wgpu::TextureViewDimension) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::WriteOnly, format: wgpu::TextureFormat::Rgba16Float, view_dimension: wgpu::TextureViewDimension::D2 },
+        ty: wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::WriteOnly, format: wgpu::TextureFormat::Rgba16Float, view_dimension },
         count: None,
     }
 }
@@ -138,7 +141,7 @@ impl PersonKit {
         let net_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("person net"), entries: &[storage_entry(0, false), storage_entry(1, true), settings_entry(2, true)] });
         let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("person picture"),
-            entries: &[for_compute(super::tex_entry(0)), for_compute(super::tex_entry(1)), for_compute(super::tex_entry(2)), for_compute(super::sampler_entry(3)), storage_entry(4, false), settings_entry(5, false), target_entry(6), target_entry(7)],
+            entries: &[for_compute(super::tex_entry(0)), for_compute(super::tex_entry(1)), for_compute(super::tex_entry(2)), for_compute(super::sampler_entry(3)), storage_entry(4, false), settings_entry(5, false), target_entry(6, wgpu::TextureViewDimension::D2Array), target_entry(7, wgpu::TextureViewDimension::D2)],
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("person"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("person"), bind_group_layouts: &[Some(&net_layout), Some(&picture_layout)], immediate_size: 0 });
@@ -171,6 +174,14 @@ impl PersonKit {
             (pipeline.clone(), at, groups)
         }).collect();
         let layers = [shaped(false), shaped(true)];
+        // Which of the work pictures each round after the model takes the mask from and leaves it in
+        let mut turned = |from: usize, to: usize| {
+            let at = settings.len() as u32;
+            settings.extend(bytes(&[from, to].map(|i| (net.room + i * PIXELS) as u32)));
+            settings.resize(settings.len() + apart as usize - 8, 0);
+            at
+        };
+        let (there, back) = (turned(0, 7), turned(7, 0));
         let filled = |label, usage, data: &[u8]| {
             let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: data.len() as u64, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: true });
             buffer.slice(..).get_mapped_range_mut().expect("it was made mapped").copy_from_slice(data);
@@ -194,15 +205,23 @@ impl PersonKit {
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &settings, offset: 0, size: std::num::NonZeroU64::new(64) }) },
             ],
         });
-        let after = ["firm_across", "firm_down", "pull_in", "means_across", "lines", "lines_across", "lines_down"].map(make).into();
+        let fitted = [make("means_across"), make("lines"), make("lines_across")];
+        let put_right = make("put_right");
+        // Twice the mask is put right by the picture's edges, then the edge itself is drawn
+        let mut after: Vec<_> = ["firm_across", "firm_down", "decide"].map(|entry| (make(entry), 0)).into();
+        for (at, last) in [(there, put_right.clone()), (back, put_right), (back, make("lines_down"))] {
+            after.extend(fitted.iter().cloned().chain([last]).map(|pipeline| (pipeline, at)));
+        }
+        after.insert(after.len() - 4, (make("pull_in"), there));
+        after.extend(["beside", "blocks", "blocks_around", "carry", "uneven", "blocks", "blocks_around", "hairs"].map(|entry| (make(entry), back)));
         Ok(PersonKit { layers, before: make("shrink"), certain: make("certain"), after, net_group, picture_layout, data, took: std::time::Duration::ZERO })
     }
 
     pub(super) fn state(&self, gpu: &Gpu, size: (u32, u32)) -> PersonState {
         let (across, down) = grid(size.0 as usize, size.1 as usize);
-        let target = |label| gpu.device.create_texture(&wgpu::TextureDescriptor {
+        let target = |label, layers| gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
-            size: wgpu::Extent3d { width: across as u32, height: down as u32, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d { width: across as u32, height: down as u32, depth_or_array_layers: layers },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -214,8 +233,8 @@ impl PersonKit {
         PersonState {
             kept: buffer("person kept", WORD_AT + 16, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC),
             settings: buffer("person frame", 64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST),
-            fit: target("person fit"),
-            room: target("person room"),
+            fit: target("person fit", LAYERS),
+            room: target("person room", 1),
             turn: 0,
             last: None,
             skipped: false,
@@ -284,8 +303,9 @@ impl PersonKit {
             pass.set_pipeline(&self.certain);
             pass.dispatch_workgroups(1, 1, 1);
         }
-        for pipeline in self.after.iter().skip(usize::from(follows == 2)) {
+        for (pipeline, at) in self.after.iter().skip(usize::from(follows == 2)) {
             pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &self.net_group, &[*at]);
             pass.dispatch_workgroups(whole[0], whole[1], 1);
         }
         drop(pass);

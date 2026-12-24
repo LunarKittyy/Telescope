@@ -1983,10 +1983,6 @@ msgid "Dynamic bitrate"
 msgstr "动态码率"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "动态码率正在跟随连接：{n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "动态模式已将帧率降至 {fps} fps，以适应较慢的连接。"
 
@@ -2409,6 +2405,10 @@ msgstr "手机采集和虚拟相机输出的每秒帧数。调低可节省流量
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "帧处理延迟，相机无法使用超过 {sent} 的尺寸，已改选 {picked}"
+
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
 
 msgid "Frames to collect"
 msgstr "要收集的帧数"
@@ -3351,6 +3351,10 @@ msgstr "节电时使用轻量效果"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "与相机一致"
 
@@ -3509,6 +3513,10 @@ msgstr "降低帧率"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6278,6 +6286,10 @@ msgstr "小"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "缩小串流尺寸"
 
@@ -7215,6 +7227,10 @@ msgstr "Telescope 不会转发此相机的麦克风。如需使用，请在使�
 msgid "Telescope had to close"
 msgstr "Telescope 已意外关闭"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope 已在运行"
 
@@ -7226,6 +7242,10 @@ msgstr "Telescope 正在均衡两台手机的亮度和色彩，这需要几秒�
 
 msgid "Telescope is falling behind"
 msgstr "Telescope 运行落后"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope 仍在运行"
@@ -7641,6 +7661,10 @@ msgstr "电脑太慢，无法运行正在使用的效果。"
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "连接仅设为 USB：{why}。切换到自动即可改用 Wi-Fi。"
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8334,6 +8358,9 @@ msgstr "这台电脑已允许 Telescope 不经 adb 使用 USB 线，无需配置
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "此电脑暂时无法连接 {phone}。请解锁手机，点按 USB 通知，选择“文件传输”，然后再试一次。"
@@ -8366,6 +8393,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "这台电脑当前未连接网络。请通过 USB 配对。"
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -11339,6 +11369,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "绘制 MediaPipe 检测到的人体骨架。不会显示在相机输出中。"
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "动态码率正在跟随连接：{n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "每台手机都有各自的相机设置，浏览器修改过设置后也一样。移除手机时，会同时在手机上取消配对。"

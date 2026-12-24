@@ -15,10 +15,14 @@ fn figure(w: usize, h: usize, shift: f32) -> Frame {
     Frame::new(w as u32, h as u32, PixelFormat::I420, data)
 }
 
-/// A finder whose lines come from this mask instead of the model's.
+/// A finder whose edges come from this mask instead of the model's.
 fn fitted(frame: &Frame, mask: Vec<f32>, cut: &PersonCut) -> PersonFinder {
-    let mut finder = PersonFinder { grid: (WIDTH, HEIGHT), now: (small_yuv(frame, WIDTH, HEIGHT).unwrap(), Vec::new()), person: pulled_in(&mask, WIDTH, cut.pull_in), ..PersonFinder::default() };
-    finder.fit(cut);
+    drawn_from(frame, mask, cut, false)
+}
+
+fn drawn_from(frame: &Frame, mask: Vec<f32>, cut: &PersonCut, less: bool) -> PersonFinder {
+    let mut finder = PersonFinder { grid: (WIDTH, HEIGHT), now: (small_yuv(frame, WIDTH, HEIGHT).unwrap(), Vec::new()), person: mask, ..PersonFinder::default() };
+    finder.fit(cut, less);
     finder.sort_runs();
     finder
 }
@@ -46,6 +50,15 @@ fn the_edge_is_the_pictures_own_and_not_the_masks() {
 }
 
 #[test]
+fn with_less_work_the_edge_is_still_the_pictures_own() {
+    let frame = figure(1280, 720, 0.0);
+    let finder = drawn_from(&frame, rough_mask(&frame, 1), &PersonCut::default(), true);
+    let wrong = share(&finder, &frame).iter().zip(frame.data.iter()).filter(|(s, y)| (**s > 127) != (**y < 110)).count();
+    assert!(wrong < 2 * 720 * 5 / 4, "{wrong} pixels on the wrong side");
+    assert!(finder.hairs.iter().all(|h| h[4] == 0.0), "no loose hairs then");
+}
+
+#[test]
 fn a_mask_of_nobody_shows_nothing_and_one_of_everything_all() {
     let frame = figure(640, 360, 0.0);
     for (of, shown) in [(0.0, 0), (1.0, 255)] {
@@ -62,7 +75,7 @@ fn a_run_that_is_skipped_gives_what_working_it_out_gives() {
     let mut finder = fitted(&frame, rough_mask(&frame, 1), &PersonCut { soft: 0.3, pull_in: 1.5, ..PersonCut::default() });
     let quick = share(&finder, &frame);
     for runs in &mut finder.runs {
-        *runs = vec![Run { from: 0, to: WIDTH + 1, all: None }];
+        *runs = vec![Run { from: 0, to: WIDTH + 1, holds: Holds::Edge }];
     }
     assert_eq!(quick, share(&finder, &frame));
 }
@@ -81,8 +94,11 @@ fn what_is_behind_goes_everywhere_but_over_the_person() {
             let mut out = frame.clone();
             finder.lay_behind(&mut out, room);
             for (i, (o, (own, s))) in out.data.iter().zip(frame.data.iter().zip(&share)).enumerate().take(w * h) {
-                let want = (f32::from(*own) * f32::from(*s) + 200.0 * f32::from(255 - s)) / 255.0;
-                assert!((f32::from(*o) - want).abs() <= 1.0, "luma {i}: {o} instead of {want}");
+                let (o, own, part) = (f32::from(*o), f32::from(*own), f32::from(*s) / 255.0);
+                let want = own * part + 200.0 * (1.0 - part);
+                // Half and half, the wall that was behind the figure goes, and at most to the figure's own 60
+                let least = if *s == 0 || *s == 255 { want } else { want - (own - 60.0).max(0.0) - 2.0 };
+                assert!(o <= want + 3.0 && o >= least - 1.0, "luma {i}: {o} instead of {least} to {want}");
             }
             // Chroma where all four of its luma pixels are one or the other
             for i in 0..cw * ch {
@@ -230,6 +246,104 @@ fn nothing_away_from_the_masks_edge_is_shown_for_its_colour() {
     assert_eq!(shown, 0);
 }
 
+/// A 1280 x 720 picture with each pixel's luma by its place, no colour in it.
+fn drawn(luma: impl Fn(usize, usize) -> u8) -> Frame {
+    let mut data = vec![128; PixelFormat::I420.size(1280, 720)];
+    data[..1280 * 720].iter_mut().enumerate().for_each(|(i, v)| *v = luma(i % 1280, i / 1280));
+    Frame::new(1280, 720, PixelFormat::I420, data)
+}
+
+/// A mask that is person from this column of the small picture on.
+fn from_column(column: usize) -> Vec<f32> {
+    (0..PIXELS).map(|i| f32::from(u8::from(i % WIDTH >= column))).collect()
+}
+
+#[test]
+fn a_person_in_the_walls_own_colour_keeps_a_crisp_outline() {
+    let frame = drawn(|_, _| 120);
+    let share = share(&fitted(&frame, from_column(128), &PersonCut::default()), &frame);
+    let row = &share[360 * 1280..][..1280];
+    assert!(row[..636].iter().all(|v| *v == 0) && row[644..].iter().all(|v| *v == 255), "{:?}", &row[630..650]);
+}
+
+#[test]
+fn the_edge_is_where_a_half_covered_pixel_of_the_mask_puts_it() {
+    for covered in [0.3, 0.5, 0.7] {
+        // Five pixels of the picture to one of the mask, and the figure begins this far into column 128
+        let begins = 645 - (covered * 5.0) as usize;
+        let frame = drawn(|x, _| if x >= begins { 60 } else { 190 });
+        let mut mask = from_column(129);
+        mask.iter_mut().skip(128).step_by(WIDTH).for_each(|m| *m = covered);
+        let share = share(&fitted(&frame, mask, &PersonCut::default()), &frame);
+        let row = &share[360 * 1280..][..1280];
+        assert!(row[begins - 1] < 30 && row[begins] > 225, "{covered}: {:?}", &row[begins - 5..begins + 5]);
+    }
+}
+
+#[test]
+fn a_bright_strand_well_inside_never_lets_the_room_through() {
+    // The strand has the wall's colour, eight pixels of the mask from the edge
+    let frame = drawn(|x, _| if x < 640 || (680..684).contains(&x) { 190 } else { 60 });
+    let share = share(&fitted(&frame, from_column(128), &PersonCut::default()), &frame);
+    assert!(share.iter().enumerate().all(|(i, v)| i % 1280 < 650 || *v == 255));
+}
+
+#[test]
+fn the_wall_does_not_come_along_in_a_half_covered_pixel() {
+    let frame = drawn(|x, _| match x { 0..640 => 210, 640 => 130, _ => 50 });
+    let finder = fitted(&frame, from_column(128), &PersonCut::default());
+    let part = f32::from(share(&finder, &frame)[360 * 1280 + 640]) / 255.0;
+    assert!((0.2..0.8).contains(&part), "{part}");
+    for room in [20u8, 120, 230] {
+        let (mut out, whole) = (frame.clone(), vec![room; 1280 * 720]);
+        finder.lay_behind(&mut out, &[(); 3].map(|()| Behind::Whole(&whole)));
+        let (got, laid_over) = (f32::from(out.data[360 * 1280 + 640]), 130.0 * part + f32::from(room) * (1.0 - part));
+        assert!(got < laid_over - 10.0, "{got} is as bright as with the wall in it ({laid_over}), over {room}");
+        assert!(got >= 50.0 * part + f32::from(room) * (1.0 - part) - 4.0, "{got} is darker than the figure over {room}");
+        assert_eq!((out.data[360 * 1280 + 600], out.data[360 * 1280 + 700]), (room, 50));
+    }
+}
+
+#[test]
+fn a_loose_hair_stays_a_line_in_front_of_an_even_wall_only() {
+    // A hair two pixels thick, 25 pixels out of the figure, with the wall even or striped behind it
+    let picture = |stripes: usize| drawn(move |x, y| if x >= 640 || ((615..640).contains(&x) && (360..362).contains(&y)) { 40 } else if x / 6 % 2 < stripes { 150 } else { 190 });
+    let shown = |frame: &Frame| {
+        let share = share(&fitted(frame, from_column(128), &PersonCut::default()), frame);
+        [360, 350, 370].map(|y: usize| share[y * 1280 + 620..][..12].iter().map(|v| u32::from(*v)).sum::<u32>() / 12)
+    };
+    let [hair, above, below] = shown(&picture(0));
+    // Faint is enough: with a hair this dark the wall itself hardly counts as even any more
+    assert!(hair > 80 && above == 0 && below == 0, "{hair} on the hair, {above} and {below} beside it");
+    let [_, above, below] = shown(&picture(1));
+    assert_eq!((above, below), (0, 0), "a striped wall is no hair");
+}
+
+#[test]
+fn five_and_the_blocks_are_plain_means() {
+    let of: Vec<f32> = (0..PIXELS).map(|i| ((i * 7919) % 13) as f32).collect();
+    let at = |x: i32, y: i32| of[y.clamp(0, HEIGHT as i32 - 1) as usize * WIDTH + x.clamp(0, WIDTH as i32 - 1) as usize];
+    let (around, blocks) = (five(&of, WIDTH), fourth(&of, WIDTH));
+    for (x, y) in [(0, 0), (2, 70), (255, 143), (254, 1)] {
+        let slow: f32 = (-2..=2).flat_map(|dy| (-2..=2).map(move |dx| (dx, dy))).map(|(dx, dy)| at(x + dx, y + dy)).sum::<f32>() / 25.0;
+        assert!((around[y as usize * WIDTH + x as usize] - slow).abs() < 1e-3, "{x}, {y}");
+    }
+    let slow: f32 = (0..16).map(|k| at(8 + k % 4, 12 + k / 4)).sum::<f32>() / 16.0;
+    assert!((blocks[3 * WIDTH / 4 + 2] - slow).abs() < 1e-3);
+    // And scaled up again straight between the middles of the blocks, the outer ones reaching to the edge
+    let up = scaled_up(&blocks, WIDTH, HEIGHT);
+    for (x, y) in [(0, 0), (9, 13), (255, 143), (130, 1)] {
+        let [(left, along), (top, down)] = [(x, WIDTH / 4), (y, HEIGHT / 4)].map(|(i, n)| {
+            let at = ((i as f32 + 0.5) / 4.0 - 0.5).clamp(0.0, n as f32 - 1.0);
+            (at as usize, at.fract())
+        });
+        let block = |x: usize, y: usize| blocks[y.min(HEIGHT / 4 - 1) * WIDTH / 4 + x.min(WIDTH / 4 - 1)];
+        let across = |y: usize| block(left, y) * (1.0 - along) + block(left + 1, y) * along;
+        let slow = across(top) * (1.0 - down) + across(top + 1) * down;
+        assert!((up[y * WIDTH + x] - slow).abs() < 1e-3, "{x}, {y}");
+    }
+}
+
 #[test]
 fn nine_adds_up_nine_by_nine() {
     let of: Vec<f32> = (0..PIXELS).map(|i| ((i * 7919) % 13) as f32).collect();
@@ -237,8 +351,11 @@ fn nine_adds_up_nine_by_nine() {
         let (cx, cy) = (x.clamp(0, WIDTH as i32 - 1), y.clamp(0, HEIGHT as i32 - 1));
         if !repeat && (cx, cy) != (x, y) { 0.0 } else { of[cy as usize * WIDTH + cx as usize] }
     };
+    let squares = nine(&of, Some(&of), WIDTH, 0.5, true);
+    let slow: f32 = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (dx, dy))).map(|(dx, dy)| at(255 + dx, 70 + dy, true).powi(2)).sum::<f32>() / 2.0;
+    assert_eq!(squares[70 * WIDTH + 255], slow, "times itself, and halved");
     for repeat in [true, false] {
-        let sums = nine(&of, WIDTH, repeat);
+        let sums = nine(&of, None, WIDTH, 1.0, repeat);
         for (x, y) in [(0, 0), (2, 70), (128, 72), (255, 143), (254, 1)] {
             let slow: f32 = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (dx, dy))).map(|(dx, dy)| at(x + dx, y + dy, repeat)).sum();
             assert_eq!(sums[y as usize * WIDTH + x as usize], slow, "{x}, {y}, {repeat}");

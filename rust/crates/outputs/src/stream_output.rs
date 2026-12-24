@@ -7,7 +7,7 @@ use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use telescope_core::actions;
-use telescope_core::event::Event;
+use telescope_core::event::{Event, PICK_BITRATE, PICK_SIZE};
 use telescope_core::host::{Host, OutputChange};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
@@ -253,6 +253,8 @@ pub struct StreamOutputPlugin {
     pace: pace::Pace,
     /// Adjustments asked to keep the picked size and rate, for now.
     trim_held: bool,
+    /// What Adjustments asked to keep as it was picked, by camera (CameraPickHeld), shown or not.
+    holds: std::collections::BTreeSet<(String, String)>,
     /// What the shown stream's camera fits frames to.
     fit: Option<(u32, u32)>,
     /// This computer crops the picture beyond what the phone does for a zoom, which wants the whole picture.
@@ -281,7 +283,7 @@ impl StreamOutputPlugin {
             h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
-            trim: None, pace: pace::Pace::default(), trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
+            trim: None, pace: pace::Pace::default(), trim_held: false, holds: Default::default(), fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
         };
         p.show_fps();
         p
@@ -301,7 +303,7 @@ impl StreamOutputPlugin {
     }
 
     fn bitrate_bps(&self) -> i64 {
-        if self.dynamic() && !self.fixed_bitrate { DYNAMIC } else if self.dynamic() { 0 } else { self.bitrate * 1_000_000 }
+        if self.dynamic() && !self.fixed_bitrate && !self.held(PICK_BITRATE) { DYNAMIC } else if self.dynamic() { 0 } else { self.bitrate * 1_000_000 }
     }
 
     /// Until the phone has reported, assume it can: nearly every phone has an encoder, and one without falls back.
@@ -606,6 +608,52 @@ impl StreamOutputPlugin {
 
     // ── Sending less than was picked ──────────────────────────────────────
 
+    /// Whether the shown camera is to keep to this pick (CameraPickHeld).
+    fn held(&self, pick: &str) -> bool {
+        self.stream.as_ref().is_some_and(|id| self.holds.contains(&(id.clone(), pick.to_string())))
+    }
+
+    fn size_held(&self) -> bool {
+        self.trim_held || self.held(PICK_SIZE)
+    }
+
+    /// The size was held or let go, for this camera or for all of them.
+    fn size_hold_changed(&mut self, host: &mut dyn Host, on: bool) {
+        if !on {
+            self.no_retrim = None; // asking for trimming again is asking for it now
+        } else if std::mem::take(&mut self.pace).level().is_some() {
+            if self.show_fps() {
+                self.apply_fps(host);
+            }
+            self.back_from_pace(host);
+            self.render(host);
+        }
+        self.reconsider_size(host);
+    }
+
+    /// One camera keeps to what was picked for it from now on, or is adjusted again.
+    fn hold_pick(&mut self, host: &mut dyn Host, source_id: &str, pick: &str, on: bool) {
+        let hold = (source_id.to_string(), pick.to_string());
+        if !(if on { self.holds.insert(hold) } else { self.holds.remove(&hold) }) {
+            return;
+        }
+        let shown = self.stream.as_deref() == Some(source_id);
+        if shown && pick == PICK_SIZE {
+            self.size_hold_changed(host, on);
+        } else if shown && pick == PICK_BITRATE {
+            self.send(host, &json!({"action": "bitrate", "value": self.bitrate_bps()}));
+        } else if pick == PICK_BITRATE && !self.fixed_bitrate {
+            self.send_behind(host, source_id, on);
+        }
+    }
+
+    /// A phone behind the panels sends at a fixed bitrate or follows Dynamic again; only one set to Dynamic is told.
+    fn send_behind(&self, host: &mut dyn Host, source_id: &str, fixed: bool) {
+        if host.device_config(Some(source_id), NAME).get("bitrate_mbps").and_then(Value::as_f64) == Some(DYNAMIC as f64) {
+            host.phone_control(Some(source_id), &json!({"action": "bitrate", "value": if fixed { 0 } else { DYNAMIC }}));
+        }
+    }
+
     /// The size picked, which isn't what the card shows while a smaller one is sent or the format doesn't have it.
     fn picked_text(&self) -> String {
         if let Some(pick) = &self.other_format_pick {
@@ -616,23 +664,34 @@ impl StreamOutputPlugin {
 
     /// The pick is what is sent from now on: whatever was sent in its place is over, and the rate goes back up.
     fn end_trim(&mut self, host: &mut dyn Host) {
+        self.end_trim_of(host, self.stream.clone());
+    }
+
+    /// The same for a camera whose stream may just have stopped.
+    fn end_trim_of(&mut self, host: &mut dyn Host, camera: Option<String>) {
         let paced = std::mem::take(&mut self.pace).level().is_some();
         let trim = self.trim.take();
         if self.show_fps() && self.stream.is_some() {
             self.apply_fps(host);
         }
         if let Some(picked) = trim.map(|t| t.picked).or(self.sizes.current().filter(|_| paced)) {
-            self.tell_sent(host, picked, picked);
+            self.tell_sent_of(host, camera, picked, picked);
         }
     }
 
     /// Says what is sent in place of what was picked, for Adjustments.
     fn tell_sent(&self, host: &mut dyn Host, sent: (u32, u32), picked: (u32, u32)) {
-        let (fps, picked_fps) = (self.fps(), self.usable_fps(None));
-        host.emit(Event::StreamSizeTrimmed {
-            trimmed: sent != picked || fps != picked_fps, width: sent.0, height: sent.1, picked_width: picked.0, picked_height: picked.1,
-            fps, picked_fps, slow: self.pace.level().is_some(),
-        });
+        self.tell_sent_of(host, self.stream.clone(), sent, picked);
+    }
+
+    fn tell_sent_of(&self, host: &mut dyn Host, camera: Option<String>, sent: (u32, u32), picked: (u32, u32)) {
+        let (fps, picked_fps, slow) = (self.fps(), self.usable_fps(None), self.pace.level().is_some());
+        let trimmed = sent != picked || fps != picked_fps;
+        let ((width, height), (picked_width, picked_height)) = (sent, picked);
+        host.emit(Event::StreamSizeTrimmed { trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow });
+        if let Some(source_id) = camera {
+            host.emit(Event::CameraSizeTrimmed { source_id, trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow });
+        }
     }
 
     /// Works out the size to send. Frames that run late while the camera can't use all of the picture ask the phone for the smallest size that still
@@ -648,7 +707,7 @@ impl StreamOutputPlugin {
         let area = |s: (u32, u32)| s.0 as u64 * s.1 as u64;
         let Trim { picked, mut enough } = self.trim.unwrap_or(Trim { picked: live, enough: live });
         if let Some(fit) = self.fit {
-            let whole = self.zoomed || self.view_taken || self.trim_held;
+            let whole = self.zoomed || self.view_taken || self.size_held();
             let turned = matches!(host.view().rotation, Some(90 | 270));
             let want = if whole { picked } else { trim::smallest_enough(&self.sizes.res, picked, fit, turned).unwrap_or(picked) };
             let settling = self.trim_at.is_some_and(|at| now.saturating_sub(at) < trim::SETTLE_NS);
@@ -672,7 +731,7 @@ impl StreamOutputPlugin {
     /// Goes by how the stream does at the size and rate sent now: settles on ones this computer can hold, and back up when there is room.
     fn reconsider_pace(&mut self, host: &mut dyn Host, source: &telescope_core::stats::SourceSnapshot, effort: &telescope_core::effort::EffortSnapshot) {
         let Some(live) = self.sizes.current() else { return };
-        if self.stream.is_none() || !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() || self.trim_held {
+        if self.stream.is_none() || !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() || self.size_held() {
             return;
         }
         let now = telescope_core::time::monotonic_ns();
@@ -1106,8 +1165,8 @@ impl Plugin for StreamOutputPlugin {
         if let Some(t) = self.trim {
             self.sizes.select(Some(t.picked)); // the next start opens at the pick, whatever the last one was sent at
         }
-        self.stream = None;
-        self.end_trim(host);
+        let stopped = self.stream.take();
+        self.end_trim_of(host, stopped);
         self.fit = None;
         self.trim_at = None;
         self.restoring = None;
@@ -1585,29 +1644,17 @@ impl StreamOutputPlugin {
                     self.fixed_bitrate = *on;
                     let body = json!({"action": "bitrate", "value": self.bitrate_bps()});
                     self.send(host, &body);
-                    // Only phones set to Dynamic follow; one on its own bitrate keeps it
-                    let body = json!({"action": "bitrate", "value": if *on { 0 } else { DYNAMIC }});
                     for s in host.background_streams() {
-                        let saved = host.device_config(Some(&s.source_id), NAME);
-                        if saved.get("bitrate_mbps").and_then(Value::as_f64) == Some(DYNAMIC as f64) {
-                            host.phone_control(Some(&s.source_id), &body);
-                        }
+                        let held = self.holds.contains(&(s.source_id.clone(), PICK_BITRATE.to_string()));
+                        self.send_behind(host, &s.source_id, *on || held);
                     }
                 }
             }
             Event::StreamSizeHeld { on } => {
                 self.trim_held = *on;
-                if !*on {
-                    self.no_retrim = None; // asking for trimming again is asking for it now
-                } else if std::mem::take(&mut self.pace).level().is_some() {
-                    if self.show_fps() {
-                        self.apply_fps(host);
-                    }
-                    self.back_from_pace(host);
-                    self.render(host);
-                }
-                self.reconsider_size(host);
+                self.size_hold_changed(host, self.size_held());
             }
+            Event::CameraPickHeld { source_id, pick, on } => self.hold_pick(host, source_id, pick, *on),
             Event::CameraFit { source_id, width, height } if self.stream.as_deref() == Some(source_id.as_str()) => {
                 self.fit = Some((*width, *height));
                 self.reconsider_size(host);
