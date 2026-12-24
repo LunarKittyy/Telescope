@@ -1,5 +1,6 @@
 //! Every test file here, built as one program so a change links it once. A new file needs its line (app/tests/architecture.rs checks).
 mod accessibility;
+mod adjusting_every_camera;
 mod adjustments_shots;
 mod appearance_render;
 mod architecture;

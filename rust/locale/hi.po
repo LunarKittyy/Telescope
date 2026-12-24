@@ -1977,10 +1977,6 @@ msgid "Dynamic bitrate"
 msgstr "डाइनैमिक बिटरेट"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "डाइनैमिक कनेक्शन के हिसाब से चल रहा है: {n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "धीमे कनेक्शन के साथ तालमेल बनाए रखने के लिए डाइनैमिक ने फ़्रेम रेट घटाकर {fps} fps कर दिया."
 
@@ -2400,6 +2396,10 @@ msgstr "फ़ोन के कैप्चर और वर्चुअल क�
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "फ़्रेम देर से आ रहे थे और कैमरा {sent} से ज़्यादा नहीं ले सकता, इसलिए {picked} चुना गया"
+
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
 
 msgid "Frames to collect"
 msgstr "इकट्ठा करने वाले फ़्रेम"
@@ -3336,6 +3336,10 @@ msgstr "पावर बचाते समय हल्के इफ़ेक�
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "कैमरा जैसा"
 
@@ -3494,6 +3498,10 @@ msgstr "फ़्रेम रेट कम करें"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6260,6 +6268,10 @@ msgstr "छोटा"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "छोटा स्ट्रीम साइज़"
 
@@ -7195,6 +7207,10 @@ msgstr "Telescope इस कैमरे के माइक्रोफ़ो�
 msgid "Telescope had to close"
 msgstr "Telescope को बंद होना पड़ा"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope पहले से चल रहा है"
 
@@ -7206,6 +7222,10 @@ msgstr "Telescope दोनों फ़ोनों की ब्राइट�
 
 msgid "Telescope is falling behind"
 msgstr "Telescope पीछे छूट रहा है"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope अभी भी चल रहा है"
@@ -7619,6 +7639,10 @@ msgstr "इस्तेमाल हो रहे इफ़ेक्ट के �
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "कनेक्शन सिर्फ़ USB पर सेट है: {why}. Wi-Fi इस्तेमाल करने के लिए ऑटो पर स्विच करें."
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8310,6 +8334,9 @@ msgstr "यह कंप्यूटर पहले से Telescope को adb
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "यह कंप्यूटर अभी {phone} तक नहीं पहुँच पा रहा. लॉक खोलें, USB की सूचना पर टैप करें, फ़ाइल ट्रांसफ़र चुनें और दोबारा कोशिश करें."
@@ -8342,6 +8369,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "यह कंप्यूटर अभी नेटवर्क पर नहीं है. USB से पेयर करें."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -11311,6 +11341,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "MediaPipe द्वारा पहचाना गया स्केलेटन दिखाएं. कैमरे के आउटपुट में नहीं दिखता."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "डाइनैमिक कनेक्शन के हिसाब से चल रहा है: {n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "हर फ़ोन अपनी कैमरा सेटिंग्स अलग रखता है, और कोई सेटिंग बदलने पर ब्राउज़र भी ऐसा ही करता है. किसी फ़ोन को हटाने पर वह फ़ोन पर भी अनपेयर हो जाता है."

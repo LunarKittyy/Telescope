@@ -1974,10 +1974,6 @@ msgid "Dynamic bitrate"
 msgstr "Tốc độ bit linh hoạt"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Chế độ linh hoạt đang theo kết nối: {n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Định dạng Linh hoạt đã giảm tốc độ khung hình xuống {fps} fps để theo kịp kết nối chậm."
 
@@ -2397,6 +2393,10 @@ msgstr "Số khung hình mỗi giây cho cả quá trình thu hình trên điệ
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "Khung hình bị trễ và camera không dùng được quá {sent}, nên đã chọn {picked}"
+
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
 
 msgid "Frames to collect"
 msgstr "Số khung hình cần thu"
@@ -3330,6 +3330,10 @@ msgstr "Hiệu ứng nhẹ khi tiết kiệm pin"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Giống camera"
 
@@ -3488,6 +3492,10 @@ msgstr "Giảm tốc độ khung hình"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6248,6 +6256,10 @@ msgstr "Nhỏ"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Kích thước luồng nhỏ hơn"
 
@@ -7179,6 +7191,10 @@ msgstr "Telescope không chuyển tiếp micrô của camera này. Để dùng, 
 msgid "Telescope had to close"
 msgstr "Telescope đã phải đóng"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope đang chạy"
 
@@ -7190,6 +7206,10 @@ msgstr "Telescope đang cân bằng độ sáng và màu sắc của hai điện
 
 msgid "Telescope is falling behind"
 msgstr "Telescope đang xử lý không kịp"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope vẫn đang chạy"
@@ -7602,6 +7622,10 @@ msgstr "Máy tính quá chậm cho các hiệu ứng đang dùng."
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "Kết nối chỉ được đặt qua USB: {why}. Chuyển sang Tự động để dùng Wi-Fi."
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8292,6 +8316,9 @@ msgstr "Máy tính này đã cho phép Telescope dùng cáp USB mà không cần
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Máy tính này chưa kết nối được với {phone}. Mở khóa điện thoại, chạm vào thông báo USB, chọn Truyền tệp rồi thử lại."
@@ -8324,6 +8351,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Hiện tại máy tính này không kết nối mạng. Hãy ghép nối qua USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -11283,6 +11313,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Vẽ khung xương mà MediaPipe phát hiện. Không hiển thị trong đầu ra camera."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Chế độ linh hoạt đang theo kết nối: {n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Mỗi điện thoại đều lưu cài đặt camera riêng, và trình duyệt cũng vậy khi bạn thay đổi cài đặt. Gỡ bỏ điện thoại cũng sẽ hủy ghép đôi trên điện thoại."

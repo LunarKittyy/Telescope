@@ -576,6 +576,21 @@ pub struct BackgroundStream {
     pub session: u64,
 }
 
+/// A camera that streams now, as a list of several shows it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RunningCamera {
+    pub source_id: String,
+    pub name: String,
+    /// Its icon's name (Icons.named).
+    pub icon: String,
+    /// What it comes from, whose colour its icon has (SourceAbout::system), "" for none.
+    #[serde(default)]
+    pub system: String,
+    /// The colour a person gave it in place of that (one of source::SOURCE_COLOURS), "" for none.
+    #[serde(default)]
+    pub colour: String,
+}
+
 /// Starting, stopping and following streams, the one the panels show and those behind it.
 pub trait HostStreams {
     fn is_streaming(&self) -> bool;
@@ -599,6 +614,10 @@ pub trait HostStreams {
     fn hand_over_stream(&mut self, route: &RouteSpec, source_id: Option<&str>) -> bool;
     fn focused_source_id(&self) -> Option<String>;
     fn background_streams(&self) -> Vec<BackgroundStream>;
+    /// Every camera that streams now, the shown one first.
+    fn running_cameras(&self) -> Vec<RunningCamera> {
+        Vec::new()
+    }
     /// The phone picker moved to source_id; true if the host handled it.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool;
     /// Add a source was opened for a place in the Cameras window, where pick_source puts what gets added.

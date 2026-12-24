@@ -1980,10 +1980,6 @@ msgid "Dynamic bitrate"
 msgstr "Dynamiczna przepływność"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Format Dynamiczny dopasowuje się do połączenia: {n} Mb/s"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Dynamiczny format obniżył klatkaż do {fps} fps, aby nadążyć przy wolnym połączeniu."
 
@@ -2403,6 +2399,10 @@ msgstr "Liczba klatek na sekundę nagrywania w telefonie i wirtualnej kamery. Ni
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "Klatki się spóźniały, a kamera nie może użyć więcej niż {sent}, wybrano {picked}"
+
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
 
 msgid "Frames to collect"
 msgstr "Klatki do zebrania"
@@ -3342,6 +3342,10 @@ msgstr "Lżejsze efekty przy oszczędzaniu energii"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Tak jak kamera"
 
@@ -3500,6 +3504,10 @@ msgstr "Niższa liczba klatek"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6272,6 +6280,10 @@ msgstr "Mały"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Mniejszy rozmiar strumienia"
 
@@ -7211,6 +7223,10 @@ msgstr "Telescope nie przekazuje mikrofonu tej kamery. Aby z niego korzystać, w
 msgid "Telescope had to close"
 msgstr "Telescope musiał się zamknąć"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope jest już uruchomiony"
 
@@ -7222,6 +7238,10 @@ msgstr "Telescope wyrównuje jasność i kolory w obu telefonach, co zajmuje kil
 
 msgid "Telescope is falling behind"
 msgstr "Telescope zostaje w tyle"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope nadal działa"
@@ -7636,6 +7656,10 @@ msgstr "Komputer jest za wolny dla używanych efektów."
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "Połączenie jest ustawione tylko na USB: {why}. Przełącz na Auto, żeby używać Wi-Fi."
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8328,6 +8352,9 @@ msgstr "Ten komputer już pozwala Telescope używać kabla USB bez adb, nie trze
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Ten komputer nie może jeszcze połączyć się z {phone}. Odblokuj go, stuknij powiadomienie USB, wybierz Transfer plików i spróbuj ponownie."
@@ -8360,6 +8387,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Ten komputer nie jest obecnie w sieci. Sparuj przez USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -11339,6 +11369,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Rysuj szkielet wykryty przez MediaPipe. Nie jest widoczny na wyjściu kamery."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Format Dynamiczny dopasowuje się do połączenia: {n} Mb/s"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Każdy telefon zachowuje własne ustawienia kamery, podobnie jak przeglądarka po zmianie ustawienia. Usunięcie telefonu powoduje też rozparowanie go na telefonie."
