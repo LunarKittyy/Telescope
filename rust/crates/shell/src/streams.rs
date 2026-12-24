@@ -2324,10 +2324,10 @@ impl FlowHost for Host<'_> {
         let Some(w) = self.w.shell_worker(&worker) else { return };
         self.w.streams.workers.borrow_mut().retain(|x| x.id != w.id);
         let inner = w.inner.clone();
-        // Vision and motion state goes after the worker has stopped, not before: a frame still in flight would make it again
+        // Vision and motion state and the compare's picture go after the worker has stopped, not before: a frame still in flight would make it again
         let forget = inner.source_id().map(|id| {
             let st = self.w.state.borrow();
-            (id.to_string(), st.vision.clone(), st.motion.clone(), st.state_owners.clone())
+            (id.to_string(), st.vision.clone(), st.motion.clone(), st.colour_before.clone(), st.state_owners.clone())
         });
         let owner = w.id;
         let cleaned = self.w.streams.cleaned.clone();
@@ -2335,12 +2335,13 @@ impl FlowHost for Host<'_> {
         let (stopped, wait) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             inner.stop();
-            if let Some((id, vision, motion, owners)) = forget {
+            if let Some((id, vision, motion, before, owners)) = forget {
                 owners.release(&id, owner, || {
                     if let Some(vision) = vision {
                         vision.drop_stream(&id);
                     }
                     motion.drop_stream(&id);
+                    before.lock().unwrap().remove(&id);
                 });
             }
             cleaned.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
