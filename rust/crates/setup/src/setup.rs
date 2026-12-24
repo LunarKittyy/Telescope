@@ -1297,7 +1297,7 @@ impl SetupPlugin {
             };
         }
         let mut text = status.backends.iter()
-            .map(|b| if b == "processor" { "processor".to_string() } else { format!("graphics card ({b})") })
+            .map(|b| if b == "processor" { if status.h265_on_processor { "processor (H.265)" } else { "processor" }.to_string() } else { format!("graphics card ({b})") })
             .collect::<Vec<_>>().join(", ");
         if hw_decode != status.backends.iter().any(|b| b != "processor") {
             text += &if hw_decode && status.hardware_failed {

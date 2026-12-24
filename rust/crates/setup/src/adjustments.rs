@@ -303,8 +303,8 @@ pub fn status_line(source: &SourceSnapshot) -> (String, &'static str) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlowPart {
     Effects,
-    /// card_off: a graphics card could decode this stream and Hardware acceleration is off.
-    Decoder { card_off: bool },
+    /// card_off: a graphics card could decode this stream and Hardware acceleration is off. h265: the processor decodes H.265.
+    Decoder { card_off: bool, h265: bool },
 }
 
 /// Whether a graphics card could decode this stream and Hardware acceleration is off.
@@ -321,11 +321,14 @@ pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Optio
     let title = tr("Telescope is falling behind");
     let issue = |text: String, actions: Vec<IssueAction>| Issue { title: title.clone(), text, actions, kind: "warn".into(), details: String::new(), tell_dismiss: true };
     // A card that another program keeps busy is no help
-    if slow == (SlowPart::Decoder { card_off: true }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
+    if matches!(slow, SlowPart::Decoder { card_off: true, .. }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
         let switch_on = IssueAction { label: tr("Switch on"), does: IssueDoes::Plugin { id: A_CARD.into() } };
         return issue(tr("Decoding the video is too much for the processor. Hardware acceleration can help."), vec![switch_on]);
     }
     if slow != SlowPart::Effects && matches!(cause, None | Some(Cause::TelescopeItself)) {
+        if matches!(slow, SlowPart::Decoder { h265: true, .. }) {
+            return issue(tr("The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."), Vec::new());
+        }
         return issue(tr("Try a lower resolution or FPS."), Vec::new());
     }
     let (cause_text, help) = match cause {
@@ -627,7 +630,7 @@ impl AdjustmentsPlugin {
             let settling = self.lightened.is_some_and(|at| now.saturating_sub(at) < SETTLES_NS);
             if self.dismissed.is_none() && (self.showing_banner || !settling) {
                 let slow = match source.filter(|s| s.decoder_is_slow()) {
-                    Some(s) => SlowPart::Decoder { card_off: card_is_off(host, s, &decoding) },
+                    Some(s) => SlowPart::Decoder { card_off: card_is_off(host, s, &decoding), h265: decoding.h265_on_processor },
                     None => SlowPart::Effects,
                 };
                 let issue = behind_issue(slow, self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str()));

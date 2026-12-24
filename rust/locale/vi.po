@@ -7897,6 +7897,9 @@ msgstr "Phiên bản trong tệp .zip này sẽ thay thế phiên bản đã cà
 msgid "The version of Telescope you're running"
 msgstr "Phiên bản Telescope bạn đang chạy"
 
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
+msgstr ""
+
 msgid "The video is paused while the phone takes a photo"
 msgstr "Video tạm dừng trong khi điện thoại đang chụp ảnh"
 

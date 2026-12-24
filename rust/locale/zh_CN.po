@@ -7897,6 +7897,9 @@ msgstr "此 .zip 中的版本会替换已安装的版本，其设置将保留。
 msgid "The version of Telescope you're running"
 msgstr "当前运行的 Telescope 版本"
 
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
+msgstr ""
+
 msgid "The video is paused while the phone takes a photo"
 msgstr "手机拍照期间视频已暂停"
 

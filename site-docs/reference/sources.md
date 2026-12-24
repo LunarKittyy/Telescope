@@ -235,7 +235,7 @@ Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time
 {% </upcoming> %}
 
 {% <upcoming version="5.6.0"> %}
-RTSP, SRT and RTMP streams can be H.264 or H.265, both 8-bit. For 10-bit or HDR video, switch the app or camera to 8-bit. The graphics card decodes H.265 if it can and the processor does it otherwise, which takes more work at 4K.
+RTSP, SRT and RTMP streams can be H.264 or H.265, both 8-bit. For 10-bit or HDR video, switch the app or camera to 8-bit. A graphics card without H.265 leaves it to the processor, at up to two and a half times the work of H.264. Pick H.264 on an older computer that falls behind.
 {% </upcoming> %}
 
 ## Android through scrcpy {#android-through-scrcpy}

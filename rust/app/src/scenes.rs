@@ -1516,7 +1516,7 @@ pub fn all() -> Vec<Scene> {
         Scene::new("banner-slow-decoder", || Setup {
             then: Some(Box::new(|w| {
                 use telescope_setup::adjustments::{behind_issue, SlowPart};
-                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None));
+                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true, h265: false }, None, None));
                 wait(w, 600);
                 telescope_shell::scenes::hold_still(w);
             })),

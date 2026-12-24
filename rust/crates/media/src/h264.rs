@@ -39,7 +39,7 @@ static HW_FAILED_H265: AtomicBool = AtomicBool::new(false);
 /// Streams trying software right now because their card looked too slow.
 static TRYING: AtomicUsize = AtomicUsize::new(0);
 /// What each live decoder uses ("vaapi", "processor"), counted.
-static LIVE: Mutex<BTreeMap<&'static str, usize>> = Mutex::new(BTreeMap::new());
+static LIVE: Mutex<BTreeMap<(&'static str, Standard), usize>> = Mutex::new(BTreeMap::new());
 
 /// The card decoder this computer has, probed once by opening one.
 pub fn hardware_device() -> Option<Hw> {
@@ -82,13 +82,16 @@ pub fn hardware_slow() -> bool {
 }
 
 pub fn status() -> DecodingStatus {
-    let backends: Vec<String> = LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect();
+    let live: Vec<_> = LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| *k).collect();
+    let mut backends: Vec<String> = live.iter().map(|(backend, _)| backend.to_string()).collect();
+    backends.dedup();
     DecodingStatus {
         hardware_device: hardware_device().map(|h| h.name().to_string()),
         decoded_pictures: crate::transfers::last_path().filter(|_| backends.iter().any(|b| b != backend(None))),
         backends,
         hardware_failed: hardware_failed(),
         hardware_slow: hardware_slow(),
+        h265_on_processor: live.contains(&(backend(None), Standard::H265)),
         stream_colours: crate::yuv::last_tags(),
     }
 }
@@ -97,9 +100,9 @@ fn backend(hw: Option<Hw>) -> &'static str {
     hw.map_or("processor", Hw::name)
 }
 
-fn count_live(hw: Option<Hw>, by: isize) {
+fn count_live(hw: Option<Hw>, standard: Standard, by: isize) {
     let mut live = LIVE.lock().unwrap();
-    let n = live.entry(backend(hw)).or_insert(0);
+    let n = live.entry((backend(hw), standard)).or_insert(0);
     *n = n.saturating_add_signed(by);
 }
 
@@ -613,7 +616,7 @@ impl H264 {
 
     fn with_codec(codec: Codec, tap: Option<Arc<Tap>>) -> H264 {
         let (codec_hw, standard) = (codec.hw, codec.standard());
-        count_live(codec.hw, 1);
+        count_live(codec.hw, standard, 1);
         let steps = tap.as_ref().map(|t| t.open());
         let step_generation = steps.as_ref().map_or(0, Steps::generation);
         H264 {
@@ -966,8 +969,8 @@ impl H264 {
         };
         let (from, to) = (self.codec.hw, cand.hw);
         let after = now.saturating_duration_since(cand.began).as_millis();
-        count_live(from, -1);
-        count_live(to, 1);
+        count_live(from, self.headers.standard, -1);
+        count_live(to, self.headers.standard, 1);
         self.codec = rig.codec;
         self.steps = rig.steps;
         self.step_generation = rig.step_generation;
@@ -1197,8 +1200,8 @@ impl H264 {
                 return (None, 0);
             }
         };
-        count_live(Some(hw), -1);
-        count_live(None, 1);
+        count_live(Some(hw), self.headers.standard, -1);
+        count_live(None, self.headers.standard, 1);
         self.codec = codec;
         *self.timings.lock().unwrap() = Timed { times: Timings::default(), backend: backend(None) };
         self.restart_steps();
@@ -1272,7 +1275,7 @@ impl H264 {
 
 impl Drop for H264 {
     fn drop(&mut self) {
-        count_live(self.codec.hw, -1);
+        count_live(self.codec.hw, self.headers.standard, -1);
         let trying = self.trial.is_some() || matches!(self.candidate, Some(Candidate { plan: Plan::Trial { .. }, .. }));
         if trying {
             log::info!("Software trial cancelled: the stream ended before a verdict");
@@ -2512,9 +2515,10 @@ pub(crate) mod tests {
         drop(first);
         let same = opened(Standard::H265);
         assert!(same.hw().is_none() && hardware_slow(), "the same video waits");
+        assert!(status().h265_on_processor);
         drop(same);
         assert_eq!(opened(Standard::H264).hw(), Some(Hw::Cuda));
-        assert!(!hardware_slow());
+        assert!(!hardware_slow() && !status().h265_on_processor);
     }
 
     #[test]

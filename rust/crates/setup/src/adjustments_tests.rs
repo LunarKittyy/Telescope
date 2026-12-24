@@ -489,7 +489,7 @@ fn a_closed_banner_is_forgotten_after_a_long_quiet_spell() {
 
 #[test]
 fn the_banner_asks_to_hear_about_its_dismissal() {
-    assert!(behind_issue(SlowPart::Effects, None, None).tell_dismiss && behind_issue(SlowPart::Decoder { card_off: true }, None, None).tell_dismiss);
+    assert!(behind_issue(SlowPart::Effects, None, None).tell_dismiss && behind_issue(SlowPart::Decoder { card_off: true, h265: false }, None, None).tell_dismiss);
 }
 
 #[test]
@@ -655,8 +655,18 @@ fn a_slow_decoder_without_a_card_to_switch_to_suggests_a_smaller_picture() {
 }
 
 #[test]
+fn a_processor_too_slow_for_h265_suggests_h264_once_the_card_cant_help() {
+    let h265 = DecodingStatus { h265_on_processor: true, ..on_processor() };
+    let (_, host) = slow_decoder_on(h265.clone(), json!({"hw_decode": true}));
+    let issue = &host.issues.last().unwrap().1;
+    assert!(issue.text.contains("H.264") && issue.actions.is_empty(), "{}", issue.text);
+    let (_, host) = slow_decoder_on(h265, json!({"hw_decode": false}));
+    assert_eq!(host.issues.last().unwrap().1.actions.len(), 1, "the card first");
+}
+
+#[test]
 fn a_card_another_program_keeps_busy_is_not_offered() {
     let game = Cause::GpuBusy { name: Some("Game".into()) };
-    let issue = behind_issue(SlowPart::Decoder { card_off: true }, Some(&game), None);
+    let issue = behind_issue(SlowPart::Decoder { card_off: true, h265: false }, Some(&game), None);
     assert!(issue.actions.is_empty() && issue.text.starts_with("Game is keeping the graphics card busy."), "{}", issue.text);
 }

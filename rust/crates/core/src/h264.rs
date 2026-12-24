@@ -13,7 +13,7 @@ const SPS: u8 = 7;
 const PPS: u8 = 8;
 
 /// Which of the two a stream is. They share the framing and differ in the NAL units' headers and what the units hold.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Standard {
     #[default]
     H264,

@@ -7897,6 +7897,9 @@ msgstr "이 .zip 파일의 버전이 설치된 버전을 대체하며 기존 설
 msgid "The version of Telescope you're running"
 msgstr "현재 실행 중인 Telescope 버전"
 
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
+msgstr ""
+
 msgid "The video is paused while the phone takes a photo"
 msgstr "휴대폰에서 사진을 촬영하는 동안 비디오가 일시 정지됨"
 

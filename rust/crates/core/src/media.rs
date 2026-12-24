@@ -803,6 +803,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// The processor decodes H.265, which takes it more work than H.264.
+    #[serde(default)]
+    pub h265_on_processor: bool,
     /// Where a card decoder's pictures go, like "stay on the card" or "are copied through memory (why)", or None with no card decoding.
     #[serde(default)]
     pub decoded_pictures: Option<String>,
