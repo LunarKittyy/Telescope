@@ -1837,15 +1837,17 @@ pub fn all() -> Vec<Scene> {
     // The sources refresh: the picker, the Sources tab and the Connection card for a webcam
     sources_scenes(&mut scenes);
     scenes.extend(many::scenes());
-    // One picture's editor in the Cameras window: as it opens, with another layout opened, naming a new one, after a delete, and in a small window
+    // One picture's editor in the Cameras window: as it opens, with another layout opened, naming a new one, after a delete, after leaving changes behind, and in a small window
     let changed = || vec![("layout-clicked", vec![json!(1)])];
     let naming = || vec![("save-clicked", vec![])];
     let deleted = || vec![("layout-clicked", vec![json!(2)]), ("delete-clicked", vec![])];
+    let discarded = || vec![("layout-clicked", vec![json!(1)]), ("stream-picked", vec![json!(0)]), ("radius-moved", vec![json!(30.0)]), ("layout-clicked", vec![json!(0)])];
     for (id, did, size) in [
         ("composite-editor", Vec::new as fn() -> Vec<(&'static str, Vec<Value>)>, (WIDTH_THREE_COL, 900.0)),
         ("composite-editor-unseen", changed, (WIDTH_THREE_COL, 900.0)),
         ("composite-editor-name", naming, (WIDTH_THREE_COL, 900.0)),
         ("composite-editor-deleted", deleted, (WIDTH_THREE_COL, 900.0)),
+        ("composite-editor-discarded", discarded, (WIDTH_THREE_COL, 900.0)),
         ("composite-editor-narrow", Vec::new, SMALLEST),
     ] {
         scenes.push(Scene::new(id, move || picture_editor(did, size)));
