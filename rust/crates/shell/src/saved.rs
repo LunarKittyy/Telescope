@@ -4,7 +4,7 @@
 //!
 //! A file is named by a hash of everything the compiler could read, and starts with a hash of that name and what's in it. Without a right one
 //! the window is compiled. TELESCOPE_SAVED_WINDOWS=off never saves or reads any, and TELESCOPE_SAVED_WINDOWS=FOLDER keeps them there, also for
-//! scenes and tests.
+//! scenes and tests, which is how CI compiles the windows many tests share only once. A test that says where (use_folder) isn't asked again.
 //!
 //! A package comes with a fresh start's windows, in the kit's `compiled` folder under fixed names so an update replaces them. One that was made
 //! from anything else than this start's doesn't match and isn't used.
@@ -23,12 +23,18 @@ const NOTES_KEPT: usize = 200;
 const LEFTOVER_AFTER: Duration = Duration::from_secs(600);
 
 thread_local! {
-    static FOLDER: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    /// What use_folder said, if it was called.
+    static FOLDER: RefCell<Option<Option<PathBuf>>> = const { RefCell::new(None) };
 }
 
-/// Where this thread's windows are saved from now on. Until it's said every window is compiled, which is what tests want.
+/// Where this thread's windows are saved from now on, or None to compile each one. Until it's said TELESCOPE_SAVED_WINDOWS decides.
 pub fn use_folder(folder: Option<PathBuf>) {
-    FOLDER.set(folder);
+    FOLDER.set(Some(folder));
+}
+
+/// The folder in TELESCOPE_SAVED_WINDOWS: Some(None) for off.
+fn named_folder() -> Option<Option<PathBuf>> {
+    std::env::var_os("TELESCOPE_SAVED_WINDOWS").map(|named| (named != "off").then(|| named.into()))
 }
 
 /// The real app's: this computer's cache folder, or the dev profile's own.
@@ -41,7 +47,7 @@ pub fn use_usual_folder() {
     } else {
         env("XDG_CACHE_HOME").or_else(|| Some(env("HOME")?.join(".cache"))).map(|p| p.join("telescope"))
     };
-    use_folder(telescope_core::config::dev_profile().or(cache).map(|folder| folder.join("windows")));
+    use_folder(named_folder().unwrap_or_else(|| telescope_core::config::dev_profile().or(cache).map(|folder| folder.join("windows"))));
     folder().iter().for_each(|folder| clear_leftovers(folder));
 }
 
@@ -63,11 +69,7 @@ pub fn shipped_folder() -> PathBuf {
 
 /// Where windows are saved, if they are.
 pub(crate) fn folder() -> Option<PathBuf> {
-    match std::env::var_os("TELESCOPE_SAVED_WINDOWS") {
-        Some(off) if off == "off" => None,
-        Some(folder) => Some(folder.into()),
-        None => FOLDER.with_borrow(Clone::clone),
-    }
+    FOLDER.with_borrow(Clone::clone).or_else(named_folder).flatten()
 }
 
 fn hash<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> ring::digest::Digest {
@@ -152,7 +154,9 @@ impl Place {
         let document = def.save(&telescope_ui_kit::library_path().to_string_lossy()).ok_or("it's already in use")?;
         let file = [hash([self.id.as_bytes(), &document]).as_ref(), &document].concat();
         let back = load(document, component).ok_or("it can't be read back")?;
-        if let Err(e) = put_in_place(&self.own, &file, KEPT) {
+        // One named by hand serves many different starts, so there none makes another go
+        let kept = if named_folder().flatten().is_some_and(|named| self.own.parent() == Some(&named)) { usize::MAX } else { KEPT };
+        if let Err(e) = put_in_place(&self.own, &file, kept) {
             log::warn!("A compiled window couldn't be saved in {}: {e}", self.own.display());
         }
         Ok(back)
