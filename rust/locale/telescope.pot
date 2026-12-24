@@ -3814,6 +3814,9 @@ msgstr ""
 msgid "No plugins match “{text}”."
 msgstr ""
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr ""
 
@@ -6174,12 +6177,6 @@ msgid "Start Background and Auto framing at Power-saving level while the compute
 msgstr ""
 
 msgid "Start a new layout with the running streams arranged like this."
-msgstr ""
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
 msgstr ""
 
 msgid "Start a second stream to get the 3D picture."

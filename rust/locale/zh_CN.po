@@ -3814,6 +3814,9 @@ msgstr "尚未添加插件"
 msgid "No plugins match “{text}”."
 msgstr "没有与“{text}”匹配的插件。"
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "尚无快捷键"
 
@@ -6170,12 +6173,6 @@ msgstr "电脑处于电池节电或省电模式时，以省电级别启动背景
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "按此排列方式将正在运行的串流新建为布局。"
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "开启第二个串流以获取 3D 画面。"

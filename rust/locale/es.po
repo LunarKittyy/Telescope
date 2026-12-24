@@ -3823,6 +3823,9 @@ msgstr "Aún no se agregaron complementos"
 msgid "No plugins match “{text}”."
 msgstr "Ningún complemento coincide con “{text}”."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Aún no hay atajos"
 
@@ -6184,12 +6187,6 @@ msgstr "Pon Fondo y Encuadre automático en nivel de ahorro de energía mientras
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Inicia un diseño nuevo con las transmisiones activas acomodadas así."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "Inicia una segunda transmisión para obtener la imagen 3D."

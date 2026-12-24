@@ -2320,15 +2320,18 @@ impl telescope_outputs::spout_send::Backend for ScenePrograms {
     }
 }
 
-/// Add a source with the plugin for other programs `on`, on its step then, or off.
-fn add_program(look: &'static str, on: bool) -> Setup {
+/// Add a source with the plugin for other programs `on`, on its step then with or without programs `sharing`, or off.
+fn add_program(look: &'static str, on: bool, sharing: bool) -> Setup {
     let mut setup = add_source("", json!({"look": look}), false);
     let link = SceneLink { aoa: Some(CableScene::Pick), ..phone_link(false, true, false) };
     setup.services = Some(services_with(link, Changes { sources: true, all: true, ..Changes::default() }));
     setup.every_optional = on;
     if on {
-        setup.then = Some(Box::new(|w| {
+        setup.then = Some(Box::new(move |w| {
             wait(w, 300);
+            if !sharing {
+                w.emit(telescope_core::Event::PluggedKindSources { kind: "spout".into(), sources: Vec::new(), note: String::new() });
+            }
             w.call_ui("connection", "card", "add-source");
             w.call_ui_with("connection", "card", "add-kind-picked", &[json!("system:program")]);
             wait(w, 200);
@@ -2350,8 +2353,9 @@ fn program_scenes(scenes: &mut Vec<Scene>) {
         }));
     }
     for look in ["dark", "classic", "oled", "light"] {
-        scenes.push(Scene::new(format!("program-add-{look}"), move || add_program(look, false)));
-        scenes.push(Scene::new(format!("program-add-now-{look}"), move || add_program(look, true)));
+        scenes.push(Scene::new(format!("program-add-{look}"), move || add_program(look, false, false)));
+        scenes.push(Scene::new(format!("program-add-now-{look}"), move || add_program(look, true, true)));
+        scenes.push(Scene::new(format!("program-add-none-{look}"), move || add_program(look, true, false)));
     }
     scenes.push(Scene::new("program-picker", move || {
         let (config, sources) = sources_setup(2, 1);

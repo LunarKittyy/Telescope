@@ -560,8 +560,7 @@ impl SpoutPlugin {
             sub: sharing_text(),
             systems: vec!["program".into()],
             icon: "monitor".into(),
-            how_to: tr(here(n_("Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."),
-                            n_("Start a program that shares its picture through Spout. It then shows up here and in the source picker."))),
+            how_to: tr("No program is sharing its picture right now"),
             link_text: tr("Which programs can do this?"),
             link_url: telescope_core::version::site_page("reference/sources/#spout-capture"),
             ..SourceKindOffer::default()

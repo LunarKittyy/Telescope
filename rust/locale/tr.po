@@ -3823,6 +3823,9 @@ msgstr "Henüz eklenti eklenmedi"
 msgid "No plugins match “{text}”."
 msgstr "“{text}” ile eşleşen eklenti yok."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Henüz kısayol yok"
 
@@ -6184,12 +6187,6 @@ msgstr "Bilgisayar pil tasarrufu ya da güç tasarrufu modundayken Arka plan ve 
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Çalışan yayınları bu şekilde dizilmiş olarak yeni bir yerleşim başlat."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "3D görüntüyü elde etmek için ikinci bir yayın başlat."

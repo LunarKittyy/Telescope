@@ -3823,6 +3823,9 @@ msgstr "Nessun plugin ancora aggiunto"
 msgid "No plugins match “{text}”."
 msgstr "Nessun plugin corrisponde a “{text}”."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Nessuna scorciatoia"
 
@@ -6184,12 +6187,6 @@ msgstr "Avvia Sfondo e Inquadratura automatica con il livello di risparmio energ
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Inizia un nuovo layout con i flussi attivi disposti in questo modo."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "Avvia un secondo streaming per ottenere l'immagine 3D."

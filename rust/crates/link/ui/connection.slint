@@ -652,7 +652,7 @@ component AddSourceBody inherits VerticalLayout {
             }
             VerticalLayout {
                 spacing: Theme.u(2);
-                Note { text: view.how-to; font-weight: Theme.w-value; }
+                if view.how-to != "": Note { text: view.how-to; font-weight: Theme.w-value; }
                 if view.link-text != "": HorizontalLayout {
                     alignment: start;
                     LinkText {

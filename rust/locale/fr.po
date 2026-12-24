@@ -3823,6 +3823,9 @@ msgstr "Aucun plugin ajouté pour l'instant"
 msgid "No plugins match “{text}”."
 msgstr "Aucun plugin ne correspond à \"{text}\"."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Aucun raccourci pour l'instant"
 
@@ -6184,12 +6187,6 @@ msgstr "Passer l'Arrière-plan et le cadrage automatique au niveau Économie d'�
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Démarrer une nouvelle disposition avec les flux actifs organisés ainsi."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "Démarrez un second flux pour obtenir l'image 3D."

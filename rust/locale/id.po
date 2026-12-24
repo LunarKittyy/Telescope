@@ -3814,6 +3814,9 @@ msgstr "Belum ada plugin yang ditambahkan"
 msgid "No plugins match “{text}”."
 msgstr "Tidak ada plugin yang cocok dengan “{text}”."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Belum ada pintasan"
 
@@ -6170,12 +6173,6 @@ msgstr "Mulai Latar belakang dan Pembingkaian otomatis di tingkat Penghemat daya
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Mulai tata letak baru dengan stream yang berjalan disusun seperti ini."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "Mulai stream kedua untuk mendapatkan gambar 3D."

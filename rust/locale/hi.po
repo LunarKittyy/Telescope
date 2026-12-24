@@ -3823,6 +3823,9 @@ msgstr "अभी तक कोई प्लगइन नहीं जोड़�
 msgid "No plugins match “{text}”."
 msgstr "“{text}” से कोई प्लगइन मेल नहीं खाता."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "अभी कोई शॉर्टकट नहीं है"
 
@@ -6184,12 +6187,6 @@ msgstr "कंप्यूटर बैटरी सेवर या पाव�
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "चल रही स्ट्रीम को इस तरह सजाकर एक नया लेआउट शुरू करें."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "3D तस्वीर पाने के लिए दूसरी स्ट्रीम शुरू करें."

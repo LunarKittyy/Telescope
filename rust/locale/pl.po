@@ -3832,6 +3832,9 @@ msgstr "Nie dodano jeszcze wtyczek"
 msgid "No plugins match “{text}”."
 msgstr "Żadna wtyczka nie pasuje do „{text}”."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Brak skrótów"
 
@@ -6198,12 +6201,6 @@ msgstr "Uruchamia Tło i automatyczne kadrowanie na poziomie oszczędzania energ
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Rozpocznij nowy układ z aktywnymi strumieniami ułożonymi w ten sposób."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "Rozpocznij drugi strumień, aby uzyskać obraz 3D."

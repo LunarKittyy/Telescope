@@ -3822,6 +3822,9 @@ msgstr "Inga tillägg tillagda än"
 msgid "No plugins match “{text}”."
 msgstr "Inga tillägg matchar “{text}”."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Inga kortkommandon än"
 
@@ -6183,12 +6186,6 @@ msgstr "Starta Bakgrund och Automatisk inramning på nivån Energisparande när 
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Starta en ny layout med de aktiva strömmarna ordnade så här."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "Starta en andra ström för att få 3D-bilden."

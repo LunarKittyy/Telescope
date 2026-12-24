@@ -3814,6 +3814,9 @@ msgstr "아직 추가된 플러그인 없음"
 msgid "No plugins match “{text}”."
 msgstr "“{text}”와(과) 일치하는 플러그인이 없어요."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "아직 단축키 없음"
 
@@ -6170,12 +6173,6 @@ msgstr "컴퓨터가 배터리 절약 또는 절전 모드일 때는 배경과 �
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "실행 중인 스트림들을 이렇게 배치하여 새 레이아웃을 시작해요."
-
-msgid "Start a program that shares its picture through PipeWire. It then shows up here and in the source picker."
-msgstr ""
-
-msgid "Start a program that shares its picture through Spout. It then shows up here and in the source picker."
-msgstr ""
 
 msgid "Start a second stream to get the 3D picture."
 msgstr "3D 화면을 만들려면 두 번째 스트림을 시작하세요."

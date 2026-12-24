@@ -1921,7 +1921,10 @@ impl ConnectionPlugin {
         // Changing an address keeps the way it is reached
         put("choices", json!(step.filter(|_| !editing).map_or_else(Vec::new, |k| k.choices.iter().map(|c| c.title.clone()).collect())));
         put("choice", json!(self.step_choice));
-        put("how-to", if editing { json!(tr("Enter the stream's new address.")) } else { choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)) });
+        let program = step.is_some_and(|k| k.systems.iter().any(|s| s == "program"));
+        let plugged_in = step.and_then(|k| self.plugged.get(&k.id)).is_some_and(|(rows, _)| !rows.is_empty());
+        // For programs that's what stands there while none shares its picture
+        put("how-to", if program && plugged_in { json!("") } else if editing { json!(tr("Enter the stream's new address.")) } else { choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)) });
         put("link-text", text(|k| &k.link_text));
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
@@ -1942,7 +1945,7 @@ impl ConnectionPlugin {
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
         // A program on this computer isn't plugged in
-        put("step-plugged-title", json!(if step.is_some_and(|k| k.systems.iter().any(|s| s == "program")) { tr("Sharing now") } else { tr("Plugged in") }));
+        put("step-plugged-title", json!(if program { tr("Sharing now") } else { tr("Plugged in") }));
         put("step-command", json!(""));
         put("back-shown", json!(match self.add_kind.as_str() {
             "" => !self.add_system.is_empty(),
@@ -4962,16 +4965,22 @@ mod tests {
     #[test]
     fn other_programs_that_share_now_are_on_their_plugins_step() {
         let mut e = env();
-        offer_kind(&mut e, PROGRAMS, &["program"]);
+        let offer = SourceKindOffer { id: PROGRAMS.into(), title: "Another program".into(), how_to: "None now".into(), systems: vec!["program".into()], ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
         let game = telescope_core::event::FoundSource { id: "spout:gamescope".into(), name: "gamescope".into(), kind: "Shared".into(), address: String::new(), icon: "monitor".into() };
         e.plugin.on_event(&mut e.host, &Event::PluggedKindSources { kind: PROGRAMS.into(), sources: vec![game], note: String::new() });
         e.ui("card", "add-source", vec![]);
         pick_row(&mut e, "system:program");
         let card = e.props("card");
         assert_eq!((&card["add-kind"], &card["step-plugged-title"], &card["step-plugged"][0]["name"]), (&json!("spout"), &json!("Sharing now"), &json!("gamescope")));
+        assert_eq!(card["how-to"], "", "the empty list's words go once there's a program");
         assert!(!e.called("switch_on_plugin spout"));
         e.ui("card", "add-found", vec![json!("spout:gamescope")]);
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::FoundSourceAdded { source_id } if source_id == "spout:gamescope")));
+        e.plugin.on_event(&mut e.host, &Event::PluggedKindSources { kind: PROGRAMS.into(), sources: vec![], note: String::new() });
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:program");
+        assert_eq!(e.props("card")["how-to"], "None now");
     }
 
     #[test]
