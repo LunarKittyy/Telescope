@@ -104,11 +104,11 @@ class UdpLinkTest {
 
     @Test
     fun `spare data goes along while datagrams get lost on a link with room, and not on a full or a good one`() {
-        fun share(lost: Long, waitingMs: Long, whole: Boolean = true): Double {
+        fun share(lost: Long, waitingMs: Long): Double {
             val link = UdpLink()
             link.report(report(0, 0), 0)
             link.take(0, 0)
-            if (whole) link.sent(1, 90, 90)
+            link.sent(1, 90, 90)
             link.report(report(1000 - lost, 1000, frame = 1), 100)
             link.take(250, waitingMs)
             return link.spareShare(300)
@@ -117,7 +117,25 @@ class UdpLinkTest {
         assertEquals(UdpLink.SPARE_LEAST, share(lost = 20, waitingMs = 0))
         assertEquals(1.0, share(lost = 400, waitingMs = 0))
         assertEquals(0.0, share(lost = 400, waitingMs = UdpLink.SPARE_QUEUE_MS))
-        assertEquals(0.0, share(lost = 400, waitingMs = 0, whole = false))  // nothing tells how long the queue on the way is
+    }
+
+    @Test
+    fun `with no frame whole on its own spare data starts too, unless there was a queue on the way before`() {
+        fun share(tripMs: Long): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            for ((n, trip) in listOf(1 to 10L, 2 to tripMs)) {
+                link.sent(n, n * 100L, n * 100L)
+                link.report(report(100L * n, 100L * n, clockMs = n * 100L + trip, frame = n), n * 100L + trip)
+            }
+            link.take(250, 0)
+            link.report(report(260, 300, clockMs = 350, frame = 3), 350)  // sent again in part
+            link.take(500, 0)
+            return link.spareShare(500)
+        }
+        assertTrue(share(tripMs = 12) > 0)
+        assertEquals(0.0, share(tripMs = 10 + UdpLink.SPARE_QUEUE_MS))
     }
 
     @Test

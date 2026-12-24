@@ -161,6 +161,7 @@ class UdpLink {
     private var spare = 0.0
     private var spareUntilMs = Long.MIN_VALUE / 2
     private var fullMs = Long.MIN_VALUE / 2  // when there last was a queue as long as Dynamic cuts for
+    private var longTripMs = Long.MIN_VALUE / 2  // when a frame last queued SPARE_QUEUE_MS on the way
 
     /** The share of spare data to send with each frame, 0 on a link that loses next to nothing or is full. */
     @Synchronized
@@ -236,6 +237,7 @@ class UdpLink {
         trips.addLast(longArrayOf(nowMs, trip))
         while (nowMs - trips.first()[0] > FLOOR_MS) trips.removeFirst()
         extraMs = minOf(extraMs, trip - trips.first()[1])
+        if (trip - trips.first()[1] >= SPARE_QUEUE_MS) longTripMs = nowMs
         if (r.frame != tripFrame) peakQueueMs = minOf(peakQueueMs, trip - trips.first()[1])  // a frame reported again says nothing new
         tripFrame = r.frame
     }
@@ -282,7 +284,8 @@ class UdpLink {
         val queue = maxOf(wait, router, staleMs)
         if (queue >= DynamicBitrate.CONGESTED_MS || lately >= DynamicBitrate.LOSS_FULL) fullMs = nowMs
         if (queue >= SPARE_QUEUE_MS || nowMs - fullMs < SPARE_MS) spareUntilMs = nowMs  // a full link loses datagrams too
-        else if (lately >= SPARE_FROM && extraMs != Long.MAX_VALUE) {  // with no frame whole on its own, a full link looks the same
+        // With no frame whole on its own it's a full link, or a microwave oven that just came on: only the full one had a queue before it
+        else if (lately >= SPARE_FROM && (extraMs != Long.MAX_VALUE || nowMs - longTripMs >= SPARE_MS)) {
             val share = (lately * SPARE_PER_LOSS).coerceIn(SPARE_LEAST, 1.0)
             spare = if (nowMs < spareUntilMs) maxOf(spare, share) else share
             spareUntilMs = nowMs + SPARE_MS
