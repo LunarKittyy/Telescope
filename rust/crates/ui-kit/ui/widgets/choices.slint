@@ -330,6 +330,11 @@ export component PictureSegmented inherits Rectangle {
     }
     // Tab stops once in the group: on the picked option, or on the first that can be picked
     property <int> tab-stop: shown >= 0 && shown < items.length && !disabled[shown] ? shown : !disabled[0] ? 0 : !disabled[1] ? 1 : !disabled[2] ? 2 : 3;
+    // The focus goes to the picked option, for a bubble that opens on it
+    public function take-focus() {
+        arrow-to = tab-stop;
+        arrows += 1;
+    }
     // An arrow in the grid: along a row, or up and down the columns, never wrapping round to another row
     function go(from: int, across: int, down: int) {
         let c = mod(from, cols) + across;
@@ -562,6 +567,9 @@ export component ChoiceField inherits Rectangle {
     // A small picture before each row's text, by name (Icons.named; "" for none), a gap above a row that sets a group apart, and the
     // rows from `actions-from` on, which do something instead of being picked: the arrows and typing skip them while the list is shut
     in property <[string]> item-icons;
+    // For rows that are sources: what each comes from and the colour a person gave it, which colour its picture as SourceIcon does
+    in property <[string]> item-systems;
+    in property <[string]> item-colours;
     in property <[bool]> gaps;
     in property <int> actions-from: -1;
     // Shown while nothing is picked (current is -1)
@@ -973,7 +981,7 @@ export component ChoiceField inherits Rectangle {
                             }
                             if pictured: Icon {
                                 source: Icons.named(item-icons[i]);
-                                tint: is-gone ? Theme.dis : lit ? Theme.ink : Theme.ink2;
+                                tint: is-gone ? Theme.dis : item-systems.length > i ? Theme.source-hue(item-systems[i], item-colours[i]) : lit ? Theme.ink : Theme.ink2;
                                 x: 8px;
                                 y: (parent.height - self.height) / 2;
                                 width: Theme.icon-small;

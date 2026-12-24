@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -22,6 +22,10 @@ export struct BannerData {
 export struct TileData {
     id: string,
     name: string,
+    // Its icon as a SourceIcon takes it
+    icon: string,
+    system: string,
+    colour: string,
     // "to Telescope", already in the person's language (texts with named blanks are filled in by the shell)
     output: string,
     stop-label: string,
@@ -582,7 +586,15 @@ component StreamTile inherits Rectangle {
         VerticalLayout {
             spacing: Theme.u(1);
             alignment: start;
-            Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            HorizontalLayout {
+                spacing: Theme.u(3);
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    SourceIcon { named: data.icon; system: data.system; colour: data.colour; width: Theme.icon-small; height: self.width; }
+                }
+                Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            }
             Text { text: data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
             Text { text: data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(data.kind); }
         }

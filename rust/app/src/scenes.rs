@@ -2273,7 +2273,7 @@ fn check_scenes(scenes: &[Scene], out: &std::path::Path) -> Result<(), String> {
 }
 
 fn browser_camera() -> telescope_core::event::SourceName {
-    let about = SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true };
+    let about = SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true, system: "browser".into() };
     telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into(), about }
 }
 
@@ -2297,7 +2297,7 @@ fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::e
     let mut sources = vec![browser_camera()];
     for i in 0..webcams {
         let name = ["HD USB Camera", "Integrated Camera"].get(i).map_or_else(|| format!("Camera {}", i + 1), |n| n.to_string());
-        sources.push(telescope_core::event::SourceName { id: format!("webcam:cam{i}"), name, about: SourceAbout::found("video", tr("Webcam")) });
+        sources.push(telescope_core::event::SourceName { id: format!("webcam:cam{i}"), name, about: SourceAbout::found("video", tr("Webcam")).from_system("webcam") });
     }
     (config, sources)
 }
@@ -2340,6 +2340,8 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             ..Setup::window(Some(services(quiet())), config, 940.0, 830.0)
         }
     }));
+    source_kind_scenes(scenes);
+    source_menu_scenes(scenes);
     lenslink_scenes(scenes);
     network_scenes(scenes);
     scrcpy_pair_scenes(scenes);
@@ -2362,6 +2364,65 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             }
         }));
     }
+}
+
+/// One source of each kind under made up names, with colours a person picked by source id.
+fn one_of_each(page: Page, width: f32, height: f32, colours: Value, then: fn(&std::rc::Rc<telescope_shell::window::Window>)) -> Setup {
+    let (mut config, mut sources) = sources_setup(2, 1);
+    let connection = &mut config["plugin_configs"]["connection"];
+    connection["phones"][0]["name"] = json!("Desk phone");
+    connection["phones"][1]["name"] = json!("Kitchen phone");
+    connection["source_names"] = json!({"network:1": "Garden camera", "webcam:cam0": "Monitor webcam"});
+    if colours.as_object().is_some_and(|c| !c.is_empty()) {
+        connection["source_colours"] = colours;
+    }
+    config["plugin_configs"]["lenslink"] = json!({"phones": [{"id": "lenslink:1", "name": "Piano iPhone", "address": "192.0.2.20"}]});
+    config["plugin_configs"]["network_stream"] = json!({"streams": [{"id": "network:1", "protocol": "rtsp", "address": "rtsp://192.0.2.21:8554/stream"}]});
+    sources.push(telescope_core::event::SourceName { id: "spout:game".into(), name: "Space game".into(), about: SourceAbout::found("monitor", "Program".into()).from_system("program") });
+    Setup {
+        page,
+        then: Some(Box::new(move |w| {
+            let mut all = sources.clone();
+            all.extend(offered(w, "lenslink:"));
+            all.extend(offered(w, "network:"));
+            w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
+            then(w);
+        })),
+        ..Setup::window(Some(services(quiet())), config, width, height)
+    }
+}
+
+fn source_kind_scenes(scenes: &mut Vec<Scene>) {
+    scenes.push(Scene::new("sources-kinds", || one_of_each(Page::Settings("sources".into()), 940.0, 720.0, json!({}), |_| {})));
+    scenes.push(Scene::new("sources-kinds-picker", || {
+        one_of_each(Page::Picker { label: "Source".into(), size: (420.0, 340.0) }, WIDTH_THREE_COL, 700.0, json!({}), |_| {})
+    }));
+    scenes.push(Scene::new("sources-kinds-tiles", || one_of_each(Page::WindowTop, 1000.0, 300.0, json!({}), |w| {
+        let tile = |id: &str, name: &str, output: &str, focused: bool| json!({"id": id, "name": name, "icon": if focused { "phone" } else if id == "network:1" { "stream" } else { "video" },
+            "system": if focused { "android" } else if id == "network:1" { "network" } else { "webcam" }, "colour": "", "output": output, "stop-label": "", "state": "Live", "kind": "status_ok",
+            "focused": focused, "has-thumb": false});
+        let tiles = json!([tile("phone-1", "Desk phone", "to Telescope", true), tile("webcam:cam0", "Monitor webcam", "to Telescope #2", false),
+                           tile("network:1", "Garden camera", "to Telescope #3", false)]);
+        let _ = w.ui.set_property("tiles", telescope_shell::slint_source::from_json(&tiles));
+    })));
+}
+
+/// The menu of a row in the Sources tab and what it opens, at the top of the window and at the bottom of a short one.
+fn source_menu_scenes(scenes: &mut Vec<Scene>) {
+    let own = || json!({"phone-2": "rose", "webcam:cam0": "yellow"});
+    let pages: [(&str, f32, &[&str]); 5] = [
+        ("sources-menu", 720.0, &["More for Garden camera"]),
+        ("sources-menu-up", 430.0, &["More for Garden camera"]),
+        ("sources-colour", 720.0, &["More for Kitchen phone", "Colour"]),
+        ("sources-colour-webcam", 720.0, &["More for Monitor webcam", "Colour"]),
+        ("sources-rename", 720.0, &["More for Kitchen phone", "Rename"]),
+    ];
+    for (id, height, press) in pages {
+        scenes.push(Scene::new(id, move || {
+            one_of_each(Page::SettingsPress { tab: "sources".into(), press: press.iter().map(|p| p.to_string()).collect() }, 940.0, height, own(), |_| {})
+        }));
+    }
+    scenes.push(Scene::new("sources-coloured", move || one_of_each(Page::Settings("sources".into()), 940.0, 720.0, own(), |_| {})));
 }
 
 /// An added iPhone and one announcing itself, both made up.

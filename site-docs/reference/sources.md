@@ -16,7 +16,7 @@ covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/o
 checked = "48c6c1683"
 +++
 
-You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
+You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. The eye{{ <button_icon name="eye" /> }} hides one from the picker and the dots{{ <button_icon name="dots" /> }} next to it rename, colour or remove it.
 
 ## Phone with the Telescope app {#android}
 
@@ -49,7 +49,7 @@ Several devices
 : Each device that scans the code gets its own virtual camera.
 
 Saved browsers
-: They're listed under their device name. A browser only gets saved settings once you change something, and it's forgotten after 60 days without connecting. The bin button{{ <button_icon name="trash" /> }} removes it.
+: They're listed under their device name. A browser only gets saved settings once you change something, and it's forgotten after 60 days without connecting. To remove one, use the dots{{ <button_icon name="dots" /> }} next to it in the **Sources**{{ <button_icon name="devices" /> }} tab.
 
 {% <upcoming version="5.5.0"> %}
 Each camera has a separate link that works after Telescope restarts, until you press **New link** or remove the camera. Bookmark the **Link** on the card to connect again without scanning. Anyone who has it can send video to your computer.
@@ -199,7 +199,7 @@ There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, Octo
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
-The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
+**Change address**, under the dots{{ <button_icon name="dots" /> }} next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab, points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}

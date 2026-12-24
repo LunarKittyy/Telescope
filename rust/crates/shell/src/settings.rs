@@ -676,7 +676,10 @@ impl Settings {
                 continue;
             }
             let name = format!("{id}-{k}");
-            crate::same::set_for(&self.ui, &name, to_property(&self.ui, &name, v), plugin, ui);
+            let value = to_property(&self.ui, &name, v);
+            if !crate::same::rows_in_place(&self.ui, &name, &value) {
+                crate::same::set_for(&self.ui, &name, value, plugin, ui);
+            }
         }
     }
 

@@ -457,6 +457,21 @@ fn there_is_one_fine_factor_and_it_is_the_colour_wheels() {
     }
 }
 
+/// The square tile behind an icon means a kind of source (see STYLE.md, One source and a kind of source): only Add a source's rows draw it.
+#[test]
+fn only_a_kind_of_source_has_a_tile_behind_its_icon() {
+    let drawn: Vec<String> = all_slint().iter().flat_map(|(path, text)| {
+        let mut part = "";
+        text.lines().filter_map(move |line| {
+            if let Some(name) = line.trim_start_matches("export ").strip_prefix("component ") {
+                part = name.split_whitespace().next().unwrap_or(name);
+            }
+            (line.contains("Theme.system-tile(")).then(|| format!("{} {part}", path.replace('\\', "/").rsplit('/').next().unwrap()))
+        }).collect::<Vec<_>>()
+    }).collect();
+    assert_eq!(drawn, ["connection.slint KindRow"], "one source is its coloured icon alone (SourceIcon)");
+}
+
 /// Every icon name v5.0.5 exported, so a user's Lua plugin card written against it still compiles
 #[test]
 fn icons_exported_in_v5_0_5_still_resolve() {

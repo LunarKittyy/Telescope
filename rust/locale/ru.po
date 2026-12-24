@@ -461,6 +461,9 @@ msgstr "Применение остановит трансляцию и пере
 msgid "Apps list it as “{name}”"
 msgstr "Приложения видят ее как «{name}»"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "Включено"
 
@@ -910,13 +913,6 @@ msgstr "Перекрестие в центре"
 
 msgid "Change address"
 msgstr ""
-
-#, python-brace-format
-msgid "Change address of {name}"
-msgstr ""
-
-msgid "Change how this source is named."
-msgstr "Измени название этого источника."
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Изменить цвет и яркость средних тонов, не затрагивая черный и белый."
@@ -1938,13 +1934,6 @@ msgstr "Изменить"
 
 msgid "Edit picture"
 msgstr "Редактировать картинку"
-
-msgid "Edit source"
-msgstr "Изменить источник"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "Изменить {name}"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3604,6 +3593,10 @@ msgstr "Однотонные"
 msgid "More"
 msgstr "Еще"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "Движение"
 
@@ -4265,6 +4258,9 @@ msgstr "Вариант"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Или подключи телефон по USB. Для этого нужна отладка USB."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4608,6 +4604,9 @@ msgstr "Заблокируй эту трансляцию, чтобы её нел
 msgid "Pin to the bottom bar"
 msgstr "Закрепить на нижней панели"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "Закреплено, пока идет несколько трансляций"
 
@@ -4677,9 +4676,6 @@ msgid "Point focus"
 msgstr "Фокус по точке"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5041,10 +5037,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "Убрать стук клавиш, гул вентиляторов и фоновое шипение."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "Убрать {name}"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "Удалить {plugin}"
 
@@ -5078,6 +5070,9 @@ msgstr "Переименовать макет"
 
 msgid "Rename preset"
 msgstr "Переименовать пресет"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "Переименовать эту раскладку."
@@ -5234,6 +5229,9 @@ msgstr "Ходить"
 
 msgid "Room to move"
 msgstr "Свобода движений"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "Поворот"
@@ -6700,9 +6698,6 @@ msgstr "Сними пустую комнату, затем вернись в к�
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Серия по фокусу делается между двумя ползунками: от самого дальнего фокуса слева до самого ближнего справа. Метка показывает, на чем телефон сфокусирован сейчас."
-
-msgid "Take this source off your list."
-msgstr "Убери этот источник из списка."
 
 msgid "Take this stream out of the picture."
 msgstr "Убрать эту трансляцию из картинки."
@@ -8678,6 +8673,9 @@ msgstr "Видео вернется, когда всё будет готово."
 msgid "Vignette"
 msgstr "Виньетка"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "Виртуальная камера"
 
@@ -9112,6 +9110,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Желтый: лимитер удерживает пики. Красный: звук перегружен."
@@ -10618,6 +10619,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "Не удалось открыть {name}"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "Измени название этого источника."
+
 #~ msgid "Change name"
 #~ msgstr "Изменить имя"
 
@@ -10816,6 +10820,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "Изменить картинку…"
+
+#~ msgid "Edit source"
+#~ msgstr "Изменить источник"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "Изменить {name}"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "Выравнивает громкость тихой и громкой речи."
@@ -11791,6 +11802,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "Убрать телефон"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "Убрать {name}"
+
 #~ msgid "Rename phone"
 #~ msgstr "Переименовать телефон"
 
@@ -12153,6 +12168,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Сначала сними пустую комнату, чтобы тебя можно было вырезать."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "Убери этот источник из списка."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Занимает чуть больше времени и меняет только фото, а не видео"

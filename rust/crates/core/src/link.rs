@@ -409,6 +409,10 @@ pub trait Link: Send + Sync {
     fn source_name(&self, _source_id: &str) -> Option<String> {
         None
     }
+    /// The colour someone gave a phone or another source in the Sources tab (one of source::SOURCE_COLOURS).
+    fn source_colour(&self, _source_id: &str) -> Option<String> {
+        None
+    }
     /// Whether the eye in the Sources tab keeps this source out of the lists.
     fn source_hidden(&self, _source_id: &str) -> bool {
         false

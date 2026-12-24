@@ -652,7 +652,7 @@ impl StreamSource for ScrcpySource {
 
     fn about(&self) -> SourceAbout {
         // Added from Add a source, as the Browser camera is: with no phone and no adb it would only be in the way
-        SourceAbout { icon: "phone".into(), description: tr("Android phone"), added: true }
+        SourceAbout { icon: "phone".into(), description: tr("Android phone"), added: true, system: "android".into() }
     }
 
     fn url(&self) -> String {

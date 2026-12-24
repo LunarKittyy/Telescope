@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -15,8 +15,10 @@ export struct SourceRow {
     id: string,
     name: string,
     sub: string,
-    // An icon's name (Icons.named)
+    // An icon's name (Icons.named), what the source comes from and the colour a person gave it ("" for none)
     icon: string,
+    system: string,
+    colour: string,
     // A word for how it is doing ("Streaming", "Ready", "Offline"), and "ok", "dim" or "" for its colour
     status: string,
     status-kind: string,
@@ -28,9 +30,7 @@ export struct SourceRow {
     // Change address: a network stream whose address can be changed in place
     address-editable: bool,
     // Screen readers' names for its buttons
-    address-label: string,
-    edit-label: string,
-    remove-label: string,
+    more-label: string,
     eye-label: string,
     // The question Remove asks first, filled in
     confirm-title: string,
@@ -43,6 +43,7 @@ export struct FoundRow {
     name: string,
     sub: string,
     icon: string,
+    system: string,
     add-label: string,
 }
 
@@ -280,7 +281,6 @@ component KindRow inherits Rectangle {
 // One line of Found on your network: what it is and a button that adds it.
 component FoundLine inherits Rectangle {
     in property <FoundRow> item;
-    in property <color> hue;
     callback add;
     height: Theme.row + Theme.u(6);
     accessible-role: groupbox;
@@ -291,13 +291,11 @@ component FoundLine inherits Rectangle {
         Rectangle {
             width: Theme.u(14);
             accessible-role: none;
-            Icon {
+            SourceIcon {
                 x: Theme.u(0.5);
                 y: (parent.height - self.height) / 2;
-                source: Icons.named(item.icon);
-                tint: Theme.edge(hue);
-                width: Theme.icon;
-                height: Theme.icon;
+                named: item.icon;
+                system: item.system;
             }
         }
         VerticalLayout {
@@ -398,7 +396,6 @@ component PhoneStep inherits VerticalLayout {
             gutter: view.step-found.length > 4;
             for f in view.step-found: FoundLine {
                 item: f;
-                hue: root.hue;
                 add => { root.add-found(f.id); }
             }
         }
@@ -670,7 +667,6 @@ component AddSourceBody inherits VerticalLayout {
                     gutter: view.step-found.length > 4;
                     for f in view.step-found: FoundLine {
                         item: f;
-                        hue: root.hue;
                         add => { root.add-found(f.id); }
                     }
                 }
@@ -683,7 +679,6 @@ component AddSourceBody inherits VerticalLayout {
                     gutter: view.step-plugged.length > 4;
                     for f in view.step-plugged: FoundLine {
                         item: f;
-                        hue: root.hue;
                         add => { root.add-found(f.id); }
                     }
                 }
@@ -1194,6 +1189,9 @@ export component PhonePicker inherits HorizontalLayout {
     out property <length> bar-give: Theme.control-w - Theme.u(74);
     in property <[string]> names;
     in property <[string]> icons;
+    // What each source comes from and the colour a person gave it
+    in property <[string]> systems;
+    in property <[string]> colours;
     in property <[bool]> gaps;
     in property <int> actions-from: -1;
     // The picked source's icon, in the box
@@ -1218,11 +1216,13 @@ export component PhonePicker inherits HorizontalLayout {
         has-icon: true;
         shortcut: "phone.pick";
         icon: Icons.named(current-icon);
-        icon-tint: Theme.plugin-hue("streaming");
+        icon-tint: current < 0 ? Theme.ink2 : Theme.source-hue(systems[current], colours[current]);
         caption: names.length <= 1 ? @tr("No source yet") : "";
         placeholder: names.length <= 1 ? @tr("No source yet") : @tr("Pick a source");
         items: names;
         item-icons: icons;
+        item-systems: systems;
+        item-colours: colours;
         gaps: gaps;
         actions-from: actions-from;
         gone: root.gone;
@@ -1253,15 +1253,56 @@ export component PhonePicker inherits HorizontalLayout {
     }
 }
 
-// One line of Your sources or Plugged in: the kind's icon, the name with a dim line under it, how it is doing and its buttons. The eye is
-// always the one at the right, so the eyes line up in a column.
+// The colours a source can have, its kind's first: a grid that picks as the arrows move, so the row behind shows each one.
+component SourceColours inherits Rectangle {
+    in property <SourceRow> item;
+    callback picked(string);
+    property <[string]> ids: ["", "rose", "orange", "yellow", "green", "aqua", "blue", "violet", "pink"];
+    pure function place(id: string) -> int {
+        id == "rose" ? 1 : id == "orange" ? 2 : id == "yellow" ? 3 : id == "green" ? 4 : id == "aqua" ? 5 : id == "blue" ? 6 : id == "violet" ? 7 : id == "pink" ? 8 : 0
+    }
+    height: grid.height;
+    init => { grid.take-focus(); }
+    grid := PictureSegmented {
+        width: parent.width;
+        label: @tr("Colour");
+        items: [@tr("Default"), @tr("Rose"), @tr("Orange"), @tr("Yellow"), @tr("Green"), @tr("Aqua"), @tr("Blue"), @tr("Violet"), @tr("Pink")];
+        columns: 3;
+        tile-height: Theme.row;
+        hue: Theme.source-hue(item.system, item.colour);
+        current: place(item.colour);
+        picked(i) => { root.picked(ids[i]); }
+        SourceIcon {
+            x: (grid.cell-width - self.width) / 2;
+            y: (grid.art-height - self.height) / 2;
+            named: item.icon;
+            system: item.system;
+        }
+        for id[i] in ids: Rectangle {
+            visible: i > 0;
+            x: grid.x-of(i) + (grid.cell-width - self.width) / 2;
+            y: grid.y-of(i) + (grid.art-height - self.height) / 2;
+            width: Theme.u(8);
+            height: self.width;
+            border-radius: self.width / 2;
+            background: Theme.source-colour(id);
+        }
+    }
+}
+
+// One line of Your sources or Plugged in: its icon, the name with a dim line under it, how it is doing, the eye and last a button for its
+// menu, which a right-click on the row opens too. The same places in every row, so the buttons line up.
 component SourceLine inherits Rectangle {
     in property <SourceRow> item;
-    in property <color> hue;
     callback edit;
     callback edit-address;
     callback remove;
     callback toggle;
+    callback colour-picked(string);
+    property <bool> has-menu: item.editable || item.removable;
+    // What was picked in the menu waits until the menu has gone, since the focus goes back to the row then
+    property <string> asked;
+    property <bool> colouring;
     height: Theme.row + Theme.u(6);
     accessible-role: groupbox;
     accessible-label: item.name;
@@ -1271,13 +1312,13 @@ component SourceLine inherits Rectangle {
         Rectangle {
             width: Theme.u(14);
             accessible-role: none;
-            Icon {
+            SourceIcon {
                 x: Theme.u(0.5);
                 y: (parent.height - self.height) / 2;
-                source: Icons.named(item.icon);
-                tint: item.hidden ? Theme.dis : Theme.edge(hue);
-                width: Theme.icon;
-                height: Theme.icon;
+                named: item.icon;
+                system: item.system;
+                colour: item.colour;
+                off: item.hidden;
             }
         }
         VerticalLayout {
@@ -1324,27 +1365,6 @@ component SourceLine inherits Rectangle {
             spacing: Theme.gap;
             padding-top: (root.height - Theme.row) / 2;
             padding-bottom: (root.height - Theme.row) / 2;
-            if item.editable: IconButton {
-                icon: Icons.pencil;
-                label: item.edit-label;
-                tip: @tr("Edit");
-                tip-detail: @tr("Change how this source is named.");
-                clicked => { root.edit(); }
-            }
-            if item.address-editable: IconButton {
-                icon: Icons.link;
-                label: item.address-label;
-                tip: @tr("Change address");
-                tip-detail: @tr("Point this source at another address. Its name and settings stay.");
-                clicked => { root.edit-address(); }
-            }
-            if item.removable: IconButton {
-                icon: Icons.trash;
-                label: item.remove-label;
-                tip: @tr("Remove");
-                tip-detail: @tr("Take this source off your list.");
-                clicked => { root.remove(); }
-            }
             if item.hideable: IconButton {
                 icon: item.hidden ? Icons.eye-off : Icons.eye;
                 label: item.eye-label;
@@ -1352,6 +1372,58 @@ component SourceLine inherits Rectangle {
                 tip-detail: item.hidden ? @tr("It stays in your sources and shows in the picker again.") : @tr("It stays in your sources but leaves the picker.");
                 clicked => { root.toggle(); }
             }
+            if root.has-menu: more := IconButton {
+                icon: Icons.dots;
+                label: item.more-label;
+                tip: @tr("More");
+                clicked => {
+                    // Under the button, or over it where the window ends first
+                    let left = self.absolute-position.x - root.absolute-position.x;
+                    let top = self.absolute-position.y - root.absolute-position.y;
+                    let tall = Theme.u(5) + Theme.u(13) * (1 + (item.editable ? 1 : 0) + (item.address-editable ? 1 : 0) + (item.removable ? 1 : 0));
+                    let fits = WindowBox.height <= 0px || self.absolute-position.y + self.height + Theme.u(2) + tall <= WindowBox.height;
+                    menu.show({ x: left, y: fits ? top + self.height + Theme.u(2) : top - Theme.u(2) - tall });
+                }
+                if root.colouring: Bubble {
+                    width: parent.width;
+                    height: parent.height;
+                    hue: Theme.source-hue(item.system, item.colour);
+                    content-width: 3 * Theme.u(20) + 2 * Theme.gap;
+                    label: @tr("Colour");
+                    takes-focus: false;
+                    init => { self.show(); }
+                    closed => { root.colouring = false; }
+                    SourceColours {
+                        item: root.item;
+                        picked(id) => { root.colour-picked(id); }
+                    }
+                }
+            }
+        }
+    }
+    menu := ContextMenuArea {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        enabled: root.has-menu;
+        Menu {
+            if item.editable: MenuItem { title: @tr("Rename"); activated => { root.asked = "name"; } }
+            MenuItem { title: @tr("Colour"); activated => { root.asked = "colour"; } }
+            if item.address-editable: MenuItem { title: @tr("Change address"); activated => { root.asked = "address"; } }
+            if item.removable: MenuItem { title: @tr("Remove"); activated => { root.asked = "remove"; } }
+        }
+    }
+    Gone {
+        leaving: root.asked != "";
+        after: Motion.fade-out + 80ms;
+        done => {
+            let what = root.asked;
+            root.asked = "";
+            if (what == "name") { root.edit(); }
+            else if (what == "address") { root.edit-address(); }
+            else if (what == "remove") { root.remove(); }
+            else { root.colouring = true; }
         }
     }
 }
@@ -1370,6 +1442,7 @@ export component SourcesTab inherits VerticalLayout {
     callback edit-address(string);
     callback remove(string);
     callback visible-changed(string, bool);
+    callback colour-picked(string, string);
     callback rename-computer(string);
 
     // Add a source
@@ -1391,7 +1464,7 @@ export component SourcesTab inherits VerticalLayout {
     callback firewall-clicked;
 
     spacing: Theme.u(7);
-    // The row the edit and remove questions are about
+    // The row the rename and remove questions are about
     property <string> naming;
     property <string> name-text;
     property <SourceRow> removing;
@@ -1416,7 +1489,6 @@ export component SourcesTab inherits VerticalLayout {
             gutter: found.length > 9;
             for f in found: FoundLine {
                 item: f;
-                hue: root.hue;
                 add => { root.add-found(f.id); }
             }
         }
@@ -1447,11 +1519,11 @@ export component SourcesTab inherits VerticalLayout {
             gutter: yours.length > 9;
             for r in yours: SourceLine {
                 item: r;
-                hue: root.hue;
                 edit => { root.naming = r.id; root.name-text = r.name; name-popup.show(); }
                 edit-address => { root.edit-address(r.id); }
                 remove => { root.removing = r; confirm-popup.show(); }
                 toggle => { root.visible-changed(r.id, r.hidden); }
+                colour-picked(name) => { root.colour-picked(r.id, name); }
             }
         }
 
@@ -1503,7 +1575,7 @@ export component SourcesTab inherits VerticalLayout {
             }
         }
 
-        // Beside it: only one popup is open at a time, so Edit and Remove each stand in the page's own place
+        // Beside it: only one popup is open at a time, so Rename and Remove each stand in the page's own place
         name-popup := PopupWindow {
             close-policy: no-auto-close;
             x: -yours-card.absolute-position.x;
@@ -1518,7 +1590,7 @@ export component SourcesTab inherits VerticalLayout {
                 height: self.preferred-height;
                 dismissable: true;
                 dismissed => { name-popup.close(); }
-                title: @tr("Edit source");
+                title: @tr("Rename source");
                 name-field := TextField {
                     // setMaxLength(MAX_NAME_CHARS)
                     property <string> kept: root.name-text;
@@ -1591,9 +1663,9 @@ export component SourcesTab inherits VerticalLayout {
             gutter: plugged.length > 9;
             for r in plugged: SourceLine {
                 item: r;
-                hue: root.hue;
                 edit => { root.naming = r.id; root.name-text = r.name; name-popup.show(); }
                 toggle => { root.visible-changed(r.id, r.hidden); }
+                colour-picked(name) => { root.colour-picked(r.id, name); }
             }
         }
     }

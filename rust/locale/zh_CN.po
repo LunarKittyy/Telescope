@@ -461,6 +461,9 @@ msgstr "应用后会停止串流并重新加载虚拟相机。请先关闭 OBS �
 msgid "Apps list it as “{name}”"
 msgstr "在应用中显示为“{name}”"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "布防"
 
@@ -908,13 +911,6 @@ msgstr "中心十字"
 
 msgid "Change address"
 msgstr ""
-
-#, python-brace-format
-msgid "Change address of {name}"
-msgstr ""
-
-msgid "Change how this source is named."
-msgstr "修改这个来源的名称。"
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "调整中间调的色彩和亮度，保持纯黑和纯白不变。"
@@ -1932,13 +1928,6 @@ msgstr "编辑"
 
 msgid "Edit picture"
 msgstr "编辑画面"
-
-msgid "Edit source"
-msgstr "编辑来源"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "编辑 {name}"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3590,6 +3579,10 @@ msgstr "单色"
 msgid "More"
 msgstr "更多"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "运动"
 
@@ -4247,6 +4240,9 @@ msgstr "选项"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "或通过 USB 插上手机。这需要开启 USB 调试。"
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4590,6 +4586,9 @@ msgstr "固定此串流，解锁前不能移动或修改。"
 msgid "Pin to the bottom bar"
 msgstr "固定到底栏"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "多个串流运行时固定显示"
 
@@ -4659,9 +4658,6 @@ msgid "Point focus"
 msgstr "定点对焦"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5023,10 +5019,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "消除打字声、风扇声和环境底噪。"
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "移除 {name}"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "移除 {plugin}"
 
@@ -5060,6 +5052,9 @@ msgstr "重命名布局"
 
 msgid "Rename preset"
 msgstr "重命名预设"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "重命名此布局。"
@@ -5214,6 +5209,9 @@ msgstr "溜达"
 
 msgid "Room to move"
 msgstr "活动空间"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "旋转"
@@ -6668,9 +6666,6 @@ msgstr "先拍下空房间，然后再走回画面。"
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "在两个滑块之间拍摄包围对焦，从左侧最远对焦到右侧最近对焦。标记显示手机当前的对焦位置。"
-
-msgid "Take this source off your list."
-msgstr "从你的列表中移除这个来源。"
 
 msgid "Take this stream out of the picture."
 msgstr "将此串流移出画面。"
@@ -8642,6 +8637,9 @@ msgstr "完成后视频会恢复。"
 msgid "Vignette"
 msgstr "暗角"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "虚拟相机"
 
@@ -9076,6 +9074,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "黄色：限制器正在抑制峰值。红色：声音削波。"
@@ -10564,6 +10565,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "无法打开 {name}"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "修改这个来源的名称。"
+
 #~ msgid "Change name"
 #~ msgstr "更改名称"
 
@@ -10762,6 +10766,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "编辑画面…"
+
+#~ msgid "Edit source"
+#~ msgstr "编辑来源"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "编辑 {name}"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "让轻声和大声说话的音量更均衡。"
@@ -11737,6 +11748,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "移除手机"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "移除 {name}"
+
 #~ msgid "Rename phone"
 #~ msgstr "重命名手机"
 
@@ -12099,6 +12114,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "请先拍摄空房间，这样才能把你抠出来。"
+
+#~ msgid "Take this source off your list."
+#~ msgstr "从你的列表中移除这个来源。"
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "耗时稍长，且仅对照片生效，不影响视频"

@@ -241,7 +241,7 @@ impl StreamSource for MobcamSource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("video", tr("iPhone with Moblin"))
+        SourceAbout::found("video", tr("iPhone with Moblin")).from_system("ios")
     }
 
     fn url(&self) -> String {

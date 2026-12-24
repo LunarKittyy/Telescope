@@ -51,7 +51,8 @@ Dark (the new one), Classic (the deep blue of 5.0), OLED and Light share the sam
 | `fill` | The one filled violet button (Start streaming) |
 | `ok`, `warn`, `err` | Status |
 | `plugin-hue(group)` | The card's own colour, by plugin group (camera, look, vision, preview, on_screen, sound, streaming, extras) |
-| `system-hue(system)`, `system-tile(hue)` | What a source comes from in Add a source (android, ios, browser, network) on its icon, and the tile under that icon on the first screen |
+| `source-colour(name)`, `system-hue(system)`, `source-hue(system, own)` | The eight colours a source's icon can have, the one of what it comes from (android, ios, browser, network, program, webcam) and the one it has: a person's own, else its system's |
+| `system-tile(hue)` | The square tile behind the icon of a kind of source |
 
 Category colours remain. A card's hue goes on its icon and on its controls' active state. `Theme.muted(hue)` is the hue quietened for rest, `Theme.tint(hue)` the muted inside of an active control and `Theme.held(hue)` the same while it is held down.
 
@@ -62,9 +63,15 @@ Category colours remain. A card's hue goes on its icon and on its controls' acti
 - **OLED** is true black (`stage`, `chrome`, `ground`, `trough`, `card`, `raise`, `bubble` are all `#000000`), with the card hues of Dark. On black an outline tells layers apart instead of a fill, using a hairline `card-outline` round a card, a brighter `outline` round every control at rest and a thick `stroke` in `outline-hover` or `outline-press` when it is hovered, open or held (the fills still step a hair, `#121212` to `#262626`, only as reinforcement). Popups get `pop-outline`; their shadows can't show. Widgets must not ask "is this OLED". They draw `border-width: Theme.ctl-outline-w(over, held)` and the looks that layer by fill return 0.
 - **Light** layers by fill the other way up: `card` is white on a `ground` a step darker and `raise`, `hover`, `press` step darker from the card as Dark's step lighter. Greys are truly neutral (only lightness makes them ours), violet remains the brand colour (a deeper `accent` and `fill`), the card hues are darker variants of Dark's (the same hue angles at OKLCH lightness 0.53, enough for each to clear 5:1 on white) and a hue-filled button takes white text and darkens on hover (`hue-hover-to`).
 
+### One source and a kind of source
+
+A coloured icon on a square tile (`system-tile`) means a kind of source: Add a source's first screen, or a heading over a kind. One source of someone's is a `SourceIcon`, the coloured icon alone, everywhere it is named: the Sources tab, the picker and its button, the camera tiles and any other list. `design.rs` fails on a tile anywhere but in Add a source's rows.
+
+A person's own colour for a source shows with Card colours on monochrome too, where every kind has the accent. The colours to pick from are discs and never tiles.
+
 A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle. One that comes up while someone may be clicking goes in `PICTURE_BANNERS`: it lies over the preview and the cards stay where they are.
 
-`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of Add a source's systems are measured the same way, and also at least 3:1 on their tile and their row (hovered and held too) and 30 degrees from each other.
+`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of sources are measured the same way, and also at least 3:1 on their kind's tile, the card and a row (hovered and held too) and 30 degrees from each other.
 
 ## Type
 
@@ -154,7 +161,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |
 | `tip` | TipBody | name, detail, keys, tint |
-| `icon` | Icon | picture, tint |
+| `icon` | Icon, SourceIcon | picture, tint; a source's icon in its own colour |
 | `outline` | FocusRing, TouchRing, Worm | radius, the picked cell's place (the inside is a `WormFill` under the text) |
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |

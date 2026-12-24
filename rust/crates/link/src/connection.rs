@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 use telescope_core::i18n::tr;
 use telescope_core::link::{CablePhone, PhoneStatus, Resolution, RoutePreference, UsbNote};
-use telescope_core::source::{PairedPhone, RouteSpec, is_phone_id, BROWSER_SOURCE};
+use telescope_core::source::{PairedPhone, RouteSpec, is_phone_id, BROWSER_SOURCE, SOURCE_COLOURS};
 
 /// Idle re-check of the selected phone, only while the window is on screen.
 pub const STATUS_POLL: Duration = Duration::from_secs(3);
@@ -178,6 +178,8 @@ pub struct Connection {
     pub hidden_sources: Vec<String>,
     /// The names people gave sources that aren't phones, by id.
     pub source_names: BTreeMap<String, String>,
+    /// The colours people gave phones and sources, by id (names of source::SOURCE_COLOURS).
+    pub source_colours: BTreeMap<String, String>,
     /// Linux: the serial number each phone has on a USB port, by phone id. Only these are asked for the direct cable link by themselves.
     pub usb_serials: BTreeMap<String, String>,
     /// Linux: plugged-in phones the window has asked about once, by serial number.
@@ -240,7 +242,7 @@ impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
             computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
-            source_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
+            source_names: BTreeMap::new(), source_colours: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
@@ -325,6 +327,9 @@ impl Connection {
         if !self.source_names.is_empty() {
             map.insert("source_names".into(), json!(self.source_names));
         }
+        if !self.source_colours.is_empty() {
+            map.insert("source_colours".into(), json!(self.source_colours));
+        }
         if !self.usb_serials.is_empty() {
             map.insert("usb_serials".into(), json!(self.usb_serials));
         }
@@ -361,6 +366,8 @@ impl Connection {
         self.hidden_sources = get("hidden_sources").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
         self.source_names = get("source_names").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(k, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty()).map(|n| (k.clone(), n))).collect();
+        self.source_colours = get("source_colours").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(k, v)| v.as_str().filter(|c| SOURCE_COLOURS.contains(c)).map(|c| (k.clone(), c.to_string()))).collect();
         self.usb_serials = get("usb_serials").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(id, serial)| serial.as_str().filter(|s| !s.is_empty() && self.phone(Some(id)).is_some()).map(|s| (id.clone(), s.to_string())))
             .collect();
@@ -816,6 +823,9 @@ impl Connection {
         if let Some(slot) = self.phones.iter_mut().find(|p| p.id == old_id) {
             *slot = new;
         }
+        if let Some(colour) = self.source_colours.remove(old_id) {
+            self.source_colours.entry(new_id.to_string()).or_insert(colour);
+        }
         self.usb_serials.remove(old_id);
         self.hidden_sources.retain(|h| h != old_id);
         self.hide_names();
@@ -869,6 +879,7 @@ impl Connection {
         let phone = self.phone(Some(pid))?.clone();
         self.phones.retain(|p| p.id != pid);
         self.hidden_sources.retain(|h| h != pid);
+        self.source_colours.remove(pid);
         self.usb_serials.remove(pid);
         self.hide_names();
         let reselect = (Some(pid) == self.selected_id.as_deref()).then(|| self.phones.first().map(|p| p.id.clone()));
@@ -895,12 +906,13 @@ impl Connection {
         }
     }
 
-    /// Takes an added source off the list with its name and its eye; the id to pick instead when it was picked.
+    /// Takes an added source off the list with its name, its colour and its eye; the id to pick instead when it was picked.
     pub fn remove_source(&mut self, id: &str) -> Option<Option<String>> {
         let had = self.added_sources.iter().any(|a| a == id);
         self.added_sources.retain(|a| a != id);
         self.hidden_sources.retain(|h| h != id);
         self.source_names.remove(id);
+        self.source_colours.remove(id);
         (had && self.selected_id.as_deref() == Some(id)).then(|| self.phones.first().map(|p| p.id.clone()))
     }
 
@@ -911,6 +923,15 @@ impl Connection {
             self.source_names.remove(id);
         } else {
             self.source_names.insert(id.to_string(), cleaned);
+        }
+    }
+
+    /// Gives a phone or source a colour of its own; "" (or a colour there isn't) goes back to its kind's.
+    pub fn colour_source(&mut self, id: &str, colour: &str) {
+        if SOURCE_COLOURS.contains(&colour) {
+            self.source_colours.insert(id.to_string(), colour.to_string());
+        } else {
+            self.source_colours.remove(id);
         }
     }
 
@@ -1509,6 +1530,18 @@ mod tests {
         c.set_visible("id-a", false);
         c.forget_phone("id-a");
         assert!(c.hidden_sources.is_empty(), "a forgotten phone's eye goes with it");
+    }
+
+    #[test]
+    fn colours_survive_a_save_a_colour_there_isnt_is_dropped_and_they_go_with_the_source() {
+        let (mut c, _) = model();
+        c.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "source_colours": {"id-a": "rose", "webcam:x": "aqua", "bad": "mauve", "worse": 3}}), |_| false);
+        assert_eq!(c.get_config()["source_colours"], json!({"id-a": "rose", "webcam:x": "aqua"}));
+        c.colour_source("webcam:x", "");
+        c.colour_source("network:1", "green");
+        c.remove_source("network:1");
+        c.forget_phone("id-a");
+        assert!(c.get_config().get("source_colours").is_none());
     }
 
     #[test]
@@ -2342,10 +2375,12 @@ mod tests {
         let (mut c, _) = model();
         add(&mut c, "id-a");
         let new = phone("id-new", "Pixel", &[]);
+        c.colour_source("id-a", "rose");
         c.on_phone_paired(new.clone(), |_| false);
         assert_eq!(c.earlier_install(&new, |_| false, |_| Some(PhoneStatus::NotPaired)).map(|p| p.id), Some("id-a".into()));
         assert!(c.take_over("id-a", "id-new"));
         assert_eq!(c.phones, [new]);
+        assert_eq!(c.source_colours, BTreeMap::from([("id-new".into(), "rose".into())]), "the same phone keeps its colour");
         assert!(!c.take_over("id-a", "id-new"), "the old one is gone already");
         assert_eq!(c.phones.len(), 1);
     }

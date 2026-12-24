@@ -163,14 +163,26 @@ export global Theme {
             : group == "extras" ? pick(#a3abbd, #b9bdcc, #a3abbd, #646c7c) : accent
     }
 
-    // What a source comes from in Add a source, one colour each; any other has none
-    public pure function system-hue(system: string) -> color {
-        system == "android" ? (own-hues ? lift(pick(#a3c058, #b8d779, #a3c058, #61780f), 0.2) : accent)
-            : system == "ios" ? (own-hues ? lift(pick(#7ab0ef, #91c2fa, #7ab0ef, #336eaf), 0.2) : accent)
-            : system == "browser" ? (own-hues ? lift(pick(#aa9cf5, #b8acfe, #aa9cf5, #6a5bb6), 0.2) : accent)
-            : system == "network" ? (own-hues ? lift(pick(#e39a5e, #f2b48c, #e39a5e, #9c5916), 0.2) : accent) : ink
+    // The colours a source's icon can have, by name (core's SOURCE_COLOURS): the kinds' own and rose and yellow
+    public pure function source-colour(name: string) -> color {
+        name == "rose" ? lift(pick(#df82a3, #f6a1ba, #df82a3, #a14a6e), 0.2)
+            : name == "orange" ? lift(pick(#e39a5e, #f2b48c, #e39a5e, #9c5916), 0.2)
+            : name == "yellow" ? lift(pick(#cdb262, #e8d08a, #cdb262, #826b21), 0.2)
+            : name == "green" ? lift(pick(#a3c058, #b8d779, #a3c058, #61780f), 0.2)
+            : name == "aqua" ? lift(pick(#7ddfe3, #8de9ec, #7ddfe3, #005f66), 0.2)
+            : name == "blue" ? lift(pick(#7ab0ef, #91c2fa, #7ab0ef, #336eaf), 0.2)
+            : name == "violet" ? lift(pick(#aa9cf5, #b8acfe, #aa9cf5, #6a5bb6), 0.2)
+            : name == "pink" ? lift(pick(#cf8fd0, #e6a6e0, #cf8fd0, #8f5195), 0.2) : ink
     }
-    // The soft tile behind such an icon, on a raised row
+    // What a source comes from, one colour each; any other has none
+    public pure function system-hue(system: string) -> color {
+        let name = system == "android" ? "green" : system == "ios" ? "blue" : system == "browser" ? "violet" : system == "network" ? "orange"
+            : system == "program" ? "pink" : system == "webcam" ? "aqua" : "";
+        name == "" || own-hues ? source-colour(name) : accent
+    }
+    // One source's icon: the colour a person gave it, else its system's
+    public pure function source-hue(system: string, own: string) -> color { own != "" ? source-colour(own) : system-hue(system) }
+    // The soft tile behind a kind of source's icon, on a raised row. It means a kind: one source's icon has no tile
     public pure function system-tile(hue: color) -> color { hue.mix(raise, 0.2) }
 
     // The colour a control takes while it rests: the card's colour, quietened

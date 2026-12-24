@@ -31,6 +31,8 @@ pub enum Page {
     /// A popup the settings window opens on one of its tabs, by running a plugin's settings callback (plugin, section,
     /// callback), cut out like Dialog. `then`: more of the section's callbacks to run after it, with their arguments.
     SettingsDialog { tab: String, call: (String, String, String), then: Vec<(String, Vec<Value>)>, frame: String },
+    /// The settings window on a tab after pressing the controls with these accessible labels, one after the other.
+    SettingsPress { tab: String, press: Vec<String> },
     /// A control's right-click menu: the first control with this accessible label that isn't plain text, right-clicked in the
     /// middle, and this much (width, height) of the window from there.
     ControlMenu { label: String, size: (f32, f32) },
@@ -350,6 +352,28 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             crate::offscreen::draw(settings.ui.window(), width, height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
                 .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, scale) });
+            elsewhere = Some(looked_at(&settings.ui));
+            crate::settings::forget();
+            picture
+        }
+        Page::SettingsPress { tab, press } => {
+            use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+            crate::settings::open(&w, tab);
+            let settings = crate::settings::current().ok_or("no settings window")?;
+            settle(&w);
+            crate::offscreen::draw(settings.ui.window(), width, height, scale);
+            for label in press {
+                let control = ElementHandle::find_by_accessible_label(&settings.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+                    .ok_or_else(|| format!("no control called {label}"))?;
+                control.invoke_accessible_default_action();
+                // What it opens may wait for a menu to go, and is drawn once before it settles
+                for _ in 0..3 {
+                    crate::offscreen::skip(Duration::from_millis(200));
+                    settle(&w);
+                    crate::offscreen::draw(settings.ui.window(), width, height, scale);
+                }
+            }
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
             elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture

@@ -306,7 +306,7 @@ impl StreamSource for WebcamSource {
         self.name.lock().unwrap().clone()
     }
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("video", if self.key.starts_with(webcams::GPHOTO_KEY) { tr("Camera") } else { tr("Webcam") })
+        SourceAbout::found("video", if self.key.starts_with(webcams::GPHOTO_KEY) { tr("Camera") } else { tr("Webcam") }).from_system("webcam")
     }
     fn url(&self) -> String {
         SOURCE_PREFIX.into()
