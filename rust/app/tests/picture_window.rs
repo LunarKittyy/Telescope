@@ -337,3 +337,47 @@ fn the_window_knows_when_the_layout_isnt_saved() {
     editor(&r, "radius-moved", vec![json!(30.0)]);
     assert!(r.flag("picture-changed") && !r.flag("picture-unseen"));
 }
+
+#[test]
+fn the_preview_shows_the_picture_whichever_camera_is_picked() {
+    let cameras = json!([{"source": "pixel", "output": 0}, {"source": "oneplus"}, {"source": "third", "output": 1}]);
+    let r = opened("pic-preview", cameras, false);
+    stream(&r, 2);
+    let focus = |id: &str| {
+        r.w.with_flow(|flow, host| flow.focus_stream(host, id));
+        r.pump();
+        assert_eq!(r.shown().as_deref(), Some(id), "the cards are that camera's");
+    };
+    let drawn = || r.w.preview_source();
+    let own = || r.w.state.borrow().preview_own_told;
+    focus("third");
+    assert!(drawn().as_deref() == Some("third") && own(), "off, it's the camera picked");
+    // Just switched on
+    editor(&r, "put-on", vec![]);
+    r.until("all of its cameras stream", |r| r.streaming().len() == 3);
+    assert_eq!((drawn().as_deref(), own()), (Some("pixel"), false));
+    for id in ["oneplus", "pixel", "third"] {
+        focus(id);
+        assert_eq!((drawn().as_deref(), own()), (Some("pixel"), false), "{id} picked in the tiles");
+    }
+    // The stream it goes out on stops: another one carries it
+    call(&r, "tile-stop", &[SValue::String("pixel".into())]);
+    r.until("it's gone", |r| r.streaming().len() == 2);
+    assert_eq!((drawn().as_deref(), own()), (Some("oneplus"), false));
+    // With none left to carry it, it's the camera there is
+    call(&r, "tile-stop", &[SValue::String("oneplus".into())]);
+    r.until("that too", |r| r.streaming() == ["third"]);
+    assert_eq!((drawn().as_deref(), own()), (Some("third"), true));
+}
+
+#[test]
+fn switched_off_the_preview_is_the_picked_camera_again() {
+    let r = opened("pic-preview-off", two(), true);
+    stream(&r, 2);
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "oneplus"));
+    r.pump();
+    assert_eq!(r.w.preview_source().as_deref(), Some("pixel"));
+    editor(&r, "take-off", vec![]);
+    assert_eq!(r.w.preview_source().as_deref(), Some("oneplus"));
+    assert!(r.w.state.borrow().preview_own_told);
+}

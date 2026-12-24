@@ -494,7 +494,12 @@ impl HostUi for Ctx<'_> {
     }
     fn show_picture(&mut self, now: &telescope_core::joined::PictureNow) {
         if self.state.picture != *now {
+            let shows_own = self.preview_shows_own_picture();
+            if self.state.picture.on != now.on {
+                self.state.preview_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
             self.state.picture = now.clone();
+            self.preview_source_changed(shows_own);
             self.state.effects.push(Effect::PictureChanged);
         }
     }

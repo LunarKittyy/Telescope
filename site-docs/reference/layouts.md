@@ -101,6 +101,8 @@ Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3
 Everything about layouts is in the editor. Clicking a layout opens it there, and **Show on Telescope** puts it on. Changes to the layout marked **On now** are seen at once. **Update** saves your changes. Clicking that layout again, or opening another one, drops them. **Undo** brings dropped changes and deleted layouts back until you close the window. Drag the rows to set the order the next and previous shortcuts follow.
 
 **Show a layout as soon as it's clicked** makes a click switch the picture right away.
+
+While the picture is on, the preview in the main window shows it, whichever camera you pick there. The cards still change the camera you picked.
 {% </upcoming> %}
 
 {% <fold title="What each transition does"> %}

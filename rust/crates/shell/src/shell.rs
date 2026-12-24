@@ -748,9 +748,11 @@ impl State {
         }
     }
 
-    /// The stream whose output the preview draws while source is the one the panels show, when a plugin asked for another (Host::preview_follows).
+    /// The stream whose output the preview draws while source is the one the panels show: another one a plugin asked for (Host::preview_follows),
+    /// or the one that carries the joined picture, which the preview shows whichever camera is picked.
     pub fn preview_target(&self, source: &str) -> Option<&str> {
-        self.preview_follows.values().find(|(shown, _)| shown == source).map(|(_, target)| target.as_str())
+        let asked = self.preview_follows.values().find(|(shown, _)| shown == source).map(|(_, target)| target.as_str());
+        asked.or_else(|| self.streams.cameras.iter().find(|c| self.picture.on && c.slot == 0).map(|c| c.source_id.as_str()).filter(|id| *id != source))
     }
 
     /// Whether the preview draws the stream the panels show (shown) as its own camera picture: not while that stream's picture is made of several, nor
