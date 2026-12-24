@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the small LGPL FFmpeg the release packages ship: only the decoders and hardware paths the app calls, the demuxers and protocols for RTSP, SRT and RTMP streams, no programs, no encoders.
+# Builds the small LGPL FFmpeg the release packages ship: only the decoders and hardware paths the app calls, the demuxers and protocols for RTSP, SRT, RTMP and HTTP streams, no programs, no encoders.
 # Usage: build_ffmpeg.sh linux|windows OUT [DOWNLOADS]
 # Runs on Ubuntu 22.04 (CI's rust-package.yml, or `docker run ubuntu:22.04` here), which sets how old a Linux the package still runs on.
 # Linux needs: build-essential cmake nasm patchelf pkg-config libva-dev libdrm-dev zlib1g-dev
@@ -16,9 +16,10 @@ DECODERS=h264,hevc,mjpeg,vp8,opus,aac,pcm_mulaw,pcm_alaw,png,webp,bmp
 # The sound ones cut what MPEG-TS carries into frames
 PARSERS=h264,hevc,aac,opus
 # Network streams (media/src/netfeed.rs): rtsp pulls video and sound from a phone or camera, mpegts is what SRT carries, flv is what RTMP carries.
+# Over HTTP come those two, mov (MP4), matroska (WebM too), h264 and hevc. The app downloads them itself, so no HTTP or TLS is needed here.
 # Everything else a demuxer or protocol needs comes along through FFmpeg's own dependency list (configure prints it into BUILD.txt)
 # The MPEG-TS one recognises AAC with the aac one and holds the picture back for seconds without it
-DEMUXERS=rtsp,mpegts,flv,aac
+DEMUXERS=rtsp,mpegts,flv,aac,mov,matroska,h264,hevc
 PROTOCOLS=tcp,udp,rtp,rtmp,libsrt
 # SRT, built here as a static library without encryption (so no OpenSSL or mbed TLS) and linked into libavformat. MPL-2.0, its licence ships with the package
 SRT_VERSION=1.5.7

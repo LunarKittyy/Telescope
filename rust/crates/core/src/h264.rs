@@ -116,6 +116,13 @@ impl Standard {
         has_kind(data, |header| self.is_key(self.kind(header)))
     }
 
+    /// Whether an access unit in Annex B still has the slice its picture begins with.
+    pub fn has_first_slice(self, data: &[u8]) -> bool {
+        // H.264 begins a slice with the number of its first macroblock, where 0 is a single 1 bit. H.265 has a bit for it
+        let slice = nal_units(data).into_iter().find(|nal| nal.first().is_some_and(|&header| self.is_picture(self.kind(header))));
+        slice.and_then(|slice| slice.get(self.header_len())).is_some_and(|byte| byte & 0x80 != 0)
+    }
+
     /// Whether decoding can start at this access unit: such a picture with its parameter sets in front.
     pub fn starts_decoding(self, data: &[u8]) -> bool {
         let mut holds = Holds::default();

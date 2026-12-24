@@ -157,6 +157,9 @@ impl Packed {
 impl Gpu {
     /// Puts a readback buffer that is unmapped again away for the next picture.
     pub(super) fn keep_download(&self, buffer: wgpu::Buffer) {
+        if self.resting.load(Ordering::SeqCst) {
+            return;
+        }
         let mut kept = self.downloads.lock().unwrap_or_else(|e| e.into_inner());
         // Only what a few sizes of picture need stays; the newest is at the end
         if kept.len() == KEPT_DOWNLOADS {

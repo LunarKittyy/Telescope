@@ -273,6 +273,15 @@ fn connecting(names: &[(&str, &str)]) -> (NetworkStreamPlugin, FakeHost) {
 }
 
 #[test]
+fn an_http_stream_is_named_by_its_first_connection_too() {
+    let (port, _) = http_tests::serve(|_| http_tests::multipart(&[http_tests::jpeg(1)]));
+    let (mut p, mut host) = connecting(&[]);
+    p.on_event(&mut host, &entered("http", &format!("http://127.0.0.1:{port}/video")));
+    connect(&mut p, &mut host, "Back garden", "", None);
+    assert_eq!(p.added.saved[0].name(), "Back garden");
+}
+
+#[test]
 fn the_first_connection_gives_a_better_name_once() {
     let (mut p, mut host) = connecting(&[("192.0.2.21", "shed-pi"), ("192.0.2.30", "studio")]);
     p.on_event(&mut host, &entered("rtsp", "rtsp://admin:hunter2@192.0.2.20/live"));

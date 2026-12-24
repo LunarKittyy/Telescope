@@ -235,8 +235,63 @@ pub enum NetworkStream {
     SrtListen { port: u16 },
     /// Telescope listens on the port for one RTMP publish, whatever the application path and stream key, until the feed is closed.
     RtmpListen { port: u16 },
-    /// An `http://` or `https://` address of an MJPEG camera. The streams crate reads it itself and FFmpeg never gets it.
+    /// An `http://` or `https://` address. The streams crate does the downloading and FFmpeg never gets the address.
     Http { url: String },
+}
+
+/// What downloaded video is wrapped in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Container {
+    MpegTs,
+    Flv,
+    /// MP4 in fragments, as live streams send it.
+    Mp4,
+    /// Matroska, WebM included.
+    Matroska,
+    /// Bare H.264 in Annex B.
+    H264,
+    /// Bare H.265 in Annex B.
+    H265,
+}
+
+/// A stretch of downloaded video that reads as one file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Piece {
+    pub container: Container,
+    /// Pieces of one round share a clock, and so do the picture and the sound of that round.
+    pub round: u32,
+}
+
+/// Video a source downloads itself, piece by piece. A read gives 0 at the end of a piece; the errors it gives are for the log.
+pub trait StreamBytes: std::io::Read + Send {
+    /// The piece that the reads after this give, None once there are no more. Asked before the first read too.
+    fn next_piece(&mut self) -> Option<Piece>;
+}
+
+/// How much of a stream arrives at once, for one that comes in parts of a few seconds: the reader plays them at their own speed and keeps
+/// at least this much in hand.
+#[derive(Clone, Debug, Default)]
+pub struct Pace(Arc<std::sync::atomic::AtomicU64>);
+
+impl Pace {
+    pub fn set(&self, time: Duration) {
+        self.0.store(time.as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn get(&self) -> Duration {
+        Duration::from_nanos(self.0.load(std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+/// Downloaded video for `Media::open_byte_stream`.
+pub struct ByteStream {
+    pub video: Box<dyn StreamBytes>,
+    /// The sound, where it comes by itself.
+    pub sound: Option<Box<dyn StreamBytes>>,
+    /// None for a stream that arrives as it's filmed.
+    pub pace: Option<Pace>,
+    /// Ends the download, a read that is waiting included.
+    pub stop: Arc<dyn FeedStopper>,
 }
 
 /// Why a network stream didn't open.
@@ -244,8 +299,10 @@ pub enum NetworkStream {
 pub enum NetworkError {
     /// The open was stopped from this side.
     Stopped,
-    /// The stream carries video that isn't H.264; the codec's name.
+    /// The stream carries video Telescope doesn't take; the codec's name.
     Unsupported(String),
+    /// The stream carries sound or data and no video.
+    NoVideo,
     /// The camera refused the user name or password (RTSP 401 or 403).
     WrongLogin,
     /// Another program already uses the port to listen on.
@@ -284,9 +341,15 @@ impl NetworkNotes {
         self.3.lock().unwrap_or_else(|e| e.into_inner()).sender = Some(sender);
     }
 
+    /// Leaves out what is empty: only some of an HLS stream's parts may say it.
     pub fn set_title(&self, title: String, encoder: String) {
         let mut origin = self.3.lock().unwrap_or_else(|e| e.into_inner());
-        (origin.title, origin.encoder) = (title, encoder);
+        if !title.is_empty() {
+            origin.title = title;
+        }
+        if !encoder.is_empty() {
+            origin.encoder = encoder;
+        }
     }
 
     pub fn origin(&self) -> StreamOrigin {
@@ -365,6 +428,11 @@ pub trait Media: Send + Sync {
     }
     /// The H.264 or H.265 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
     fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
+        let _ = (stream, open, notes);
+        Err(NetworkError::Failed("network streams aren't in this build".into()))
+    }
+    /// The same for video the source downloads itself.
+    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
@@ -890,6 +958,14 @@ impl<T> Newest<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_part_without_a_title_leaves_the_last_one() {
+        let notes = NetworkNotes::default();
+        notes.set_title("Shed".into(), String::new());
+        notes.set_title(String::new(), "OBS".into());
+        assert_eq!((notes.origin().title.as_str(), notes.origin().encoder.as_str()), ("Shed", "OBS"));
+    }
 
     #[test]
     fn newest_keeps_the_asked_number_and_hands_out_the_oldest_first() {

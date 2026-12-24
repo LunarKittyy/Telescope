@@ -92,7 +92,7 @@ For 5.5:
 - [x] **Sound** from network streams on the **Microphone** card, in time with the picture (AAC, Opus and the G.711 many IP cameras use)
 - [x] **Sound from Moblin over USB** on the **Microphone** card, in time with the picture (AAC and Opus)
 - [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
-- [ ] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP. MJPEG first, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send, then H.264 in MPEG-TS or FLV
+- [x] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP: MJPEG, HLS, MPEG-TS, FLV, MP4 and Matroska
 - [ ] **RTSP over UDP** when a camera refuses TCP
 - [ ] **Changing a network stream's address** without removing it
 - [x] **Keyboard shortcuts and the MCP server** for a webcam's controls

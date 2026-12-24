@@ -91,9 +91,16 @@ fn a_codec_telescope_cant_read_is_said_so_on_the_card_until_one_opens() {
     let source = source(&media, NetworkStream::RtmpListen { port: 1935 });
     assert_eq!(source.waiting_text(), "");
     assert!(source.open_feed().err().unwrap().contains("av1"));
-    assert!(source.waiting_text().contains("av1") && source.waiting_text().contains("H.264"), "{}", source.waiting_text());
+    assert!(source.waiting_text().contains("AV1") && source.waiting_text().contains("H.264"), "{}", source.waiting_text());
     assert!(matches!(source.open_feed(), Ok((Codec::H265, _))));
     assert_eq!(source.waiting_text(), "");
+}
+
+#[test]
+fn a_stream_with_only_sound_is_said_so_on_the_card() {
+    let source = source(&Scripted::new(vec![Err(NetworkError::NoVideo)]), NetworkStream::RtmpListen { port: 1935 });
+    assert!(source.open_feed().is_err());
+    assert_eq!(source.waiting_text(), "That stream has no video.");
 }
 
 #[test]

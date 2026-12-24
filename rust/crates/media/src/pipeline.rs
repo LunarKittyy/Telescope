@@ -393,7 +393,11 @@ impl Drop for Pipeline {
         }
         if self.on_card && ON_THE_CARD.fetch_sub(1, Ordering::SeqCst) == 1 {
             if let Some(gpu) = self.gpu.take().flatten() {
-                gpu.release_idle();
+                gpu.rest();
+                // One that began meanwhile
+                if ON_THE_CARD.load(Ordering::SeqCst) > 0 {
+                    gpu.stream_began();
+                }
             }
         }
     }
@@ -803,9 +807,10 @@ impl Pipeline {
 
     fn gpu(&mut self) -> Option<Arc<Gpu>> {
         let gpu = self.gpu.get_or_insert_with(Gpu::shared).clone();
-        if gpu.is_some() && !self.on_card {
+        if let Some(gpu) = gpu.as_ref().filter(|_| !self.on_card) {
             self.on_card = true;
             ON_THE_CARD.fetch_add(1, Ordering::SeqCst);
+            gpu.stream_began();
         }
         gpu
     }
@@ -3031,7 +3036,10 @@ pub(crate) mod tests {
         p.set_steps(vec![shader(INVERT)]);
         p.process(grey(64, 64, 126), &NoContext);
         assert!(gpu.kept_bytes() > 0, "a frame leaves its textures for the next");
+        // The window and the camera still have the last picture when the stream ends
+        let last = p.process(grey(64, 64, 127), &NoContext);
         drop(p);
+        drop(last);
         // another test's stream may be running; only when none is, nothing stays kept
         assert!(gpu.kept_bytes() == 0 || ON_THE_CARD.load(Ordering::SeqCst) > 0);
     }
