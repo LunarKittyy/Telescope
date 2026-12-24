@@ -3123,6 +3123,9 @@ msgstr "他のアプリが最前面にあるときもショートカットを機
 msgid "Keep this copy where it is"
 msgstr "このTelescopeを現在の場所に保持する"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "カーネル モジュール"
 
@@ -3391,6 +3394,10 @@ msgstr "ライブ スタック"
 
 msgid "Load"
 msgstr "ロード"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "LUTを読み込む"
@@ -4798,6 +4805,9 @@ msgstr "画像プレビュー"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "画像 (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "カプセル"
@@ -7590,6 +7600,9 @@ msgstr "映像内のピントが合っているシャープな部分を示す色
 msgid "The computer is low on memory."
 msgstr "コンピューターのメモリが少なくなっています。"
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "コンピューターはバッテリーで動作しています。"
 
@@ -7598,6 +7611,9 @@ msgstr "コンピューターが省電力中です"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "使用中の効果に対して、コンピューターの処理能力が足りません。"
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7677,6 +7693,9 @@ msgstr "グラフィックス カード"
 
 msgid "The graphics card is busy"
 msgstr "グラフィックス カードが混雑しています"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "グラフィックス カードの処理が遅すぎました"
@@ -8006,6 +8025,9 @@ msgstr "プロセッサー"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "グラフィックス カードの処理が遅かったため、しばらくプロセッサーでデコードしています。その後、カードが再び処理を担当します。"
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "解像度とFPSは、すでに最も低い値です。"
@@ -10653,6 +10675,10 @@ msgstr "{total}個中{on}個がオン"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner}がズームとパンを操作しています"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

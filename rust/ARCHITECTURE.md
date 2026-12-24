@@ -97,6 +97,8 @@ Each stream's worker counts into a `core::stats::SourceStats` with relaxed atomi
 
 How the whole computer is doing (processor, graphics card, memory, power, the user's busiest programs) comes from `core::monitor`, which `Hub` only reads into `AppSnapshot::system` while a plugin has asked with `Host::want_system`. It needs no admin rights and is live only: never logged, saved, put in Copy diagnostics or the MCP server's tools, and left out when a snapshot becomes JSON for a script plugin. Telescope's own vision models are always timed (`stats::note_model`) into `AppSnapshot::models`.
 
+`core::load` turns the same counters into the load in the bottom bar (`AppSnapshot::load`): the time or room needed over the time or room there is, for the fullest of the connection, the graphics card, the processor and memory. An estimate stops at 100. Only pictures that were lost or came late take it further. A part that can't be measured is left out.
+
 ## Frames
 
 `Frame` holds packed planes in an `Arc`. Handing a frame to the preview, the virtual camera and other plugins (`FrameStore`) shares it. A step that changes pixels gets its own copy through `data_mut()`.

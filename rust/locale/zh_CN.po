@@ -3123,6 +3123,9 @@ msgstr "在其他应用处于前台时仍保持快捷键有效"
 msgid "Keep this copy where it is"
 msgstr "将此副本保留在原位"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "内核模块"
 
@@ -3391,6 +3394,10 @@ msgstr "实时叠加"
 
 msgid "Load"
 msgstr "加载"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "加载 LUT"
@@ -4798,6 +4805,9 @@ msgstr "画面预览"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "图片 (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "胶囊"
@@ -7590,6 +7600,9 @@ msgstr "用于标记画面清晰部分的颜色"
 msgid "The computer is low on memory."
 msgstr "电脑内存不足。"
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "电脑正在使用电池供电。"
 
@@ -7598,6 +7611,9 @@ msgstr "电脑正在省电"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "电脑太慢，无法运行正在使用的效果。"
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7677,6 +7693,9 @@ msgstr "显卡"
 
 msgid "The graphics card is busy"
 msgstr "显卡繁忙"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "显卡太慢"
@@ -8006,6 +8025,9 @@ msgstr "处理器"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "显卡太慢，处理器正在解码一段时间。之后会再轮到显卡处理。"
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "分辨率和 FPS 已经是最低了。"
@@ -10653,6 +10675,10 @@ msgstr "已开启 {on}/{total}"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} 正在调整缩放和平移"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

@@ -3129,6 +3129,9 @@ msgstr "जब कोई अन्य ऐप सामने हो तब भ�
 msgid "Keep this copy where it is"
 msgstr "यह कॉपी जहाँ है वहीं रखें"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "कर्नेल मॉड्यूल"
 
@@ -3397,6 +3400,10 @@ msgstr "लाइव स्टैक"
 
 msgid "Load"
 msgstr "लोड करें"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "LUT लोड करें"
@@ -4807,6 +4814,9 @@ msgstr "तस्वीर का प्रीव्यू"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "तस्वीरें (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "पिल"
@@ -7607,6 +7617,9 @@ msgstr "वह रंग जो तस्वीर के शार्प हि
 msgid "The computer is low on memory."
 msgstr "कंप्यूटर में मेमोरी कम है."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "कंप्यूटर बैटरी पर चल रहा है."
 
@@ -7615,6 +7628,9 @@ msgstr "कंप्यूटर पावर बचा रहा है"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "इस्तेमाल हो रहे इफ़ेक्ट के लिए कंप्यूटर बहुत धीमा है."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7694,6 +7710,9 @@ msgstr "ग्राफ़िक्स कार्ड"
 
 msgid "The graphics card is busy"
 msgstr "ग्राफ़िक्स कार्ड व्यस्त है"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "ग्राफ़िक्स कार्ड बहुत धीमा था"
@@ -8024,6 +8043,9 @@ msgstr "प्रोसेसर"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "ग्राफ़िक्स कार्ड धीमा था, इसलिए कुछ देर के लिए प्रोसेसर डिकोड कर रहा है. इसके बाद कार्ड को फिर मौका मिलेगा."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "रेज़ोल्यूशन और FPS पहले से ही सबसे कम स्तर पर हैं."
@@ -10678,6 +10700,10 @@ msgstr "{total} में से {on} चालू"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} ज़ूम और पैन बदल रहा है"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

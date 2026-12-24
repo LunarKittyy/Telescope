@@ -972,7 +972,9 @@ impl Window {
             Some(shown) if !text("status-camera").is_empty() => shown,
             _ => (text("status-camera"), text("status-size")),
         };
+        let load = self.state.try_borrow().ok().and_then(|st| st.load.as_ref().map(telescope_core::load::Load::bar_stat)).unwrap_or_default();
         let own = vec![
+            BarStat { id: bar::LOAD.into(), ..load },
             BarStat { sub: size, tip: camera.clone(), ..BarStat::new(bar::CAMERA, &tr("Virtual camera"), "", &camera) },
             BarStat { tip: text("fps-tip"), tone: tone("fps-tone"), ..BarStat::new(bar::FPS, &tr("Frame rate"), "film", &rate(text("fps"))) },
             BarStat { tip: tr("How much data per second reaches this computer."), tone: tone("net-tone"), ..BarStat::new(bar::THROUGHPUT, &tr("Throughput"), "gauge", &reading(text("net"))) },

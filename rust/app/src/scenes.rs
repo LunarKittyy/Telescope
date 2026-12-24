@@ -6,6 +6,7 @@ mod many;
 
 use serde_json::{json, Value};
 use std::sync::Arc;
+use telescope_core::load::{Load, Part, PartLoad};
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
 use telescope_core::frame::PixelFormat;
 use telescope_core::host::HostShell;
@@ -1492,6 +1493,29 @@ fn first_start(width: f32) -> Setup {
     }
 }
 
+/// The bottom bar of a stream with these parts of the load, or the tooltip of its readout.
+fn load_bar(parts: &'static [(Part, u32)], tip: bool) -> Setup {
+    let (width, height) = (1300.0, 760.0);
+    Setup {
+        page: if tip { Page::ControlTip { label: "Load".into(), from: (200.0, 136.0), size: (420.0, 156.0) } } else { Page::WindowTop },
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            start_stream(w, "phone:a", None);
+            w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
+            w.process();
+            telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            let parts: Vec<PartLoad> = parts.iter().map(|&(part, percent)| PartLoad { part, percent }).collect();
+            let load = Load { percent: parts[0].percent, limit: parts[0].part, parts };
+            let mut snapshot = telescope_core::stats::Snapshot::default();
+            snapshot.app.load = Some(load);
+            w.emit(telescope_core::event::Event::StatsUpdated { snapshot });
+            w.process();
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), width, height)
+    }
+}
+
 /// The same scene in another look.
 fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup.config["plugin_configs"]["setup"] = json!({"look": look});
@@ -1677,6 +1701,12 @@ pub fn all() -> Vec<Scene> {
     // The footer says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
     for (id, live, size) in [("refused-key", false, (1300.0, 760.0)), ("refused-key-live", true, (1300.0, 760.0)), ("refused-key-small", true, SMALLEST)] {
         scenes.push(Scene::new(id, move || refused_key(live, size)));
+    }
+    // The load in the bottom bar, with room left and past its limit, and what its tooltip lists
+    const ROOM: &[(Part, u32)] = &[(Part::Connection, 45), (Part::Card, 22), (Part::Processor, 9), (Part::Memory, 2)];
+    const LATE: &[(Part, u32)] = &[(Part::Connection, 118), (Part::Card, 22), (Part::Processor, 9), (Part::Memory, 2)];
+    for (id, parts, tip) in [("load", ROOM, false), ("load-late", LATE, false), ("load-tip", ROOM, true), ("load-late-tip", LATE, true)] {
+        scenes.push(Scene::new(id, move || load_bar(parts, tip)));
     }
     // The Webcam card for a DSLR, a webcam, and a narrow card (where the strip of tiles wraps)
     for (id, camera, width) in [("webcam-dslr", Webcam::Dslr, CARD_WIDTH), ("webcam-dslr-narrow", Webcam::Dslr, 350.0), ("webcam-usb", Webcam::Usb, CARD_WIDTH),

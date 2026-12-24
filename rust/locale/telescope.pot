@@ -3120,6 +3120,9 @@ msgstr ""
 msgid "Keep this copy where it is"
 msgstr ""
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr ""
 
@@ -3386,6 +3389,10 @@ msgstr ""
 msgid "Live stack"
 msgstr ""
 
+msgid "Load"
+msgstr ""
+
+msgctxt "how busy"
 msgid "Load"
 msgstr ""
 
@@ -4797,6 +4804,9 @@ msgid "Picture preview"
 msgstr ""
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
+msgstr ""
+
+msgid "Pictures start to come late at 100%."
 msgstr ""
 
 msgid "Pill"
@@ -7581,6 +7591,9 @@ msgstr ""
 msgid "The computer is low on memory."
 msgstr ""
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr ""
 
@@ -7588,6 +7601,9 @@ msgid "The computer is saving power"
 msgstr ""
 
 msgid "The computer is too slow for the effects in use."
+msgstr ""
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
 msgstr ""
 
 #, python-brace-format
@@ -7667,6 +7683,9 @@ msgid "The graphics card"
 msgstr ""
 
 msgid "The graphics card is busy"
+msgstr ""
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
 msgstr ""
 
 msgid "The graphics card was too slow"
@@ -7982,6 +8001,9 @@ msgid "The processor"
 msgstr ""
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+msgstr ""
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
 msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
@@ -10636,6 +10658,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
+msgstr ""
+
+#, python-brace-format
+msgid "{part}, load"
 msgstr ""
 
 #, python-brace-format
