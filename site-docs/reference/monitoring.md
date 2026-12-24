@@ -76,9 +76,7 @@ Adjustments
 
   {% <upcoming version="5.5.0"> %}
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
-  {% </upcoming> %}
 
-  {% <upcoming version="5.6.0"> %}
   With several cameras the list shows what changed on each one under its name. The buttons next to a camera's rows only affect that camera, except **Turn this off**, which is for every camera. **Use a fixed bitrate** and **Use what I picked** apply until you close Telescope, including after you switch cameras or restart the stream.
   {% </upcoming> %}
 

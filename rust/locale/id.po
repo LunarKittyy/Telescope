@@ -1948,10 +1948,6 @@ msgid "Dynamic bitrate"
 msgstr "Bitrate dinamis"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Dinamis mengikuti koneksi: {n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Dinamis menurunkan frame rate ke {fps} fps untuk mengimbangi koneksi yang lambat."
 
@@ -7483,6 +7479,10 @@ msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi ins
 msgstr "Koneksi diatur hanya ke USB: {why}. Beralih ke Otomatis untuk memakai Wi-Fi."
 
 #, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
+
+#, python-brace-format
 msgid "The connection is slow: {n} fps"
 msgstr "Koneksi lambat: {n} fps"
 
@@ -11089,6 +11089,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Gambar kerangka yang dideteksi MediaPipe. Tidak ditampilkan pada output kamera."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Dinamis mengikuti koneksi: {n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Setiap ponsel menyimpan pengaturan kameranya sendiri, begitu juga browser setelah Anda mengubahnya. Menghapus ponsel juga akan membatalkan penyandingannya di ponsel."

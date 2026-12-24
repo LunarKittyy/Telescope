@@ -1951,10 +1951,6 @@ msgid "Dynamic bitrate"
 msgstr "Bitrate dinamico"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Dinamico segue la connessione: {n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Dinamico ha ridotto la frequenza fotogrammi a {fps} fps per stare al passo con una connessione lenta."
 
@@ -7500,6 +7496,10 @@ msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi ins
 msgstr "La connessione è impostata solo su USB: {why}. Passa ad Auto per usare il Wi-Fi."
 
 #, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
+
+#, python-brace-format
 msgid "The connection is slow: {n} fps"
 msgstr "La connessione è lenta: {n} fps"
 
@@ -11117,6 +11117,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Disegna lo scheletro rilevato da MediaPipe. Non viene mostrato nell'uscita della fotocamera."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Dinamico segue la connessione: {n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Ogni telefono mantiene le proprie impostazioni della fotocamera, e lo stesso fa un browser appena ne cambi una. Rimuovere un telefono annulla anche la sua associazione sul telefono."

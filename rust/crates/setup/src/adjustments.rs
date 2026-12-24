@@ -443,7 +443,7 @@ fn why_of(reason: &Reason) -> String {
         Reason::ComputerSavesPower => tr("The computer is saving power"),
         Reason::CardBusy(Some(name)) => tr("{name} is using the graphics card").field("name", name.clone()),
         Reason::CardBusy(None) => tr("The graphics card is busy"),
-        Reason::FollowsConnection { mbps } => tr("Dynamic is following the connection: {n} Mbps").field("n", number(*mbps, 1, false)),
+        Reason::FollowsConnection { mbps } => tr("The connection is slow: {n} Mbps").field("n", number(*mbps, 1, false)),
         Reason::SlowConnection { fps } => tr("The connection is slow: {n} fps").field("n", *fps),
         Reason::PhoneHot { fps } => tr("The phone is hot: {n} fps").field("n", *fps),
         Reason::CardTooSlow => tr("The graphics card was too slow"),

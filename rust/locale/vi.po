@@ -1948,10 +1948,6 @@ msgid "Dynamic bitrate"
 msgstr "Tốc độ bit linh hoạt"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "Chế độ linh hoạt đang theo kết nối: {n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Định dạng Linh hoạt đã giảm tốc độ khung hình xuống {fps} fps để theo kịp kết nối chậm."
 
@@ -7483,6 +7479,10 @@ msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi ins
 msgstr "Kết nối chỉ được đặt qua USB: {why}. Chuyển sang Tự động để dùng Wi-Fi."
 
 #, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
+
+#, python-brace-format
 msgid "The connection is slow: {n} fps"
 msgstr "Kết nối chậm: {n} fps"
 
@@ -11089,6 +11089,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Vẽ khung xương mà MediaPipe phát hiện. Không hiển thị trong đầu ra camera."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "Chế độ linh hoạt đang theo kết nối: {n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "Mỗi điện thoại đều lưu cài đặt camera riêng, và trình duyệt cũng vậy khi bạn thay đổi cài đặt. Gỡ bỏ điện thoại cũng sẽ hủy ghép đôi trên điện thoại."

@@ -1948,10 +1948,6 @@ msgid "Dynamic bitrate"
 msgstr "动态码率"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "动态码率正在跟随连接：{n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "动态模式已将帧率降至 {fps} fps，以适应较慢的连接。"
 
@@ -7483,6 +7479,10 @@ msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi ins
 msgstr "连接仅设为 USB：{why}。切换到自动即可改用 Wi-Fi。"
 
 #, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
+
+#, python-brace-format
 msgid "The connection is slow: {n} fps"
 msgstr "连接较慢：{n} fps"
 
@@ -11089,6 +11089,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "绘制 MediaPipe 检测到的人体骨架。不会显示在相机输出中。"
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "动态码率正在跟随连接：{n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "每台手机都有各自的相机设置，浏览器修改过设置后也一样。移除手机时，会同时在手机上取消配对。"

@@ -1942,10 +1942,6 @@ msgid "Dynamic bitrate"
 msgstr ""
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr ""
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr ""
 
@@ -7471,6 +7467,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
+msgstr ""
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
 msgstr ""
 
 #, python-brace-format
