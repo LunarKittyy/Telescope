@@ -79,7 +79,7 @@ Adjustments
   {% </upcoming> %}
 
   {% <upcoming version="5.6.0"> %}
-  With several cameras the list shows what changed on each one under its name. An undo button there only affects that camera, and Telescope remembers it until you close it, even if you switch to another camera or restart the stream.
+  With several cameras the list shows what changed on each one under its name. The buttons next to a camera's rows only affect that camera, except **Turn this off**, which is for every camera. **Use a fixed bitrate** and **Use what I picked** apply until you close Telescope, including after you switch cameras or restart the stream.
   {% </upcoming> %}
 
   {% <fold title="What it may change"> %}
