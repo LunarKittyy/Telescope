@@ -800,17 +800,14 @@ fn every_pinnable_stat_has_an_icon_of_its_own_or_names_itself() {
     let snap = snapshot(&hub, "phone");
     let all = rows(&snap, snap.sources.first().unwrap(), View::Nerd, &Context { streams: 2, ..Context::default() });
     // The lines with a fixed place in the card wear an icon of their own; a plugin's own icon and the text readouts (a drop cause, a stage) are the exceptions
-    let mut icons: Vec<(String, &'static str)> = all.iter().filter(|r| r.pin.starts_with("stats.") && r.bar_icon.is_empty() && !pin_icon(&r.pin).is_empty()).map(|r| (r.pin.clone(), pin_icon(&r.pin))).collect();
-    // The phone's lines only show once a phone has said something, so their ids are checked here
-    use crate::stats_phone as ph;
-    for id in [ph::PIN_DELAY, ph::PIN_WIFI, ph::PIN_TEMPERATURE, ph::PIN_THROTTLING, ph::PIN_CAMERA_FPS, ph::PIN_ENCODER_FPS, ph::PIN_ENCODE, ph::PIN_QUEUE] {
-        icons.push((id.into(), pin_icon(id)));
-    }
-    assert!(icons.iter().all(|(_, i)| !i.is_empty()), "{icons:?}");
+    let mut icons = PIN_ICONS.to_vec();
     // The window's own pins
-    icons.push(("fps".into(), "film"));
-    icons.push(("load".into(), "gauge"));
-    icons.push(("throughput".into(), "scroll"));
+    icons.push(("fps", "film"));
+    icons.push(("load", "gauge"));
+    icons.push(("throughput", "scroll"));
+    for (pin, icon) in &icons {
+        assert!(telescope_ui_kit::is_named(icon), "{pin} would show the sliders: Icons.named has no {icon:?}");
+    }
     let mut names: Vec<&str> = icons.iter().map(|(_, i)| *i).collect();
     names.sort();
     names.dedup();

@@ -36,6 +36,11 @@ pub fn has_icon(name: &str) -> bool {
     include_str!("../ui/icons.slint").lines().any(|l| l.trim_start().starts_with(&line))
 }
 
+/// Whether Icons.named finds an icon by this name. For any other it gives the sliders.
+pub fn is_named(name: &str) -> bool {
+    include_str!("../ui/icons.slint").contains(&format!("name == \"{name}\" "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -44,6 +49,9 @@ mod tests {
     fn it_knows_its_icons() {
         assert!(has_icon("strength") && has_icon("arrow-in") && has_icon("arrow_in"));
         assert!(!has_icon("strengt") && !has_icon("") && !has_icon("named"));
+        // The one spelling the table has, and only what's in it
+        assert!(is_named("send-phone") && is_named("v_stream") && is_named("battery"));
+        assert!(!is_named("send_phone") && !is_named("strength") && !is_named(""));
     }
 
     #[test]

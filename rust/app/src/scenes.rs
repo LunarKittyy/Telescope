@@ -2941,17 +2941,14 @@ mod tests {
         let mut plugins = telescope_shell::plugins::builtins(Some(&s), &bus.sender());
         plugins.extend((s.plugins)());
         assert!(plugins.len() > 25, "{} plugins", plugins.len());
-        let icons = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/ui-kit/ui/icons"));
         for plugin in &plugins {
             let info = plugin.info();
             assert!(telescope_core::plugin::PLUGIN_CATEGORIES.iter().any(|(id, _)| *id == info.category), "{} needs a category", info.name);
             // Extras and the plug are what a plugin gets by saying nothing
             assert!(info.category != "extras" || IN_EXTRAS.contains(&info.name.as_str()), "{} needs a category, not Extras by default", info.name);
             assert_ne!(info.icon, "plug", "{} needs an icon, not the plug by default", info.name);
-            // The row draws Icons.named(name), so the name has to be in that table (anything else falls back to the sliders)
-            let table = std::fs::read_to_string(icons.join("../icons.slint")).unwrap_or_default();
-            let known = table.contains(&format!("name == \"{}\"", info.icon));
-            assert!(known, "{} needs an icon the kit has, not {:?}", info.name, info.icon);
+            // The row and the plugin's pins draw Icons.named(name)
+            assert!(telescope_ui_kit::is_named(&info.icon), "{} needs an icon the kit has, not {:?}", info.name, info.icon);
         }
     }
 

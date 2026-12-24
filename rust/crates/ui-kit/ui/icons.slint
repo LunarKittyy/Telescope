@@ -164,7 +164,9 @@ export global Icons {
 
     // An icon by its name in PluginInfo.icon, for cards described as data
     public pure function named(name: string) -> image {
-        name == "battery" ? battery
+        name == "alert" ? alert
+            : name == "aperture" ? aperture
+            : name == "battery" ? battery
             : name == "battery_charging" ? battery-charging
             : name == "bell" ? bell
             : name == "arrow_in" ? arrow-in
@@ -180,6 +182,7 @@ export global Icons {
             : name == "chevron-right" ? chevron-right
             : name == "chip" ? chip
             : name == "colour" ? colour
+            : name == "compare" ? compare
             : name == "connection" ? link
             : name == "copy" ? copy
             : name == "crop" ? crop
@@ -199,6 +202,7 @@ export global Icons {
             : name == "layers" ? layers
             : name == "memory" ? memory
             : name == "layout" ? layout
+            : name == "link" ? link
             : name == "lock" ? lock
             : name == "mic" ? mic
             : name == "mirror" ? mirror
@@ -217,6 +221,7 @@ export global Icons {
             : name == "reset" ? reset
             : name == "scroll" ? scroll
             : name == "search" ? search
+            : name == "send-phone" ? send-phone
             : name == "skeleton" ? skeleton
             : name == "skip_next" ? skip-next
             : name == "sliders" ? sliders
@@ -228,6 +233,7 @@ export global Icons {
             : name == "stream" || name == "v_stream" ? broadcast
             : name == "sun" ? sun
             : name == "thermometer" ? thermometer
+            : name == "timer" ? timer
             : name == "torch" ? torch
             : name == "trash" ? trash
             : name == "update" ? download

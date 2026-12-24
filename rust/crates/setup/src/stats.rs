@@ -503,31 +503,33 @@ fn rows_listing(snap: &Snapshot, s: &SourceSnapshot, view: View, ctx: &Context, 
 }
 
 /// The icon a pinned readout wears in the bar, one of its own for each so two numbers never look alike (the load, fps and throughput icons are the
-/// window's, which draws those three itself). A line without one is a text readout: the bar says its name with its value.
+/// window's, which draws those three itself).
+const PIN_ICONS: &[(&str, &str)] = &[
+    (PIN_FRAMES_IN, "download"),
+    (PIN_DECODED, "cube"),
+    (PIN_REPEATED, "repeat"),
+    (PIN_DROPPED, "skip_next"),
+    (PIN_CPU, "chip"),
+    (PIN_MEMORY, "memory"),
+    (PIN_TOTAL, "layers"),
+    (PIN_CONNECTION, "link"),
+    (PIN_READING, "eye"),
+    (PIN_STEPS_ON, "layout"),
+    (PIN_MOVES, "compare"),
+    (stats_phone::PIN_DELAY, "timer"),
+    (stats_phone::PIN_WIFI, "wifi"),
+    (stats_phone::PIN_TEMPERATURE, "thermometer"),
+    (stats_phone::PIN_THROTTLING, "alert"),
+    (stats_phone::PIN_CAMERA_FPS, "aperture"),
+    (stats_phone::PIN_ENCODER_FPS, "video"),
+    (stats_phone::PIN_ENCODE, "phone"),
+    (stats_phone::PIN_QUEUE, "send-phone"),
+];
+
+/// Every other line (a drop cause, a stage of the pipeline, a balancer move) is a text readout: the bar says its name with its value. A plugin's line
+/// brings its own icon.
 fn pin_icon(id: &str) -> &'static str {
-    match id {
-        PIN_FRAMES_IN => "download",
-        PIN_DECODED => "cube",
-        PIN_REPEATED => "repeat",
-        PIN_DROPPED => "skip_next",
-        PIN_CPU => "chip",
-        PIN_MEMORY => "memory",
-        PIN_TOTAL => "layers",
-        PIN_CONNECTION => "link",
-        PIN_READING => "eye",
-        PIN_STEPS_ON => "layout",
-        PIN_MOVES => "compare",
-        stats_phone::PIN_DELAY => "timer",
-        stats_phone::PIN_WIFI => "wifi",
-        stats_phone::PIN_TEMPERATURE => "thermometer",
-        stats_phone::PIN_THROTTLING => "alert",
-        stats_phone::PIN_CAMERA_FPS => "aperture",
-        stats_phone::PIN_ENCODER_FPS => "video",
-        stats_phone::PIN_ENCODE => "phone",
-        stats_phone::PIN_QUEUE => "send-phone",
-        // Every other line (a drop cause, a stage of the pipeline, a balancer move) is a text readout that names itself, and a plugin's line brings its own icon
-        _ => "",
-    }
+    PIN_ICONS.iter().find(|(pin, _)| *pin == id).map_or("", |(_, icon)| icon)
 }
 
 /// A line the phone or this computer can't measure isn't shown, and a heading with nothing left under it goes too.

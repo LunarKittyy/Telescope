@@ -125,6 +125,9 @@ fn the_load_shows_once_there_is_one_and_stays_off_when_unpinned() {
     say(Some(45));
     assert_eq!(shown_ids(&r), ["camera", "load", "fps", "throughput"], "without the Stats plugin");
     assert_eq!((pin(&r, "load")["value"].as_str(), pin(&r, "load")["tone"].as_str()), ("45%", ""));
+    // The window's own pins; the Stats card's and the plugins' have tests beside them
+    let unknown: Vec<Row> = pins(&r).into_iter().filter(|p| !p["icon"].is_empty() && !telescope_ui_kit::is_named(&p["icon"])).collect();
+    assert!(unknown.is_empty(), "these would show the sliders: {unknown:?}");
     assert!(pin(&r, "load")["tip"].ends_with("Graphics card: 45%\nMemory: 2%"), "{:?}", pin(&r, "load")["tip"]);
     say(Some(118));
     assert_eq!((pin(&r, "load")["value"].as_str(), pin(&r, "load")["tone"].as_str()), ("118%", "warn"));
