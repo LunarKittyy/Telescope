@@ -397,6 +397,11 @@ impl SourceStats {
         meta.transport = None;
     }
 
+    /// It goes to another virtual camera from now on.
+    pub fn set_slot(&self, slot: u32) {
+        self.meta.lock().unwrap_or_else(|p| p.into_inner()).slot = slot;
+    }
+
     pub fn set_target_fps(&self, fps: u32) {
         self.meta.lock().unwrap_or_else(|p| p.into_inner()).target_fps = fps;
         self.fps.store(fps, Ordering::Relaxed);
@@ -421,6 +426,11 @@ impl SourceStats {
             delivered: self.delivered.load(Ordering::Relaxed),
             repeated: self.repeated.load(Ordering::Relaxed),
         }
+    }
+
+    /// What went missing since the stream started, by why.
+    pub fn drops(&self) -> Drops {
+        Drops::from_counts(self.drop_counts())
     }
 
     fn drop_counts(&self) -> [u64; 7] {
@@ -574,6 +584,23 @@ impl SourceSnapshot {
     /// Whether the computer is the slow part: it has been shedding more than `SHED_BEHIND` of the frames for a few seconds, or its decoder can't keep up.
     pub fn computer_is_slow(&self) -> bool {
         self.shed_share(4).is_some_and(|share| share > SHED_BEHIND) || self.decoder_is_slow()
+    }
+
+    /// Whether the stream is too much for this computer and lighter effects can't help: they are as light as they go, or the decoder is the slow part.
+    pub fn out_of_room(&self, effort: &EffortSnapshot) -> bool {
+        self.decoder_is_slow() || (effort.at_the_limit() && self.computer_is_slow())
+    }
+
+    /// The share of the last second the busiest of this stream's threads was at work, or the processor's cores together if that is more, 0 to 1.
+    pub fn busy_share(&self, cores: usize) -> f32 {
+        let stage = |name: &str| self.stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.mean_ms * s.timing.count as f32 / 1000.0);
+        let decoder = match self.series.decoder_busy.last() {
+            Some(&busy) if busy > 0.0 => busy,
+            // Pictures decoded side by side
+            _ => stage("decode") / cores.max(1) as f32,
+        };
+        let (steps, camera) = (stage("pipeline"), stage("camera"));
+        ((decoder + steps + camera) / cores.max(1) as f32).max(decoder).max(steps).max(camera).min(1.0)
     }
 
     /// Whether the decoder is the slow part: at work all the time and still under the stream's rate. Over TCP the phone then waits, so nothing is shed.
@@ -941,8 +968,7 @@ fn take_models() -> Vec<NamedTiming> {
 
 fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
     let totals = e.stats.totals();
-    let counts = e.stats.drop_counts();
-    let drops = Drops::from_counts(counts);
+    let drops = e.stats.drops();
     let dt = (now_ns.saturating_sub(e.prev.ns)).max(1) as f64 / SECOND as f64;
     let per_second = |now: u64, before: u64| (now.saturating_sub(before) as f64 / dt) as f32;
     let rates = Rates {

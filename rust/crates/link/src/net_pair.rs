@@ -9,6 +9,7 @@
 
 use crate::https::{self, Error, PhoneAuth, Request};
 use crate::phones::UsbTunnels;
+use crate::session_client::SESSION_PROTOCOL;
 use crate::util;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -160,7 +161,6 @@ impl NetworkPairing for Asked {
 fn refused_by(e: &Error) -> PairRefused {
     match (e, e.status()) {
         (_, Some(403)) => PairRefused::LocalOnly,
-        (_, Some(404)) => PairRefused::Outdated,
         // The phone is there but nothing listens: its app isn't open
         (Error::Io(io), _) if io.kind() == std::io::ErrorKind::ConnectionRefused => PairRefused::Unavailable,
         _ => PairRefused::Unreachable,
@@ -178,6 +178,11 @@ pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, 
     // Another phone at that address now: the announcement was stale
     if hello["phoneId"].as_str() != Some(phone.id.as_str()) {
         return Err(PairRefused::Unreachable);
+    }
+    match hello["protocol"].as_i64().unwrap_or_default().cmp(&SESSION_PROTOCOL) {
+        std::cmp::Ordering::Less => return Err(PairRefused::Outdated),
+        std::cmp::Ordering::Greater => return Err(PairRefused::Newer),
+        std::cmp::Ordering::Equal => {}
     }
     let name = util::clean_name(hello["phoneName"].as_str().unwrap_or_default());
     let token = util::token_urlsafe(32);
@@ -337,6 +342,7 @@ impl Flow {
             Step::Refused(PairRefused::Wait(seconds)) => says(tr("{phone} takes new requests again in {seconds} s.")
                 .field("phone", name).field("seconds", seconds), "warn", true),
             Step::Refused(PairRefused::LocalOnly) => says(tr("{phone} has Local only on. Pair it over USB or scan the code.").field("phone", name), "warn", false),
+            Step::Refused(PairRefused::Newer) => says(tr("Telescope on {phone} is newer than this one. Update Telescope on this computer.").field("phone", name), "warn", false),
             Step::Refused(PairRefused::Outdated) => says(tr("Update the Telescope app on {phone} to pair over the network.").field("phone", name), "warn", false),
             Step::Refused(PairRefused::Unreachable) => says(tr("Couldn't reach {phone}.").field("phone", name), "err", true),
             Step::Ended(PairAnswer::Declined) => says(tr("{phone} declined.").field("phone", name), "err", true),
@@ -385,6 +391,7 @@ mod tests {
 
     /// A phone that keeps the protocol, recording what it was sent. Its own code is worked out the phone's way.
     struct FakePhone {
+        protocol: i64,
         cert: String,
         id: String,
         refuse: Option<&'static str>,
@@ -395,7 +402,7 @@ mod tests {
     }
 
     fn fake(id: &str, refuse: Option<&'static str>) -> Arc<FakePhone> {
-        Arc::new(FakePhone { cert: CERT.into(), id: id.into(), refuse, nonce: "f".repeat(32), sent: Mutex::default(),
+        Arc::new(FakePhone { protocol: SESSION_PROTOCOL, cert: CERT.into(), id: id.into(), refuse, nonce: "f".repeat(32), sent: Mutex::default(),
                              phone_code: Mutex::default(), answers: Mutex::new(VecDeque::from(["pending", "accepted"])) })
     }
 
@@ -404,7 +411,7 @@ mod tests {
 
     impl PairWire for Wire {
         fn hello(&self) -> Result<(Value, String), Error> {
-            Ok((json!({"phoneId": self.0.id, "phoneName": "Pixel 8"}), self.1.clone()))
+            Ok((json!({"phoneId": self.0.id, "phoneName": "Pixel 8", "protocol": self.0.protocol}), self.1.clone()))
         }
 
         fn post(&self, path: &str, body: &Value, _timeout: Duration) -> Result<Value, Error> {
@@ -461,8 +468,7 @@ mod tests {
 
     #[test]
     fn over_the_cable_the_phone_that_said_hello_is_saved_without_an_address() {
-        let hello = UsbHello { phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false, accessory: true,
-                               pairs_over_cable: true, protocol: 1 };
+        let hello = UsbHello { phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), protocol: SESSION_PROTOCOL };
         let phone = fake("phone-1", None);
         let there = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let plugged = there.clone();
@@ -512,6 +518,18 @@ mod tests {
             let phone = fake("phone-1", Some(error));
             assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), "c", "Desk", &[]).err(), Some(why));
             assert_eq!(phone.sent.lock().unwrap().len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_phone_on_another_version_is_not_asked_and_says_which_side_to_update() {
+        for (protocol, why, says) in [(SESSION_PROTOCOL - 1, PairRefused::Outdated, "Update the Telescope app on"), (SESSION_PROTOCOL + 1, PairRefused::Newer, "Update Telescope on this computer")] {
+            let phone = Arc::new(FakePhone { protocol, ..Arc::into_inner(fake("phone-1", None)).unwrap() });
+            assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), "c", "Desk", &[]).err(), Some(why.clone()));
+            assert!(phone.sent.lock().unwrap().is_empty());
+            let mut flow = Flow::new(found(), 1);
+            flow.asked(1, Err(why), 0.0);
+            assert!(flow.view().status.contains(says), "{}", flow.view().status);
         }
     }
 

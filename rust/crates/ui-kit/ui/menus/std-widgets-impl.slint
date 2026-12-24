@@ -5,7 +5,8 @@
 import { Theme } from "../theme.slint";
 import { WindowBox } from "../widgets/dialog.slint";
 import { MenuSurface, MenuItem } from "../widgets/menu.slint";
-import { Motion } from "../widgets/motion.slint";
+import { KeyFocus } from "../widgets/basics.slint";
+import { Gone } from "../widgets/motion.slint";
 
 // Slint asks this file for these too, and its own can't be imported. The app has no menu bar.
 export component MenuBarImpl { }
@@ -27,10 +28,9 @@ export component PopupMenuImpl inherits Window {
     // A pick runs at once and the menu eases out after it; Escape eases it out too (a click outside is Slint's own close)
     property <bool> leaving;
     function leave() { leaving = true; }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: root.leaving;
-        triggered => { root.close-popup(); }
+    Gone {
+        leaving: root.leaving;
+        done => { root.close-popup(); }
     }
     function pick(entry: MenuEntry) {
         if (!leaving) {
@@ -44,12 +44,25 @@ export component PopupMenuImpl inherits Window {
     }
     forward-focus: scope;
     background: transparent;
-    max-width: WindowBox.width > 0 ? WindowBox.width - 16px : 4000px;
+    property <length> most: WindowBox.width > 0 ? WindowBox.width - 16px : 4000px;
+    max-width: most;
+    // How many dividers are above the current row: only the rows are something to read
+    dividers := HorizontalLayout {
+        width: 0px;
+        height: 0px;
+        visible: false;
+        for entry[i] in entries: Rectangle { width: entry.is-separator && i < root.current ? 1px : 0px; }
+    }
     scope := FocusScope {
+        // The current row is what has the focus for a screen reader
+        accessible-role: list;
+        accessible-delegate-focus: root.current < 0 ? -1 : root.current - round(dividers.preferred-width / 1px);
+        // Opened by a key, it starts on its first row
+        init => { if (KeyFocus.keyboard) { step(1); } }
         key-pressed(e) => {
             if (e.text == Key.UpArrow) { step(-1); return accept; }
             if (e.text == Key.DownArrow) { step(1); return accept; }
-            if (e.text == Key.Return && current >= 0 && entries[current].enabled) { pick(entries[current]); return accept; }
+            if ((e.text == Key.Return || e.text == Key.Space) && current >= 0 && entries[current].enabled) { pick(entries[current]); return accept; }
             if (e.text == Key.Escape) { root.leave(); return accept; }
             reject
         }
@@ -62,12 +75,15 @@ export component PopupMenuImpl inherits Window {
                     visible: false;
                     for entry in entries: Text {
                         text: entry.title;
+                        accessible-role: none;
                         font-family: Theme.font;
                         font-size: Theme.body;
                     }
                 }
                 for entry[i] in entries: MenuItem {
-                    preferred-width: widest.preferred-width + Theme.u(8);
+                    // As wide as the longest entry; where the window has no room for it, long entries go on to another line
+                    wrap-at: widest.preferred-width > root.most - Theme.u(13) ? root.most - Theme.u(13) : 0px;
+                    preferred-width: (self.wrap-at > 0px ? self.wrap-at : widest.preferred-width) + Theme.u(8);
                     title: entry.title;
                     separator: entry.is-separator;
                     enabled: entry.enabled;

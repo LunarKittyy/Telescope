@@ -1,6 +1,6 @@
 use super::protocol::{self, Message};
 use crate::feed::{Protocol, SocketFeed};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::pace::EvenTiming;
 use std::time::{Duration, Instant};
 use telescope_core::h264::{self, Config, Converter};

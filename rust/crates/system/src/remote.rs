@@ -4,8 +4,11 @@
 use serde_json::{json, Map, Value};
 use telescope_core::actions;
 use telescope_core::host::Host;
-use telescope_core::i18n::{n_, tr, Fields};
+use telescope_core::i18n::{n_, tr, trn_open, Fields};
 use telescope_core::ui::ActionSpec;
+
+/// Set on a request whose answer is read in a terminal, so the window needn't say it too.
+pub const IN_TERMINAL: &str = "in_terminal";
 
 pub(crate) const WINDOW_SHOWN: &str = n_("Telescope: shown");
 
@@ -66,6 +69,11 @@ pub(crate) fn run_own(host: &mut dyn Host, id: &str, p: &Value) -> Option<String
         "window.show_hide" => Some(if host.toggle_window() { tr(WINDOW_SHOWN) } else { tr("Telescope: hidden") }),
         _ => None,
     }
+}
+
+/// Why run_own() refused.
+pub(crate) fn why_own(host: &dyn Host, id: &str) -> Option<String> {
+    Some(host.can_turn_camera_off().1).filter(|why| id == "streaming.camera" && !why.is_empty())
 }
 
 /// Every action by its id in the order the plugins give them, this one's own where it sits (first when the host
@@ -209,8 +217,12 @@ pub(crate) fn param_problem(action: &ActionSpec, params: &Map<String, Value>, st
     None
 }
 
+/// A number as a person would write it.
 pub(crate) fn fmt_number(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 { format!("{}", n as i64) } else { format!("{n}") }
+    // Six decimals hide what a step like 1/3 or a scale of 0.1 leaves behind
+    let text = format!("{n:.6}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0".into() } else { text.into() }
 }
 
 /// What --list-actions prints (list_text).
@@ -242,6 +254,41 @@ pub(crate) fn answered(run: impl FnOnce() -> Value) -> Value {
     })
 }
 
+/// "Torch: This lens has no flash to use as a torch": an action that didn't run, with the reason its card gives. None without one.
+pub(crate) fn why_refused(host: &mut dyn Host, plugin: Option<&str>, action: &ActionSpec, params: &Value) -> Option<String> {
+    let why = match plugin {
+        Some(plugin) => host.why_not(plugin, &action.id, params),
+        None => why_own(host, &action.id),
+    };
+    why.or_else(|| gone_choice(action, params)).map(|why| actions::slider_text(&action.label, &why))
+}
+
+/// why_refused(), or that it can't be used when nothing says why.
+pub(crate) fn refusal(host: &mut dyn Host, plugin: Option<&str>, action: &ActionSpec, params: &Value) -> String {
+    why_refused(host, plugin, action, params)
+        .unwrap_or_else(|| tr("{action} can't be used right now (no device, or the control is off).").field("action", &action.label))
+}
+
+/// A saved choice that isn't in the list anymore (a deleted preset), as the editor names it.
+fn gone_choice(action: &ActionSpec, params: &Value) -> Option<String> {
+    let full = params.as_object()?;
+    action.params.iter().filter(|p| p["kind"] == "choice" && shown(p, full)).find_map(|p| {
+        let value = full.get(p["name"].as_str()?)?.as_str().filter(|v| !v.is_empty())?;
+        (!choices(p).iter().any(|(v, _)| v == value)).then(|| tr("{value} (no longer available)").field("value", value))
+    })
+}
+
+/// Why no plugin offers an action this version has: its plugin is off, or it comes with a camera that isn't there. None for an id it hasn't got.
+pub(crate) fn why_missing(host: &dyn Host, id: &str) -> Option<String> {
+    let owner = actions::owner_of(id);
+    if let Some(plugin) = host.plugin_off(owner) {
+        return Some(trn_open("{plugins} is turned off", "{plugins} are turned off", 1).field("plugins", plugin));
+    }
+    let action = actions::PHONE_ACTIONS.iter().find(|a| a.id == id && host.has_plugin(a.plugin))?;
+    let why = if host.is_streaming() { tr("This camera doesn't have this control") } else { tr("Not streaming") };
+    Some(actions::slider_text(&tr(action.label), &why))
+}
+
 /// A `telescope --action` request: {"list": true}, or {"action": id, "params": {name: value}} (handle_remote).
 pub fn handle_remote(host: &mut dyn Host, request: &Value) -> Value {
     let actions = all_actions(host);
@@ -250,6 +297,9 @@ pub fn handle_remote(host: &mut dyn Host, request: &Value) -> Value {
     }
     let wanted = request["action"].as_str().unwrap_or("");
     let Some((plugin, action)) = actions.into_iter().find(|(_, a)| a.id == wanted) else {
+        if let Some(why) = why_missing(host, wanted) {
+            return json!({"ok": false, "text": why});
+        }
         let shown = match &request["action"] { Value::String(s) => format!("'{s}'"), Value::Null => "None".into(), v => v.to_string() };
         return json!({"ok": false, "text": tr("No action called {action}. telescope --list-actions lists them.").field("action", &shown)});
     };
@@ -264,6 +314,17 @@ pub fn handle_remote(host: &mut dyn Host, request: &Value) -> Value {
     };
     match said {
         Some(text) => json!({"ok": true, "text": text}),
-        None => json!({"ok": false, "text": tr("{action} can't be used right now (no device, or the control is off).").field("action", &action.label)}),
+        None => json!({"ok": false, "text": refusal(host, plugin.as_deref(), &action, &full)}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fmt_number;
+
+    #[test]
+    fn numbers_are_listed_without_what_floats_leave_behind() {
+        let shown = [0.09999999999999999, 4.0000000799999995, 1000.0, -0.0, 0.5, -12.25, 100.0, 1e-9].map(fmt_number);
+        assert_eq!(shown, ["0.1", "4", "1000", "0", "0.5", "-12.25", "100", "0"]);
     }
 }

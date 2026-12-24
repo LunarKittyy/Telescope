@@ -1548,7 +1548,7 @@ fn a_camera_without_a_focus_for_one_photo_keeps_its_own() {
     photo_ui(&mut plugin, &mut host, "focus-moved", json!(500.0));
     assert_eq!(plugin.shot.focus_diopters, Some(0.0));
     photo_ui(&mut plugin, &mut host, "run-clicked", Value::Null);
-    assert!(host.stills_taken.last().unwrap().0["shot"].get("focus_diopters").is_none(), "an older phone would refuse the photo");
+    assert!(host.stills_taken.last().unwrap().0["shot"].get("focus_diopters").is_none(), "the phone would refuse the photo");
     plugin.shutdown(&mut host);
 }
 
@@ -1768,20 +1768,22 @@ fn clean_calls(host: &FakeHost) -> Vec<String> {
 }
 
 #[test]
-fn a_video_run_asks_for_cleaner_video_and_gives_it_back() {
+fn a_video_run_asks_for_cleaner_video_of_one_size_and_gives_it_back() {
     let mut rig = Rig::new("clean", config("live"));
-    rig.host.phone_state = Some(json!({"clean_video_toggle": true}));
+    rig.host.phone_state = Some(json!({"codecs": ["mjpeg", "h264"]}));
     rig.click("run-clicked", Value::Null);
     assert_eq!(clean_calls(&rig.host), [r#"phone_control Some("phone") {"action":"clean_video","value":1}"#]);
     rig.click("run-clicked", Value::Null);
     assert_eq!(clean_calls(&rig.host).len(), 2);
     assert!(clean_calls(&rig.host)[1].ends_with(r#"{"action":"clean_video","value":0}"#));
+    let held: Vec<_> = rig.host.events.iter().filter(|e| matches!(e, Event::OneSizeWanted { .. })).cloned().collect();
+    assert_eq!(held, [Event::OneSizeWanted { on: true }, Event::OneSizeWanted { on: false }], "the size stays the same for the run");
 }
 
 #[test]
-fn an_older_phone_isnt_asked_for_cleaner_video() {
-    let mut rig = Rig::new("clean-old", config("live"));
-    rig.host.phone_state = Some(json!({}));
+fn another_camera_app_isnt_asked_for_cleaner_video() {
+    let mut rig = Rig::new("clean-other", config("live"));
+    rig.host.phone_state = Some(json!({"missing_controls": [], "codecs": ["h264"]}));
     rig.click("run-clicked", Value::Null);
     rig.click("run-clicked", Value::Null);
     assert!(clean_calls(&rig.host).is_empty());
@@ -1790,7 +1792,7 @@ fn an_older_phone_isnt_asked_for_cleaner_video() {
 #[test]
 fn a_stream_that_stops_ends_cleaner_video_with_the_run() {
     let mut rig = Rig::new("clean-stop", config("trails"));
-    rig.host.phone_state = Some(json!({"clean_video_toggle": true}));
+    rig.host.phone_state = Some(json!({"codecs": ["mjpeg", "h264"]}));
     rig.click("run-clicked", Value::Null);
     rig.plugin.on_event(&mut rig.host, &Event::StreamStopped);
     assert!(clean_calls(&rig.host).last().unwrap().ends_with(r#"{"action":"clean_video","value":0}"#));
@@ -1861,5 +1863,25 @@ fn stacks_saved_at_the_same_moment_never_replace_each_other() {
         let distinct: std::collections::HashSet<_> = paths.iter().collect();
         assert_eq!(distinct.len(), threads, "two saves got the same file");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count() - before, threads, "a save replaced another");
+    }
+}
+
+#[test]
+fn a_live_stack_outlives_a_look_at_another_phone_whatever_its_mode() {
+    for other in ["lucky", "live"] {
+        let mut rig = Rig::new(&format!("look-{other}"), config("live"));
+        rig.click("run-clicked", Value::Null);
+        rig.feed(field(2.0));
+        rig.feed(field(2.0));
+        rig.click("run-clicked", Value::Null);
+        let own = rig.plugin.get_config();
+        // The window's order: focus lost, the next phone's settings, focus gained
+        for (id, cfg) in [("other", config(other)), ("phone", own)] {
+            rig.plugin.on_focus_lost(&mut rig.host);
+            rig.host.focused = Some(id.into());
+            rig.plugin.set_config(&cfg).unwrap();
+            rig.plugin.on_focus_gained(&mut rig.host, &StreamInfo { source_id: id.into(), url: "u".into(), session: 0 });
+        }
+        assert!(rig.plugin.can_save(), "{other}: the stack is gone");
     }
 }

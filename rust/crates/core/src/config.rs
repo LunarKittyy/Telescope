@@ -1,6 +1,7 @@
 //! The settings file, read and saved exactly as the Python app's config.py did, so updating keeps everyone's setup.
 
 use crate::json::{self, Style};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -101,13 +102,22 @@ impl Default for ConfigFile {
 #[derive(Default)]
 struct SetAside {
     last: Option<Vec<u8>>,
-    notice: Option<String>,
+    notice: Option<ResetNotice>,
     /// The file was there but never read, so what the app holds is defaults and must not be saved over it.
     unread: bool,
     /// A reset wrote the file and the app is about to restart, so nothing saves over it.
     discarding: bool,
     /// Saves fail on purpose, so a test can see what the app does when the disk refuses.
     refusing: bool,
+}
+
+/// What a start with an unusable file has to say.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ResetNotice {
+    /// Where the unusable file was copied, "" when it couldn't be.
+    pub copy: String,
+    /// The settings of the last start that could read them came back in its place.
+    pub restored: bool,
 }
 
 /// How a read treats a file that stays unreadable: an error, an empty start, or an empty start that closes saving.
@@ -211,8 +221,38 @@ impl ConfigFile {
                        self.path.display());
             return self.backed_up_or_held(mode, &data);
         }
+        if mode == Mode::Start {
+            self.keep_good(&data);
+        }
         let Value::Object(map) = raw else { unreachable!() };
         Ok(Value::Object(validate_sections(map)))
+    }
+
+    /// The copy of the settings as the last start that could read them found them.
+    fn good_copy(&self) -> ConfigFile {
+        let mut name = self.path.file_name().unwrap_or_default().to_os_string();
+        name.push(".good");
+        ConfigFile { path: self.path.with_file_name(name), clock: self.clock }
+    }
+
+    fn keep_good(&self, data: &[u8]) {
+        let good = self.good_copy();
+        if fs::read(&good.path).is_ok_and(|kept| kept == data) {
+            return;
+        }
+        if let Err(e) = good.write_atomically(data) {
+            log::warn!("Couldn't keep a copy of the settings: {e}");
+        }
+    }
+
+    /// What good_copy holds, if this app can use it.
+    fn good_settings(&self) -> Option<Value> {
+        let data = fs::read(self.good_copy().path).ok()?;
+        let text = std::str::from_utf8(data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data)).ok()?;
+        match json::loads(text).ok()? {
+            Value::Object(map) if is_whole_config_valid(&Value::Object(map.clone())) => Some(Value::Object(validate_sections(map))),
+            _ => None,
+        }
     }
 
     /// save_config(): writes cfg atomically (version set to the current one), only this user able to read it.
@@ -333,16 +373,20 @@ impl ConfigFile {
         Err(io::Error::from(io::ErrorKind::AlreadyExists))
     }
 
-    /// take_reset_notice(): once, after the file was set aside, where the copy went ("" when it couldn't be kept).
-    pub fn take_reset_notice(&self) -> Option<String> {
+    /// take_reset_notice(): once, after the file was set aside, where the copy went and whether earlier settings took its place.
+    pub fn take_reset_notice(&self) -> Option<ResetNotice> {
         with_set_aside(&self.path, |s| s.notice.take())
     }
 
-    /// A fresh start once the unusable file is backed up. When the copy can't be made the original is the only one left, so a strict read
+    /// The last good settings, or a fresh start, once the unusable file is backed up. When the copy can't be made the original is the only one left, so a strict read
     /// errors and a start closes saving (until reread_after_unread_start gets the copy made); a lenient read just sees an empty file.
     fn backed_up_or_held(&self, mode: Mode, original: &[u8]) -> io::Result<Value> {
         match self.back_up_invalid(original) {
-            Ok(()) => Ok(empty()),
+            Ok(()) => {
+                let good = self.good_settings();
+                with_set_aside(&self.path, |s| s.notice.iter_mut().for_each(|n| n.restored = good.is_some()));
+                Ok(good.unwrap_or_else(empty))
+            }
             Err(e) => match mode {
                 Mode::Strict => Err(e),
                 Mode::Start => {
@@ -354,30 +398,39 @@ impl ConfigFile {
         }
     }
 
+    /// The file beside this one whose name starts with prefix and that holds exactly these bytes.
+    fn copy_of(&self, original: &[u8], prefix: &str) -> Option<PathBuf> {
+        let beside = fs::read_dir(self.path.parent()?).ok()?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(prefix));
+        beside.map(|e| e.path()).find(|p| fs::metadata(p).is_ok_and(|m| m.len() == original.len() as u64) && fs::read(p).is_ok_and(|kept| kept == original))
+    }
+
     fn back_up_invalid(&self, original: &[u8]) -> io::Result<()> {
         let fresh = with_set_aside(&self.path, |s| {
             // Every load before the first save sees the same file; one copy is enough
             if s.last.as_deref() == Some(original) {
                 return false;
             }
-            s.notice = Some(String::new());
+            s.notice = Some(ResetNotice::default());
             true
         });
         if !fresh {
             return Ok(());
         }
-        let stamp = (self.clock)();
         let mut name = self.path.file_name().unwrap_or_default().to_os_string();
-        name.push(format!(".invalid-{stamp}"));
-        let backup = self.path.with_file_name(name);
-        let written = open_private(&backup, &set_mode).and_then(|mut f| f.write_all(original).and_then(|_| f.sync_all()));
+        name.push(".invalid-");
+        // Each start and each --action finds the same file until something is saved
+        let earlier = self.copy_of(original, &name.to_string_lossy());
+        name.push((self.clock)());
+        let known = earlier.is_some();
+        let backup = earlier.unwrap_or_else(|| self.path.with_file_name(name));
+        let written = if known { Ok(()) } else { open_private(&backup, &set_mode).and_then(|mut f| f.write_all(original).and_then(|_| f.sync_all())) };
         match written {
             Ok(()) => {
                 log::info!("Backed up invalid config to {}", backup.display());
                 // Only now does the next load skip the copy
                 with_set_aside(&self.path, |s| {
                     s.last = Some(original.to_vec());
-                    s.notice = Some(backup.display().to_string());
+                    s.notice = Some(ResetNotice { copy: backup.display().to_string(), restored: false });
                 });
                 Ok(())
             }
@@ -574,6 +627,18 @@ pub struct CardLayout {
     pub right: Vec<String>,
 }
 
+/// A camera picked in the Cameras window: its source, and the virtual camera it goes to. The two are separate, so one that only feeds
+/// a combined picture could have none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GridCamera {
+    pub source: String,
+    #[serde(default)]
+    pub output: Option<u32>,
+    /// What the source was called last, for one that isn't there now.
+    #[serde(default)]
+    pub name: String,
+}
+
 /// What the window keeps outside the plugins' own sections, as TelescopeWindow.save_now() writes it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WindowState {
@@ -587,6 +652,8 @@ pub struct WindowState {
     pub bar_pins: Option<(Vec<String>, Vec<String>)>,
     /// The custom card order. None is the default order, which a settings file doesn't spell out.
     pub card_layout: Option<CardLayout>,
+    /// The cameras Start starts. Empty is the selected source alone on the first virtual camera, which a settings file doesn't spell out.
+    pub cameras: Vec<GridCamera>,
 }
 
 impl WindowState {
@@ -607,6 +674,7 @@ impl WindowState {
             output_slots,
             bar_pins: bar_pins_from(cfg.get("bar_pins")),
             card_layout: cfg.get("card_layout").and_then(|v| serde_json::from_value(v.clone()).ok()),
+            cameras: cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().filter_map(|c| serde_json::from_value(c.clone()).ok()).collect(),
         }
     }
 }
@@ -680,6 +748,11 @@ pub fn merge_for_save(cfg: &mut Value, window: &WindowState, sections: &[PluginS
         None => {
             map.shift_remove("card_layout");
         }
+    }
+    if window.cameras.is_empty() {
+        map.shift_remove("cameras");
+    } else {
+        map.insert("cameras".into(), json!(window.cameras));
     }
 }
 
@@ -770,7 +843,7 @@ mod tests {
         let copies = backups(&dir);
         assert_eq!(copies.len(), 1);
         assert_eq!(fs::read(&copies[0]).unwrap(), b"{\"version\": 3,");
-        assert_eq!(f.take_reset_notice(), Some(copies[0].display().to_string()));
+        assert_eq!(f.take_reset_notice(), Some(ResetNotice { copy: copies[0].display().to_string(), restored: false }));
         assert_eq!(f.take_reset_notice(), None);
     }
 

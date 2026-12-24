@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 use telescope_core::plugin::Plugin;
 use telescope_outputs::stream_output::StreamOutputPlugin;
 use telescope_setup::monitoring::{MonitoringPlugin, POLL_MS};
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Run};
 
 fn with(name: &str, plugin: Box<dyn Plugin>) -> Rig {
     Rig::with(name, move |_, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, plugin])
@@ -44,7 +44,7 @@ fn reads(level: u32, charging: bool, temp: f64) -> Value {
 
 /// A poll's answer about a stream behind the panels.
 fn polled_behind(r: &Rig, id: &str, state: Value) {
-    r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: id.into(), session_id: r.session_id(id), state });
+    r.answers(id, Run::Stream(r.session_id(id)), Answer::Polled(state));
 }
 
 fn press_first_button(r: &Rig, key: &str) {
@@ -70,17 +70,23 @@ fn monitoring_fetch_emits_only_valid_battery_state() {
     let control = r.link.control("pixel");
     *control.state.lock().unwrap() = Some(reads(80, false, 25.0));
     on_air(&r);
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
+    r.until("the first reading", |r| battery(r) == "80%");
 
     let mut no_battery = reads(80, false, 25.0);
     no_battery.as_object_mut().unwrap().remove("battery");
-    *control.state.lock().unwrap() = Some(no_battery);
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
-    *control.state.lock().unwrap() = None;
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
+    for (answer, next) in [(Some(no_battery), 79), (None, 78)] {
+        let shown = battery(&r);
+        *control.state.lock().unwrap() = answer;
+        polled(&r);
+        // The reading after it says that one was taken in: nothing else was shown in between
+        *control.state.lock().unwrap() = Some(reads(next, false, 25.0));
+        let next = format!("{next}%");
+        polled(&r);
+        r.until("the next reading", |r| {
+            assert!([&shown, &next].contains(&&battery(r)), "{}", battery(r));
+            battery(r) == next
+        });
+    }
 }
 
 #[test]
@@ -94,7 +100,7 @@ fn monitoring_drops_a_reading_from_a_stream_that_ended() {
     r.pump();
     assert_ne!(r.session_id("pixel"), old);
     // Read before the restart, landed after
-    r.w.phone_report(Report::State { source_id: "pixel".into(), session_id: old, state: reads(3, false, 25.0) });
+    r.answers("pixel", Run::Stream(old), Answer::State(reads(3, false, 25.0)));
     r.pump();
     assert_eq!(battery(&r), "-");
     assert_eq!(notes(&r), 0);
@@ -201,7 +207,7 @@ fn h264_too_much_for_the_encoder_stops_and_offers_heavy() {
     assert_eq!(format(), "h264");
 
     r.phone_says("oneplus", state_with(json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg",
-        "codec_error": "H.264 isn't available at 4096x3072 on this phone", "codec_unsupported": true})));
+        "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072, "codec_unsupported": true})));
     r.until("the stop", |r| r.streaming() == ["pixel"]);
     assert_eq!(starts(&r, "oneplus"), 1, "the stopped phone isn't started again on its own");
     let banner = r.banner("encoder").expect("a banner");

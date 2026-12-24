@@ -91,6 +91,8 @@ pub struct Window {
     preview_timer: slint::Timer,
     /// The number of the frame the preview shows, so a frame isn't painted twice.
     painted: Cell<u64>,
+    /// When the code the windows no longer run was last packed away.
+    tidied: Cell<std::time::Instant>,
     /// The number of the picture a thread is reading back from the card for the preview, so one isn't started twice.
     landing: Cell<u64>,
     /// The size the preview was last painted at, to notice a stage that changed under a stalled stream.
@@ -123,6 +125,8 @@ pub struct Window {
     /// The bar's pins that come back from hidden are put in place first and shown after this fires (bar.rs `View::returning`).
     bar_reveal: RefCell<Option<crate::bar::View>>,
     bar_timer: slint::Timer,
+    /// Takes the footer's passing word (Host::tell) away again.
+    said_timer: slint::Timer,
     /// The bar's pins, one row for each pin that has had one. It is changed in place, never replaced, so each pin's element in the bar
     /// lives on (and keeps its motion, or a drag that is under way) while a row's numbers change.
     bar_rows: Rc<VecModel<SValue>>,
@@ -130,8 +134,12 @@ pub struct Window {
     /// has gone keeps its row until its strip has shut (banners.rs `View`).
     banner_view: RefCell<crate::banners::View>,
     banner_rows: Rc<VecModel<SValue>>,
+    /// The same for the banners that lie over the preview.
+    picture_banner_view: RefCell<crate::banners::View>,
+    picture_banner_rows: Rc<VecModel<SValue>>,
     /// The Card order dialog's rows (card_order.rs). Changed in place so a row that is dragged keeps its element.
     pub(crate) order_rows: Rc<VecModel<SValue>>,
+    pub(crate) cameras: crate::cameras::Cameras,
 }
 
 /// _PopoutWindow: the picture alone on black, in a window of its own.
@@ -386,6 +394,12 @@ pub(crate) fn with_window(f: impl FnOnce(&Rc<Window>)) {
     }
 }
 
+/// How long the footer says why a key did nothing.
+const SAID_FOR: Duration = Duration::from_secs(6);
+
+/// How long the compiled code of a window stays unpacked without running (Unit::unpack in the vendored interpreter).
+const TIDY_EVERY: Duration = Duration::from_secs(10);
+
 fn window_seen(window: &slint::Window) -> bool {
     crate::preview::window_seen(window.is_visible(), window.is_minimized()) && !covered(window)
 }
@@ -415,8 +429,14 @@ fn covered(window: &slint::Window) -> bool {
     covered
 }
 
+/// On Linux only KDE's window manager says it (kwin.rs), about all of the windows at once.
+#[cfg(target_os = "linux")]
+fn covered(_window: &slint::Window) -> bool {
+    crate::kwin::unseen()
+}
+
 /// Other systems don't say, or say it through minimising.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn covered(_window: &slint::Window) -> bool {
     false
 }
@@ -576,6 +596,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         painter: RefCell::default(),
         preview_timer: slint::Timer::default(),
         painted: Cell::new(0),
+        tidied: Cell::new(std::time::Instant::now()),
         landing: Cell::new(0),
         painted_size: Cell::new((0, 0)),
         painted_stage: Cell::new((0, 0)),
@@ -595,13 +616,18 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         painted_gen: Cell::new(0),
         bar_reveal: RefCell::new(None),
         bar_timer: slint::Timer::default(),
+        said_timer: slint::Timer::default(),
         bar_rows: Rc::new(VecModel::default()),
         banner_view: RefCell::default(),
         banner_rows: Rc::new(VecModel::default()),
+        picture_banner_view: RefCell::default(),
+        picture_banner_rows: Rc::new(VecModel::default()),
         order_rows: Rc::new(VecModel::default()),
+        cameras: Default::default(),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
+    window.streams.flow.borrow_mut().grid = window.state.borrow().grid.clone();
     window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
     // Events emitted from other threads get delivered on this one
     window.state.borrow().bus.set_waker(|| {
@@ -737,13 +763,6 @@ impl Window {
             SValue::Void
         });
         let weak = Rc::downgrade(self);
-        let _ = ui.set_callback("add-picked", move |args| {
-            if let (Some(w), Some(SValue::String(id))) = (weak.upgrade(), args.first()) {
-                w.with_flow(|flow, host| flow.add_stream(host, id));
-            }
-            SValue::Void
-        });
-        let weak = Rc::downgrade(self);
         let _ = ui.set_callback("tile-stop", move |args| {
             if let (Some(w), Some(SValue::String(id))) = (weak.upgrade(), args.first()) {
                 let id = id.to_string();
@@ -792,10 +811,18 @@ impl Window {
             let Some(w) = weak.upgrade() else { return SValue::Bool(false) };
             let (released, typing) = (args.get(1) == Some(&SValue::Bool(true)), args.get(2) == Some(&SValue::Bool(true)));
             let input = crate::keys::key_input(&args[0], released, typing, w.modal());
-            SValue::Bool(w.key(&input))
+            if w.key(&input) || crate::input::window_key(&w.ui, &input) {
+                return SValue::Bool(true);
+            }
+            let find = crate::input::is_find(&input);
+            if find {
+                crate::settings::open(&w, "");
+            }
+            SValue::Bool(find)
         });
         self.wire_bar();
         self.wire_card_order();
+        self.wire_cameras();
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("settings-clicked", move |_| {
             if let Some(w) = weak.upgrade() {
@@ -812,6 +839,7 @@ impl Window {
     fn wire_bar(self: &Rc<Self>) {
         let _ = self.ui.set_property("bar-pins", SValue::Model(ModelRc::from(self.bar_rows.clone())));
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
+        let _ = self.ui.set_property("picture-banners", SValue::Model(ModelRc::from(self.picture_banner_rows.clone())));
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
@@ -851,6 +879,16 @@ impl Window {
             if let (Some(w), Some(id)) = (weak.upgrade(), args.first()) {
                 let moved = w.state.borrow_mut().bar.drag_end(&text(id));
                 if moved {
+                    w.state.borrow_mut().effects.push(Effect::SaveSoon);
+                }
+                w.process();
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("bar-nudged", move |args| {
+            if let (Some(w), [id, right]) = (weak.upgrade(), args) {
+                if w.state.borrow_mut().bar.nudge(&text(id), *right == SValue::Bool(true)) {
                     w.state.borrow_mut().effects.push(Effect::SaveSoon);
                 }
                 w.process();
@@ -1127,7 +1165,7 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
-        self.show_add_button();
+        self.show_cameras();
         self.show_banners();
         self.show_bar();
         self.paint_pick();
@@ -1214,6 +1252,13 @@ impl Window {
         self.watch_focus();
         self.paint_preview();
         let now = std::time::Instant::now();
+        if now.duration_since(self.tidied.get()) >= TIDY_EVERY {
+            self.tidied.set(now);
+            // A window that was just built or opened leaves thousands; the few of an ordinary while aren't worth going through the heap for
+            if slint_interpreter::let_go_of_idle_code() > 500 {
+                (app_hooks().release_memory_soon)();
+            }
+        }
         let expired = self.state.borrow_mut().expire_preview_messages(now);
         if expired {
             self.process();
@@ -1342,8 +1387,11 @@ impl Window {
         if again && !resized && !ready && !(tints && self.passes.borrow().tint_newer(source)) {
             return;
         }
-        // Half the frames on the card unless Smooth is on; what it skips only changes what's painted here, and a resized stage paints at once
-        let due = again || self.cadence.borrow_mut().due(number, popout_seen || on("smooth-on"), self.painted.get() == 0 || self.painted_stage.get() != stage);
+        // Half the frames on the card unless Smooth is on, about ten a second while the stream is too much for the computer; what it skips only changes
+        // what's painted here, and a resized stage paints at once
+        let sparse = match prop("sparse") { Some(SValue::Number(n)) => n as u32, _ => 0 };
+        let every = if popout_seen { 1 } else { sparse.max(if on("smooth-on") { 1 } else { 2 }) };
+        let due = again || self.cadence.borrow_mut().due(number, every, self.painted.get() == 0 || self.painted_stage.get() != stage);
         // A picture that finished off the window's thread goes up on its own, but the next one is only asked for when the cadence says
         let take_only = match crate::preview::step(due, ready, tints) {
             crate::preview::Step::Skip => return,
@@ -1794,7 +1842,7 @@ impl Window {
         let (file, text) = source_of(plugin, id, &spec.ui);
         let component = &spec.ui.component;
         // Its file goes through the loader as a card's does, so its texts are translated
-        let doc = format!("export {{ {component} }} from \"{file}\";\nexport {{ KeyFocus, WindowBox, Theme, Motion, Tips }} from \"@ui-kit/ui-kit.slint\";\n");
+        let doc = format!("export {{ {component} }} from {};\nexport {{ KeyFocus, WindowBox, Theme, Motion, Tips }} from \"@ui-kit/ui-kit.slint\";\n", crate::slint_source::quote(&file));
         let files = match &spec.ui.source {
             SlintSource::Text(_) => vec![(file.clone(), text.clone())],
             SlintSource::File(_) => Vec::new(),
@@ -1888,9 +1936,7 @@ impl Window {
 
     fn set_window_props(ui: &ComponentInstance, plugin: &str, id: &str, props: &Value) {
         for (k, v) in props.as_object().into_iter().flatten() {
-            if let Err(e) = crate::same::set(ui, k, to_property(ui, k, v)) {
-                log::warn!("{plugin} set {k} on its window {id}: {e:?}");
-            }
+            crate::same::set_for(ui, k, to_property(ui, k, v), plugin, id);
         }
     }
 
@@ -1907,9 +1953,7 @@ impl Window {
         };
         for (k, v) in props.as_object().into_iter().flatten() {
             let name = format!("{}-{k}", r.id);
-            if let Err(e) = crate::same::set(&self.ui, &name, to_property(&self.ui, &name, v)) {
-                log::warn!("{plugin} set {k} on its {ui}: {e:?}");
-            }
+            crate::same::set_for(&self.ui, &name, to_property(&self.ui, &name, v), plugin, ui);
         }
     }
 
@@ -1939,6 +1983,23 @@ impl Window {
         }
     }
 
+    /// Host::tell: the footer says it for a few seconds, and a notification too when nobody may be looking at the footer.
+    fn tell(self: &Rc<Self>, text: &str) {
+        self.set("said", text);
+        let weak = Rc::downgrade(self);
+        self.said_timer.start(slint::TimerMode::SingleShot, SAID_FOR, move || {
+            if let Some(w) = weak.upgrade() {
+                w.set("said", "");
+            }
+        });
+        let in_front = self.state.borrow().window_active && window_seen(self.ui.window());
+        if !in_front && !crate::full_screen::may_be_in_front() {
+            if let Some(n) = self.services.as_ref().and_then(|s| s.notifier.clone()) {
+                n.notify("Telescope", text, false);
+            }
+        }
+    }
+
     fn apply(self: &Rc<Self>, effect: Effect) {
         match effect {
             Effect::Props { plugin, ui, props } => self.set_props(&plugin, &ui, &props),
@@ -1963,9 +2024,10 @@ impl Window {
                     n.notify(&title, &body, urgent);
                 }
             }
+            Effect::Tell(text) => self.tell(&text),
             Effect::Start { interactive } => {
                 if !self.is_streaming() && !self.streams.flow.borrow().sessions.preparing {
-                    self.with_flow(|flow, host| flow.start(host, interactive, None));
+                    self.with_flow(|flow, host| flow.start_all(host, interactive));
                 }
             }
             Effect::StartAgain(id) => self.start_source(id, None),
@@ -1979,7 +2041,11 @@ impl Window {
             Effect::MakeMain(id) => self.with_flow(|flow, host| {
                 flow.make_main(host, &id);
             }),
+            Effect::AddSourceClosed => self.add_source_closed(),
             Effect::PickSource(id) => {
+                if id.as_deref().is_some_and(|id| self.put_added(id)) {
+                    return;
+                }
                 let handled = Cell::new(false);
                 self.with_flow(|flow, host| handled.set(flow.pick_source(host, id.as_deref())));
                 if !handled.get() {
@@ -1997,6 +2063,10 @@ impl Window {
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),
+            Effect::SourcesRenamed => {
+                self.sources_renamed();
+                self.name_cameras();
+            }
             Effect::ResolutionPending { width, height } => self.resolution_pending(width, height),
             Effect::SettleStream => self.settle_stream(),
             Effect::Schedule { plugin, token, ms } => {
@@ -2025,6 +2095,7 @@ impl Window {
             Effect::ToggleWindow => self.toggle_window(),
             Effect::KeepInTray(_) => {}
             Effect::OpenSettings(tab) => crate::settings::open(self, &tab),
+            Effect::SwitchOnPlugin(name) => crate::settings::switch_on(self, &name),
             Effect::TouchSettings { ids, changed } => self.touch_settings(&ids, changed),
             Effect::OpenUrl(url) => self.follow_url(&url),
             Effect::CopyText(text) => self.copy_text(&text),
@@ -2154,12 +2225,16 @@ impl Window {
     }
 
     pub fn show_banners(&self) {
-        let edits = self.banner_view.borrow_mut().sync(self.state.borrow().banners.all());
-        let view = self.banner_view.borrow();
-        for edit in edits {
-            match edit {
-                crate::banners::Edit::Insert(i) => self.banner_rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
-                crate::banners::Edit::Set(i) => self.banner_rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+        let preview = self.pieces.iter().any(|p| p.plugin == "preview" && p.ui == "card");
+        let over_picture = |key: &str| preview && telescope_core::ui::PICTURE_BANNERS.contains(&key);
+        for (view, rows, over) in [(&self.banner_view, &self.banner_rows, false), (&self.picture_banner_view, &self.picture_banner_rows, true)] {
+            let edits = view.borrow_mut().sync_where(self.state.borrow().banners.all(), |key| over_picture(key) == over);
+            let view = view.borrow();
+            for edit in edits {
+                match edit {
+                    crate::banners::Edit::Insert(i) => rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                    crate::banners::Edit::Set(i) => rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                }
             }
         }
     }
@@ -2175,9 +2250,11 @@ impl Window {
 
     /// A banner's strip has shut: its row goes now, unless the banner has come back since.
     fn banner_shut(&self, key: &str) {
-        let at = self.banner_view.borrow_mut().remove_shut(key);
-        if let Some(i) = at {
-            self.banner_rows.remove(i);
+        for (view, rows) in [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows)] {
+            let at = view.borrow_mut().remove_shut(key);
+            if let Some(i) = at {
+                rows.remove(i);
+            }
         }
     }
 
@@ -2375,7 +2452,12 @@ fn app_plugins(services: &Services, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
     crate::plugins::in_order(plugins)
 }
 
+/// Slint opens Windows' own menus, white in a dark app, unless this is set; then it draws the kit's.
+pub(crate) const OWN_MENUS: &str = "SLINT_NO_MUDA";
+
 pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
+    #[cfg(windows)]
+    std::env::set_var(OWN_MENUS, "1");
     // On Linux the card opens on a thread while the window's document compiles, and the backend is chosen just before the window is made.
     // Elsewhere both happen here, first, as they always did
     let early_card = crate::preview::begin_wgpu_backend();
@@ -2432,6 +2514,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     let weak_ui = window.ui.as_weak();
     let started = std::time::Instant::now();
     let first = Cell::new(true);
+    let pace = crate::appearance::Pace::default();
     let noted = window.ui.window().set_rendering_notifier(move |state, _| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
@@ -2439,6 +2522,9 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         crate::asleep::drawn();
         if first.replace(false) {
             crate::appearance::let_move(weak_ui.clone());
+        }
+        if let Some(ui) = weak_ui.upgrade() {
+            pace.drawn(ui.window());
         }
         match confirm.frame(started.elapsed().as_millis() as u64) {
             telescope_core::gpu_marker::Frame::AskForAnother => {
@@ -2463,6 +2549,8 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     }
     // Frames wake the window; this timer checks focus, stalled pictures and visible thumbnails.
     window.start_housekeeping();
+    #[cfg(target_os = "linux")]
+    crate::kwin::watch();
     if opts.autostart {
         let weak = Rc::downgrade(&window);
         slint::Timer::single_shot(Duration::from_millis(100), move || {

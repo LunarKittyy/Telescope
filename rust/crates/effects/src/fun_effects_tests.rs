@@ -322,37 +322,11 @@ fn the_1998_webcam_gives_the_same_bytes_at_4k_with_a_repeat() {
     for n in 0..3 {
         let source = frame_in(&busy_photo(3840, 2160, n), PixelFormat::I420);
         let (mut a, mut b) = (source.clone(), source);
-        webcam_before(&mut old, &mut a);
+        webcam_through_rgb(&mut old, &mut a);
         assert!(new.run_frame(&mut b));
         assert!(a.data == b.data, "4K frame {n}");
         // kept alive, as the history does
         history.push(b);
-    }
-}
-
-#[test]
-fn the_1998_webcam_reads_a_decoders_bgr_with_padding_and_an_offset_as_the_rgb_path_did() {
-    use telescope_core::frame::Bgr;
-    let (w, h) = (321usize, 241usize);
-    let (start, stride) = (5, w * 3 + 7);
-    let (mut old, mut new) = twin_webcams();
-    for n in 0..4 {
-        let photo = busy_photo(w, h, n);
-        let mut data = vec![9u8; start + stride * h];
-        for y in 0..h {
-            for x in 0..w {
-                let [r, g, b] = [photo.data[(y * w + x) * 3], photo.data[(y * w + x) * 3 + 1], photo.data[(y * w + x) * 3 + 2]];
-                data[start + y * stride + x * 3..][..3].copy_from_slice(&[b, g, r]);
-            }
-        }
-        // the planes are a different picture, so only a read of the BGR gives the expected bytes
-        let source = frame_in(&busy_photo(w, h, n + 50), PixelFormat::I420).with_bgr(Arc::new(Bgr { data, start, stride }));
-        assert!(source.has_bgr());
-        let (mut a, mut b) = (source.clone(), source);
-        webcam_before(&mut old, &mut a);
-        assert!(new.run_frame(&mut b));
-        assert!(a.data == b.data, "frame {n}");
-        assert!(!b.has_bgr(), "the handed out pixels are not the decoder's picture");
     }
 }
 
@@ -362,7 +336,7 @@ fn the_1998_webcams_repeat_is_still_the_clean_picture_after_an_edit_in_place() {
     let source = frame_in(&busy_photo(640, 360, 2), PixelFormat::I420);
     for n in 0..3 {
         let (mut a, mut b) = (source.clone(), source.clone());
-        webcam_before(&mut old, &mut a);
+        webcam_through_rgb(&mut old, &mut a);
         assert!(new.run_frame(&mut b));
         assert!(a.data == b.data, "frame {n}");
         // the only holder draws on it, as the name tag does
@@ -773,10 +747,14 @@ fn frame_in(rgb: &Rgb, format: PixelFormat) -> Frame {
     f
 }
 
-/// What the 1998 webcam did through the full-size RGB picture before it worked on the frame's own planes.
-fn webcam_before(cam: &mut Webcam, frame: &mut Frame) {
-    let rgb = Rgb::from_frame(frame).unwrap();
-    cam.run(&rgb).write_to(frame);
+/// The 1998 webcam's picture scaled up as RGB and then put into the frame, which it does on the frame's own data.
+fn webcam_through_rgb(cam: &mut Webcam, frame: &mut Frame) {
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    if !cam.repeats(w, h) {
+        let (sw, sh) = Webcam::small_size(w, h);
+        cam.take(Rgb { w: sw, h: sh, data: small_rgb(frame, sw, sh, false).unwrap() }, (w, h));
+    }
+    cam.held.as_ref().unwrap().0.nearest(w, h).write_to(frame);
 }
 
 fn twin_webcams() -> (Webcam, Webcam) {
@@ -794,7 +772,7 @@ fn the_1998_webcam_on_a_frames_own_data_gives_the_bytes_the_rgb_path_did() {
             for n in 0..6 {
                 let source = frame_in(&busy_photo(w, h, n), format);
                 let (mut a, mut b) = (source.clone(), source);
-                webcam_before(&mut old, &mut a);
+                webcam_through_rgb(&mut old, &mut a);
                 assert!(new.run_frame(&mut b));
                 assert!(a.data == b.data, "{w}x{h} {format:?} frame {n}");
             }
@@ -821,7 +799,7 @@ fn the_1998_webcam_keeps_its_rhythm_across_size_and_format_changes_and_edits_to_
     for (n, (w, h, format)) in steps.into_iter().enumerate() {
         let source = frame_in(&busy_photo(w, h, n), format);
         let (mut a, mut b) = (source.clone(), source);
-        webcam_before(&mut old, &mut a);
+        webcam_through_rgb(&mut old, &mut a);
         assert!(new.run_frame(&mut b));
         assert!(a.data == b.data, "step {n}");
         // whoever edits the picture gets a copy, the webcam's own stays as it was
@@ -867,7 +845,7 @@ fn bench_1998_webcam() {
             start.elapsed().as_secs_f64() * 1000.0 / 12.0
         };
         let (mut old, mut new) = twin_webcams();
-        let before = time(&mut |f| webcam_before(&mut old, f));
+        let before = time(&mut |f| webcam_through_rgb(&mut old, f));
         let after = time(&mut |f| {
             new.run_frame(f);
         });

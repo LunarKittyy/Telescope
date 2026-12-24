@@ -687,8 +687,14 @@ const RELOOK: std::time::Duration = std::time::Duration::from_secs(600);
 /// The USB devices that are plugged in (bus, address, vendor and product ids), or None where the system doesn't say.
 #[cfg(target_os = "linux")]
 fn usb_devices(root: &std::path::Path) -> Option<String> {
+    let entries = match std::fs::read_dir(root) {
+        Ok(entries) => entries,
+        // The other buses are listed and USB isn't: this computer has none
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && root.ancestors().nth(2).is_some_and(|buses| buses.is_dir()) => return Some(String::new()),
+        Err(_) => return None,
+    };
     let mut found = Vec::new();
-    for entry in std::fs::read_dir(root).ok()?.flatten() {
+    for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         // Interfaces are "1-2:1.0"; the devices are what a camera's plug shows
         if name.contains(':') {
@@ -759,6 +765,8 @@ pub struct GphotoScanner {
     library: bool,
     state: std::sync::Arc<std::sync::Mutex<GphotoState>>,
     last: Option<std::time::Instant>,
+    /// The last look's thread. One that has ended isn't running whatever the state says: it crashed.
+    look: Option<std::thread::JoinHandle<()>>,
     /// Called from the look's thread when it finds a different set of cameras than before.
     on_change: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
     /// How to tell which USB devices are plugged in; a look only happens when they change. None looks every time.
@@ -768,7 +776,7 @@ pub struct GphotoScanner {
 #[cfg(any(target_os = "linux", windows))]
 impl GphotoScanner {
     pub fn new(program: &str, every: std::time::Duration, limit: std::time::Duration) -> GphotoScanner {
-        GphotoScanner { program: program.into(), every, limit, library: false, state: Default::default(), last: None, on_change: None, usb: None }
+        GphotoScanner { program: program.into(), every, limit, library: false, state: Default::default(), last: None, look: None, on_change: None, usb: None }
     }
 
     pub fn system() -> GphotoScanner {
@@ -788,20 +796,27 @@ impl GphotoScanner {
     pub fn scan(&mut self) -> Vec<Device> {
         let (missing, running) = {
             let st = self.state.lock().unwrap();
-            (st.missing, st.running)
+            (st.missing, st.running && self.look.as_ref().is_some_and(|t| !t.is_finished()))
         };
         let wait = if missing { std::time::Duration::from_secs(60) } else { self.every };
         if !running && self.last.is_none_or(|t| t.elapsed() >= wait) {
             self.last = Some(std::time::Instant::now());
             // Same devices as the last good look: nothing to find, and no thread, library load or command to pay for
             let devices = self.usb.as_ref().and_then(|look| look());
+            // Nothing on USB is no camera, and libgphoto2 loses memory on each look when it finds no device at all
+            if cfg!(target_os = "linux") && devices.as_deref() == Some("") {
+                let mut st = self.state.lock().unwrap();
+                (st.looked, st.probation) = (None, None);
+                st.found.clear();
+                return Vec::new();
+            }
             let unchanged = devices.as_ref().is_some_and(|d| self.state.lock().unwrap().looked.as_ref().is_some_and(|(seen, at)| seen == d && at.elapsed() < RELOOK));
             if unchanged {
                 return gphoto_devices(&self.state.lock().unwrap().found);
             }
             self.state.lock().unwrap().running = true;
             let (state, program, limit, library, on_change) = (self.state.clone(), self.program.clone(), self.limit, self.library, self.on_change.clone());
-            std::thread::spawn(move || {
+            self.look = Some(std::thread::spawn(move || {
                 // Through libgphoto2 when it's there (the release carries one, so no gphoto2 command is needed), else the command
                 let out = if library && crate::webcam_capture::gphoto_lib::available() {
                     crate::webcam_capture::gphoto_lib::detect().map(|found| {
@@ -863,7 +878,7 @@ impl GphotoScanner {
                         f();
                     }
                 }
-            });
+            }));
         }
         gphoto_devices(&self.state.lock().unwrap().found)
     }

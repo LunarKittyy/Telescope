@@ -13,12 +13,16 @@ describes = "5.4"
 meta = "Looking for steps? [Several cameras in one picture](@/guides/several-cameras.md)."
 next = ["guides/several-cameras.md", "reference/sources.md", "guides/presets-and-shortcuts.md"]
 covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*", "rust/crates/effects/src/stereo*"]
-checked = "e4e9dc258"
+checked = "48c6c1683"
 +++
 
 ## Several cameras at once {#several-cameras-at-once}
 
 Click the plus button{{ <button_icon name="plus" /> }} next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
+
+{% <upcoming version="5.6.0"> %}
+**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Pick a source for each virtual camera there and press **Start streaming** to start them all.
+{% </upcoming> %}
 
 Virtual cameras
 : **Telescope** and **Telescope #2** to **#4**, one each. Adding them needs your password (Linux) or permission (Windows) once. A phone gets the same one as last time if it's free.
@@ -41,7 +45,7 @@ Limits
 
 ## Several cameras in one picture {#several-cameras-in-one-picture}
 
-For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture…**{{ <button_icon name="pencil" /> }} opens the editor with a live preview.
+For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture**{{ <button_icon name="pencil" /> }} opens the editor with a live preview.
 
 Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
@@ -73,11 +77,11 @@ Picked stream
 : **Place** takes exact X, Y, W and H in pixels. **Trade places with** swaps position, size and layer with another. **Crop in %** trims each side and **Reset crop** clears it. **Fit its shape** shows its real shape.
 
 Looks
-: Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing.
+: Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing. If it stays empty, look at the One picture card for the reason.
 
 ### Layouts and transitions {#layouts}
 
-**Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. Save layouts under a name and pick them on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
+In the editor, **Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. **Save as** saves a layout under a name, for you to pick on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
 
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
 
@@ -89,7 +93,7 @@ Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3
 - **Cut** switches at once.
 {% </fold> %}
 
-With **Motion** set to Reduced under **Appearance**, every transition is a short crossfade. With motion off it's a cut. Changes made in the editor apply straight away.
+With **Motion** set to Reduced under **General** in Settings, every transition is a short crossfade. With motion off it's a cut. Changes made in the editor apply straight away.
 
 ### Auto director {#auto-director}
 

@@ -27,6 +27,8 @@
 #[global_allocator]
 static ALLOCATOR: telescope_core::zone::Zoned = telescope_core::zone::Zoned;
 
+#[cfg(target_os = "linux")]
+mod camera_check;
 mod cli;
 mod confirm;
 mod dev;
@@ -63,6 +65,12 @@ fn pick_graphics_card() {
     // "" is Automatic, and only a saved choice makes it DirectX 12 first
     telescope_core::gpu_pick::set_choice(video["gpu_card"].as_str().unwrap_or_default());
     telescope_core::gpu_pick::set_dx12_first(telescope_core::gpu_pick::dx12_first_for(video["graphics_mode"].as_str().unwrap_or_default()));
+}
+
+/// The same without a window: cards the start guard skipped stay skipped, and nothing is marked.
+fn pick_unmarked_card() {
+    pick_graphics_card();
+    telescope_core::gpu_marker::load_skipped(&telescope_core::config::config_path().parent().map(PathBuf::from).unwrap_or_default());
 }
 
 /// The language picked in Settings > General ("" for the system's), read before any window exists.
@@ -156,6 +164,15 @@ impl Machine {
         Machine { outputs: Arc::new(cli::NoCameras), web: Arc::new(cli::NoServers), quiet: true }
     }
 
+    /// What adds microphones to PipeWire; without it the Microphone card uses the slower pipe source.
+    fn microphones(&self) -> Option<Arc<dyn telescope_core::audio::MicDevices>> {
+        #[cfg(target_os = "linux")]
+        if !self.quiet {
+            return Some(Arc::new(telescope_outputs::pipewire::Microphones));
+        }
+        None
+    }
+
     fn webcam(&self) -> telescope_outputs::webcam::WebcamPlugin {
         use telescope_outputs::webcam::{System, WebcamPlugin};
         if self.quiet { WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System::default()) } else { WebcamPlugin::system() }
@@ -205,6 +222,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     let link = Arc::new(link.with_desktop_version(&desktop_version));
     *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     if let Some(folder) = telescope_core::config::config_path().parent() {
+        link.keep_photo_notes_in(folder);
         telescope_link::LinkService::remove_left_forwards(folder.join("adb-forwards"));
     }
     let ending = link.clone();
@@ -247,7 +265,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             let cables = telescope_streams::Cables::default();
             let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(lenslink).with_cables(cables.clone());
             let scrcpy = machine.scrcpy();
-            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
+            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone(), machine.microphones()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
             let streams = telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone());
             microphone = microphone.with_source_audio(streams.mics());
@@ -396,12 +414,31 @@ impl telescope_shell::preview::TexturePainter for GpuPreview {
     }
 }
 
+/// What --help and --version print; None for any other word.
+fn about(word: &str) -> Option<String> {
+    match word {
+        "--version" | "-V" => Some(format!("Telescope {}", telescope_system::version::version())),
+        "--help" | "-h" => Some([
+            "telescope                                Open Telescope, or show it if it's running",
+            "telescope --minimized                    Start in the tray",
+            "telescope --list-actions                 List what the running Telescope can do",
+            "telescope --action ID [NAME=VALUE ...]   Do one of them, like microphone.mute mode=toggle",
+            "telescope mcp                            Connect an MCP app to the running Telescope",
+            "telescope --version                      Print the version",
+        ].join("\n")),
+        _ => None,
+    }
+}
+
 /// --action / --list-actions: talk to the running copy, print what it says, and exit (run_action).
 fn run_action(words: Option<Vec<String>>) -> i32 {
     use telescope_system::single_instance as si;
     let request = match words {
         Some(words) => match si::action_request(&words) {
-            Ok(r) => r,
+            Ok(mut r) => {
+                r[telescope_system::remote::IN_TERMINAL] = std::io::IsTerminal::is_terminal(&std::io::stderr()).into();
+                r
+            }
             Err(e) => {
                 eprintln!("telescope: {e}");
                 return 2;
@@ -627,6 +664,10 @@ fn main() {
         use_own_profile();
         std::process::exit(telescope_system::mcp_bridge::run_stdio());
     }
+    if let Some(answer) = words.first().and_then(|w| about(w)) {
+        println!("{answer}");
+        return;
+    }
     // --action takes every word after it
     let action = words.iter().position(|w| w == "--action").map(|i| words.split_off(i).split_off(1));
     let list_actions = words.iter().any(|w| w == "--list-actions");
@@ -763,14 +804,17 @@ fn main() {
                 }
             });
         }
+        #[cfg(target_os = "linux")]
+        Some("camera-check") => camera_check::run(&words[1..], args.device.clone(), args.seconds, &services(Machine::real(args.device.clone()), remote, false)),
         Some("pair") => cli::pair(&args, &services(Machine::real(None), remote, false)),
-        Some("stream") => cli::stream(&args, &services(Machine::real(args.device.clone()), remote, false)),
+        Some("stream") => {
+            pick_unmarked_card();
+            cli::stream(&args, &services(Machine::real(args.device.clone()), remote, false))
+        }
         Some("control") => cli::control(&args, &services(Machine::real(None), remote, false), words.get(1).map(String::as_str).unwrap_or("{}")),
         Some("snapshot") => {
             let out = words.get(1).cloned().unwrap_or_else(|| "snapshot.ppm".into());
-            pick_graphics_card();
-            // Cards the start guard skipped stay skipped here too, and nothing is marked
-            telescope_core::gpu_marker::load_skipped(&telescope_core::config::config_path().parent().map(PathBuf::from).unwrap_or_default());
+            pick_unmarked_card();
             telescope_shell::run(services(Machine::real(args.device.clone()), remote, false), args.window(Some(out), false, None))
         }
         Some(other) => Err(format!("Unknown command {other}")),
@@ -879,6 +923,13 @@ fn settle_start(guard: impl FnOnce() -> bool, left_its_folder: impl FnOnce() -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn help_and_version_are_answered_and_other_words_are_not() {
+        assert!(super::about("--help").unwrap().contains("--list-actions"));
+        assert!(super::about("--version").unwrap().contains(&telescope_system::version::version().to_string()));
+        assert!(super::about("pair").is_none() && super::about("--minimized").is_none());
+    }
 
     #[test]
     fn a_cut_short_update_is_settled_before_the_missing_ui_kit_is_held_against_the_folder() {

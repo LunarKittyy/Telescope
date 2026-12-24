@@ -1,5 +1,6 @@
 // On and off: the switch, and the icon tile that holds one.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { Icon, FocusRing, TouchRing, KeyFocus } from "basics.slint";
@@ -82,6 +83,7 @@ export component Switch inherits Rectangle {
     animate background, border-width, border-color { duration: Motion.tone-for(held || quick); easing: Motion.tone; }
     accessible-role: switch;
     accessible-label: label;
+    accessible-enabled: enabled;
     accessible-checkable: true;
     accessible-checked: shown;
     accessible-action-default => { quick = true; change(); }
@@ -290,7 +292,8 @@ export component ToggleTile inherits Rectangle {
     background: (held ? Theme.held(hue) : Theme.tint(hue)).mix(at-rest, lit);
     accessible-role: switch;
     accessible-label: name;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-description: Spoken.more(name != "" ? name : text, tip, tip-detail, "");
+    accessible-enabled: enabled;
     accessible-checkable: true;
     accessible-checked: shown;
     accessible-action-default => { quick = true; change(); }
@@ -310,7 +313,7 @@ export component ToggleTile inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus && keyed; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     TouchRing { setting: root.setting; width: parent.width; height: parent.height; radius: Theme.r-ctl; }
-    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && keyed; }
+    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: root.text != "" && natural-w > root.width + 0.5px ? root.text : ""; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && keyed; }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;

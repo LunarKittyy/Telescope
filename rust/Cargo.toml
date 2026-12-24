@@ -95,7 +95,9 @@ bytemuck = { version = "1.25", features = ["extern_crate_alloc"] }
 winresource = "0.1"
 cpal = "0.18"
 naga = { version = "30", default-features = false, features = ["wgsl-in"] }
-slint-interpreter = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
+# internal: ComponentDefinition::properties_and_callbacks, which has the declared types plugin data is filled out to (shell's slint_source::fill), and compiled
+# windows read back at a start. On for every crate here, since our copy doesn't build without it and a crate built alone only gets what is asked for here
+slint-interpreter = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "internal"] }
 
 # femtovg 0.27 (the version Slint 1.18 takes) drops every pipeline a flush didn't use and compiles it again on the next one, which was most of a frame's cost: see vendor/femtovg/PATCH.txt
 [patch.crates-io]
@@ -110,6 +112,8 @@ i-slint-core = { path = "vendor/i-slint-core" }
 i-slint-renderer-femtovg = { path = "vendor/i-slint-renderer-femtovg" }
 # A closed window leaves everything it told screen readers on the accessibility bus: see vendor/accesskit_unix/PATCH.txt
 accesskit_unix = { path = "vendor/accesskit_unix" }
+# Linux screen readers get no value from a slider with a unit in it, nor from a list: see vendor/accesskit_atspi_common/PATCH.txt
+accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
 
 [profile.release]
 opt-level = 3
@@ -144,6 +148,8 @@ opt-level = "s"
 [profile.release.package.pulldown-cmark]
 opt-level = "s"
 [profile.release.package.accesskit_unix]
+opt-level = "s"
+[profile.release.package.accesskit_atspi_common]
 opt-level = "s"
 [profile.release.package.zip]
 opt-level = "s"

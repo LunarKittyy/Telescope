@@ -519,32 +519,19 @@ fn a_cut_out_tile_draws_nothing_until_its_stream_has_an_alpha() {
 }
 
 #[test]
-fn a_cut_out_tile_with_no_alpha_is_drawn_plain_without_a_border_box_after_a_second() {
-    let layout = |cut_out: bool| Layout { background: "#102030".into(), ..Layout::of(vec![Tile { radius: 20, border: 6, border_colour: "#ff0000".into(), cut_out, ..t("a", 0.1, 0.1, 0.5, 0.6) }]) };
+fn a_cut_out_tile_never_shows_the_whole_picture_however_long_its_alpha_is_missing() {
+    let layout = Layout { background: "#102030".into(), ..Layout::of(vec![Tile { radius: 20, border: 6, border_colour: "#ff0000".into(), cut_out: true, ..t("a", 0.1, 0.1, 0.5, 0.6) }]) };
     let plain = frames(vec![("a", solid([10, 200, 90], (90, 160)), Some(1))]);
     let masked = frames(vec![("a", cut([10, 200, 90], (90, 160), false, |_, _| 255), Some(2))]);
-    let format = PixelFormat::Bgra;
-    let size = (320, 180);
+    let (format, size) = (PixelFormat::Bgra, (320, 180));
     let empty = render_in(&Layout { background: "#102030".into(), ..Layout::of(vec![]) }, &plain, size, format);
     let mut comp = Compositor::default();
-    comp.prepare(&layout(true), size);
-    let s = 1_000_000_000u64;
-    assert_eq!(comp.render_at(&plain, format, 10 * s).unwrap().data, empty.data, "blank when first drawn");
-    assert_eq!(comp.render_at(&plain, format, 10 * s + s / 2).unwrap().data, empty.data, "blank within the grace");
-    let late = comp.render_at(&plain, format, 11 * s).unwrap();
-    assert_ne!(late.data, empty.data, "drawn after the grace");
-    // plain picture in the inner box, no red border box: the border's room stays the canvas
-    let border_off = render_in(&layout(false), &plain, size, format);
-    assert!(!late.data.chunks(4).any(|p| p[2] > 200 && p[1] < 40 && p[0] < 40), "no red border box");
-    assert!(border_off.data.chunks(4).any(|p| p[2] > 200 && p[1] < 40 && p[0] < 40), "a plain tile does have one");
-    // an alpha arriving resets it: without one again, the tile is blank for the grace again
-    comp.render_at(&masked, format, 12 * s).unwrap();
-    assert_eq!(comp.render_at(&plain, format, 12 * s + s / 10).unwrap().data, empty.data, "blank again after an alpha came");
-    // so does the tile stopping being cut out
-    comp.prepare(&layout(false), size);
-    comp.render_at(&plain, format, 13 * s).unwrap();
-    comp.prepare(&layout(true), size);
-    assert_eq!(comp.render_at(&plain, format, 13 * s + s / 10).unwrap().data, empty.data, "blank again after it was switched off and on");
+    comp.prepare(&layout, size);
+    for s in [0, 1, 2, 60, 3600] {
+        assert_eq!(comp.render_at(&plain, format, (10 + s) * 1_000_000_000).unwrap().data, empty.data, "after {s} s");
+    }
+    assert_ne!(comp.render_at(&masked, format, 4000 * 1_000_000_000).unwrap().data, empty.data);
+    assert_eq!(comp.render_at(&plain, format, 4001 * 1_000_000_000).unwrap().data, empty.data, "nor once it's lost again");
 }
 
 #[test]
@@ -1313,4 +1300,26 @@ fn scaled_plane_buffers_return_to_the_pool_only_after_the_last_owner_releases_th
         assert!(second.as_ptr() == plane_at || second.as_ptr() == alpha_at);
         assert_ne!(first.as_ptr(), second.as_ptr());
     });
+}
+
+/// A gradient made for a web page: scaled whole before it's cut it would need 183 MB for this small canvas.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_thin_strip_as_background_needs_no_giant_picture() {
+    let peak_kb = || std::fs::read_to_string("/proc/self/status").unwrap().lines().find_map(|l| l.strip_prefix("VmHWM:")).unwrap().trim().trim_end_matches(" kB").trim().parse::<u64>().unwrap();
+    for (w, h) in [(1, 270), (480, 1), (3, 5000), (5000, 3)] {
+        let before = peak_kb();
+        let out = cover(&Rgb::filled(w, h, [10, 20, 30]), 480, 270);
+        assert_eq!((out.w, out.h, &out.data[..3]), (480, 270, &[10, 20, 30][..]));
+        let grew = (peak_kb() - before) / 1000;
+        assert!(grew < 40, "{w} x {h} needed {grew} MB");
+    }
+}
+
+#[test]
+fn a_strip_shows_its_middle() {
+    let mut strip = Rgb::filled(4, 401, [0, 0, 0]);
+    strip.data[200 * 4 * 3..201 * 4 * 3].fill(200);
+    let out = cover(&strip, 64, 16);
+    assert_eq!(out.data[(8 * 64 + 32) * 3], 200);
 }

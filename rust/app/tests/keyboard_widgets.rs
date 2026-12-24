@@ -287,7 +287,7 @@ fn space_and_enter_both_do_a_controls_main_action() {
         ("Icon go", AccessibleRole::Button, "icon-clicks"),
         ("Flip", AccessibleRole::Switch, "flips"),
         ("Tile", AccessibleRole::Switch, "tile-flips"),
-        ("Segments: Two", AccessibleRole::Tab, "segment-picks"),
+        ("Segments: One", AccessibleRole::RadioButton, "segment-picks"),
     ];
     for (label, role, counter) in cases {
         focus(&ui, label, role);

@@ -134,7 +134,7 @@ fn start_on_a_webcam_unplugged_since_it_was_picked_says_so() {
     let posted = env.host.take_posted();
     assert!(posted.iter().any(|(t, _)| t == P_UNPLUGGED), "{posted:?}");
     let mut env = env;
-    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!("HD Pro Webcam C920") });
+    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!(["usb-c920", "HD Pro Webcam C920"]) });
     assert!(env.host.calls.iter().any(|c| c == "show_issue start HD Pro Webcam C920 isn't plugged in"));
 }
 
@@ -908,13 +908,6 @@ fn a_replugged_webcam_gets_a_fresh_handle_on_its_settings() {
 #[test]
 fn the_card_compiles_with_the_kit() {
     crate::ui_check::compiles(UI, "webcam.slint", "WebcamCard");
-}
-
-#[test]
-fn exposure_moves_in_stops() {
-    assert_eq!(val_to_log_pos(3.0, LOG_STEPS, 3.0, 2047.0), 0.0);
-    assert_eq!(val_to_log_pos(2047.0, LOG_STEPS, 3.0, 2047.0), 1000.0);
-    assert!((log_pos_to_val(500.0, LOG_STEPS, 3.0, 2047.0) - (3.0f64 * 2047.0).sqrt()).abs() < 0.01);
 }
 
 // The scan every two seconds renders the card too: a list it already shows must not be sent again, or a drag in progress is rebuilt away

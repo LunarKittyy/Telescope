@@ -1,7 +1,8 @@
 //! This computer's addresses a phone could pair over, and the address helpers routes use.
 
 use serde::Serialize;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::time::Duration;
 
 /// One address the phone can try to reach this desktop on, with what the pairing dialog and the phone need to pick.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -52,6 +53,17 @@ pub fn looks_like_vpn_interface(name: &str) -> bool {
     VPN_PREFIXES.iter().any(|p| lowered.starts_with(p)) || VPN_SUBSTRINGS.iter().any(|s| lowered.contains(s))
 }
 
+/// Hyper-V's own adapters (WSL's too). One bridged to the real network looks the same and is how the computer is reached, so they stay in the list.
+fn is_hyper_v_interface(name: &str) -> bool {
+    name.trim().to_lowercase().starts_with("vethernet")
+}
+
+/// The Hyper-V networks Windows makes by itself, which nothing outside this computer can reach.
+fn is_inside_only_interface(name: &str) -> bool {
+    let lowered = name.to_lowercase();
+    is_hyper_v_interface(name) && (lowered.contains("(wsl") || lowered.contains("(default switch"))
+}
+
 /// The candidates from (adapter name, address) pairs in the order the system lists them, best first.
 pub fn pick_addresses(adapters: &[(String, IpAddr)]) -> Vec<PairingAddress> {
     let mut out: Vec<PairingAddress> = Vec::new();
@@ -69,7 +81,7 @@ pub fn pick_addresses(adapters: &[(String, IpAddr)]) -> Vec<PairingAddress> {
     }
     // Stable: within a kind the system's order is as good a guess at the primary adapter as any
     let order = |k: &str| match k { "lan" => 0, "tailscale" => 1, _ => 2 };
-    out.sort_by_key(|c| (order(c.kind), looks_like_vpn_interface(&c.interface)));
+    out.sort_by_key(|c| (is_inside_only_interface(&c.interface), order(c.kind), looks_like_vpn_interface(&c.interface), is_hyper_v_interface(&c.interface)));
     out.truncate(MAX_PAIRING_CANDIDATES);
     out
 }
@@ -145,6 +157,43 @@ pub fn valid_ipv4(ip: &str) -> bool {
         })
 }
 
+/// Waits until a datagram can be read from the socket, or `limit` passes; whether one can.
+#[cfg(unix)]
+pub fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
+    use std::os::fd::AsRawFd;
+    let mut fd = libc::pollfd { fd: sock.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+    // SAFETY: fd is one valid pollfd and the count says so
+    unsafe { libc::poll(&mut fd, 1, limit.as_millis() as libc::c_int) > 0 }
+}
+
+/// The same on Windows, where a read timeout on a UDP socket now and then crashes the program (rust/clippy.toml refuses it).
+#[cfg(windows)]
+pub fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
+    use std::os::windows::io::{AsRawSocket, RawSocket};
+    #[repr(C)]
+    struct PollFd {
+        fd: RawSocket,
+        events: i16,
+        revents: i16,
+    }
+    #[link(name = "ws2_32")]
+    unsafe extern "system" {
+        fn WSAPoll(fds: *mut PollFd, count: u32, timeout_ms: i32) -> i32;
+    }
+    const POLLRDNORM: i16 = 0x0100;
+    let mut fd = PollFd { fd: sock.as_raw_socket(), events: POLLRDNORM, revents: 0 };
+    // SAFETY: fd is one valid WSAPOLLFD and the count says so
+    unsafe { WSAPoll(&mut fd, 1, limit.as_millis() as i32) > 0 }
+}
+
+/// The next datagram within `limit`, on a socket that doesn't block.
+pub fn recv_within(sock: &UdpSocket, buf: &mut [u8], limit: Duration) -> std::io::Result<(usize, SocketAddr)> {
+    match sock.recv_from(buf) {
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && wait_readable(sock, limit) => sock.recv_from(buf),
+        got => got,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +246,15 @@ mod tests {
                          ("01.2.3.4", false), ("1.2.3", false), ("a.b.c.d", false), ("+1.2.3.4", false)] {
             assert_eq!(valid_ipv4(ip), ok, "{ip}");
         }
+    }
+
+    #[test]
+    fn hyper_v_adapters_come_after_the_real_ones_and_are_never_hidden() {
+        let order = |list: &[(&str, &str)]| adapters(list).into_iter().map(|a| a.interface).collect::<Vec<_>>();
+        assert_eq!(order(&[("vEthernet (WSL (Hyper-V firewall))", "172.28.0.1"), ("vEthernet (Default Switch)", "172.20.0.1"), ("vEthernet (External)", "192.168.1.9"),
+                           ("Tailscale", "100.90.12.34"), ("Wi-Fi", "192.168.1.5")]),
+                   ["Wi-Fi", "vEthernet (External)", "Tailscale", "vEthernet (WSL (Hyper-V firewall", "vEthernet (Default Switch)"]);
+        assert_eq!(order(&[("vEthernet (Default Switch)", "172.20.0.1")]), ["vEthernet (Default Switch)"], "all there is");
     }
 
     #[test]

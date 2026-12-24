@@ -653,7 +653,7 @@ impl PageHandler for Sign {
                 let wait = if request.method == "HEAD" { Duration::ZERO } else { self.poll_wait };
                 let state = self.wait_state(after, wait);
                 let body = dumps(&Value::Object(state), Style { indent: None, sort_keys: false, ensure_ascii: true });
-                Reply::new(200, body, "application/json")
+                Reply { known: true, ..Reply::new(200, body, "application/json") }
             }
             "/" => {
                 stats.note(Step::Pages);

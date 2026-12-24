@@ -1,5 +1,6 @@
 // A puck on a ring of hues, for a colour that is added to a picture (lift, gamma, gain, offset).
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { FocusRing, TouchRing, KeyFocus } from "basics.slint";
@@ -72,7 +73,8 @@ export component ColourWheel inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: spoken;
-    accessible-description: tip + (tip-detail == "" ? "" : ". " + tip-detail) + (tip-hint == "" ? "" : ". " + tip-hint);
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(label, tip, tip-detail, tip-hint);
     accessible-action-increment => { if (enabled) { glide-x.sync(); glide-y.sync(); quick = true; root.key("right", false); } }
     accessible-action-decrement => { if (enabled) { glide-x.sync(); glide-y.sync(); quick = true; root.key("left", false); } }
     forward-focus: focus;

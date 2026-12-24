@@ -21,7 +21,7 @@ use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::off_default;
 use telescope_core::system::Autostart;
-use telescope_core::ui::{Issue, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{Issue, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "startup";
 const UI: &str = include_str!("../ui/startup.slint");
@@ -214,7 +214,7 @@ impl StartupPlugin {
     pub fn set_open_at_sign_in(&mut self, host: &mut dyn Host, on: bool) {
         match self.autostart.set_enabled(on, true) {
             Ok(()) => host.clear_issue(Some(ISSUE), None),
-            Err(detail) => host.show_issue(ISSUE, Issue { title: detail, text: String::new(), actions: Vec::new(), kind: "err".into(), details: String::new(), tell_dismiss: false }),
+            Err(detail) => host.show_issue(ISSUE, Issue { title: detail, text: String::new(), actions: Vec::new(), kind: "err".into(), details: String::new(), tell_dismiss: false }, Until::Connected),
         }
     }
 
@@ -265,7 +265,8 @@ impl StartupPlugin {
         self.maybe_start_for_watch(host);
     }
 
-    fn on_device_changed(&mut self, host: &mut dyn Host) {
+    fn on_device_changed(&mut self, host: &mut dyn Host, source_id: &str) {
+        self.phone = Some(source_id.to_string()); // so a stop from here on holds this phone too, and its next check isn't a new arrival
         self.set_held(host, false);
         self.ready = false; // the new phone's first status check says whether it's ready
     }
@@ -560,7 +561,7 @@ impl Plugin for StartupPlugin {
             Event::StreamStarted { .. } => self.on_stream_started(host),
             Event::StreamStopped => self.on_stream_stopped(host),
             Event::StreamStartFailed => self.on_stream_start_failed(host),
-            Event::DeviceChanged { .. } => self.on_device_changed(host),
+            Event::DeviceChanged { source_id } => self.on_device_changed(host, source_id),
             Event::StreamsChanged { count } => self.on_streams_changed(host, *count),
             Event::CameraWatched { watched } => self.on_camera_watched(host, *watched),
             Event::WindowShown { shown } => self.on_window_shown(*shown),
@@ -682,6 +683,13 @@ impl Plugin for StartupPlugin {
         self.stop_delay_s = clamp_delay(cfg.get("stop_delay_s"));
         self.notify_stop = cfg.get("notify_stop") != Some(&Value::Bool(false));
         self.pending = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        self.refresh(host);
         Ok(())
     }
 }

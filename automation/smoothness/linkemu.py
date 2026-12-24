@@ -69,17 +69,20 @@ class Direction:
     def __init__(self, spec: dict, radio: Stalls, rng: random.Random, seconds: float):
         self.spec, self.radio, self.rng = spec, radio, rng
         self.stalls = Stalls(windows(spec.get("stalls"), random.Random(rng.random()), seconds))
-        self.bad = False
+        self.bad, self.bad_since = False, 0.0
         self.link_free = self.last_out = 0.0
         self.last_up = 0.0  # when the phone last sent (psm)
         self.awake_until = 0.0
         self.stats = {"packets": 0, "lost": 0, "queue_drops": 0, "held": 0}
 
-    def lost(self) -> bool:
+    def lost(self, t: float) -> bool:
         s = self.spec
         if "burst" in s:
-            b = s["burst"]
+            b, was = s["burst"], self.bad
             self.bad = self.rng.random() >= b["p_bg"] if self.bad else self.rng.random() < b["p_gb"]
+            if self.bad and not was:
+                self.bad_since = t
+            self.bad = self.bad and t - self.bad_since <= b.get("longest_ms", math.inf) / 1000
             if self.bad and self.rng.random() < b["loss_bad"]:
                 return True
         return self.rng.random() < s.get("loss", 0.0)
@@ -88,7 +91,7 @@ class Direction:
         """When a packet of `size` bytes that arrives at t (seconds into the run) comes out, None when it's lost."""
         s = self.spec
         self.stats["packets"] += 1
-        if self.lost():
+        if self.lost(t):
             self.stats["lost"] += 1
             return None
         out = self.radio.release(self.stalls.release(t))
@@ -115,6 +118,53 @@ class Direction:
         out = max(out, self.last_out)
         self.last_out = out
         return out
+
+
+class Link:
+    """Both ways through a profile's link, between the computer's and the phone's network devices. pass_on() has to be called all the time."""
+
+    def __init__(self, profile: dict, seed: int, seconds: float, desk_fd: int, phone_fd: int):
+        rng = random.Random(seed)
+        radio = Stalls(windows(profile.get("radio"), random.Random(rng.random()), seconds))
+        self.up = Direction(profile.get("up", {}), radio, random.Random(rng.random()), seconds)
+        self.down = Direction(profile.get("down", {}), radio, random.Random(rng.random()), seconds)
+        self.desk_fd, self.phone_fd = desk_fd, phone_fd
+        self.start = time.monotonic()
+        self.heap, self.order = [], 0
+
+    def now(self) -> float:
+        return time.monotonic() - self.start
+
+    def pass_on(self, *others: int) -> list:
+        """Waits up to 50 ms for packets, takes them in and lets out the ones whose time has come. Gives those of others that can be read."""
+        wait = min(0.05, max(0.0, self.heap[0][0] - self.now())) if self.heap else 0.05
+        ready, _, _ = select.select([self.desk_fd, self.phone_fd, *others], [], [], wait)
+        for fd in ready:
+            if fd in others:
+                continue
+            way, out_fd = (self.up, self.desk_fd) if fd == self.phone_fd else (self.down, self.phone_fd)
+            while True:
+                try:
+                    packet = os.read(fd, 65536)
+                except OSError:  # nothing left, or the device is down
+                    break
+                t = self.now()
+                if way is self.up:
+                    self.down.last_up = t
+                at = way.when(len(packet), t)
+                if at is not None:
+                    heapq.heappush(self.heap, (at, self.order, out_fd, packet))
+                    self.order += 1
+        self.let_out(self.now())
+        return [fd for fd in ready if fd in others]
+
+    def let_out(self, until: float) -> None:
+        while self.heap and self.heap[0][0] <= until:
+            _, _, out_fd, packet = heapq.heappop(self.heap)
+            try:
+                os.write(out_fd, packet)
+            except OSError:
+                pass
 
 
 def run(cmd: list, **kw):
@@ -160,11 +210,6 @@ def main():
     os.unshare(os.CLONE_NEWNET)
     phone_fd = tun("tphone", PHONE, DESK)
 
-    rng = random.Random(a.seed)
-    radio = Stalls(windows(profile.get("radio"), random.Random(rng.random()), horizon))
-    up = Direction(profile.get("up", {}), radio, random.Random(rng.random()), horizon)
-    down = Direction(profile.get("down", {}), radio, random.Random(rng.random()), horizon)
-
     here = Path(__file__).resolve().parent
     sender = subprocess.Popen([sys.executable, str(here / "sender.py"), "--host", PHONE, "--folder", str(a.folder / "phone"),
                                "--log", str(a.folder / "sender.log"), "--seconds", str(a.seconds), "--seed", str(a.seed),
@@ -174,8 +219,7 @@ def main():
                               stderr=open(a.folder / "sender.err", "w"))
     pin_file = a.folder / "phone" / "pin"
     probe = None
-    start = time.monotonic()
-    heap, order = [], 0
+    link = Link(profile, a.seed, horizon, desk_fd, phone_fd)
     try:
         while True:
             if probe is None and pin_file.exists():
@@ -186,31 +230,9 @@ def main():
                 break
             if sender.poll() is not None:
                 raise SystemExit(f"the stand-in phone stopped: see {a.folder / 'sender.err'}")
-            if probe is None and time.monotonic() - start > 30:
+            if probe is None and link.now() > 30:
                 raise SystemExit("the stand-in phone never started")
-            wait = min(0.05, max(0.0, heap[0][0] - (time.monotonic() - start))) if heap else 0.05
-            ready, _, _ = select.select([desk_fd, phone_fd], [], [], wait)
-            for fd in ready:
-                way, out_fd = (up, desk_fd) if fd == phone_fd else (down, phone_fd)
-                while True:
-                    try:
-                        packet = os.read(fd, 65536)
-                    except BlockingIOError:
-                        break
-                    t = time.monotonic() - start
-                    if way is up:
-                        down.last_up = t
-                    at = way.when(len(packet), t)
-                    if at is not None:
-                        heapq.heappush(heap, (at, order, out_fd, packet))
-                        order += 1
-            t = time.monotonic() - start
-            while heap and heap[0][0] <= t:
-                _, _, out_fd, packet = heapq.heappop(heap)
-                try:
-                    os.write(out_fd, packet)
-                except OSError:
-                    pass
+            link.pass_on()
     finally:
         for proc in (probe, sender):
             if proc is not None and proc.poll() is None:
@@ -220,7 +242,7 @@ def main():
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
-        (a.folder / "link.json").write_text(json.dumps({"up": up.stats, "down": down.stats}))
+        (a.folder / "link.json").write_text(json.dumps({"up": link.up.stats, "down": link.down.stats}))
 
 
 if __name__ == "__main__":

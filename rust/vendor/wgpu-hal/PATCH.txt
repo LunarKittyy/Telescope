@@ -18,4 +18,8 @@ Why: an encoder that needs one command buffer took 16, and each holds 20 KB of m
 
 An encoder that did one heavy frame keeps 16 instead of 80 (heavy in CommandEncoder). The heavy frame is the first one after a window opens. Each opening gave it to another of the encoders in wgpu's pool, and one that isn't used again never gets to 64 resets, so memory grew with every opening until all of them had 80 (streaming 1080p, 200 openings: 28 MB and 113 MB of the card's). An encoder with one heavy frame after another keeps 80 as before.
 
+Fourth change, in src/vulkan/device.rs: create_buffer uses the cached memory types for a buffer the processor reads when no type is both cached and coherent (cached_only_types).
+
+Why: the driver for older Intel chips (hasvk) offers cached or coherent memory and none that is both. gpu-allocator then picks the coherent one, which isn't cached and is read about 100 times slower (a 1080p picture took 10 ms against 0.1 ms on a fast computer that was shown such memory). wgpu already invalidates memory that isn't coherent before it's read.
+
 Drop the folder and the [patch] in Cargo.toml once none of the changes is needed.

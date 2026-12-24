@@ -7,8 +7,10 @@ use telescope_core::config::ConfigFile;
 use telescope_core::link::{PhoneSession, RoutePrefs, StreamRequest};
 use telescope_core::services::Services;
 use telescope_core::source::Phones;
+use telescope_core::stats::Hub;
 use telescope_core::Value;
-use telescope_shell::flow::{Stats, StreamEvents, StreamOptions, Streaming};
+use telescope_core::media::OpenStop;
+use telescope_shell::worker::{Opened, StreamWorker, WorkerEvent, WorkerSetup};
 use telescope_shell::WindowOptions;
 
 pub struct Args {
@@ -69,9 +71,6 @@ pub fn pair(args: &Args, services: &Services) -> Result<(), String> {
     }
     let until = Instant::now() + Duration::from_secs(120);
     let phone = loop {
-        if let Some(name) = offer.poll_old_phone() {
-            println!("{name} has an older Telescope app: update it on the phone, then scan again");
-        }
         if let Some(p) = offer.poll() {
             break p;
         }
@@ -95,16 +94,17 @@ fn record_pairing(cfg: &mut Value, section: Value, selected: Option<String>) {
     cfg["selected_device"] = selected.map_or(Value::Null, Value::String);
 }
 
-struct Printer;
-
-impl StreamEvents for Printer {
-    fn state(&self, _state: Value) {}
-    fn stats(&self, s: Stats) {
-        println!("{}x{} {:.1} fps {:.1} Mbps decode {:.2} ms/frame {}{} {}",
-                 s.width, s.height, s.fps, s.mbps, s.decode_ms, if s.hardware { "VA-API " } else { "" }, s.camera, s.error);
-    }
-    fn ended(&self, why: String) {
-        eprintln!("Stream ended: {why}");
+/// What the stream's worker says, on the terminal.
+fn say(event: WorkerEvent, session: &dyn PhoneSession) {
+    match event {
+        WorkerEvent::Status(_, text) => eprintln!("{text}"),
+        WorkerEvent::Running(running) => println!("{}", running.sentence()),
+        WorkerEvent::NeedsKeyframe => {
+            if let Some(controls) = session.controls() {
+                controls.send(&serde_json::json!({"action": "keyframe"}));
+            }
+        }
+        _ => {}
     }
 }
 
@@ -123,13 +123,23 @@ pub fn stream(args: &Args, services: &Services) -> Result<(), String> {
     println!("Route: {} (found in {} ms)", session.describe(), started.elapsed().as_millis());
     session.start(args.request())?;
     println!("Phone streaming after {} ms", started.elapsed().as_millis());
-    let opts = StreamOptions { fps: args.fps, slot: 0, hardware_decode: args.vaapi };
-    let streaming = Streaming::start(session.clone(), services.media.clone(), services.outputs.clone(), opts, Arc::new(Printer));
+    let (opened, said) = (session.clone(), session.clone());
+    let setup = WorkerSetup { label: "stream".into(), url: session.video_url(), fps: args.fps, slot: 0, source_id: "stream".into(), hardware_decode: args.vaapi, hardware_default: false,
+        opener: Arc::new(move |stop: &OpenStop| opened.open_video_stoppable(stop).map(|video| Opened::of_session(&*opened, video))),
+        width: None, height: None, canvas: (None, None), plugin_source: false, waiting_text: None, vision: None, steps: Vec::new(), gate: None, idle: None };
+    let slot = services.media.stream_frames().ok_or("no frames in this build")?.new_slot();
+    let worker = StreamWorker::start(setup, services.media.clone(), services.outputs.clone(), slot, Arc::new(move |event| say(event, &*said)))?;
     let until = Instant::now() + Duration::from_secs(args.seconds);
     while Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(200));
+        std::thread::sleep(Duration::from_secs(1).min(until.saturating_duration_since(Instant::now())));
+        // Asking also keeps the phone counting this computer as its viewer
+        let _ = session.state();
+        if let Some(stream) = Hub::shared().snapshot().sources.first() {
+            let decode = stream.series.decode_ms.last().copied().unwrap_or_default();
+            println!("{:.1} fps {:.1} Mbps decode {decode:.2} ms/frame {}", stream.now.decoded_fps, stream.now.mbps, services.media.decoding_status().backends.join(", "));
+        }
     }
-    streaming.stop();
+    worker.stop();
     let _ = session.stop();
     session.release();
     Ok(())

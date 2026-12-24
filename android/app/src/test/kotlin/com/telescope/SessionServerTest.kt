@@ -62,17 +62,19 @@ class SessionServerTest {
         }
     }
 
-    private fun get(port: Int, path: String, token: String?): Response {
-        val auth = if (token != null) "Authorization: Bearer $token\r\n" else ""
-        return request(port, "GET $path HTTP/1.1\r\n$auth\r\n")
+    private fun head(token: String?, protocol: Int?): String =
+        (if (token != null) "Authorization: Bearer $token\r\n" else "") + (if (protocol != null) "X-Telescope-Protocol: $protocol\r\n" else "")
+
+    private fun get(port: Int, path: String, token: String?, protocol: Int? = SessionServer.PROTOCOL_VERSION): Response {
+        return request(port, "GET $path HTTP/1.1\r\n${head(token, protocol)}\r\n")
     }
 
-    private fun post(port: Int, path: String, token: String?, body: String, contentType: String = "application/json"): Response {
+    private fun post(port: Int, path: String, token: String?, body: String, contentType: String = "application/json",
+                     protocol: Int? = SessionServer.PROTOCOL_VERSION): Response {
         val bytes = body.toByteArray(StandardCharsets.UTF_8)
-        val auth = if (token != null) "Authorization: Bearer $token\r\n" else ""
         return request(
             port,
-            "POST $path HTTP/1.1\r\n$auth" +
+            "POST $path HTTP/1.1\r\n${head(token, protocol)}" +
                 "Content-Type: $contentType\r\n" +
                 "Content-Length: ${bytes.size}\r\n\r\n$body",
         )
@@ -97,21 +99,20 @@ class SessionServerTest {
     }
 
     @Test
-    fun `presence metadata is only observed on authenticated requests including USB`() {
+    fun `a computer's version and addresses are only observed on authenticated requests including USB`() {
         val contacts = mutableListOf<Pair<String, Map<String, String>>>()
         val server = SessionServer(0, { computersOf("secret-token") }, FakeCommands(),
             authenticatedContact = { computer, headers, _ -> contacts += computer.id to headers })
         server.start()
         try {
             val port = actualPort(server)
-            val metadata = "X-Telescope-Version: 5.1.4\r\nX-Telescope-Addresses: 192.168.1.20\r\nX-Telescope-Presence: 1\r\n"
+            val metadata = "X-Telescope-Version: 5.1.4\r\nX-Telescope-Addresses: 192.168.1.20\r\n"
             assertEquals(200, request(port, "GET /v1/hello HTTP/1.1\r\n$metadata\r\n").status)
             assertTrue(contacts.isEmpty())
             assertEquals(401, request(port, "GET /v1/ping HTTP/1.1\r\nAuthorization: Bearer wrong\r\n$metadata\r\n").status)
             assertTrue(contacts.isEmpty())
             val response = request(port, "GET /v1/ping HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n$metadata\r\n")
             assertEquals(200, response.status)
-            assertTrue(response.body.contains("\"presence\":1"))
             assertEquals("5.1.4", contacts.single().second["x-telescope-version"])
             assertEquals(200, get(port, "/v1/ping", "secret-token").status)
             assertFalse(contacts.last().second.containsKey("x-telescope-version"))
@@ -121,78 +122,68 @@ class SessionServerTest {
     }
 
     @Test
-    fun `the ports are the new block and the old ones are still listened on`() {
-        assertEquals(7480, SessionServer.DEFAULT_PORT)
-        assertEquals(listOf(8765, 8766), SessionServer.OLD_PORTS)
-    }
-
-    @Test
-    fun `an old port tells the computer to update and names it only when a ping carries its token`() {
-        val knocks = mutableListOf<String?>()
+    fun `a computer with an older app is told the protocol, shown on the phone and never starts a stream`() {
+        val asked = mutableListOf<String?>()
+        var usb = true
+        var address = "192.168.1.20"
         val commands = FakeCommands()
-        val server = SessionServer(0, { computersOf("secret-token") }, commands, oldPort = true, onOldPortContact = { knocks += it })
+        val paired = { PairedComputerList(computersOf("secret-token").computers.map {
+            it.copy(addresses = listOf(PairingCandidate(address, "", PairingKind.LAN)))
+        }) }
+        val server = SessionServer(0, paired, commands, isUsbPeer = { usb }, onOldComputer = { asked += it })
         server.start()
         try {
             val port = actualPort(server)
-            assertEquals(426, get(port, "/v1/ping", "wrong-token").status)
-            assertEquals(426, get(port, "/v1/ping", null).status)
-            assertEquals(426, post(port, "/v1/session", "secret-token", """{"action":"start"}""").status)
-            assertEquals(listOf<String?>(), knocks)
+            for (protocol in listOf(null, SessionServer.PROTOCOL_VERSION - 1)) {
+                val hello = get(port, "/v1/hello", null, protocol)
+                assertEquals(200, hello.status)
+                assertTrue(hello.body.contains("\"protocol\":${SessionServer.PROTOCOL_VERSION}"), hello.body)
+                assertEquals(426, post(port, "/v1/session", "secret-token", """{"action":"start"}""", protocol = protocol).status)
+            }
+            assertEquals(listOf<String?>(null, null), asked)  // over USB nothing says which computer it is
+            usb = false
+            get(port, "/v1/hello", null, null)
+            assertEquals(2, asked.size)  // an address no paired computer has
+            address = "127.0.0.1"
+            get(port, "/v1/hello", null, null)
+            assertEquals("PC 0", asked.last())
+            get(port, "/v1/hello", null)
+            get(port, "/v1/hello", null, SessionServer.PROTOCOL_VERSION + 1)
+            assertEquals(3, asked.size)
+            assertFalse(commands.calls.contains("start"))
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `the old port only says who the phone is and follows Local only like the real port`() {
+        val asked = mutableListOf<String?>()
+        var localOnly = false
+        var usb = true
+        val commands = FakeCommands()
+        val server = SessionServer.forOldPort(0, { computersOf("secret-token") }, commands, javax.net.ServerSocketFactory.getDefault(),
+            localOnly = { localOnly }, onOldComputer = { asked += it }, isUsbPeer = { usb })
+        server.start()
+        try {
+            val port = actualPort(server)
+            assertEquals(200, get(port, "/v1/hello", null, null).status)
+            assertEquals(listOf<String?>(null), asked)
             assertEquals(426, get(port, "/v1/ping", "secret-token").status)
-            assertEquals(listOf<String?>("PC 0"), knocks)
-            assertTrue(commands.calls.none { it == "start" || it == "stop" }, "an old port never starts anything")
+            assertEquals(426, post(port, "/v1/session", "secret-token", """{"action":"start"}""").status)
+            assertFalse(commands.calls.contains("start"))
+            localOnly = true
+            usb = false
+            assertEquals(403, get(port, "/v1/hello", null, null).status)
         } finally {
             server.stop()
         }
     }
 
     @Test
-    fun `an old port still says who the phone is, so an older computer goes on to ping with its token`() {
-        val knocks = mutableListOf<String?>()
-        val server = SessionServer(0, { computersOf("secret-token") }, FakeCommands(), oldPort = true, onOldPortContact = { knocks += it })
-        server.start()
-        try {
-            val hello = get(actualPort(server), "/v1/hello", null)
-            assertEquals(200, hello.status)
-            assertTrue(hello.body.contains("phone-1"), hello.body)
-            assertEquals(listOf<String?>(), knocks)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `an old port in Local only answers hello over the network with a 403, like the real port`() {
-        val server = SessionServer(0, { computersOf("t") }, FakeCommands(), localOnly = { true }, isUsbPeer = { false }, oldPort = true)
-        server.start()
-        try {
-            assertEquals(403, get(actualPort(server), "/v1/hello", null).status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `the old ports the app opens follow Local only as the real port does`() {
-        var localOnly = true
-        val server = SessionServer.forOldPort(0, { computersOf("t") }, FakeCommands(), javax.net.ServerSocketFactory.getDefault(),
-            localOnly = { localOnly }, onOldPortContact = {}, isUsbPeer = { false })
-        server.start()
-        try {
-            val port = actualPort(server)
-            assertEquals(403, get(port, "/v1/hello", null).status)
-            localOnly = false
-            assertEquals(200, get(port, "/v1/hello", null).status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `a dev build leaves the old ports to the real app`() {
-        assertEquals(SessionServer.OLD_PORTS, SessionServer.oldPortsFor("release"))
-        assertEquals(SessionServer.OLD_PORTS, SessionServer.oldPortsFor("debug"))
-        assertEquals(emptyList<Int>(), SessionServer.oldPortsFor("dev"))
+    fun `a dev build leaves the old port to the real app`() {
+        assertTrue(SessionServer.opensOldPort("release"))
+        assertFalse(SessionServer.opensOldPort("dev"))
     }
 
     @Test
@@ -282,7 +273,7 @@ class SessionServerTest {
                 socket.soTimeout = 2_000
                 val body = "{\"action\":\"start\"}"
                 val out = socket.getOutputStream()
-                out.write(("POST /v1/session HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n" +
+                out.write(("POST /v1/session HTTP/1.1\r\n${head("secret-token", SessionServer.PROTOCOL_VERSION)}" +
                     "Content-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n").toByteArray())
                 out.flush()
                 Thread.sleep(300)

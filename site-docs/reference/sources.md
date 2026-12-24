@@ -1,6 +1,6 @@
 +++
 title = "Sources: Telescope"
-description = "Phones, browser camera, webcams, capture cards, DSLRs and Spout capture."
+description = "Phones, browser camera, webcams, capture cards, DSLRs and other programs through Spout or PipeWire."
 weight = 7
 
 [extra]
@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Android on Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)."
 next = ["reference/layouts.md", "reference/camera.md", "reference/connection.md"]
 covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/outputs/src/webcam*", "rust/crates/outputs/src/spout*", "rust/crates/shell/src/sources.rs", "rust/crates/streams"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
@@ -137,6 +137,14 @@ When a sender stops
 Odd names
 : Senders whose name isn't plain text (some old programs) aren't listed.
 
+{% <upcoming version="5.5.0"> %}
+On Linux this is called **PipeWire input**. It takes the picture of any program that shares one through PipeWire, like gamescope or a GStreamer pipeline. On Windows it's still **Spout capture**. Pick **Another program** in **Add a source**{{ <button_icon name="plus" /> }} to switch it on.
+
+Another app's screen share, a picture meant for one particular program and Telescope's own cameras aren't listed. Webcams are in the source picker without this.
+
+A program has to offer an ordinary 8-bit RGB picture. One that only has compressed or YUV video isn't listed. OBS can only send its picture here on Windows, with a Spout plugin. On Linux it reads from PipeWire but doesn't share anything there.
+{% </upcoming> %}
+
 ## iPhone with LensLink {#lenslink}
 
 [LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. LensLink has its own controls for the lens, zoom and exposure.
@@ -220,8 +228,8 @@ The camera and mic of an Android 12 or newer phone without the Telescope app on 
 **Over Wi-Fi** (both devices on the same network):
 
 1. On the phone, turn on **Wireless debugging** in Developer options and tap **Pair device with pairing code**.
-2. On the computer, run `adb pair <address>` with the address shown and type the six digits. A `protocol fault` error usually means a wrong digit.
-3. adb finds the phone and connects. If it isn't on the card after a few seconds, run `adb connect <address>` with the **IP address & Port** from the Wireless debugging screen, which isn't the pairing port.
+2. On the computer, click **Add a source**{{ <button_icon name="plus" /> }}, **Android** and **Pair a phone for Wireless debugging**. Type the address and the code from the phone, then click **Pair**.
+3. If the phone isn't on the card after a few seconds, run `adb connect <address>` with the **IP address & Port** from the Wireless debugging screen, which isn't the pairing port.
 4. Pick **Android through scrcpy** and start streaming.
 
 If you've already ticked **Always allow from this computer** for USB debugging, go straight to `adb connect`. On Windows the adb that Telescope fetched is `%LOCALAPPDATA%\Telescope\platform-tools\adb.exe`. The phone uses a new port each time Wireless debugging is switched on, and Telescope follows it. You only pair once.
@@ -247,5 +255,13 @@ What's shared
 Transparent background
 : Cuts the background out for programs that can lay it over something. It uses Background or Chroma key, and switches Background to Blur while nothing else needs it. That only happens for the stream you're looking at. Turn on Background or Chroma key for any others.
 
+{% <upcoming version="5.5.0"> %}
+Background switches to Blur for those too.
+{% </upcoming> %}
+
 When it appears
 : With the first picture. On Windows it goes a few seconds after the stream stops. On Linux it stays while **Share this stream** is on.
+
+{% <upcoming version="5.5.0"> %}
+On Linux this is called **PipeWire output**. On Windows it's still **Spout send**.
+{% </upcoming> %}

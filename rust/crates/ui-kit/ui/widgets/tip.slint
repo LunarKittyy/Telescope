@@ -148,6 +148,7 @@ component KeyCap inherits Rectangle {
     preferred-width: max(Theme.u(8), cap.preferred-width + Theme.u(4));
     horizontal-stretch: 0;
     cap := Text {
+        accessible-role: none;
         width: parent.width;
         height: parent.height;
         text: root.text;
@@ -162,7 +163,7 @@ component KeyCap inherits Rectangle {
 
 // Kind "tip". What a tooltip draws: a name line (semibold, with the key caps of its shortcut on its right), then a detail line or two
 // (smaller, quieter), on a raised surface with the thin outline of a floating thing and a soft shadow. A dot in the card's colour
-// goes before the name when `hue` is set. Only `says` is needed, the rest only shows when it is set.
+// goes before the name when `hue` is set. A screen reader has all of it from the control's own description, so nothing here is in its tree. Only `says` is needed, the rest only shows when it is set.
 export component TipBody inherits Rectangle {
     in property <string> says;
     in property <string> detail;
@@ -200,7 +201,8 @@ export component TipBody inherits Rectangle {
                     background: root.hue;
                 }
             }
-            Text {
+            words := Text {
+                accessible-role: none;
                 text: root.says;
                 horizontal-stretch: 1;
                 max-width: root.measure;
@@ -223,7 +225,8 @@ export component TipBody inherits Rectangle {
                 }
             }
         }
-        if root.detail != "": Text {
+        if root.detail != "": more := Text {
+            accessible-role: none;
             text: root.detail;
             max-width: root.measure;
             wrap: word-wrap;
@@ -233,6 +236,7 @@ export component TipBody inherits Rectangle {
             color: Theme.ink2;
         }
         if root.hint != "": Text {
+            accessible-role: none;
             text: root.hint;
             max-width: root.measure;
             wrap: word-wrap;
@@ -289,6 +293,8 @@ export component Tip inherits Rectangle {
     in property <string> detail;
     // A last line in smaller and dimmer type still: what a gesture does ("Double-click to reset")
     in property <string> hint;
+    // The control's own words while they are cut short, else "": the tip opens with them whole and `says` moves into the lines under it
+    in property <string> cut;
     // The keys that do the same, as caps on the right of the name: an action id here fills them from its saved shortcut
     in property <[string]> keys;
     in property <string> shortcut;
@@ -311,12 +317,17 @@ export component Tip inherits Rectangle {
     // A held bubble is up: it stands in front of the tooltips for as long as it is
     // The `dismiss` that was current when the pointer last came in or the focus last arrived: a dismiss since then keeps the tip down
     property <int> seen;
-    property <bool> want: enabled && says != "" && !used && !Peeks.shown && seen == Tips.epoch && (hover || over || focused);
+    // Asked only while the pointer or the focus is here, so measuring a control's words costs nothing until then
+    property <bool> near: hover || over || focused;
+    property <string> name: near && cut != "" ? cut : says;
+    property <string> body: name == says || says == "" ? detail : detail == "" ? says : says + "\n" + detail;
+    property <bool> want: near && enabled && name != "" && !used && !Peeks.shown && seen == Tips.epoch;
     property <[string]> caps: keys.length > 0 || shortcut == "" ? keys : Shortcuts.key-chips(shortcut, Shortcuts.version);
-    property <length> ax: root.absolute-position.x;
-    property <length> ay: root.absolute-position.y;
-    property <length> aw: root.width;
-    property <length> ah: root.height;
+    // Where the control is, followed only while the tip is up: a hidden tip that followed it would cost every control a look at each step of a fold or a resize
+    property <length> ax: up ? root.absolute-position.x : 0px;
+    property <length> ay: up ? root.absolute-position.y : 0px;
+    property <length> aw: up ? root.width : 0px;
+    property <length> ah: up ? root.height : 0px;
     // Covers the control it sits in, so it is where the tip points and as big as the control
     x: 0px;
     y: 0px;
@@ -340,10 +351,10 @@ export component Tip inherits Rectangle {
         }
     }
     function present() {
-        Tips.show(id, says, detail, hint, caps, hue, ax, ay, aw, ah);
+        Tips.show(id, name, body, hint, caps, hue, root.absolute-position.x, root.absolute-position.y, root.width, root.height);
     }
     function refresh() {
-        if (up) { present(); }
+        if (up && near) { present(); }
     }
     changed hover => {
         if (hover) { seen = Tips.epoch; }
@@ -365,8 +376,8 @@ export component Tip inherits Rectangle {
         }
     }
     changed rest => { arm(); }
-    changed says => { refresh(); }
-    changed detail => { refresh(); }
+    changed name => { refresh(); }
+    changed body => { refresh(); }
     changed hint => { refresh(); }
     changed caps => { refresh(); }
     changed hue => { refresh(); }
@@ -377,8 +388,8 @@ export component Tip inherits Rectangle {
     if inert: TouchArea {
         x: 0px;
         y: 0px;
-        width: root.aw;
-        height: root.ah;
+        width: root.width;
+        height: root.height;
         pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.press(); } }
         scroll-event(e) => {
             root.wheel();

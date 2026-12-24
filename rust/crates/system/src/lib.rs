@@ -29,7 +29,7 @@ pub mod tray;
 #[allow(clashing_extern_declarations)]
 pub mod tray_windows;
 #[cfg(all(test, target_os = "linux"))]
-mod closed_windows_test;
+mod closed_windows_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod test_bus;
 pub mod update_guard;

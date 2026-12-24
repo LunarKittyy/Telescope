@@ -16,13 +16,14 @@ use crate::webcams::{self, Choice, Device};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use telescope_core::actions::{log_pos_to_val, val_to_log_pos};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Decoder, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, SourceAbout, SourceStills, StreamSource};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "webcam";
 pub const SOURCE_PREFIX: &str = "webcam:";
@@ -112,23 +113,6 @@ fn flicker_label(v: i64) -> Option<String> {
         3 => tr("Auto"),
         _ => return None,
     })
-}
-
-pub fn log_pos_to_val(pos: f64, steps: f64, v_min: f64, v_max: f64) -> f64 {
-    let v_min = if v_min <= 0.0 { 1.0 } else { v_min };
-    if v_max <= v_min {
-        return v_min;
-    }
-    let t = pos / steps.max(1.0);
-    (v_min.ln() + t * (v_max.ln() - v_min.ln())).exp().clamp(v_min, v_max)
-}
-
-pub fn val_to_log_pos(val: f64, steps: f64, v_min: f64, v_max: f64) -> f64 {
-    if val <= 0.0 || v_min <= 0.0 || v_max <= v_min {
-        return 0.0;
-    }
-    let val = val.clamp(v_min, v_max);
-    ((val.ln() - v_min.ln()) / (v_max.ln() - v_min.ln()) * steps).round_ties_even()
 }
 
 /// One camera's saved settings: its size (None for Auto), fps and picture settings.
@@ -333,7 +317,7 @@ impl StreamSource for WebcamSource {
             return true;
         }
         if let Some(p) = &self.poster {
-            p.post(P_UNPLUGGED, json!(self.name()));
+            p.post(P_UNPLUGGED, json!([self.id(), self.name()]));
         }
         false
     }
@@ -1118,10 +1102,11 @@ impl Plugin for WebcamPlugin {
                         host.schedule(0, T_SCAN);
                     }
                 } else if token == P_UNPLUGGED {
-                    let name = data.as_str().unwrap_or("");
+                    let text = |i: usize| data.get(i).and_then(Value::as_str).unwrap_or("");
+                    let (id, name) = (text(0), text(1));
                     host.show_issue("start", Issue { title: tr("{name} isn't plugged in").field("name", name),
                                                      text: tr("Plug it in, or pick another camera."), actions: Vec::new(),
-                                                     kind: "warn".into(), details: String::new(), tell_dismiss: false });
+                                                     kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::CameraConnects(id.into()));
                 }
             }
             Event::SourceSelected { source_id } => {

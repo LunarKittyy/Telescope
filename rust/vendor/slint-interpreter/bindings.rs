@@ -66,7 +66,7 @@ fn install_property_bindings(sub: &Pin<Rc<SubComponentInstance>>) {
     for e in &sc.pre_init_code {
         let expr = shared_mut(&sub.compilation_unit, e);
         let mut ctx = EvalContext::new(sub.clone());
-        eval_expression(&mut ctx, &expr);
+        eval_expression(&mut ctx, &expr.get());
     }
 
     for twb in &sc.two_way_bindings {
@@ -106,11 +106,11 @@ fn install_timers(sub: &Pin<Rc<SubComponentInstance>>, weak_sub: &Weak<SubCompon
             let cu = owner.compilation_unit.clone();
             let sc = &cu.sub_components[owner.sub_component_idx];
             for (idx, t) in sc.timers.iter().enumerate() {
-                let running_expr = t.running.borrow().clone();
-                let interval_expr = t.interval.borrow().clone();
-                let triggered_expr = t.triggered.borrow().clone();
+                let running_expr = cu.code(&t.running);
+                let interval_expr = cu.code(&t.interval);
+                let triggered_expr = cu.code(&t.triggered);
                 let mut ctx = EvalContext::new(owner.clone());
-                let running = matches!(eval_expression(&mut ctx, &running_expr), Value::Bool(true));
+                let running = matches!(eval_expression(&mut ctx, &running_expr.get()), Value::Bool(true));
                 if !running {
                     if let Some(timer) = owner.timers.get(idx) {
                         timer.stop();
@@ -119,7 +119,7 @@ fn install_timers(sub: &Pin<Rc<SubComponentInstance>>, weak_sub: &Weak<SubCompon
                 }
                 let mut ctx = EvalContext::new(owner.clone());
                 let interval_ms: i64 =
-                    eval_expression(&mut ctx, &interval_expr).try_into().unwrap_or(0);
+                    eval_expression(&mut ctx, &interval_expr.get()).try_into().unwrap_or(0);
                 if interval_ms < 0 {
                     if let Some(timer) = owner.timers.get(idx) {
                         timer.stop();
@@ -136,7 +136,7 @@ fn install_timers(sub: &Pin<Rc<SubComponentInstance>>, weak_sub: &Weak<SubCompon
                 timer.start(i_slint_core::timers::TimerMode::Repeated, interval, move || {
                     let Some(owner) = weak.upgrade() else { return };
                     let mut ctx = EvalContext::new(Pin::new(owner));
-                    eval_expression(&mut ctx, &expr);
+                    eval_expression(&mut ctx, &expr.get());
                 });
             }
         }
@@ -148,7 +148,7 @@ fn install_timers(sub: &Pin<Rc<SubComponentInstance>>, weak_sub: &Weak<SubCompon
     update();
     for (timer_idx, t) in sc.timers.iter().enumerate() {
         for (expr_idx, expr) in [&t.running, &t.interval].into_iter().enumerate() {
-            let get_expr = expr.borrow().clone();
+            let get_expr = cu.code(expr);
             let weak_get = weak_sub.clone();
             let update = update.clone();
             sub.change_trackers[2 * timer_idx + expr_idx].init(
@@ -156,7 +156,7 @@ fn install_timers(sub: &Pin<Rc<SubComponentInstance>>, weak_sub: &Weak<SubCompon
                 move |()| -> Value {
                     let Some(owner) = weak_get.upgrade() else { return Value::Void };
                     let mut ctx = EvalContext::new(Pin::new(owner));
-                    eval_expression(&mut ctx, &get_expr)
+                    eval_expression(&mut ctx, &get_expr.get())
                 },
                 move |(), _| {
                     update();
@@ -192,7 +192,7 @@ fn install_change_callbacks(
             move |(), _| {
                 let Some(owner) = weak_set.upgrade() else { return };
                 let mut ctx = EvalContext::new(Pin::new(owner));
-                eval_expression(&mut ctx, &expr_for_set);
+                eval_expression(&mut ctx, &expr_for_set.get());
             },
         );
     }
@@ -213,7 +213,7 @@ fn install_repeater_model_bindings(
                 let Some(owner) = weak_sub.upgrade() else { return false };
                 let mut ctx = EvalContext::new(Pin::new(owner));
                 // The compiler guarantees the condition of an `if` is bool.
-                matches!(eval_expression(&mut ctx, &expr), Value::Bool(true))
+                matches!(eval_expression(&mut ctx, &expr.get()), Value::Bool(true))
             });
         } else {
             repeater.set_model_binding(move || {
@@ -221,7 +221,7 @@ fn install_repeater_model_bindings(
                     return i_slint_core::model::ModelRc::default();
                 };
                 let mut ctx = EvalContext::new(Pin::new(owner));
-                match eval_expression(&mut ctx, &expr) {
+                match eval_expression(&mut ctx, &expr.get()) {
                     Value::Model(m) => m,
                     // A number model (`for i in 42`): the `Cast { to: Model }`
                     // evaluates to the number itself.
@@ -298,7 +298,7 @@ fn install_property_init(
                     let closure: Box<dyn Fn() -> Value> = Box::new(move || {
                         let Some(owner) = weak_sub_eval.upgrade() else { return Value::Void };
                         let mut ctx = EvalContext::new(Pin::new(owner));
-                        eval_expression(&mut ctx, &expr)
+                        eval_expression(&mut ctx, &expr.get())
                     });
                     let animation_kind =
                         animation_for_binding(&sub.compilation_unit, binding.animation.as_ref(), weak_sub.clone());
@@ -393,7 +393,7 @@ fn install_property_binding(
     if binding.kind == BindingKind::Constant {
         if let Some(owner) = weak_sub_eval.upgrade() {
             let mut ctx = EvalContext::new(Pin::new(owner));
-            prop.set(eval_expression(&mut ctx, &expr));
+            prop.set(eval_expression(&mut ctx, &expr.get()));
         }
         return;
     }
@@ -405,7 +405,7 @@ fn install_property_binding(
         i_slint_core::properties::set_state_binding(prop, move || {
             let Some(owner) = weak.upgrade() else { return 0 };
             let mut ctx = EvalContext::new(Pin::new(owner));
-            match eval_expression(&mut ctx, &expr) {
+            match eval_expression(&mut ctx, &expr.get()) {
                 Value::Number(n) => n as i32,
                 _ => 0,
             }
@@ -416,7 +416,7 @@ fn install_property_binding(
     let binding_fn: Box<dyn Fn() -> Value> = Box::new(move || {
         let Some(owner) = weak_sub_eval.upgrade() else { return Value::Void };
         let mut ctx = EvalContext::new(Pin::new(owner));
-        eval_expression(&mut ctx, &expr)
+        eval_expression(&mut ctx, &expr.get())
     });
 
     match (
@@ -461,7 +461,7 @@ fn animation_for_binding(
             AnimatedBindingKind::Animation(Box::new(move || -> PropertyAnimation {
                 let Some(owner) = weak_sub.upgrade() else { return Default::default() };
                 let mut ctx = EvalContext::new(Pin::new(owner));
-                value_to_property_animation(eval_expression(&mut ctx, &expr))
+                value_to_property_animation(eval_expression(&mut ctx, &expr.get()))
             }))
         }
         Some(Animation::Transition(expr)) => {
@@ -472,7 +472,7 @@ fn animation_for_binding(
                         return (Default::default(), Default::default());
                     };
                     let mut ctx = EvalContext::new(Pin::new(owner));
-                    let v = eval_expression(&mut ctx, &expr);
+                    let v = eval_expression(&mut ctx, &expr.get());
                     // The transition expression returns a struct {"0": animation, "1": change_time}
                     let Value::Struct(s) = v else {
                         return (Default::default(), Default::default());
@@ -740,28 +740,29 @@ fn run_init_code(sub: &Pin<Rc<SubComponentInstance>>) {
     for e in &sc.init_code {
         let expr = shared_mut(&sub.compilation_unit, e);
         let mut ctx = EvalContext::new(sub.clone());
-        eval_expression(&mut ctx, &expr);
+        eval_expression(&mut ctx, &expr.get());
     }
 }
 
+use crate::component::Code;
 use crate::eval::{walk_parent, walk_sub_path};
 
 /// Telescope patch: one shared copy of an expression per compilation unit, for the closures of every instance.
 ///
 /// The copies live in the unit itself (`Unit::shared`), so they go when the unit does.
-fn shared_expression(cu: &Rc<crate::component::Unit>, e: &Expression) -> Rc<Expression> {
-    cu.shared(e)
+fn shared_expression(cu: &Rc<crate::component::Unit>, e: &Expression) -> Code {
+    cu.code_of(e)
 }
 
-fn shared_mut(cu: &Rc<crate::component::Unit>, e: &MutExpression) -> Rc<Expression> {
-    cu.shared_slot(e)
+fn shared_mut(cu: &Rc<crate::component::Unit>, e: &MutExpression) -> Code {
+    cu.code(e)
 }
 
 /// A handler that evaluates `expr` with the call's arguments in `weak`'s
 /// scope; `Value::Void` once the owner is gone.
 fn make_callback_handler(
     weak: Weak<SubComponentInstance>,
-    expr: Rc<Expression>,
+    expr: Code,
     arg_types: &[i_slint_compiler::langtype::Type],
 ) -> impl Fn(&[Value]) -> Value + 'static {
     let arg_types = crate::eval::ArgTypes::from(arg_types);
@@ -769,6 +770,6 @@ fn make_callback_handler(
         let Some(owner) = weak.upgrade() else { return Value::Void };
         let mut ctx = EvalContext::with_arguments(Pin::new(owner), args.to_vec());
         ctx.function_arg_types = arg_types.clone();
-        eval_expression(&mut ctx, &expr)
+        eval_expression(&mut ctx, &expr.get())
     }
 }

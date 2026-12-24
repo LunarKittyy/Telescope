@@ -3,10 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 /// Audio as it arrives from the phone, before decoding.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct AudioPacket {
     pub data: Vec<u8>,
     pub time_ns: u64,
+    /// The number of its first sample in the source's own count, which shows what got lost before it; None when the source doesn't count.
+    pub at: Option<i64>,
 }
 
 /// What the microphone card asks for (the Microphone plugin's settings that change the sound itself).
@@ -87,4 +89,25 @@ pub trait Audio: Send + Sync {
     /// Whether the virtual microphone is set up on this computer, and if not, why.
     fn virtual_mic_ready(&self) -> Result<(), String>;
     fn start(&self, feed: Box<dyn AudioFeed>, settings: &MicSettings) -> Result<Box<dyn MicStream>, String>;
+}
+
+/// Fills a buffer with the microphone's next samples (48 kHz mono), whenever an app takes some.
+pub type FillMic = Box<dyn FnMut(&mut [i16]) + Send>;
+
+/// Makes microphones other apps can record from.
+pub trait MicDevices: Send + Sync {
+    /// Adds one apps know by `name` and list as `label`; it's there until it's dropped.
+    fn add(&self, name: &str, label: &str) -> Result<std::sync::Arc<dyn MicDevice>, String>;
+}
+
+/// A microphone other apps can record from. It asks for sound only while one does, at the pace they take it.
+pub trait MicDevice: Send + Sync {
+    /// Where its sound comes from now; None is silence. Once this returns, what filled it before isn't called any more.
+    fn fill_from(&self, fill: Option<FillMic>);
+    /// Whether the sound server still has it.
+    fn alive(&self) -> bool;
+    /// Whether the sound server let go of it while going on itself, before anything took sound from it. False when it can't tell.
+    fn refused(&self) -> bool {
+        false
+    }
 }

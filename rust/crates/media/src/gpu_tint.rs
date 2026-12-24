@@ -262,18 +262,16 @@ impl Gpu {
         let mut enc = self.device.create_command_encoder(&Default::default());
         let (ww, wh) = work_size(w, h);
         let smaller = (ww, wh) != (w, h);
-        let colours = spec.false_colour.map(|lut| {
-            let mut kept = kit.lut.lock().unwrap();
-            if kept.colours.as_ref() != Some(lut) {
-                // Not trusted until the write is through
-                kept.colours = None;
-                let rgba: Vec<u8> = lut.iter().flat_map(|c| [c[0], c[1], c[2], 255]).collect();
-                self.write_plane(&kept.texture, &rgba, 256 * 4);
-                kept.colours = Some(*lut);
-            }
-            kept.texture.create_view(&Default::default())
-        });
-        let colours = colours.unwrap_or_else(|| kit.lut.lock().unwrap().texture.create_view(&Default::default()));
+        // Held until the submit, or another tint's table could take this one's place before the card reads it
+        let mut table = kit.lut.lock().unwrap();
+        if let Some(lut) = spec.false_colour.filter(|lut| table.colours.as_ref() != Some(lut)) {
+            // Not trusted until the write is through
+            table.colours = None;
+            let rgba: Vec<u8> = lut.iter().flat_map(|c| [c[0], c[1], c[2], 255]).collect();
+            self.write_plane(&table.texture, &rgba, 256 * 4);
+            table.colours = Some(*lut);
+        }
+        let colours = table.texture.create_view(&Default::default());
         let flags = spec.zebra.map_or(0, |_| ZEBRAS) | spec.peaking.map_or(0, |_| PEAKING) | spec.false_colour.map_or(0, |_| FALSE_COLOUR) | if smaller { SMALLER } else { 0 };
         let peak = spec.peaking.map_or([0; 3], |(_, rgb)| rgb);
         let settings: [u32; 12] = [
@@ -558,7 +556,11 @@ impl CardPreview {
 
     /// Draw a pipeline picture on the same device; one for another device, or one the card gave up on, is drawn from memory once landed and is None before.
     pub fn paint_picture(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32, tint: Option<&TintSpec>) -> Option<wgpu::Texture> {
-        let card = frame.picture().and_then(|p| p.as_any().downcast_ref::<CardFrame>()).filter(|c| c.paintable(&self.gpu));
+        let card = super::later::on_card(frame).filter(|c| c.paintable(&self.gpu));
+        #[cfg(all(target_os = "linux", ffmpeg))]
+        if let Some(packed) = frame.picture().and_then(|p| p.as_any().downcast_ref::<Packed>()).filter(|p| p.paintable(&self.gpu)) {
+            return self.paint_with(width, height, tint, |gpu, target| packed.paint(gpu, target));
+        }
         let landed = match card {
             Some(_) => None,
             None => Some(frame.landed()?),

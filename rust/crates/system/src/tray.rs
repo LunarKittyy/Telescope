@@ -220,6 +220,13 @@ pub struct SniTray {
     pub(crate) shown: Arc<AtomicBool>,
 }
 
+/// How long the desktop gets to answer. The window's thread waits for it, and a panel that hangs mustn't take Telescope along.
+const ANSWER_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
+fn session() -> zbus::Result<Connection> {
+    zbus::blocking::connection::Builder::session()?.method_timeout(ANSWER_WITHIN).build()
+}
+
 /// Hands the icon to the desktop's watcher; whether it took it.
 fn register(conn: &Connection, name: &str) -> bool {
     match conn.call_method(Some(WATCHER), "/StatusNotifierWatcher", Some(WATCHER), "RegisterStatusNotifierItem", &(name,)) {
@@ -249,7 +256,7 @@ fn watch(conn: &Connection, name: String, shown: Arc<AtomicBool>) -> zbus::Resul
 
 /// A notification through the desktop's notification service, which is what Qt's showMessage did on Linux (org.freedesktop.Notifications).
 pub fn desktop_message(title: &str, body: &str, urgent: bool) -> zbus::Result<()> {
-    let conn = Connection::session()?;
+    let conn = session()?;
     let icon = if urgent { "dialog-warning" } else { "dialog-information" };
     let hints: HashMap<&str, Value> = HashMap::new();
     conn.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify",
@@ -260,7 +267,7 @@ pub fn desktop_message(title: &str, body: &str, urgent: bool) -> zbus::Result<()
 impl SniTray {
     /// The tray on the session bus, or None without one. The icon shows once the desktop has a place for it.
     pub fn new() -> Option<SniTray> {
-        SniTray::on(Connection::session().ok()?)
+        SniTray::on(session().ok()?)
     }
 
     pub fn on(conn: Connection) -> Option<SniTray> {

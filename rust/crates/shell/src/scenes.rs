@@ -26,16 +26,15 @@ pub enum Page {
     Settings(String),
     /// The settings window on a tab with this typed into its search box.
     SettingsSearch { tab: String, query: String },
-    /// The type name of the component that frames the popup, and of the one that opens it at its own top left (positions
-    /// inside a popup start from the popup).
+    /// The type name of the component that frames the popup, and of the one that opens it.
     Dialog { frame: String, owner: String },
     /// A popup the settings window opens on one of its tabs, by running a plugin's settings callback (plugin, section,
     /// callback), cut out like Dialog. `then`: more of the section's callbacks to run after it, with their arguments.
-    SettingsDialog { tab: String, call: (String, String, String), then: Vec<(String, Vec<Value>)>, frame: String, owner: String },
+    SettingsDialog { tab: String, call: (String, String, String), then: Vec<(String, Vec<Value>)>, frame: String },
     /// A control's right-click menu: the first control with this accessible label that isn't plain text, right-clicked in the
     /// middle, and this much (width, height) of the window from there.
     ControlMenu { label: String, size: (f32, f32) },
-    /// A picker's list open: the first combo box with this accessible label opened as a click does, and this much (width, height) of the
+    /// A picker's list open: the first combo box or button with this accessible label opened as a click does, and this much (width, height) of the
     /// window from its top left.
     Picker { label: String, size: (f32, f32) },
     /// A control's tooltip: the first control with this accessible label that isn't plain text, hovered in the middle until its tip is up,
@@ -206,6 +205,39 @@ pub(crate) fn built(scene: &Scene) -> Result<(std::rc::Rc<window::Window>, Page,
     Ok((w, setup.page, (setup.width, setup.height)))
 }
 
+thread_local! {
+    /// With `scenes --check`: what walk.rs found wrong in each window, and how many times Tab stops in it.
+    static WALKS: std::cell::RefCell<Option<Vec<crate::walk::Walk>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Goes through every scene's window from the keyboard and as a screen reader hears it. Each scene's id with what is wrong in it and what Tab stops at.
+pub fn check(scenes: &[Scene]) -> Result<Vec<(String, crate::walk::Walk)>, String> {
+    if !crate::offscreen::install() {
+        return Err("a window system was already set up".into());
+    }
+    crate::offscreen::only_lay_out();
+    let mut found = Vec::new();
+    for scene in scenes {
+        WALKS.with(|w| *w.borrow_mut() = Some(Vec::new()));
+        let drawn = render_one(scene, 1.0);
+        let walk = WALKS.with(|w| w.borrow_mut().take()).and_then(|mut w| w.pop()).ok_or_else(|| format!("{}: {}", scene.id, drawn.err().unwrap_or_default()))?;
+        found.push((scene.id.clone(), walk));
+    }
+    Ok(found)
+}
+
+/// The controls of a scene's window, which is walked through too when that was asked for.
+fn looked_at(ui: &slint_interpreter::ComponentInstance) -> Vec<Control> {
+    let controls = crate::controls::of(ui.window());
+    WALKS.with(|w| if let Some(walks) = w.borrow_mut().as_mut() {
+        // What is still opening gets there first and nothing moves after that, so a quick computer and a slow one find the same
+        (0..4).for_each(|_| crate::offscreen::skip(Duration::from_millis(250)));
+        let _still = crate::offscreen::freeze_clock();
+        walks.push(crate::walk::walk(ui));
+    });
+    controls
+}
+
 /// What a scene is drawn as, and where its top left is in the window it was cut out of, in pixels.
 struct Cut {
     picture: crate::offscreen::Picture,
@@ -257,17 +289,17 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
                 settle(&w);
             }
             let picture = crate::offscreen::draw(shown.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(crate::controls::of(shown.window()));
+            elsewhere = Some(looked_at(&shown));
             picture
         }
         Page::Dialog { frame, owner } => grown(&w, width, height, scale).and_then(|p| {
-            if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, owner, scale) }
+            if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, scale) }
         }),
         Page::ControlMenu { label, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::{PointerEventButton, WindowEvent};
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+            let control = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
                 .ok_or_else(|| format!("no control called {label}"))?;
             let (at, middle) = (control.absolute_position(), control.size());
             let position = slint::LogicalPosition::new(at.x + middle.width / 2.0, at.y + middle.height / 2.0);
@@ -282,7 +314,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
         Page::Picker { label, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, &telescope_core::i18n::tr(label)).find(|e| e.accessible_role() == Some(AccessibleRole::Combobox))
+            let control = ElementHandle::find_by_accessible_label(&w.ui, &telescope_core::i18n::tr(label)).find(|e| matches!(e.accessible_role(), Some(AccessibleRole::Combobox | AccessibleRole::Button)))
                 .ok_or_else(|| format!("no picker called {label}"))?;
             control.invoke_accessible_default_action();
             crate::offscreen::skip(Duration::from_millis(400));
@@ -294,7 +326,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::WindowEvent;
             let shown = grown(&w, width, height, scale).ok_or("nothing drawn")?;
-            let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+            let control = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
                 .ok_or_else(|| format!("no control called {label}"))?;
             let (at, middle) = (control.absolute_position(), control.size());
             let position = slint::LogicalPosition::new(at.x + middle.width / 2.0, at.y + middle.height / 2.0);
@@ -304,7 +336,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             crate::offscreen::draw(w.ui.window(), width, shown.height as f32 / scale, scale)
                 .and_then(|p| crop(&p, (at.x - from.0) * scale, (at.y - from.1) * scale, size.0 * scale, size.1 * scale))
         }
-        Page::SettingsDialog { tab, call, then, frame, owner } => {
+        Page::SettingsDialog { tab, call, then, frame } => {
             // Opened as the window opens it, so what plugins say to their sections reaches it
             crate::settings::open(&w, tab);
             let settings = crate::settings::current().ok_or("no settings window")?;
@@ -317,8 +349,8 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             // The popup opens from a changed handler, which runs as the window draws
             crate::offscreen::draw(settings.ui.window(), width, height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
-                .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
-            elsewhere = Some(crate::controls::of(settings.ui.window()));
+                .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, scale) });
+            elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
         }
@@ -330,7 +362,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             let _ = settings.ui.invoke("query-changed", &[typed]);
             settle(&w);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(crate::controls::of(settings.ui.window()));
+            elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
         }
@@ -338,15 +370,14 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             // Opened as the window opens it, so its sections hear "shown" and look at the system
             crate::settings::open(&w, tab);
             let settings = crate::settings::current().ok_or("no settings window")?;
-            let _ = settings.ui.invoke("focus-search", &[]);
             settle(&w);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(crate::controls::of(settings.ui.window()));
+            elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
         }
     };
-    let controls = elsewhere.unwrap_or_else(|| crate::controls::of(w.ui.window()));
+    let controls = elsewhere.unwrap_or_else(|| looked_at(&w.ui));
     w.shut_down();
     window::forget();
     picture.map(|p| (p, controls)).ok_or_else(|| "nothing drawn".into())
@@ -426,14 +457,11 @@ fn cut_out_centred(ui: &slint_interpreter::ComponentInstance, picture: &crate::o
     crop(picture, x * scale, y * scale, size.width * scale, size.height * scale)
 }
 
-/// The part of picture the last open element of type frame covers, in a popup opened by an element of type owner.
-fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, owner: &str, scale: f32) -> Option<Cut> {
+/// The part of picture the last open element of type frame covers, in a popup that covers the window.
+fn cut_out(ui: &slint_interpreter::ComponentInstance, picture: &crate::offscreen::Picture, frame: &str, scale: f32) -> Option<Cut> {
     use i_slint_backend_testing::ElementHandle;
     let found = ElementHandle::find_by_element_type_name(ui, frame).last()?;
-    let at = ElementHandle::find_by_element_type_name(ui, owner).next()?.absolute_position();
-    let (mut pos, size) = (found.absolute_position(), found.size());
-    pos.x += at.x;
-    pos.y += at.y;
+    let (pos, size) = (found.absolute_position(), found.size());
     crop(picture, pos.x * scale, pos.y * scale, size.width * scale, size.height * scale)
 }
 
@@ -461,13 +489,18 @@ fn grown(w: &window::Window, width: f32, height: f32, scale: f32) -> Option<crat
     crate::offscreen::draw(w.ui.window(), width, height, scale)
 }
 
+/// A control's `label` in the language the scenes are drawn in, part by part ("Protocol: SRT").
+fn said(label: &str) -> String {
+    label.split(": ").map(telescope_core::i18n::tr).collect::<Vec<_>>().join(": ")
+}
+
 /// Puts `text` in the field called `label` as typing would, in a window drawn at `size` first so the field is there; whether
 /// there was one.
 pub fn fill_field(w: &std::rc::Rc<window::Window>, label: &str, text: &str, size: (f32, f32)) -> bool {
     use i_slint_backend_testing::{AccessibleRole, ElementHandle};
     settle(w);
     crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
-    let Some(field) = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::TextInput)) else {
+    let Some(field) = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() == Some(AccessibleRole::TextInput)) else {
         return false;
     };
     field.set_accessible_value(text);
@@ -481,7 +514,7 @@ pub fn click(w: &std::rc::Rc<window::Window>, label: &str, size: (f32, f32)) -> 
     use slint::platform::{PointerEventButton, WindowEvent};
     settle(w);
     crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
-    let Some(control) = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text)) else {
+    let Some(control) = ElementHandle::find_by_accessible_label(&w.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text)) else {
         return false;
     };
     let (at, middle) = (control.absolute_position(), control.size());
@@ -528,9 +561,24 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     }
 }
 
+/// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 nine places.
+pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
+    use slint_interpreter::Value as V;
+    const COLOURS: [[u8; 3]; 9] = [[92, 122, 150], [150, 118, 88], [104, 140, 104], [140, 100, 130], [96, 134, 140], [146, 136, 92], [120, 112, 152], [152, 104, 100], [110, 118, 126]];
+    w.open_cameras();
+    match how {
+        1 => {
+            let _ = w.ui.invoke("camera-pick", &[V::Number(1.0)]);
+        }
+        2 => w.pretend_cameras_run(&COLOURS[..2]),
+        3 => w.pretend_cameras_run(&COLOURS),
+        _ => {}
+    }
+}
+
 /// Puts a banner up, as a plugin's show_issue does.
 pub fn show_banner(w: &std::rc::Rc<window::Window>, key: &str, issue: telescope_core::ui::Issue) {
-    w.state.borrow_mut().banners.show(key, issue);
+    w.state.borrow_mut().banners.show(key, issue, telescope_core::ui::Until::Cleared);
     w.show_banners();
 }
 

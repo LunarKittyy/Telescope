@@ -17,7 +17,7 @@ pub enum Keep {
     Only(&'static [&'static str]),
 }
 
-/// The one table of what survives a reset, by plugin: paired phones, the sources people added, presets, notes, layouts, the journal, the links and names people typed, files people picked (LUT, photo folder), the marked desk, the Phototrap zones, the Stargazer mode, its frame source and camera switch and the guide's progress. Everything else goes back to its default.
+/// The one table of what survives a reset, by plugin: paired phones, the sources people added, presets, notes, layouts, the journal, the links and names people typed, files people picked (LUT, photo folder, pictures for Background, Chroma key and the wait screen), the marked desk, the Phototrap zones, the Stargazer mode, its frame source and camera switch and the guide's progress. Everything else goes back to its default.
 pub const KEPT: &[(&str, Keep)] = &[
     ("connection", Keep::Whole),
     ("lenslink", Keep::Only(&["phones"])),
@@ -31,6 +31,9 @@ pub const KEPT: &[(&str, Keep)] = &[
     ("on_air", Keep::Only(&["token", "address", "webhook_url"])),
     ("name_tag", Keep::Only(&["name", "pronouns", "second"])),
     ("colour_grading", Keep::Only(&["lut", "lut_strength"])),
+    ("background", Keep::Only(&["picture"])),
+    ("chroma_key", Keep::Only(&["picture"])),
+    ("wait_screen", Keep::Only(&["image"])),
     ("desk", Keep::Only(&["corners"])),
     ("photos", Keep::Only(&["folder"])),
     ("phototrap", Keep::Only(&["zones", "turn"])),
@@ -69,7 +72,7 @@ fn kept_sections(configs: Option<&Value>) -> Map<String, Value> {
     out
 }
 
-/// The settings file after a reset: defaults except what KEPT lists, the phones' entries (reset the same way), the picked phone, the added plugins and each phone's virtual camera.
+/// The settings file after a reset: defaults except what KEPT lists, the phones' entries (reset the same way), the picked phone, the added plugins, the cameras in the Cameras window and each phone's virtual camera.
 pub fn reset_file(old: &Value) -> Value {
     let mut out = config::empty();
     if let Some(selected) = old.get("selected_device").filter(|s| s.is_string()) {
@@ -93,6 +96,9 @@ pub fn reset_file(old: &Value) -> Value {
     }
     if let Some(slots) = old.get("output_slots").filter(|s| s.is_object()) {
         out["output_slots"] = slots.clone();
+    }
+    if let Some(cameras) = old.get("cameras").filter(|c| c.is_array()) {
+        out["cameras"] = cameras.clone();
     }
     // The switches go back to the standard selection (every plugin on, the optional ones off), the added plugins stay installed
     if let Some(added) = old.pointer("/plugins/added") {
@@ -206,6 +212,17 @@ mod tests {
             "plugin_configs": {"name_tag": {"name": "Luna", "pronouns": "she/her", "second": "Streamer"}, "presets": {"items": [{"name": "Phone preset"}]}},
         }));
         assert_eq!(new["devices"]["phone-b"], json!({}), "the phone is still there with nothing of its own saved");
+    }
+
+    #[test]
+    fn a_reset_keeps_the_pictures_people_picked_and_resets_the_rest_of_their_plugins() {
+        let effects = json!({"background": {"mode": "picture", "picture": "/p/room.png", "blur": 9}, "chroma_key": {"on": true, "background": "picture", "picture": "/p/sea.png"}});
+        let mut old = config::empty();
+        old["plugin_configs"] = json!({"wait_screen": {"image": "/p/back-soon.gif", "mirror": true}});
+        old["devices"] = json!({"phone-a": {"plugin_configs": effects}});
+        let new = reset_file(&old);
+        assert_eq!(new["plugin_configs"], json!({"wait_screen": {"image": "/p/back-soon.gif"}}));
+        assert_eq!(new["devices"]["phone-a"]["plugin_configs"], json!({"background": {"picture": "/p/room.png"}, "chroma_key": {"picture": "/p/sea.png"}}));
     }
 
     #[test]

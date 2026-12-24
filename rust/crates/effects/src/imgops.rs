@@ -455,7 +455,7 @@ pub fn blur_f32(src: &[f32], w: usize, h: usize, ch: usize, sigma: f64) -> Vec<f
 }
 
 avx2_too! {
-    fn add_scaled_f32(line: &[f32], k: f32, out: &mut [f32]) {
+    pub(crate) fn add_scaled_f32(line: &[f32], k: f32, out: &mut [f32]) {
         for (o, v) in out.iter_mut().zip(line) {
             *o += k * *v;
         }

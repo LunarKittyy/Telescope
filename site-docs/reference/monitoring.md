@@ -12,7 +12,7 @@ lede = "Let the people around you know you're on camera and check how the stream
 describes = "5.4"
 next = ["troubleshooting/lag-and-low-fps.md", "troubleshooting/report-a-bug.md", "reference/sound.md"]
 covers = ["rust/crates/effects/src/on_air*", "rust/crates/outputs/src/wait_screen*", "rust/crates/setup/src/adjustments.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## On Air sign {#on-air-sign}
@@ -31,6 +31,23 @@ Sign on another device
 
 Webhook
 : Sends a request when you go on or off air, for Home Assistant, a smart plug and the like. POST sends what you put in **Going on air** or **Going off air** (`{"on_air": true}` if empty), GET adds it to the address. **Send a test** tries it at once.
+
+  {% <fold title="Turn a light on with Home Assistant"> %}
+  Make a new automation in Home Assistant, pick **Edit in YAML** from its menu and paste this. Change `light.desk` to your light and the webhook's name to something nobody would guess.
+
+  ```yaml
+  alias: On air light
+  triggers:
+    - trigger: webhook
+      webhook_id: on-air-4f9c2e71
+  actions:
+    - action: "light.turn_{% raw %}{{ 'on' if trigger.json.on_air else 'off' }}{% endraw %}"
+      target:
+        entity_id: light.desk
+  ```
+
+  In Telescope, set the webhook's address to `http://homeassistant.local:8123/api/webhook/on-air-4f9c2e71` with your own name at the end. Leave the method on POST and the two texts empty, then press **Send a test**.
+  {% </fold> %}
 
   {% <fold title="If the webhook stops answering"> %}
   You get one banner until it works again. Telescope retries after 5 seconds, 15 seconds and a minute, then every 5 minutes. It also sends the current state when it starts, and shortly after you change the address. Quitting while on air sends the off request first, also when you log out or shut the computer down.
@@ -55,7 +72,11 @@ Stats
 : A card you switch on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Extras**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
 
 Adjustments
-: Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why or to undo a change or switch it off. **Automatic adjustments** on the Video tab in Settings has a switch for each.
+: Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why. Most changes can be undone there, or switched off under **Automatic adjustments** on the Video tab in Settings.
+
+  {% <upcoming version="5.5.0"> %}
+  When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
+  {% </upcoming> %}
 
   {% <fold title="What it may change"> %}
   - Heavy effects work less often while frames run late or the computer is saving power.

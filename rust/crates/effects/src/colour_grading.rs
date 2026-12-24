@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::cube::{read_cube, write_cube, CubeLut, ReadError};
 use crate::editors::{Change, Curve, Kind, Wheel};
 use crate::grade::{self, Grade, CHANNELS, LINEAR, MASTER_DEFAULT, MASTER_RANGE, WHEELS};
-use crate::shared::{number_in, Paired};
+use crate::shared::{number_in, with_props, Paired};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -734,6 +734,7 @@ impl ColourGradingPlugin {
         self.auto.shared.start(&source, Geometry::from(&host.view()), hold);
         host.schedule(if hold { HOLD_TIMEOUT_MS } else { MEASURE_TIMEOUT_MS }, if hold { T_HOLD } else { T_TIMEOUT });
         self.auto.busy = true;
+        host.refresh_frame_step();
         // The look is taken from frames that go through the steps, which a stream nobody watches would stop making
         host.want_frames(AUTO_TITLE, true);
         self.say(host, tr(AUTO_LOOKING), "dim");
@@ -759,6 +760,7 @@ impl ColourGradingPlugin {
         }
         host.schedule(MEASURE_TIMEOUT_MS, T_TIMEOUT);
         self.auto.busy = true;
+        host.refresh_frame_step();
         host.want_frames(AUTO_TITLE, true);
         self.say(host, tr(AUTO_LOOKING), "dim");
     }
@@ -771,6 +773,7 @@ impl ColourGradingPlugin {
             }
             self.auto.shared.stop();
             self.auto.busy = false;
+            host.refresh_frame_step();
             self.auto.lock = None;
             host.cancel_schedule(T_TIMEOUT);
             host.cancel_schedule(T_HOLD);
@@ -790,6 +793,7 @@ impl ColourGradingPlugin {
         host.want_people(AUTO_TITLE, false);
         host.want_frames(AUTO_TITLE, false);
         self.auto.busy = false;
+        host.refresh_frame_step();
         let lock = self.auto.lock.take().unwrap_or_default();
         let source = self.auto.shared.source();
         let measurement: Option<Measurement> = self.auto.shared.take();
@@ -1159,15 +1163,13 @@ impl Plugin for ColourGradingPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        let poster = self.auto.poster.clone()?;
+        // Only while it measures: a CPU step has every picture copied off the card, even when it does nothing
+        let poster = self.auto.poster.clone().filter(|_| self.auto.busy)?;
         Some(FrameStep::Cpu(Box::new(MeasureStep { shared: self.auto.shared.clone(), poster })))
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = ColourGradingPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props()) {
-            p.extend(all);
-        }
+        let props = with_props(ColourGradingPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ColourGradingCard".into(), props }, region: "right".into() })
     }
 
@@ -1204,6 +1206,19 @@ impl Plugin for ColourGradingPlugin {
                                 suffix: "%", has_default: true };
         out.push(actions::slider_action(&spec, self.grade.lut_strength * 100.0));
         out
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if !self.paired.on() {
+            return self.paired.why();
+        }
+        // Each slider is on a page of its own, and Strength needs a LUT to be the strength of
+        match id {
+            "colour_grading.on" | "colour_grading.compare" => None,
+            "colour_grading.lut_strength" if self.page != 2 => Some(actions::pick_first(&[&tr("LUT")])),
+            "colour_grading.lut_strength" => self.lut_path.is_empty().then(|| tr("Pick a .cube LUT file to apply on top of the grade.")),
+            _ => (self.page != 0).then(|| actions::pick_first(&[&tr("Primaries")])),
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

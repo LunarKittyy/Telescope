@@ -18,7 +18,7 @@ use telescope_core::plugin::{Plugin, StreamInfo};
 use telescope_core::testing::FakeHost;
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::UiEvent;
-use telescope_effects::composite::{clean_layout, Layout, Tile};
+use telescope_effects::composite::{clean_layout, Layout, Tile, STALE_S};
 use telescope_effects::composite_plugin::CompositePlugin;
 use telescope_effects::compositor::{Compositor, Frames};
 use telescope_effects::pixels::{put_rgb, to_rgb};
@@ -357,8 +357,14 @@ fn moving_a_tile_doesnt_scale_the_background_picture_again() {
 #[test]
 fn through_real_workers_the_main_stream_sends_the_picture_and_the_other_its_own() {
     let (mut plugin, mut host, store, mut a, mut b) = workers_rig(None);
-    b.publish(solid([0, 255, 0], (90, 160)));
-    a.publish(solid([255, 0, 0], (90, 160)));
+    // Streams send all the time: b's picture is left out once it's older than STALE_S, which a very slow computer needs for one frame of a
+    loop {
+        b.publish(solid([0, 255, 0], (90, 160)));
+        a.publish(solid([255, 0, 0], (90, 160)));
+        if store.stream_frame(Some("b")).unwrap().age(monotonic_ns()) < (STALE_S * 1e9) as u64 {
+            break;
+        }
+    }
     // its own camera still gets its own picture
     assert_eq!((b.latest().width, b.latest().height), (160, 90));
     let out = a.latest();

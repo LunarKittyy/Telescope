@@ -3,12 +3,12 @@
 //!
 //! Holds the camera from app start to quit except while a stream has it (a stream with the camera off doesn't). The size follows
 //! the stream (the Setup canvas, or the size the last stream opened at) so a call that's already watching keeps working when the
-//! phone takes over. The extra cameras Add camera sets up show it too while nothing streams to them. Another plugin can also ask
+//! phone takes over. The extra cameras the Cameras window sets up show it too while nothing streams to them. Another plugin can also ask
 //! for it in place of the shown stream's picture (cover_requested on the bus).
 
 use telescope_core::i18n::Fields;
 use crate::convert::rgb_to_i420;
-use crate::wait_screen::{self, Loader, Rgb, DEFAULT_SIZE};
+use crate::wait_screen::{self, Loader, PictureError, Rgb, DEFAULT_SIZE};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -35,6 +35,8 @@ const RETRY: Duration = Duration::from_secs(10);
 const TICK: &str = "preview-tick";
 /// What a post says when a cover has been made.
 const COVER_MADE: &str = "cover-made";
+/// What a thread posts when it has read a picture for the card.
+const PICTURE_READ: &str = "picture-read";
 /// What an extra camera's watch posts, with the slot after it.
 const WATCHED_SLOT: &str = "watched:";
 /// The formats the pictures can be loaded from, as the file dialog lists them: the ones Qt reads in the Python app that this can too.
@@ -73,10 +75,13 @@ impl Cover {
     }
 }
 
+/// A stand-in asked for this lately is on a stream now: each frame asks for it.
+const SHOWING: Duration = Duration::from_secs(2);
+
 #[derive(Default)]
 struct CoverCache {
-    /// The stand-ins made, the newest last: this picture's last two sizes are kept.
-    made: Vec<(CoverKey, Arc<Cover>)>,
+    /// The stand-ins made and when each was last asked for, the newest last: this picture's last two sizes are kept, and all that streams are showing.
+    made: Vec<(CoverKey, Arc<Cover>, Instant)>,
     /// Keys a thread is making pictures for.
     loading: Vec<CoverKey>,
     /// When each key's pictures last couldn't be made.
@@ -109,6 +114,8 @@ fn picture_in(rgb: &Rgb, format: PixelFormat, mirror: bool) -> Option<Frame> {
 /// The stand-ins, made on threads of their own: a long animation takes a while to load, and the stream never waits for it.
 pub struct Covers {
     loader: Loader,
+    /// How long after a stream last asked for a stand-in it still counts as showing it.
+    showing: Duration,
     cache: Mutex<CoverCache>,
     /// Told whenever a cover has been made, so a stream that stalled on the black stand-in can show it.
     on_made: Mutex<Option<Arc<dyn Poster>>>,
@@ -116,7 +123,7 @@ pub struct Covers {
 
 impl Covers {
     fn new(loader: Loader) -> Arc<Covers> {
-        Arc::new(Covers { loader, cache: Mutex::new(CoverCache::default()), on_made: Mutex::new(None) })
+        Arc::new(Covers { loader, showing: SHOWING, cache: Mutex::new(CoverCache::default()), on_made: Mutex::new(None) })
     }
 
     fn tell_when_made(&self, poster: Arc<dyn Poster>) {
@@ -124,14 +131,18 @@ impl Covers {
     }
 
     fn find(&self, key: &CoverKey) -> Option<Arc<Cover>> {
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).made.iter().find(|(k, _)| k == key).map(|(_, c)| c.clone())
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        cache.made.iter_mut().find(|(k, ..)| k == key).map(|(_, cover, asked)| {
+            *asked = Instant::now();
+            cover.clone()
+        })
     }
 
     /// Starts making the pictures for key, unless they are, or are being, or couldn't be a moment ago.
     fn make(self: &Arc<Self>, key: CoverKey) {
         {
             let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
-            if cache.made.iter().any(|(k, _)| *k == key) || cache.loading.contains(&key) {
+            if cache.made.iter().any(|(k, ..)| *k == key) || cache.loading.contains(&key) {
                 return;
             }
             if cache.failed.iter().any(|(k, at)| *k == key && at.elapsed() < RETRY) {
@@ -176,10 +187,12 @@ impl Covers {
         } else {
             let total = frames.iter().map(|(_, s)| s).sum();
             // This picture's other sizes stay for a moment (a stream that changes size comes back), the rest go
-            cache.made.retain(|(k, _)| k.image == key.image && k.mirror == key.mirror && k.note == key.note && *k != key);
-            cache.made.push((key.clone(), Arc::new(Cover { frames, total })));
-            let drop = cache.made.len().saturating_sub(2);
-            cache.made.drain(..drop);
+            cache.made.retain(|(k, _, asked)| *k != key && (asked.elapsed() < self.showing || k.image == key.image && k.mirror == key.mirror && k.note == key.note));
+            cache.made.push((key.clone(), Arc::new(Cover { frames, total }), Instant::now()));
+            while cache.made.len() > 2 {
+                let Some(old) = cache.made.iter().position(|(_, _, asked)| asked.elapsed() >= self.showing) else { break };
+                cache.made.remove(old);
+            }
             cache.failed.retain(|(k, _)| *k != key);
         }
         cache.loading.retain(|k| *k != key);
@@ -245,6 +258,27 @@ impl CpuStep for CoverStep {
 
 // ── The plugin ────────────────────────────────────────────────────────
 
+/// A picture read for the card, on a thread of its own as a big one takes a while.
+struct PictureRead {
+    /// The file somebody picked, which becomes the wait screen only now that it could be read; None for the one it already is.
+    picked: Option<String>,
+    /// Which read this is: only the latest of its kind counts.
+    number: u64,
+    /// Why the image picked before this couldn't be used, to say with the picture.
+    pick_error: String,
+    height: u32,
+    pictures: Result<Vec<(Rgb, f64)>, PictureError>,
+}
+
+/// Why a picked image can't be used, as the start of a sentence.
+fn picture_problem(e: &PictureError) -> String {
+    match e {
+        PictureError::File(e) => os_message(e),
+        PictureError::TooBig => tr("The image is too big to open"),
+        PictureError::Unreadable(_) => tr("Telescope can't read that file as an image"),
+    }
+}
+
 /// A message for an io error as the system words it ("No space left on device"), without Rust's "(os error 28)".
 fn os_message(e: &std::io::Error) -> String {
     telescope_core::system::os_words(e)
@@ -290,6 +324,11 @@ pub struct WaitScreenPlugin {
     /// An animation in the card: its pictures, which one shows and which round of ticks this is.
     animation: Vec<(Rgb, f64)>,
     shown_frame: usize,
+    /// What the reading threads have finished.
+    read: Arc<Mutex<Vec<PictureRead>>>,
+    /// The numbers of the last pick and of the last look at the current picture.
+    picks: u64,
+    looks: u64,
 }
 
 impl WaitScreenPlugin {
@@ -320,6 +359,9 @@ impl WaitScreenPlugin {
             picking: None,
             animation: Vec::new(),
             shown_frame: 0,
+            read: Arc::default(),
+            picks: 0,
+            looks: 0,
         }
     }
 
@@ -549,14 +591,78 @@ impl WaitScreenPlugin {
         })
     }
 
-    /// Redraws the card; pick_error is why the image just chosen couldn't be kept, if it couldn't.
-    fn refresh(&mut self, host: &mut dyn Host, pick_error: &str) {
-        host.cancel_schedule(TICK);
+    /// How tall the picture in the card is, in the camera's shape.
+    fn preview_height(&self, host: &dyn Host) -> u32 {
         let (w, h) = self.size(host);
-        let height = (PREVIEW_W as f64 * h as f64 / w as f64).round_ties_even().max(1.0) as u32;
-        let pictures = self.image_path.as_deref().map(|p| wait_screen::read_image_frames(p, PREVIEW_W, height)).unwrap_or_default();
-        let unreadable = self.image_path.is_some() && pictures.is_empty();
-        self.animation = if pictures.is_empty() { wait_screen::load_frames(None, PREVIEW_W, height) } else { pictures };
+        (PREVIEW_W as f64 * h as f64 / w as f64).round_ties_even().max(1.0) as u32
+    }
+
+    /// Redraws the card; pick_error is why the image just chosen couldn't be used, if it couldn't. An own image follows once it's read.
+    fn refresh(&mut self, host: &mut dyn Host, pick_error: &str) {
+        let height = self.preview_height(host);
+        self.looks += 1;
+        match self.image_path.clone() {
+            Some(path) => {
+                host.set_ui_props("wait-screen", &self.props(host, pick_error, false, (PREVIEW_W, height)));
+                self.read_picture(host, path, false, height, pick_error);
+            }
+            None => self.put_pictures(host, wait_screen::load_frames(None, PREVIEW_W, height), height, pick_error, false),
+        }
+    }
+
+    /// Reads path for the card on a thread, which posts PICTURE_READ.
+    fn read_picture(&mut self, host: &mut dyn Host, path: String, picked: bool, height: u32, pick_error: &str) {
+        let (number, pick_error) = (if picked { self.picks } else { self.looks }, pick_error.to_string());
+        let (read, poster) = (self.read.clone(), host.poster());
+        let threaded = poster.is_some();
+        let work = move || {
+            // A decoder that panics on a broken file is one that can't read it
+            let pictures = std::panic::catch_unwind(|| wait_screen::try_image_frames(&path, PREVIEW_W, height))
+                .unwrap_or_else(|_| Err(PictureError::Unreadable("the decoder panicked".into())));
+            if let Err(e) = &pictures {
+                log::warn!("Wait screen image {path:?} didn't load: {e}");
+            }
+            let done = PictureRead { picked: picked.then_some(path), number, pick_error, height, pictures };
+            read.lock().unwrap_or_else(|e| e.into_inner()).push(done);
+            if let Some(poster) = poster {
+                poster.post(PICTURE_READ, Value::Null);
+            }
+        };
+        if !threaded {
+            work();
+            self.on_pictures_read(host);
+        } else if let Err(e) = std::thread::Builder::new().name("wait-screen-read".into()).spawn(work) {
+            log::warn!("Couldn't start reading the wait screen image: {e}");
+            host.set_ui_props("wait-screen", &self.props(host, &os_message(&e), false, (PREVIEW_W, height)));
+        }
+    }
+
+    fn on_pictures_read(&mut self, host: &mut dyn Host) {
+        let done = std::mem::take(&mut *self.read.lock().unwrap_or_else(|e| e.into_inner()));
+        for read in done {
+            let latest = if read.picked.is_some() { self.picks } else { self.looks };
+            if self.shut || read.number != latest {
+                continue;
+            }
+            match (read.picked, read.pictures) {
+                (None, Ok(pictures)) => self.put_pictures(host, pictures, read.height, &read.pick_error, false),
+                (None, Err(_)) => self.put_pictures(host, wait_screen::load_frames(None, PREVIEW_W, read.height), read.height, &read.pick_error, true),
+                (Some(path), Ok(pictures)) => match self.set_image(host, Some(&path)) {
+                    Ok(()) => {
+                        self.looks += 1;
+                        self.put_pictures(host, pictures, read.height, "", false);
+                    }
+                    Err(why) => self.refresh(host, &why),
+                },
+                (Some(_), Err(e)) => self.refresh(host, &picture_problem(&e)),
+            }
+        }
+    }
+
+    /// Shows these pictures in the card.
+    fn put_pictures(&mut self, host: &mut dyn Host, pictures: Vec<(Rgb, f64)>, height: u32, pick_error: &str, unreadable: bool) {
+        host.cancel_schedule(TICK);
+        self.animation = pictures;
         self.shown_frame = 0;
         host.set_ui_props("wait-screen", &self.props(host, pick_error, unreadable, (PREVIEW_W, height)));
         self.show_frame(host);
@@ -592,9 +698,20 @@ impl WaitScreenPlugin {
         self.picking = host.pick_file(&dialog);
     }
 
+    /// Uses the image at path once it could be read, or the default screen at once.
     fn pick(&mut self, host: &mut dyn Host, path: Option<&str>) {
-        let error = self.set_image(host, path).err().unwrap_or_default();
-        self.refresh(host, &error);
+        self.picks += 1;
+        match path.filter(|p| !p.is_empty()) {
+            Some(path) => {
+                host.set_ui_props("wait-screen", &json!({"picture-note": tr("Opening the image…"), "picture-detail": "", "picture-kind": "status_dim"}));
+                let height = self.preview_height(host);
+                self.read_picture(host, path.to_string(), true, height, "");
+            }
+            None => {
+                let error = self.set_image(host, None).err().unwrap_or_default();
+                self.refresh(host, &error);
+            }
+        }
     }
 }
 
@@ -662,6 +779,7 @@ impl Plugin for WaitScreenPlugin {
                     host.refresh_frame_step();
                 }
             }
+            Event::Posted { owner, token, .. } if owner == NAME && token == PICTURE_READ => self.on_pictures_read(host),
             Event::TimerFired { owner, token } if owner == NAME && token == TICK => self.tick(host),
             Event::RequestDone { request, ok, data, .. } if self.picking == Some(*request) => {
                 self.picking = None;
@@ -743,6 +861,7 @@ impl Plugin for WaitScreenPlugin {
             host.schedule_save();
             self.cover_changed(host);
             self.show(host);
+            host.set_ui_props("wait-screen", &json!({"mirror-checked": self.mirror}));
         }
         Ok(())
     }

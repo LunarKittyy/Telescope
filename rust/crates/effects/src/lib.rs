@@ -25,6 +25,8 @@ pub mod cpu;
 pub mod cube;
 pub mod cv_draw;
 pub mod desk;
+#[cfg(test)]
+mod effect_costs;
 pub mod face_exposure;
 pub mod filters;
 pub mod filters_cpu;
@@ -62,3 +64,4 @@ pub mod stereo_plugin;
 pub mod tag;
 pub mod transforms;
 pub mod vision_row;
+pub mod whole_blur;

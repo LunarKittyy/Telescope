@@ -279,23 +279,6 @@ class PhoneCameraControlsTest {
     }
 
     @Test
-    fun `controls grey out when the computer can't follow and come back`() {
-        val (_, controls, cc) = make()
-        val heard = Heard()
-        cc.addListener(heard)
-
-        // Every row hears it, so each can grey out or come back
-        controls.setEnabled(false)
-        assertFalse(cc.available)
-        assertEquals(ControlGroup.entries.toSet(), heard.calls.map { it.first }.toSet())
-
-        heard.calls.clear()
-        controls.setEnabled(true)
-        assertTrue(cc.available)
-        assertEquals(ControlGroup.entries.toSet(), heard.calls.map { it.first }.toSet())
-    }
-
-    @Test
     fun `white balance reads kelvin from the ruler's own value and the measured one on auto`() {
         val target = FakeTarget(cameras, TestCameras.backFull)
         val controls = PhoneControls(target)

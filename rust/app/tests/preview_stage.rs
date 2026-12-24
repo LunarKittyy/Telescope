@@ -881,7 +881,7 @@ fn camera_tip(s: &Stage, text: &str) -> bool {
     s.send(WindowEvent::PointerMoved { position: LogicalPosition::new(p.x + size.width / 2.0, p.y + size.height / 2.0) });
     // Just after a change tips wait longer (Tips.quiet-factor)
     s.r.skip(1400);
-    let shown = s.says(text);
+    let shown = ElementHandle::find_by_element_id(&s.r.w.ui, "TipBody::more").next().is_some() && s.text("camera-tip") == text;
     s.send(WindowEvent::PointerMoved { position: LogicalPosition::new(600.0, 200.0) });
     s.r.skip(20);
     shown
@@ -1092,7 +1092,7 @@ impl telescope_core::vision::VisionService for Vision {
     fn tracked_people(&self, _source_id: &str) -> (Vec<serde_json::Value>, u32) {
         (Vec::new(), 0)
     }
-    fn view_turned(&self, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
+    fn view_turned(&self, _source_id: &str, _old: telescope_core::vision::Turn, _new: telescope_core::vision::Turn) {}
     fn drop_stream(&self, _source_id: &str) {}
     fn set_power_saving(&self, _on: bool) {}
     fn diagnostics(&self) -> Vec<(String, String)> {

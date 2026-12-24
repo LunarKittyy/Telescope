@@ -219,7 +219,12 @@ class StillCapture(
     }
 
     private fun begin(id: String, request: StillRequest, caps: StillCaps, cameraId: String) {
-        if (stopped) return
+        if (stopped) {
+            // Asked for as the stream stopped, after stop() had failed the one there was
+            jobs.fail(id, "interrupted", "The stream stopped before the photo")
+            onBusy(false)
+            return
+        }
         val device = controller.stillDevice()
         if (device == null || controller.stillSession() == null && !request.ownSession) {
             jobs.fail(id, "camera_off", "The camera isn't running")
@@ -798,13 +803,14 @@ class StillCapture(
         }
         val cam = controller.stillCamera()
         val id = r.physicalId ?: cam?.id
-        if (id == null || result == null) { close(output, image); writes.decrementAndGet(); return }
+        if (id == null || result == null) { close(output, image); writes.decrementAndGet(); jobs.fileLost(r.id, file); return }
         val chars = manager.getCameraCharacteristics(id)
         val physical = if (r.physicalId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             result.physicalCameraTotalResults?.get(id) else null
         if (r.request.desktopTransforms && r.physicalId != null && physical == null) {
             close(output, image)
             writes.decrementAndGet()
+            jobs.fileLost(r.id, file)
             end(r, "failed", "The phone didn't report the photo's physical lens metadata")
             return
         }
@@ -832,7 +838,7 @@ class StillCapture(
                 if (r.active && r.written >= r.expected) end(r, null, null)
             }
         } catch (e: Exception) {
-            file.delete()
+            jobs.fileLost(r.id, file)
             onError("still.write", e)
             handler()?.post { if (r.active) end(r, "failed", "The phone couldn't save the photo") }
         } finally {

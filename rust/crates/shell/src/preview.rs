@@ -169,7 +169,7 @@ pub fn use_gpu_painter(factory: GpuPainterFactory) {
 fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     let have = adapter.features();
     if cfg!(target_os = "linux") {
-        have & wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
+        have & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
     } else if cfg!(windows) {
         let wanted = if adapter.get_info().backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
         if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
@@ -246,6 +246,24 @@ fn adapters_to_try(instance: &wgpu::Instance, preference: Option<wgpu::PowerPref
     ordered
 }
 
+/// `limits` with what laying a picture out for the camera in one compute pass takes (media's gpu_pack.rs), where the device gets the feature for it.
+fn layout_limits(limits: wgpu::Limits, adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let has = adapter.limits();
+    if !surface_features(adapter).contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS) || has.max_storage_buffers_per_shader_stage < 1 || has.max_compute_invocations_per_workgroup < 32 {
+        return limits;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage.max(1),
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..limits
+    }
+}
+
 /// The card's limits, but with a small binding count: DX12 sizes its shader-visible descriptor heap from it.
 fn window_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
     let mut limits = adapter.limits();
@@ -274,7 +292,7 @@ fn open_wgpu(select: &mut dyn FnMut(slint::wgpu_30::WGPUConfiguration) -> Result
                 let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                     label: Some("telescope window"),
             required_features: surface_features(&adapter),
-                    required_limits: window_limits(&adapter),
+                    required_limits: layout_limits(window_limits(&adapter), &adapter),
                     memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
                     ..Default::default()
                 })).map_err(|e| e.to_string())?;
@@ -306,7 +324,7 @@ fn open_wgpu(select: &mut dyn FnMut(slint::wgpu_30::WGPUConfiguration) -> Result
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope window"),
                     required_features: surface_features(&adapter),
-            required_limits: window_limits(&adapter),
+            required_limits: layout_limits(window_limits(&adapter), &adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
         })).map_err(|e| e.to_string())?;
@@ -658,28 +676,29 @@ pub fn wants_frames(popout_seen: bool, card: bool, window_seen: bool) -> bool {
     popout_seen || (card && window_seen)
 }
 
-/// Which of a stream's new frames the window's card paints: every second one, counted in frames so the gaps stay even at any
-/// rate, or all of them.
+/// One frame in how many the card paints while the stream is too much for the computer: never less than ten a second.
+pub fn sparse(fps: u32) -> u32 {
+    (fps / 10).max(1)
+}
+
+/// Which of a stream's new frames the window's card paints: one in every few, counted in frames so the gaps stay even at any rate.
 #[derive(Default)]
 pub struct Cadence {
     seen: u64,
-    skip_next: bool,
+    /// New frames to leave out before the next one is painted.
+    skip: u32,
 }
 
 impl Cadence {
-    /// Whether to paint the newest frame. `always` is for a frame that has to be shown whatever the count, or all of them.
-    pub fn due(&mut self, number: u64, every_frame: bool, always: bool) -> bool {
-        if every_frame || always {
-            self.seen = number;
-            self.skip_next = true;
+    /// Whether to paint the newest frame when one in `every` is. `always` is for a frame that has to be shown whatever the count.
+    pub fn due(&mut self, number: u64, every: u32, always: bool) -> bool {
+        let new = std::mem::replace(&mut self.seen, number) != number;
+        if always || every <= 1 || (new && self.skip == 0) {
+            self.skip = every.max(2) - 1;
             return true;
         }
-        if number == self.seen {
-            return false;
-        }
-        self.seen = number;
-        self.skip_next = !self.skip_next;
-        self.skip_next
+        self.skip = self.skip.min(every - 1).saturating_sub(new as u32);
+        false
     }
 }
 
@@ -688,38 +707,46 @@ mod tests {
     use super::*;
 
     // Frames as a timer that looks several times sees them: each new one a few times
-    fn painted(cadence: &mut Cadence, frames: std::ops::Range<u64>, every_frame: bool) -> Vec<u64> {
-        frames.filter(|&n| (0..3).map(|_| cadence.due(n, every_frame, false)).filter(|d| *d).count() > 0).collect()
+    fn painted(cadence: &mut Cadence, frames: std::ops::Range<u64>, every: u32) -> Vec<u64> {
+        frames.filter(|&n| (0..3).map(|_| cadence.due(n, every, false)).filter(|d| *d).count() > 0).collect()
     }
 
     #[test]
     fn the_card_paints_every_second_frame_however_often_it_looks() {
         let mut c = Cadence::default();
-        assert!(c.due(1, false, true), "a new stream's first frame shows at once");
-        assert_eq!(painted(&mut c, 2..10, false), [3, 5, 7, 9]);
+        assert!(c.due(1, 2, true), "a new stream's first frame shows at once");
+        assert_eq!(painted(&mut c, 2..10, 2), [3, 5, 7, 9]);
     }
 
     #[test]
     fn numbers_needn_t_be_neighbours() {
         // Frame numbers are shared by all the streams
         let mut c = Cadence::default();
-        let got: Vec<u64> = [10, 13, 14, 20, 21, 30].into_iter().filter(|&n| c.due(n, false, false)).collect();
+        let got: Vec<u64> = [10, 13, 14, 20, 21, 30].into_iter().filter(|&n| c.due(n, 2, false)).collect();
         assert_eq!(got.len(), 3, "{got:?}");
     }
 
     #[test]
     fn smooth_paints_every_frame_and_going_back_keeps_the_gaps_even() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..5, true), [1, 2, 3, 4]);
-        assert_eq!(painted(&mut c, 5..9, false), [6, 8]);
+        assert_eq!(painted(&mut c, 1..5, 1), [1, 2, 3, 4]);
+        assert_eq!(painted(&mut c, 5..9, 2), [6, 8]);
     }
 
     #[test]
     fn a_frame_that_has_to_show_doesn_t_upset_the_count() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..4, false), [1, 3]);
-        assert!(c.due(4, false, true));
-        assert_eq!(painted(&mut c, 5..8, false), [6]);
+        assert_eq!(painted(&mut c, 1..4, 2), [1, 3]);
+        assert!(c.due(4, 2, true));
+        assert_eq!(painted(&mut c, 5..8, 2), [6]);
+    }
+
+    #[test]
+    fn a_computer_that_is_behind_paints_ten_a_second_and_catches_up_at_once_after() {
+        assert_eq!([15, 24, 30, 48, 60].map(sparse), [1, 2, 3, 4, 6]);
+        let mut c = Cadence::default();
+        assert_eq!(painted(&mut c, 1..20, sparse(60)), [1, 7, 13, 19]);
+        assert_eq!(painted(&mut c, 20..25, 2), [21, 23], "not after the rest of the long gap");
     }
 
     #[test]

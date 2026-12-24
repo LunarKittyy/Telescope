@@ -139,13 +139,13 @@ fn the_cards_have_what_their_plugins_use() {
     has_what_the_plugin_uses(&mut qr, &["switch-toggled-by-hand", "notify-toggled", "copy-clicked"]);
     let mut background = BackgroundPlugin::new();
     compile(&mut background);
-    has_what_the_plugin_uses(&mut background, &["mode-picked", "blur-moved", "edges-moved", "picture-clicked", "download-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut background, &["mode-picked", "blur-moved", "edges-moved", "cut-in-moved", "picture-clicked", "high-quality-toggled", "cutout-download-clicked", "reset-clicked"]);
     let mut privacy = PrivacyBlurPlugin::new();
     compile(&mut privacy);
-    has_what_the_plugin_uses(&mut privacy, &["switch-toggled-by-hand", "mode-picked", "now-clicked", "download-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut privacy, &["control", "download-clicked", "reset-clicked"]);
     let mut filters = telescope_effects::filters::FiltersPlugin::new();
     compile(&mut filters);
-    has_what_the_plugin_uses(&mut filters, &["switch-toggled-by-hand", "slider-moved", "download-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut filters, &["control", "download-clicked", "reset-clicked"]);
     let mut framing = FramingPlugin::new();
     compile(&mut framing);
     has_what_the_plugin_uses(&mut framing, &[
@@ -157,9 +157,23 @@ fn the_cards_have_what_their_plugins_use() {
     // Cinema tools has a card, and its colours and sliders in the Video tab
     let mut cinema = CinemaPlugin::new();
     compile(&mut cinema);
-    has_what_the_plugin_uses(&mut cinema, &["tool-toggled", "guide-picked", "scope-picked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut cinema, &["control", "reset-clicked"]);
     let section = cinema.settings_sections().remove(0);
-    ui_has(&section.ui, &["colour-picked", "peaking-moved", "zebra-moved", "size-picked", "reset-clicked"]);
+    ui_has(&section.ui, &["control", "reset-clicked"]);
+    // Every kind of control with everything a script can write about it, on a card and in Settings
+    let row = |key: &str, more: serde_json::Value| {
+        let mut c = serde_json::json!({"key": key, "tip": "Tip", "icon": "blur", "shortcut": "Do it", "needs": "on", "section": "Heading"});
+        c.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        c
+    };
+    let all = serde_json::json!({"title": "All {of} \"them\"", "tip": "Tip", "icon": "blur", "reset": "Back", "controls": [
+        {"key": "on", "switch": "On", "header": true}, row("plain", serde_json::json!({"switch": "Switch"})), row("much", serde_json::json!({"slider": "Slider", "unit": " %"})),
+        row("more", serde_json::json!({"slider": "Under it", "under": "much"})), row("mode", serde_json::json!({"choice": "Choice", "options": [["a", "A"], ["b", "B"]]})), row("now", serde_json::json!({"button": "Button"})),
+    ]});
+    let all = telescope_core::controls::Controls::from_json("all", &all, telescope_ui_kit::has_icon).unwrap().note("Note", "Detail");
+    ui_has(&all.card().unwrap().ui, &["control", "reset-clicked"]);
+    ui_has(&all.in_settings("video", 1, "vision", "words".into()).settings_sections()[0].ui, &["control", "reset-clicked"]);
+    a_control_can_have_any_key();
     // On Air has no card: a button in the header and its tab in Settings
     let mut on_air = OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()));
     ui_has(&on_air.header_widget().expect("a header button"), &["clicked"]);
@@ -168,6 +182,26 @@ fn the_cards_have_what_their_plugins_use() {
         "trigger-picked", "page-toggled", "new-link-clicked", "address-picked", "copy-clicked", "url-edited", "method-picked", "on-edited",
         "off-edited", "test-clicked", "sign-reset-clicked", "webhook-reset-clicked",
     ]);
+}
+
+/// A script's keys can be words that Card, the card's own text or Slint already have, or another control's key with an ending.
+fn a_control_can_have_any_key() {
+    let keys = ["strength", "strength_text", "text", "value", "width", "height", "x", "title", "tip", "icon", "hue", "visible", "active", "enabled", "idle", "blocked", "reset_shown", "reset_clicked", "control", "vision_text", "problem", "root", "parent", "self", "if", "in", "property", "float"];
+    for kind in ["switch", "slider", "choice", "button"] {
+        let list: Vec<serde_json::Value> = keys.iter().map(|key| {
+            let mut c = serde_json::json!({"key": key, "options": [["a", "A"], ["b", "B"]]});
+            c[kind] = serde_json::json!("Label");
+            if kind == "slider" && *key != "width" {
+                c["under"] = serde_json::json!("width");
+            }
+            if ["switch", "button"].contains(&kind) {
+                c["needs"] = serde_json::json!("visible");
+            }
+            c
+        }).collect();
+        let card = telescope_core::controls::Controls::from_json("any", &serde_json::json!({"title": "Any", "reset": "Back", "controls": list}), telescope_ui_kit::has_icon).unwrap();
+        ui_has(&card.card().unwrap().ui, &["control", "reset-clicked"]);
+    }
 }
 
 #[test]

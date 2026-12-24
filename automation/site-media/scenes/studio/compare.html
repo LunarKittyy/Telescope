@@ -24,6 +24,8 @@ figcaption { color: var(--quiet); font-size: 13px; margin-bottom: 6px; }
 .shot img { display: block; max-width: 100%; height: auto; }
 .shot i { position: absolute; outline: 2px solid var(--mark); outline-offset: 1px; border-radius: 2px; pointer-events: none; }
 .plain .shot i { display: none; }
+#notes { margin: 8px 24px 0; padding-left: 18px; color: var(--quiet); }
+#notes:empty { display: none; }
 .none { color: var(--quiet); padding: 40px 0; }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 @media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
@@ -36,6 +38,7 @@ figcaption { color: var(--quiet); font-size: 13px; margin-bottom: 6px; }
   <select id="run" aria-label="Language and look"></select>
   <label><input type="checkbox" id="marks" checked> Mark differences</label>
 </header>
+<ul id="notes"></ul>
 <main id="list"></main>
 <script>
 const D = /*DATA*/null;
@@ -43,6 +46,7 @@ const $ = id => document.getElementById(id);
 const make = (tag, text, more = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, more);
 $("count").textContent = D.changed.length ? `${D.changed.length} of ${D.total} pictures changed` : `Nothing changed in ${D.total} pictures`;
 $("builds").textContent = `${D.titles.before} to ${D.titles.after}${D.width ? `, windows ${D.width} px wide` : ""}${D.failed.length ? `, ${D.failed.length} couldn't be drawn` : ""}`;
+for (const note of D.notes ?? []) $("notes").append(make("li", note));
 $("run").append(new Option("All languages and looks", ""), ...D.runs.map(r => new Option(`${r.replace("-", ", ")} (${D.changed.filter(c => c.group === r).length})`, r)));
 function shot(title, side, boxes) {
   const f = make("figure");

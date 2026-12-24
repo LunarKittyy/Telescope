@@ -589,6 +589,22 @@ fn phone_ready_start_with_idle_stop_stays_stopped() {
 }
 
 #[test]
+fn stop_with_another_phone_shown_doesnt_start_that_phone() {
+    let mut r = Rig::new();
+    r.start_on("ready");
+    r.ready("p1", true);
+    r.stream_runs();
+    // a second phone next to it, which the panels show from here on
+    r.event(Event::DeviceChanged { source_id: "p2".into() });
+    r.stream_ends();
+    r.ready("p2", true);
+    assert_eq!(r.starts(), [false], "stopped by hand, so it stays stopped");
+    r.ready("p2", false);
+    r.ready("p2", true);
+    assert_eq!(r.starts(), [false, false], "a new arrival starts it");
+}
+
+#[test]
 fn watch_start_without_idle_stop_keeps_streaming() {
     let mut r = Rig::watching();
     r.stop_idle("off");

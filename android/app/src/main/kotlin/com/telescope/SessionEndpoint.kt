@@ -19,12 +19,9 @@ data class SessionSnapshot(
     val phoneName: String,
     // The other paired computer a running or starting stream belongs to, when it isn't the one asking.
     val streamingFor: String? = null,
-    // Runs Dynamic over UDP from the desktop's reports (UdpLink); a desktop keeps Dynamic on TCP for a phone without it.
-    val udpDynamic: Boolean = false,
     // The phone's two clocks sampled as the answer is made, so the desktop can turn frame capture times into its own clock.
     @SerialName("clock_boot_ns") val clockBootNs: Long? = null,
     @SerialName("clock_mono_ns") val clockMonoNs: Long? = null,
-    val presence: Int = 0,
 )
 
 // appVersion/build: lets the desktop say which app needs updating instead of just "unreachable".
@@ -35,13 +32,8 @@ data class Hello(
     val phoneName: String,
     val appVersion: String = "",
     val build: Int = 0,
-    val presence: Int = 0,
     // Over USB only: the main screen is in front, where a pairing offer sent over adb lands
     val pairable: Boolean? = null,
-    // 1: this app can carry the session over a USB accessory link (AccessoryLink); the desktop on Linux then asks the phone to switch.
-    val accessory: Int = 0,
-    // It pairs over that link too. A field of its own: desktops from before it only know accessory 1
-    val accessoryPairing: Boolean = false,
 )
 
 // What a /v1/pair step answers: ok, or why not (error, and seconds to wait), plus the step's own fields
@@ -92,6 +84,12 @@ internal fun stopForComputer(service: StopTarget?, computer: PairedComputer?): B
     return true
 }
 
+// Runs [step] where [post] puts it and waits until it's done, though no longer than [timeoutMs].
+internal fun runAndWait(timeoutMs: Long, post: (Runnable) -> Boolean, step: () -> Unit) {
+    val done = java.util.concurrent.CountDownLatch(1)
+    if (post(Runnable { try { step() } finally { done.countDown() } })) done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+}
+
 // Counts the app screens on show: the first one up and the last one gone are the only changes anyone needs to hear of.
 class VisibleScreens(private val onFirst: () -> Unit, private val onNone: () -> Unit) {
     private var count = 0
@@ -120,8 +118,7 @@ object SessionEndpoint {
 
     private val owners = mutableSetOf<String>()
     private var server: SessionServer? = null
-    private val oldServers = mutableMapOf<Int, SessionServer>()
-    private val oldPorts = SessionServer.oldPortsFor(BuildConfig.BUILD_TYPE)
+    private var oldServer: SessionServer? = null
     val oldComputer = OldComputerNotice()
     private var announcer: LanAnnouncer? = null
     private var presence: PresenceWorker? = null
@@ -151,7 +148,10 @@ object SessionEndpoint {
         if (watchdog == null) {
             watchdog = java.util.Timer("session-rebind", true).apply {
                 schedule(object : java.util.TimerTask() {
-                    override fun run() = rebind(app)
+                    override fun run() {
+                        storageFull = !PhoneTls.save(app) or !PairedComputers.save(app)
+                        rebind(app)
+                    }
                 }, REBIND_MS, REBIND_MS)
             }
         }
@@ -171,9 +171,11 @@ object SessionEndpoint {
     @Synchronized
     private fun rebind(app: Context) {
         if (owners.isEmpty()) return
-        if (server?.listening != true || oldServers.size < oldPorts.size) bind(app)
+        if (server?.listening != true || oldPortMissing) bind(app)
         else announcer?.start(SessionServer.DEFAULT_PORT)
     }
+
+    private val oldPortMissing: Boolean get() = SessionServer.opensOldPort(BuildConfig.BUILD_TYPE) && oldServer?.listening != true
 
     // Callers are often the main thread: the first start makes the TLS identity (keys and a file) and opens the port, so a worker does both
     private val binder = lazy { java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "session-bind").apply { isDaemon = true } } }
@@ -189,7 +191,7 @@ object SessionEndpoint {
         // A server whose bind failed or whose accept loop died is replaced, not kept forever.
         if (server?.listening == true) {
             announcer?.start(SessionServer.DEFAULT_PORT)  // retries an announcement that failed; a no-op otherwise
-            bindOldPorts(app)
+            bindOldPort(app)
             return
         }
         server?.stop()
@@ -205,40 +207,42 @@ object SessionEndpoint {
                 pairing = NetworkPairing.requests,
                 certSha256 = { PhoneTls.identity(app).fingerprint },
                 pairable = { NetworkPairing.requests.inFront },
+                onOldComputer = { oldComputer.asked(it) },
             ).also { it.start() }
         } catch (e: Exception) {
             android.util.Log.e("SessionEndpoint", "Could not start the session server", e)  // storage full saving the identity, say
             null
         }
         if (server?.listening == true) announcer = LanAnnouncer(app).also { it.start(SessionServer.DEFAULT_PORT) }
-        if (server?.listening == true) bindOldPorts(app)
-        portBusyListener?.invoke(portBusy)
+        if (server?.listening == true) bindOldPort(app)
+        portBusy = server?.portBusy == true
     }
 
-    // The old ports, only to tell an older Telescope on a computer to update. Busy ones (an older phone app) are retried.
-    private fun bindOldPorts(app: Context) {
-        for (port in oldPorts) {
-            if (oldServers[port]?.listening == true) continue
-            oldServers.remove(port)?.stop()
-            val old = try {
-                SessionServer.forOldPort(
-                    port = port,
-                    computers = { PairedComputers.list(app) },
-                    commands = ServiceSessionCommands(app),
-                    socketFactory = PhoneTls.identity(app).serverSocketFactory(),
-                    localOnly = { StreamPrefs.localOnly(app) },
-                    onOldPortContact = { oldComputer.knocked(it) },
-                ).also { it.start() }
-            } catch (e: Exception) {
-                null
-            }
-            if (old?.listening == true) oldServers[port] = old
+    // Only to tell an older Telescope on a computer to update. Retried while something else has the port.
+    private fun bindOldPort(app: Context) {
+        if (!oldPortMissing) return
+        oldServer?.stop()
+        oldServer = try {
+            SessionServer.forOldPort(
+                port = SessionServer.OLD_PORT,
+                computers = { PairedComputers.list(app) },
+                commands = ServiceSessionCommands(app),
+                socketFactory = PhoneTls.identity(app).serverSocketFactory(),
+                localOnly = { StreamPrefs.localOnly(app) },
+                onOldComputer = { oldComputer.asked(it) },
+            ).also { it.start() }
+        } catch (e: Exception) {
+            null
         }
     }
 
     // Another app holds the session port: the main screen says so instead of the phone just not answering.
-    @Volatile var portBusyListener: ((Boolean) -> Unit)? = null
-    val portBusy: Boolean @Synchronized get() = server?.portBusy == true
+    @Volatile var portBusy = false
+        private set
+
+    // The key or the pairings couldn't be saved: they work until the app closes, and are saved as soon as there's room
+    @Volatile var storageFull = false
+        private set
 
     // Local only was toggled: announce or go quiet to match.
     @Synchronized
@@ -262,8 +266,9 @@ object SessionEndpoint {
         watchdog = null
         server?.stop()
         server = null
-        oldServers.values.forEach { it.stop() }
-        oldServers.clear()
+        portBusy = false
+        oldServer?.stop()
+        oldServer = null
         announcer?.stop()
         announcer = null
     }
@@ -354,6 +359,9 @@ open class StartWindow(private val clock: () -> Long) {
 
 object SessionStartWindow : StartWindow({ android.os.SystemClock.elapsedRealtime() })
 
+// Well inside the 3 s a computer waits for an answer
+private const val STOP_WAIT_MS = 1_500L
+
 // Holds app Context only: socket thread may outlive component that acquired endpoint.
 private class ServiceSessionCommands(private val context: Context) : SessionCommands {
 
@@ -382,8 +390,9 @@ private class ServiceSessionCommands(private val context: Context) : SessionComm
         // A start still queued (no instance yet, or one before onStartCommand) must not open the camera after this stop
         SessionStartWindow.abort(computer?.id)
         if (service == null) return ControlResult(ok = true)
-        // On the main thread like every other stop, not this socket thread racing them, and checked again there.
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
+        // On the main thread like every other stop, not this socket thread racing them, and checked again there. Answered once it
+        // ran: the computer may start again right after, and a start that still found this stream would be told it's on
+        runAndWait(STOP_WAIT_MS, android.os.Handler(android.os.Looper.getMainLooper())::post) {
             val live = CameraStreamService.instance
             stopForComputer(live?.let { svc ->
                 object : StopTarget {
@@ -410,7 +419,6 @@ private class ServiceSessionCommands(private val context: Context) : SessionComm
             phoneId = PairedComputers.phoneId(context),
             phoneName = PairedComputers.phoneName(context),
             streamingFor = service?.otherOwner(computer)?.name,
-            udpDynamic = true,
             clockBootNs = SystemClock.elapsedRealtimeNanos(),
             clockMonoNs = System.nanoTime(),
         )

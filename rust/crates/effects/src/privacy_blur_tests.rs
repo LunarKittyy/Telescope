@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::background::tests::Ctx;
+use crate::cpu::Rgb;
+use crate::whole_blur::{blur_planes, blurred};
 use std::sync::Mutex;
 use telescope_core::frame::PixelFormat;
 use telescope_core::testing::FakeHost;
@@ -113,12 +115,17 @@ impl Rig {
     }
 
     fn switch_on(&mut self) {
-        self.ui("switch-toggled-by-hand", vec![json!(true)]);
+        self.ui("control", vec![json!("on"), json!(1)]);
+    }
+
+    fn blur_now(&mut self) {
+        let on = !self.plugin.controls.on("now");
+        self.ui("control", vec![json!("now"), json!(i32::from(on))]);
     }
 
     fn set_mode(&mut self, mode: &str) {
         let i = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-        self.ui("mode-picked", vec![json!(i)]);
+        self.ui("control", vec![json!("mode"), json!(i)]);
     }
 
     /// This many people found in each update for this many seconds, at the quick rate.
@@ -188,14 +195,21 @@ fn nothing_blurs_with_the_switch_off() {
 }
 
 #[test]
+fn blur_now_can_be_clicked_while_the_switch_is_off() {
+    let card = Rig::new().plugin.controls.markup(0);
+    let button = card.lines().find(|l| l.contains("Button {")).unwrap();
+    assert!(button.contains("enabled: active;"), "{button}");
+}
+
+#[test]
 fn blur_now_works_without_anyone_found() {
     let mut rig = Rig::new();
     assert_eq!(rig.plugin.get_config()["on"], json!(false));
     assert!(!rig.wanted());
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert!(rig.wanted());
     assert_eq!(rig.process(), blurred(&stripes()));
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert!(!rig.wanted());
     assert_eq!(rig.process(), stripes());
 }
@@ -282,6 +296,126 @@ fn a_stream_seen_for_the_first_time_starts_from_what_tracking_knows() {
 }
 
 #[test]
+fn a_stream_that_restarts_with_someone_there_comes_back_blurred() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(2, 0.5);
+    rig.host.restarting = true;
+    rig.plugin.on_stream_stop(&mut rig.host);
+    rig.host.restarting = false;
+    // the first frames, before anyone is looked for again
+    assert_eq!(rig.process(), blurred(&stripes()));
+    rig.see(1, OFF_S + 1.0);
+    assert_eq!(rig.process(), stripes());
+    // a real stop starts over: blurred until someone was looked for, clear with one person
+    rig.see(2, 0.5);
+    rig.plugin.on_stream_stop(&mut rig.host);
+    assert_eq!(rig.process(), blurred(&stripes()));
+    rig.see(1, EVERY);
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn a_stream_that_starts_with_the_switch_on_is_blurred_until_people_were_looked_for() {
+    let mut rig = Rig::new();
+    rig.host.streaming = false;
+    rig.plugin.set_config(&json!({"on": true})).unwrap();
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    rig.host.streaming = true;
+    rig.event(Event::StreamsChanged { count: 1 });
+    let mut step = rig.step();
+    assert_eq!(step.touch(&rig.ctx), Touch::Changes);
+    assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()));
+    assert_eq!(rig.host.hiding.last(), Some(&(FIRST_LOOK.to_string(), Some("phone".to_string()), true)), "photos nobody presses for go on");
+    // two people: never clear in between
+    rig.see(2, EVERY);
+    assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()));
+    assert_eq!(rig.host.hiding.last(), Some(&(FIRST_LOOK.to_string(), Some("phone".to_string()), false)));
+    rig.see(1, OFF_S + 1.0);
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn the_picture_is_left_alone_only_while_there_is_nobody_to_hide() {
+    let mut rig = Rig::new();
+    let idle = |step: &dyn CpuStep| (step.idle(Some("phone"), false), step.idle(None, false));
+    assert_eq!(idle(&*rig.step()), (true, false), "the switch is off, and a stream nobody named may need it");
+    rig.switch_on();
+    rig.see(1, 1.0);
+    let step = rig.step();
+    assert_eq!(idle(&*step), (true, false));
+    assert!(!step.idle(Some("another phone"), false), "nobody has looked for people there yet");
+    // The step a stream already has wakes up with the count, before a new one is handed out
+    rig.see(2, EVERY);
+    assert!(!idle(&*step).0 && !idle(&*rig.step()).0);
+    rig.see(1, OFF_S + 1.0);
+    assert!(idle(&*rig.step()).0);
+    rig.blur_now();
+    assert!(!idle(&*step).0 && !idle(&*rig.step()).0);
+}
+
+#[test]
+fn a_stream_isnt_kept_blurred_when_people_cant_be_looked_for() {
+    for state in [vision::MISSING, vision::FAILED] {
+        let mut rig = Rig::new();
+        rig.host.streaming = false;
+        rig.host.vision = Some(state.into());
+        rig.plugin.set_config(&json!({"on": true})).unwrap();
+        rig.plugin.on_plugins_ready(&mut rig.host);
+        rig.host.streaming = true;
+        assert_eq!(rig.process(), stripes(), "{state}");
+        // The download finished or it loads after all: what is on show stays clear
+        rig.host.vision = Some(vision::LOADING.into());
+        rig.event(Event::VisionStateChanged { state: vision::LOADING.into() });
+        assert_eq!(rig.process(), stripes(), "{state}");
+    }
+}
+
+#[test]
+fn a_camera_that_was_off_starts_blurred_too() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(1, 0.5);
+    assert_eq!(rig.process(), stripes());
+    rig.plugin.on_camera_off(&mut rig.host);
+    assert_eq!(rig.process(), blurred(&stripes()));
+    rig.see(1, EVERY);
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn a_restart_for_another_size_doesnt_blur_someone_alone() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(1, 0.5);
+    rig.host.restarting = true;
+    rig.plugin.on_stream_stop(&mut rig.host);
+    rig.host.streaming = false;
+    rig.event(Event::StreamsChanged { count: 0 });
+    rig.host.streaming = true;
+    rig.event(Event::StreamsChanged { count: 1 });
+    rig.host.restarting = false;
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn blur_now_is_still_on_after_telescope_restarts() {
+    let mut rig = Rig::new();
+    rig.blur_now();
+    let kept = rig.plugin.get_config();
+    assert!(rig.host.calls.iter().any(|c| c == "schedule_save"), "nothing saves it");
+    assert_eq!(rig.plugin.preset_config().get("now"), None, "a preset would switch it on");
+    let mut later = Rig::new();
+    later.plugin.set_config(&kept).unwrap();
+    later.plugin.on_plugins_ready(&mut later.host);
+    assert_eq!(later.process(), blurred(&stripes()));
+    // and off again it isn't written down
+    later.blur_now();
+    assert_eq!(later.process(), stripes());
+    assert_eq!(later.plugin.get_config().get("now"), None);
+}
+
+#[test]
 fn people_on_a_stream_that_isnt_shown_are_ignored() {
     let mut rig = Rig::new();
     rig.switch_on();
@@ -304,9 +438,9 @@ fn keys_do_what_the_card_does() {
     assert_eq!(rig.plugin.get_config()["mode"], json!("wait"));
     // a key held flips it, and letting go puts it back
     rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
-    assert!(rig.plugin.now);
+    assert!(rig.plugin.controls.on("now"));
     rig.plugin.release_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
-    assert!(!rig.plugin.now);
+    assert!(!rig.plugin.controls.on("now"));
     rig.event(Event::PhonesChanged { count: 0 });
     assert!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({})).is_none());
 }
@@ -334,7 +468,7 @@ fn settings_round_trip_and_shutdown_lets_go() {
     rig.plugin.set_config(&json!({"on": 1, "mode": "sparkles"})).unwrap();
     assert_eq!(rig.plugin.get_config(), json!({"on": false, "mode": "blur"}));
     rig.plugin.set_config(&json!({"on": true, "mode": "wait"})).unwrap();
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     rig.plugin.shutdown(&mut rig.host);
     assert!(!rig.wanted());
     assert_eq!(rig.host.events.last(), Some(&Event::CoverRequested { owner: "Privacy blur".into(), on: false, note: None }));
@@ -369,7 +503,7 @@ fn it_copes_with_vision_being_absent() {
     // no people ever come, and nothing blurs by itself
     assert_eq!(rig.process(), stripes());
     // by hand still works, and so does the wait screen choice
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert_eq!(rig.process(), blurred(&stripes()));
     rig.set_mode("wait");
     assert_eq!(rig.asks(), [true]);
@@ -380,7 +514,7 @@ fn it_copes_with_vision_being_absent() {
 #[test]
 fn an_i420_frame_goes_through_too() {
     let mut rig = Rig::new();
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     let mut frame = Frame::new(64, 36, PixelFormat::I420, vec![128; PixelFormat::I420.size(64, 36)]);
     frame.data_mut()[..64 * 36].iter_mut().enumerate().for_each(|(i, v)| *v = if i % 2 == 0 { 40 } else { 200 });
     let mut step = rig.step();
@@ -482,11 +616,11 @@ fn the_automatic_blur_keeps_frames_running_so_nobody_walks_in_unseen() {
     assert!(rig.host.frames_wanted.is_empty());
     rig.switch_on();
     assert!(rig.host.frames_wanted.contains("Privacy blur"), "a paused stream would send clear frames on waking");
-    rig.ui("switch-toggled-by-hand", vec![json!(false)]);
+    rig.ui("control", vec![json!("on"), json!(0)]);
     assert!(rig.host.frames_wanted.is_empty());
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert!(rig.host.frames_wanted.is_empty(), "Blur now needs no people count");
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     rig.switch_on();
     rig.plugin.shutdown(&mut rig.host);
     assert!(rig.host.frames_wanted.is_empty(), "switching the plugin off lets go too");
@@ -495,15 +629,15 @@ fn the_automatic_blur_keeps_frames_running_so_nobody_walks_in_unseen() {
 #[test]
 fn reset_puts_the_mode_back_and_keeps_the_switch() {
     let mut rig = Rig::new();
-    let ui = |rig: &mut Rig, cb: &str, args: Vec<Value>| rig.plugin.on_ui(&mut rig.host, &UiEvent { ui: "card".into(), callback: cb.into(), args });
-    ui(&mut rig, "switch-toggled-by-hand", vec![json!(true)]);
-    ui(&mut rig, "mode-picked", vec![json!(1)]);
-    assert!(rig.plugin.reset_shown());
-    ui(&mut rig, "reset-clicked", vec![]);
+    let reset_shown = |rig: &Rig| rig.plugin.controls.card().unwrap().ui.props["reset-shown"] == json!(true);
+    rig.switch_on();
+    rig.set_mode("wait");
+    assert!(reset_shown(&rig));
+    rig.ui("reset-clicked", vec![]);
     let mut want = PrivacyBlurPlugin::new().get_config();
     want["on"] = json!(true);
     assert_eq!(rig.plugin.get_config(), want);
-    assert!(!rig.plugin.reset_shown());
+    assert!(!reset_shown(&rig));
     assert!(rig.host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"reset-shown\":false")));
     assert!(rig.host.calls.iter().any(|c| c == "schedule_save"));
 }
@@ -537,9 +671,9 @@ fn the_host_is_told_when_it_starts_and_stops_hiding_and_not_while_it_only_has_it
     assert_eq!(told(&rig).last(), Some(&(NAME.to_string(), Some("phone".to_string()), false)));
     assert_eq!(told(&rig).len(), 3);
     // Blur now hides with nobody found
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert_eq!(told(&rig).last(), Some(&(NAME.to_string(), Some("phone".to_string()), true)));
-    rig.ui("now-clicked", vec![]);
+    rig.blur_now();
     assert_eq!(told(&rig).last(), Some(&(NAME.to_string(), Some("phone".to_string()), false)));
 }
 
@@ -553,9 +687,29 @@ fn a_blurred_stream_stays_reported_hidden_while_another_is_in_front() {
     rig.host.focused = Some("laptop".into());
     rig.plugin.on_focus_gained(&mut rig.host, &stream);
     let told = rig.host.hiding.clone();
-    assert_eq!(told.last(), Some(&(NAME.to_string(), Some("laptop".to_string()), false)));
+    assert_eq!(told.iter().rfind(|(owner, _, _)| owner == NAME), Some(&(NAME.to_string(), Some("laptop".to_string()), false)));
     assert_eq!(told.iter().rev().find(|(_, id, _)| id.is_none()).map(|(_, _, on)| *on), Some(true), "a stream never in front still reads blurring");
     // the phone's last word is still that it hides
     let last_for = |id: &str| told.iter().rev().find(|(_, s, _)| s.as_deref() == Some(id)).map(|(_, _, on)| *on);
     assert_eq!(last_for("phone"), Some(true));
+}
+
+#[test]
+fn blur_now_is_told_for_every_stream_again_while_one_behind_the_panels_is_blurred_already() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(2, 0.5);
+    rig.plugin.on_focus_lost(&mut rig.host);
+    rig.host.focused = Some("laptop".into());
+    rig.plugin.on_focus_gained(&mut rig.host, &StreamInfo { source_id: "x".into(), url: "url".into(), session: 0 });
+    rig.host.hiding.clear();
+    rig.blur_now();
+    let every: Vec<bool> = rig.host.hiding.iter().filter(|(_, id, _)| id.is_none()).map(|(_, _, on)| *on).collect();
+    assert_eq!(every, [false, true], "a third stream starts blurring now, and nobody was told");
+}
+
+#[test]
+fn tools_outside_the_window_can_list_these_settings() {
+    let listed = PrivacyBlurPlugin::new().settings();
+    assert_eq!(listed.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["mode"], "its switch isn't for tools outside the window");
 }
