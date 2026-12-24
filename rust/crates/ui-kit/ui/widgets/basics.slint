@@ -56,15 +56,17 @@ export global Touched {
 export component TouchRing inherits Rectangle {
     in property <string> setting;
     in property <length> radius: Theme.r-ctl;
+    // How far outside its parent it goes
+    in property <length> outside: Theme.u(1.5);
     out property <string> control-kind: "outline";
     if setting != "": Rectangle {
         for t in Touched.items: Rectangle {
             if t.id == root.setting: Rectangle {
-                x: -Theme.u(1.5);
-                y: -Theme.u(1.5);
-                width: root.width + Theme.u(3);
-                height: root.height + Theme.u(3);
-                border-radius: radius + Theme.u(1.5);
+                x: -outside;
+                y: -outside;
+                width: root.width + 2 * outside;
+                height: root.height + 2 * outside;
+                border-radius: radius + outside;
                 border-width: t.changed ? Theme.stroke : Theme.u(0.5);
                 border-color: Theme.accent;
                 opacity: t.on ? 1 : 0;

@@ -799,6 +799,8 @@ export component ConnectionCard inherits Card {
     in property <string> update-text;
     in property <bool> update-enabled: true;
     in property <bool> route-shown;
+    // The route goes for every phone, and there are several
+    in property <bool> several-phones;
     // False for a source that isn't a phone: its card is the status line alone
     in property <bool> route-row-shown: true;
     // 0 Automatic, 1 USB, 2 Wi-Fi
@@ -996,6 +998,8 @@ export component ConnectionCard inherits Card {
                 hue: root.hue;
                 enabled: route-shown;
                 changed: route-current != 0;
+                HorizontalLayout {
+                spacing: Theme.gap;
                 Segmented {
                     hue: root.hue;
                     horizontal-stretch: 1;
@@ -1009,6 +1013,8 @@ export component ConnectionCard inherits Card {
                     current <=> root.route-current;
                     accessible-description: @tr("Automatic: USB when the phone's plugged in, Wi-Fi otherwise.");
                     picked(i) => { root.route-picked(i); }
+                }
+                if several-phones: VerticalLayout { alignment: center; Tag { text: @tr("All phones"); detail: @tr("There's one choice for all your paired phones, not one for each."); tint: Theme.ink2; } }
                 }
             }
         }

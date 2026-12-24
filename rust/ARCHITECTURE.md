@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: 5abe9814d -->
+<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: b4c238058 -->
 # How the desktop app is put together
 
 How the desktop app in `rust/` is split up and the rules behind that split, for people changing the code. [crates/shell/README.md](crates/shell/README.md) covers how the window is built and [docs/development/writing-plugins.md](../docs/development/writing-plugins.md) is the guide to writing a plugin. [docs/development/packaging.md](../docs/development/packaging.md#the-update-path) has the update path from the old Python app.
@@ -47,6 +47,8 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 **Don't count on registration order.** While one plugin is in `setup()` the ones after it don't exist yet. Emit again from `on_plugins_ready()` whatever the others follow.
 
 **A frame's path is written down.** Each plugin that changes frames names its `FrameStage` (view, geometry, reading, background, effects, colour, privacy, overlay, combine, cover, final) and frames go through the stages in that order. Pick the stage by what has to come before and after and ignore where a plugin sits in `shell::plugins::ORDER`, which only orders plugins within a stage. A plugin whose work belongs at two places in the path (Filters cleans up before the grade and finishes after it) names the second place through `Plugin::staged_frame_steps`, which hands out steps with a stage each. Frame steps run in the Colour stage after the colour pipeline's own, which is how a step can follow the grade.
+
+**A plugin reports whether it's on.** The bottom bar shows the **Active cards** from `Plugin::switched_on` and switches each with `set_switched_on`. A card with a header switch in its `Controls` has both already. The shell asks after a plugin was called, never on a timer and not at all while they're hidden in Settings. `app/tests/whats_on.rs` fails for a built-in card that has neither and isn't in its `NOT_LISTED` with a reason. `Switched::setting` is what a plugin is set to while on. The list keeps it for each row and hands it back to `set_switched_on`, no matter what switched the plugin off. Plugins don't remember it themselves. A card that isn't only about the shown camera explains that in `PluginInfo::all_cameras`, the tooltip of its tag.
 
 **Cards fold without plugins knowing.** The window folds cards from what the kit's widgets built. A plugin builds its card completely and must not list titles or call fold code.
 
@@ -154,6 +156,7 @@ The English is written in the code. `python tools/i18n.py extract` in `rust/` fi
 - `app/tests/architecture.rs` checks that crates only meet through `core`, that no plugin uses another plugin or the window and that the pieces the window drives don't use it
 - `app/tests/plugin_removal.rs` checks that every optional plugin can be left out
 - `app/tests/cards_with_a_phone.rs` checks that every optional plugin's card shows and its first switch works with the real Connection and saved phones (a plugin with no card for a phone goes in its `NO_CARD` list)
+- `app/tests/whats_on.rs` checks that every card can be an active card or is in `NOT_LISTED` with a reason and that switching off and on there loses nothing
 - `plugin-host/tests/lua.rs` checks that the plugin API only changes on purpose
 - `app/tests/stream_*.rs` check who hears which hook as streams start, stop and change focus
 - `app/tests/texts_in_code.rs` and `core/tests/i18n.rs` check that every text in the code is in the template and in each language's catalogue and that a translation can't break a `{field}`

@@ -1027,6 +1027,61 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
+/// The window while `effects` are on, with the active cards' "list" or right-click "menu" open, with them "hidden" or beside more "pins", and as with several cameras or not.
+fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, several: bool) -> Setup {
+    let mut config = main_window_config(true);
+    let settings = json!({
+        "background": {"mode": "blur"}, "colour_grading": {"on": true, "temperature": 20}, "filters": {"on": true, "clarity": 30}, "fun_pack": {"effect": "vhs"},
+        "framing": {"on": true}, "face_exposure": {"on": true}, "privacy_blur": {"on": true}, "cinema": {"zebras": true}, "qr_reader": {"on": true},
+        "name_tag": {"on": true, "name": "Alex"}, "microphone": {"enabled": true},
+    });
+    let on: serde_json::Map<String, Value> = effects.iter().map(|name| (name.to_string(), settings[*name].clone())).collect();
+    for (name, value) in &on {
+        config["plugin_configs"][name] = value.clone();
+    }
+    config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+    config["selected_device"] = json!("phone-1");
+    config["devices"] = json!({"phone-1": {"plugin_configs": on}});
+    let mut names: Vec<&str> = effects.to_vec();
+    names.push("photos");
+    Setup {
+        page: Page::WindowTop,
+        every_optional: false,
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            start_stream(w, "phone-1", None);
+            telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            w.process();
+            if several {
+                telescope_shell::scenes::show_several_cameras(w, "Pixel 8");
+            }
+            wait(w, 100);
+            match open {
+                "list" => { let _ = w.ui.invoke("open-whats-on", &[]); }
+                "hidden" => w.show_active_cards(false),
+                "pins" => {
+                    let stat = |id: &str, name: &str, icon: &str, value: &str| telescope_core::bar::BarStat::new(&format!("stats.{id}"), name, icon, value);
+                    let stats = [stat("cpu", "Processor", "chip", "38%"), stat("memory", "Memory", "memory", "255 MB"), stat("temperature", "Phone temperature", "thermometer", "41.5 °C")];
+                    let mut st = w.state.borrow_mut();
+                    st.bar.offer("stats", &stats);
+                    stats.iter().rev().for_each(|s| { st.bar.pin(&s.id, true); });
+                    drop(st);
+                    w.process();
+                }
+                "menu" => {
+                    telescope_shell::scenes::on_active_cards(w, true, (width, 900.0));
+                    wait(w, 400);
+                    telescope_shell::scenes::on_active_cards(w, false, (width, 900.0));
+                    wait(w, 1000);
+                }
+                _ => {}
+            }
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes { every_card: true, all: true, vcam_ready: true, ..Changes::default() })), with_plugins_on(config, &names), width, 900.0)
+    }
+}
+
 /// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
 fn mcp_scene(state: Mcp, page: Page, width: f32) -> Setup {
     MCP_CLIENTS.with(|c| c.borrow_mut().clear());
@@ -1585,6 +1640,13 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
+        // The active cards in the bottom bar: with names, the list with several cameras, the menu that hides them, the bar without them and with more stats, and what is left in a narrow window
+        Scene::new("main-whats-on", || whats_on(&["background", "framing", "microphone"], 1380.0, "", false)),
+        Scene::new("main-whats-on-menu", || whats_on(&["background", "framing", "microphone"], 1380.0, "menu", false)),
+        Scene::new("main-whats-on-pins", || whats_on(&["background", "framing", "microphone"], 1100.0, "pins", false)),
+        Scene::new("main-whats-on-hidden", || whats_on(&["background", "framing", "microphone"], 1380.0, "hidden", false)),
+        Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, "list", true)),
+        Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, "", false)),
         // translation_scenes_window.banner_plugins_off*: built-ins switched off in Plugins
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),
@@ -2109,6 +2171,11 @@ pub fn all() -> Vec<Scene> {
             ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
         }));
     }
+    // General down to its last section, Layout
+    scenes.push(Scene::new("settings-general-tall", || Setup {
+        page: Page::Settings("general".into()),
+        ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, 900.0)
+    }));
     scenes.push(Scene::new("settings-plugins", || {
         let changes = Changes { sources: true, every_card: true, stats: true, on_air: true, streaming: true, mcp: true, all: true, ..Changes::default() };
         Setup { page: Page::Settings("plugins".into()), ..Setup::window(Some(services_with(quiet(), changes)), with_photos_off(main_window_config(true)), SETTINGS_SIZE.0, SETTINGS_SIZE.1) }

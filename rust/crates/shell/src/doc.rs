@@ -45,6 +45,8 @@ pub struct CardPlace {
     pub fold_key: String,
     /// The plugin group, for its colour.
     pub category: String,
+    /// What it does to every camera (PluginInfo::all_cameras), in English: the window's source is the same in every language.
+    pub all_cameras: String,
 }
 
 #[derive(Clone, Debug)]
@@ -56,7 +58,7 @@ pub struct HeaderPlace {
 /// The window's document. cards are in registration order; panels says where each one shows. editor is the joined picture's, which the Cameras window shows.
 pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], editor: Option<&Piece>) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar, Announce, Voice } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, OnEntry, CardOrder, TopBar, Announce, Voice } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
     out.push_str("import { CamerasDialog, CameraPlace, CameraChoice } from \"shell/cameras.slint\";\n");
@@ -122,6 +124,13 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     for card in cards.iter().filter(|c| c.piece.iface.card) {
         let id = &card.piece.id;
         out.push_str(&format!("    out property <string> {id}-card-title: {id}.title;\n    out property <image> {id}-card-icon: {id}.icon;\n"));
+    }
+    // Scrolls a card's column so the card starts at the top, unless all of it is in view already
+    for (i, card) in cards.iter().enumerate() {
+        let id = &card.piece.id;
+        let column = |m: usize| cols[m].iter().position(|(list, _)| list.contains(&i)).unwrap_or(0);
+        let modes: String = (0..3).map(|m| format!("        if (root.mode == {m}) {{ root.scroll{c} = clamp({id}.y + root.s{c}, 0px, max(0px, root.col{c}-full - root.view-h)); }}\n", c = column(m))).collect();
+        out.push_str(&format!("    public function show-{id}() {{\n        if ({id}.y >= 0px && {id}.y + {id}.height <= root.view-h) {{ return; }}\n{modes}    }}\n"));
     }
 
     // What the top bar's pieces can give up, for deciding when its buttons drop to their icons
@@ -349,12 +358,13 @@ fn card_element(i: usize, card: &CardPlace, cards: &[CardPlace], cols: &[[(Vec<u
             format!("({p}.y + ({p}.visible ? {p}.height + {GAP}px : 0px))")
         }
     });
+    let everywhere = if card.all_cameras.is_empty() || !card.piece.iface.card { String::new() } else { format!("                all-cameras: root.several-cameras ? {} : \"\";\n", telescope_core::controls::text(&card.all_cameras)) };
     let extra = if card.region == Region::Center { mode_expr(|m| format!("root.extra{}", place(m).0)) } else { "0px".into() };
     let cache = if caches(card) { "                cache-rendering-hint: true;\n" } else { "" };
     // The stage's card isn't one of the cards the Card order dialog lists
     let reorderable = if card.region == Region::Center || !card.piece.iface.card { "" } else { "                reorderable: true;\n" };
     format!(
-        "            {id} := {id}C {{\n                x: {x};\n                y: {y};\n                width: {w};\n                height: self.preferred-height + {extra};\n                fold-key: root.card-folds ? {key} : \"\";\n                hue: Theme.plugin-hue({cat});\n{reorderable}{cache}            }}\n",
+        "            {id} := {id}C {{\n                x: {x};\n                y: {y};\n                width: {w};\n                height: self.preferred-height + {extra};\n                fold-key: root.card-folds ? {key} : \"\";\n                hue: Theme.plugin-hue({cat});\n{reorderable}{everywhere}{cache}            }}\n",
         key = quote(&card.fold_key),
         cat = quote(&card.category),
     )
@@ -399,11 +409,26 @@ export component TelescopeWindow inherits Window {
     in property <length> bar-status-x: Theme.u(8);
     in property <length> bar-status-room;
     in property <bool> bar-status-shown: true;
+    // What is on (whats_on.rs), and whether several cameras stream
+    in property <[OnEntry]> on-chips;
+    in property <[OnEntry]> on-rows;
+    in property <string> on-count;
+    in property <string> on-camera;
+    in property <int> on-split;
+    in property <bool> several-cameras;
+    callback on-opening;
+    public function open-whats-on() { footer.open-whats-on(); }
+    callback on-switched(string, bool);
+    callback on-picked(string);
+    callback on-hidden;
     // What bar.rs needs to lay the pins out: the bar's width, the room at its edges and between pins, and the chip's width
     out property <length> bar-width: root.width;
     out property <length> bar-pad: Theme.u(8);
     out property <length> bar-gap: Theme.u(8);
     out property <length> bar-chip: Theme.u(14);
+    out property <length> bar-free: footer.least;
+    out property <bool> bar-word-cut: footer.word-cut;
+    changed bar-free => { root.bar-resized(); }
     callback bar-resized;
     callback bar-pin-measured(string, length, length);
     callback bar-drag-started(string);
@@ -683,7 +708,7 @@ const BODY_BOTTOM: &str = r#"        }
         ColumnScrollbar { x: root.bar1x - root.bar1-before; before: root.bar1-before; after: root.bar1-after; height: root.view-h; visible: root.bar1 && root.c1w > 0; content: root.col1-full; viewport: root.view-h; offset <=> root.scroll1; }
         ColumnScrollbar { x: root.bar2x - root.bar2-before; before: root.bar2-before; after: root.bar2-after; height: root.view-h; visible: root.bar2 && root.c2w > 0; content: root.col2-full; viewport: root.view-h; offset <=> root.scroll2; }
     }
-    Footer {
+    footer := Footer {
         cache-rendering-hint: true;
         x: 0;
         y: root.height - 40px;
@@ -705,6 +730,15 @@ const BODY_BOTTOM: &str = r#"        }
         drag-ended(id) => { root.bar-drag-ended(id); }
         pin-nudged(id, right) => { root.bar-nudged(id, right); }
         unpin(id) => { root.bar-unpin(id); }
+        on-chips: root.on-chips;
+        on-rows: root.on-rows;
+        on-count: root.on-count;
+        on-camera: root.on-camera;
+        on-split: root.on-split;
+        on-opening => { root.on-opening(); }
+        on-switched(id, on) => { root.on-switched(id, on); }
+        on-picked(id) => { root.on-picked(id); }
+        on-hidden => { root.on-hidden(); }
     }
     }
     card-order := CardOrderDialog {
@@ -813,7 +847,7 @@ export component Hinted inherits Card {
     #[test]
     fn every_card_takes_its_plugins_group_colour() {
         let (piece, _) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
-        let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into() }];
+        let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: String::new() }];
         let doc = window(&cards, &Panels::default(), &[], None);
         assert!(doc.contains("hue: Theme.plugin-hue(\"sound\");"), "{doc}");
     }
@@ -824,8 +858,8 @@ export component Hinted inherits Card {
         let (other, f0) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
         let (preview, f1) = piece("p1", "plugins/preview/card.slint", "Stage", STAGE);
         let cards = vec![
-            CardPlace { piece: other, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into() },
-            CardPlace { piece: preview, region: Region::Center, fold_key: "preview/Stage".into(), category: "preview".into() },
+            CardPlace { piece: other, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: String::new() },
+            CardPlace { piece: preview, region: Region::Center, fold_key: "preview/Stage".into(), category: "preview".into(), all_cameras: String::new() },
         ];
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "sound");
@@ -842,7 +876,7 @@ export component Hinted inherits Card {
         i_slint_backend_testing::init_no_event_loop();
         let height = |region: Region| {
             let (p0, f0) = piece("p0", "plugins/one/card.slint", "Hinted", HINTED);
-            let cards = vec![CardPlace { piece: p0, region, fold_key: "one/Hinted".into(), category: "preview".into() }];
+            let cards = vec![CardPlace { piece: p0, region, fold_key: "one/Hinted".into(), category: "preview".into(), all_cameras: String::new() }];
             let mut panels = Panels::default();
             panels.place(region, 0, false, "preview");
             let text = window(&cards, &panels, &[], None);
@@ -909,7 +943,7 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
         let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
         let (p2, f2) = piece("p2", "plugins/c/card.slint", "Stage", STAGE);
-        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into() };
+        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: String::new() };
         let cards = vec![place(p0, Region::Left, "a"), place(p1, Region::Center, "b"), place(p2, Region::Right, "c")];
         let mut panels = Panels::default();
         panels.place(Region::Left, 0, false, "preview");
@@ -938,7 +972,7 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
         let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
         let (p2, f2) = piece("p2", "plugins/c/card.slint", "Stage", STAGE);
-        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into() };
+        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: String::new() };
         let cards = vec![place(p0, Region::Left, "a"), place(p1, Region::Center, "b"), place(p2, Region::Right, "c")];
         let mut panels = Panels::default();
         panels.place(Region::Left, 0, false, "preview");
@@ -985,8 +1019,8 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/camera_control/card.slint", "CameraCard", camera);
         let (p1, f1) = piece("p1", "plugins/stage/card.slint", "Stage", STAGE);
         let cards = vec![
-            CardPlace { piece: p0, region: Region::Right, fold_key: "camera_control/Camera".into(), category: "camera".into() },
-            CardPlace { piece: p1, region: Region::Center, fold_key: "stage/Stage".into(), category: "preview".into() },
+            CardPlace { piece: p0, region: Region::Right, fold_key: "camera_control/Camera".into(), category: "camera".into(), all_cameras: String::new() },
+            CardPlace { piece: p1, region: Region::Center, fold_key: "stage/Stage".into(), category: "preview".into(), all_cameras: String::new() },
         ];
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "camera");
