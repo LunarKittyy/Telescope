@@ -71,10 +71,6 @@ pub(super) fn is_eos_m(model: &str) -> bool {
     model.find("EOS M").is_some_and(|at| model[at + 5..].chars().next().is_none_or(|c| c.is_ascii_digit() || c == ' '))
 }
 
-fn stopped() -> String {
-    "stopped".into()
-}
-
 impl PtpCamera {
     /// Takes one photo to the computer and gives its files, `expect` of them (RAW and JPEG are two); none is fetched once `stop` is true.
     pub(super) fn take_picture(&mut self, expect: usize, stop: &dyn Fn() -> bool) -> Result<Vec<Shot>, Incomplete> {
@@ -151,15 +147,12 @@ impl PtpCamera {
         Err(Incomplete::refused("the camera stayed busy"))
     }
 
-    /// Runs an operation until the camera stops saying it is busy, or `until` passes, or the camera is stopped.
+    /// Runs an operation until the camera stops saying it is busy, or `until` passes. The shutter has opened, so a stream that stops doesn't end it.
     fn busy_until(&mut self, op: u16, params: &[u32], until: Instant) -> Result<(), String> {
         loop {
             let reply = self.t.transact(op, params, None)?;
             if reply.code != ptp::RC_DEVICE_BUSY {
                 return if reply.ok() { Ok(()) } else { Err(format!("the camera refused operation {op:#06x} ({:#06x})", reply.code)) };
-            }
-            if self.is_stopped() {
-                return Err(stopped());
             }
             if Instant::now() >= until {
                 return Err("the camera stayed busy".into());
@@ -226,9 +219,6 @@ impl PtpCamera {
     /// None when time ran out.
     fn next_object(&mut self, until: Instant) -> Result<Option<(u32, String, bool)>, String> {
         loop {
-            if self.is_stopped() {
-                return Err(stopped());
-            }
             match self.maker {
                 Maker::Canon => {
                     if let Some(added) = self.canon_added.pop_front() {
@@ -297,9 +287,6 @@ impl PtpCamera {
         }
         let mut data = Vec::with_capacity(size as usize);
         while (data.len() as u32) < size {
-            if self.is_stopped() {
-                return Err(stopped());
-            }
             let want = (size - data.len() as u32).min(PIECE);
             let piece = ptp::run(self.t.as_mut(), OP_GET_PARTIAL_OBJECT, &[handle, data.len() as u32, want], None)?.data;
             if piece.is_empty() || piece.len() > want as usize {
