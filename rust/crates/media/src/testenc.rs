@@ -115,6 +115,12 @@ pub fn greys(standard: Standard, values: &[u8], w: u32, h: u32, gop: u32) -> Opt
     Some(ended(standard, packets))
 }
 
+/// Greys in H.265 the way encoders with an open GOP send them: a key picture every 8, then pictures that are shown before it and need the ones from before it too.
+pub fn h265_open_gop(values: &[u8], w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
+    encode("libx265", values, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
+           &[("preset", "ultrafast"), ("g", "8"), ("bf", "3"), ("x265-params", "open-gop=1:b-adapt=0:scenecut=0:repeat-headers=1:log-level=none")])
+}
+
 /// Greys as bare access units, with no delimiter, each picture cut into `slices` slices. None without libx264.
 #[cfg(test)]
 pub fn h264_bare(values: &[u8], w: u32, h: u32, slices: u32) -> Option<Vec<Vec<u8>>> {

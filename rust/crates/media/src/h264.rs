@@ -1849,6 +1849,35 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn after_a_loss_no_h265_picture_is_shown_that_needs_a_lost_one() {
+        use telescope_core::h264::{Config, Converter};
+        let values: Vec<u8> = (0..32).map(|i| 30 + i * 6).collect();
+        let Some(units) = testenc::h265_open_gop(&values, 320, 240) else { return };
+        let is = |unit: &[u8], kinds: std::ops::RangeInclusive<u8>| start_codes(unit).iter().any(|&(_, at)| kinds.contains(&Standard::H265.kind(unit[at])));
+        let second_key = units.iter().enumerate().filter(|(_, unit)| is(unit, 21..=21)).nth(1).expect("a second key picture").0;
+        assert!(is(&units[second_key + 1], 8..=9), "it is followed by pictures from before it");
+        let _turn = card_test();
+        for hardware in [false, true] {
+            let mut converter = Converter::new(Config::from_extradata(Standard::H265, &[]).unwrap());
+            let mut dec = H264::new(Standard::H265, hardware, None).unwrap();
+            let mut shown = Vec::new();
+            for (n, unit) in units.iter().enumerate() {
+                // Two pictures in the first group never come
+                if n == 3 || n == 4 {
+                    converter.lose_sync();
+                    continue;
+                }
+                let Some(unit) = converter.unit(unit).unwrap() else { continue };
+                if let Some(frame) = dec.feed(&unit.data).0 {
+                    let near = |v: &&u8| (mean(&frame) - f64::from(**v)).abs() < 2.5;
+                    shown.push(*values.iter().find(near).unwrap_or_else(|| panic!("a wrong picture after {shown:?}: {}", mean(&frame))));
+                }
+            }
+            assert!(shown.is_sorted() && shown.len() > 12, "{shown:?} on {:?}", dec.hw());
+        }
+    }
+
+    #[test]
     fn h265_starts_beside_a_running_decoder_at_a_key_picture_with_its_parameter_sets() {
         let values = [60, 90, 120, 150, 180, 210];
         let Some(packets) = testenc::greys(Standard::H265, &values, 320, 240, 4) else { return };
