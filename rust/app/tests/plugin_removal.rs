@@ -256,7 +256,7 @@ fn init() {
 }
 
 /// A window with the built-in plugins but left_out, saving to folder.
-fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
+pub fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
     build_on(folder, left_out, Arc::new(OneCamera))
 }
 

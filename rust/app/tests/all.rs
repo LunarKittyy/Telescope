@@ -103,6 +103,7 @@ mod stop_all_label;
 mod stream_camera_off;
 mod stream_canvas;
 mod stream_hand_over;
+mod stream_http;
 mod stream_log_names;
 mod stream_output_ui;
 mod stream_per_camera;
