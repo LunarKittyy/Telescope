@@ -41,30 +41,15 @@ export global StatusColors {
 }
 
 // The header's controls are one size, a little bigger than a card's: the bar's height less its padding
-// The header's icon button: the kit's, a little bigger.
-export component HeaderIconButton inherits Rectangle {
-    in property <image> icon;
-    in property <length> icon-size: Theme.icon;
-    in property <string> label;
-    in property <string> tip;
-    in property <string> tip-detail;
-    in property <bool> enabled: true;
-    callback clicked;
-    width: Theme.u(18);
+// The header's Settings and Cameras: an icon with its word, the same button as Presets.
+export component HeaderIconButton inherits Button {
     height: Theme.u(18);
-    accessible-role: none;
-    IconButton {
-        width: parent.width;
-        height: parent.height;
-        raised: true;
-        icon: root.icon;
-        icon-size: root.icon-size;
-        label: root.label;
-        tip: root.tip;
-        tip-detail: root.tip-detail;
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
-    }
+    has-icon: true;
+    collapsed-icon-size: Theme.icon;
+    tip: self.text;
+    // Never cut short: the window makes it its icon instead
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
 }
 
 // Start streaming: the one white button in the window (violet in Classic), black with a white outline while streaming (red in Classic).

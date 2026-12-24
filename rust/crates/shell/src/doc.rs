@@ -130,6 +130,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     out.push_str(&format!("    property <length> bar-saving: start-button.bar-saving + {};\n", room("bar-saving")));
     out.push_str(&format!("    property <length> bar-give: start-button.bar-give + {};\n", room("bar-give")));
     out.push_str(&format!("    property <length> bar-label: start-button.bar-label + {};\n", room("bar-label")));
+    out.push_str(&format!("    property <length> bar-words: settings-button.word-room + cameras-button.word-room + {};\n", room("bar-words")));
 
     // What closing up the bar's gaps gains: those inside the left group, and those between the groups
     let left = headers.iter().filter(|h| !h.right).count().saturating_sub(1);
@@ -449,6 +450,7 @@ export component TelescopeWindow inherits Window {
     init => {
         WindowBox.width = self.width;
         WindowBox.height = self.height;
+        TopBar.bare = short-of-room;
         TopBar.short = short-of-labels;
         TopBar.icons = short-of-words;
     }
@@ -467,12 +469,15 @@ export component TelescopeWindow inherits Window {
     in property <length> least-width: 560px;
     in property <length> least-height: 520px;
     // Never narrower than the top bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
-    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse));
-    // What the bar needs with everything in full. It doesn't follow what is showing, so showing less can't undo itself
-    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px);
-    // Gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
+    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse) - (TopBar.bare ? 0px : bar-words));
+    // What the bar needs with everything but bar-words in full. It doesn't follow what is showing, so showing less can't undo itself
+    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px) - (TopBar.bare ? 0px : bar-words);
+    // The words on Sources, Settings and Cameras go before anything else gives way (the half pixel keeps a rounded sum from flipping them back)
+    property <bool> short-of-room: root.mode == 2 || root.width < in-full + bar-give + bar-words - (TopBar.bare ? 0px : 0.5px);
+    // Then gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
     property <bool> short-of-labels: root.width < in-full;
     property <bool> short-of-words: root.width < in-full - bar-squeeze - bar-label;
+    changed short-of-room => { TopBar.bare = self.short-of-room; }
     changed short-of-labels => { TopBar.short = self.short-of-labels; }
     changed short-of-words => { TopBar.icons = self.short-of-words; }
     min-width: narrowest;
@@ -525,21 +530,20 @@ const HEADER: &str = r#"
             }
             VerticalLayout {
                 alignment: center;
-                HeaderIconButton {
+                settings-button := HeaderIconButton {
                     icon: Icons.v-gear;
-                    icon-size: Theme.icon;
-                    label: @tr("Settings");
-                    tip: @tr("Settings");
+                    text: @tr("Settings");
+                    collapsed: TopBar.bare;
+                    tip-detail: @tr("Switch plugins on or off, change the look and language and set how Telescope streams.");
                     clicked => { root.settings-clicked(); }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                HeaderIconButton {
+                cameras-button := HeaderIconButton {
                     icon: Icons.grid;
-                    icon-size: Theme.icon;
-                    label: @tr("Cameras");
-                    tip: @tr("Cameras");
+                    text: @tr("Cameras");
+                    collapsed: TopBar.bare;
                     tip-detail: @tr("Choose what goes to each virtual camera and stream several at the same time.");
                     clicked => { root.cameras-clicked(); }
                 }

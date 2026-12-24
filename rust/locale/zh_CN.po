@@ -6724,6 +6724,9 @@ msgstr "开启“预览”插件，即可在预览上划定区域。"
 msgid "Switch on {plugin}?"
 msgstr "是否要开启 {plugin}？"
 
+msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
+msgstr ""
+
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "关闭可选的内置插件，并开启其余内置插件。"
 

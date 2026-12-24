@@ -362,6 +362,14 @@ fn width_of(r: &Rig, label: &str) -> f32 {
     ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
 }
 
+/// Whether Sources, Settings and Cameras show their words, which is all three or none.
+fn words(r: &Rig) -> bool {
+    use telescope_core::i18n::tr;
+    let shown = [tr("Sources"), tr("Settings"), tr("Cameras")].map(|word| width_of(r, &word) > 36.5);
+    assert!(shown.iter().all(|s| *s == shown[0]), "the three go together: {shown:?}");
+    shown[0]
+}
+
 telescope_core::shares!(start_stays_whole_in_a_narrow_window_in_every_language: a, b, c, d, e, f);
 
 fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core::testing::Share) {
@@ -379,16 +387,45 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             let _ = r.w.ui.set_property(name, Value::Bool(on));
         };
         let text = |name: &str, text: String| r.w.ui.set_property(name, Value::String(text.into())).unwrap();
-        let check = |state: &str, most: f32| {
+        let check = |state: &str, most: f32, start: &str| {
             settle(&r, 1380.0);
             let picker_wide = width_of(&r, &tr("Source"));
             assert!((picker_wide - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state}: the bar is as before at 1380");
             let least = narrowest(&r);
             assert!(least <= most, "{lang} {state}: the window can't go under {least}");
+            // The words on Sources, Settings and Cameras go first, once, while the name and Start are still whole
+            let mut first_at = None;
+            for width in (901..=1380).rev().map(|w| w as f32) {
+                resize(&r, width);
+                if !words(&r) {
+                    first_at.get_or_insert(width);
+                    continue;
+                }
+                assert!(first_at.is_none(), "{lang} {state} at {width}: the first words are back after {first_at:?}");
+                assert!((width_of(&r, &tr("Source")) - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state} at {width}: they go before the name and Presets");
+                assert!(width_of(&r, start) >= 176.0 && start_right(&r) <= width - 7.5, "{lang} {state} at {width}: and before Start");
+            }
+            // Dragged back and forth over that edge, by less than a pixel at a time, it is one edge and each side stays as it is
+            if let Some(edge) = first_at {
+                let steps: Vec<f32> = (0..=16).map(|i| edge - 1.0 + i as f32 / 8.0).collect();
+                for way in [steps.clone(), steps.into_iter().rev().collect()] {
+                    let seen: Vec<bool> = way.iter().map(|w| {
+                        resize(&r, *w);
+                        let now = words(&r);
+                        offscreen::pump();
+                        assert_eq!(words(&r), now, "{lang} {state} at {w}: it flips by itself");
+                        now
+                    }).collect();
+                    assert_eq!(seen.windows(2).filter(|s| s[0] != s[1]).count(), 1, "{lang} {state} around {edge}: {seen:?}");
+                }
+            }
+            resize(&r, 900.0);
+            assert!((narrowest(&r) - least).abs() < 0.5, "{lang} {state}: the least width depends on the words, {least} and {}", narrowest(&r));
             // Every pixel from wide to the least: the words go once and stay gone, and the name is the last to give way
             let mut icons_at = None;
             for width in ((least.ceil() as u32)..=1000).rev().map(|w| w as f32) {
                 resize(&r, width);
+                assert!(width >= 900.0 || !words(&r), "{lang} {state} at {width}: the first words are gone where Start gets its short form");
                 let (presets, name) = (width_of(&r, &tr("Presets")), width_of(&r, &tr("Source")));
                 assert!(start_right(&r) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", start_right(&r));
                 if presets <= 36.5 {
@@ -413,11 +450,11 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             dress(&r, 0.0, false);
         };
         r.pump();
-        check("idle", 560.0);
+        check("idle", 560.0, &tr("Start streaming"));
         r.start();
         r.pump();
         text("start-text", tr("Stop streaming"));
-        check("streaming", 600.0);
+        check("streaming", 600.0, &tr("Stop streaming"));
         feed(&r, snapshot(3, 0, 2));
         for i in 0..9 {
             set(&format!("h{i}-shown"), true);
@@ -425,7 +462,7 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
         text("start-text", tr("Stop all streams"));
         text("start-short", tr("Stop all"));
         // Every button the bar can hold at once: wider than half a small screen, but Start is still whole
-        check("everything", 920.0);
+        check("everything", 920.0, &tr("Stop all streams"));
     }
     i18n::load(Some("en"));
 }

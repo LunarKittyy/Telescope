@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell, TopBar } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -1196,6 +1196,8 @@ export component ConnectionCard inherits Card {
 export component PhonePicker inherits HorizontalLayout {
     // What the name may give up in the top bar before the buttons beside it lose their words: the rest stays about a dozen characters
     out property <length> bar-give: Theme.control-w - Theme.u(74);
+    // What the word on Sources takes
+    out property <length> bar-words: sources.word-room;
     in property <[string]> names;
     in property <[string]> icons;
     in property <[bool]> gaps;
@@ -1237,23 +1239,19 @@ export component PhonePicker inherits HorizontalLayout {
         picked(i) => { root.picked(i); }
         changed open => { root.picker-open(self.open); }
     }
-    // A raised square like the picker and Presets beside it, so the three read as one row of controls
-    Rectangle {
-        width: Theme.u(18);
+    // Raised like the picker and Presets beside it, so the three read as one row of controls
+    sources := Button {
         height: Theme.u(18);
-        Button {
-            width: parent.width;
-            height: parent.height;
-            padding-x: 0px;
-            has-icon: true;
-            icon: Icons.v-devices;
-            icon-size: Theme.icon;
-            icon-tint: Theme.ink2;
-            tip: @tr("Sources");
-            tip-detail: @tr("Add, rename, hide or remove your sources.");
-            accessible-label: @tr("Your sources");
-            clicked => { root.manage(); }
-        }
+        min-width: self.preferred-width;
+        max-width: self.preferred-width;
+        text: @tr("Sources");
+        has-icon: true;
+        icon: Icons.v-devices;
+        collapsed: TopBar.bare;
+        collapsed-icon-size: Theme.icon;
+        tip: self.text;
+        tip-detail: @tr("Add, rename, hide or remove your sources.");
+        clicked => { root.manage(); }
     }
 }
 

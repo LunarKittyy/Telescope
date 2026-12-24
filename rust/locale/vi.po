@@ -6724,6 +6724,9 @@ msgstr "Bật tiện ích bổ sung Xem trước để vẽ vùng trên bản xe
 msgid "Switch on {plugin}?"
 msgstr "Bật {plugin}?"
 
+msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
+msgstr ""
+
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Tắt các tiện ích bổ sung tích hợp sẵn tùy chọn và bật phần còn lại."
 

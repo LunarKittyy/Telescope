@@ -6754,6 +6754,9 @@ msgstr "Включи плагин «Предпросмотр», чтобы ри�
 msgid "Switch on {plugin}?"
 msgstr "Включить {plugin}?"
 
+msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
+msgstr ""
+
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Выключить необязательные встроенные плагины и включить остальные."
 

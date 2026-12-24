@@ -187,6 +187,8 @@ export component Button inherits Rectangle {
     property <length> tail: (opens ? gap + Theme.u(8) : 0px) + (note != "" ? gap + note-measure.preferred-width : 0px);
     // Only the icon, in a square: the word is never cut short (needs an icon and a tooltip)
     in property <bool> collapsed;
+    // The icon's size there
+    in property <length> collapsed-icon-size: icon-size;
     // How much narrower that makes it
     out property <length> word-room: widest + tail + 2 * padding-x + icon-size + gap - self.height;
     // Every text the label can be, so the button is as wide as the widest of them and never changes width when the label does
@@ -272,8 +274,8 @@ export component Button inherits Rectangle {
     if collapsed: Icon {
         source: icon;
         tint: !enabled && !at-full ? Theme.dis : filled ? ink-on-fill : icon-tint;
-        width: icon-size;
-        height: icon-size;
+        width: collapsed-icon-size;
+        height: collapsed-icon-size;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2 + press-t.value * 1px;
     }

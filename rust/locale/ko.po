@@ -6724,6 +6724,9 @@ msgstr "미리보기에 영역을 그리려면 미리보기 플러그인을 켜�
 msgid "Switch on {plugin}?"
 msgstr "{plugin}을(를) 켤까요?"
 
+msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
+msgstr ""
+
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "선택적 기본 제공 플러그인은 끄고 나머지는 켜요."
 

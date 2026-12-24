@@ -6739,6 +6739,9 @@ msgstr "Activez le plugin Aperçu pour dessiner des zones sur l'aperçu."
 msgid "Switch on {plugin}?"
 msgstr "Voulez-vous activer {plugin} ?"
 
+msgid "Switch plugins on or off, change the look and language and set how Telescope streams."
+msgstr ""
+
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Désactiver les plugins intégrés optionnels et activer les autres."
 
