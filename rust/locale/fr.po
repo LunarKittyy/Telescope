@@ -4026,6 +4026,12 @@ msgstr "Nombre de photos dans la rafale."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Nombre de photos de la série d'expositions, réparties uniformément autour de l'exposition de la vidéo."
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "OK"
 
@@ -6260,6 +6266,12 @@ msgstr "Démarrer la caméra dans LensLink"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Démarrez d'abord la diffusion pour qu'Auto dispose d'une image à analyser."
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "Démarrez avec la caméra du téléphone désactivée et diffusez uniquement son micro."

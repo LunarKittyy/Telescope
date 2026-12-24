@@ -4017,6 +4017,12 @@ msgstr ""
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr ""
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr ""
 
@@ -6250,6 +6256,12 @@ msgid "Start the camera in LensLink"
 msgstr ""
 
 msgid "Start the stream first so Auto has a picture to look at."
+msgstr ""
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."

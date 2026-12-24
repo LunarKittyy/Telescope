@@ -4035,6 +4035,12 @@ msgstr "Количество снимков в серии."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Сколько снимков в экспозиционной серии, равномерно распределенных вокруг экспозиции видео."
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "ОК"
 
@@ -6274,6 +6280,12 @@ msgstr "Запустить камеру в LensLink"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Сначала начни трансляцию, чтобы автонастройке было на что ориентироваться."
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "Начать с выключенной камерой телефона и транслировать только его микрофон."
