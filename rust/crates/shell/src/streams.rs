@@ -1651,6 +1651,7 @@ impl Window {
                 self.streams.plugin_sources.borrow_mut().insert(id.clone(), Arc::new(Mutex::new(source)));
                 // Asked for before it was offered, it was taken for a phone
                 self.streams.sources.borrow_mut().remove(&id);
+                self.state.borrow_mut().banners.source_is_back(&id);
             }
         }
         self.note_changes_only();
