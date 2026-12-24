@@ -271,7 +271,7 @@ function Is-On($Element) {
 function Monochrome-Control([double] $Seconds = 20) {
     $end = (Get-Date).AddSeconds($Seconds)
     do {
-        $e = Find-Control "Card colours: Monochrome" "TabItem" 1
+        $e = Find-Control "Card colours: Monochrome" "" 1  # a tab in 5.4.1, a radio button after
         if (-not $e) { $e = Find-Control "Monochrome" "CheckBox" 1 }
         if ($e) { return $e }
     } while ((Get-Date) -lt $end)
@@ -361,6 +361,9 @@ function Driver-Items {
     if ($old) {
         $c = $walker.GetFirstChild($old)
         while ($c) { $c; $c = $walker.GetNextSibling($c) }
+        # Since 5.5 the group is only the row with the button, and what it says comes right after it
+        $c = $walker.GetNextSibling($old)
+        while ($c -and $c.Current.ControlType.ProgrammaticName -eq "ControlType.Text") { $c; $c = $walker.GetNextSibling($c) }
         return
     }
     $group = Find-Control "Virtual camera" "Group" 5

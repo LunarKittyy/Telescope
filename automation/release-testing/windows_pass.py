@@ -201,6 +201,7 @@ def elevations(a, since: str) -> list:
     TelescopeDesktop.exe": processes that started elevated from one that wasn't, with one of those up their tree."""
     out = a.win.admin(ps(r"""
 $since = [DateTime]::Parse(<<since>>)
+$now = Get-Date  # a fresh snapshot's clock steps back a while after the start, so entries from before that are dated later
 $procs = @{}  # process id: its starts, newest first (Windows reuses ids)
 $all = foreach ($e in Get-WinEvent -FilterHashtable @{LogName = 'Security'; Id = 4688; StartTime = $since.AddMinutes(-30)} -ErrorAction SilentlyContinue) {
     $d = @{Time = $e.TimeCreated}; ([xml]$e.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
@@ -208,7 +209,7 @@ $all = foreach ($e in Get-WinEvent -FilterHashtable @{LogName = 'Security'; Id =
     $d
 }
 function Started($id, $before) { $procs[$id] | Where-Object { $_.Time -le $before } | Select-Object -First 1 }
-foreach ($d in $all | Where-Object { $_.Time -ge $since -and $_.TokenElevationType -eq '%%1937' } | Sort-Object { $_.Time }) {
+foreach ($d in $all | Where-Object { $_.Time -ge $since -and $_.Time -le $now -and $_.TokenElevationType -eq '%%1937' } | Sort-Object { $_.Time }) {
     $parent = Started $d.ProcessId $d.Time
     if ($parent -and $parent.TokenElevationType -ne '%%1938') { continue }  # started by something already elevated
     $names = @($d.ParentProcessName); $hop = $parent
@@ -463,7 +464,7 @@ def driver_install(a):
     since = win_now(a)
     out = a.win.desktop(r"""
 if (-not (Main-Window 120)) { Open-AsUser "$env:LOCALAPPDATA\Programs\Telescope\TelescopeDesktop.exe"; if (-not (Main-Window 120)) { throw "Telescope didn't open" } }
-Press-Control "Install driver" "Button" 30
+Press-Control "Install now" "Button" 30
 if (-not (Wait-Until { (Get-Texts) -match "^Installed" } 120 1)) { throw "the checklist never said Installed: $((Get-Texts) -join ' / ')" }
 "OK"
 """, timeout=300)
@@ -546,7 +547,7 @@ def dialogs_stay_in_window(a):
         "Add a source": (ADD_PHONE, "Pairing code", CLOSE_ADD_PHONE),
         "Your sources": ('Open-Settings "Sources"; $name = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, "Add a source"); '
                          'Press ((Need-Control "Settings" "Window").FindFirst($Scope::Descendants, $name))', "iPhone and iPad", 'Close-Window "Settings"'),
-        "Keyboard shortcut": ('Open-Settings "Keyboard shortcuts"; Press-Control "Add" "Button"', "Press shortcut", 'Close-Window "Settings"'),
+        "Keyboard shortcut": ('Open-Settings "Keyboard shortcuts"; Press-Control "Add" "Button"', "Keyboard shortcut", 'Close-Window "Settings"'),
     }
     problems = []
     for title, (opener, marker, closer) in dialogs.items():
