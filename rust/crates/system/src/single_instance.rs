@@ -284,8 +284,8 @@ pub enum Acquired {
     Taken,
 }
 
-/// How long a new copy waits for one that said it's on its way out.
-const LEAVING_WAIT: Duration = Duration::from_secs(40);
+/// How long a new copy waits for one that said it's on its way out, longer than that one waits for a photo a camera is taking.
+const LEAVING_WAIT: Duration = Duration::from_secs(90);
 
 /// Set once this copy's window has gone while the process still has things to finish.
 static LEAVING: AtomicBool = AtomicBool::new(false);

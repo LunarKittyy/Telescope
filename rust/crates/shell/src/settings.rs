@@ -637,6 +637,11 @@ impl Settings {
         cb(self, "tab-picked", |s, a| if let Some(SValue::Number(i)) = a.first() { s.on_row(*i as usize) });
         cb(self, "query-changed", |s, a| if let Some(SValue::String(t)) = a.first() { s.on_query(t) });
         cb(self, "step", |s, a| if let Some(SValue::Number(d)) = a.first() { s.step(*d as i32) });
+        cb(self, "leave", |s, _| {
+            if !s.modal() {
+                s.ui.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+            }
+        });
         cb(self, "open-result", |s, a| if let Some(SValue::Number(i)) = a.first() { s.open_hit(*i as usize) });
         cb(self, "open-current", |s, _| {
             let i = match s.ui.get_property("result") { Ok(SValue::Number(n)) => n.max(0.0) as usize, _ => 0 };
@@ -1127,8 +1132,10 @@ impl Settings {
     }
 
     fn answered(self: &Rc<Self>, yes: bool) {
-        if let Some(from) = self.asked_from.take() {
-            self.focus_soon(from);
+        match self.asked_from.take() {
+            Some(from) if self.ui.get_global_property("KeyFocus", "keyboard") == Ok(SValue::Bool(true)) => self.focus_soon(from),
+            // Answered with the pointer: the focus would go with the question, and Escape and typing to search with it
+            _ => { let _ = self.ui.invoke("focus-home", &[]); }
         }
         let _ = self.ui.set_property("asking", SValue::Bool(false));
         let commit = self.asking.borrow_mut().take();

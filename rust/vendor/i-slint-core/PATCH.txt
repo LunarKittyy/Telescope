@@ -47,7 +47,7 @@ Seventh addition, in items/flickable.rs (search for "Telescope patch"): a Flicka
 gets the wheel never came, and with the pointer over a long list in the Sources tab the page couldn't be scrolled. Drop it when upstream does the same: the many-found scene in app/tests/scenes_by_keyboard.rs says so.
 
 Eighth addition, in properties/two_way_binding.rs (search for "Telescope patch"): Property::telescope_is_free says whether a value was set rather than computed. Only such values
-are kept when a hidden window lets go of its elements. Drop it with the interpreter's thirteenth change.
+are kept when a hidden window lets go of its elements. Drop it with the interpreter's fourteenth change.
 
 Ninth addition, in graphics/wgpu_30.rs (search for "Telescope patch"): telescope_set_card. A window that asks for an automatic graphics card gets the one the app has open. The app
 can then close its card while no window is shown, which it couldn't when Slint held one from the start (crates/shell/src/asleep.rs). The renderer is handed an empty instance in place of

@@ -156,7 +156,12 @@ Twelfth change, in eval.rs and lib.rs (search for evaluations): a count of the b
 
 Why: app/tests/smooth_motion.rs counts what a step of an animation costs, because times are too noisy on CI. Drop it with that test.
 
-Thirteenth change, hibernate.rs and in api.rs (search for "Telescope patch"): a ComponentInstance can let go of its elements while its window is hidden (sleep) and build
+Thirteenth change, in eval.rs (search for REGISTERED_FONTS): a font file a .slint file imports is only registered by the first window of a thread.
+
+Why: every window reads the file and adds it to the font list all windows share, which never lets go of one. The kit's four fonts are 0.8 MB, and that much stayed behind each time the pop-out or a plugin's window was opened.
+Drop it when Slint registers a font file only once. app/tests/plugin_window.rs fails when it's lost.
+
+Fourteenth change, hibernate.rs and in api.rs (search for "Telescope patch"): a ComponentInstance can let go of its elements while its window is hidden (sleep) and build
 them again (wake). The handle the program holds is a Slot around the instance. Asleep it answers get_property and set_property from what it kept, and wake puts back what was
 set, scrolled to and typed. crates/shell/src/asleep.rs decides when. A callback set from Rust is kept and set again. An invoke on a sleeping
 window calls what the program gave to when_wanted, which wakes it. Without that it's logged and gives nothing. It needs Property::telescope_is_free in vendor/i-slint-core.
@@ -165,6 +170,3 @@ nothing while the elements are put back, and then the ones whose property isn't 
 
 On a Slint update: `native_state` in hibernate.rs lists the properties of built-in elements a person changes (scrolling, typed text, the cursor). Check it against the new
 version's elements.
-
-Fourteenth change, in eval.rs (search for "Telescope patch"): a font file is registered once per thread. All windows share the fonts, and a window built again loaded each file
-once more, 0.8 MB every time.

@@ -1071,6 +1071,7 @@ export component TelescopeSettings inherits Window {
     callback step(int);
     callback open-result(int);
     callback open-current;
+    callback leave;
     callback tab-picked(int);
     in property <[GroupView]> groups;
     in property <bool> all-on-enabled;
@@ -1146,6 +1147,11 @@ const SETTINGS_KEYS: &str = r#"    keys := FocusScope {
         init => { self.focus(); }
         capture-key-pressed(e) => { root.key(e, false, TextInputInterface.text-input-focused) ? accept : reject }
         capture-key-released(e) => { root.key(e, true, TextInputInterface.text-input-focused) ? accept : reject }
+        // An Escape nothing inside took (a dialog, a menu, a box being typed in); one held down from closing those isn't for the window
+        key-pressed(e) => {
+            if (e.text == Key.Escape && !e.repeat) { root.leave(); return accept; }
+            reject
+        }
 "#;
 
 const SETTINGS_RAIL: &str = r#"    Rectangle {

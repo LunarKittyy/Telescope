@@ -66,6 +66,8 @@ pub struct EvalContext {
 
 thread_local! {
     static EVALUATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Telescope patch: the font files this thread's windows have already added.
+    static REGISTERED_FONTS: std::cell::RefCell<Vec<i_slint_core::SharedString>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Telescope patch: how many bindings, geometries and handlers this thread has worked out so far, for a test that counts what a step of an animation costs.
@@ -2406,13 +2408,10 @@ fn call_builtin_function(
         }
         BuiltinFunction::RegisterCustomFontByPath => {
             if let Value::String(s) = eval_expression(ctx, &arguments[0])
+                // Telescope patch: once a thread, as every window shares its fonts
+                && !REGISTERED_FONTS.with_borrow(|fonts| fonts.contains(&s))
                 && let Some(root) = find_root_instance(ctx)
             {
-                // Telescope patch: all windows of a thread share their fonts, and a window built again would load each file once more
-                std::thread_local!(static LOADED: core::cell::RefCell<std::collections::HashSet<SharedString>> = Default::default());
-                if LOADED.with(|l| l.borrow().contains(&s)) {
-                    return Value::Void;
-                }
                 // Log and skip if the window adapter can't be created; the
                 // same error resurfaces when the window is actually used.
                 let result =
@@ -2423,7 +2422,7 @@ fn call_builtin_function(
                             .map_err(|e| format!("Cannot load custom font {}: {e}", s.as_str()))
                     });
                 match result {
-                    Ok(()) => _ = LOADED.with(|l| l.borrow_mut().insert(s)),
+                    Ok(()) => REGISTERED_FONTS.with_borrow_mut(|fonts| fonts.push(s)),
                     Err(err) => i_slint_core::debug_log!("{err}"),
                 }
             }

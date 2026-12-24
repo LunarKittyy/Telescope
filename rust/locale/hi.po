@@ -414,6 +414,10 @@ msgstr "हो सकता है कि कोई अन्य ऐप वे�
 msgid "Another app on the phone is using the camera"
 msgstr "फ़ोन पर कोई अन्य ऐप कैमरे का इस्तेमाल कर रहा है"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -808,6 +812,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "Windows में कैमरा ऐक्सेस बंद है (Settings > Privacy & security > Camera). इसे चालू करें, फिर कोशिश करें"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -1561,9 +1569,6 @@ msgstr "साइन-इन पर Telescope को खुलने से र�
 
 msgid "Couldn't take the photo"
 msgstr "फ़ोटो नहीं ली जा सकी"
-
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "VB-Cable अनपैक नहीं हो सका. फिर कोशिश करें, या उनकी साइट से इसे प्राप्त करें."
 
 msgid "Couldn't unpack adb. Try again."
 msgstr "adb अनपैक नहीं किया जा सका. फिर कोशिश करें."
@@ -8745,9 +8750,6 @@ msgstr "VB-Audio Virtual Cable ज़रूरी है. यह VB-Audio का
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "Telescope के इस वर्शन के बाद से VB-Audio का डाउनलोड बदल गया है. इसके बजाय इसे उनकी साइट से प्राप्त करें."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "VB-Audio के डाउनलोड में अब सेटअप फ़ाइल नहीं है. इसके बजाय इसे उनकी साइट से पाएं."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "VB-Cable vb-audio.com से डाउनलोड होता है और इसका सेटअप खुलता है, जो एडमिन एक्सेस मांगता है. इसके बाद कंप्यूटर रीस्टार्ट करें."
 
@@ -10440,6 +10442,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone}, {computer} पर स्ट्रीम कर रहा है"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone} अभी पेयरिंग के अनुरोध नहीं ले रहा. क्या Telescope खुला है?"
 
@@ -10470,6 +10476,14 @@ msgstr "नेटवर्क पर {phone} नाम का कोई फ़�
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone} की बैटरी {level}% पर है"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -10918,6 +10932,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "{version} के लिए ज़रूरी Python लाइब्रेरी सेट अप नहीं की जा सकीं. इसके लिए इंटरनेट और लिखने योग्य फ़ोल्डर ({folder}) चाहिए. कुछ भी बदला नहीं गया."
+
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "VB-Cable अनपैक नहीं हो सका. फिर कोशिश करें, या उनकी साइट से इसे प्राप्त करें."
 
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
@@ -12854,6 +12871,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audio के डाउनलोड में अब वह सेटअप नहीं है जो पहले था. इसके बजाय इसे उनकी साइट से प्राप्त करें."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "VB-Audio के डाउनलोड में अब सेटअप फ़ाइल नहीं है. इसके बजाय इसे उनकी साइट से पाएं."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-Audio की साइट ने VB-Cable नहीं दिया. बाद में फिर कोशिश करें, या उनकी साइट से इसे प्राप्त करें."

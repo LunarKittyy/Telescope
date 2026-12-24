@@ -844,8 +844,9 @@ impl ConnectionPlugin {
                 host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
+                let name = self.conn().phone(Some(&source_id)).map(|p| p.name.clone()).unwrap_or_else(|| tr("Phone"));
                 host.show_issue("start", Issue {
-                    title: tr("Can't connect to the phone"),
+                    title: tr("Can't reach {phone}").field("phone", &name),
                     text: tr("adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."),
                     actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id.clone()), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
@@ -2132,10 +2133,19 @@ impl ConnectionPlugin {
         if self.sources.iter().any(|s| s.id == source && s.about.added) {
             self.conn().add_source(source);
         }
+        self.show_added(host, source);
+    }
+
+    /// A source just added is picked, unless the shown camera streams: then it waits in the list, as a newly paired phone does.
+    fn show_added(&mut self, host: &mut dyn Host, source: &str) {
         self.conn().set_visible(source, true);
         host.save_now();
+        let shown = host.focused_source_id().or_else(|| self.conn().selected_id.clone());
+        let taken = shown.as_deref() != Some(source) && host.is_streaming_from(shown.as_deref()) && !host.is_streaming_from(Some(source));
         self.refresh_picker(host);
-        self.select(host, Some(source), false, true);
+        if !taken || host.adding_to_place() {
+            self.select(host, Some(source), false, true);
+        }
     }
 
     /// One step back: from a kind's step to its system's list, from there (or with only one way in the list) to the first screen. The
@@ -2611,10 +2621,11 @@ impl ConnectionPlugin {
             let c = self.conn();
             (c.selected_id.as_deref() == pid, c.streaming)
         };
+        if same && pid.is_some() && self.conn().pending_pick.take().is_some() {
+            host.pick_shown(); // picking the phone already shown still overrules a waiting saved pick
+            host.schedule_save();
+        }
         if same && !force {
-            if pid.is_some() && self.conn().pending_pick.take().is_some() {
-                host.schedule_save(); // picking the phone already shown still overrules a waiting saved pick
-            }
             return;
         }
         if !same && host.pick_source(pid) {
@@ -3042,7 +3053,7 @@ impl Plugin for ConnectionPlugin {
         };
         if waiting {
             // The panels hold the settings of the saved pick, which isn't here yet: the one shown until then gets its own
-            host.switch_device(None, selected.as_deref());
+            host.stand_in(selected.as_deref());
         }
         self.active_key = selected;
         let count = self.conn().phones.len() as u32;
@@ -3104,12 +3115,13 @@ impl Plugin for ConnectionPlugin {
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
             Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.sources.iter().any(|s| s.id == BROWSER_SOURCE) => {
                 self.add_offered(host, BROWSER_SOURCE);
+                self.select(host, Some(BROWSER_SOURCE), false, true);
             }
             Event::SelectSource { source_id } => self.select(host, Some(source_id.as_str()).filter(|s| !s.is_empty()), false, false),
             Event::SourceShown { source_id } => self.show_selected(host, Some(source_id.as_str()).filter(|s| !s.is_empty())),
             Event::StreamSourcesChanged { sources } => {
                 self.sources = sources.clone();
-                let pending = self.conn().pending_pick.clone().filter(|p| sources.iter().any(|s| &s.id == p));
+                let pending = self.conn().pending_pick.clone().filter(|p| host.takes_back() && sources.iter().any(|s| &s.id == p));
                 if let Some(pending) = pending {
                     self.select(host, Some(&pending), false, false);
                 }
@@ -3176,10 +3188,7 @@ impl Plugin for ConnectionPlugin {
                 if self.add_open {
                     self.close_add(host);
                 }
-                self.conn().set_visible(source_id, true);
-                host.save_now();
-                self.refresh_picker(host);
-                self.select(host, Some(source_id), false, true);
+                self.show_added(host, source_id);
             }
             Event::SourceRefused { kind, text } => {
                 if self.add_open && self.add_kind == *kind {
@@ -4791,6 +4800,21 @@ mod tests {
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
         e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
         assert!(e.issue("start").is_none());
+    }
+
+    #[test]
+    fn a_camera_added_while_another_is_live_waits_in_the_list() {
+        for live in [true, false] {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            (e.host.streaming, e.host.focused) = (live, Some("id-a".into()));
+            e.plugin.conn().streaming = live;
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
+            e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+            assert_eq!(e.plugin.conn().selected_id.as_deref(), Some(if live { "id-a" } else { "cam:1" }));
+            assert!(!e.host.calls.iter().any(|c| c.starts_with("stop_stream")), "{:?}", e.host.calls);
+            assert!(e.plugin.picker_names.iter().any(|n| n == "Porch"), "{:?}", e.plugin.picker_names);
+        }
     }
 
     #[test]
