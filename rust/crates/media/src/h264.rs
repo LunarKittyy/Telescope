@@ -77,8 +77,8 @@ pub fn hardware_slow() -> bool {
         return true;
     }
     let mut all = POLICIES.lock().unwrap_or_else(|e| e.into_inner());
-    all.retain(|(who, _)| who.strong_count() > 0);
-    all.iter().any(|(_, policy)| policy.lock().unwrap().cooldown.active())
+    all.retain(|(who, ..)| who.strong_count() > 0);
+    all.iter().any(|(.., policy)| policy.lock().unwrap().cooldown.active())
 }
 
 pub fn status() -> DecodingStatus {
@@ -248,19 +248,20 @@ impl Policy {
     }
 }
 
-/// Each stream's Policy, found again by the stream when its decoder is made anew (after a reconnect). A decoder made on a thread no stream
-/// is bound to has one of its own.
-static POLICIES: Mutex<Vec<(Weak<SourceStats>, Arc<Mutex<Policy>>)>> = Mutex::new(Vec::new());
+/// Each stream's Policy, found again by the stream when its decoder is made anew (after a reconnect), unless it comes back in the other
+/// standard: a card too slow for H.265 may be quick at H.264. A decoder made on a thread no stream is bound to has one of its own.
+static POLICIES: Mutex<Vec<(Weak<SourceStats>, Standard, Arc<Mutex<Policy>>)>> = Mutex::new(Vec::new());
 
-fn stream_policy() -> Arc<Mutex<Policy>> {
+fn stream_policy(standard: Standard) -> Arc<Mutex<Policy>> {
     let Some(stream) = telescope_core::stats::current() else { return Arc::new(Mutex::new(Policy::new())) };
     let mut all = POLICIES.lock().unwrap_or_else(|e| e.into_inner());
-    all.retain(|(who, _)| who.strong_count() > 0);
-    if let Some((_, policy)) = all.iter().find(|(who, _)| std::ptr::eq(who.as_ptr(), Arc::as_ptr(&stream))) {
+    let ours = |who: &Weak<SourceStats>| std::ptr::eq(who.as_ptr(), Arc::as_ptr(&stream));
+    all.retain(|(who, was, _)| who.strong_count() > 0 && (*was == standard || !ours(who)));
+    if let Some((_, _, policy)) = all.iter().find(|(who, ..)| ours(who)) {
         return policy.clone();
     }
     let policy = Arc::new(Mutex::new(Policy::new()));
-    all.push((Arc::downgrade(&stream), policy.clone()));
+    all.push((Arc::downgrade(&stream), standard, policy.clone()));
     policy
 }
 
@@ -571,7 +572,7 @@ impl H264 {
         if hardware && card_failed {
             log::info!("Decoding this stream in software: the graphics card failed earlier this run");
         }
-        let policy = stream_policy();
+        let policy = stream_policy(standard);
         let mut wanted = if hardware && !card_failed { device() } else { None };
         // The card was too slow lately: software until the wait is over, and then the card again
         let mut retry_hw = None;
@@ -625,7 +626,7 @@ impl H264 {
             silent: 0,
             timings: Arc::new(Mutex::new(Timed { times: Timings::default(), backend: backend(codec_hw) })),
             target_fps: Arc::new(AtomicU32::new(30)),
-            policy: stream_policy(),
+            policy: stream_policy(standard),
             retry_hw: None,
             piece_damaged: false,
             settle_until: None,
@@ -2449,7 +2450,7 @@ pub(crate) mod tests {
         let (a, b) = (hub.register("phone", 1), hub.register("phone", 2));
         let policy_of = |stream: &Arc<SourceStats>| {
             let _counting = telescope_core::stats::bind(stream);
-            stream_policy()
+            stream_policy(Standard::H264)
         };
         let (pa, pb) = (policy_of(&a), policy_of(&b));
         assert!(!Arc::ptr_eq(&pa, &pb) && Arc::ptr_eq(&pa, &policy_of(&a)));
@@ -2468,6 +2469,23 @@ pub(crate) mod tests {
         drop(_counting);
         let unbound = H264::new(Standard::H264, false, None).unwrap();
         assert!(!Arc::ptr_eq(&unbound.policy, &pa) && !Arc::ptr_eq(&unbound.policy, &pb));
+    }
+
+    #[test]
+    fn a_card_too_slow_for_h265_gets_the_streams_h264_at_once() {
+        let _turn = card_test();
+        let hub = telescope_core::stats::Hub::new();
+        let stream = hub.register("camera", 1);
+        let _counting = telescope_core::stats::bind(&stream);
+        let opened = |standard| H264::opening(standard, true, || Some(Hw::Cuda), |hw| Codec::video(standard, None).map(|mut codec| { codec.hw = hw; codec }), None).unwrap();
+        let first = opened(Standard::H265);
+        first.policy.lock().unwrap().cooldown.fell(slow::now());
+        drop(first);
+        let same = opened(Standard::H265);
+        assert!(same.hw().is_none() && hardware_slow(), "the same video waits");
+        drop(same);
+        assert_eq!(opened(Standard::H264).hw(), Some(Hw::Cuda));
+        assert!(!hardware_slow());
     }
 
     #[test]
