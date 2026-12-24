@@ -222,6 +222,9 @@ struct SamePhone {
 /// What a row of Add a source's first screen starts its id with when it is a system.
 const SYSTEM: &str = "system:";
 
+/// The plugin that streams from other programs on this computer. Add a source has a row for them while it's off too, which switches it on.
+const PROGRAMS: &str = "spout";
+
 /// What people have to stream from, as Add a source's first screen asks it. Which kinds belong to one is the kind's to say
 /// (SourceKindOffer::systems).
 struct System {
@@ -231,11 +234,13 @@ struct System {
     icon: &'static str,
 }
 
-fn systems() -> [System; 4] {
+fn systems() -> [System; 5] {
     [System { id: "android", title: "Android".into(), sub: tr("Phone or tablet"), icon: "phone" },
      System { id: "ios", title: tr("iPhone and iPad"), sub: tr("With a free app or the browser"), icon: "phone" },
      System { id: "browser", title: tr("Browser camera"), sub: tr("Anything with a browser"), icon: "wifi" },
-     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" }]
+     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" },
+     System { id: "program", title: tr("Another program"), icon: "monitor",
+              sub: tr(if cfg!(target_os = "linux") { n_("Through PipeWire on this computer") } else { n_("Through Spout on this computer") }) }]
 }
 
 /// Work on threads of its own, with how many still run.
@@ -286,6 +291,8 @@ pub struct ConnectionPlugin {
     /// Add a source is open, whose list of kinds it's on or came through ("" for the first screen) and which kind's step it is on ("" for a list).
     add_open: bool,
     add_system: String,
+    /// The plugin for other programs is off, so their row switches it on.
+    programs_off: bool,
     add_kind: String,
     /// Add a source is Change address on this source, with the address its field starts with.
     editing: Option<String>,
@@ -365,7 +372,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -818,16 +825,16 @@ impl ConnectionPlugin {
                     title: tr("Can't connect to the phone"), text: problem_text(&resolution, &name, self.adb_available),
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
                 };
-                self.unreachable_issue = Some((source_id, issue.clone()));
-                host.show_issue("start", issue, Until::Connected);
+                self.unreachable_issue = Some((source_id.clone(), issue.clone()));
+                host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
                 host.show_issue("start", Issue {
                     title: tr("Can't connect to the phone"),
                     text: tr("adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."),
-                    actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id), before: None } }],
+                    actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id.clone()), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
-                }, Until::Connected);
+                }, Until::CameraConnects(source_id));
             }
         }
     }
@@ -1631,6 +1638,7 @@ impl ConnectionPlugin {
         }
         self.add_kind.clear();
         self.add_system.clear();
+        self.programs_off = cfg!(any(windows, target_os = "linux")) && host.plugin_off(PROGRAMS).is_some();
         self.render_add(host, true);
     }
 
@@ -1893,7 +1901,7 @@ impl ConnectionPlugin {
             return self.ways(&self.add_system).iter().map(|k| row(k, &self.add_system, false)).collect();
         }
         let systems = systems();
-        let mut rows: Vec<Value> = systems.iter().filter(|s| !self.ways(s.id).is_empty())
+        let mut rows: Vec<Value> = systems.iter().filter(|s| !self.ways(s.id).is_empty() || (s.id == "program" && self.programs_off))
             .map(|s| json!({"id": format!("{SYSTEM}{}", s.id), "title": s.title, "sub": s.sub, "icon": s.icon, "system": s.id, "tile": true})).collect();
         rows.extend(self.add_kinds().iter().filter(|k| !k.systems.iter().any(|named| systems.iter().any(|s| s.id == named))).map(|k| row(k, "", true)));
         rows
@@ -1913,7 +1921,10 @@ impl ConnectionPlugin {
         // Changing an address keeps the way it is reached
         put("choices", json!(step.filter(|_| !editing).map_or_else(Vec::new, |k| k.choices.iter().map(|c| c.title.clone()).collect())));
         put("choice", json!(self.step_choice));
-        put("how-to", if editing { json!(tr("Enter the stream's new address.")) } else { choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)) });
+        let program = step.is_some_and(|k| k.systems.iter().any(|s| s == "program"));
+        let plugged_in = step.and_then(|k| self.plugged.get(&k.id)).is_some_and(|(rows, _)| !rows.is_empty());
+        // For programs that's what stands there while none shares its picture
+        put("how-to", if program && plugged_in { json!("") } else if editing { json!(tr("Enter the stream's new address.")) } else { choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)) });
         put("link-text", text(|k| &k.link_text));
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
@@ -1933,6 +1944,8 @@ impl ConnectionPlugin {
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
         put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
+        // A program on this computer isn't plugged in
+        put("step-plugged-title", json!(if program { tr("Sharing now") } else { tr("Plugged in") }));
         put("step-command", json!(""));
         put("back-shown", json!(match self.add_kind.as_str() {
             "" => !self.add_system.is_empty(),
@@ -2063,6 +2076,10 @@ impl ConnectionPlugin {
     /// A row was picked: a system opens its list, or its one way directly, and a kind opens its step.
     fn kind_picked(&mut self, host: &mut dyn Host, kind: &str) {
         if let Some(system) = kind.strip_prefix(SYSTEM) {
+            if system == "program" && self.programs_off {
+                self.close_add(host);
+                return host.switch_on_plugin(PROGRAMS);
+            }
             let ways = self.ways(system);
             self.add_system = system.into();
             return match ways.as_slice() {
@@ -2294,6 +2311,7 @@ impl ConnectionPlugin {
         self.add_kind.clear();
         self.render_add(host, false);
         self.sync_guide(host);
+        host.emit(Event::AddSourceClosed);
     }
 
     /// Withdraws the pairing offer (taking in a phone that paired a moment before) and stops watching for a cable.
@@ -4928,6 +4946,42 @@ mod tests {
         e.plugin.on_event(&mut e.host, &Event::SourceKindRemoved { kind: "lens".into() });
         assert_eq!(add_page(&mut e), ("".into(), "Add a source".into(), false));
         assert_eq!(add_rows(&mut e), ["system:android"]);
+    }
+
+    #[test]
+    fn other_programs_have_a_row_that_switches_their_plugin_on_while_it_is_off() {
+        let mut e = env();
+        e.host.plugins_off.insert(PROGRAMS.into(), "PipeWire input".into());
+        e.ui("card", "add-source", vec![]);
+        // macOS has nothing to read other programs through
+        let offered = cfg!(any(windows, target_os = "linux"));
+        assert_eq!(add_rows(&mut e).contains(&"system:program".to_string()), offered);
+        if offered {
+            pick_row(&mut e, "system:program");
+            assert_eq!(e.props("card")["add-open"], false);
+            assert!(e.called("switch_on_plugin spout"));
+        }
+    }
+
+    #[test]
+    fn other_programs_that_share_now_are_on_their_plugins_step() {
+        let mut e = env();
+        let offer = SourceKindOffer { id: PROGRAMS.into(), title: "Another program".into(), how_to: "None now".into(), systems: vec!["program".into()], ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
+        let game = telescope_core::event::FoundSource { id: "spout:gamescope".into(), name: "gamescope".into(), kind: "Shared".into(), address: String::new(), icon: "monitor".into() };
+        e.plugin.on_event(&mut e.host, &Event::PluggedKindSources { kind: PROGRAMS.into(), sources: vec![game], note: String::new() });
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:program");
+        let card = e.props("card");
+        assert_eq!((&card["add-kind"], &card["step-plugged-title"], &card["step-plugged"][0]["name"]), (&json!("spout"), &json!("Sharing now"), &json!("gamescope")));
+        assert_eq!(card["how-to"], "", "the empty list's words go once there's a program");
+        assert!(!e.called("switch_on_plugin spout"));
+        e.ui("card", "add-found", vec![json!("spout:gamescope")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::FoundSourceAdded { source_id } if source_id == "spout:gamescope")));
+        e.plugin.on_event(&mut e.host, &Event::PluggedKindSources { kind: PROGRAMS.into(), sources: vec![], note: String::new() });
+        e.ui("card", "add-source", vec![]);
+        pick_row(&mut e, "system:program");
+        assert_eq!(e.props("card")["how-to"], "None now");
     }
 
     #[test]

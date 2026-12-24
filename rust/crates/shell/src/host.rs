@@ -226,13 +226,14 @@ impl HostStreams for Ctx<'_> {
         self.state.streams.background.clone()
     }
     /// StreamFlow::pick_source's answer, known now from the streams as they are: the host takes over (moving the panels
-    /// to a stream that's up, or swapping the focused stream while several run); false leaves the pick to the caller.
+    /// to a stream that's up, or swapping the focused stream while several run or are in the grid); false leaves the pick to the caller.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool {
         let st = &self.state.streams;
         let id = source_id.unwrap_or("");
         // The one a pick takes the place of: with nothing next to it, Connection stops it and starts the other
         let shown = if st.waking { &st.waking_id } else { &st.source_id };
-        let takes = st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
+        let several = self.state.grid.borrow().len() > 1 && (!st.ids.is_empty() || st.waking);
+        let takes = self.state.adding_camera || several || st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
         if takes {
             self.state.effects.push(Effect::PickSource(source_id.map(String::from)));
         }

@@ -72,7 +72,7 @@ fn kept_sections(configs: Option<&Value>) -> Map<String, Value> {
     out
 }
 
-/// The settings file after a reset: defaults except what KEPT lists, the phones' entries (reset the same way), the picked phone, the added plugins and each phone's virtual camera.
+/// The settings file after a reset: defaults except what KEPT lists, the phones' entries (reset the same way), the picked phone, the added plugins, the cameras in the Cameras window and each phone's virtual camera.
 pub fn reset_file(old: &Value) -> Value {
     let mut out = config::empty();
     if let Some(selected) = old.get("selected_device").filter(|s| s.is_string()) {
@@ -96,6 +96,9 @@ pub fn reset_file(old: &Value) -> Value {
     }
     if let Some(slots) = old.get("output_slots").filter(|s| s.is_object()) {
         out["output_slots"] = slots.clone();
+    }
+    if let Some(cameras) = old.get("cameras").filter(|c| c.is_array()) {
+        out["cameras"] = cameras.clone();
     }
     // The switches go back to the standard selection (every plugin on, the optional ones off), the added plugins stay installed
     if let Some(added) = old.pointer("/plugins/added") {

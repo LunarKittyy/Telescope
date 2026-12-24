@@ -885,7 +885,7 @@ impl SetupPlugin {
         p.extras_tip = if busy {
             tr("Stop the streams going to them first.")
         } else {
-            format!("{} {}", tr("Go back to one camera. Use Add camera to set up the others again."),
+            format!("{} {}", tr("Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."),
                     if self.linux { tr("Your password is required.") } else { tr("Windows asks for permission.") })
         };
     }

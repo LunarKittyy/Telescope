@@ -168,7 +168,8 @@ export global Theme {
         system == "android" ? (own-hues ? lift(pick(#a3c058, #b8d779, #a3c058, #61780f), 0.2) : accent)
             : system == "ios" ? (own-hues ? lift(pick(#7ab0ef, #91c2fa, #7ab0ef, #336eaf), 0.2) : accent)
             : system == "browser" ? (own-hues ? lift(pick(#aa9cf5, #b8acfe, #aa9cf5, #6a5bb6), 0.2) : accent)
-            : system == "network" ? (own-hues ? lift(pick(#e39a5e, #f2b48c, #e39a5e, #9c5916), 0.2) : accent) : ink
+            : system == "network" ? (own-hues ? lift(pick(#e39a5e, #f2b48c, #e39a5e, #9c5916), 0.2) : accent)
+            : system == "program" ? (own-hues ? lift(pick(#cf8fd0, #e6a6e0, #cf8fd0, #8f5195), 0.2) : accent) : ink
     }
     // The soft tile behind such an icon, on a raised row
     public pure function system-tile(hue: color) -> color { hue.mix(raise, 0.2) }

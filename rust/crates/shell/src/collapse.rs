@@ -9,7 +9,13 @@ use std::collections::BTreeSet;
 
 /// Cards whose English title changed since a release that saved folds: (old key, new key). A fold saved under the old
 /// key (and under its sections) counts for the new one.
-const RENAMED: &[(&str, &str)] = &[("notes/Notes", "notes/Teleprompter")];
+const RENAMED: &[(&str, &str)] = &[
+    ("notes/Notes", "notes/Teleprompter"),
+    #[cfg(target_os = "linux")]
+    ("spout/Spout capture", "spout/PipeWire input"),
+    #[cfg(target_os = "linux")]
+    ("spout_send/Spout send", "spout_send/PipeWire output"),
+];
 
 fn renamed(key: &str) -> String {
     for (old, new) in RENAMED {
