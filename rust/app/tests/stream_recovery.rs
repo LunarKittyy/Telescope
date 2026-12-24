@@ -37,8 +37,15 @@ fn dropped(name: &str, answer: Resolution) -> Rig {
     r.pump();
     r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
     r.until("the first probe", |r| checks(r) == 1);
-    r.pump();
+    landed(&r);
     r
+}
+
+/// Waits for the answer of the look under way: the next one has its time then, or there is none.
+fn landed(r: &Rig) {
+    let source = r.source("pixel");
+    r.until("the look's answer", |_| !source.recovering() || source.kind.as_phone().unwrap().next_look_is_set());
+    r.pump();
 }
 
 /// Asks again, as the retry timer does, and lets the answer land.
@@ -46,7 +53,7 @@ fn probe_again(r: &Rig) {
     let before = checks(r);
     r.skip(RETRY);
     r.until("another probe", |r| checks(r) > before);
-    r.pump();
+    landed(r);
 }
 
 fn unreachable(name: &str) -> Rig {
@@ -69,9 +76,9 @@ fn a_dropped_stream_asks_the_phone_why_quietly() {
     r.until("the next ask", |_| asked() == 3);
     r.pump();
     assert!(!r.heard().iter().any(|l| l.starts_with("panel state")), "{:?}", r.heard());
-    *control.state.lock().unwrap() = Some(state_with(json!({"codec_error": "Too big"})));
+    *control.state.lock().unwrap() = Some(state_with(json!({"codec_error_code": "h264_unavailable"})));
     probe_again(&r);
-    r.until("the state came through", |r| r.heard().iter().any(|l| l.starts_with("panel state") && l.contains("Too big")));
+    r.until("the state came through", |r| r.heard().iter().any(|l| l.starts_with("panel state") && l.contains("h264_unavailable")));
     assert_eq!(r.heard().iter().filter(|l| l.starts_with("panel state")).count(), 1);
     assert_eq!(asked(), 4);
     *control.state.lock().unwrap() = None;
@@ -99,15 +106,27 @@ fn a_dropped_stream_keeps_asking_the_phone_why() {
 }
 
 #[test]
-fn a_camera_another_app_took_is_named_until_the_stream_is_back() {
-    let r = unreachable("drop-camera-taken");
-    *r.link.control("pixel").state.lock().unwrap() = Some(state_with(json!({"camera_taken": true})));
-    probe_again(&r);
-    r.until("the banner", |r| r.banner("camera_taken:pixel").is_some());
-    assert_eq!(r.banner("camera_taken:pixel").unwrap()["title"], "Another app on the phone is using the camera");
+fn why_the_phone_has_no_camera_is_named_until_the_stream_is_back() {
+    let r = unreachable("drop-camera-gone");
+    for (gone, title) in [("other_app", "Another app on Pixel is using the camera"), ("access_off", "Camera access is switched off on Pixel"),
+                          ("failed", "Pixel's camera stopped working")] {
+        *r.link.control("pixel").state.lock().unwrap() = Some(state_with(json!({"camera_gone": gone})));
+        probe_again(&r);
+        r.until(title, |r| r.banner("camera_gone:pixel").is_some_and(|b| b["title"] == title));
+    }
+    // The phone answers all along, so "Can't reach" would be wrong, and a banner someone closed doesn't return
+    r.w.ui.invoke("banner-dismissed", &[SValue::String("camera_gone:pixel".into())]).unwrap();
+    let control = r.link.control("pixel");
+    for _ in 0..15 {
+        let asked = control.asked.load(Ordering::SeqCst);
+        probe_again(&r);
+        r.until("the phone answered", |_| control.asked.load(Ordering::SeqCst) > asked);
+        r.pump();
+    }
+    assert!(r.banners_up().is_empty(), "{:?}", r.banners_up());
     r.worker(0).event(telescope_shell::worker::WorkerEvent::Reconnected);
     r.pump();
-    assert!(r.banner("camera_taken:pixel").is_none());
+    assert!(r.banner("camera_gone:pixel").is_none());
 }
 
 #[test]
@@ -223,7 +242,7 @@ fn a_stopped_streams_answers_do_nothing_to_the_next_one() {
     let looks = |r: &Rig| (r.last_worker().log.lock().unwrap().clone(), r.session_id("pixel"), r.text("status"), r.banners_up(), r.heard());
     let before = looks(&r);
 
-    let trouble = || state_with(json!({"codec_error": "Too big", "camera_taken": true, "heat_paused": true, "camera_off": true, "camera_error": "In use"}));
+    let trouble = || state_with(json!({"codec_error_code": "h264_unavailable", "camera_gone": "other_app", "heat_paused": true, "camera_off": true, "camera_error_code": "camera_in_use"}));
     let phone = r.link.phones().into_iter().find(|p| p.id == "pixel").unwrap();
     let (route, moved, moved_released) = usb_session(&r);
     let (_, handed, handed_released) = usb_session(&r);
@@ -259,6 +278,7 @@ fn recovery_keeps_looking_while_the_phone_is_unreachable() {
 
 #[test]
 fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_coming_back() {
+    let _clock = telescope_shell::offscreen::freeze_clock(); // a slow machine's own time would come on top of the minute
     let r = unreachable("drop-calms-down");
     // The first minute or so it looks every few seconds
     for _ in 0..20 {
@@ -267,7 +287,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..60 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     let looked = checks(&r) - before;
     assert!((10..=13).contains(&looked), "{looked} looks in the next minute, 20 at the old pace");
@@ -277,7 +297,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..5 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     r.until("it looked again within 5 s", |r| checks(r) > before);
     r.until("the worker moved", |r| r.worker(0).did("retarget https://usb-SER:8080/v1/video.h264"));
@@ -351,7 +371,7 @@ fn recovery_stops_the_stream_when_the_phone_stopped_streaming() {
     assert!(r.streaming().is_empty());
     assert_eq!(r.link.logged("stop pixel"), 0, "nothing to stop on the phone");
     assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone stopped streaming");
+    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "Pixel stopped streaming");
     let workers = r.workers_made();
     let starts = r.link.logged("start_route pixel");
     r.w.ui.invoke("banner-action", &[SValue::String("stopped:pixel".into()), SValue::Number(0.0)]).unwrap();
@@ -368,7 +388,7 @@ fn recovery_leaves_a_stream_another_computer_started_alone() {
     assert!(!r.worker(0).log.lock().unwrap().iter().any(|l| l.starts_with("retarget")));
     assert_eq!(r.link.logged("stop pixel"), 0);
     assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone is streaming to Office PC");
+    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "Pixel is streaming to Office PC");
 }
 
 #[test]

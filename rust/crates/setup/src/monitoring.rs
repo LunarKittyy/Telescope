@@ -4,7 +4,7 @@
 //! or above the line); Stop the stream stops on every reading past the line, until Start anyway lets it carry on.
 
 use telescope_core::i18n::Fields;
-use crate::py;
+use telescope_core::py;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use telescope_core::event::Event;

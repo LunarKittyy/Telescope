@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
@@ -43,6 +44,7 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
     private var appliedSize = 0
     private var state = NotesState()
     private var scroll = 0f  // pixels of the laid-out text above the reading line
+    private var backTo: Int? = null  // where the text was being read before Android built the screen again
     private var cutouts = emptyList<NotesPlacement.Box>()
     private var touching = false
     private var lastTouchY = 0f
@@ -115,16 +117,17 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
         root.addView(fadeBottom, FrameLayout.LayoutParams(0, 0))
         val close = ImageButton(this).apply {
             setImageResource(R.drawable.ic_close)
-            setBackgroundResource(R.drawable.bg_overlay_tile)
+            // Drawn 44 dp wide inside the 48 dp a tap can hit
+            background = InsetDrawable(getDrawable(R.drawable.bg_overlay_tile), dp(2))
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             contentDescription = getString(R.string.notes_close)
             alpha = 0.6f
-            val pad = dp(12)
+            val pad = dp(14)
             setPadding(pad, pad, pad, pad)
             setOnClickListener { dismiss() }
         }
-        root.addView(close, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(dp(16), dp(16), dp(16), dp(16))
+        root.addView(close, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(dp(14), dp(14), dp(14), dp(14))
         })
         setContentView(root)
 
@@ -147,6 +150,13 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = dismiss()
         })
+        backTo = savedInstanceState?.takeIf { it.getInt(KEY_TEXT) == NotesBoard.state.text.hashCode() }?.getInt(KEY_PLACE)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_TEXT, shownText.hashCode())
+        outState.putInt(KEY_PLACE, backTo ?: readingAt())
     }
 
     override fun onStart() {
@@ -259,9 +269,16 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
 
     // Size or screen changes lay the text out again: the line being read stays the one at the reading line
     private fun keepingPlace(change: () -> Unit) {
-        val layout = text.layout
-        val offset = layout?.getLineStart(layout.getLineForVertical(scroll.toInt())) ?: 0
+        val offset = readingAt()
         change()
+        readFrom(offset)
+    }
+
+    // The first character of the line being read
+    private fun readingAt(): Int = text.layout?.let { it.getLineStart(it.getLineForVertical(scroll.toInt())) } ?: 0
+
+    // Once the text is laid out again
+    private fun readFrom(offset: Int) {
         text.post {
             val now = text.layout ?: return@post
             scrollTo(now.getLineTop(now.getLineForOffset(offset)).toFloat())
@@ -294,6 +311,8 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
             gravity = Gravity.TOP or Gravity.START
         }
         root.requestLayout()
+        backTo?.let { readFrom(it) }
+        backTo = null
         resumeTicking()
     }
 
@@ -306,6 +325,8 @@ class NotesActivity : LookActivity(), NotesBoard.Listener {
         private const val TEXT_COLOUR = 0xFFEDEFF2.toInt()  // not pure white: easier on the eyes in a dim room
         private const val MARGIN_DP = 14
         private const val JUMP_MS = 280L
+        private const val KEY_TEXT = "text"
+        private const val KEY_PLACE = "place"
 
         fun intent(context: Context): Intent = Intent(context, NotesActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

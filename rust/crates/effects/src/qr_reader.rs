@@ -5,7 +5,7 @@
 use telescope_core::i18n::Fields;
 use crate::cpu::Rgb;
 use crate::imgops;
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -538,11 +538,7 @@ impl QrReaderPlugin {
     }
 
     fn all_props(&self) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props()) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props())
     }
 
     fn show(&mut self, host: &mut dyn Host, text: &str, kind: &'static str) {
@@ -799,6 +795,12 @@ impl Plugin for QrReaderPlugin {
         self.on = cfg.get("on") == Some(&Value::Bool(true));
         self.shared.on.store(self.on, Ordering::SeqCst);
         self.pending = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
         Ok(())
     }
 

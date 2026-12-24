@@ -7,7 +7,6 @@
     <string name="black_screen_description">让屏幕变黑，同时继续串流</string>
     <string name="black_screen_hint">双击唤醒</string>
     <string name="port_busy_title">端口被其他应用占用</string>
-    <string name="port_busy_text">电脑无法连接这部手机，因为另一个应用占用了 Telescope 需要的端口。这很可能是另一个 Telescope 版本，例如 Telescope (dev)。请关闭它，然后重新打开手机应用。</string>
     <string name="old_computer_title">桌面端版本过旧</string>
     <string name="old_computer_text">请在 %1$s 上更新 Telescope，以便继续使用这部手机</string>
     <string name="old_computer_text_unnamed">请在电脑上更新 Telescope，以便继续使用这部手机</string>
@@ -54,7 +53,6 @@
     <string name="allow">允许</string>
     <string name="open_settings">打开设置</string>
     <string name="pairing_title">配对</string>
-    <string name="pair_intro">与电脑上的 Telescope 配对，让电脑使用此手机的相机。</string>
     <string name="pair_a_computer">配对电脑</string>
     <string name="manage">管理</string>
     <plurals name="computers_paired">
@@ -73,7 +71,6 @@
     <string name="remove_all_title">移除所有电脑？</string>
     <string name="remove_all_message">重新配对前，所有电脑都将无法使用这台手机的相机。</string>
     <string name="scan_prompt">将相机对准电脑上的配对码</string>
-    <string name="scan_download_link">这个代码用于下载应用。配对用的代码在电脑的“添加来源”→“Android”→“Telescope 应用”里。</string>
     <string name="scan_not_pairing_code">这不是 Telescope 配对码。</string>
     <string name="scan_other_version">此配对码来自不同的 Telescope 版本。请把电脑端和手机端更新到同一版本，然后重试。</string>
     <string name="default_computer_name">电脑</string>
@@ -235,7 +232,6 @@
     <string name="preview_set_focus">已在电脑上设置对焦</string>
     <string name="preview_set_zoom">已在电脑上设置缩放</string>
     <string name="preview_set_lens">已在电脑上切换镜头</string>
-    <string name="preview_update_computer">请在电脑上更新 Telescope</string>
     <string name="preview_settings">预览设置</string>
     <string name="preview_peaking">峰值对焦</string>
     <string name="preview_magnify">对焦时放大</string>

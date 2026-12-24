@@ -1,6 +1,6 @@
 # Settings files
 
-Real and made-up `telescope_config.json` files, each next to an `expected.json` that describes what the app does with it: whether it sets the file aside as unreadable, which plugins come up and what it saves straight after starting. The expected files were recorded from the last Python app (`webcam-picked` and `added-sources` from the one after 5.3.0), and `app/tests/config_fixtures.rs` checks that `telescope-rs config-snapshot` still prints the same for each. Change an expected file only when the app is meant to save something different, because updating must never cost a person their pairings or settings.
+Real and made-up `telescope_config.json` files, each next to an `expected.json` that describes what the app does with it: whether it sets the file aside as unreadable, which plugins come up and what it saves straight after starting. The expected files were recorded from the last Python app (`webcam-picked` and `added-sources` from the one after 5.3.0, corrected since: it saved another source's settings as the phone's), and `app/tests/config_fixtures.rs` checks that `telescope-rs config-snapshot` still prints the same for each. Change an expected file only when the app is meant to save something different, because updating must never cost a person their pairings or settings.
 
 | Folder | What it is |
 |---|---|
@@ -17,3 +17,5 @@ Real and made-up `telescope_config.json` files, each next to an `expected.json` 
 | `fresh-install` | No settings file at all |
 
 The real ones had their pairing tokens, certificate pins, ids, addresses, names and paths swapped for made-up ones.
+
+`../homes` has the settings files of whole releases, saved by the real programs with nearly every setting moved off its default. `app/tests/old_homes.rs` checks that an update from each one loses nothing. They have no expected files. `python tools/old_home.py <version>` in `rust/` adds one after a release.

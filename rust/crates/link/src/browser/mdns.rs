@@ -39,7 +39,7 @@ pub struct Interface {
 }
 
 impl Interface {
-    fn holds(&self, other: Ipv4Addr) -> bool {
+    pub fn holds(&self, other: Ipv4Addr) -> bool {
         u32::from(self.address) & u32::from(self.netmask) == u32::from(other) & u32::from(self.netmask)
     }
 }
@@ -52,7 +52,7 @@ pub fn private_interfaces(adapters: impl IntoIterator<Item = (String, Ipv4Addr, 
         .collect()
 }
 
-fn system_interfaces() -> Vec<Interface> {
+pub fn system_interfaces() -> Vec<Interface> {
     let adapters = if_addrs::get_if_addrs().unwrap_or_default();
     private_interfaces(adapters.into_iter().filter_map(|i| match i.addr {
         if_addrs::IfAddr::V4(v4) => Some((i.name, v4.ip, v4.netmask)),
@@ -328,7 +328,7 @@ fn open() -> io::Result<UdpSocket> {
     socket.bind(&SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PORT)).into())?;
     socket.set_multicast_loop_v4(true)?;
     socket.set_multicast_ttl_v4(255)?;
-    socket.set_read_timeout(Some(POLL))?;
+    socket.set_nonblocking(true)?;
     Ok(socket.into())
 }
 
@@ -401,7 +401,7 @@ fn run(socket: &UdpSocket, name: &str, stop: &AtomicBool, state: &AtomicU8, chan
                         send(socket, &probe(name, &joined), group, *address);
                     }
                 }
-                let Ok((n, from)) = socket.recv_from(&mut buf) else { continue };
+                let Ok((n, from)) = crate::net::recv_within(socket, &mut buf, POLL) else { continue };
                 let ours = is_ours(from.ip());
                 if answers_for(&buf[..n], from, name, &interfaces) {
                     if ours && echoes > 0 {
@@ -434,7 +434,7 @@ fn run(socket: &UdpSocket, name: &str, stop: &AtomicBool, state: &AtomicU8, chan
             echoes += interfaces.len();
             (announce, announce_at) = (announce - 1, announce_at + Duration::from_secs(1));
         }
-        let Ok((n, from)) = socket.recv_from(&mut buf) else { continue };
+        let Ok((n, from)) = crate::net::recv_within(socket, &mut buf, POLL) else { continue };
         if !answering() {
             continue;
         }

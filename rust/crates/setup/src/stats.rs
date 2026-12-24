@@ -728,11 +728,11 @@ impl StatsPlugin {
         self.show(host);
     }
 
-    /// An older phone doesn't take the control, so nothing is sent until its state says it does.
+    /// Nothing is sent until a phone's state has come in: another kind of camera has none to read.
     fn send_phone(&mut self, host: &mut dyn Host, on: bool) {
         let source = self.phone_source.clone();
         if on {
-            if self.phone.as_ref().is_some_and(|p| p.takes_stats) {
+            if self.phone.is_some() {
                 host.phone_control(source.as_deref(), &json!({"action": "stats", "value": 1}));
                 self.phone_on = true;
             }

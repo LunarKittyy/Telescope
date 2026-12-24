@@ -10,7 +10,7 @@ hint = "Nothing opens, or the update fails"
 h1 = "Telescope won't start or update"
 lede = "Find the message you see."
 covers = ["rust/crates/system/src", "rust/crates/core/src/config.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}
@@ -54,6 +54,10 @@ It needs `fusermount` or `fusermount3`, which nearly every desktop has. Install 
 Telescope started with the default settings because the settings file was damaged. Pair your phones again to carry on.
 
 Your old settings are still there. The banner shows where the file was copied (`telescope_config.json.invalid-...`), in case you want to repair it.
+
+{% <upcoming version="5.5.0"> %}
+If the banner mentions a copy from an earlier start, your phones are still paired and only the changes made since that start are gone. You only need to pair again when there was no such copy.
+{% </upcoming> %}
 
 ## "…didn't start after updating and is held back" {#held-back}
 

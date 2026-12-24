@@ -64,10 +64,20 @@ pub struct EvalContext {
     pub return_value: Option<Value>,
 }
 
+thread_local! {
+    static EVALUATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Telescope patch: how many bindings, geometries and handlers this thread has worked out so far, for a test that counts what a step of an animation costs.
+pub fn evaluations() -> u64 {
+    EVALUATIONS.with(|n| n.get())
+}
+
 impl EvalContext {
     /// Context rooted in a sub-component.
     /// The global storage is pulled from the sub-component's owning root.
     pub fn new(current: Pin<Rc<SubComponentInstance>>) -> Self {
+        EVALUATIONS.with(|n| n.set(n.get() + 1));
         let globals = current
             .root
             .get()

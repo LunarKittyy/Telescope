@@ -8,14 +8,18 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
 use std::sync::Arc;
-use telescope_core::frame::{Frame, FrameStage, Moves, PixelFormat, ShaderStep};
-use telescope_core::shader;
+use telescope_core::frame::{Frame, FrameStage, PixelFormat, ShaderStep};
+use telescope_core::orientation::Orientation;
+use telescope_core::shader::{self, PassKind};
 
 /// How many lists are remembered, for pictures still on their way when the next one is asked for.
 const LISTS_KEPT: usize = 64;
 /// A list that no picture shows after this long is asked for again, four times later each time: a warm phone holds on to it and starts by itself.
 const ASK_AGAIN_NS: u64 = 3_000_000_000;
 const ASK_AGAIN_MOST_NS: u64 = 300_000_000_000;
+/// The phone's own limit for a picture's side (PictureSteps.kt), and what its 1 MB for a control leaves for a step's pictures.
+const MOST_SIDE: u32 = 4096;
+const MOST_PICTURE_BYTES: usize = 400_000;
 
 /// A step for the phone: whose it is, the shader and what it is given for this size.
 pub(crate) struct Part<'a> {
@@ -24,6 +28,14 @@ pub(crate) struct Part<'a> {
     pub step: &'a ShaderStep,
     pub uniforms: &'a Value,
     pub pictures: &'a [(String, Frame)],
+}
+
+impl Part<'_> {
+    /// Whether it's small enough to send: a grade from a big LUT file isn't.
+    pub fn fits(&self) -> bool {
+        let pictures = || self.step.textures.iter().map(|(_, f)| f).chain(self.pictures.iter().map(|(_, f)| f));
+        pictures().all(|f| f.width.max(f.height) <= MOST_SIDE) && pictures().map(|f| f.data.len()).sum::<usize>() <= MOST_PICTURE_BYTES
+    }
 }
 
 /// The steps of a list by plugin and stage, and the ones like them that stayed on this computer.
@@ -42,6 +54,8 @@ fn shader_id(step: &ShaderStep) -> u64 {
 /// One entry point in the phone's language, and what goes where: the names of its textures and of its blocks with their group and binding.
 struct Drawn {
     source: String,
+    /// Kept in half floats (PassKind::Soft).
+    soft: bool,
     textures: Vec<(String, u32, u32)>,
     blocks: Vec<(String, u32, u32)>,
 }
@@ -60,11 +74,20 @@ pub(crate) struct PhoneDraws {
     asked: Option<(u64, u64, u64)>,
     body: Option<Value>,
     translated: HashMap<String, Option<Arc<Translated>>>,
+    /// Whether the newest picture came with a list drawn into it.
+    drawing: bool,
 }
 
 impl PhoneDraws {
     pub fn take(&mut self) -> Option<Value> {
         self.body.take()
+    }
+
+    /// Says in the log when the phone starts and stops.
+    pub fn note_drawn(&mut self, drawing: bool) {
+        if std::mem::replace(&mut self.drawing, drawing) != drawing {
+            log::info!("{}", if drawing { "The phone draws effects now" } else { "The phone stopped drawing effects, this computer does them again" });
+        }
     }
 
     /// Whether the phone was asked for anything yet.
@@ -94,12 +117,12 @@ impl PhoneDraws {
         made
     }
 
-    /// The steps the phone should draw now, on a picture of `size` that `moves` turns, and the ones that stay here. `drew` is the list the newest picture came with.
-    pub fn want(&mut self, parts: &[Part], left: Vec<(String, FrameStage, &ShaderStep)>, size: (u32, u32), moves: Moves, drew: u32, now: u64) {
+    /// The steps the phone should draw now, on a picture of `size` that `turn` turns, and the ones that stay here. `drew` is the list the newest picture came with.
+    pub fn want(&mut self, parts: &[Part], left: Vec<(String, FrameStage, &ShaderStep)>, size: (u32, u32), turn: Orientation, drew: u32, now: u64) {
         let parts = if self.on { parts } else { &[] };
         let mut hasher = DefaultHasher::new();
         let left: Vec<_> = left.into_iter().map(|(owner, stage, step)| (owner, stage, shader_id(step))).collect();
-        (size, moves, &left).hash(&mut hasher);
+        (size, turn, &left).hash(&mut hasher);
         for part in parts {
             (part.owner, part.stage, &part.step.wgsl, part.uniforms.to_string()).hash(&mut hasher);
             part.pictures.iter().for_each(|(name, f)| (name, f.width, Arc::as_ptr(&f.data) as usize).hash(&mut hasher));
@@ -111,7 +134,7 @@ impl PhoneDraws {
             None if wanted == 0 && drew == 0 => return,
             _ => {}
         }
-        let steps: Vec<Value> = parts.iter().filter_map(|part| Some(for_phone(part, &*self.translate(part.step)?, moves.size(size)))).collect();
+        let steps: Vec<Value> = parts.iter().filter_map(|part| Some(for_phone(part, &*self.translate(part.step)?, turn.size(size)))).collect();
         // Starts where the clock says, so a list left on the phone by an earlier run isn't taken for one of these
         self.number = if self.number == 0 { (now >> 20) as u32 | 1 } else { self.number.wrapping_add(1).max(1) };
         self.lists.push_back((self.number, List { drawn: parts.iter().map(|p| (p.owner.to_string(), p.stage)).collect(), left }));
@@ -120,25 +143,26 @@ impl PhoneDraws {
         }
         let wait = self.asked.filter(|a| a.0 == wanted).map_or(ASK_AGAIN_NS, |a| (a.2 * 4).min(ASK_AGAIN_MOST_NS));
         self.asked = Some((wanted, now, wait));
-        let (w, h) = moves.size(size);
+        let (w, h) = turn.size(size);
         log::info!("Asking the phone to draw {} steps at {w}x{h}: {}", parts.len(), parts.iter().map(|p| p.owner).collect::<Vec<_>>().join(", "));
-        let (there, back) = turns(moves);
+        let (there, back) = turns(turn);
         let list = json!({"width": w, "height": h, "there": there, "back": back, "steps": steps});
         self.body = Some(json!({"action": "draw", "id": self.number, "steps": if steps.is_empty() { String::new() } else { packed(&list) }}));
     }
 }
 
-/// Where a place in the moved picture is in the one that came in, and the other way round: x = a * u + b * v + c, y = d * u + e * v + f.
-fn turns(moves: Moves) -> ([i32; 6], [i32; 6]) {
-    let (quarter, back) = ([0, 1, 0, -1, 0, 1], [0, -1, 1, 1, 0, 0]);
-    match moves {
-        Moves::Stays => ([1, 0, 0, 0, 1, 0], [1, 0, 0, 0, 1, 0]),
-        Moves::Quarter => (quarter, back),
-        Moves::QuarterBack => (back, quarter),
-        Moves::Mirror => ([-1, 0, 1, 0, 1, 0], [-1, 0, 1, 0, 1, 0]),
-        Moves::UpsideDown => ([1, 0, 0, 0, -1, 1], [1, 0, 0, 0, -1, 1]),
-        Moves::Half => ([-1, 0, 1, 0, -1, 1], [-1, 0, 1, 0, -1, 1]),
-    }
+/// Where a place in the turned picture is in the one that came in, and the other way round: x = a * u + b * v + c, y = d * u + e * v + f.
+fn turns(turn: Orientation) -> ([i32; 6], [i32; 6]) {
+    let read = |o: Orientation| {
+        let line = |from_v: bool, flip: bool| {
+            let by = if flip { -1 } else { 1 };
+            [if from_v { 0 } else { by }, if from_v { by } else { 0 }, flip as i32]
+        };
+        let ([a, b, c], [d, e, f]) = (line(o.transpose, o.flip_x), line(!o.transpose, o.flip_y));
+        [a, b, c, d, e, f]
+    };
+    let back = if turn.transpose { Orientation { transpose: true, flip_x: turn.flip_y, flip_y: turn.flip_x } } else { turn };
+    (read(turn), read(back))
 }
 
 fn coded(bytes: &[u8]) -> String {
@@ -165,7 +189,8 @@ fn for_phone(part: &Part, made: &Translated, (w, h): (u32, u32)) -> Value {
     let passes: Vec<Value> = made.passes.iter().enumerate().map(|(k, pass)| {
         let (pw, ph) = if k + 1 == count { (w, h) } else { shader::pass_size(part.uniforms, k, w, h) };
         json!({
-            "source": pass.source, "width": pw, "height": ph,
+            // A pass that isn't wanted now goes out without a shader and reads as black
+            "source": if k + 1 == count || shader::pass_wanted(part.uniforms, k) { pass.source.as_str() } else { "" }, "width": pw, "height": ph, "soft": pass.soft,
             "textures": pass.textures.iter().map(|(name, g, b)| (name.clone(), Value::from(texture(*g, *b)))).collect::<serde_json::Map<_, _>>(),
             "blocks": pass.blocks.iter().map(|(name, g, _)| (name.clone(), Value::from(if *g == shader::GROUP_STEP { "params" } else { "frame" }))).collect::<serde_json::Map<_, _>>(),
         })
@@ -199,10 +224,11 @@ fn translate(step: &ShaderStep) -> Result<Translated, String> {
         let mut blocks: Vec<_> = names.uniforms.iter().map(|(handle, name)| (name.clone(), place(*handle).0, place(*handle).1)).collect();
         textures.sort();
         blocks.sort();
-        Ok(Drawn { source: out, textures, blocks })
+        Ok(Drawn { source: out, soft: false, textures, blocks })
     };
     let vertex = entry(shader::VERTEX_ENTRY, naga::ShaderStage::Vertex)?.source;
-    let mut passes = (0..shader::passes(&step.wgsl).len()).map(|k| entry(&shader::pass_entry(k), naga::ShaderStage::Fragment)).collect::<Result<Vec<_>, _>>()?;
+    let mut passes = shader::passes(&step.wgsl).into_iter().enumerate()
+        .map(|(k, kind)| Ok(Drawn { soft: kind == PassKind::Soft, ..entry(&shader::pass_entry(k), naga::ShaderStage::Fragment)? })).collect::<Result<Vec<_>, String>>()?;
     passes.push(entry(shader::FRAGMENT_ENTRY, naga::ShaderStage::Fragment)?);
     Ok(Translated { vertex, passes })
 }

@@ -8,7 +8,7 @@
 //! a post, so the settings window never waits on it.
 
 use telescope_core::i18n::Fields;
-use crate::py;
+use telescope_core::py;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
@@ -885,7 +885,7 @@ impl SetupPlugin {
         p.extras_tip = if busy {
             tr("Stop the streams going to them first.")
         } else {
-            format!("{} {}", tr("Go back to one camera. Use Add camera to set up the others again."),
+            format!("{} {}", tr("Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."),
                     if self.linux { tr("Your password is required.") } else { tr("Windows asks for permission.") })
         };
     }

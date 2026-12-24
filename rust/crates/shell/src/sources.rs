@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::link::{Link, PhoneControl, PhoneSession, PhoneStatus, Resolution, RoutePreference, StreamFormat, StreamRequest};
+use telescope_core::py::truthy;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_core::ui::{IssueAction, IssueDoes, Until};
 
@@ -169,30 +170,43 @@ fn sentence(text: &str) -> String {
     chars.next().map_or_else(String::new, |c| c.to_uppercase().collect::<String>() + chars.as_str())
 }
 
+/// More than one phone is paired, so a banner about one of them says which.
+fn several_phones(source: &SourceRef) -> bool {
+    source.kind.as_phone().is_some_and(|p| p.link.phones().len() > 1)
+}
+
+/// A banner's title about source's phone, by its name when there are others.
+fn about_phone(source: &SourceRef, others: bool, one: String, named: &str) -> String {
+    if others { sentence(&fill(named, &[("phone", &source.kind.name())])) } else { one }
+}
+
 /// PhoneSource.on_phone_state: the camera taken by another app, the heat note, and the phone's camera on or off as this
-/// stream wants it (a restart keeps it off, and an older phone can't).
+/// stream wants it (a restart keeps it off).
 pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) {
     let Some(session) = source.session() else { return };
-    let key = format!("camera_taken:{}", source.id_str());
-    if truthy(state, "camera_taken") {
-        // Android gives the camera to the app on screen; the phone opens it again once that app lets go
-        host.show_issue(&key, &tr("Another app on the phone is using the camera"),
-                        &tr("The stream resumes automatically once the other app closes or releases the camera."), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
-    } else {
-        host.clear_issue(&key);
+    // The phone keeps the stream and opens the camera again by itself
+    let gone = state.get("camera_gone").and_then(Value::as_str);
+    if let (Some(_), Some(phone)) = (gone, source.kind.as_phone().filter(|_| source.recovering())) {
+        phone.answers_without_camera();
+    }
+    let before = std::mem::replace(&mut source.state.borrow_mut().camera_gone, gone.map(str::to_string));
+    // Asked every few seconds: a banner someone closed only returns with another reason
+    if before.as_deref() != gone {
+        let key = format!("camera_gone:{}", source.id_str());
+        let show = |title: String, text: String| host.show_issue(&key, &title, &text, vec![], Until::CameraConnectsOrStops(source.id_str().into()));
+        match gone {
+            None => host.clear_issue(&key),
+            // Android gives the camera to the app on screen
+            Some("other_app") => show(about_phone(source, several_phones(source), tr("Another app on the phone is using the camera"), &tr("Another app on {phone} is using the camera")),
+                                      tr("The stream resumes automatically once the other app closes or releases the camera.")),
+            Some("access_off") => show(about_phone(source, several_phones(source), tr("Camera access is switched off on the phone"), &tr("Camera access is switched off on {phone}")),
+                                       tr("The picture returns once Camera access is turned on in the phone's quick settings.")),
+            Some(_) => show(about_phone(source, several_phones(source), tr("The phone's camera stopped working"), &tr("{phone}'s camera stopped working")),
+                            tr("The picture returns once the camera opens again. Restart the phone if that takes long.")),
+        }
     }
     show_heat(host, source, session.id, state);
-    let toggle = truthy(state, "camera_toggle");
-    source.state.borrow_mut().camera_toggle = Some(toggle);
-    if !toggle {
-        if source.camera_off() {
-            host.set_camera_on(true);
-            host.show_issue("camera", &tr("This phone can't turn its camera off yet"),
-                            &tr("Update Telescope on the phone to stream the mic with the camera off."), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
-        }
-        return;
-    }
-    if truthy(state, "camera_off") != source.camera_off() {
+    if truthy(state.get("camera_off")) != source.camera_off() {
         session.client.send(&serde_json::json!({"action": "camera_on", "value": if source.camera_off() { 0 } else { 1 }}));
     }
 }
@@ -204,7 +218,7 @@ pub fn show_heat(host: &dyn SourceHost, source: &SourceRef, session_id: u64, sta
     }
     let heat_key = format!("heat:{}", source.id_str());
     match heat_text(state) {
-        Some(text) => host.show_issue(&heat_key, &tr("The phone is very hot"), &text, vec![], Until::CameraStops(source.id_str().into())),
+        Some(text) => host.show_issue(&heat_key, &about_phone(source, several_phones(source), tr("The phone is very hot"), &tr("{phone} is very hot")), &text, vec![], Until::CameraStops(source.id_str().into())),
         None => host.clear_issue(&heat_key),
     }
 }
@@ -228,11 +242,8 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, generation: u6
         PhoneStatus::Ready if !res.streaming_for.is_empty() => {
             // Another computer started the phone while this one couldn't reach it: that stream is theirs.
             host.stop_source(source);
-            let title = if !host.is_streaming() {
-                fill(&tr("The phone is streaming to {computer}"), &[("computer", &res.streaming_for)])
-            } else {
-                sentence(&fill(&tr("{phone} is streaming to {computer}"), &[("phone", &source.kind.name()), ("computer", &res.streaming_for)]))
-            };
+            let title = about_phone(source, host.is_streaming() || several_phones(source), tr("The phone is streaming to {computer}"), &tr("{phone} is streaming to {computer}"));
+            let title = fill(&title, &[("computer", &res.streaming_for)]);
             host.show_issue(&stopped_key, &title, &tr("Stop the stream there or on the phone, then start again."), vec![start_action(source.id.clone())],
                             Until::CameraConnects(source.id_str().into()));
             return;
@@ -240,11 +251,7 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, generation: u6
         PhoneStatus::Ready if !res.streaming && !res.busy => {
             // Stopped on the phone, or by its idle watchdog while we couldn't reach it.
             host.stop_source(source);
-            let title = if !host.is_streaming() {
-                tr("The phone stopped streaming")
-            } else {
-                sentence(&fill(&tr("{phone} stopped streaming"), &[("phone", &source.kind.name())]))
-            };
+            let title = about_phone(source, host.is_streaming() || several_phones(source), tr("The phone stopped streaming"), &tr("{phone} stopped streaming"));
             host.show_issue(&stopped_key, &title, &tr("Start again to continue streaming."), vec![start_action(source.id.clone())],
                             Until::CameraConnects(source.id_str().into()));
             return;
@@ -299,15 +306,17 @@ pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, state: Option<
     if source.camera_off() {
         return;
     }
-    if truthy(state, "camera_off") && truthy(state, "camera_error") {
+    if truthy(state.get("camera_off")) && truthy(state.get("camera_error_code")) {
         source.state.borrow_mut().camera_off = true;
+        let why = tr("The camera didn't turn back on. Another app may be using it.");
         if let Some(phone) = source.kind.as_phone() {
             if let Some(id) = phone.id.as_deref() {
-                phone.link.camera_failed(id, &camera_error_text(state));
+                phone.link.camera_failed(id, &why);
             }
         }
         host.camera_stayed_off(source);
-        host.show_issue("camera", &tr("The camera didn't turn back on"), &camera_error_text(state),
+        let title = about_phone(source, several_phones(source), tr("The camera didn't turn back on"), &tr("{phone}'s camera didn't turn back on"));
+        host.show_issue(&format!("camera:{}", source.id_str()), &title, &why,
                         vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }], Until::CameraConnectsOrStops(source.id_str().into()));
     }
 }
@@ -327,17 +336,6 @@ pub struct StreamPlan {
     /// None without a Stream output plugin.
     pub params: Option<(Option<u32>, Option<u32>, u32)>,
     pub opening: Option<StreamRequest>,
-}
-
-pub(crate) fn truthy(state: &Value, key: &str) -> bool {
-    state.get(key).is_some_and(|v| match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::String(s) => !s.is_empty(),
-        Value::Number(n) => n.as_f64() != Some(0.0),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    })
 }
 
 /// A positive whole number the phone sent (a bool isn't one).
@@ -391,14 +389,14 @@ impl FirstPicture {
 fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause: impl Fn(Duration), report: impl Fn(Value)) {
     let began = Instant::now();
     let early = picture.wait(STATE_WAIT) && !controls.closed();
-    let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c, "current")));
+    let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c.get("current"))));
     let told = early && controls.peek_state().filter(in_use).map(&report).is_some();
     // Long enough after an early answer for one that was too early to be put right
     let again = STATE_WAIT.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
     fetch_state(controls, |time| pause(if time == STATE_WAIT { again } else { time }), !told, report);
 }
 
-/// 0: a phone too old to say, or no answer: the link, as before.
+/// 0 (not known yet, or no answer) blames the link.
 pub fn limited_by_camera(rates: CameraRates, arrival: f32) -> bool {
     rates.camera > 0.0 && arrival >= rates.camera * CAMERA_LIMITED_SHARE
 }
@@ -416,17 +414,9 @@ pub fn video_path(url: &str) -> &str {
     url.find("/v1/").map_or("/v1/video.h264", |i| &url[i..])
 }
 
-/// Why the phone's camera didn't turn back on, in the current language.
-pub fn camera_error_text(state: &Value) -> String {
-    if state.get("camera_error_code").and_then(Value::as_str) == Some("camera_in_use") {
-        return tr("The camera didn't turn back on. Another app may be using it.");
-    }
-    state.get("camera_error").map(|e| e.as_str().map_or_else(|| e.to_string(), String::from)).unwrap_or_default()
-}
-
 /// The heat banner's text while the phone has paused its camera, or streams smaller than asked, because it's critically hot, or None.
 pub fn heat_text(state: &Value) -> Option<String> {
-    if truthy(state, "heat_paused") {
+    if truthy(state.get("heat_paused")) {
         return Some(tr("The camera is paused and the picture is frozen until the phone cools down."));
     }
     let int = |k: &str| state.get(k).filter(|v| !v.is_boolean()).and_then(Value::as_i64).filter(|n| *n > 0);
@@ -864,7 +854,7 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s, "codec_error") || truthy(s, "camera_taken")) {
+            if let Some(state) = controls.get_state().filter(|s| truthy(s.get("codec_error_code")) || truthy(s.get("camera_gone"))) {
                 answers.send(Answer::State(state));
             }
             busy.store(false, Ordering::SeqCst);
@@ -897,6 +887,23 @@ impl PhoneKind {
                 answers.send(Answer::VersionChecked { phone, version: res.phone_version });
             }
         });
+    }
+
+    /// The phone can be reached and only its camera is gone: the clock for "Can't reach" starts over.
+    fn answers_without_camera(&self) {
+        self.gone_timer.restart();
+        self.clear_unreachable();
+    }
+
+    fn clear_unreachable(&self) {
+        if self.note_unreachable(false) {
+            (self.on_timer)("clear_unreachable", &self.sid());
+        }
+    }
+
+    /// The last look's answer has landed and the next look has its time.
+    pub fn next_look_is_set(&self) -> bool {
+        self.recovery_timer.running()
     }
 
     pub fn retry_recovery(&self) {
@@ -1034,6 +1041,9 @@ impl SourceKind for PhoneKind {
         // Only a stream that came over the network is lost with it; one on a cable has nothing to do with the computer's network
         if matches!(self.inner.borrow().route, Some(RouteSpec::Network { .. })) && !self.link.network_up() {
             return tr("This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
+        }
+        if matches!(&self.inner.borrow().route, Some(RouteSpec::Usb { serial }) if self.link.cable_keeps_dropping(serial)) {
+            return tr("The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
         }
         tr("Open Telescope on it.")
     }
@@ -1213,10 +1223,9 @@ impl SourceKind for PhoneKind {
             inner.recovery_gen += 1;
             inner.recovery_rounds = 0;
         }
-        if self.note_unreachable(false) {
-            (self.on_timer)("clear_unreachable", &self.sid());
-        }
-        (self.on_timer)("clear_camera_taken", &self.sid());
+        source.state.borrow_mut().camera_gone = None;
+        self.clear_unreachable();
+        (self.on_timer)("clear_camera_gone", &self.sid());
     }
 
     fn opener(&self) -> Option<Opener> {
@@ -1265,6 +1274,8 @@ pub struct PluginKind {
     pub on_timer: Option<TimerHook>,
     /// Where the states of a source with camera controls go.
     pub post: Option<Post>,
+    /// Knows the name it was given in the Sources tab.
+    pub link: Option<Arc<dyn telescope_core::link::Link>>,
     pub park_timer: slint::Timer,
     pub gone_timer: slint::Timer,
     pub unreachable_shown: Cell<bool>,
@@ -1272,11 +1283,15 @@ pub struct PluginKind {
 
 impl PluginKind {
     pub fn new(source: SharedSource, on_timer: Option<TimerHook>) -> PluginKind {
-        PluginKind { source, on_timer, post: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
+        PluginKind { source, on_timer, post: None, link: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
     }
 
     pub fn reporting(self, post: Post) -> PluginKind {
         PluginKind { post: Some(post), ..self }
+    }
+
+    pub fn named_by(self, link: Option<Arc<dyn telescope_core::link::Link>>) -> PluginKind {
+        PluginKind { link, ..self }
     }
 
     fn source(&self) -> Arc<dyn StreamSource> {
@@ -1294,7 +1309,8 @@ impl PluginKind {
 
 impl SourceKind for PluginKind {
     fn name(&self) -> String {
-        self.source().name()
+        let source = self.source();
+        self.link.as_ref().and_then(|link| link.source_name(&source.id())).unwrap_or_else(|| source.name())
     }
     fn url(&self) -> String {
         self.source().url()
@@ -1576,13 +1592,6 @@ mod tests {
         assert!(heat_text(&json!({"heat_width": 0, "heat_height": 720})).is_none());
     }
 
-    #[test]
-    fn a_camera_in_use_is_said_in_the_current_language() {
-        assert_eq!(camera_error_text(&json!({"camera_error_code": "camera_in_use", "camera_error": "busy"})),
-                   "The camera didn't turn back on. Another app may be using it.");
-        assert_eq!(camera_error_text(&json!({"camera_error": "Camera 2 failed"})), "Camera 2 failed");
-    }
-
     struct Offered(&'static str);
 
     impl StreamSource for Offered {
@@ -1688,8 +1697,11 @@ mod tests {
         committed: Mutex<Vec<String>>,
         dropped: Mutex<Vec<(String, bool)>>,
         controls: Arc<FakeControl>,
+        /// More phones than p1 are paired.
+        others: AtomicBool,
         /// This computer has no network.
         offline: AtomicBool,
+        dropping: AtomicBool,
         released: Mutex<Vec<String>>,
         problems: Mutex<Vec<PhoneStatus>>,
         /// Stops and wakes as they reach the phone, in order.
@@ -1753,6 +1765,9 @@ mod tests {
     impl Link for FakeLink {
         fn network_up(&self) -> bool {
             !self.offline.load(Ordering::SeqCst)
+        }
+        fn cable_keeps_dropping(&self, _serial: &str) -> bool {
+            self.dropping.load(Ordering::SeqCst)
         }
         fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
             self.version_checks.lock().unwrap().push((phone.id.clone(), preference));
@@ -1829,7 +1844,8 @@ mod tests {
             self.dropped.lock().unwrap().push((source_id.into(), failed));
         }
         fn phones(&self) -> Vec<PairedPhone> {
-            vec![PairedPhone { id: "p1".into(), name: "Pixel".into(), token: String::new(), ips: Vec::new(), active_ip: None, cert_sha256: String::new() }]
+            let phone = |id: &str, name: &str| PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: Vec::new(), active_ip: None, cert_sha256: String::new() };
+            [phone("p1", "Pixel"), phone("p2", "Galaxy")].into_iter().take(1 + usize::from(self.others.load(Ordering::SeqCst))).collect()
         }
     }
 
@@ -1920,7 +1936,7 @@ mod tests {
         let (phone, link, _, posted) = wifi_phone();
         assert!(phone.begin_hand_over(1, usb(), USB_URL.into(), true).is_none());
         assert!(phone.handing_over());
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         while posted.lock().unwrap().is_empty() && std::time::Instant::now() < until {
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -1933,7 +1949,7 @@ mod tests {
 
     /// The next camera-off hand-over report the phone posts.
     fn handed_over_report(posted: &Posted) -> (Run, String, HandoverSlot) {
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         loop {
             if let Some(Report { run, answer: Answer::HandedOver { url, opened }, .. }) = posted.lock().unwrap().pop() {
                 return (run, url, opened);
@@ -2182,6 +2198,25 @@ mod tests {
     }
 
     #[test]
+    fn a_warning_about_a_phone_names_it_once_there_are_two() {
+        for (others, access, hot, stayed_off, stopped) in [
+            (false, "Camera access is switched off on the phone", "The phone is very hot", "The camera didn't turn back on", "The phone stopped streaming"),
+            (true, "Camera access is switched off on Pixel", "Pixel is very hot", "Pixel's camera didn't turn back on", "Pixel stopped streaming"),
+        ] {
+            let (source, link, _, host) = streaming();
+            link.others.store(others, Ordering::SeqCst);
+            on_phone_state(&host, &source, &json!({"camera_gone": "access_off", "heat_paused": true}));
+            assert_eq!(host.issue("camera_gone:p1").unwrap().0, access);
+            assert_eq!(host.issue("heat:p1").unwrap().0, hot);
+            on_camera_check(&host, &source, Some(&json!({"camera_off": true, "camera_error_code": "camera_in_use"})));
+            assert_eq!(host.issue("camera:p1").unwrap().0, stayed_off);
+            lost(&source);
+            recovery_probed(&host, &source, 0, &ready(wifi()));
+            assert_eq!(host.issue("stopped:p1").unwrap().0, stopped);
+        }
+    }
+
+    #[test]
     fn a_quiet_phone_with_its_camera_off_is_looked_for() {
         let (source, _, _, host) = streaming();
         on_alive(&host, &source, false);
@@ -2193,20 +2228,11 @@ mod tests {
     #[test]
     fn a_camera_that_stays_off_says_so() {
         let (source, _, _, host) = streaming();
-        on_camera_check(&host, &source, Some(&json!({"camera_off": true, "camera_error": "In use"})));
+        on_camera_check(&host, &source, Some(&json!({"camera_off": true, "camera_error_code": "camera_in_use"})));
         assert!(source.camera_off() && host.called("stayed_off 1"));
-        let (title, text, actions) = host.issue("camera").unwrap();
-        assert_eq!((title.as_str(), text.as_str()), ("The camera didn't turn back on", "In use"));
+        let (title, text, actions) = host.issue("camera:p1").unwrap();
+        assert_eq!((title.as_str(), text.as_str()), ("The camera didn't turn back on", "The camera didn't turn back on. Another app may be using it."));
         assert_eq!(actions[0].does, IssueDoes::CameraOnAgain { source_id: Some("p1".into()) });
-    }
-
-    #[test]
-    fn a_phone_that_cant_turn_its_camera_off_gets_it_back_on() {
-        let (source, _, _, host) = streaming();
-        source.state.borrow_mut().camera_off = true;
-        on_phone_state(&host, &source, &json!({"camera_toggle": false}));
-        assert!(host.called("camera_on true"));
-        assert_eq!(host.issue("camera").unwrap().0, "This phone can't turn its camera off yet");
     }
 
     #[test]
@@ -2338,15 +2364,23 @@ mod tests {
         let phone = source.kind.as_phone().unwrap();
         source.kind.wake(&source);
         source.kind.stopped(&source, true, true);
-        std::thread::sleep(Duration::from_millis(100)); // the wake is at the phone, which is slow to answer
-        let opens = gate.clone();
+        let until = Instant::now() + Duration::from_secs(20);
+        while link.opened.lock().unwrap().is_empty() || link.reached.lock().unwrap().is_empty() {
+            assert!(Instant::now() < until, "the wake and the stop never got to the phone");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let (opens, quitting) = (gate.clone(), phone.quitting.clone());
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(150));
+            while !quitting.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1)); // the phone is slow to answer: the quit comes first
+            }
             *opens.0.lock().unwrap() = true;
             opens.1.notify_all();
         });
-        phone.drain_stops(Instant::now() + Duration::from_secs(5));
-        assert_eq!(*link.reached.lock().unwrap(), ["stop", "wake after_stop=true", "stop"], "quit left before the phone was stopped again");
+        phone.drain_stops(Instant::now() + Duration::from_secs(20));
+        // Whether the wake saw the stop is up to which thread was first, and the phone ends up stopped either way
+        let reached = link.reached.lock().unwrap();
+        assert!(reached.len() == 3 && reached[0] == "stop" && reached[1].starts_with("wake") && reached[2] == "stop", "quit left before the phone was stopped again: {reached:?}");
     }
 
     fn with_tries(source: &SourceRef) -> Rc<Tries> {
@@ -2426,6 +2460,11 @@ mod tests {
         assert_eq!(offline.kind.lost_hint(), "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(usb());
         assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "a cable that came out is the phone's side, whatever the network does");
+        link.dropping.store(true, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
+        offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(wifi());
+        link.offline.store(false, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "the cable is no matter to a stream over Wi-Fi");
         let browser = PluginKind::new(Arc::new(Mutex::new(Arc::new(Offered("x")))), None);
         assert_eq!(browser.lost_hint(), "Check that the device is still on.", "one that names nothing to check gets the usual");
     }

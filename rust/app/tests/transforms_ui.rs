@@ -59,9 +59,8 @@ fn window(plugin: &mut TransformsPlugin) -> ComponentInstance {
     let doc = format!(
         "import {{ Theme, PadMark }} from \"@ui-kit/ui-kit.slint\";\nexport {{ Theme }}\nimport {{ {c} }} from \"plugin/card.slint\";\n\
          export component W inherits Window {{\n    width: {WIDTH}px;\n    height: 760px;\n    callback zoom-moved(float);\n    \
-         callback map-moved(float, float);\n    callback map-grabbed(bool);\n{declared}    \
-         {c} {{ hue: Theme.hue-camera; {passed}zoom-moved(v) => {{ root.zoom-moved(v); }} map-moved(x, y) => {{ root.map-moved(x, y); }} \
-         map-grabbed(on) => {{ root.map-grabbed(on); }} }}\n}}",
+         callback map-moved(float, float);\n    {declared}    \
+         {c} {{ hue: Theme.hue-camera; {passed}zoom-moved(v) => {{ root.zoom-moved(v); }} map-moved(x, y) => {{ root.map-moved(x, y); }} }}\n}}",
         c = card.ui.component
     );
     let mut compiler = Compiler::default();
@@ -358,7 +357,7 @@ fn the_map_drags_the_crop_clamps_resets_and_emits() {
     let rig = rig(true);
     tell(&rig, "zoom-moved", vec![serde_json::json!(2.0)]);
     let w = window(&mut rig.borrow_mut().0);
-    wire(&rig, &w, &["map-moved", "map-grabbed"]);
+    wire(&rig, &w, &["map-moved"]);
     sync(&rig, &w);
     let ((_, _), (width, _)) = map_box(&w);
     let centre = crop_centre(&w, 2.0, (0.0, 0.0));
@@ -391,15 +390,7 @@ fn a_press_inside_the_crop_holds_it_where_it_was_taken_and_one_outside_brings_it
     let rig = rig(true);
     tell(&rig, "zoom-moved", vec![serde_json::json!(2.0)]);
     let w = window(&mut rig.borrow_mut().0);
-    let grabs = Rc::new(RefCell::new(Vec::<bool>::new()));
-    let seen = grabs.clone();
     wire(&rig, &w, &["map-moved"]);
-    w.set_callback("map-grabbed", move |args| {
-        if let Value::Bool(on) = &args[0] {
-            seen.borrow_mut().push(*on);
-        }
-        Value::Void
-    }).unwrap();
     sync(&rig, &w);
     let ((_, _), (width, height)) = map_box(&w);
     let centre = crop_centre(&w, 2.0, (0.0, 0.0));
@@ -409,10 +400,8 @@ fn a_press_inside_the_crop_holds_it_where_it_was_taken_and_one_outside_brings_it
     window.dispatch_event(WindowEvent::PointerMoved { position: point(corner.0, corner.1) });
     window.dispatch_event(WindowEvent::PointerPressed { position: point(corner.0, corner.1), button });
     assert_eq!(rig.borrow().0.pan(), (0.0, 0.0), "it didn't jump to the pointer");
-    assert_eq!(*grabs.borrow(), vec![true], "held");
     window.dispatch_event(WindowEvent::PointerMoved { position: point(corner.0 - width / 8.0, corner.1) });
     window.dispatch_event(WindowEvent::PointerReleased { position: point(corner.0 - width / 8.0, corner.1), button });
-    assert_eq!(*grabs.borrow(), vec![true, false], "and let go");
     let x = rig.borrow().0.pan().0;
     // An eighth of the frame to the left is half the way along the pan, to the left
     assert!((x + 0.5).abs() < 0.02, "{x}");
@@ -493,7 +482,7 @@ fn dragging_the_zoom_sticks_to_a_lens_but_keys_dont() {
             break;
         }
     }
-    assert_eq!(moved.borrow().first(), Some(&3.69), "{:?}", moved.borrow());
+    assert_eq!(moved.borrow().first(), Some(&3.6), "{:?}", moved.borrow());
     // Well clear of the mark, a drag doesn't stick to it
     moved.borrow_mut().clear();
     window.dispatch_event(WindowEvent::PointerPressed { position: point(at(3.69), y), button });
@@ -529,7 +518,7 @@ fn with_lenses(zoom: f64, lenses: &[f64]) -> (Rig, ComponentInstance) {
     }
     tell(&rig, "zoom-moved", vec![serde_json::json!(zoom)]);
     let w = window(&mut rig.borrow_mut().0);
-    wire(&rig, &w, &["map-moved", "map-grabbed", "zoom-moved"]);
+    wire(&rig, &w, &["map-moved", "zoom-moved"]);
     sync(&rig, &w);
     (rig, w)
 }

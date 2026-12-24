@@ -13,6 +13,7 @@ use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::json::{dumps, Style};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::py::truthy;
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::text::{py_lines, py_space, py_strip};
 use telescope_core::time::monotonic_ns;
@@ -73,23 +74,11 @@ pub fn set_name(text: &str) -> String {
     format!("{}\u{2026}", cut.trim_end_matches(py_space))
 }
 
-/// Whether the phone streams from its front camera; None when the state doesn't say (an older phone).
+/// Whether the phone streams from its front camera; None when the state doesn't say.
 pub fn front_facing(state: &Value) -> Option<bool> {
     let current = state.get("cameras").and_then(Value::as_array)?.iter().find(|c| c.is_object() && truthy(c.get("current")))?;
     let facing = current.get("facing").and_then(Value::as_str).filter(|f| !f.is_empty())?;
     Some(facing == "front")
-}
-
-/// Python's bool() of what a phone's state holds.
-fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(o)) => !o.is_empty(),
-    }
 }
 
 /// What the card knows when it says how the notes are doing.
@@ -97,7 +86,6 @@ fn truthy(v: Option<&Value>) -> bool {
 pub struct StatusFacts {
     pub streaming: bool,
     pub phone: bool,
-    pub takes_notes: Option<bool>,
     pub too_long: bool,
     pub sent: bool,
     pub shown: bool,
@@ -112,7 +100,6 @@ pub struct StatusFacts {
 pub enum Say {
     Nothing,
     NoPhone,
-    Update,
     TooLong,
     Closed,
     Preview,
@@ -127,7 +114,6 @@ impl Say {
         match self {
             Say::Nothing => (String::new(), "dim"),
             Say::NoPhone => (tr("Phone only"), "dim"),
-            Say::Update => (tr("Update the phone app"), "status_warn"),
             Say::TooLong => (tr("Too long"), "status_err"),
             Say::Closed => (tr("Closed on the phone"), "status_warn"),
             Say::Preview => (tr("Waiting for the phone"), "status_warn"),
@@ -141,7 +127,6 @@ impl Say {
         match self {
             Say::Nothing => String::new(),
             Say::NoPhone => tr("The teleprompter only works with a phone as the camera."),
-            Say::Update => tr("Update Telescope on the phone to show a script there."),
             Say::TooLong => tr("This script is too long to send to the phone."),
             Say::Closed => tr("The script was closed on the phone. Send again to show it."),
             Say::Preview => tr("The script shows up on the phone once you close its preview."),
@@ -156,9 +141,6 @@ impl Say {
 pub fn notes_status(f: &StatusFacts) -> Say {
     if !f.phone {
         return Say::NoPhone;
-    }
-    if f.takes_notes == Some(false) {
-        return Say::Update;
     }
     if f.too_long {
         return Say::TooLong;
@@ -189,7 +171,6 @@ pub struct NotesPlugin {
     sent: HashMap<String, (String, f64)>,
     /// The stream this end stopped only to start it again.
     coming_back: Option<String>,
-    takes_notes: Option<bool>,
     shown: bool,
     /// Closed on the phone (Back or its close button) since they were sent.
     closed: bool,
@@ -223,7 +204,6 @@ impl NotesPlugin {
             ctrl: None,
             sent: HashMap::new(),
             coming_back: None,
-            takes_notes: None,
             shown: false,
             closed: false,
             preview: false,
@@ -271,7 +251,7 @@ impl NotesPlugin {
     }
 
     fn sendable(&self) -> bool {
-        self.ctrl.is_some() && self.source.is_empty() && self.takes_notes != Some(false)
+        self.ctrl.is_some() && self.source.is_empty()
     }
 
     fn too_long(&self) -> bool {
@@ -283,7 +263,6 @@ impl NotesPlugin {
         notes_status(&StatusFacts {
             streaming: self.ctrl.is_some(),
             phone: self.source.is_empty(),
-            takes_notes: self.takes_notes,
             too_long: self.too_long(),
             sent,
             shown: self.shown,
@@ -544,7 +523,7 @@ impl NotesPlugin {
     /// Asks the phone for its state, which comes back through on_phone_state; nothing to follow until notes are sent.
     fn poll(&mut self, host: &mut dyn Host) {
         let Some(ctrl) = self.ctrl.clone() else { return };
-        if self.takes_notes.is_some() && !self.sent.contains_key(&ctrl) {
+        if !self.sent.contains_key(&ctrl) {
             return;
         }
         host.request_phone_state(Some(&ctrl));
@@ -554,7 +533,6 @@ impl NotesPlugin {
         host.cancel_schedule(T_POLL);
         host.cancel_schedule(T_FIRST_POLL);
         self.ctrl = None;
-        self.takes_notes = None;
         self.front = None;
         self.show(host);
     }
@@ -563,13 +541,12 @@ impl NotesPlugin {
         if state.get("cameras").is_none() {
             return; // not a whole state
         }
-        self.takes_notes = Some(truthy(state.get("takes_notes")));
         self.front = front_facing(state);
         if self.is_sent() {
             self.shown = truthy(state.get("notes_shown"));
-            self.closed = truthy(state.get("notes_closed")); // older phones leave these out
+            self.closed = truthy(state.get("notes_closed"));
             self.preview = truthy(state.get("notes_preview"));
-            let lost = self.takes_notes == Some(true) && !truthy(state.get("notes"));
+            let lost = !truthy(state.get("notes"));
             let ctrl = self.ctrl.clone().unwrap_or_default();
             let (text, sent_at) = self.sent[&ctrl].clone();
             if lost && self.now() - sent_at > RESEND_AFTER_S {
@@ -681,6 +658,23 @@ impl Plugin for NotesPlugin {
         ]
     }
 
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if matches!(id, "notes.speed" | "notes.play") && !self.scroll_auto {
+            return Some(tr(BY_HAND_TIP));
+        }
+        if !self.source.is_empty() {
+            return Some(Say::NoPhone.detail());
+        }
+        if self.ctrl.is_none() {
+            return Some(tr("Not streaming"));
+        }
+        match id {
+            "notes.send" if self.too_long() => Some(Say::TooLong.detail()),
+            "notes.send" => (!self.send_enabled()).then(|| tr(PLACEHOLDER)),
+            _ => (!self.is_sent()).then(|| tr("Send the script to the phone first")),
+        }
+    }
+
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         self.catch_up(host);
         let sent = self.is_sent();
@@ -756,7 +750,6 @@ impl Plugin for NotesPlugin {
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         // The phone still shows whatever it had: nothing to send again
         self.ctrl = Some(stream.source_id.clone());
-        self.takes_notes = None;
         self.front = None;
         host.schedule(POLL_MS, T_POLL);
         self.show(host);
@@ -806,15 +799,15 @@ impl Plugin for NotesPlugin {
         Ok(())
     }
 
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
+        Ok(())
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
-        let on = match self.takes_notes {
-            None => "not known",
-            Some(true) => "yes",
-            Some(false) => "phone too old",
-        };
         vec![
             ("Teleprompter".into(), if self.is_sent() { "on the phone" } else { "not sent" }.into()),
-            ("Teleprompter on phone".into(), on.into()),
         ]
     }
 }

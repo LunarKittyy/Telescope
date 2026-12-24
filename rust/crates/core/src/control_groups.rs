@@ -25,14 +25,14 @@ pub fn group_of(action: &str) -> Option<&'static str> {
         "auto" | "iso" | "shutter" | "exposure" | "exposure_hold" | "ae_comp" | "meter_point" | "ae_lock" => "exposure",
         // A point also meters, yet the focus is what the person asked for
         "focus_mode" | "focus_distance" | "focus_point" | "af_lock" => "focus",
-        "wb_auto" | "wb_gains" | "wb_kelvin" | "wb_hold" | "awb_lock" => "wb",
+        "wb_auto" | "wb_kelvin" | "wb_hold" | "awb_lock" => "wb",
         "zoom" => "zoom",
         "camera" => "lens",
         _ => return None,
     })
 }
 
-/// The `revs` of a phone's state; empty from a phone that has none.
+/// The `revs` of a phone's state; empty from a camera that has none.
 pub fn revs_of(state: &Value) -> Revs {
     let Some(revs) = state.get("revs").and_then(Value::as_object) else { return Revs::new() };
     GROUPS.iter().filter_map(|g| Some((g.to_string(), revs.get(*g)?.as_u64()?))).collect()
@@ -45,7 +45,7 @@ pub fn origin_of<'a>(state: &'a Value, group: &str) -> Option<&'a str> {
 
 /// Lens and zoom commands to a phone carry this client's session and a rising number, and its state echoes the pair of the last
 /// one it applied (`applied_session`, `applied_seq`). A state that doesn't echo the last one sent was read before it, so its
-/// lens and zoom are old news. An older app echoes nothing and every state of it counts.
+/// lens and zoom are old news.
 #[derive(Default)]
 pub struct CommandOrder {
     /// Random per client, so another computer's numbers are never taken for this one's.
@@ -174,14 +174,10 @@ mod tests {
 
     #[test]
     fn a_state_from_before_the_last_command_keeps_its_lens_and_zoom_to_itself() {
-        let state = |lens: &str, rev: u64, applied: Option<u64>| {
-            let mut s = json!({"cameras": [{"id": "0", "current": lens == "0"}, {"id": "2", "current": lens == "2"}],
-                               "revs": {"lens": rev, "zoom": rev}, "origin": {"lens": "phone", "zoom": "phone"}});
-            if let Some(applied) = applied {
-                s["applied_seq"] = applied.into();
-                s["applied_session"] = "me".into();
-            }
-            s
+        let state = |lens: &str, rev: u64, applied: u64| {
+            json!({"cameras": [{"id": "0", "current": lens == "0"}, {"id": "2", "current": lens == "2"}],
+                   "revs": {"lens": rev, "zoom": rev}, "origin": {"lens": "phone", "zoom": "phone"},
+                   "applied_seq": applied, "applied_session": "me"})
         };
         let screened = |order: &mut CommandOrder, mut s: Value| {
             let was = s.clone();
@@ -189,22 +185,20 @@ mod tests {
             s != was
         };
         let mut order = CommandOrder::new("me".into());
-        assert!(!screened(&mut order, state("0", 0, Some(0))));
+        assert!(!screened(&mut order, state("0", 0, 0)));
         assert!(order.sent(5, Some("2")));
         assert!(!order.sent(6, Some("2")), "the lens it is going to anyway");
-        assert!(screened(&mut order, state("0", 1, Some(5))), "one command short");
-        let mut theirs = state("0", 1, Some(100));
+        assert!(screened(&mut order, state("0", 1, 5)), "one command short");
+        let mut theirs = state("0", 1, 100);
         theirs["applied_session"] = "them".into();
         assert!(screened(&mut order, theirs), "another computer's number");
-        assert!(!screened(&mut order, state("2", 2, Some(6))));
-        assert!(!screened(&mut order, state("0", 3, Some(6))), "switched on the phone since");
+        assert!(!screened(&mut order, state("2", 2, 6)));
+        assert!(!screened(&mut order, state("0", 3, 6)), "switched on the phone since");
         order.delivered(6);
         order.sent(7, None);
         order.gave_up(7);
-        assert!(!screened(&mut order, state("0", 4, Some(6))), "it never got there");
-        assert!(screened(&mut order, state("2", 5, Some(5))), "the one that did still counts");
-        order.sent(9, None);
-        assert!(!screened(&mut order, state("0", 0, None)), "an older app");
+        assert!(!screened(&mut order, state("0", 4, 6)), "it never got there");
+        assert!(screened(&mut order, state("2", 5, 5)), "the one that did still counts");
     }
 
     #[test]

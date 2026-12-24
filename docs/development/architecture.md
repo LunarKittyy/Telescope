@@ -50,7 +50,7 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | Pairing and reaching the phone | `link/src/plugin.rs` (Connection), `pairing.rs`, `phones.rs` (`RouteResolver`) |
 | Receiving and decoding video | `link/src/feeds.rs`, `core/src/h264.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
 | LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
-| Moblin (an iPhone as the source) | `streams/src/mobcam/`, with a stand-in sender in `fake_phone.rs` for its tests |
+| Moblin (an iPhone as the source) | `streams/src/mobcam/`, where `sound.rs` keeps its sound in time with the picture and `fake_phone.rs` is a stand-in sender for the tests |
 | An iPhone's USB cable (LensLink and Moblin) | `streams/src/usbmux/`, and `cable.rs` for what the two plugins share |
 | The virtual camera | `outputs/src/v4l2.rs`, `pipewire_camera.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
 | Cameras that behave differently (webcams and DSLRs) | `outputs/src/webcam_capture/quirks.rs`, one table the rest of the code asks by kind of quirk and never by model. Add a camera by its name as `gphoto2 --auto-detect` lists it, with a note of where you saw it, only once confirmed on the real camera. A new kind of quirk is a new variant with a test against the fake camera |
@@ -80,11 +80,11 @@ Windows 11 added `MFCreateVirtualCamera`, which registers a camera backed by a m
 
 ## The phone app
 
-On first launch the top card is **Get set up**: camera access, notifications and the battery exemption, each with its reason and an Allow button (plus Local network on Android 17 and newer while **Local only** is off, and Microphone once a desktop asks for it). The app doesn't ask for any of them unprompted.
+On first launch the top card is **Connect to your computer** with one button, **Scan the code**. It asks for the camera (and Local network on Android 17 and newer while **Local only** is off) and opens the scanner. Once a computer is paired, or one of those was refused, **Get set up** lists what is left: camera access, notifications and the battery exemption, each with its reason and an Allow button (plus Microphone once a desktop asks for it). A phone that paired without scanning is asked for the camera right after.
 
 ### Servers
 
-A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/state` and `/v1/control`) are in [protocol.md](protocol.md).
+A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/audio.udp`, `/v1/state` and `/v1/control`) are in [protocol.md](protocol.md).
 
 A second responder, `SessionServer` on port 7480, runs independently so the desktop can reach the phone while it is idle. It answers `/v1/hello`, `/v1/ping`, `/v1/session` (start or stop the camera) and `/v1/unpair`. That's why the desktop's Start button is the only one that has to be pressed and why a stream can be stopped and restarted from the desktop after the phone's screen went dark.
 
@@ -97,7 +97,7 @@ The app also enumerates the **physical sub-cameras** of logical multi-camera gro
 ### Pairing and TLS
 
 - Both servers speak TLS with a self-signed P-256 certificate made on first run and stored in no-backup storage. A restored or reinstalled phone gets a new one and pairs again. Each server lets at most 4 connections per address (32 in total) sit sending a request. A request has 5 seconds to arrive
-- Each paired computer has its own token. Pairing again from the same computer replaces only that token. Pairing another computer doesn't disturb a running stream
+- Each paired computer has its own token. Pairing again from the same computer replaces only that token, once the computer has proved it with the old one. Pairing another computer doesn't disturb a running stream
 - **QR:** the code contains a list of desktop address candidates ([protocol](protocol.md#qr-pairing-payload)). LAN candidates are tried first over the phone's actual Wi-Fi network (`Network.openConnection()`, to stop a VPN owning the default route swallowing them), then all of them again over the default network. Attempts are capped at 2 seconds each and 12 in total. A dialog lists every address and how it failed if no address answers. The pairing POST is plain HTTP (`usesCleartextTraffic`) but none of it is secret. The logic that doesn't need Android is in `Pairing.kt` and unit tested
 - **USB:** no scan. While the Telescope app step of Add a source is open the desktop pushes the same payload with `adb shell am broadcast` to an intent gated on the `DUMP` permission, which `adb shell` holds and ordinary apps can't get. It resends every few seconds since the broadcast only lands while the app is on screen
 - While port 7480 is up and **Local only** is off, the app announces `_telescope._tcp` over mDNS with its phone id so the desktop finds its current address. The announcement proves nothing since every connection still authenticates

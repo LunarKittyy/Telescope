@@ -124,9 +124,13 @@ pub enum Effect {
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.
     HideBehind,
     OpenSettings(String),
+    /// Host::switch_on_plugin: the Plugins tab opens with this one switched on.
+    SwitchOnPlugin(String),
     /// Event::SettingsTouched: the controls showing these settings get an outline for a moment.
     TouchSettings { ids: Vec<String>, changed: bool },
     Notify { title: String, body: String, urgent: bool },
+    /// Host::tell.
+    Tell(String),
     Start { interactive: bool },
     StartAgain(Option<String>),
     Stop(Option<String>),
@@ -145,6 +149,7 @@ pub enum Effect {
     /// The mic was switched, or another source was picked: what the camera can do may have changed.
     MicChanged,
     SourceSelected,
+    SourcesRenamed,
     ToggleWindow,
     /// Host::update_stream_output: a new size or rate for a stream's camera (the focused one's without an id).
     UpdateOutput { change: telescope_core::host::OutputChange, source_id: Option<String> },
@@ -178,6 +183,8 @@ pub enum Effect {
     KeepInTray(bool),
     SaveSoon,
     PickSource(Option<String>),
+    /// Event::AddSourceClosed: a source added for a place in the Cameras window goes there.
+    AddSourceClosed,
     /// switch_device's second half, once StopAll before it has run.
     FinishSwitch { new: Option<String>, start: bool },
     /// host.schedule: Event::TimerFired for plugin after ms (moves a pending one with the same token).
@@ -291,6 +298,8 @@ pub struct Streams {
     pub plugin_source: bool,
     pub source_id: Option<String>,
     pub phone_state: Option<Value>,
+    /// The last state of each phone streaming behind the panels.
+    pub behind_states: BTreeMap<String, Value>,
     /// (id, name) of the stream the mic follows, and the ids of every stream that's up.
     pub main: Option<(String, String)>,
     pub live: Vec<String>,
@@ -311,6 +320,20 @@ pub struct Streams {
     pub background: Vec<telescope_core::host::BackgroundStream>,
     /// The shown stream's URL, for host.packets_problem.
     pub url: Option<String>,
+}
+
+impl Streams {
+    /// The panels are on this source now, with its own last state and not the one of the phone they left.
+    pub fn show(&mut self, source_id: Option<String>) {
+        if source_id == self.source_id {
+            return;
+        }
+        if let (Some(left), Some(state)) = (self.source_id.take(), self.phone_state.take()) {
+            self.behind_states.insert(left, state);
+        }
+        self.phone_state = source_id.as_ref().and_then(|id| self.behind_states.remove(id));
+        self.source_id = source_id;
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -497,6 +520,12 @@ pub struct State {
     pub preview_dirty: Arc<std::sync::atomic::AtomicBool>,
     /// The stream flow's slot_memory: which virtual camera each source went to last.
     pub slot_memory: Rc<RefCell<std::collections::BTreeMap<String, u32>>>,
+    /// The stream flow's grid: the cameras picked in the Cameras window.
+    pub grid: Rc<RefCell<crate::grid::Grid>>,
+    /// Add a source is up for a place in the Cameras window: what's added goes there and nowhere else.
+    pub adding_camera: bool,
+    /// A pick nobody made is under way (a source came or went): it isn't written into a grid of several.
+    pub picks_itself: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
@@ -546,7 +575,7 @@ pub struct State {
     /// Person masks and people (HostVision), None without the vision crate.
     pub vision: Option<Arc<dyn telescope_core::vision::VisionService>>,
     /// How the workers turn frames upright for vision, kept up with the view.
-    pub upright: Arc<std::sync::Mutex<telescope_core::vision::Upright>>,
+    pub upright: Arc<std::sync::Mutex<telescope_core::vision::Uprights>>,
     /// Motion in zones of the shown stream's picture, for the plugins that watch it; the workers feed it.
     pub motion: Arc<telescope_core::motion::Motion>,
     /// Which worker each stream's vision and motion state belongs to, so a slow-ending one leaves a replacement's alone.
@@ -592,6 +621,8 @@ pub struct State {
     pub source_stills: Vec<(String, Arc<dyn telescope_core::source::SourceStills>)>,
     /// Photos' "still running" flags, by request and stream: cleared on cancellation or when that stream ends.
     pub still_alive: Vec<(RequestId, String, Arc<std::sync::atomic::AtomicBool>)>,
+    /// Photos their plugin cancelled: nothing of them is kept, where one whose stream ended is still wanted.
+    pub unwanted_stills: Arc<std::sync::Mutex<Vec<RequestId>>>,
     /// Reads what's on the clipboard (the window pastes it into a hidden box); None before there is a window.
     pub clipboard: Option<Box<dyn Fn() -> Option<String>>>,
     next_request: u64,
@@ -644,6 +675,9 @@ impl State {
             photo_messages: BTreeMap::new(),
             preview_dirty: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             slot_memory: Rc::default(),
+            grid: Rc::default(),
+            adding_camera: false,
+            picks_itself: false,
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
@@ -686,7 +720,7 @@ impl State {
             preview_own_told: true,
             idle: Arc::default(),
             tray_close_notified: false,
-            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, held_switches: Vec::new(), setting_clock: 0, saved_in_call: Vec::new(),
+            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), unwanted_stills: Arc::default(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, held_switches: Vec::new(), setting_clock: 0, saved_in_call: Vec::new(),
         }
     }
 
@@ -1233,11 +1267,18 @@ impl State {
         }
         self.stop_unmet_needs();
         self.each(|p, host| p.on_plugins_ready(host));
-        if let Some(backup) = self.file.take_reset_notice() {
-            let where_ = if backup.is_empty() { String::new() } else { format!(" {}", tr("A copy of the old file is at {path}.").field("path", &backup)) };
+        if let Some(notice) = self.file.take_reset_notice() {
+            let where_ = if notice.copy.is_empty() { String::new() } else { format!(" {}", tr("A copy of the old file is at {path}.").field("path", &notice.copy)) };
+            let what = if notice.restored {
+                // The damaged file is still there: the next save puts these in its place
+                self.effects.push(Effect::SaveSoon);
+                tr("The file was damaged. A copy from an earlier start was loaded, including your paired phones.")
+            } else {
+                tr("Telescope started with its defaults and paired phones need pairing again.")
+            };
             self.banners.show("config", Issue {
                 title: tr("Your settings couldn't be read"),
-                text: tr("Telescope started with its defaults and paired phones need pairing again.") + &where_,
+                text: what + &where_,
                 actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false,
             }, Until::Cleared);
         }
@@ -1314,6 +1355,7 @@ impl State {
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
         }
+        *self.grid.borrow_mut() = crate::grid::Grid::load(&window.cameras, self.selected.as_deref());
     }
 
     fn with_plugin(&mut self, i: usize, f: impl FnOnce(&mut dyn Plugin)) {
@@ -1399,15 +1441,23 @@ impl State {
         if let Hook::FocusGained(info) = hook {
             // The panels are on this stream now: what's shown says so before the plugins hear of it, as in Python,
             // where on_focus_gained reads the live focus (streams.rs syncs the rest once the flow is through)
-            self.streams.source_id = Some(info.source_id.clone());
+            self.streams.show(Some(info.source_id.clone()));
             self.streams.url = Some(info.url.clone());
             self.sync_preview_source();
         }
         if names.iter().any(|n| n == "view") {
             match hook {
-                Hook::StreamStart(info) | Hook::FocusGained(info) => self.motion.left(&info.source_id, None),
-                // It streams on behind the panels with the turn it has now
-                Hook::FocusLost => self.motion.left(self.streams.source_id.as_deref().unwrap_or_default(), Some(*self.upright.lock().unwrap())),
+                // It streams on behind the panels, turned as it is now
+                Hook::FocusLost => self.upright.lock().unwrap().leave(self.streams.source_id.as_deref().unwrap_or_default()),
+                Hook::StreamStart(info) | Hook::FocusGained(info) => {
+                    let (kept, shown) = {
+                        let mut upright = self.upright.lock().unwrap();
+                        (upright.back(&info.source_id), upright.shown().turn)
+                    };
+                    if let Some(kept) = kept.filter(|kept| kept.turn != shown) {
+                        self.stream_turned(&info.source_id, kept.turn, shown);
+                    }
+                }
                 _ => {}
             }
             let (vc, view, now) = (&mut self.vc, &self.view, now_s());
@@ -1474,23 +1524,30 @@ impl State {
         use telescope_core::vision::Turn;
         let turn = Turn { flip_h: self.view.flip_h, flip_v: self.view.flip_v, rotation: self.view.rotation };
         let sent = telescope_core::view::phone_window(self.vc.sent().as_ref());
-        let old = {
+        let id = self.streams.source_id.clone().unwrap_or_default();
+        let (old, behind) = {
             let mut upright = self.upright.lock().unwrap();
-            let old = upright.turn;
-            *upright = telescope_core::vision::Upright { turn, sent, distortion: f64::from(self.view.distortion), aspect: 0.0 };
-            old
+            let old = upright.show(telescope_core::vision::Upright { turn, sent, distortion: f64::from(self.view.distortion), aspect: 0.0 });
+            (old.turn, upright.is_behind(&id))
         };
-        if let Some(vision) = self.vision.as_ref().filter(|_| old != turn) {
-            vision.view_turned(old, turn);
-        }
         if old != turn {
-            // The picture turned, so everything is somewhere else
-            self.motion.reset(0.0, now_s());
+            // While the panels move on, the view is already the next stream's and the one they left is turned as it was
+            if !behind {
+                self.stream_turned(&id, old, turn);
+            }
             // The steps are made again after the turn, which is what tells each stream its pictures are of the turned view
             if !self.effects.contains(&Effect::FrameStep("view".into())) {
                 self.effects.push(Effect::FrameStep("view".into()));
             }
         }
+    }
+
+    /// A stream's picture turned: the people tracked on it move along, and everything in it is somewhere else.
+    fn stream_turned(&self, source_id: &str, old: telescope_core::vision::Turn, new: telescope_core::vision::Turn) {
+        if let Some(vision) = &self.vision {
+            vision.view_turned(source_id, old, new);
+        }
+        self.motion.reset(source_id, 0.0, now_s());
     }
 
     pub fn apply_said(&mut self, said: Vec<crate::view_control::Said>) {
@@ -1521,7 +1578,7 @@ impl State {
             }
         }
         // The phone's share of the zoom moves without a ViewChanged (its capabilities arriving, a stream starting): the mapping follows it too
-        if self.upright.lock().unwrap().sent != telescope_core::view::phone_window(self.vc.sent().as_ref()) {
+        if self.upright.lock().unwrap().shown().sent != telescope_core::view::phone_window(self.vc.sent().as_ref()) {
             self.follow_view_for_vision();
         }
     }
@@ -1548,7 +1605,13 @@ impl State {
             None if local => self.streams.source_id.clone().or_else(|| self.selected.clone()).unwrap_or_default(),
             None => String::new(),
         };
-        self.hiding.entry(owner.to_string()).or_default().insert(key, on);
+        let was = self.hiding.entry(owner.to_string()).or_default().insert(key, on);
+        // Background and the like come on with new steps and cover no other stream, so only what speaks for streams by itself is marked
+        if on && was != Some(true) && (source_id.is_some() || !local) {
+            if let Some(frames) = &self.stream_frames {
+                frames.hiding_began(source_id);
+            }
+        }
         self.sync_hidden_flags();
     }
 
@@ -1758,7 +1821,7 @@ impl State {
         }
         sections.extend(self.unsaved_profiles.iter().cloned());
         sections.extend(self.profile_sections(&cfg, self.selected.as_deref()));
-        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone() };
+        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved() };
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
@@ -1826,7 +1889,14 @@ impl State {
             cfg["selected_device"] = new.map_or(Value::Null, |n| json!(n));
             self.file.save(&mut cfg);
         }
-        self.selected = new.map(String::from);
+        let prev = std::mem::replace(&mut self.selected, new.map(String::from));
+        if !self.picks_itself || self.grid.borrow().len() < 2 {
+            let before = self.grid.borrow().saved();
+            self.grid.borrow_mut().show(prev.as_deref(), new);
+            if self.grid.borrow().saved() != before {
+                self.effects.push(Effect::SaveSoon);
+            }
+        }
         let mut cfg = self.file.load();
         // A phone that was switched away from while saving failed gets back what it had, not the older file's
         let (back, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unsaved_profiles).into_iter().partition(|s| s.device.is_some() && s.device.as_deref() == new);
@@ -1844,6 +1914,7 @@ impl State {
 
     pub fn forget_device_settings(&mut self, id: &str) {
         self.slot_memory.borrow_mut().remove(id);
+        self.grid.borrow_mut().remove(id);
         self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
@@ -1867,6 +1938,7 @@ impl State {
             memory.insert(new.to_string(), slot);
         }
         drop(memory);
+        self.grid.borrow_mut().follow(old, new);
         let mut mic_only = self.mic_only.borrow_mut();
         if mic_only.contains(old) {
             mic_only.insert(new.to_string());
@@ -1876,6 +1948,9 @@ impl State {
             .map(|mut s| { s.device = Some(new.to_string()); s }).collect();
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(new));
         self.unsaved_profiles.extend(copies);
+        for section in self.unsaved_profiles.iter_mut().filter(|s| s.plugin == crate::plugins::presets::NAME) {
+            crate::plugins::presets::follow_source(&mut section.config, old, new);
+        }
         let copied = self.file.load_strict().is_ok_and(|mut cfg| {
             profiles::copy_device(&mut cfg, old, new);
             self.file.save(&mut cfg)
@@ -1926,8 +2001,14 @@ impl State {
                 if let Event::SettingsTouched { ids, changed } = &event {
                     self.effects.push(Effect::TouchSettings { ids: ids.clone(), changed: *changed });
                 }
+                if matches!(event, Event::AddSourceClosed) {
+                    self.effects.push(Effect::AddSourceClosed);
+                }
                 if matches!(event, Event::SourceSelected { .. }) {
                     self.effects.push(Effect::SourceSelected);
+                }
+                if matches!(event, Event::PhonesChanged { .. }) && !self.effects.contains(&Effect::SourcesRenamed) {
+                    self.effects.push(Effect::SourcesRenamed);
                 }
                 if let Event::ResolutionChangeRequested { width, height } = event {
                     self.effects.push(Effect::ResolutionPending { width, height });
@@ -1940,12 +2021,12 @@ impl State {
                 if let Event::CameraSwitched { camera } = &event {
                     if let Some(source) = self.streams.source_id.as_deref() {
                         self.vc.gate().note_camera(source, camera);
+                        // Another lens isn't motion
+                        self.motion.reset(source, telescope_core::motion::LENS_SETTLE_S, now_s());
                     }
                     self.effects.push(Effect::SettleStream);
                     let said = self.vc.camera_switched(&mut self.view, camera, now_s());
                     self.apply_said(said);
-                    // Another lens isn't motion
-                    self.motion.reset(telescope_core::motion::LENS_SETTLE_S, now_s());
                     // Before the plugins hear it, so what the lens can take is fresh for them
                     self.note_lens(camera);
                 }
@@ -1983,6 +2064,11 @@ impl State {
                     }
                 }
                 self.each(|p, host| p.on_event(host, &event));
+                if let Event::ForgetSourceRequested { source_id } = &event {
+                    if self.grid.borrow_mut().remove(source_id) {
+                        self.effects.push(Effect::SaveSoon);
+                    }
+                }
             }
             if budget == 0 && !self.bus.is_empty() {
                 log::warn!("Plugins keep answering events with more events; delivering the rest after the window catches up");
@@ -2000,6 +2086,7 @@ impl State {
                 self.photo_message_event(&event);
                 self.photo_restore_event(&event);
                 self.still_ended(&event);
+                self.late_photo_notice(&owner, &event);
                 self.deliver_to(&owner, &event);
             }
         }
@@ -2026,6 +2113,17 @@ impl State {
                 .unwrap_or_else(|| tr("Check the camera settings before taking another photo.")),
             details: errors, kind: "warn".into(), actions: Vec::new(), tell_dismiss: false,
         }, Until::Connected);
+    }
+
+    /// Says where photos that came over late are, which the Photos card does itself.
+    fn late_photo_notice(&mut self, owner: &str, event: &Event) {
+        let Event::RequestProgress { data, .. } = event else { return };
+        let first = data["files"].get(0).and_then(Value::as_str).filter(|_| data["state"] == "late");
+        let Some(folder) = first.and_then(|file| std::path::Path::new(file).parent()) else { return };
+        if owner != "photos" || self.index(owner).is_none() {
+            let body = tr("Photos that were still on the phone or camera are now in {folder}").field("folder", folder.display());
+            self.effects.push(Effect::Notify { title: tr("Photo saved"), body, urgent: false });
+        }
     }
 
     /// A photo's end: its stream is free for another, and every plugin hears that and what was saved.
@@ -2313,11 +2411,26 @@ mod tests {
         s.apply_saved_config();
         let issue = s.banners.issue("config").expect("a banner");
         assert!(issue.title.contains("couldn't be read") && issue.text.contains(".invalid-"), "{issue:?}");
+        assert!(issue.text.contains("need pairing again") && !s.effects.contains(&Effect::SaveSoon), "{issue:?}");
+        // With a copy from an earlier start there is nothing to pair again, and it soon takes the damaged file's place
+        let mut s = state();
+        std::fs::create_dir_all(s.file.path().parent().unwrap()).unwrap();
+        std::fs::write(s.file.path(), "not valid json").unwrap();
+        std::fs::write(s.file.path().with_extension("json.good"), json!({"version": 3, "collapsed": ["notes/Notes"]}).to_string()).unwrap();
+        s.apply_saved_config();
+        let issue = s.banners.issue("config").expect("a banner");
+        assert!(issue.text.contains("earlier start was loaded") && issue.text.contains(".invalid-"), "{issue:?}");
+        assert!(s.effects.contains(&Effect::SaveSoon) && s.save_now());
+        assert!(!s.file.load()["collapsed"].as_array().unwrap().is_empty());
     }
 
     #[cfg(not(windows))]
     #[test]
     fn what_went_wrong_at_the_start_is_still_there_after_a_camera_connects() {
+        // What a start noted about the graphics card is one for the whole process
+        if telescope_core::testing::on_its_own(module_path!(), "what_went_wrong_at_the_start_is_still_there_after_a_camera_connects") {
+            return;
+        }
         use telescope_core::gpu_marker::{begin_start, mark, Card};
         let folder = scratch_dir("shell-start-notices");
         begin_start(&folder);
@@ -2408,6 +2521,20 @@ mod tests {
     fn stub_added(name: &str, title: &str, added: bool) -> Box<dyn Plugin> {
         let info = PluginInfo { name: name.into(), title: title.into(), added, ..Default::default() };
         Box::new(Stub { info, config: json!({}), applied: Default::default() })
+    }
+
+    #[test]
+    fn photos_that_come_late_say_where_they_are_unless_the_photos_card_does() {
+        let late = |files: Value| Event::RequestProgress { request: RequestId(0), data: json!({"state": "late", "files": files}) };
+        let mut s = state();
+        let bodies = |s: &mut State| std::mem::take(&mut s.effects).into_iter().filter_map(|e| if let Effect::Notify { body, .. } = e { Some(body) } else { None }).collect::<Vec<_>>();
+        bodies(&mut s);
+        s.late_photo_notice("photos", &late(json!(["/pics/IMG_1.jpg"])));
+        s.late_photo_notice("phototrap", &late(json!([])));
+        assert_eq!(bodies(&mut s), ["Photos that were still on the phone or camera are now in /pics"], "the card is off");
+        s.register(stub_added("photos", "Photos", false)).unwrap();
+        s.late_photo_notice("photos", &late(json!(["/pics/IMG_1.jpg"])));
+        assert!(bodies(&mut s).is_empty());
     }
 
     #[test]
@@ -2638,12 +2765,14 @@ mod tests {
     #[test]
     fn a_lens_switch_starts_motion_over() {
         let mut s = state();
+        s.streams.source_id = Some("phone".into());
         let before = now_s();
         s.bus.emit(Event::CameraSwitched { camera: json!({"id": "2"}) });
         s.deliver_events();
-        let quiet = s.motion.quiet_until() - before;
+        let quiet = s.motion.quiet_until("phone") - before;
         let settle = telescope_core::motion::LENS_SETTLE_S;
         assert!((settle..settle + 1.0).contains(&quiet), "{quiet}");
+        assert!(s.motion.quiet_until("another") < before, "a stream behind the panels didn't switch its lens");
     }
 
     #[test]
@@ -3002,7 +3131,7 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct Pack(std::sync::Mutex<(String, String)>, std::sync::Mutex<Vec<(telescope_core::vision::Turn, telescope_core::vision::Turn)>>);
+    struct Pack(std::sync::Mutex<(String, String)>, std::sync::Mutex<Vec<(String, telescope_core::vision::Turn, telescope_core::vision::Turn)>>);
 
     impl telescope_core::vision::VisionService for Pack {
         fn attach(&self, _bus: telescope_core::BusSender) {}
@@ -3021,8 +3150,8 @@ mod tests {
         fn tracked_people(&self, _source_id: &str) -> (Vec<Value>, u32) {
             (Vec::new(), 0)
         }
-        fn view_turned(&self, old: telescope_core::vision::Turn, new: telescope_core::vision::Turn) {
-            self.1.lock().unwrap().push((old, new));
+        fn view_turned(&self, source_id: &str, old: telescope_core::vision::Turn, new: telescope_core::vision::Turn) {
+            self.1.lock().unwrap().push((source_id.into(), old, new));
         }
         fn drop_stream(&self, _source_id: &str) {}
         fn set_power_saving(&self, _on: bool) {}
@@ -3982,7 +4111,7 @@ mod tests {
         s.streams.cameras = vec![CameraUse { source_id: "phone-1".into(), slot: 0, label: "Telescope".into(), size: Some((1920, 1080)) }];
         let answers = s.call(0, |_, host| (host.stream_output("phone-1"), host.stream_on_camera(0), host.stream_on_camera(1)));
         assert_eq!(answers, Some(("Telescope".to_string(), Some(("phone-1".to_string(), Some(1920), Some(1080))), None)));
-        let change = OutputChange { width: None, height: None, fps: Some(Some(60)) };
+        let change = OutputChange { fps: Some(Some(60)), ..OutputChange::default() };
         s.call(0, |_, host| host.update_stream_output(change, None));
         assert!(s.effects.iter().any(|e| matches!(e, Effect::UpdateOutput { change: c, source_id: None } if c.fps == Some(Some(60)))));
     }
@@ -4011,11 +4140,31 @@ mod tests {
         assert!(!s.effects.iter().any(|e| matches!(e, Effect::PickSource(_))));
         s.streams.ids = vec!["phone-1".into(), "phone-2".into()];
         assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-2"))), Some(true));
-        s.streams.ids = vec!["phone-1".into()];
+        (s.streams.ids, s.streams.source_id) = (vec!["phone-1".into()], Some("phone-1".into()));
         assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false), "one stream: Connection restarts it");
-        s.streams.ids = vec!["phone-1".into(), "phone-2".into()];
-        s.streams.waking = true;
-        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false));
+        (s.streams.waking, s.streams.waking_id) = (true, Some("phone-1".into()));
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(false), "the only one, starting again");
+        s.streams.waking_id = Some("phone-2".into());
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(true), "a second one starting: the first carries on");
+        (s.streams.waking, s.streams.waking_id) = (false, None);
+        s.streams.source_id = Some("phone-2".into());
+        assert_eq!(s.call(0, |_, host| host.pick_source(Some("phone-3"))), Some(true), "and with a second one waiting to join");
+    }
+
+    #[test]
+    fn each_phones_state_is_kept_apart() {
+        use telescope_core::host::HostStreams;
+        let mut s = state();
+        s.register(Box::new(Hears("stats".into(), Arc::default()))).unwrap();
+        s.streams.show(Some("a".into()));
+        s.streams.phone_state = Some(json!({"battery": 1}));
+        s.streams.behind_states.insert("b".into(), json!({"battery": 2}));
+        let battery = |s: &mut State, id: Option<&str>| s.call(0, |_, host| host.phone_state(id)).flatten().map(|v| v["battery"].clone());
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("a")), battery(&mut s, Some("b"))), (Some(json!(1)), Some(json!(1)), Some(json!(2))));
+        s.streams.show(Some("b".into())); // its tile clicked
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("a")), battery(&mut s, Some("b"))), (Some(json!(2)), Some(json!(1)), Some(json!(2))));
+        s.streams.show(Some("new".into()));
+        assert_eq!((battery(&mut s, None), battery(&mut s, Some("new"))), (None, None), "nothing heard from it yet");
     }
 
     struct NoCtx;
@@ -4322,7 +4471,7 @@ mod tests {
         // 2x zoom asked for before the phone has told what it can do: this computer crops all of it
         let said = s.vc.set_view(&mut s.view, &telescope_core::host::ViewChange { zoom: Some(2.0), ..Default::default() }, 0.0);
         s.apply_said(said);
-        assert_eq!(s.upright.lock().unwrap().sent, (1.0, 0.0, 0.0));
+        assert_eq!(s.upright.lock().unwrap().shown().sent, (1.0, 0.0, 0.0));
         let caps = json!({"cameras": [{"id": "0", "current": true, "zoomRatioMax": 10.0, "cropZoomMax": 4.0, "freeformCrop": true}]});
         let said = s.vc.phone_state(&s.view, &caps, 0.0);
         assert!(said.iter().any(|x| matches!(x, Said::Zoom(..))), "the phone takes the crop over");
@@ -4330,13 +4479,13 @@ mod tests {
         s.apply_said(said);
         let sent = telescope_core::view::phone_window(s.vc.sent().as_ref());
         assert!(sent.0 > 1.0, "{sent:?}");
-        assert_eq!(s.upright.lock().unwrap().sent, sent);
-        let (x, y) = s.upright.lock().unwrap().for_frame(1920, 1080).to_shown(0.0, 0.0);
+        assert_eq!(s.upright.lock().unwrap().shown().sent, sent);
+        let (x, y) = s.upright.lock().unwrap().shown().for_frame(1920, 1080).to_shown(0.0, 0.0);
         assert!(x > 0.1 && y > 0.1, "the corner of what the phone sends is well inside the picture: ({x}, {y})");
         // A stream that starts again is sent nothing yet, which is no crop either
         let said = s.vc.stream_start(&s.view, "phone", 2, 1.0);
         s.apply_said(said);
-        assert_eq!(s.upright.lock().unwrap().sent, telescope_core::view::phone_window(s.vc.sent().as_ref()));
+        assert_eq!(s.upright.lock().unwrap().shown().sent, telescope_core::view::phone_window(s.vc.sent().as_ref()));
     }
 
     #[test]
@@ -4579,13 +4728,13 @@ mod tests {
         let mut s = state();
         s.view.distortion = 0.8;
         s.follow_view_for_vision();
-        let up = s.upright.lock().unwrap().for_frame(1920, 1080);
+        let up = s.upright.lock().unwrap().shown().for_frame(1920, 1080);
         assert_eq!(up.distortion, 0.8_f32 as f64);
         let (x, y) = up.to_shown(0.95, 0.95);
         assert!(x > 0.95 && y > 0.95, "a corner the barrel pulled in goes back out: ({x}, {y})");
         s.view.distortion = 0.0;
         s.follow_view_for_vision();
-        assert_eq!(s.upright.lock().unwrap().for_frame(1920, 1080).to_shown(0.95, 0.95), (0.95, 0.95));
+        assert_eq!(s.upright.lock().unwrap().shown().for_frame(1920, 1080).to_shown(0.95, 0.95), (0.95, 0.95));
     }
 
     #[test]
@@ -4659,25 +4808,38 @@ mod tests {
     }
 
     #[test]
-    fn a_stream_behind_the_panels_is_watched_the_way_it_is_turned_itself() {
+    fn a_stream_behind_the_panels_keeps_its_own_turn() {
         use crate::stream_flow::Hook;
-        use telescope_core::vision::Upright;
+        use telescope_core::vision::Turn;
         let mut s = state();
+        let pack = Arc::new(Pack::default());
+        s.vision = Some(pack.clone());
         let view = ["view".to_string()];
         let info = |id: &str| telescope_core::plugin::StreamInfo { source_id: id.into(), url: String::new(), session: 0 };
-        let turned = |s: &State, id: &str| s.motion.upright_of(id, *s.upright.lock().unwrap()).turn.rotation;
-        s.streams.source_id = Some("a".into());
+        let turn_of = |s: &State, id: &str| s.upright.lock().unwrap().of(id).turn.rotation;
+        let turned = |rotation: Option<i32>| Turn { rotation, ..Turn::default() };
+        s.call_hook(&view, &Hook::FocusGained(info("a")));
         s.view.rotation = Some(90);
         s.follow_view_for_vision();
+        assert_eq!(std::mem::take(&mut *pack.1.lock().unwrap()), [("a".to_string(), turned(None), turned(Some(90)))]);
         // The window's order: focus lost, the next phone's view, focus gained
         s.call_hook(&view, &Hook::FocusLost);
         s.view.rotation = None;
         s.follow_view_for_vision();
         s.call_hook(&view, &Hook::FocusGained(info("b")));
-        assert_eq!((turned(&s, "a"), turned(&s, "b")), (Some(90), None));
+        assert_eq!((turn_of(&s, "a"), turn_of(&s, "b")), (Some(90), None));
+        assert!(pack.1.lock().unwrap().is_empty(), "neither picture turned");
+        s.view.rotation = Some(180);
+        s.follow_view_for_vision();
+        assert_eq!((turn_of(&s, "a"), turn_of(&s, "b")), (Some(90), Some(180)));
+        assert_eq!(std::mem::take(&mut *pack.1.lock().unwrap()), [("b".to_string(), turned(None), turned(Some(180)))]);
+        // Back on a, whose settings turned it another way meanwhile
         s.call_hook(&view, &Hook::FocusLost);
+        s.view.rotation = Some(270);
+        s.follow_view_for_vision();
         s.call_hook(&view, &Hook::FocusGained(info("a")));
-        assert_eq!(s.motion.upright_of("a", Upright::default()), Upright::default(), "it follows the shown view again");
+        assert_eq!((turn_of(&s, "a"), turn_of(&s, "b")), (Some(270), Some(180)));
+        assert_eq!(*pack.1.lock().unwrap(), [("a".to_string(), turned(Some(90)), turned(Some(270)))]);
     }
 
     #[test]
@@ -4709,7 +4871,7 @@ mod tests {
         s.view.flip_h = true;
         s.follow_view_for_vision();
         let flipped = Turn { flip_h: true, ..Turn::default() };
-        assert_eq!(*pack.1.lock().unwrap(), [(Turn::default(), flipped)]);
+        assert_eq!(*pack.1.lock().unwrap(), [("phone".to_string(), Turn::default(), flipped)]);
         s.motion.feed(&room(true), "phone", None, 1.1);
         s.deliver_events();
         assert!(!heard.lock().unwrap().iter().any(|e| matches!(e, Event::MotionSeen { .. })), "the picture turned: that's nothing moving");
@@ -4911,6 +5073,46 @@ mod tests {
         crate::host::Ctx { state: &mut s, me: "other".into() }.want_frame_history("other", 0);
         crate::host::Ctx { state: &mut s, me: "stereo".into() }.release_everything();
         assert_eq!(*told.0.lock().unwrap(), [6, 10, 6, 0]);
+    }
+
+    #[test]
+    fn the_pictures_out_are_marked_once_as_blur_now_comes_on_and_not_for_background() {
+        use telescope_core::media::{FrameSlot, StreamFrames};
+        #[derive(Default)]
+        struct Told(Mutex<Vec<Option<String>>>);
+        impl telescope_core::host::FrameStore for Told {
+            fn stream_frames(&self) -> Vec<telescope_core::frame::StreamFrame> {
+                Vec::new()
+            }
+            fn stream_frame(&self, _: Option<&str>) -> Option<telescope_core::frame::StreamFrame> {
+                None
+            }
+            fn replace_frame(&self, _: Option<&str>, _: telescope_core::Frame, _: u64) -> bool {
+                false
+            }
+        }
+        impl StreamFrames for Told {
+            fn new_slot(&self) -> Arc<dyn FrameSlot> {
+                unreachable!("no streams here")
+            }
+            fn set_streams(&self, _: Vec<(String, String, Arc<dyn FrameSlot>)>) {}
+            fn hiding_began(&self, source_id: Option<&str>) {
+                self.0.lock().unwrap().push(source_id.map(String::from));
+            }
+        }
+        let told = Arc::new(Told::default());
+        let mut s = state();
+        s.register(Box::new(Hears("background".into(), Arc::default()))).unwrap();
+        s.slots.last_mut().unwrap().info.device_local = true;
+        s.stream_frames = Some(told.clone());
+        s.set_hiding("background", None, true);
+        s.set_hiding("blur", None, false);
+        assert!(told.0.lock().unwrap().is_empty());
+        for on in [true, true, false, true] {
+            s.set_hiding("blur", None, on);
+        }
+        s.set_hiding("blur", Some("a"), true);
+        assert_eq!(*told.0.lock().unwrap(), [None, None, Some("a".to_string())]);
     }
 
     #[test]

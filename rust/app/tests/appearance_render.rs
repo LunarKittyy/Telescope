@@ -34,7 +34,7 @@ thread_local! {
 }
 
 /// Every built-in plugin there is.
-fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
+pub(crate) fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
     let link: Arc<dyn Link> = Arc::new(NoLink);
     let outputs: Arc<dyn Outputs> = Arc::new(OneCamera);
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
@@ -118,7 +118,7 @@ fn build_saved(name: &str, saved: Option<Appearance>) -> Rc<Window> {
     w.process();
     settle(&w);
     for _ in 0..3 {
-        for e in w.ui.root_element().query_descendants().match_predicate(|e| e.accessible_checkable() == Some(true) && e.accessible_checked() == Some(false) && e.accessible_role() == Some(AccessibleRole::Button)).find_all() {
+        for e in w.ui.root_element().query_descendants().match_predicate(|e| e.accessible_expandable() == Some(true) && e.accessible_expanded() == Some(false) && e.accessible_role() == Some(AccessibleRole::Button)).find_all() {
             e.invoke_accessible_default_action();
         }
         settle(&w);
@@ -773,7 +773,7 @@ fn crowded_chips(ui: &ComponentInstance, pad: f32, required: &[String]) -> Vec<S
     let mut found = Vec::new();
     words(&root, &adapter, &mut found);
     let (mut crowded, mut measured) = (Vec::new(), Vec::<String>::new());
-    for chip in ui.root_element().query_descendants().match_predicate(|e| e.accessible_role() == Some(AccessibleRole::Tab)).find_all() {
+    for chip in ui.root_element().query_descendants().match_predicate(|e| e.accessible_role() == Some(AccessibleRole::RadioButton)).find_all() {
         let (at, size, label) = (chip.absolute_position(), chip.size(), chip.accessible_label().unwrap_or_default().to_string());
         let item = label.rsplit(": ").next().unwrap_or(&label).to_string();
         let Some((_, _, _, wanted)) = found.iter().find(|(t, x, y, _)| *t == item && *x >= at.x && *x <= at.x + size.width && *y >= at.y && *y <= at.y + size.height) else {
@@ -798,10 +798,15 @@ fn crowded_chips(ui: &ComponentInstance, pad: f32, required: &[String]) -> Vec<S
     crowded
 }
 
-/// Where the choice rows of the Look card begin and end across (their names, the `Segmented` rows), so they can be compared.
+/// Where the choice rows of the Look card begin and end across (a `Segmented` row, found by an option that says the row's name), so they can be compared.
 fn choice_rows(ui: &ComponentInstance, names: &[String]) -> Vec<(String, f32, f32)> {
     names.iter().filter_map(|n| {
-        let e = ElementHandle::find_by_accessible_label(ui, n).find(|e| e.accessible_role() == Some(AccessibleRole::TabList))?;
+        let named = format!("{n}: ");
+        let e = ui.root_element().query_descendants().match_predicate(|e| e.accessible_role() == Some(AccessibleRole::RadioGroup)).find_all().into_iter()
+            .find(|g| {
+                let named = named.clone();
+                g.query_descendants().match_predicate(move |o| o.accessible_label().is_some_and(|l| l.starts_with(&named))).find_first().is_some()
+            })?;
         Some((n.clone(), e.absolute_position().x, e.size().width))
     }).collect()
 }

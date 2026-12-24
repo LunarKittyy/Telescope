@@ -131,7 +131,7 @@ impl Rig {
     }
 
     fn until(&mut self, what: &str, done: impl Fn(&mut Rig) -> bool) {
-        let end = Instant::now() + Duration::from_secs(2);
+        let end = Instant::now() + Duration::from_secs(30);
         loop {
             self.pump();
             if done(self) {

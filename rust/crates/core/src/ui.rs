@@ -188,6 +188,9 @@ pub enum Until {
 /// Banners whose text names a program the person runs, which is read live: shown, but only their title goes in the event log.
 pub const LIVE_ONLY_BANNERS: &[&str] = &["falling_behind"];
 
+/// Banners that come up while someone may be using the cards: they lie over the preview, where opening moves nothing.
+pub const PICTURE_BANNERS: &[&str] = &["pick_camera"];
+
 /// A banner button.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct IssueAction {

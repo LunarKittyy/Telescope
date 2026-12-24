@@ -2,7 +2,7 @@
 //! the phone takes a short burst of photos. Nothing is saved until something sets it off, and only photos, never video.
 
 use crate::stills::{FocusPoll, build_options, default_folder, defaults, focus_now, offered, add_shot, move_shot_focus, pick_shot, shot_focus_marks, shot_choice, shot_control_props, ShotChoice, StillCaps};
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use serde_json::{json, Value};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PickKind, PreviewLayer, RequestId, Shape};
@@ -387,7 +387,7 @@ impl PhototrapPlugin {
         let night_offered = self.night_offered();
         let preview = host.has_plugin("preview");
         let here = self.on_armed_source(host);
-        let mut props = json!({
+        let props = json!({
             "active": self.paired.on(), "armed": self.armed && here, "status": status, "status-kind": kind, "tally": self.tally(host),
             "zone-count": self.zones.len(), "draw-enabled": self.zones.len() < MAX_ZONES && preview && here, "clear-enabled": !self.zones.is_empty(),
             "draw-tip": tr(if !preview { DRAW_OFF_TIP } else if !here { DRAW_ELSEWHERE_TIP } else { DRAW_TIP }),
@@ -401,18 +401,11 @@ impl PhototrapPlugin {
             "reset-shown": self.reset_shown(), "customize-open": self.customize_open,
             "shot-focus-marks": shot_focus_marks(self.caps.as_ref(), focus_now(host)),
         });
-        if let (Some(all), Value::Object(more)) = (props.as_object_mut(), shot_control_props(self.caps.as_ref(), &self.shot, true, self.night && night_offered)) {
-            all.extend(more);
-        }
-        props
+        with_props(props, shot_control_props(self.caps.as_ref(), &self.shot, true, self.night && night_offered))
     }
 
     fn all_props(&self, host: &dyn Host) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props(host)) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props(host))
     }
 
     fn show(&self, host: &mut dyn Host) {
@@ -555,6 +548,7 @@ impl PhototrapPlugin {
         let mut options = self.running(&*host, |p| p.options(&caps));
         // The host looks again when the request is about to go to the phone
         options["skip_if_hidden"] = json!(true);
+        options["at_once"] = json!(true);
         let Some(id) = host.take_still(&options, &self.folder, Some(&source)) else { return };
         self.taking.push((id, None));
         self.triggers += 1;
@@ -762,6 +756,13 @@ impl Plugin for PhototrapPlugin {
                 Some(pick) => self.picked(host, pick),
                 None => self.drawing = false,
             },
+            // Photos the phone still had from a stream that ended under them
+            Event::RequestProgress { data, .. } if data.get("state").and_then(Value::as_str) == Some("late") => {
+                let files: Vec<&str> = data.get("files").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+                self.photos += files.len() as u32;
+                self.used += files.iter().filter_map(|f| std::fs::metadata(f).ok()).map(|m| m.len()).sum::<u64>();
+                self.show(host);
+            }
             Event::RequestDone { request, ok, data, .. } if self.taking.iter().any(|(r, _)| r == request) => {
                 self.taking.retain(|(r, _)| r != request);
                 self.done(host, *ok, data);

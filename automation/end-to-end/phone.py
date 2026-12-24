@@ -89,10 +89,10 @@ class Phone:
         # The restart brought this one back too
         self.shell("ip link set eth0 down")
 
-    def fresh(self) -> None:
-        """The app as just installed, open, with its permissions allowed."""
-        self.shell(f"pm clear {PACKAGE}; " + "; ".join(f"pm grant {PACKAGE} android.permission.{p} 2>/dev/null" for p in PERMISSIONS)
-                   + f"; dumpsys deviceidle whitelist +{PACKAGE}; logcat -c")
+    def fresh(self, allowed: bool = True) -> None:
+        """The app as just installed, open, with its permissions allowed or still to be asked for."""
+        self.shell(f"pm clear {PACKAGE}; " + "; ".join(f"pm {'grant' if allowed else 'revoke'} {PACKAGE} android.permission.{p} 2>/dev/null" for p in PERMISSIONS)
+                   + f"; dumpsys deviceidle whitelist {'+' if allowed else '-'}{PACKAGE}; logcat -c")
         self.adb("forward", "--remove-all")
         self.adb("reverse", "--remove-all")
         self.open()
@@ -136,6 +136,18 @@ class Phone:
     def deaf(self, on: bool) -> None:
         """Android's own switch that gives every app silence instead of the microphone."""
         self.shell(f"cmd sensor_privacy {'enable' if on else 'disable'} 0 microphone")
+
+    def camera_access(self, on: bool) -> None:
+        """Android's own switch that takes the camera from every app."""
+        self.shell(f"cmd sensor_privacy {'disable' if on else 'enable'} 0 camera")
+
+    def crash_camera(self) -> None:
+        """Ends Android's camera service, which starts again right away."""
+        self.shell("su 0 sh -c 'kill -9 $(pidof cameraserver)'")
+
+    def starts(self) -> int:
+        """How often a stream started on the phone since the app was installed."""
+        return self.adb("logcat", "-d", "-s", "CameraStreamService").stdout.count("Idle -> StartingServer")
 
     def recording(self) -> bool:
         """Whether Android says the app is using the microphone."""

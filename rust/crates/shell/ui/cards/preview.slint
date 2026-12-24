@@ -1,6 +1,6 @@
 // The video stage: the letterboxed picture and the toolbar under it, no card chrome.
 
-import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer } from "@ui-kit/ui-kit.slint";
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "../../shell/preview.slint";
 
 // A shape a plugin draws on the preview (add_preview_layer), in px of the picture's rect
@@ -67,6 +67,8 @@ export component PreviewCard inherits Rectangle {
     in property <bool> skeleton-shown;
     in property <bool> skeleton-on;
     in property <bool> smooth-on;
+    /// One frame in how many is painted here while the stream is too much for the computer, 0 for the usual (window.rs).
+    in property <int> sparse;
     in property <bool> reset-shown;
     // Clicks and drags on the picture (FrameLabel): what the mouse would do here, and the square where it last focused
     in property <string> stage-cursor;
@@ -172,6 +174,17 @@ export component PreviewCard inherits Rectangle {
                     font-size: camera-off ? Theme.u(7.5) : Theme.u(6.5);
                     color: camera-off ? Theme.ink2 : Theme.faint;
                 }
+            }
+            // What a click or a drag on the picture does (the focus point, the pan), from the keyboard
+            if has-frame && stage-cursor != "": KeyPointer {
+                width: parent.width;
+                height: parent.height;
+                pic-x: root.pic-x;
+                pic-y: root.pic-y;
+                pic-width: root.pic-width;
+                pic-height: root.pic-height;
+                label: @tr("Point on the picture");
+                pointer(kind, u, v) => { root.view-pointer(kind, u, v, root.pic-width / 1px, root.pic-height / 1px); }
             }
             // Shift while dragging goes finer: the picture follows a tenth of the pointer's travel
             fine-u := FineAxis { }

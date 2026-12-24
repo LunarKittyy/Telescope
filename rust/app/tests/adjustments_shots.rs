@@ -422,7 +422,6 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
         for i in 0..9 {
             set(&format!("h{i}-shown"), true);
         }
-        set("add-visible", true);
         text("start-text", tr("Stop all streams"));
         text("start-short", tr("Stop all"));
         // Every button the bar can hold at once: wider than half a small screen, but Start is still whole

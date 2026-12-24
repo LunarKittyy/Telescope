@@ -70,17 +70,23 @@ fn monitoring_fetch_emits_only_valid_battery_state() {
     let control = r.link.control("pixel");
     *control.state.lock().unwrap() = Some(reads(80, false, 25.0));
     on_air(&r);
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
+    r.until("the first reading", |r| battery(r) == "80%");
 
     let mut no_battery = reads(80, false, 25.0);
     no_battery.as_object_mut().unwrap().remove("battery");
-    *control.state.lock().unwrap() = Some(no_battery);
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
-    *control.state.lock().unwrap() = None;
-    polled(&r);
-    assert_eq!(battery(&r), "80%");
+    for (answer, next) in [(Some(no_battery), 79), (None, 78)] {
+        let shown = battery(&r);
+        *control.state.lock().unwrap() = answer;
+        polled(&r);
+        // The reading after it says that one was taken in: nothing else was shown in between
+        *control.state.lock().unwrap() = Some(reads(next, false, 25.0));
+        let next = format!("{next}%");
+        polled(&r);
+        r.until("the next reading", |r| {
+            assert!([&shown, &next].contains(&&battery(r)), "{}", battery(r));
+            battery(r) == next
+        });
+    }
 }
 
 #[test]
@@ -201,7 +207,7 @@ fn h264_too_much_for_the_encoder_stops_and_offers_heavy() {
     assert_eq!(format(), "h264");
 
     r.phone_says("oneplus", state_with(json!({"codecs": ["mjpeg", "h264"], "codec": "mjpeg",
-        "codec_error": "H.264 isn't available at 4096x3072 on this phone", "codec_unsupported": true})));
+        "codec_error_code": "h264_unavailable", "codec_error_width": 4096, "codec_error_height": 3072, "codec_unsupported": true})));
     r.until("the stop", |r| r.streaming() == ["pixel"]);
     assert_eq!(starts(&r, "oneplus"), 1, "the stopped phone isn't started again on its own");
     let banner = r.banner("encoder").expect("a banner");

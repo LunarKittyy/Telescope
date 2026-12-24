@@ -11,8 +11,9 @@ use crate::phones::{is_usb, phone_from_value, phone_to_value, usb_note_text, Usb
 use crate::session_client::{Ping, PingStatus, SessionClient, SessionResult, PING_PORT, START_FAST_POLL_FOR,
                             START_FAST_POLL_INTERVAL, START_POLL_INTERVAL, START_TIMEOUT};
 use crate::util::clean_name;
+use telescope_core::names::{tag_for, with_tag};
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 use telescope_core::i18n::tr;
 use telescope_core::link::{CablePhone, PhoneStatus, Resolution, RoutePreference, UsbNote};
@@ -40,6 +41,8 @@ pub const MAX_REMEMBERED_IPS: usize = 8;
 const UNREACHABLE_STREAK_LIMIT: u32 = 3;
 /// How long a wake right after a stop waits for the phone to finish stopping.
 const STOP_SETTLE_S: f64 = 3.0;
+/// How long a Start waits for the person to allow the camera on the phone.
+const ALLOW_CAMERA_S: f64 = 30.0;
 
 /// The adb forwards streams hold; UsbTunnels for real.
 pub trait Tunnels: Send + Sync {
@@ -79,8 +82,7 @@ pub use telescope_core::link::StreamFormat;
 pub fn stream_format(cfg: Option<&Value>, h264_available: bool) -> StreamFormat {
     let cfg = cfg.and_then(Value::as_object);
     let h264 = cfg.and_then(|c| c.get("format")).and_then(Value::as_str) == Some("h264") && h264_available;
-    let dynamic = cfg.and_then(|c| c.get("bitrate_mbps")).is_some_and(|b| b.as_f64() == Some(-1.0));
-    StreamFormat { h264, dynamic }
+    StreamFormat { h264 }
 }
 
 pub const VIDEO_MJPEG: &str = "/v1/video";
@@ -177,6 +179,8 @@ pub struct Connection {
     pub hidden_sources: Vec<String>,
     /// The names people gave sources that aren't phones, by id.
     pub source_names: BTreeMap<String, String>,
+    /// The names phones came with, by id, for the ones that go by another here.
+    pub phone_names: BTreeMap<String, String>,
     /// Linux: the serial number each phone has on a USB port, by phone id. Only these are asked for the direct cable link by themselves.
     pub usb_serials: BTreeMap<String, String>,
     /// Linux: plugged-in phones the window has asked about once, by serial number.
@@ -191,8 +195,6 @@ pub struct Connection {
     pub check_started: f64,
     /// Idle checks in a row that found no phone.
     unreachable_checks: u32,
-    /// Phones that run Dynamic over UDP, from their last check.
-    udp_dynamic: HashSet<String>,
     /// The route each streaming phone's video comes over, and the USB forward it holds (None over Wi-Fi), by id.
     holds: HashMap<String, (Option<RouteSpec>, Option<String>)>,
     /// The video path each stream last opened, which says its format.
@@ -219,7 +221,7 @@ pub struct Connection {
     pub switch_usb_visible: bool,
     /// Why a streaming phone's camera didn't turn back on, by phone id.
     pub camera_error: Option<(String, String)>,
-    // Visible or wanted phones keep the legacy fast checks; hidden phones retain a slow fallback.
+    // Visible or wanted phones are checked often, hidden ones now and then.
     pub shown: bool,
     pub watched: bool,
     pub wanted: bool,
@@ -241,8 +243,8 @@ impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
             computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
-            source_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
-            resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, udp_dynamic: HashSet::new(), holds: HashMap::new(),
+            source_names: BTreeMap::new(), phone_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
+            resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
             switch_usb_visible: false, camera_error: None, shown: true, watched: false, wanted: false, wanted_held: false, tunnels,
@@ -299,7 +301,7 @@ impl Connection {
 
     /// Tells the log which names are the person's own, so a copied report shows "phone 1" and "computer 1" instead.
     fn hide_names(&self) {
-        let phones: Vec<String> = self.phones.iter().map(|p| p.name.clone()).collect();
+        let phones: Vec<String> = self.phones.iter().map(|p| p.name.clone()).chain(self.phone_names.values().cloned()).collect();
         telescope_core::redact::set_hidden("phone", &phones);
         telescope_core::redact::set_hidden("computer", std::slice::from_ref(&self.computer_name));
     }
@@ -325,6 +327,9 @@ impl Connection {
         }
         if !self.source_names.is_empty() {
             map.insert("source_names".into(), json!(self.source_names));
+        }
+        if !self.phone_names.is_empty() {
+            map.insert("phone_names".into(), json!(self.phone_names));
         }
         if !self.usb_serials.is_empty() {
             map.insert("usb_serials".into(), json!(self.usb_serials));
@@ -362,6 +367,8 @@ impl Connection {
         self.hidden_sources = get("hidden_sources").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
         self.source_names = get("source_names").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(k, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty()).map(|n| (k.clone(), n))).collect();
+        self.phone_names = get("phone_names").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(id, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty() && self.phone(Some(id)).is_some()).map(|n| (id.clone(), n))).collect();
         self.usb_serials = get("usb_serials").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(id, serial)| serial.as_str().filter(|s| !s.is_empty() && self.phone(Some(id)).is_some()).map(|s| (id.clone(), s.to_string())))
             .collect();
@@ -445,11 +452,6 @@ impl Connection {
     /// Takes a check's answer for the selected phone; true when the phone list changed and should be saved.
     pub fn apply_resolution(&mut self, res: Resolution) -> bool {
         self.unreachable_checks = if res.status == PhoneStatus::Unreachable { self.unreachable_checks.saturating_add(1) } else { 0 };
-        if res.status == PhoneStatus::Ready {
-            if let Some(sel) = self.selected_id.clone() {
-                if res.udp_dynamic { self.udp_dynamic.insert(sel); } else { self.udp_dynamic.remove(&sel); }
-            }
-        }
         let mut save = false;
         if let (Some(RouteSpec::Network { address }), Some(sel)) = (&res.route, self.selected_id.clone()) {
             if let Some(phone) = self.phones.iter_mut().find(|p| p.id == sel) {
@@ -547,24 +549,22 @@ impl Connection {
         if format.h264 { VIDEO_H264 } else { VIDEO_MJPEG }
     }
 
-    /// The H.264 path over UDP where it applies: Wi-Fi and switched on. Dynamic only on a phone that runs it from this
-    /// desktop's reports; an older one measures its TCP queue, so Dynamic stays on TCP there.
-    pub fn path_for(&self, route: &RouteSpec, path: &str, pid: Option<&str>, format: StreamFormat) -> String {
-        let dynamic_ok = !format.dynamic || pid.is_some_and(|p| self.udp_dynamic.contains(p));
-        if path == VIDEO_H264 && !is_usb(route) && self.udp && dynamic_ok {
+    /// The H.264 path over UDP where it applies: Wi-Fi and switched on.
+    pub fn path_for(&self, route: &RouteSpec, path: &str) -> String {
+        if path == VIDEO_H264 && !is_usb(route) && self.udp {
             return VIDEO_UDP.to_string();
         }
         path.to_string()
     }
 
-    fn url_on(&self, route: &RouteSpec, path: &str, pid: Option<&str>, format: StreamFormat) -> Option<(String, Option<String>)> {
+    fn url_on(&self, route: &RouteSpec, path: &str) -> Option<(String, Option<String>)> {
         match route {
             RouteSpec::Usb { serial } => {
                 // The window waits for the model to draw, so a forward is only joined here: whoever needs one opens it before (Shared::pin)
                 let local = self.tunnels.acquire_now(serial, STREAM_PORT)?;
                 Some((format!("https://127.0.0.1:{local}{path}"), Some(serial.clone())))
             }
-            RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path, pid, format)), None)),
+            RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path)), None)),
         }
     }
 
@@ -576,7 +576,7 @@ impl Connection {
         let path = if pid == self.selected_id { Connection::video_path(format).to_string() }
                    else { self.paths.get(&key(pid.as_deref())).cloned().unwrap_or_else(|| Connection::video_path(format).to_string()) };
         self.release_stream(pid.as_deref(), true);
-        let (url, forward) = self.url_on(route, &path, pid.as_deref(), format)?;
+        let (url, forward) = self.url_on(route, &path)?;
         let k = key(pid.as_deref());
         self.holds.insert(k.clone(), (Some(route.clone()), forward));
         self.paths.insert(k, path);
@@ -618,7 +618,7 @@ impl Connection {
             return None; // already there
         }
         let path = self.paths.get(pid).cloned().unwrap_or_else(|| Connection::video_path(format).to_string());
-        let (url, forward) = self.url_on(route, &path, Some(pid), format)?;
+        let (url, forward) = self.url_on(route, &path)?;
         self.prepared.insert(pid.to_string(), (route.clone(), forward, path));
         Some(url)
     }
@@ -668,7 +668,7 @@ impl Connection {
         if !self.streaming || is_usb(&route) || Connection::video_path(format) != VIDEO_H264 {
             return false;
         }
-        let wants_udp = self.path_for(&route, VIDEO_H264, self.selected_id.as_deref(), format) == VIDEO_UDP;
+        let wants_udp = self.path_for(&route, VIDEO_H264) == VIDEO_UDP;
         wants_udp != self.transport_udp
     }
 
@@ -801,25 +801,53 @@ impl Connection {
                 existing.ips = phone.ips;
                 existing.active_ip = phone.active_ip;
             }
+            if phone.name != existing.name {
+                self.phone_names.insert(phone.id, phone.name);
+            }
             return Paired { existing: true, reconnect };
+        }
+        let mut phone = phone;
+        let own = phone.name.clone();
+        phone.name = self.free_name(&phone.id, &own);
+        if phone.name != own {
+            self.phone_names.insert(phone.id.clone(), own);
         }
         self.phones.push(phone);
         self.hide_names();
         Paired { existing: false, reconnect }
     }
 
+    /// The name a phone came with, whatever it's called here.
+    pub fn own_name<'a>(&'a self, phone: &'a PairedPhone) -> &'a str {
+        self.phone_names.get(&phone.id).unwrap_or(&phone.name)
+    }
+
+    /// name, numbered when another phone goes by it.
+    fn free_name(&self, pid: &str, name: &str) -> String {
+        with_tag(name, &tag_for(name, &[], |n| self.phones.iter().any(|p| p.id != pid && p.name == n)))
+    }
+
     /// A listed phone with phone's name that no longer answers as itself: maybe the same phone after Telescope was
     /// reinstalled or its data cleared, which gives it a new id. status is what each one's last check over Automatic said.
     pub fn earlier_install(&self, phone: &PairedPhone, streaming_from: impl Fn(&str) -> bool,
                            status: impl Fn(&PairedPhone) -> Option<PhoneStatus>) -> Option<PairedPhone> {
-        self.phones.iter().filter(|old| old.id != phone.id && old.name == phone.name && !streaming_from(&old.id))
+        self.phones.iter().filter(|old| old.id != phone.id && self.own_name(old) == self.own_name(phone) && !streaming_from(&old.id))
             .find(|old| matches!(status(old), Some(PhoneStatus::NotPaired | PhoneStatus::Unreachable | PhoneStatus::UsbNeedsAttention)))
             .cloned()
     }
 
     /// The listed phone new_id is old_id again: it takes old's place (the host moves the settings). False, with nothing changed, when either is gone.
     pub fn take_over(&mut self, old_id: &str, new_id: &str) -> bool {
-        let Some(new) = self.phone(Some(new_id)).filter(|_| old_id != new_id && self.phone(Some(old_id)).is_some()).cloned() else { return false };
+        let Some(old) = self.phone(Some(old_id)).filter(|_| old_id != new_id).cloned() else { return false };
+        let Some(mut new) = self.phone(Some(new_id)).cloned() else { return false };
+        let own = self.own_name(&new).to_string();
+        // It keeps the name it had here, which someone may have typed
+        self.phone_names.remove(old_id);
+        self.phone_names.remove(new_id);
+        new.name = old.name;
+        if new.name != own {
+            self.phone_names.insert(new_id.to_string(), own);
+        }
         self.phones.retain(|p| p.id != new_id);
         if let Some(slot) = self.phones.iter_mut().find(|p| p.id == old_id) {
             *slot = new;
@@ -848,7 +876,7 @@ impl Connection {
     pub fn phone_to_ask_about<'a>(&self, plugged: &'a [CablePhone]) -> Option<(&'a CablePhone, String)> {
         let strangers: Vec<&CablePhone> = plugged.iter().filter(|p| !self.usb_serials.values().any(|s| *s == p.serial)).collect();
         let waiting: Vec<&PairedPhone> = self.phones.iter().filter(|p| !self.usb_serials.contains_key(&p.id)).collect();
-        let alike = |usb: &CablePhone, saved: &PairedPhone| usb.name.to_lowercase().ends_with(&saved.name.to_lowercase());
+        let alike = |usb: &CablePhone, saved: &PairedPhone| usb.name.to_lowercase().ends_with(&self.own_name(saved).to_lowercase());
         let (usb, saved) = strangers.iter().find_map(|usb| waiting.iter().find(|p| alike(usb, p)).map(|p| (*usb, *p)))
             .or(match (&strangers[..], &waiting[..]) {
                 ([usb], [saved]) => Some((*usb, *saved)),
@@ -862,11 +890,18 @@ impl Connection {
         if self.route_pref == RoutePreference::Wifi { Vec::new() } else { self.usb_serials.values().cloned().collect() }
     }
 
+    /// Calls a phone something else here; an empty name goes back to the one it came with.
     pub fn rename_phone(&mut self, pid: &str, name: &str) -> bool {
-        let Some(phone) = self.phones.iter_mut().find(|p| p.id == pid) else { return false };
-        let cleaned = clean_name(name);
-        if !cleaned.is_empty() {
-            phone.name = cleaned;
+        let Some(phone) = self.phone(Some(pid)).cloned() else { return false };
+        let (cleaned, own) = (clean_name(name), self.own_name(&phone).to_string());
+        let now = if cleaned.is_empty() { self.free_name(pid, &own) } else { cleaned };
+        if now == own {
+            self.phone_names.remove(pid);
+        } else {
+            self.phone_names.insert(pid.to_string(), own);
+        }
+        if let Some(phone) = self.phones.iter_mut().find(|p| p.id == pid) {
+            phone.name = now;
         }
         self.hide_names();
         true
@@ -876,6 +911,7 @@ impl Connection {
     pub fn forget_phone(&mut self, pid: &str) -> Option<(PairedPhone, Option<Option<String>>)> {
         let phone = self.phone(Some(pid))?.clone();
         self.phones.retain(|p| p.id != pid);
+        self.phone_names.remove(pid);
         self.hidden_sources.retain(|h| h != pid);
         self.usb_serials.remove(pid);
         self.hide_names();
@@ -1069,6 +1105,7 @@ pub fn start_refused_reason(error: Option<&str>, computer: Option<&str>) -> Stri
         "no_camera_permission" => tr("The phone hasn't given Telescope camera access.\n\nOpen the app on the phone and allow the camera permission."),
         "busy" => tr("The phone is busy starting or stopping a stream.\n\nTry again in a moment."),
         "start_refused" => tr("Android didn't let the camera start in the background.\n\nBring Telescope to the front on the phone and try again."),
+        "notifications_off" => tr("Telescope's notifications are off on the phone, and nothing else would show that its camera is on.\n\nAllow them in the phone's settings, or open Telescope on the phone and try again."),
         "not_paired" => tr("The phone doesn't recognise this computer anymore.\n\nClick Add a source to pair it again."),
         other => {
             let error = if other.is_empty() { tr("unknown error") } else { other.to_string() };
@@ -1190,7 +1227,14 @@ pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<St
     let mic_only = opening.is_some_and(|o| o.get("camera").is_some_and(|c| c == "off"));
     if !ping.busy {
         progress(&if mic_only { tr("Starting the phone's mic…") } else { tr("Starting the phone's camera...") });
-        let result = client.start(opening);
+        let mut result = client.start(opening);
+        // A phone that has just paired is asking its owner about the camera right now
+        let deadline = pace.now() + ALLOW_CAMERA_S;
+        while result.error.as_deref() == Some("no_camera_permission") && pace.now() < deadline {
+            progress(&tr("Allow the camera on the phone"));
+            pace.sleep(START_POLL_INTERVAL);
+            result = client.start(opening);
+        }
         if !result.ok {
             return Err(start_refused_reason(result.error.as_deref(), result.computer.as_deref()));
         }
@@ -1339,7 +1383,7 @@ mod tests {
     }
 
     fn h264() -> StreamFormat {
-        StreamFormat { h264: true, dynamic: false }
+        StreamFormat { h264: true }
     }
 
     #[test]
@@ -1509,6 +1553,43 @@ mod tests {
         c.set_visible("id-a", false);
         c.forget_phone("id-a");
         assert!(c.hidden_sources.is_empty(), "a forgotten phone's eye goes with it");
+    }
+
+    #[test]
+    fn a_renamed_phone_goes_back_to_its_own_name_and_two_of_one_name_are_told_apart() {
+        let mut c = model().0;
+        c.on_phone_paired(phone("a", "Slab 4", &[]), |_| false);
+        c.on_phone_paired(phone("b", "Slab 4", &[]), |_| false);
+        let names = |c: &Connection| c.phones.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&c), ["Slab 4", "Slab 4 (2)"]);
+        c.rename_phone("a", "Tripod");
+        c.rename_phone("b", " ");
+        assert_eq!(names(&c), ["Tripod", "Slab 4"], "the name is free now");
+        let saved = c.get_config();
+        assert_eq!(saved["phone_names"], json!({"a": "Slab 4"}));
+        let mut again = model().0;
+        again.set_config(&saved, |_| false);
+        again.rename_phone("a", "");
+        assert_eq!(names(&again), ["Slab 4 (2)", "Slab 4"]);
+        assert!(c.earlier_install(&phone("c", "Slab 4", &[]), |_| false, |p| (p.id == "a").then_some(PhoneStatus::NotPaired)).is_some(), "known by its own name");
+        // The same phone after a reinstall keeps the name someone typed
+        c.on_phone_paired(phone("c", "Slab 4", &[]), |_| false);
+        assert!(c.take_over("a", "c"));
+        assert_eq!(names(&c), ["Tripod", "Slab 4"]);
+        c.rename_phone("b", "Desk");
+        c.rename_phone("c", "");
+        assert_eq!(names(&c), ["Slab 4", "Desk"]);
+        c.forget_phone("b");
+        assert!(c.get_config().get("phone_names").is_none());
+    }
+
+    #[test]
+    fn a_name_typed_the_same_as_the_automatic_one_is_still_a_typed_one() {
+        let mut c = model().0;
+        c.rename_source("network:1", "Stream from 192.0.2.20");
+        assert_eq!(c.source_names["network:1"], "Stream from 192.0.2.20");
+        c.rename_source("network:1", "");
+        assert!(c.source_names.is_empty());
     }
 
     #[test]
@@ -1699,7 +1780,7 @@ mod tests {
     }
 
     #[test]
-    fn hidden_legacy_phones_keep_a_slow_https_fallback() {
+    fn a_hidden_phone_keeps_a_slow_https_fallback() {
         let mut c = settled();
         c.set_poll_reason("shown", false, 1.0);
         assert!(c.poll_status(2.0).is_none());
@@ -2254,7 +2335,16 @@ mod tests {
     #[test]
     fn ensure_streaming_reports_a_refused_start() {
         let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("camera access"));
+        assert!(ensure(&s, false, &FakePace::new(1.0)).unwrap_err().contains("camera access"));
+    }
+
+    #[test]
+    fn ensure_streaming_gives_the_person_time_to_allow_the_camera() {
+        let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
+        let said = RefCell::new(Vec::new());
+        assert!(ensure_streaming(Some(&s), None, false, &|t| said.borrow_mut().push(t.to_string()), &FakePace::new(1.0)).is_err());
+        assert!(s.calls.borrow().iter().filter(|c| **c == "start").count() > 5);
+        assert!(said.borrow().iter().any(|t| t == "Allow the camera on the phone"));
     }
 
     #[test]
@@ -2363,7 +2453,7 @@ mod tests {
     }
 
     #[test]
-    fn udp_is_used_on_wifi_only_when_switched_on_and_dynamic_only_where_the_phone_runs_it() {
+    fn udp_is_used_on_wifi_only_when_switched_on() {
         let (mut c, _) = model();
         add(&mut c, "id-a");
         streaming_over(&mut c, usb(), h264());
@@ -2374,14 +2464,6 @@ mod tests {
         c.set_hold("id-a", Some(wifi()), None);
         assert!(c.prepare_stream_route(&usb(), "id-a", h264()).unwrap().ends_with("/v1/video.h264"));
         c.drop_stream_route(Some("id-a"), false, 0.0);
-        let dynamic = StreamFormat { h264: true, dynamic: true }; // an older phone measures TCP's queue
-        assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.h264"));
-        c.apply_resolution(Resolution { udp_dynamic: true, ..ready(wifi()) }); // a newer one runs it from our reports
-        assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.udp"));
-        c.apply_resolution(Resolution::new(PhoneStatus::Unreachable)); // a check that didn't reach it doesn't forget that
-        assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.udp"));
-        c.apply_resolution(ready(wifi())); // downgraded
-        assert!(c.adopt_stream_route(&wifi(), Some("id-a"), dynamic).unwrap().ends_with("/v1/video.h264"));
     }
 
     #[test]
@@ -2394,23 +2476,9 @@ mod tests {
     }
 
     #[test]
-    fn dynamic_keeps_udp_on_a_phone_that_runs_it_there() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.apply_resolution(Resolution { udp_dynamic: true, ..ready(wifi()) });
-        c.udp = true;
-        c.set_stream_route(Some(wifi()));
-        c.on_stream_start("https://phone/v1/video.udp");
-        assert!(!c.transport_needs_reconnect(StreamFormat { h264: true, dynamic: true }));
-    }
-
-    #[test]
-    fn dynamic_replaces_a_running_udp_stream_with_tcp_on_an_older_phone() {
+    fn the_udp_switch_is_read_from_the_settings() {
         let (mut c, _) = model();
         c.udp = true;
-        c.set_stream_route(Some(wifi()));
-        c.on_stream_start("https://phone/v1/video.udp");
-        assert!(c.transport_needs_reconnect(StreamFormat { h264: true, dynamic: true }));
         c.set_config(&json!({"udp": false}), |_| false);
         assert!(!c.udp);
     }
@@ -2418,6 +2486,7 @@ mod tests {
     #[test]
     fn busy_and_refusal_reasons_read_like_pythons() {
         assert_eq!(busy_other_reason(None), "The phone is streaming to another computer.\n\nStop the stream there or on the phone, then try again.");
+        assert!(start_refused_reason(Some("notifications_off"), None).starts_with("Telescope's notifications are off on the phone"));
         assert_eq!(start_refused_reason(Some("weird"), None), "The phone rejected the request to start streaming (weird).");
         assert_eq!(start_refused_reason(None, None), "The phone rejected the request to start streaming (unknown error).");
     }

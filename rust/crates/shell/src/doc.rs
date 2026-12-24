@@ -56,9 +56,10 @@ pub struct HeaderPlace {
 /// The window's document. cards are in registration order; panels says where each one shows.
 pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar, Announce, Voice } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
+    out.push_str("import { CamerasDialog, CameraPlace, CameraChoice } from \"shell/cameras.slint\";\n");
     let mut imported = Vec::new();
     for piece in cards.iter().map(|c| &c.piece).chain(headers.iter().map(|h| &h.piece)) {
         let line = format!("import {{ {} as {}C }} from {};\n", piece.component, piece.id, quote(&piece.file));
@@ -130,9 +131,9 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     out.push_str(&format!("    property <length> bar-give: start-button.bar-give + {};\n", room("bar-give")));
     out.push_str(&format!("    property <length> bar-label: start-button.bar-label + {};\n", room("bar-label")));
 
-    // What closing up the bar's gaps gains: those inside the left group, and those between the groups (one more with Add camera)
+    // What closing up the bar's gaps gains: those inside the left group, and those between the groups
     let left = headers.iter().filter(|h| !h.right).count().saturating_sub(1);
-    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + (add-visible ? 5 : 4) * Theme.u(2);\n"));
+    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + 5 * Theme.u(2);\n"));
 
     // The header
     let header = |right: bool| -> String {
@@ -140,7 +141,8 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
             .map(|h| format!("                {} := {}C {{ y: (parent.height - self.height) / 2; }}\n", h.piece.id, h.piece.id))
             .collect()
     };
-    out.push_str(&HEADER.field("margin_left", MARGIN).field("left", header(false)).field("right", header(true)));
+    let glow = cards.iter().find(|c| c.fold_key.starts_with("onboarding/")).map_or("false".into(), |c| format!("root.{}-start-next", c.piece.id));
+    out.push_str(&HEADER.field("margin_left", MARGIN).field("glow", glow).field("left", header(false)).field("right", header(true)));
 
     // The body: cards placed by their column in the current mode
     out.push_str(&BODY_TOP.field("margin_left", MARGIN).field("margin_right", MARGIN_RIGHT));
@@ -150,6 +152,9 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     order.extend(rest);
     for i in order {
         out.push_str(&card_element(i, &cards[i], cards, &cols));
+    }
+    if let Some(preview) = cards.iter().find(|c| c.fold_key.starts_with("preview/")) {
+        out.push_str(&PICTURE_BANNERS.field("preview", &preview.piece.id));
     }
     out.push_str(BODY_BOTTOM);
     out
@@ -318,11 +323,6 @@ fn card_element(i: usize, card: &CardPlace, cards: &[CardPlace], cols: &[[(Vec<u
 }
 
 const FRAME_TOP: &str = r#"
-struct AddChoice {
-    id: string,
-    name: string,
-}
-
 export component TelescopeWindow inherits Window {
     in property <string> window-title: "Telescope";
     in property <string> start-text;
@@ -333,13 +333,16 @@ export component TelescopeWindow inherits Window {
     in property <string> start-tip-detail;
     in property <bool> streaming;
     in property <bool> start-enabled: true;
-    in property <bool> add-visible;
-    in property <bool> add-enabled: true;
-    in property <[AddChoice]> add-choices;
     in property <[BannerData]> banners;
+    // The ones that lie over the preview (PICTURE_BANNERS)
+    in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
+    // The last status in full, for a screen reader: the footer shows a running stream by its camera alone
+    in property <string> spoken-status;
     in property <string> status;
     in property <string> status-kind: "status_dim";
+    // Why a key did nothing, for a few seconds in the status's place
+    in property <string> said;
     // Set from `status` when it is the streaming sentence: the camera and the size it names
     in property <string> status-camera;
     in property <string> status-size;
@@ -368,6 +371,7 @@ export component TelescopeWindow inherits Window {
     callback bar-drag-started(string);
     callback bar-drag-moved(string, length);
     callback bar-drag-ended(string);
+    callback bar-nudged(string, bool);
     callback bar-unpin(string);
     // The Card order dialog (card-order.slint): its rows, how many each rail has, whether a restart is waiting and what the bar says, and what
     // the person does in it
@@ -385,7 +389,28 @@ export component TelescopeWindow inherits Window {
     public function open-card-order() { card-order.open(); }
     callback start-clicked;
     callback settings-clicked;
-    callback add-picked(string);
+    // The Cameras window (cameras.slint): its places, the one whose list is open and what it lists, and what the person does in it
+    in property <[CameraPlace]> camera-places;
+    in property <int> camera-columns: 2;
+    in property <int> camera-picking: -1;
+    in property <[CameraChoice]> camera-choices;
+    in property <bool> one-picture-known;
+    in property <string> one-picture-title;
+    in property <bool> one-picture-runs;
+    in property <bool> one-picture;
+    callback cameras-clicked;
+    callback cameras-closed;
+    callback camera-pick(int);
+    callback camera-picked(int, string);
+    callback camera-add(int);
+    callback camera-start(int);
+    callback camera-set-up(int);
+    callback camera-remove(int);
+    callback camera-swap(int, int);
+    callback one-picture-toggled(bool);
+    callback edit-picture;
+    public function open-cameras() { cameras.open(); }
+    public function close-cameras() { cameras.close(); }
     callback banner-action(string, int);
     callback banner-dismissed(string);
     callback banner-closed(string);
@@ -459,18 +484,7 @@ export component TelescopeWindow inherits Window {
 "#;
 
 const HEADER: &str = r#"
-    add-menu := ContextMenuArea {
-        x: 0;
-        y: 0;
-        width: 0;
-        height: 0;
-        Menu {
-            for choice in root.add-choices: MenuItem {
-                title: choice.name;
-                activated => { root.add-picked(choice.id); }
-            }
-        }
-    }
+    Announce { x: 0; y: 0; says: root.spoken-status; }
     keys := FocusScope {
         x: 0;
         y: 0;
@@ -519,16 +533,15 @@ const HEADER: &str = r#"
                     clicked => { root.settings-clicked(); }
                 }
             }
-            if add-visible: VerticalLayout {
+            VerticalLayout {
                 alignment: center;
                 HeaderIconButton {
-                    icon: Icons.v-plus;
+                    icon: Icons.grid;
                     icon-size: Theme.icon;
-                    label: @tr("Add camera");
-                    tip: @tr("Add camera");
-                    tip-detail: @tr("Stream another camera at the same time on a separate virtual camera.");
-                    enabled: add-enabled;
-                    clicked => { add-menu.show({ x: self.absolute-position.x, y: self.absolute-position.y + self.height + Theme.u(3) }); }
+                    label: @tr("Cameras");
+                    tip: @tr("Cameras");
+                    tip-detail: @tr("Choose what goes to each virtual camera and stream several at the same time.");
+                    clicked => { root.cameras-clicked(); }
                 }
             }
             VerticalLayout {
@@ -542,6 +555,7 @@ const HEADER: &str = r#"
                     streaming: root.streaming;
                     shortcut: "streaming.start_stop";
                     enabled: start-enabled;
+                    glow: {glow};
                     clicked => { root.start-clicked(); }
                 }
             }
@@ -553,6 +567,8 @@ const HEADER: &str = r#"
         y: 60px;
         width: root.width;
         height: self.preferred-height;
+        // Between the bars, with some of the cards still in sight
+        cap: max(120px, root.height - 100px - 120px);
         banners: root.banners;
         action(key, i) => { root.banner-action(key, i); }
         dismissed(key) => { root.banner-dismissed(key); }
@@ -596,6 +612,22 @@ const BODY_TOP: &str = r#"
             }
 "#;
 
+/// Over the top edge of the preview's card and after every card, so opening one moves nothing under the mouse.
+const PICTURE_BANNERS: &str = r#"            picture-banner-area := BannerArea {
+                margin-left: Theme.u(4);
+                margin-right: Theme.u(4);
+                x: {preview}.x;
+                y: {preview}.y;
+                width: {preview}.width;
+                height: self.preferred-height;
+                visible: {preview}.visible;
+                banners: root.picture-banners;
+                action(key, i) => { root.banner-action(key, i); }
+                dismissed(key) => { root.banner-dismissed(key); }
+                closed(key) => { root.banner-closed(key); }
+            }
+"#;
+
 const BODY_BOTTOM: &str = r#"        }
         ColumnScrollbar { x: root.bar0x - root.bar0-before; before: root.bar0-before; after: root.bar0-after; height: root.view-h; visible: root.bar0 && root.c0w > 0; content: root.col0-full; viewport: root.view-h; offset <=> root.scroll0; }
         ColumnScrollbar { x: root.bar1x - root.bar1-before; before: root.bar1-before; after: root.bar1-after; height: root.view-h; visible: root.bar1 && root.c1w > 0; content: root.col1-full; viewport: root.view-h; offset <=> root.scroll1; }
@@ -607,6 +639,7 @@ const BODY_BOTTOM: &str = r#"        }
         width: root.width;
         status: root.status;
         status-kind: root.status-kind;
+        said: root.said;
         status-shown: root.bar-status-shown;
         status-x: root.bar-status-x;
         status-room: root.bar-status-room;
@@ -619,6 +652,7 @@ const BODY_BOTTOM: &str = r#"        }
         drag-started(id) => { root.bar-drag-started(id); }
         drag-moved(id, x) => { root.bar-drag-moved(id, x); }
         drag-ended(id) => { root.bar-drag-ended(id); }
+        pin-nudged(id, right) => { root.bar-nudged(id, right); }
         unpin(id) => { root.bar-unpin(id); }
     }
     }
@@ -638,9 +672,34 @@ const BODY_BOTTOM: &str = r#"        }
         revert => { root.order-revert(); }
         restart => { root.order-restart(); }
     }
+    cameras := CamerasDialog {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        places: root.camera-places;
+        columns: root.camera-columns;
+        picking: root.camera-picking;
+        choices: root.camera-choices;
+        one-picture-known: root.one-picture-known;
+        one-picture-title: root.one-picture-title;
+        one-picture-runs: root.one-picture-runs;
+        one-picture: root.one-picture;
+        pick(i) => { root.camera-pick(i); }
+        picked(i, id) => { root.camera-picked(i, id); }
+        add(i) => { root.camera-add(i); }
+        start(i) => { root.camera-start(i); }
+        set-up(i) => { root.camera-set-up(i); }
+        remove(i) => { root.camera-remove(i); }
+        swap(a, b) => { root.camera-swap(a, b); }
+        one-picture-toggled(on) => { root.one-picture-toggled(on); }
+        edit-picture => { root.edit-picture(); }
+        closed => { root.cameras-closed(); }
+    }
     // Last, so a tooltip draws over everything
     TipLayer { }
     PeekLayer { }
+    Voice { }
 }
 "#;
 
@@ -783,6 +842,7 @@ export component Wide inherits Rectangle {
         let Value::Number(narrowest) = win.get_property("narrowest").unwrap() else { panic!("a length") };
         assert!(narrowest > 560.0, "the wide header widens it: {narrowest}");
         win.window().set_size(slint::LogicalSize::new(narrowest as f32, 800.0));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50)); // the gaps close up
         let start = i_slint_backend_testing::ElementHandle::find_by_element_id(&win, "TelescopeWindow::start-button").next().unwrap();
         let right = start.absolute_position().x + start.size().width;
         assert!(right <= narrowest as f32 + 0.5, "the start button ends at {right}, inside {narrowest}");
@@ -920,7 +980,7 @@ pub struct SectionPlace {
 /// The settings window's document: tabs in order (plugins_tab is the index of the Plugins tab, if shown) and every
 /// plugin's sections on them. The General tab (general_tab) ends with the Reset card, which is the shell's own.
 pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usize>, sections: &[SectionPlace]) -> String {
-    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
+    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Voice, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, Ask, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
     out.push_str("import { RestartBar } from \"shell/restart-bar.slint\";\n");
     let mut imported = Vec::new();
@@ -934,7 +994,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
     out.push_str("export { Folds, Theme, Reveal, CommandWords, WindowBox, KeyFocus, Tips, Motion }\n");
     out.push_str(SETTINGS_TOP);
     for t in 0..tabs {
-        out.push_str(&format!("    in-out property page{t}-offset <=> page{t}.offset;\n    out property page{t}-height <=> page{t}.height;\n"));
+        out.push_str(&format!("    in-out property page{t}-offset <=> page{t}.offset;\n    out property page{t}-height <=> page{t}.height;\n    out property page{t}-range <=> page{t}.range;\n"));
     }
     for s in sections {
         out.push_str(&format!("    out property <length> {id}-top: {id}.y;\n    out property <length> {id}-tall: {id}.height;\n", id = s.piece.id));
@@ -978,7 +1038,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
         }
     }
     out.push_str(SETTINGS_BOTTOM.trim_end().strip_suffix('}').unwrap_or(SETTINGS_BOTTOM));
-    out.push_str("    }\n    TipLayer { }\n}\n");
+    out.push_str("    }\n    TipLayer { }\n    Voice { }\n}\n");
     out
 }
 
@@ -1011,6 +1071,7 @@ export component TelescopeSettings inherits Window {
     callback step(int);
     callback open-result(int);
     callback open-current;
+    callback leave;
     callback tab-picked(int);
     in property <[GroupView]> groups;
     in property <bool> all-on-enabled;
@@ -1086,6 +1147,11 @@ const SETTINGS_KEYS: &str = r#"    keys := FocusScope {
         init => { self.focus(); }
         capture-key-pressed(e) => { root.key(e, false, TextInputInterface.text-input-focused) ? accept : reject }
         capture-key-released(e) => { root.key(e, true, TextInputInterface.text-input-focused) ? accept : reject }
+        // An Escape nothing inside took (a dialog, a menu, a box being typed in); one held down from closing those isn't for the window
+        key-pressed(e) => {
+            if (e.text == Key.Escape && !e.repeat) { root.leave(); return accept; }
+            reject
+        }
 "#;
 
 const SETTINGS_RAIL: &str = r#"    Rectangle {

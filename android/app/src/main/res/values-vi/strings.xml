@@ -7,7 +7,6 @@
     <string name="black_screen_description">Làm tối màn hình mà không dừng truyền phát</string>
     <string name="black_screen_hint">Chạm hai lần để đánh thức</string>
     <string name="port_busy_title">Ứng dụng khác đang dùng cổng của Telescope</string>
-    <string name="port_busy_text">Máy tính không thể kết nối với điện thoại này vì một ứng dụng khác đang dùng cổng mà Telescope cần. Có thể đó là một bản Telescope khác, chẳng hạn Telescope (dev). Hãy đóng ứng dụng đó, rồi mở lại ứng dụng này.</string>
     <string name="old_computer_title">Ứng dụng máy tính đã cũ</string>
     <string name="old_computer_text">Cập nhật Telescope trên %1$s để tiếp tục dùng điện thoại này</string>
     <string name="old_computer_text_unnamed">Cập nhật Telescope trên máy tính để tiếp tục dùng điện thoại này</string>
@@ -54,7 +53,6 @@
     <string name="allow">Cho phép</string>
     <string name="open_settings">Mở cài đặt</string>
     <string name="pairing_title">Ghép nối</string>
-    <string name="pair_intro">Ghép nối với Telescope trên máy tính để có thể dùng camera của điện thoại này.</string>
     <string name="pair_a_computer">Ghép nối một máy tính</string>
     <string name="manage">Quản lý</string>
     <plurals name="computers_paired">
@@ -73,7 +71,6 @@
     <string name="remove_all_title">Gỡ bỏ tất cả máy tính?</string>
     <string name="remove_all_message">Không máy tính nào có thể sử dụng camera của điện thoại này cho đến khi bạn ghép nối lại.</string>
     <string name="scan_prompt">Hướng camera vào mã ghép nối trên máy tính của bạn</string>
-    <string name="scan_download_link">Mã này tải ứng dụng về. Mã để ghép nối nằm trên máy tính, trong Thêm nguồn, Android, Ứng dụng Telescope.</string>
     <string name="scan_not_pairing_code">Đó không phải là mã ghép nối Telescope.</string>
     <string name="scan_other_version">Mã này thuộc về một phiên bản Telescope khác. Hãy cập nhật ứng dụng trên máy tính và ứng dụng này lên cùng một phiên bản rồi thử lại.</string>
     <string name="default_computer_name">Máy tính</string>
@@ -235,7 +232,6 @@
     <string name="preview_set_focus">Đã đặt lấy nét trên máy tính</string>
     <string name="preview_set_zoom">Đã đặt thu phóng trên máy tính</string>
     <string name="preview_set_lens">Đã đổi ống kính trên máy tính</string>
-    <string name="preview_update_computer">Hãy cập nhật Telescope trên máy tính</string>
     <string name="preview_settings">Cài đặt xem trước</string>
     <string name="preview_peaking">Viền nét</string>
     <string name="preview_magnify">Phóng to khi lấy nét</string>

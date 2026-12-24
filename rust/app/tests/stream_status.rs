@@ -217,7 +217,7 @@ fn without_the_camera_rate_a_slow_stream_is_behind_as_before() {
     r.until("the note", |r| behind_events(r) == ["true"]);
     drop(r);
     let r = streaming("rate-zero");
-    arrives(&r, 12.0, json!({"camera_fps": 0.0})); // a phone too old to say
+    arrives(&r, 12.0, json!({"camera_fps": 0.0})); // not known yet
     report_slow(&r);
     r.until("the note", |r| behind_events(r) == ["true"]);
 }
@@ -236,7 +236,7 @@ fn a_frame_rate_dynamic_lowered_says_so_instead_of_blaming_the_light() {
 
 #[test]
 fn without_a_dynamic_step_the_camera_is_blamed_as_before() {
-    for (i, step) in [json!(0), json!(null), json!("20"), json!(-1)].into_iter().enumerate() { // at the rate asked for, an older phone, junk
+    for (i, step) in [json!(0), json!(null), json!("20"), json!(-1)].into_iter().enumerate() { // at the rate asked for, junk
         let r = streaming(&format!("no-dynamic-{i}"));
         arrives(&r, 15.0, json!({"camera_fps": 15.0, "dynamic_fps": step}));
         report_slow(&r);
@@ -388,7 +388,7 @@ fn eliding_label_keeps_its_full_text_available() {
     };
     r.w.ui.set_property("status", slint_interpreter::Value::String("Short".into())).unwrap();
     hover();
-    assert_eq!(says("Short"), 1, "it all shows, so no tooltip");
+    assert_eq!((says("Short"), i_slint_backend_testing::ElementHandle::find_by_element_id(&r.w.ui, "TipBody::words").count()), (1, 0), "it all shows, so no tooltip");
     r.w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(300.0, 200.0) });
     r.skip(50);
     // The readouts are on the bar while a stream is going, and the line gives way to them
@@ -402,11 +402,12 @@ fn eliding_label_keeps_its_full_text_available() {
     hover();
     // The tooltip comes up on timers that real time and the plugin threads also move, so wait for it (bounded, and a miss fails) rather than trust one fixed skip
     let mut waited = 0;
-    while says(long) < 2 && waited < 30 {
+    let tips = || i_slint_backend_testing::ElementHandle::find_by_element_id(&r.w.ui, "TipBody::words").count();
+    while tips() < 1 && waited < 30 {
         r.skip(100);
         waited += 1;
     }
-    assert_eq!(says(long), 2, "the line and its tooltip (waited {waited} x 100 ms)");
+    assert_eq!((says(long), tips()), (1, 1), "the line and its tooltip (waited {waited} x 100 ms)");
     let line = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, long).next().expect("the line");
     assert!(line.size().width < 500.0, "it gives way to the window rather than holding it open: {}", line.size().width);
     assert!(line.absolute_position().x + line.size().width <= 560.0, "and is cut off inside it");

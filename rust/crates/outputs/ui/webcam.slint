@@ -134,10 +134,12 @@ export component WebcamCard inherits Card {
             Segmented {
                 hue: root.hue;
                 horizontal-stretch: 1;
+                label: row.label;
                 items: [@tr("Auto"), @tr("Manual")];
                 tips: [@tr("Auto"), @tr("Manual")];
                 tip-details: [@tr("Let the webcam pick or set it yourself."), @tr("Let the webcam pick or set it yourself.")];
                 current: row.checked ? 0 : 1;
+                shortcut: "webcam." + row.name;
                 picked(i) => { root.control-set(row.name, i == 0 ? 1 : 0); }
             }
         }
@@ -160,6 +162,7 @@ export component WebcamCard inherits Card {
             Button {
                 text: row.options[1];
                 tip: @tr("Focus once");
+                shortcut: "webcam." + row.name;
                 enabled: row.enabled;
                 clicked => { root.control-set(row.name, 1); }
             }
@@ -175,6 +178,7 @@ export component WebcamCard inherits Card {
             hue: root.hue;
             checked: row.checked;
             enabled: row.enabled;
+            shortcut: "webcam." + row.name;
             toggled(on) => { root.control-set(row.name, on ? 1 : 0); }
         }
         RailRow {
@@ -192,6 +196,7 @@ export component WebcamCard inherits Card {
                 horizontal-stretch: 1;
                 items: row.options;
                 current: row.index;
+                shortcut: "webcam." + row.name;
                 enabled: row.enabled;
                 picked(i) => { root.control-set(row.name, i); }
             }
@@ -216,6 +221,7 @@ export component WebcamCard inherits Card {
                 enabled: row.enabled;
                 has-default: true;
                 default-value: row.reset-to;
+                shortcut: "webcam." + row.name;
                 tip: row.label;
                 tip-detail: row.tip;
                 moved(v) => { root.control-set(row.name, v); }
@@ -240,6 +246,7 @@ export component WebcamCard inherits Card {
                 tip: tile.label;
                 previous-label: @tr("Previous");
                 next-label: @tr("Next");
+                shortcut: "webcam." + tile.name;
                 step(by) => { root.control-step(tile.name, by); }
                 hold-down(by) => { root.hold-down(tile.name, by); }
                 hold-up => { root.hold-up(); }
@@ -250,6 +257,7 @@ export component WebcamCard inherits Card {
                 items: tile.options;
                 current: root.tile-indexes[j];
                 follows: true;
+                shortcut: "webcam." + tile.name;
                 enabled: tile.enabled;
                 tip: tile.label;
                 tip-detail: tile.tip;

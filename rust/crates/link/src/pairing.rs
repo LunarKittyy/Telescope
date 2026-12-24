@@ -12,14 +12,8 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const PAIRING_PORT: u16 = 7479;
-/// How many names of phones with an older app wait to be shown at once (a replayed request can't grow the list).
-const MAX_OLD_PHONES: usize = 4;
-/// Where phones from before the port move pair. Listen only: whoever knocks there is told to update, nothing pairs.
-pub const OLD_PAIRING_PORT: u16 = 8765;
-/// Desktop and app ship together.
-/// 3: the offer names this computer (computer_id/computer_name), the phone answers with its phone_id.
-/// 4: the phone answers with its TLS certificate's fingerprint and a proof of the token, never the token itself.
-pub const PAIRING_PROTOCOL_VERSION: u32 = 4;
+/// Read first by the phone's app, which asks for an update when it's another one. Goes up with SESSION_PROTOCOL.
+pub const PAIRING_PROTOCOL_VERSION: u32 = 5;
 const MAX_BODY_BYTES: i64 = 16 * 1024;
 /// Read before closing an error response: Windows can reset a socket that still has unread bytes.
 const DRAIN_LIMIT: i64 = 1024 * 1024;
@@ -50,8 +44,6 @@ impl Default for Limits {
 pub struct PairingOffer {
     pub payload: String,
     pub port: u16,
-    /// Where phones from before the port move knock (they read the offer's "port"), when that port could be taken.
-    pub old_port: Option<u16>,
     pub nonce: String,
     pub token: String,
     pub candidates: Vec<PairingAddress>,
@@ -65,6 +57,9 @@ pub struct OnlyPhone {
     pub phone_id: String,
     pub cert_sha256: String,
 }
+
+/// The token a phone id is saved with, None for a phone that isn't.
+pub type SavedToken = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// The phone that paired.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,19 +91,36 @@ pub fn pairing_proof(token: &str, nonce: &str, phone_id: &str, cert_sha256: &str
 struct Shared {
     nonce: String,
     token: String,
+    computer_id: String,
     limits: Limits,
     open: Mutex<HashMap<String, usize>>,
     /// One offer pairs one phone; a second (two plugged in, both sent the USB offer) is refused.
-    claimed: Mutex<Option<String>>,
+    claimed: Mutex<Option<Claimed>>,
+    /// What shows a phone paired before that this is the same computer.
+    saved: Mutex<Option<SavedToken>>,
     on_paired: Box<dyn Fn(PairingResult) + Send + Sync>,
-    /// Names of phones that knocked on the old port, until taken.
-    old_phones: Mutex<Vec<String>>,
     stop: AtomicBool,
     /// Set for an offer to one plugged-in phone: only that phone pairs, and only through adb reverse.
     only: Mutex<Option<OnlyPhone>>,
 }
 
+/// The phone that took the offer and what it was answered. It hears the same again: its saved token is another one by then.
+struct Claimed {
+    phone_id: String,
+    answer: String,
+}
+
 impl Shared {
+    /// The body of a 200, with the proof for a phone that's saved here already.
+    fn answer_to(&self, phone: &PairingResult) -> String {
+        let old = self.saved.lock().unwrap().as_ref().and_then(|token_of| token_of(&phone.phone_id));
+        match old {
+            Some(old) => json!({"ok": true, "proof": util::same_pairing_proof(&old, &phone.phone_id, &phone.cert_sha256, &self.computer_id,
+                                                                            &util::sha256_hex(self.token.as_bytes()))}).to_string(),
+            None => json!({"ok": true}).to_string(),
+        }
+    }
+
     /// Whether this result may pair: any phone with the offer, or for one plugged-in phone only that phone through the tunnel.
     fn takes(&self, result: &PairingResult) -> bool {
         match self.only.lock().unwrap().as_ref() {
@@ -155,21 +167,19 @@ pub struct PairingServer {
 impl PairingServer {
     /// Binds and starts serving. candidates is empty when this computer has no usable network; usb_payload still works
     /// then, over adb reverse. advertise replaces the adapter scan.
-    pub fn start(old_port: Option<u16>, computer_id: &str, computer_name: &str, advertise: Option<Vec<PairingAddress>>,
+    pub fn start(computer_id: &str, computer_name: &str, advertise: Option<Vec<PairingAddress>>,
                  on_paired: impl Fn(PairingResult) + Send + Sync + 'static) -> std::io::Result<PairingServer> {
-        PairingServer::start_scanning(PAIRING_PORT, old_port, computer_id, computer_name, advertise, net::pairing_addresses,
-                                      Limits::default(), on_paired)
+        PairingServer::start_scanning(PAIRING_PORT, computer_id, computer_name, advertise, net::pairing_addresses, Limits::default(), on_paired)
     }
 
     /// The same on a given port (0: any), falling back to any free one.
     pub fn start_on(port: u16, computer_id: &str, computer_name: &str, advertise: Option<Vec<PairingAddress>>, limits: Limits,
                     on_paired: impl Fn(PairingResult) + Send + Sync + 'static) -> std::io::Result<PairingServer> {
-        PairingServer::start_scanning(port, None, computer_id, computer_name, advertise, net::pairing_addresses, limits, on_paired)
+        PairingServer::start_scanning(port, computer_id, computer_name, advertise, net::pairing_addresses, limits, on_paired)
     }
 
-    /// The same with scan standing for the adapter scan, and old_port (when given) also listening for phones that still
-    /// use the old port. Without it, or when it's taken, old phones are sent to the pairing port and pair as usual.
-    pub(crate) fn start_scanning(port: u16, old_port: Option<u16>, computer_id: &str, computer_name: &str, advertise: Option<Vec<PairingAddress>>,
+    /// The same with scan standing for the adapter scan.
+    pub(crate) fn start_scanning(port: u16, computer_id: &str, computer_name: &str, advertise: Option<Vec<PairingAddress>>,
                       scan: impl FnOnce() -> Vec<PairingAddress>, limits: Limits,
                       on_paired: impl Fn(PairingResult) + Send + Sync + 'static) -> std::io::Result<PairingServer> {
         // Offered to a phone on a cable without a click: the phone ignores it when this computer was removed there
@@ -183,11 +193,9 @@ impl PairingServer {
         let listener = bind(port).or_else(|_| bind(0))?;
         let port = listener.local_addr()?.port();
         listener.set_nonblocking(true)?;
-        let old_listener = old_port.filter(|old| *old != port).and_then(|old| bind(old).ok()).and_then(|l| l.set_nonblocking(true).ok().map(|_| l));
-        let old_port = old_listener.as_ref().and_then(|l| l.local_addr().ok()).map(|a| a.port());
         let payload_for = |addrs: &[PairingAddress]| {
             json!({
-                "version": PAIRING_PROTOCOL_VERSION, "port": old_port.unwrap_or(port), "pairing_port": port, "candidates": addrs,
+                "version": PAIRING_PROTOCOL_VERSION, "port": port, "candidates": addrs,
                 "nonce": nonce, "token": token, "computer_id": computer_id, "computer_name": computer_name,
             })
         };
@@ -195,35 +203,30 @@ impl PairingServer {
         usb.extend(candidates.iter().cloned());
         let mut usb_payload = payload_for(&usb);
         usb_payload["automatic"] = json!(automatic);
-        let offer = PairingOffer { payload: util::python_json(&payload_for(&candidates)), usb_payload: util::python_json(&usb_payload), port, old_port, nonce: nonce.clone(),
+        let offer = PairingOffer { payload: util::python_json(&payload_for(&candidates)), usb_payload: util::python_json(&usb_payload), port, nonce: nonce.clone(),
                                    token: token.clone(), candidates };
-        let shared = Arc::new(Shared { nonce, token, limits, open: Mutex::default(), claimed: Mutex::default(), on_paired: Box::new(on_paired),
-                                          old_phones: Mutex::default(), stop: AtomicBool::new(false), only: Mutex::default() });
+        let shared = Arc::new(Shared { nonce, token, computer_id: computer_id.to_string(), limits, open: Mutex::default(), claimed: Mutex::default(),
+                                          saved: Mutex::default(), on_paired: Box::new(on_paired),
+                                          stop: AtomicBool::new(false), only: Mutex::default() });
         let serving = shared.clone();
-        std::thread::Builder::new().name("pairing-server".into()).spawn(move || serve(listener, serving, false))?;
-        // From here the server's drop stops the thread above, if the one below can't start
-        let server = PairingServer { offer, shared: shared.clone() };
-        if let Some(listener) = old_listener {
-            std::thread::Builder::new().name("pairing-server-old".into()).spawn(move || serve(listener, shared, true))?;
-        }
-        Ok(server)
+        std::thread::Builder::new().name("pairing-server".into()).spawn(move || serve(listener, serving))?;
+        Ok(PairingServer { offer, shared })
     }
 
-    /// Refuses every request from now on, ones on a connection already open too (idempotent); the port closes within a
-    /// moment.
+    /// Tells phones that are saved already that it's the same computer. Set before the offer goes out.
+    pub fn knows(&self, saved: SavedToken) {
+        *self.shared.saved.lock().unwrap() = Some(saved);
+    }
+
     /// Makes this an offer for one plugged-in phone. Set before the offer goes out.
     pub fn only_for(&self, phone: OnlyPhone) {
         *self.shared.only.lock().unwrap() = Some(phone);
     }
 
+    /// Refuses every request from now on, ones on a connection already open too (idempotent); the port closes within a
+    /// moment.
     pub fn stop(&self) {
         self.shared.halt();
-    }
-
-    /// The name of a phone that knocked on the old port since the last call: its app is older than this one.
-    pub fn take_old_phone(&self) -> Option<String> {
-        let mut seen = self.shared.old_phones.lock().unwrap();
-        (!seen.is_empty()).then(|| seen.remove(0))
     }
 
     /// How many connections each address has open now.
@@ -242,8 +245,7 @@ fn bind(port: u16) -> std::io::Result<TcpListener> {
     TcpListener::bind(("0.0.0.0", port))
 }
 
-/// old: the listen-only socket on the old port.
-fn serve(listener: TcpListener, shared: Arc<Shared>, old: bool) {
+fn serve(listener: TcpListener, shared: Arc<Shared>) {
     while !shared.stop.load(Ordering::SeqCst) {
         let (conn, addr) = match listener.accept() {
             Ok(c) => c,
@@ -275,7 +277,7 @@ fn serve(listener: TcpListener, shared: Arc<Shared>, old: bool) {
                     }
                 });
             }
-            let _ = handle(&conn, &host, &shared, old);
+            let _ = handle(&conn, &host, &shared);
             let _ = done.send(());
             shared.release(&host);
         });
@@ -315,7 +317,7 @@ fn drain(reader: &mut impl Read, length: Option<i64>) {
     }
 }
 
-fn handle(conn: &TcpStream, source_ip: &str, shared: &Shared, old: bool) -> std::io::Result<()> {
+fn handle(conn: &TcpStream, source_ip: &str, shared: &Shared) -> std::io::Result<()> {
     conn.set_read_timeout(Some(shared.limits.request_timeout))?;
     let mut reader = BufReader::new(conn.try_clone()?);
     // The request line and headers are cut off at the same sizes as an answer from a phone (https.rs)
@@ -364,32 +366,20 @@ fn handle(conn: &TcpStream, source_ip: &str, shared: &Shared, old: bool) -> std:
     if !shared.takes(&result) {
         return respond(conn, "403 Forbidden", b"");
     }
-    if old && shared.stop.load(Ordering::SeqCst) {
-        return respond(conn, "404 Not Found", b"");
-    }
-    if old {
-        // Nothing pairs here: the phone proved it read this offer, so its name is worth showing
-        let mut seen = shared.old_phones.lock().unwrap();
-        if seen.len() < MAX_OLD_PHONES && !seen.contains(&result.name) {
-            seen.push(result.name);
-        }
-        drop(seen);
-        return respond(conn, "426 Upgrade Required", b"");
-    }
     // Checked and queued under one lock with stop(), so a 200 always has its result waiting for the one who revoked
-    let status = {
+    let (status, answer) = {
         let mut claimed = shared.claimed.lock().unwrap();
         if shared.stop.load(Ordering::SeqCst) {
-            "404 Not Found"
-        } else if claimed.as_deref().is_some_and(|id| id != result.phone_id) {
-            "409 Conflict"
+            ("404 Not Found", String::new())
+        } else if claimed.as_ref().is_some_and(|c| c.phone_id != result.phone_id) {
+            ("409 Conflict", String::new())
         } else {
-            *claimed = Some(result.phone_id.clone());
+            let answer = claimed.get_or_insert_with(|| Claimed { phone_id: result.phone_id.clone(), answer: shared.answer_to(&result) }).answer.clone();
             (shared.on_paired)(result);
-            "200 OK"
+            ("200 OK", answer)
         }
     };
-    respond(conn, status, if status == "200 OK" { b"OK" } else { b"" })
+    respond(conn, status, answer.as_bytes())
 }
 
 /// str(value) as Python would write it, for the few fields the server reads with str().
@@ -482,22 +472,22 @@ mod tests {
 
     #[test]
     fn start_without_network_still_offers_usb_pairing() {
-        let server = PairingServer::start_scanning(0, None, "", "", None, Vec::new, Limits::default(), |_| {}).unwrap();
+        let server = PairingServer::start_scanning(0, "", "", None, Vec::new, Limits::default(), |_| {}).unwrap();
         assert!(server.offer.candidates.is_empty());
         let usb: Value = serde_json::from_str(&server.offer.usb_payload).unwrap();
         assert_eq!(usb["candidates"], json!([{"ip": "127.0.0.1", "interface": "USB (adb)", "kind": "other"}]));
         assert_eq!(usb["automatic"], false, "somebody opened Add a source for it");
-        let server = PairingServer::start_scanning(0, None, "", "", Some(Vec::new()), Vec::new, Limits::default(), |_| {}).unwrap();
+        let server = PairingServer::start_scanning(0, "", "", Some(Vec::new()), Vec::new, Limits::default(), |_| {}).unwrap();
         let usb: Value = serde_json::from_str(&server.offer.usb_payload).unwrap();
         assert_eq!((usb["automatic"].as_bool(), usb["candidates"].as_array().unwrap().len()), (Some(true), 1));
     }
 
     #[test]
-    fn payload_is_version_4_with_every_candidate() {
+    fn payload_has_the_version_and_every_candidate() {
         let (server, _) = server();
         let offer = &server.offer;
         let payload: Value = serde_json::from_str(&offer.payload).unwrap();
-        assert_eq!(payload["version"], 4);
+        assert_eq!(payload["version"], 5);
         assert!(payload.get("computer_id").is_some() && payload.get("computer_name").is_some());
         assert_eq!((payload["port"].as_u64(), payload["nonce"].as_str(), payload["token"].as_str()),
                    (Some(offer.port as u64), Some(offer.nonce.as_str()), Some(offer.token.as_str())));
@@ -513,14 +503,14 @@ mod tests {
     #[test]
     fn the_payload_is_written_like_pythons_json() {
         let (server, _) = server_with(Limits::default(), vec![]);
-        assert!(server.offer.payload.starts_with(&format!("{{\"version\": 4, \"port\": {}, \"pairing_port\": {}, \"candidates\": [], \"nonce\": ", server.offer.port, server.offer.port)));
+        assert!(server.offer.payload.starts_with(&format!("{{\"version\": 5, \"port\": {}, \"candidates\": [], \"nonce\": ", server.offer.port)));
     }
 
     #[test]
     fn start_with_advertised_addresses_skips_discovery() {
         let usb = vec![PairingAddress { ip: "127.0.0.1".into(), interface: "USB (adb)".into(), kind: "other" }];
         let scan = || panic!("should not enumerate interfaces");
-        let server = PairingServer::start_scanning(0, None, "", "", Some(usb), scan, Limits::default(), |_| {}).unwrap();
+        let server = PairingServer::start_scanning(0, "", "", Some(usb), scan, Limits::default(), |_| {}).unwrap();
         let payload: Value = serde_json::from_str(&server.offer.payload).unwrap();
         assert_eq!(payload["candidates"], json!([{"ip": "127.0.0.1", "interface": "USB (adb)", "kind": "other"}]));
     }
@@ -640,112 +630,6 @@ mod tests {
         let offer = &server.offer;
         assert_eq!(post(offer.port, &format!("/pair/{}", offer.nonce), &body(offer, "Phone", &[], "ph-1", "not-hex", None)), 400);
         assert!(paired.lock().unwrap().is_empty());
-    }
-
-    fn with_old_port(old: Option<u16>) -> (PairingServer, Arc<Mutex<Vec<PairingResult>>>) {
-        let paired: Arc<Mutex<Vec<PairingResult>>> = Arc::default();
-        let record = paired.clone();
-        let server = PairingServer::start_scanning(0, old, "", "", Some(candidates()), Vec::new, Limits::default(),
-                                                   move |r| record.lock().unwrap().push(r)).unwrap();
-        (server, paired)
-    }
-
-    #[test]
-    fn the_ports_are_the_new_block_and_the_old_pairing_port() {
-        assert_eq!((PAIRING_PORT, OLD_PAIRING_PORT), (7479, 8765));
-    }
-
-    #[test]
-    fn a_phone_knocking_on_the_old_port_is_not_paired_and_is_named() {
-        let (server, paired) = with_old_port(Some(0));
-        let offer = server.offer.clone();
-        let old = offer.old_port.unwrap();
-        assert_ne!(old, offer.port);
-        assert_eq!(server.take_old_phone(), None);
-        assert_eq!(post(old, &format!("/pair/{}", offer.nonce), &body(&offer, "Old Phone", &[], "ph-1", PIN, None)), 426);
-        assert_eq!(server.take_old_phone().as_deref(), Some("Old Phone"));
-        assert!(paired.lock().unwrap().is_empty());
-        assert_eq!(server.take_old_phone(), None);
-        // The real port still pairs the same offer
-        assert_eq!(post(offer.port, &format!("/pair/{}", offer.nonce), &pair_body(&offer)), 200);
-    }
-
-    #[test]
-    fn a_phone_knocking_again_is_named_once() {
-        let (server, _) = with_old_port(Some(0));
-        let offer = server.offer.clone();
-        let old = offer.old_port.unwrap();
-        for _ in 0..3 {
-            assert_eq!(post(old, &format!("/pair/{}", offer.nonce), &body(&offer, "Old Phone", &[], "ph-1", PIN, None)), 426);
-        }
-        assert_eq!(server.take_old_phone().as_deref(), Some("Old Phone"));
-        assert_eq!(server.take_old_phone(), None);
-    }
-
-    #[test]
-    fn only_a_few_names_wait_to_be_shown() {
-        let (server, _) = with_old_port(Some(0));
-        let offer = server.offer.clone();
-        let old = offer.old_port.unwrap();
-        for i in 0..MAX_OLD_PHONES + 3 {
-            assert_eq!(post(old, &format!("/pair/{}", offer.nonce), &body(&offer, &format!("Phone {i}"), &[], "ph-1", PIN, None)), 426);
-        }
-        let mut taken = 0;
-        while server.take_old_phone().is_some() {
-            taken += 1;
-        }
-        assert_eq!(taken, MAX_OLD_PHONES);
-    }
-
-    #[test]
-    fn the_old_port_names_only_phones_that_read_the_offer() {
-        let (server, _) = with_old_port(Some(0));
-        let offer = server.offer.clone();
-        let old = offer.old_port.unwrap();
-        assert_eq!(post(old, "/pair/not-the-nonce", b"{}"), 404);
-        assert_eq!(post(old, &format!("/pair/{}", offer.nonce), &body(&offer, "Forger", &[], "ph-1", PIN, Some("bad"))), 400);
-        assert_eq!(server.take_old_phone(), None);
-    }
-
-    #[test]
-    fn the_offer_tells_old_phones_the_old_port_and_new_ones_the_pairing_port() {
-        let (server, _) = with_old_port(Some(0));
-        let offer = &server.offer;
-        for raw in [&offer.payload, &offer.usb_payload] {
-            let data: Value = serde_json::from_str(raw).unwrap();
-            assert_eq!(data["port"], offer.old_port.unwrap());
-            assert_eq!(data["pairing_port"], offer.port);
-        }
-    }
-
-    #[test]
-    fn an_old_port_of_zero_is_always_opened_even_when_every_other_port_is_taken() {
-        // Asking for a port by number races with other processes; 0 lets the system pick one that is free right now
-        let hogs: Vec<TcpListener> = (0..20).filter_map(|_| TcpListener::bind(("0.0.0.0", 0)).ok()).collect();
-        let (server, _) = with_old_port(Some(0));
-        let old = server.offer.old_port.expect("the old port is opened");
-        assert!(hogs.iter().all(|h| h.local_addr().unwrap().port() != old));
-    }
-
-    #[test]
-    fn without_the_old_port_old_phones_get_the_pairing_port() {
-        let taken = TcpListener::bind(("0.0.0.0", 0)).unwrap();
-        let (server, _) = with_old_port(Some(taken.local_addr().unwrap().port()));
-        assert_eq!(server.offer.old_port, None);
-        let data: Value = serde_json::from_str(&server.offer.payload).unwrap();
-        assert_eq!((data["port"].as_u64(), data["pairing_port"].as_u64()), (Some(server.offer.port as u64), Some(server.offer.port as u64)));
-    }
-
-    #[test]
-    fn stopping_closes_the_old_port_too() {
-        let (server, _) = with_old_port(Some(0));
-        let offer = server.offer.clone();
-        server.stop();
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while TcpStream::connect(("127.0.0.1", offer.old_port.unwrap())).is_ok() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(30));
-        }
-        assert!(TcpStream::connect(("127.0.0.1", offer.old_port.unwrap())).is_err());
     }
 
     #[test]

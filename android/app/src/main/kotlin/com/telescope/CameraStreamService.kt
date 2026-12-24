@@ -243,10 +243,6 @@ object CameraRequestSelection {
     fun fitFocusDistance(diopters: Float, cam: CameraEntry): Float =
         clamp(diopters, 0f, cam.minFocusDistance.coerceAtLeast(0f))
 
-    // White balance gains are multipliers on each channel: the desktop sends about 0.3 to 4
-    const val MAX_WB_GAIN = 16f
-    fun validWbGain(gain: Float): Boolean = gain > 0f && gain <= MAX_WB_GAIN
-
     // The listed size nearest w x h, shape first and then pixel count; w x h itself when listed or nothing is listed.
     fun closestSize(w: Int, h: Int, sizes: List<Pair<Int, Int>>): Pair<Int, Int> {
         if (sizes.isEmpty() || (w to h) in sizes || w <= 0 || h <= 0) return w to h
@@ -261,6 +257,9 @@ object CameraRequestSelection {
 class CameraStreamService : Service() {
 
     companion object {
+        private const val STILL_WAIT_MS = 2_000L       // how long a photo's status waits for news
+        private const val STILL_FILE_WAIT_MS = 5_000L  // and a file that's still to come
+
         const val EXTRA_CAMERA_ID  = "camera_id"
         const val EXTRA_LOGICAL_ID = "logical_id"
         const val EXTRA_WIDTH      = "width"
@@ -561,7 +560,7 @@ class CameraStreamService : Service() {
     // The camera thread's state callbacks only count while their controller is the one running
     private val controllerGate = RunGate<CameraSessionController>()
     @Volatile private var stills: StillCapture? = null
-    private val stillJobs by lazy { StillJobs(java.io.File(cacheDir, "stills")) }
+    private val stillJobs by lazy { KeptPhotos.jobs(this) }
     // What each lens can do for photos, read once in the background when the stream starts (StillCatalog)
     private val stillCaps = java.util.concurrent.ConcurrentHashMap<String, StillCaps>()
     private val stillCapsRead = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()  // lenses read, photos or not
@@ -622,8 +621,8 @@ class CameraStreamService : Service() {
     val hasViewer: Boolean get() = server?.hasActiveViewer() == true
     // Streaming the mic with the camera closed.
     val cameraOff: Boolean get() = controller?.isCameraOff() == true
-    // Another app has the camera; the stream waits for it.
-    val cameraTaken: Boolean get() = controller?.isCameraTaken() == true
+    // Why there's no camera for now; the stream waits for it.
+    val cameraGone: CameraGone? get() = controller?.gone
     val heatPaused: Boolean get() = controller?.isHeatPaused() == true
     val port: Int get() = DEFAULT_PORT
 
@@ -657,21 +656,11 @@ class CameraStreamService : Service() {
     private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
     val controls: PhoneControls? get() = phoneControls
-    // Paired computer IDs that have called GET /v1/changes during this stream run.
-    private val changesCallers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-
-    // Enabled when standalone (no computer owns the stream) or the stream's owner has called /v1/changes this run.
-    private fun phoneControlsEnabled(): Boolean {
-        val owner = ownerId ?: return true
-        return owner in changesCallers
-    }
-
     // Takes a stream nobody else has for caller; false when another computer has it.
     @Synchronized
     fun claim(caller: PairedComputer): Boolean {
         if (otherOwner(caller) != null) return false
         ownerId = caller.id
-        phoneControls?.setEnabled(phoneControlsEnabled())
         return true
     }
 
@@ -805,6 +794,8 @@ class CameraStreamService : Service() {
         super.onCreate()
         RecentRuns.recordCrashes(this)
         instance = this
+        KeptPhotos.tidy(this)
+        KeptPhotos.onCancelled = { id -> stills?.cancel(id) }
         createNotificationChannel()
     }
 
@@ -870,9 +861,8 @@ class CameraStreamService : Service() {
         startedRemotely = intent?.getBooleanExtra(EXTRA_REMOTE, false) ?: false
         remoteStartNotice.started(startedRemotely)
         ownerId = intent?.getStringExtra(EXTRA_OWNER)
-        changesCallers.clear()
         phoneControls?.close()
-        phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled(),
+        phoneControls = PhoneControls(ServiceControlTarget(),
             appliedBefore = StreamPrefs.applied(this), onApplied = { session, seq -> StreamPrefs.setApplied(this, session, seq) })
         orientationWatcher?.stop()
         orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
@@ -911,7 +901,6 @@ class CameraStreamService : Service() {
             orientationWatcher = null
             phoneControls?.close()
             phoneControls = null
-            changesCallers.clear()
             setState(StreamState.Failed, failedOp, e)
             stopForeground(STOP_FOREGROUND_REMOVE)
             // onDestroy can wait on a bound activity, so give back the endpoint and the waiting notification now
@@ -990,7 +979,10 @@ class CameraStreamService : Service() {
             RecentRuns.save(this, "Stream ended: ${timeText(System.currentTimeMillis())}\n" + buildRunReport())
         }
         releaseOwnership()
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            KeptPhotos.onCancelled = null
+        }
         super.onDestroy()
     }
 
@@ -1044,8 +1036,9 @@ class CameraStreamService : Service() {
                 }
             } },
             handleStill    = ::handleStill,
-            stillStatus    = { id -> stillJobs.status(id)?.let { Json.encodeToString(StillStatus.serializer(), it) } },
-            stillFile      = { id, n -> stillJobs.file(id, n)?.let { it to stillJobs.publicName(it) } },
+            stillStatus    = { id, token, rev, allowed -> KeptPhotos.owner(this, token)?.let { stillJobs.status(id, it, rev, STILL_WAIT_MS, allowed) }?.let { Json.encodeToString(StillStatus.serializer(), it) } },
+            stillsWaiting  = { token -> Json.encodeToString(StillsWaiting.serializer(), StillsWaiting(KeptPhotos.owner(this, token)?.let(stillJobs::waiting).orEmpty())) },
+            stillFile      = { id, token, n, wait, allowed -> KeptPhotos.owner(this, token)?.let { stillJobs.file(id, it, n, if (wait) STILL_FILE_WAIT_MS else 0L, allowed) }?.let { it to stillJobs.publicName(it) } },
             handleChanges  = ::handleChangesRequest,
             onAuthenticated = ::recordAuthenticatedContact,
         )
@@ -1060,12 +1053,7 @@ class CameraStreamService : Service() {
         }
     }
 
-    private fun handleChangesRequest(query: String, token: String?, stillAllowed: () -> Boolean): String? {
-        PairedComputers.list(this).matchToken(token)?.let { computer ->
-            if (changesCallers.add(computer.id)) {
-                phoneControls?.setEnabled(phoneControlsEnabled())
-            }
-        }
+    private fun handleChangesRequest(query: String, stillAllowed: () -> Boolean): String? {
         val result = phoneControls?.waitForChanges(query, stillAllowed = stillAllowed) ?: return null
         return Json.encodeToString(ChangesResult.serializer(), result)
     }
@@ -1169,7 +1157,7 @@ class CameraStreamService : Service() {
         capabilityCache?.takeIf { it.first === cameras }?.let { return it.second }
         val built = cameras.map { e ->
             CameraCapability(
-                id = e.id, logicalId = e.logicalId, label = e.label,
+                id = e.id, logicalId = e.logicalId,
                 facing = e.facing, focalMm = e.focalMm, lensKind = e.lensKind, sensorOrientation = e.sensorOrientation, current = false,
                 hasOis = e.hasOis, isoMin = e.isoMin, isoMax = e.isoMax,
                 shutterMinNs = e.shutterMinNs, shutterMaxNs = e.shutterMaxNs,
@@ -1184,7 +1172,7 @@ class CameraStreamService : Service() {
                 supportsFocusPoint = e.maxAfRegions > 0 && e.activeArray != null &&
                     CaptureRequest.CONTROL_AF_MODE_AUTO in e.afModes,
                 supportsMeterPoint = e.maxAeRegions > 0 && e.activeArray != null,
-                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true, previewCrop = true,
+                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true,
                 lensZooms = e.lensZooms,
                 maxFps = e.aeFpsRanges.maxOfOrNull { it.upper } ?: 0,
                 capabilities = e.capabilities, focusCalibration = e.focusCalibration, hyperfocal = e.hyperfocal,
@@ -1230,7 +1218,6 @@ class CameraStreamService : Service() {
             revs = changes?.revs ?: ControlGroup.zeroRevsWire(),
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
             orientation = changes?.orientation,
-            phone_controls = phoneControlsEnabled(),
             applied_session = applied?.first,
             applied_seq = applied?.second,
             lens_focus = snap?.lensFocus,
@@ -1248,7 +1235,6 @@ class CameraStreamService : Service() {
                      else listOf(H264Stream.CODEC_MJPEG),
             codec = snap?.codec ?: H264Stream.CODEC_MJPEG,
             bitrate = snap?.bitrate ?: 0,
-            dynamic_bitrate = h264Available,
             dynamic_fps = snap?.dynamicFps ?: 0,
             low_light = snap?.lowLight ?: false,
             h264_profile = snap?.h264Profile,
@@ -1258,22 +1244,15 @@ class CameraStreamService : Service() {
             heat_width = snap?.heatWidth ?: 0,
             heat_height = snap?.heatHeight ?: 0,
             heat_paused = controller?.isHeatPaused() ?: false,
-            low_light_toggle = true,
             clean_video = controller?.cleanVideo ?: false,
-            clean_video_toggle = h264Available,
-            codec_error = snap?.codecFailure?.text,
             codec_error_code = snap?.codecFailure?.code,
             codec_error_width = snap?.codecFailure?.width ?: 0,
             codec_error_height = snap?.codecFailure?.height ?: 0,
             codec_unsupported = snap?.codecFailure?.unsupported ?: false,
             active_lens = snap?.activeLens,
             camera_off = controller?.isCameraOff() ?: false,
-            camera_error = controller?.cameraError,
-            camera_error_code = if (controller?.cameraError != null) "camera_in_use" else null,
-            camera_taken = controller?.isCameraTaken() ?: false,
-            camera_toggle = true,
-            takes_notes = true,
-            takes_stats = true,
+            camera_error_code = if (controller?.cameraFailed == true) "camera_in_use" else null,
+            camera_gone = cameraGone?.name?.lowercase(),
             stats = PhoneStats.shared.report(
                 controller?.encoderFps(),
                 thermalStatus.takeIf { thermalListener != null },
@@ -1283,7 +1262,6 @@ class CameraStreamService : Service() {
             notes_shown = NotesBoard.hasNotes && NotesBoard.shown,
             notes_closed = NotesBoard.hasNotes && NotesBoard.dismissed,
             notes_preview = NotesBoard.wantsScreen && !NotesBoard.shown && controller?.hasPreviewSurface() == true,
-            stills = 1,
             sensors = sensors.available(),
             stream_width = liveSize.width,
             stream_height = liveSize.height,
@@ -1350,9 +1328,6 @@ class CameraStreamService : Service() {
         override fun setAeLock(on: Boolean) { requireCtrl().setAeLock(on) }
         override fun setMeterPoint(x: Float, y: Float, size: Float): Boolean = requireCtrl().setMeterPoint(x, y, size)
         override fun setWbAuto() { requireCtrl().setWbAuto() }
-        override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
-            requireCtrl().setWbGains(RggbChannelVector(r, ge, go, b))
-        }
         override fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray) {
             requireCtrl().setWbKelvin(kelvin, tint, RggbChannelVector(gains[0], gains[1], gains[2], gains[3]))
         }
@@ -1413,13 +1388,14 @@ class CameraStreamService : Service() {
     }
 
     // POST /v1/still: {"action": "take", ...StillOptions} starts a photo, {"action": "forget", "id"} deletes its files and cancels it if it is still shooting
-    private fun handleStill(params: Map<String, String>): String {
+    private fun handleStill(params: Map<String, String>, token: String?): String {
         fun answer(started: StillStarted) = Json.encodeToString(StillStarted.serializer(), started)
         fun refuse(code: String, text: String) = answer(StillStarted(ok = false, error = text, code = code))
+        val owner = KeptPhotos.owner(this, token) ?: return refuse("camera_off", "This computer isn't paired any more")
         when (params["action"] ?: "take") {
             "forget" -> {
                 // One still shooting is cancelled: the camera stops taking the rest and what it already wrote is deleted
-                params["id"]?.let { id -> if (stillJobs.forget(id)) stills?.cancel(id) }
+                params["id"]?.let { id -> if (stillJobs.forget(id, owner)) stills?.cancel(id) }
                 return answer(StillStarted(ok = true))
             }
             "take" -> {}
@@ -1427,7 +1403,7 @@ class CameraStreamService : Service() {
         }
         val ctrl = controller ?: return refuse("camera_off", "The camera isn't running")
         val capture = stills ?: return refuse("camera_off", "The camera isn't running")
-        if (ctrl.isCameraOff() || ctrl.isCameraTaken()) return refuse("camera_off", "The camera isn't running")
+        if (ctrl.isCameraOff() || ctrl.gone != null) return refuse("camera_off", "The camera isn't running")
         val cam = ctrl.snapshot().currentCamera ?: return refuse("camera_off", "The camera isn't running")
         val caps = stillCaps[cam.id] ?: return if (cam.id in stillCapsRead) refuse("unsupported", "This lens can't take photos")
             else refuse("not_ready", "The phone is still finding out what this lens can do")
@@ -1435,7 +1411,19 @@ class CameraStreamService : Service() {
             is StillOptions.Parsed.Refused -> return refuse(parsed.code, parsed.text)
             is StillOptions.Parsed.Ok -> parsed.request
         }
-        val id = stillJobs.start(request.shots.size, request.timerMs, StillTiming.backstopMs(request)) ?: return refuse("busy", "The phone is already taking a photo")
+        val id = params["id"]?.takeIf(StillJobs::isId) ?: stillJobs.newId()
+        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps))) {
+            StillJobs.Start.BUSY -> return refuse("busy", "The phone is already taking a photo")
+            StillJobs.Start.FULL -> return refuse("full", "The phone has no room for the photo")
+            StillJobs.Start.CANCELLED -> return refuse("interrupted", "The computer cancelled the photo")
+            StillJobs.Start.KNOWN -> return answer(StillStarted(ok = true, id = id))
+            StillJobs.Start.OK -> {}
+        }
+        // Removed while this came in: its photos are gone already, and this one mustn't stay behind
+        if (KeptPhotos.owner(this, token) == null) {
+            stillJobs.forgetOwner(owner)
+            return refuse("camera_off", "This computer isn't paired any more")
+        }
         capture.start(id, request, caps, cam.id)
         return answer(StillStarted(ok = true, id = id))
     }
@@ -1450,12 +1438,10 @@ class CameraStreamService : Service() {
         val leaseToRelease = takeOwnershipLease()
         stills?.stop()
         stills = null
-        stillJobs.clear()
         orientationWatcher?.stop()
         orientationWatcher = null
         phoneControls?.close()
         phoneControls = null
-        changesCallers.clear()
         server?.stop()
         if (sensorsMade.isInitialized()) sensors.stopAll()
         audio?.stop()

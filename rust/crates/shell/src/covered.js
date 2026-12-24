@@ -1,6 +1,8 @@
-// Runs inside KWin (kwin.rs loads it): tells Telescope when nobody can see any of its windows, and when somebody can again.
+// Runs inside KWin (kwin.rs loads it): tells Telescope when nobody can see any of its windows, and when somebody can again, and
+// whether another program is full screen.
 const pid = @PID@;
 let said = false;
+let saidFull = null;
 
 function here(w) {
     const now = workspace.currentDesktopForScreen ? workspace.currentDesktopForScreen(w.output) : workspace.currentDesktop;
@@ -29,6 +31,11 @@ function look() {
     if (unseen !== said) {
         said = unseen;
         callDBus("@BUS@", "/", "org.telescope.Sight", "Unseen", unseen);
+    }
+    const full = stack.some(o => o.fullScreen && !o.deleted && o.pid !== pid && here(o) && o.normalWindow);
+    if (full !== saidFull) {
+        saidFull = full;
+        callDBus("@BUS@", "/", "org.telescope.Sight", "FullScreen", full);
     }
 }
 

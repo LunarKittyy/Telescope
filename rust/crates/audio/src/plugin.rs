@@ -12,7 +12,7 @@ use crate::worker::{AudioWorker, OnStatus, OpenSink, Opener};
 use serde_json::{json, Value};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-use telescope_core::audio::{AudioFeed, AudioPacket, MicOf, SourceAudio};
+use telescope_core::audio::{AudioFeed, AudioPacket, MicDevices, MicOf, SourceAudio};
 use telescope_core::media::FeedStopper;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
@@ -21,6 +21,7 @@ use telescope_core::link::{Link, PhoneSession};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::media::FeedEnd;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::py;
 use telescope_core::source::RouteSpec;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, TrayAction, UiEvent, UiSpec};
 
@@ -31,6 +32,7 @@ const SETTING_UP: &str = n_("Setting up…");
 const CONNECTING: &str = n_("Connecting…");
 const DOWNLOADING: &str = n_("Downloading VB-Cable from vb-audio.com…");
 const NO_MIC_NOTE: &str = n_("Telescope doesn't pass on this camera's microphone. To use it, choose it as the microphone in the app that uses the camera.");
+const MIC_FIRST: &str = n_("Turn the microphone on to use this");
 const NO_MIC_TIP: &str = n_("This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead.");
 pub const METER_MS: u64 = 33;
 pub const GAIN_MIN_DB: i32 = -24;
@@ -41,6 +43,10 @@ const GAIN_TOP_DB: i32 = 48;
 const T_METER: &str = "meter";
 const P_PREPARED: &str = "prepared";
 const P_INSTALLED: &str = "installed";
+/// Looks for VB-Cable again while its setup is open.
+const T_CABLE: &str = "cable";
+const CABLE_MS: u64 = 2000;
+const P_CABLE: &str = "cable";
 const P_NR_PROBLEM: &str = "nr_problem";
 const P_STATUS: &str = "status";
 const TRAY_MUTE: &str = "microphone.mute";
@@ -83,7 +89,7 @@ impl MicWorker for AudioWorker {
         self.controls().set_auto_level(on)
     }
     fn set_noise_reduction(&self, on: bool) {
-        self.controls().set_noise_reduction(on)
+        AudioWorker::set_noise_reduction(self, on)
     }
     fn take_level(&self) -> (f32, f32, bool) {
         AudioWorker::take_level(self)
@@ -98,6 +104,11 @@ pub type RunJob = Box<dyn Fn(Job) + Send>;
 /// says USB or Wi-Fi), and how to open it.
 pub trait AudioRoutes: Send + Sync {
     fn audio(&self, source_id: &str) -> Option<(String, Opener)>;
+}
+
+/// The card shows another camera than the one whose microphone is on.
+fn on_elsewhere(name: &str) -> String {
+    tr("On for {name}. Turning the microphone on here turns it off for {name}.").field("name", name)
 }
 
 /// Through the link: a session of its own on the route the stream holds, so the phone's /v1/audio comes over the same
@@ -357,7 +368,7 @@ pub struct MicrophonePlugin {
 
 impl Default for MicrophonePlugin {
     fn default() -> Self {
-        MicrophonePlugin::new(default_backend(), None)
+        MicrophonePlugin::new(default_backend(None), None)
     }
 }
 
@@ -411,8 +422,8 @@ impl MicrophonePlugin {
     }
 
     /// The app's: the default backend, audio through the link.
-    pub fn with_link(link: Arc<dyn Link>) -> MicrophonePlugin {
-        MicrophonePlugin::new(default_backend(), Some(Arc::new(LinkAudio(link))))
+    pub fn with_link(link: Arc<dyn Link>, devices: Option<Arc<dyn MicDevices>>) -> MicrophonePlugin {
+        MicrophonePlugin::new(default_backend(devices), Some(Arc::new(LinkAudio(link))))
     }
 
     /// Sources that aren't paired phones bring their own mic (a browser's, a LensLink phone's). Call once for each.
@@ -462,7 +473,7 @@ impl MicrophonePlugin {
         let (mut text, mut kind, mut action) = (text.to_string(), kind.to_string(), action);
         if let Some((_, name)) = &self.elsewhere {
             // this card is about another stream's mic: it says where this one is
-            text = if self.enabled { tr("On for {name}. Turning the microphone on here turns it off for {name}.").field("name", name) } else { String::new() };
+            text = if self.enabled { on_elsewhere(name) } else { String::new() };
             kind = "dim".into();
             action = None;
         }
@@ -876,10 +887,35 @@ impl MicrophonePlugin {
 
     fn on_installed(&mut self, h: &mut dyn MicHost, err: &str) {
         self.installing = false;
+        if err.is_empty() {
+            h.schedule(CABLE_MS, T_CABLE);
+        }
         if !err.is_empty() && self.enabled {
             self.show(h, err, "err", Some((tr("Get VB-Cable"), VB_CABLE_URL.into())));
         } else {
             self.refresh(h);
+        }
+    }
+
+    /// The setup says nothing when it's done, so the outputs are listed again (on a thread, that can take a moment).
+    fn look_for_cable(&mut self) {
+        let (backend, poster) = (self.backend.clone(), self.poster.clone());
+        (self.run_job)(Box::new(move || {
+            if let Some(p) = poster {
+                p.post(P_CABLE, json!({"found": backend.problem().is_none()}));
+            }
+        }));
+    }
+
+    fn on_cable_looked_for(&mut self, h: &mut dyn MicHost, found: bool) {
+        if self.installing || !self.enabled {
+            return; // switched on again, it looks by itself
+        }
+        if found {
+            self.refresh(h);
+            self.start_worker(h);
+        } else {
+            h.schedule(CABLE_MS, T_CABLE);
         }
     }
 
@@ -1011,6 +1047,7 @@ impl MicrophonePlugin {
                 match token.as_str() {
                     P_PREPARED => self.on_prepared(h, gen, &s("error")),
                     P_INSTALLED => self.on_installed(h, &s("error")),
+                    P_CABLE => self.on_cable_looked_for(h, data["found"] == true),
                     P_NR_PROBLEM => {
                         self.nr_problem = s("text");
                         self.render(h);
@@ -1020,6 +1057,7 @@ impl MicrophonePlugin {
                 }
             }
             Event::TimerFired { owner, token } if owner == NAME && token == T_METER => self.tick_meter(h),
+            Event::TimerFired { owner, token } if owner == NAME && token == T_CABLE => self.look_for_cable(),
             Event::MaxGainChanged { max_gain } => self.on_max_gain(h, *max_gain),
             Event::LimiterChanged { on } => {
                 self.limit = *on;
@@ -1282,10 +1320,14 @@ impl Plugin for MicrophonePlugin {
     fn actions(&mut self) -> Vec<ActionSpec> {
         let group = tr("Microphone");
         let verbs = [("toggle", tr("Mute or unmute")), ("on", tr("Mute")), ("off", tr("Unmute")),
-                     ("hold", tr("Switch while held (push to talk while muted)"))];
+                     ("hold", tr("Push to talk or push to mute"))];
+        let mut mute = toggle_params(Some(verbs));
+        // In the list of shortcuts, where "mute or unmute" alone doesn't say what
+        mute[0]["describe"] = json!(tr("Mic: {name}"));
+        mute[0]["lower"] = json!(true);
         let span = (self.max_gain_db - GAIN_MIN_DB) as f64;
         let mut actions = vec![
-            ActionSpec { id: "microphone.mute".into(), label: tr("Mute"), group: group.clone(), params: toggle_params(Some(verbs)),
+            ActionSpec { id: "microphone.mute".into(), label: tr("Mute"), group: group.clone(), params: mute,
                          repeats: false, on_release: true, current: None, keywords: tr_ctx("search", "push to talk silence") },
             ActionSpec { id: "microphone.on".into(), label: tr("Phone mic"), group: group.clone(), params: toggle_params(None),
                          repeats: false, on_release: true, current: None, keywords: String::new() },
@@ -1315,6 +1357,16 @@ impl Plugin for MicrophonePlugin {
             });
         }
         actions
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        match (id, &self.elsewhere) {
+            ("microphone.mute", _) => (!self.enabled).then(|| tr(MIC_FIRST)),
+            _ if self.mic_of().is_none() => Some(tr(NO_MIC_TIP)),
+            ("microphone.on", other) => other.is_some().then(|| tr("Not streaming")),
+            (_, Some((_, name))) if self.enabled => Some(on_elsewhere(name)),
+            _ => (!self.here()).then(|| tr(MIC_FIRST)),
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
@@ -1378,24 +1430,16 @@ impl Plugin for MicrophonePlugin {
         };
         // the slider holds it inside the range, once that is known
         self.gain_db = gain.clamp(GAIN_MIN_DB, if self.max_gain_told { self.max_gain_db } else { GAIN_TOP_DB });
-        let truthy = |k: &str| match cfg.get(k) {
-            Some(Value::Bool(b)) => *b,
-            Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-            Some(Value::String(s)) => !s.is_empty(),
-            Some(Value::Array(a)) => !a.is_empty(),
-            Some(Value::Object(o)) => !o.is_empty(),
-            _ => false,
-        };
-        self.auto_level = truthy("auto_level");
+        self.auto_level = py::truthy(cfg.get("auto_level"));
         // kept for when RNNoise can be loaded again
-        self.noise_reduction = truthy("noise_reduction");
+        self.noise_reduction = py::truthy(cfg.get("noise_reduction"));
         self.picked_input = cfg.get("phone_mic").and_then(Value::as_str).unwrap_or_default().to_string();
         if let Some(w) = &self.worker {
             w.set_gain(10f32.powf(self.gain_db as f32 / 20.0));
             w.set_auto_level(self.auto_level);
             w.set_noise_reduction(self.noise_reduction && self.nr_problem.is_empty());
         }
-        self.pending = Some(truthy("enabled"));
+        self.pending = Some(py::truthy(cfg.get("enabled")));
         Ok(())
     }
 

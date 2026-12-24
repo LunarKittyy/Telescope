@@ -1,7 +1,8 @@
 //! This computer's addresses a phone could pair over, and the address helpers routes use.
 
 use serde::Serialize;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::time::Duration;
 
 /// One address the phone can try to reach this desktop on, with what the pairing dialog and the phone need to pick.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -154,6 +155,43 @@ pub fn valid_ipv4(ip: &str) -> bool {
         && parts.iter().all(|p| {
             !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && p.parse::<u32>().is_ok_and(|n| n <= 255 && n.to_string() == *p)
         })
+}
+
+/// Waits until a datagram can be read from the socket, or `limit` passes; whether one can.
+#[cfg(unix)]
+pub fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
+    use std::os::fd::AsRawFd;
+    let mut fd = libc::pollfd { fd: sock.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+    // SAFETY: fd is one valid pollfd and the count says so
+    unsafe { libc::poll(&mut fd, 1, limit.as_millis() as libc::c_int) > 0 }
+}
+
+/// The same on Windows, where a read timeout on a UDP socket now and then crashes the program (rust/clippy.toml refuses it).
+#[cfg(windows)]
+pub fn wait_readable(sock: &UdpSocket, limit: Duration) -> bool {
+    use std::os::windows::io::{AsRawSocket, RawSocket};
+    #[repr(C)]
+    struct PollFd {
+        fd: RawSocket,
+        events: i16,
+        revents: i16,
+    }
+    #[link(name = "ws2_32")]
+    unsafe extern "system" {
+        fn WSAPoll(fds: *mut PollFd, count: u32, timeout_ms: i32) -> i32;
+    }
+    const POLLRDNORM: i16 = 0x0100;
+    let mut fd = PollFd { fd: sock.as_raw_socket(), events: POLLRDNORM, revents: 0 };
+    // SAFETY: fd is one valid WSAPOLLFD and the count says so
+    unsafe { WSAPoll(&mut fd, 1, limit.as_millis() as i32) > 0 }
+}
+
+/// The next datagram within `limit`, on a socket that doesn't block.
+pub fn recv_within(sock: &UdpSocket, buf: &mut [u8], limit: Duration) -> std::io::Result<(usize, SocketAddr)> {
+    match sock.recv_from(buf) {
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && wait_readable(sock, limit) => sock.recv_from(buf),
+        got => got,
+    }
 }
 
 #[cfg(test)]

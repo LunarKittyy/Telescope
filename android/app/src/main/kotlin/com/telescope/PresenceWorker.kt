@@ -154,7 +154,7 @@ internal class PresenceWorker(private val context: Context, private val waiting:
                 exchange.peers(computers)
                 val local = boundedPresenceAddresses(sockets.map { it.address })
                 if (!localOnly && schedule.due()) {
-                    val targets = computers.filter { it.presence != false }.flatMap { computer ->
+                    val targets = computers.flatMap { computer ->
                         computer.addresses.take(4).map { computer to it }
                     }
                     if (targets.isNotEmpty()) {

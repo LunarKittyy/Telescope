@@ -1,5 +1,5 @@
 // On the real window: banners drawn from the state, real clicks on their buttons and the real dispatch behind them.
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{ElementHandle, ElementRoot};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
 use slint_interpreter::Value;
@@ -101,12 +101,13 @@ fn title(w: &Rc<Window>, key: &str) -> Option<String> {
 }
 
 fn drawn(w: &Rc<Window>, label: &str) -> Vec<ElementHandle> {
-    ElementHandle::find_by_accessible_label(&w.ui, label).collect()
+    let (label, banner) = (label.to_string(), format!("{label}. "));
+    w.ui.root_element().query_descendants().match_predicate(move |e| e.accessible_label().is_some_and(|l| l.as_str() == label || e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Groupbox) && l.starts_with(&banner))).find_all()
 }
 
 /// BannerArea's own height: nothing at all while it holds no banners, as a hidden widget takes up no room.
 fn area_height(w: &Rc<Window>) -> f32 {
-    let area: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&w.ui, "BannerArea").collect();
+    let area: Vec<ElementHandle> = ElementHandle::find_by_element_id(&w.ui, "TelescopeWindow::banner-area").collect();
     assert_eq!(area.len(), 1);
     area[0].size().height
 }
@@ -231,4 +232,11 @@ fn clearing_one_issue_leaves_a_newer_one_under_the_same_key() {
     assert_eq!(title(&w, "start").as_deref(), Some("New"));
     clear(&w, Some("start"), Some(&new));
     assert_eq!(title(&w, "start"), None);
+}
+
+#[test]
+fn a_banner_for_the_picture_goes_with_the_others_while_there_is_no_preview() {
+    let (w, _) = opened("banner-no-preview");
+    show(&w, telescope_core::ui::PICTURE_BANNERS[0], issue("Now pick it", ""));
+    assert!(area_height(&w) > 0.0 && !drawn(&w, "Now pick it").is_empty());
 }

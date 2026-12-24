@@ -279,25 +279,9 @@ fn a_restart_keeps_the_camera_off() {
 #[test]
 fn a_phone_left_with_its_camera_on_or_off_is_matched() {
     let r = on_air("camera-matched");
-    r.phone_says("pixel", state_with(json!({"camera_toggle": true, "camera_off": true})));
+    r.phone_says("pixel", state_with(json!({"camera_off": true})));
     r.pump();
     assert_eq!(sent(&r), [json!(1)]);
-}
-
-#[test]
-fn an_older_phone_that_cant_turn_its_camera_off_gets_the_camera_back() {
-    let r = with_mic("camera-older", true);
-    r.w.set_camera_on(false, false);
-    r.pump();
-    r.w.toggle_stream();
-    r.until("the stream", |r| r.streaming() == ["pixel"]);
-    r.phone_says("pixel", state_with(json!({}))); // no camera_toggle: it opened its camera anyway
-    r.pump();
-    assert!(r.host_says_camera_on());
-    assert_eq!(r.workers_made(), 1);
-    assert_eq!(changes(&r), ["false", "true"]);
-    assert!(r.banner("camera").is_some());
-    assert!(!can_turn_off(&r).0);
 }
 
 #[test]
@@ -309,12 +293,12 @@ fn a_camera_that_wont_come_back_on_stays_off_and_says_why() {
     r.pump();
     let session_id = r.session_id("pixel");
     r.answers("pixel", Run::Stream(session_id), Answer::CameraCheck(
-        Some(json!({"camera_toggle": true, "camera_off": true, "camera_error": "Another app may be using it."}))));
+        Some(json!({"camera_off": true, "camera_error_code": "camera_in_use"}))));
     r.pump();
     assert!(!r.host_says_camera_on());
     assert!(r.source("pixel").session().unwrap().worker.is_none() && r.worker(1).stops());
     assert_eq!(changes(&r), ["false", "true", "false"]);
-    assert!(r.banner("camera").is_some());
+    assert!(r.banner("camera:pixel").is_some());
 }
 
 #[test]
@@ -392,15 +376,15 @@ fn the_banners_try_again_turns_the_camera_back_on() {
     r.pump();
     let session_id = r.session_id("pixel");
     r.answers("pixel", Run::Stream(session_id), Answer::CameraCheck(
-        Some(json!({"camera_toggle": true, "camera_off": true, "camera_error": "Another app may be using it."}))));
+        Some(json!({"camera_off": true, "camera_error_code": "camera_in_use"}))));
     r.pump();
     assert!(!r.host_says_camera_on());
-    r.w.ui.invoke("banner-action", &[SValue::String("camera".into()), SValue::Number(0.0)]).unwrap();
+    r.w.ui.invoke("banner-action", &[SValue::String("camera:pixel".into()), SValue::Number(0.0)]).unwrap();
     r.pump();
     assert!(r.host_says_camera_on());
     assert_eq!(sent(&r).last(), Some(&json!(1)));
     assert_eq!(r.workers_made(), 3);
-    assert!(r.banner("camera").is_none());
+    assert!(r.banner("camera:pixel").is_none());
 }
 
 #[test]

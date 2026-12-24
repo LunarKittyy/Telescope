@@ -14,8 +14,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use telescope_core::i18n::{n_, tr};
+use telescope_core::busy::{Busy, Held};
+use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::source::SourceStills;
+use telescope_core::turns::{Turn, Turns};
 
 /// The camera's own names for what a photo needs, each listing the names to try in turn (Nikon, then Canon and others).
 const QUALITY: [&str; 2] = ["imagequality", "imageformat"];
@@ -25,6 +27,8 @@ const TARGET: [&str; 1] = ["capturetarget"];
 /// A photo that hasn't come back by now is given up on (a 30 s exposure with noise reduction took 67 s on a D5100). A longer exposure
 /// waits for longer than this, see `wait_for_photo`.
 const LONGEST: Duration = Duration::from_secs(4 * 60);
+/// The room there has to be for a photo before the shutter opens: once taken, a picture is only in memory.
+const ROOM: u64 = 200 << 20;
 /// How often the job looks at its camera's thread, and how many looks make one progress report.
 const LOOK: Duration = Duration::from_millis(250);
 const REPORT_EVERY: u32 = 4;
@@ -241,6 +245,10 @@ pub enum Failure {
     Restore,
     Camera(String),
     Save,
+    /// The disk has no room, so nothing was taken.
+    Full,
+    /// The photo's folder didn't take it, so it's in this one.
+    Elsewhere(PathBuf),
     Interrupted,
     Timeout,
     /// The picture went hidden before the shutter opened or while the photo was being taken or saved.
@@ -261,7 +269,7 @@ impl Failure {
             Failure::Shot(why) => why.code,
             Failure::Restore => "restore",
             Failure::Camera(_) => "failed",
-            Failure::Save => "save",
+            Failure::Save | Failure::Full | Failure::Elsewhere(_) => "save",
             Failure::Interrupted => "interrupted",
             Failure::Timeout => "timeout",
             Failure::Hidden => "hidden",
@@ -274,15 +282,19 @@ impl Failure {
         if let Failure::Shot(why) = self {
             return why.why.clone();
         }
+        if let Failure::Elsewhere(folder) = self {
+            return tr("Telescope couldn't save the photo in its folder. It's in {folder} instead.").field("folder", folder.display());
+        }
         tr(match self {
             Failure::Busy => n_("The camera is busy. Try again in a moment."),
             Failure::Setting(_) => n_("The camera's mode doesn't allow that setting."),
             Failure::Bulb => n_("The camera is on Bulb. Pick a shutter speed first."),
             Failure::Unsupported => n_("This camera can't take that kind of photo."),
-            Failure::Shot(_) => unreachable!(),
+            Failure::Shot(_) | Failure::Elsewhere(_) => unreachable!(),
             Failure::Restore => n_("The camera's photo settings could not be restored. Check its ISO and shutter speed."),
             Failure::Camera(_) => n_("The camera couldn't take the photo."),
             Failure::Save => n_("Telescope couldn't save the photo."),
+            Failure::Full => n_("There's no room for the photo on this computer. Free up some space and try again."),
             Failure::Interrupted => n_("The photo was interrupted because the camera stopped."),
             Failure::Timeout => n_("The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."),
             Failure::Hidden => n_("No photo was taken while part of the picture is hidden."),
@@ -506,6 +518,17 @@ fn take_photo_inner(transaction: &mut Transaction<'_>, wish: &Wish, guard: Optio
     taken
 }
 
+/// Photos whose shutter may have opened and that aren't saved yet: until they are, they're only in memory.
+static UNSAVED: Busy = Busy::new();
+
+/// Waits for the photos being taken to be saved, for at most `limit`, before the process ends. Whether all are.
+pub fn finish_photos(limit: Duration) -> bool {
+    if UNSAVED.is_busy() {
+        log::info!("Waiting for a photo the camera is taking");
+    }
+    UNSAVED.wait(limit)
+}
+
 /// What to do with a photo that came after its job gave up waiting: save it and say so.
 type Late = Arc<dyn Fn(CaptureReport) + Send + Sync>;
 
@@ -514,6 +537,8 @@ struct Job {
     reply: Reply,
     late: Option<Late>,
     guard: Option<Guard>,
+    /// Held until the camera's side is done with it, a late photo saved included.
+    _unsaved: Held,
 }
 
 /// What stops a photo from being taken: the picture going hidden, or the stream going away. Shared by the job and the camera's thread.
@@ -521,6 +546,8 @@ struct Job {
 struct Guard {
     hidden: Option<Arc<AtomicBool>>,
     alive: Arc<Mutex<Box<dyn Fn() -> bool + Send>>>,
+    /// Whoever asked for the photo doesn't want it any more.
+    unwanted: Arc<AtomicBool>,
 }
 
 impl Guard {
@@ -530,6 +557,15 @@ impl Guard {
 
     fn is_alive(&self) -> bool {
         (*self.alive.lock().unwrap_or_else(|e| e.into_inner()))()
+    }
+
+    /// Whether a photo that was taken is thrown away. One whose stream stopped meanwhile is kept.
+    fn discards(&self) -> Option<Failure> {
+        if self.is_hidden() {
+            Some(Failure::Hidden)
+        } else {
+            self.unwanted.load(Ordering::SeqCst).then_some(Failure::Interrupted)
+        }
     }
 
     /// Why the shutter must stay shut, if it must.
@@ -677,8 +713,10 @@ pub struct Shared {
     pending: Mutex<Option<Job>>,
     /// The camera's thread is shooting now.
     capturing: AtomicBool,
-    /// A photo is being taken, from the countdown to the saved files.
-    in_flight: AtomicBool,
+    /// The photos asked for, taken one after the other.
+    turns: Turns,
+    /// Each photo's request and the flag that says it isn't wanted any more.
+    unwanted: Mutex<Vec<(u64, Arc<AtomicBool>)>>,
     /// The camera's thread has ended, so nothing would take a photo asked for now. Set and read under `pending`'s lock.
     closed: AtomicBool,
 }
@@ -714,12 +752,14 @@ impl Shared {
         let Some(job) = self.pending.lock().unwrap().take() else { return false };
         self.capturing.store(true, Ordering::SeqCst);
         let result = take_photo_guarded(rig, &job.wish, job.guard.as_ref());
+        // The picture goes off to be saved while the camera gets its live view back
+        let sent = job.reply.send(result);
         let caps = read_photo_caps(rig);
         self.set_caps(Some(caps));
         let _ = rig.write("viewfinder", "1");
         self.capturing.store(false, Ordering::SeqCst);
         // The job may have stopped waiting (a timeout, or the stream stopping): what the camera sent after that is not thrown away
-        if let Err(result) = job.reply.send(result) {
+        if let Err(result) = sent {
             if let Some(late) = job.late {
                 late(*result);
             }
@@ -836,7 +876,8 @@ fn save_as(folder: &Path, stem: &str, shots: &[Shot], covered: &dyn Fn() -> bool
         };
         let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
         // A photo that can't be turned or cropped is kept as the camera took it
-        let written = std::fs::write(&part, &shot.data).map(|()| {
+        let whole = std::fs::File::create(&part).and_then(|mut f| std::io::Write::write_all(&mut f, &shot.data).and_then(|()| f.sync_all()));
+        let written = whole.map(|()| {
             if let Some(t) = transform { telescope_core::photo::apply_file_or_keep(&part, t); }
         });
         // The last look before the file is kept
@@ -864,6 +905,40 @@ fn save_as(folder: &Path, stem: &str, shots: &[Shot], covered: &dyn Fn() -> bool
     Ok(files)
 }
 
+/// Where a photo goes when its own folder doesn't take it: Telescope's own folder, else a private one in temp. Each is made once it's its turn.
+fn spare_folders(temp: &Path) -> impl Iterator<Item = PathBuf> + use<'_> {
+    let own = if cfg!(test) { None } else { telescope_core::config::config_path().parent().map(|p| p.join("photos")) };
+    // Someone else on this computer can have the first name already
+    let mut names = (1..10).map(|n| if n == 1 { "Telescope photos".to_string() } else { format!("Telescope photos {n}") }).map(|name| temp.join(name));
+    let private = move || names.find(|folder| telescope_core::system::private_folder(folder).is_ok());
+    own.into_iter().filter(|own| std::fs::create_dir_all(own).is_ok()).chain(std::iter::once_with(private).flatten())
+}
+
+/// `save_transformed`, and into another folder when this one doesn't take the photo, since by now it's nowhere else.
+fn save_somewhere(folder: &Path, shots: &[Shot], covered: &dyn Fn() -> bool, transform: Option<&telescope_core::photo::PhotoTransform>) -> Result<Vec<PathBuf>, (Failure, Vec<PathBuf>)> {
+    let _ = std::fs::create_dir_all(folder);
+    let (why, mut files) = match save_transformed(folder, shots, covered, transform) {
+        Err((Failure::Save, files)) => (Failure::Save, files),
+        other => return other,
+    };
+    let left = &shots[files.len()..];
+    for spare in spare_folders(&std::env::temp_dir()) {
+        match save_transformed(&spare, left, covered, transform) {
+            Ok(more) => {
+                log::warn!("the photo is in {} instead", spare.display());
+                files.extend(more);
+                return Err((Failure::Elsewhere(spare), files));
+            }
+            Err((Failure::Save, more)) => more.iter().for_each(|f| { let _ = std::fs::remove_file(f); }),
+            Err(other) => {
+                files.iter().for_each(|f| { let _ = std::fs::remove_file(f); });
+                return Err(other);
+            }
+        }
+    }
+    Err((why, files))
+}
+
 /// How long the shutter will stay open for this photo: the speed asked for, else the one the camera is on.
 fn exposure_of(shared: &Shared, wish: &Wish) -> Option<f64> {
     if let Some(seconds) = wish.shot.as_ref().and_then(|s| s.get("shutter_s")).and_then(Value::as_f64).filter(|s| s.is_finite() && *s > 0.0) {
@@ -881,13 +956,20 @@ fn exposure_of(shared: &Shared, wish: &Wish) -> Option<f64> {
 }
 
 /// One photo from start to saved files, on the thread of its own: the countdown, the camera's thread doing the shooting, the files.
-fn run_job(shared: &Shared, wish: Wish, folder: &Path, on_progress: &dyn Fn(Value), guard: &Guard, longest: Duration, late: Option<Late>) -> Value {
+/// The next photo's turn comes when the camera has sent this one, with the files still being written.
+fn run_job(shared: &Shared, wish: Wish, folder: &Path, on_progress: &dyn Fn(Value), guard: &Guard, longest: Duration, late: Option<Late>, turn: Option<Turn>) -> Value {
     let photo_transform = wish.photo_transform.clone();
     let is_hidden = || guard.is_hidden();
     let alive = || guard.is_alive();
     if let Err(e) = std::fs::create_dir_all(folder) {
         log::warn!("can't make the photo folder {}: {e}", folder.display());
         return failed(&Failure::Save, &[]);
+    }
+    if turn.as_ref().is_some_and(|turn| !turn.wait(alive)) {
+        return failed(&Failure::Interrupted, &[]);
+    }
+    if telescope_core::system::free_space(folder).is_some_and(|free| free < ROOM) {
+        return failed(&Failure::Full, &[]);
     }
     if is_hidden() {
         return failed(&Failure::Hidden, &[]);
@@ -912,12 +994,13 @@ fn run_job(shared: &Shared, wish: Wish, folder: &Path, on_progress: &dyn Fn(Valu
     }
     let longest = wait_for_photo(longest, exposure_of(shared, &wish));
     let (reply, waiter) = handover();
+    let _unsaved = UNSAVED.hold(); // until its files are written
     {
         let mut pending = shared.pending.lock().unwrap();
         if shared.closed.load(Ordering::SeqCst) {
             return failed(&Failure::Interrupted, &[]);
         }
-        *pending = Some(Job { wish, reply, late, guard: Some(guard.clone()) });
+        *pending = Some(Job { wish, reply, late, guard: Some(guard.clone()), _unsaved: UNSAVED.hold() });
     }
     on_progress(progress("capturing", 0, true));
     let (began, mut looks) = (Instant::now(), 0u32);
@@ -946,20 +1029,21 @@ fn run_job(shared: &Shared, wish: Wish, folder: &Path, on_progress: &dyn Fn(Valu
             }
         }
     };
-    if let Some(stop) = guard.stop() {
+    drop(turn);
+    if let Some(stop) = guard.discards() {
         return outcome.annotate(failed(&stop, &[]));
     }
-    let covered = || guard.stop().is_some();
+    let covered = || guard.discards().is_some();
     let data = match &outcome.result {
-        Ok(shots) => match save_transformed(folder, shots, &covered, photo_transform.as_ref()) {
+        Ok(shots) => match save_somewhere(folder, shots, &covered, photo_transform.as_ref()) {
             Ok(files) => result(true, &files, "", ""),
-            Err((failure, files)) => failed(&guard.stop().unwrap_or(failure), &files),
+            Err((failure, files)) => failed(&guard.discards().unwrap_or(failure), &files),
         },
         // Whatever came of a photo that is only half there is kept, and the card says it is half
         Err(Failure::Partial(shots)) => {
-            let files = match save_transformed(folder, shots, &covered, photo_transform.as_ref()) {
+            let files = match save_somewhere(folder, shots, &covered, photo_transform.as_ref()) {
                 Ok(files) => files,
-                Err((Failure::Hidden, _)) => return outcome.annotate(failed(&guard.stop().unwrap_or(Failure::Hidden), &[])),
+                Err((Failure::Hidden, _)) => return outcome.annotate(failed(&guard.discards().unwrap_or(Failure::Hidden), &[])),
                 Err((_, files)) => files,
             };
             failed(&Failure::Partial(shots.clone()), &files)
@@ -1001,7 +1085,7 @@ impl SourceStills for GphotoStills {
     }
 
     fn busy(&self) -> bool {
-        self.shared().is_some_and(|s| s.in_flight.load(Ordering::SeqCst))
+        self.shared().is_some_and(|s| s.turns.busy(""))
     }
 
     fn take(&self, options: &Value, folder: &str, on_progress: Box<dyn Fn(Value) + Send>, on_done: Box<dyn FnOnce(Value) + Send>,
@@ -1014,6 +1098,12 @@ impl SourceStills for GphotoStills {
         self.start(options, folder, on_progress, on_done, alive, Some(hidden))
     }
 
+    fn let_go(&self, request: u64) {
+        if let Some(shared) = self.shared() {
+            shared.unwanted.lock().unwrap().iter().filter(|(r, _)| *r == request).for_each(|(_, flag)| flag.store(true, Ordering::SeqCst));
+        }
+    }
+
     fn set_on_change(&self, on_change: Box<dyn Fn() + Send + Sync>) {
         *self.hearer.on_change.lock().unwrap() = Some(Arc::from(on_change));
     }
@@ -1023,16 +1113,20 @@ impl GphotoStills {
     fn start(&self, options: &Value, folder: &str, on_progress: Box<dyn Fn(Value) + Send>, on_done: Box<dyn FnOnce(Value) + Send>,
              alive: Box<dyn Fn() -> bool + Send>, hidden: Option<Arc<AtomicBool>>) -> bool {
         let Some(shared) = self.shared() else { return false };
-        if shared.caps_json().is_none() || shared.in_flight.swap(true, Ordering::SeqCst) {
+        if shared.caps_json().is_none() {
             return false;
         }
+        let Some(turn) = shared.turns.join("") else { return false };
+        let request = options.get("_request").and_then(Value::as_u64).unwrap_or(0);
+        let unwanted = Arc::new(AtomicBool::new(false));
+        shared.unwanted.lock().unwrap().push((request, unwanted.clone()));
         let (wish, folder, longest) = (Wish::from_options(options), PathBuf::from(folder), self.longest);
         let held = shared.clone();
         // Progress can still be told after the job ends, for a photo that comes late
         let on_progress = Arc::new(Mutex::new(on_progress));
         let tell = on_progress.clone();
         let late_folder = folder.clone();
-        let guard = Guard { hidden, alive: Arc::new(Mutex::new(alive)) };
+        let guard = Guard { hidden, alive: Arc::new(Mutex::new(alive)), unwanted: unwanted.clone() };
         let late_guard = guard.clone();
         let late_transform = wish.photo_transform.clone();
         let late: Late = Arc::new(move |outcome| {
@@ -1040,9 +1134,9 @@ impl GphotoStills {
                 Ok(shots) | Err(Failure::Partial(shots)) => shots.as_slice(),
                 Err(_) => &[],
             };
-            // A timeout keeps the photo, but cancellation or a hidden picture discards it.
-            let covered = || late_guard.stop().is_some();
-            let files = save_transformed(&late_folder, shots, &covered, late_transform.as_ref()).unwrap_or_else(|(_, files)| files);
+            // A timeout or a stream that stopped keeps the photo, but cancellation or a hidden picture discards it.
+            let covered = || late_guard.discards().is_some();
+            let files = save_somewhere(&late_folder, shots, &covered, late_transform.as_ref()).unwrap_or_else(|(_, files)| files);
             if !files.is_empty() || !outcome.restore_errors.is_empty() {
                 let said = outcome.annotate(json!({"state": "late", "files": files.iter().map(|f| f.display().to_string()).collect::<Vec<_>>() }));
                 (*tell.lock().unwrap_or_else(|e| e.into_inner()))(said);
@@ -1050,15 +1144,14 @@ impl GphotoStills {
         });
         let spawned = std::thread::Builder::new().name("dslr-photo".into()).spawn(move || {
             let report = |data: Value| (*on_progress.lock().unwrap_or_else(|e| e.into_inner()))(data);
-            let outcome = run_job(&held, wish, &folder, &report, &guard, longest, Some(late));
-            held.in_flight.store(false, Ordering::SeqCst);
+            let outcome = run_job(&held, wish, &folder, &report, &guard, longest, Some(late), Some(turn));
+            held.unwanted.lock().unwrap().retain(|(_, flag)| !Arc::ptr_eq(flag, &guard.unwanted));
             on_done(outcome);
         });
         if spawned.is_err() {
-            shared.in_flight.store(false, Ordering::SeqCst);
-            return false;
+            shared.unwanted.lock().unwrap().retain(|(_, flag)| !Arc::ptr_eq(flag, &unwanted));
         }
-        true
+        spawned.is_ok()
     }
 }
 

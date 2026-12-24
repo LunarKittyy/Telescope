@@ -26,7 +26,7 @@ fn named(id: i64, name: &'static str) -> Phone {
 }
 
 fn plugin(cables: &Cables) -> (MobcamPlugin, FakeHost) {
-    let mut plugin = MobcamPlugin::new(false).with_cables(cables.clone());
+    let mut plugin = MobcamPlugin::new(Arc::new(telescope_media::FfmpegMedia), false).with_cables(cables.clone());
     let mut host = FakeHost::new();
     plugin.setup(&mut host);
     (plugin, host)
@@ -83,7 +83,7 @@ fn a_plugged_in_phone_is_added_survives_a_restart_and_streams_over_its_cable() {
     // The udid is in the settings file and nowhere else
     assert!(!format!("{:?}{:?}", host.events, host.calls).contains(&saved.udid));
 
-    let mut again = MobcamPlugin::new(false).without_discovery().with_cables(Cables::of(mux.daemon.clone()));
+    let mut again = MobcamPlugin::new(Arc::new(telescope_media::FfmpegMedia), false).without_discovery().with_cables(Cables::of(mux.daemon.clone()));
     again.set_config(&plugin.get_config()).unwrap();
     assert_eq!(again.added.saved, plugin.added.saved);
     let source = again.source(Some(&again.added.saved[0]));
@@ -134,9 +134,9 @@ fn moblin_not_live_and_a_phone_that_does_not_trust_this_computer_are_told_apart(
 #[test]
 fn a_missing_service_is_said_and_only_windows_is_told_what_to_install() {
     // Nothing listens there
-    let nobody = usbmux::Daemon::Tcp(std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
+    let nobody = usbmux::Daemon::Tcp(([127, 0, 0, 1], telescope_core::testing::free_port()).into());
     for (windows, installed) in [(false, true), (true, true), (false, false)] {
-        let mut plugin = MobcamPlugin::new(false).with_cables(Cables::of(nobody.clone()));
+        let mut plugin = MobcamPlugin::new(Arc::new(telescope_media::FfmpegMedia), false).with_cables(Cables::of(nobody.clone()));
         plugin.cable.windows = windows;
         plugin.cable.installed = installed;
         plugin.set_config(&json!({"phones": [{"id": "mobcam:1", "name": "Desk iPhone", "udid": usb_phone(1).udid}]})).unwrap();

@@ -1,5 +1,5 @@
 //! The capture time a phone stamps on each H.264 frame: an SEI NAL unit (user data unregistered) ahead of the picture, which rides through FFmpeg as
-//! the packet's pts so a decoder that holds pictures back, or reorders them, still hands each one its own time. A newer phone puts the
+//! the packet's pts so a decoder that holds pictures back, or reorders them, still hands each one its own time. Our phone app puts the
 //! crop its camera reported for the picture and the lens that took it next to it, which go with the same pts (CropTags).
 
 use telescope_core::frame::PhoneLens;
@@ -128,12 +128,11 @@ fn in_sei(rbsp: &[u8]) -> (Option<Stamp>, Tag) {
 
 /// The lens mark: the id, then a NUL and the switch number. None for an id longer than a phone writes, before anything is kept of it.
 fn lens_of(bytes: &[u8]) -> Option<PhoneLens> {
-    let end = bytes.iter().position(|&b| b == 0);
-    let id = &bytes[..end.unwrap_or(bytes.len())];
+    let (id, switch) = bytes.split_at(bytes.iter().position(|&b| b == 0)?);
     if id.is_empty() || id.len() > LENS_BYTES {
         return None;
     }
-    let switch = end.and_then(|end| bytes[end + 1..].try_into().ok()).map(u32::from_be_bytes);
+    let switch = u32::from_be_bytes(switch[1..].try_into().ok()?);
     Some(PhoneLens { id: std::str::from_utf8(id).ok()?.into(), switch })
 }
 
@@ -202,7 +201,7 @@ pub(crate) fn sei(clock: u8, ns: u64) -> Vec<u8> {
     out
 }
 
-/// An SEI NAL unit with a capture time and then the camera's crop, as a newer phone writes it: for tests of this app's own side.
+/// An SEI NAL unit with a capture time and then the camera's crop, as our phone app writes it: for tests of this app's own side.
 #[cfg(test)]
 pub(crate) fn sei_with_crop(clock: u8, ns: u64, crop: PhoneZoom) -> Vec<u8> {
     let time = sei(clock, ns);
@@ -243,8 +242,8 @@ mod tests {
         unit.extend(*b"2\0\x01\x02\x03\x04\x80");
         unit.extend(VIDEO);
         let (stamp, tag) = read(&unit);
-        assert_eq!((stamp.map(|s| s.ns), tag.crop, tag.lens.as_ref().map(|l| (&*l.id, l.switch))), (Some(5), Some(crop), Some(("2", Some(0x01020304)))));
-        assert_eq!(read(&[&sei_with_crop(1, 5, crop)[..], VIDEO].concat()).1.lens, None, "an older phone");
+        assert_eq!((stamp.map(|s| s.ns), tag.crop, tag.lens.as_ref().map(|l| (&*l.id, l.switch))), (Some(5), Some(crop), Some(("2", 0x01020304))));
+        assert_eq!(read(&[&sei_with_crop(1, 5, crop)[..], VIDEO].concat()).1.lens, None, "no lens named");
         let mut tags = CropTags::default();
         tags.note(Some(1), tag.clone());
         assert_eq!((tags.take(Some(2)), tags.take(Some(1)), tags.take(Some(1))), (Tag::default(), tag, Tag::default()));
@@ -268,9 +267,10 @@ mod tests {
         let lens = |len: usize| {
             let mut unit = sei(1, 5);
             unit.pop();
-            unit.extend([5, 16 + len as u8]);
+            unit.extend([5, 16 + len as u8 + 5]);
             unit.extend(LENS_UUID);
             unit.extend(std::iter::repeat_n(b'7', len));
+            unit.extend([0, 1, 1, 1, 1]);
             unit.push(0x80);
             unit.extend(VIDEO);
             read(&unit).1.lens.map(|l| l.id.len())
@@ -347,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn a_crop_next_to_the_time_is_found_and_an_older_reader_still_finds_the_time() {
+    fn a_crop_next_to_the_time_is_found() {
         let crop = PhoneZoom { ratio: 1.0, crop: 1.5, x: 0.25, y: 0.75 };
         let unit = [&[0, 0, 0, 1, 9, 0xF0][..], &sei_with_crop(1, 0x0000_0003_0000_0000, crop), VIDEO].concat();
         assert_eq!(read(&unit), (Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }), Tag { crop: Some(crop), lens: None, drew: 0 }));
@@ -361,7 +361,7 @@ mod tests {
         let phone = PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.5, y: 0.0 };
         assert_eq!(read(&[&wire[..], VIDEO].concat()), (Some(Stamp { clock: 1, ns: 0x0102_0304_0506_0708 }), Tag { crop: Some(phone), lens: None, drew: 0 }));
         assert_eq!(sei_with_crop(1, 0x0102_0304_0506_0708, phone), wire);
-        // A phone that sends no crop
+        // A time alone
         assert_eq!(read(&[&sei(0, 5)[..], VIDEO].concat()), (Some(Stamp { clock: 0, ns: 5 }), Tag::default()));
         // A crop no camera could have reported is no crop
         let odd = PhoneZoom { ratio: 1.0, crop: 0.5, x: 0.5, y: 0.5 };

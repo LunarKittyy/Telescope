@@ -1,5 +1,6 @@
 // One pad that sets two numbers: x across and y up and down.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { FocusRing, TouchRing, KeyFocus } from "basics.slint";
@@ -230,7 +231,8 @@ export component Pad inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: spoken;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(label, tip, tip-detail, "");
     accessible-action-increment => { if (enabled) { set-to(shown-x + step-x, shown-y); } }
     accessible-action-decrement => { if (enabled) { set-to(shown-x - step-x, shown-y); } }
     forward-focus: focus;

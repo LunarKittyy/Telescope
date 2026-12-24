@@ -49,6 +49,11 @@ pub const fn n_(msgid: &str) -> &str {
     msgid
 }
 
+/// `n_` for a text with a context, which whoever translates it later has to name again.
+pub const fn n_ctx<'a>(_ctx: &str, msgid: &'a str) -> &'a str {
+    msgid
+}
+
 /// One {field} at the start of tail: (name, conversion, format spec, its length), as str.format reads it.
 fn field_at(tail: &str) -> Option<(&str, &str, &str, usize)> {
     let end = tail.find('}')?;

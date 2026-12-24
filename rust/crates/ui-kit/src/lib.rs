@@ -30,9 +30,21 @@ pub fn slint_files() -> Vec<PathBuf> {
     files
 }
 
+/// Whether the kit has an icon by this name (Icons in icons.slint).
+pub fn has_icon(name: &str) -> bool {
+    let line = format!("out property <image> {}:", name.replace('_', "-"));
+    include_str!("../ui/icons.slint").lines().any(|l| l.trim_start().starts_with(&line))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_knows_its_icons() {
+        assert!(has_icon("strength") && has_icon("arrow-in") && has_icon("arrow_in"));
+        assert!(!has_icon("strengt") && !has_icon("") && !has_icon("named"));
+    }
 
     #[test]
     fn a_shipped_build_finds_the_kit_beside_the_program() {

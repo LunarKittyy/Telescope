@@ -1,12 +1,14 @@
-// A row that is dragged up and down a list to put it in another place, as the Card order dialog does.
+// A row that is dragged up and down a list to put it in another place, as the Card order dialog does, and a tile that goes onto another in a grid.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
-import { Icon, FocusRing } from "basics.slint";
+import { Icons } from "../icons.slint";
+import { Icon, FocusRing, KeyFocus } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Settle, Tone } from "motion.slint";
 
 // Kind "list-row": a raised strip like a list row: the card's icon in its plugin's colour and its title, and a grip at the right. Held, it follows
-// the pointer (up and down) and the owner says where the others go; let go, it glides into its place. Alt with an arrow key moves it too.
+// the pointer (up and down) and the owner says where the others go; let go, it glides into its place. The arrow keys move it too.
 export component DragRow inherits Rectangle {
     out property <string> control-kind: "list-row";
     in property <string> title;
@@ -24,7 +26,10 @@ export component DragRow inherits Rectangle {
     callback drag-started(length);
     callback drag-moved(length, length);
     callback drag-ended;
-    // Alt and an arrow key: which way (-1, 0 or 1 across and down)
+    // Where it is in words ("Left rail, 2/6"), said after a key has moved it
+    in property <string> spot;
+    changed spot => { if (focus.has-focus) { Spoken.say(spot, false); } }
+    // An arrow key, with Alt or without: which way (-1, 0 or 1 across and down)
     callback nudge(int, int);
     place := Settle { to: (root.held ? root.held-y : root.to) / 1px; snap: root.held; }
     y: round(place.value * 1px / 1phx) * 1phx;
@@ -39,16 +44,14 @@ export component DragRow inherits Rectangle {
     drop-shadow-color: root.held ? Theme.shadow : transparent;
     accessible-role: button;
     accessible-label: root.title;
-    accessible-description: root.detail;
+    accessible-description: Spoken.more(root.title, root.spot != "" ? root.spot : root.detail, "", @tr("The arrow keys move it"));
     forward-focus: focus;
     focus := FocusScope {
         key-pressed(e) => {
-            if (e.modifiers.alt) {
-                if (e.text == Key.UpArrow) { root.nudge(0, -1); return accept; }
-                if (e.text == Key.DownArrow) { root.nudge(0, 1); return accept; }
-                if (e.text == Key.LeftArrow) { root.nudge(-1, 0); return accept; }
-                if (e.text == Key.RightArrow) { root.nudge(1, 0); return accept; }
-            }
+            if (e.text == Key.UpArrow) { root.nudge(0, -1); return accept; }
+            if (e.text == Key.DownArrow) { root.nudge(0, 1); return accept; }
+            if (e.text == Key.LeftArrow) { root.nudge(-1, 0); return accept; }
+            if (e.text == Key.RightArrow) { root.nudge(1, 0); return accept; }
             reject
         }
     }
@@ -120,5 +123,178 @@ export component DragRow inherits Rectangle {
                 root.drag-moved(root.y + self.mouse-y - grab, grab);
             }
         }
+    }
+}
+
+// Kind "list-row" too: a picture with a strip under it for whatever the owner puts there, in a grid. Dragged onto another tile it swaps with
+// it, which the owner does; the arrow keys ask for the same. Empty, it has a plus and is one big button.
+export component DragTile inherits Rectangle {
+    out property <string> control-kind: "list-row";
+    // Its name for a screen reader, and what it says after it
+    in property <string> label;
+    in property <string> detail;
+    // There is something in it to drag. Without, it shows empty-text under the plus
+    in property <bool> filled;
+    in property <string> empty-text;
+    in property <bool> has-picture;
+    in property <image> picture;
+    // In place of the picture: an icon, or a sentence that says why there is none
+    in property <image> icon;
+    in property <string> problem;
+    // A word or two over the picture's corner
+    in property <string> badge;
+    in property <color> badge-ink: Theme.ink;
+    in property <string> tip;
+    in property <string> tip-detail;
+    in property <length> foot-h;
+    // It is under the pointer, another one would land on it, and one of them is held
+    in property <bool> held;
+    in property <bool> target;
+    in property <bool> any-held;
+    callback clicked;
+    callback drag-started;
+    callback drag-moved(length, length);
+    callback drag-ended;
+    // An arrow key: which way (-1, 0 or 1 across and down)
+    callback nudge(int, int);
+    public function take-focus() { focus.focus(); }
+    background: Theme.raise;
+    border-radius: Theme.r-ctl;
+    clip: true;
+    stage := Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height - root.foot-h;
+        background: Theme.stage;
+        clip: true;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-description: root.filled ? Spoken.more(root.label, root.detail, "", @tr("The arrow keys move it")) : root.detail;
+        accessible-action-default => { if (!root.filled) { root.clicked(); } }
+        focus := FocusScope {
+            key-pressed(e) => {
+                if (!root.filled) {
+                    if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+                    return reject;
+                }
+                if (e.text == Key.UpArrow) { root.nudge(0, -1); return accept; }
+                if (e.text == Key.DownArrow) { root.nudge(0, 1); return accept; }
+                if (e.text == Key.LeftArrow) { root.nudge(-1, 0); return accept; }
+                if (e.text == Key.RightArrow) { root.nudge(1, 0); return accept; }
+                reject
+            }
+        }
+        if root.has-picture: Image { source: root.picture; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+        if root.filled && !root.has-picture && root.problem == "": Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Theme.u(14);
+            height: Theme.u(14);
+            source: root.icon;
+            tint: Theme.faint;
+        }
+        if root.problem != "" && !root.has-picture: Text {
+            x: Theme.u(8);
+            width: parent.width - Theme.u(16);
+            height: parent.height;
+            text: root.problem;
+            font-family: Theme.font;
+            font-size: Theme.body;
+            color: Theme.ink2;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+            accessible-role: none;
+        }
+        tone := Tone { on: touch.has-hover && !root.filled; }
+        if !root.filled: Rectangle {
+            property <color> ink: Theme.ink2.mix(Theme.ink, 1 - tone.value);
+            background: Theme.hover.with-alpha(0.5 * tone.value);
+            VerticalLayout {
+                alignment: center;
+                spacing: Theme.u(4);
+                HorizontalLayout {
+                    alignment: center;
+                    Icon { source: Icons.plus; tint: ink; width: Theme.u(10); height: Theme.u(10); }
+                }
+                Text { text: root.empty-text; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: ink; horizontal-alignment: center; accessible-role: none; }
+            }
+        }
+        touch := TouchArea {
+            property <length> from-x;
+            property <length> from-y;
+            property <bool> down;
+            property <bool> dragging;
+            mouse-cursor: !root.filled ? MouseCursor.pointer : dragging ? MouseCursor.grabbing : MouseCursor.grab;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    down = true;
+                    from-x = self.mouse-x;
+                    from-y = self.mouse-y;
+                } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                    down = false;
+                    if (dragging) {
+                        dragging = false;
+                        root.drag-ended();
+                    }
+                }
+            }
+            moved => {
+                if (root.filled && down && !dragging && abs(self.mouse-x - from-x) + abs(self.mouse-y - from-y) > Theme.u(3)) {
+                    dragging = true;
+                    root.drag-started();
+                }
+                // The tile is under the pointer already, so what's left of the way is how far it goes on
+                if (dragging) { root.drag-moved(self.mouse-x - from-x, self.mouse-y - from-y); }
+            }
+            clicked => { if (!root.filled) { root.clicked(); } }
+        }
+        if root.badge != "": Rectangle {
+            x: Theme.u(4);
+            y: Theme.u(4);
+            width: min(badge-text.preferred-width + Theme.u(8), parent.width - Theme.u(8));
+            height: Theme.u(11);
+            border-radius: Theme.r-handle;
+            background: Theme.stage.with-alpha(0.82);
+            badge-text := Text {
+                x: Theme.u(4);
+                y: -1phx;
+                width: parent.width - Theme.u(8);
+                height: parent.height;
+                text: root.badge;
+                font-family: Theme.font;
+                font-size: Theme.small;
+                font-weight: Theme.w-value;
+                color: root.badge-ink;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+    }
+    Tip {
+        height: stage.height;
+        says: root.tip;
+        detail: root.tip-detail;
+        hover: touch.has-hover && !root.any-held;
+        focused: focus.has-focus && KeyFocus.keyboard;
+    }
+    FocusRing { shown: focus.has-focus; radius: Theme.r-ctl - Theme.stroke; x: 0px; y: 0px; width: parent.width; height: stage.height; }
+    Rectangle {
+        x: 0px;
+        y: stage.height;
+        width: parent.width;
+        height: root.foot-h;
+        @children
+    }
+    // The edge says which one is held and where it would land
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.r-ctl;
+        border-width: root.held || root.target ? Theme.stroke : Theme.outline-w;
+        border-color: root.held || root.target ? Theme.accent : Theme.outline;
     }
 }

@@ -14,6 +14,8 @@ thread_local! {
 /// The backend every window of the program is made through, so one that's owned can be made owned (Windows takes the owner
 /// when the window is made and not after).
 pub(crate) fn selector() -> slint::BackendSelector {
+    // An animation starts with the first picture that shows it, so a click's own work never makes it jump
+    i_slint_core::animations::CURRENT_ANIMATION_DRIVER.with(|driver| driver.start_with_the_picture(true));
     let selector = slint::BackendSelector::new();
     #[cfg(windows)]
     let selector = selector.with_winit_window_attributes_hook(|attributes| {

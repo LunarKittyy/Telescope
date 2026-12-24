@@ -7,7 +7,7 @@ use slint::{Model, ModelRc};
 use slint_interpreter::Value as SValue;
 use std::collections::BTreeMap;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
@@ -201,6 +201,11 @@ pub struct FakeLink {
     pub usb_forwards: Mutex<std::collections::VecDeque<String>>,
     /// Recovery's next moves wait here to hear whether their route opens.
     pub held_moves: Mutex<std::collections::VecDeque<std::sync::mpsc::Receiver<bool>>>,
+    /// The real Connection's pick, in a test that has one.
+    pub picks: Mutex<Option<Box<dyn Fn() -> Option<String> + Send>>>,
+    /// Names given in the Sources tab, and the sources its eye hides.
+    pub given_names: Mutex<BTreeMap<String, String>>,
+    pub hidden: Mutex<Vec<String>>,
 }
 
 impl FakeLink {
@@ -276,7 +281,16 @@ impl Link for FakeLink {
         self.phones.lock().unwrap().clone()
     }
     fn picked_source(&self) -> Option<String> {
-        self.picked.lock().unwrap().clone()
+        match &*self.picks.lock().unwrap() {
+            Some(picked) => picked(),
+            None => self.picked.lock().unwrap().clone(),
+        }
+    }
+    fn source_name(&self, source_id: &str) -> Option<String> {
+        self.given_names.lock().unwrap().get(source_id).cloned()
+    }
+    fn source_hidden(&self, source_id: &str) -> bool {
+        self.hidden.lock().unwrap().iter().any(|h| h == source_id)
     }
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         note(&self.log, format!("start_route {}", source_id.unwrap_or("")));
@@ -407,6 +421,15 @@ pub struct FakeWorker {
     pub after_the_others: bool,
     /// stop() waits here until it's false, as a stalled read does.
     pub hang_stop: AtomicBool,
+    /// When it last got steps and last hid behind the panels, counted over every worker (0: never).
+    pub steps_at: AtomicU64,
+    pub hid_at: AtomicU64,
+}
+
+/// The next number in the order things happen to workers.
+fn tick() -> u64 {
+    static TICKS: AtomicU64 = AtomicU64::new(0);
+    TICKS.fetch_add(1, Ordering::SeqCst) + 1
 }
 
 impl FakeWorker {
@@ -460,7 +483,11 @@ impl VideoWorker for FakeWorker {
     fn slot(&self) -> Arc<dyn FrameSlot> {
         self.slot.clone()
     }
+    fn hide_behind(&self) {
+        self.hid_at.store(tick(), Ordering::SeqCst);
+    }
     fn set_steps(&self, steps: Vec<StagedStep>) {
+        self.steps_at.store(tick(), Ordering::SeqCst);
         self.steps.lock().unwrap().push(steps.iter().map(|s| s.owner.clone()).collect());
         *self.staged.lock().unwrap() = steps;
     }
@@ -472,6 +499,11 @@ impl VideoWorker for FakeWorker {
     }
     fn settle(&self) {
         self.settled.fetch_add(1, Ordering::SeqCst);
+    }
+    fn next_picture(&self) -> std::sync::mpsc::Receiver<telescope_core::Frame> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = tx.send(telescope_core::Frame::new(16, 16, telescope_core::frame::PixelFormat::Rgba, vec![90; 16 * 16 * 4]));
+        rx
     }
     fn hold_for_photo(&self, seconds: f32) {
         note(&self.log, format!("hold_for_photo {seconds}"));
@@ -602,6 +634,7 @@ impl Plugin for Listener {
             Event::FocusModeChanged { mode } => note(&self.heard, format!("{} focus mode {mode}", self.name)),
             Event::SensorsChanged { source_id } => note(&self.heard, format!("{} sensors {source_id}", self.name)),
             Event::StillBusyChanged { source_id, busy } => note(&self.heard, format!("{} busy {source_id} {busy}", self.name)),
+            Event::RequestProgress { data, .. } if data["state"] == "late" => note(&self.heard, format!("{} late {}", self.name, data["files"])),
             Event::StillSaved { source_id, paths } => note(&self.heard, format!("{} saved {source_id} {paths:?}", self.name)),
             Event::StillCapsChanged { source_id } => note(&self.heard, format!("{} caps {source_id}", self.name)),
             _ => {}
@@ -632,6 +665,7 @@ impl Outputs for Cameras {
         (0..=self.extras.load(Ordering::SeqCst)).map(|slot| Slot { slot, name: format!("Telescope {slot}"), device: String::new() }).collect()
     }
     fn set_up(&self, action: SetupAction, _progress: &dyn Fn(&str)) -> SetupResult {
+        let extras = if matches!(action, SetupAction::RemoveSlots) { 0 } else { 3 };
         self.asked.lock().unwrap().push(action);
         while self.held.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(1));
@@ -640,7 +674,7 @@ impl Outputs for Cameras {
         if let Some((message, command)) = self.fails.lock().unwrap().clone() {
             return SetupResult { ok: false, message, command: Some(command) };
         }
-        self.extras.store(3, Ordering::SeqCst);
+        self.extras.store(extras, Ordering::SeqCst);
         SetupResult { ok: true, message: String::new(), command: None }
     }
     fn formats(&self) -> Vec<PixelFormat> {
@@ -723,7 +757,7 @@ pub fn worker_maker(made: Arc<Mutex<Vec<Arc<FakeWorker>>>>) -> WorkerMaker {
             parked_now: AtomicBool::new(false), tries: AtomicU32::new(0), arrival: Mutex::new(0.0), settled: AtomicU32::new(0),
             steps: Mutex::default(), first_steps: setup.steps.iter().map(|s| s.owner.clone()).collect(), staged: Mutex::new(setup.steps), size: Mutex::new(None),
             refuses_hand_over: AtomicBool::new(false), declines_hand_over: AtomicBool::new(false), opener: Mutex::new(setup.opener), handed: Mutex::new(None), packets: telescope_media::packets::Tap::new(), after_the_others,
-            hang_stop: AtomicBool::new(false),
+            hang_stop: AtomicBool::new(false), steps_at: AtomicU64::new(0), hid_at: AtomicU64::new(0),
         });
         made.lock().unwrap().push(worker.clone());
         worker

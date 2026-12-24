@@ -86,6 +86,30 @@ fn a_shader_goes_to_the_phone_with_everything_it_reads_by_name() {
 }
 
 #[test]
+fn a_soft_pass_says_so_and_one_that_is_not_wanted_goes_without_a_shader() {
+    let wgsl = "fn pass_0(at: vec2<i32>) -> telescope_soft { return vec4<f32>(2.0); }\nfn pass_1(at: vec2<i32>) -> vec4<f32> { return passed_0(at); }\nfn effect(uv: vec2<f32>) -> vec4<f32> { return passed_smooth_0(uv) + passed_1(vec2<i32>(0)); }";
+    let step = ShaderStep { wgsl: wgsl.into(), uniforms: json!({"pass_sizes": [2, 0]}), ..dim(1.0) };
+    let out = for_phone(&Part { owner: "x", stage: FrameStage::Effects, step: &step, uniforms: &step.uniforms, pictures: &[] }, &translate(&step).unwrap(), (64, 32));
+    let passes = out["passes"].as_array().unwrap();
+    assert_eq!(passes.iter().map(|p| p["soft"].as_bool().unwrap()).collect::<Vec<_>>(), [true, false, false]);
+    assert_eq!(passes.iter().map(|p| p["source"] == "").collect::<Vec<_>>(), [false, true, false]);
+    assert_eq!((&passes[0]["width"], &passes[0]["height"]), (&json!(32), &json!(16)));
+}
+
+#[test]
+fn a_step_too_big_to_send_stays_here_with_what_comes_after_it() {
+    let look = |side: u32| ShaderStep { textures: vec![("lut".into(), Frame::new(side * side, side, PixelFormat::Rgba, vec![0; (side * side * side * 4) as usize]))], ..dim(0.5) };
+    for (side, sent) in [(33, 2), (65, 1)] {
+        let mut pipeline = on_the_computer();
+        let counted = || Box::new(Counted(Arc::default(), false));
+        pipeline.set_steps(vec![staged("filters", FrameStage::Effects, FrameStep::Either(dim(0.5), counted())), staged("colour", FrameStage::Colour, FrameStep::Either(look(side), counted()))]);
+        pipeline.let_phone_draw(true);
+        pipeline.process(drawn(0), &Here);
+        assert_eq!(unpacked(&pipeline.take_phone_drawing().unwrap())["steps"].as_array().unwrap().len(), sent, "{side}");
+    }
+}
+
+#[test]
 fn a_shader_that_needs_the_person_or_the_blur_stays_here() {
     for wgsl in ["fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(person_mask(uv)); }", "fn effect(uv: vec2<f32>) -> vec4<f32> { return blurred(uv); }", "not a shader"] {
         assert!(translate(&ShaderStep { wgsl: wgsl.into(), ..dim(1.0) }).is_err(), "{wgsl}");
@@ -95,13 +119,14 @@ fn a_shader_that_needs_the_person_or_the_blur_stays_here() {
 #[test]
 fn a_turn_and_its_way_back_cancel_out() {
     let through = |m: [i32; 6], (x, y): (i32, i32)| (m[0] * x + m[1] * y + m[2], m[3] * x + m[4] * y + m[5]);
-    for moves in [Moves::Stays, Moves::Quarter, Moves::QuarterBack, Moves::Mirror, Moves::UpsideDown, Moves::Half] {
-        let (there, back) = turns(moves);
+    for bits in 0..8 {
+        let turn = Orientation { transpose: bits & 1 != 0, flip_x: bits & 2 != 0, flip_y: bits & 4 != 0 };
+        let (there, back) = turns(turn);
         for at in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            assert_eq!(through(back, through(there, at)), at, "{moves:?}");
+            assert_eq!(through(back, through(there, at)), at, "{turn:?}");
         }
     }
-    assert_eq!(through(turns(Moves::Quarter).0, (0, 0)), (0, 1), "a quarter clockwise has the lower left corner at the upper left");
+    assert_eq!(through(turns(Orientation::turned(1)).0, (0, 0)), (0, 1), "a quarter clockwise has the lower left corner at the upper left");
 }
 
 #[test]
