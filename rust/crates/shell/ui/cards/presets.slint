@@ -2,7 +2,7 @@
 // questions Save as new asks (a name, and whether to replace a preset). The plugin says which question is open. "Edit presets" opens the window in
 // presets_window.slint, which is part of this source.
 
-import { Theme, Icons, Button, TextField, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, MenuRows, Gone, TopBar, KeyFocus, Shortcuts, PickRow } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Button, TextField, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, MenuRows, TipLayer, Gone, TopBar, KeyFocus, Shortcuts, PickRow } from "@ui-kit/ui-kit.slint";
 
 export component PresetsHeader inherits HorizontalLayout {
     // For the window: what dropping the word frees, and how much narrower than with it this is now
@@ -154,17 +154,18 @@ export component PresetsHeader inherits HorizontalLayout {
         }
     }
 
-    // How tall the list is on its own: its rows, the padding and the divider
     property <int> commands: root.in-use ? 3 : 2;
-    property <length> menu-content: Theme.u(5) + Theme.u(13) * (names.length + root.commands) + (names.length > 0 ? Theme.u(4.5) : 0px);
+    property <length> foot-h: Theme.u(5) + Theme.u(13) * root.commands;
+    property <length> names-h: names.length > 0 ? Theme.u(5) + Theme.u(13) * names.length : 0px;
     // What the window leaves below the button, once its edge is allowed for (unknown: no limit)
     property <length> room: WindowBox.height > 0px ? max(Theme.u(40), WindowBox.height - root.absolute-position.y - root.below - Theme.u(4)) : 100000px;
-    property <length> menu-h: min(menu-content, room);
-    // Room for the longest name with its keys, as far as the window goes
+    property <length> menu-h: min(root.names-h + root.foot-h, room);
+    // Room for the longest name with its keys
     property <length> menu-w: clamp(max(name-words.preferred-width + Theme.u(56), update-words.preferred-width + Theme.u(20), save-words.preferred-width + Theme.u(20), edit-words.preferred-width + Theme.u(20)),
-        Theme.u(100), max(Theme.u(100), min(Theme.u(190), WindowBox.width > 0px ? WindowBox.width - root.absolute-position.x - Theme.u(4) : 100000px)));
+        Theme.u(100), max(Theme.u(100), min(Theme.u(220), WindowBox.width > 0px ? WindowBox.width - Theme.u(8) : 100000px)));
     menu := PopupWindow {
-        x: 0;
+        // Under the button, and further left where the window ends before a wide menu does
+        x: WindowBox.width > 0px ? min(0px, WindowBox.width - root.absolute-position.x - root.menu-w - Theme.u(4)) : 0px;
         y: root.below;
         width: root.menu-w;
         height: root.menu-h;
@@ -193,8 +194,12 @@ export component PresetsHeader inherits HorizontalLayout {
                 width: root.menu-w;
                 height: root.menu-h;
                 leaving: root.leaving;
-                // A list longer than the room scrolls
-                list := MenuRows {
+                // Only the names scroll, the commands stay in sight under them
+                if names.length > 0: list := MenuRows {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: root.menu-h - root.foot-h;
                     init => { if (root.current >= 0 && root.current < names.length) { self.keep(Theme.u(2.5) + root.current * Theme.u(13), Theme.u(13)); } }
                     for name[i] in names: MenuItem {
                         title: name;
@@ -210,34 +215,46 @@ export component PresetsHeader inherits HorizontalLayout {
                             root.pick(i);
                         }
                     }
-                    if names.length > 0: MenuItem { separator: true; }
+                }
+                if names.length > 0: Rectangle {
+                    y: root.menu-h - root.foot-h;
+                    height: Theme.stroke / 2;
+                    background: Theme.line;
+                }
+                VerticalLayout {
+                    x: 0px;
+                    y: root.menu-h - root.foot-h;
+                    width: parent.width;
+                    height: root.foot-h;
+                    padding: Theme.u(2.5);
                     if root.in-use: MenuItem {
                         title: root.update-text;
+                        ticks: names.length > 0;
                         enabled: root.changed-since;
                         current: root.current == 1000;
-                        changed current => { if (self.current) { list.keep(self.y, self.height); } }
                         hovered => { root.current = 1000; }
                         left => { root.current = -1; }
                         activate => { root.pick(1000); }
                     }
                     MenuItem {
                         title: @tr("Save as new");
+                        ticks: names.length > 0;
                         current: root.current == 1001;
-                        changed current => { if (self.current) { list.keep(self.y, self.height); } }
                         hovered => { root.current = 1001; }
                         left => { root.current = -1; }
                         activate => { root.pick(1001); }
                     }
                     MenuItem {
                         title: @tr("Edit presets");
+                        ticks: names.length > 0;
                         enabled: names.length > 0;
                         current: root.current == 1002;
-                        changed current => { if (self.current) { list.keep(self.y, self.height); } }
                         hovered => { root.current = 1002; }
                         left => { root.current = -1; }
                         activate => { root.pick(1002); }
                     }
                 }
+                TipLayer { }
             }
         }
     }

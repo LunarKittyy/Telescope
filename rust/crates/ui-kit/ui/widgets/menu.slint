@@ -5,8 +5,8 @@ import { Theme } from "../theme.slint";
 import { Motion, Fade, Pop } from "motion.slint";
 import { Grip } from "fine.slint";
 import { FlickBar } from "scroll.slint";
-import { Icon } from "basics.slint";
-import { KeyCaps } from "tip.slint";
+import { Icon, KeyFocus } from "basics.slint";
+import { KeyCaps, Tip } from "tip.slint";
 
 // Kind "menu": a raised surface with `r-ctl` corners and a soft shadow, no line round it. It pops in from a little under its size and
 // fades in when it is made, and goes the same way when `leaving` is set (the owner keeps the pop-up until a `Gone` says it has gone).
@@ -156,7 +156,7 @@ export component MenuItem inherits Rectangle {
             height: Theme.u(8);
             keys: root.keys;
         }
-        Text {
+        words := Text {
             x: root.ticks ? Theme.u(11.5) : Theme.u(4);
             y: -1phx;
             width: max(0px, parent.width - self.x - (root.keys.length > 0 ? caps.width + Theme.u(6) : Theme.u(4)));
@@ -169,6 +169,12 @@ export component MenuItem inherits Rectangle {
             wrap: root.wrap-at > 0px ? word-wrap : no-wrap;
             overflow: elide;
             accessible-role: none;
+        }
+        // The whole of a title that is cut
+        if root.wrap-at == 0px && words.preferred-width > words.width + 0.5px: Tip {
+            says: root.title;
+            hover: touch.has-hover;
+            focused: root.current && KeyFocus.keyboard;
         }
     }
 }
