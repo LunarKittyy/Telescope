@@ -129,6 +129,8 @@ fn speak(window: &Window, on: bool) {
 pub(crate) fn wake(window: &Rc<Window>) {
     WAITING.with(|t| t.stop());
     let started = Instant::now();
+    // What's left of an opening that was hidden again before it was drawn
+    NOTED.take();
     SHOWN_AT.set(Some(started));
     bring_back(window, started);
     if is_still(&window.ui) {
