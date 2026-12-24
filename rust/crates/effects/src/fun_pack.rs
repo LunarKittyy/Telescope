@@ -21,7 +21,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStep, PixelFormat
 use telescope_core::host::{Host, Poster, View};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::with_spares;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::pose::{Person, BONES, SEEN};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -903,6 +903,15 @@ impl Plugin for FunPackPlugin {
             }
             _ => {}
         }
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        let at = self.effect_index();
+        Some(Switched::new(at != 0, &tr(EFFECTS[at].1)).set_to(json!(EFFECTS[at].0)))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.on_effect(host, if on { EFFECTS.iter().position(|e| was == e.0).unwrap_or(0) } else { 0 });
     }
 
     fn card(&mut self) -> Option<CardSpec> {

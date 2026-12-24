@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PickKind, PreviewLayer, RequestId, Shape};
 use telescope_core::i18n::{n_, tr, trn, Fields};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -801,6 +801,14 @@ impl Plugin for PhototrapPlugin {
             Event::StillCapsChanged { .. } | Event::StreamLost { .. } | Event::CameraSwitched { .. } => self.sync(host),
             _ => {}
         }
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.armed.into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
+        self.arm(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

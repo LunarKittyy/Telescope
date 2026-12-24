@@ -12,7 +12,7 @@ use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::with_spares;
 use telescope_core::people;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::pose::Person;
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, UiEvent};
@@ -23,6 +23,8 @@ pub const NAME: &str = "privacy_blur";
 const FIRST_LOOK: &str = "privacy_blur.first_look";
 /// What it asks the host and the Wait screen for things under.
 const TITLE: &str = n_("Privacy blur");
+/// The two controls that blur.
+const BLURS: &[&str] = &["on", "now"];
 /// Under the name on the wait screen while it covers the picture, so it doesn't read as a broken camera.
 const COVER_NOTE: &str = n_("Paused for privacy");
 /// What happens while more than one person is in the picture: all of it gets blurred, or the wait screen goes up in place of it.
@@ -310,6 +312,7 @@ impl Plugin for PrivacyBlurPlugin {
             optional: true,
             needs_vision: true,
             limited: true,
+            all_cameras: n_("Only the camera you're viewing is checked for people. While it's hidden, all the others are too.").into(),
             frame_stage: FrameStage::Privacy,
             ..Default::default()
         }
@@ -321,6 +324,16 @@ impl Plugin for PrivacyBlurPlugin {
 
     fn card_controls(&self) -> Option<&Controls> {
         Some(&self.controls)
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        let detail = if self.controls.on("now") { tr("Blur now") } else { String::new() };
+        Some(Switched { detail, ..self.controls.any_on(BLURS) })
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.controls.set_any_on(host, BLURS, on, was);
+        self.on_control(host, "on");
     }
 
     fn on_control(&mut self, host: &mut dyn Host, key: &str) {

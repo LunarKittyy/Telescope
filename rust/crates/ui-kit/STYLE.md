@@ -176,8 +176,8 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
-| `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `FitScroll`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `readout` | PinReadout, PinChip, WhatsOn | a pin of the bottom bar (its icon, value and place), the "+N" that holds the pins that did not fit, and the active cards (a button with the count, a chip each, the list it opens) |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `FitScroll`, `MenuAround`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -331,7 +331,7 @@ How a control has one:
 - A control that can cut its own words short (a label, a value, a readout) passes them as `cut` while they are cut and "" otherwise. The tip then opens with the whole text and `says` moves into the lines under it. Every text that ends in "…" can be read whole this way.
 - A text or a box with no touch area of its own contains `Tip { says: ...; inert: true; }`, which watches the pointer over it. Put it first among its siblings so it doesn't cover a clickable element. An elided text only has its tip while it is cut.
 - A `Tip` goes in a control (not in a layout) and covers it. That is what the tooltip points at. It isn't under an `if` (apart from the tip of an elided text), since no signal tells a tooltip its control was removed, though the window takes a tooltip down within a second of its control going.
-- Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups (`DialogFrame`, `Bubble`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
+- Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups with tooltips (`DialogFrame`, `Bubble`, `WhatsOn`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
 
 `tests/tooltips.rs` has the timing, the placement and the parts; the specimen's second sheet (`tips-new.png`, `tips-classic.png`, `tips-oled.png`, `tips-light.png`) draws a name, a detail, keys, a long detail, a tint and a tooltip flipped above and held in from the edge.
 

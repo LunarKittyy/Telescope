@@ -501,6 +501,11 @@ pub struct State {
     pub banners: Banners,
     /// The pins in the bottom bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
+    pub whats_on: crate::whats_on::WhatsOn,
+    /// The person hid it (Active cards in Settings).
+    pub hides_active_cards: bool,
+    /// A plugin was called since what's on was last asked for.
+    pub(crate) on_stale: bool,
     pub file: ConfigFile,
     /// The file as load_builtins read it, until apply_saved_config takes it.
     start_cfg: Option<Value>,
@@ -668,6 +673,9 @@ impl State {
             collapse: Collapsing::default(),
             banners: Banners::default(),
             bar: crate::bar::Bar::new(),
+            whats_on: Default::default(),
+            hides_active_cards: false,
+            on_stale: true,
             file,
             bus,
             effects: Vec::new(),
@@ -807,6 +815,7 @@ impl State {
         let mut plugin = slot.plugin.take()?;
         let name = self.slots[i].info.name.clone();
         self.calls += 1;
+        self.on_stale = true;
         // What a plugin's hooks cost is only timed while the Stats panel wants it
         let hooks = telescope_core::stats::Hub::global();
         let began = hooks.hooks().on().then(telescope_core::time::monotonic_ns);
@@ -845,25 +854,17 @@ impl State {
 
     /// Plugin i's settings as it gives them now, read so a panic stops it instead of unwinding into whoever asked; None when it can't.
     fn read_config(&self, i: usize) -> Option<Value> {
-        let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
-        let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| plugin.get_config()) {
-            Ok(v) => Some(v),
-            Err(panic) => {
-                self.stop_later(i, format!("get_config: {}", panic_text(panic.as_ref())));
-                None
-            }
-        }
+        self.read(i, "get_config", |p| p.get_config())
     }
 
-    /// What plugin i says about a preset, read like read_config.
-    fn read_preset<R>(&self, i: usize, read: impl FnOnce(&dyn Plugin) -> R) -> Option<R> {
+    /// Asks plugin i for something it only reads, like read_config.
+    pub(crate) fn read<R>(&self, i: usize, what: &str, ask: impl FnOnce(&dyn Plugin) -> R) -> Option<R> {
         let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
         let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| read(plugin.as_ref())) {
+        match telescope_core::diagnostics::catch_plugin(|| ask(plugin.as_ref())) {
             Ok(v) => Some(v),
             Err(panic) => {
-                self.stop_later(i, format!("reading a preset: {}", panic_text(panic.as_ref())));
+                self.stop_later(i, format!("{what}: {}", panic_text(panic.as_ref())));
                 None
             }
         }
@@ -1357,6 +1358,7 @@ impl State {
         *self.mic_only.borrow_mut() = profiles::mic_only(cfg);
         self.selected = window.selected_device.clone();
         self.bar.load(window.bar_pins.clone());
+        self.hides_active_cards = window.hides_active_cards;
         self.saved_layout = window.card_layout.clone();
         if let Some(ids) = self.bar.pins_changed() {
             self.bus.emit(Event::BarPinsChanged { pinned: ids });
@@ -1870,7 +1872,7 @@ impl State {
         }
         sections.extend(self.unsaved_profiles.iter().cloned());
         sections.extend(self.profile_sections(&cfg, self.selected.as_deref()));
-        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved() };
+        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), hides_active_cards: self.hides_active_cards, card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved() };
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
@@ -2276,21 +2278,21 @@ impl State {
     }
 
     pub fn plugin_preset_config(&self, name: &str) -> Option<Value> {
-        self.read_preset(self.index(name)?, |p| p.preset_config()).filter(Value::is_object)
+        self.read(self.index(name)?, "reading a preset", |p| p.preset_config()).filter(Value::is_object)
     }
 
     pub fn preset_update(&self, name: &str, saved: &Value) -> Option<Value> {
-        self.read_preset(self.index(name)?, |p| p.preset_update(saved)).filter(Value::is_object)
+        self.read(self.index(name)?, "reading a preset", |p| p.preset_update(saved)).filter(Value::is_object)
     }
 
     pub fn preset_words(&self, name: &str, saved: &Value) -> String {
-        self.index(name).and_then(|i| self.read_preset(i, |p| p.preset_words(saved))).unwrap_or_default()
+        self.index(name).and_then(|i| self.read(i, "reading a preset", |p| p.preset_words(saved))).unwrap_or_default()
     }
 
     pub fn preset_changed(&self, name: &str, saved: &Value) -> bool {
         let Some(i) = self.index(name) else { return false };
         let defaults = &self.slots[i].defaults;
-        self.read_preset(i, |p| {
+        self.read(i, "reading a preset", |p| {
             let (mut saved, mut now) = (saved.clone(), p.preset_config());
             p.preset_compare(&mut saved, &mut now);
             telescope_core::settings::moved_away(&saved, &now, defaults)
