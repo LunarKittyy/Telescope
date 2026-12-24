@@ -31,11 +31,11 @@ Moved to telescope.webcam.
 
 [Webcams, capture cards and DSLRs](https://telescope.webcam/reference/sources/#webcams-and-capture-cards)
 
-## Spout capture
+## Spout capture (PipeWire input on Linux)
 
 [Spout capture](https://telescope.webcam/reference/sources/#spout-capture)
 
-## Spout send
+## Spout send (PipeWire output on Linux)
 
 [Spout send](https://telescope.webcam/reference/sources/#spout-send)
 

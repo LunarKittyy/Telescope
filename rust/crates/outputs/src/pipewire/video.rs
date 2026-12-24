@@ -152,6 +152,15 @@ fn format_offers(only: Option<(u32, u32)>) -> Vec<Pod> {
     [true, false].into_iter().flat_map(|modifiers| VideoFormat::ALL.map(|f| format_offer(f, modifiers, only))).collect()
 }
 
+/// Whether a format a node offers is one format_offers takes: raw pictures in a byte order that's read, in memory the CPU can read.
+pub(super) fn reads(offered: &ObjectPod) -> bool {
+    let has = |key: u32, wanted: &dyn Fn(Scalar) -> bool| offered.prop(key).is_none_or(|p| p.value.options().iter().any(|v| wanted(*v)));
+    has(pod::FORMAT_MEDIA_TYPE, &|v| v == Scalar::Id(pod::MEDIA_TYPE_VIDEO))
+        && has(pod::FORMAT_MEDIA_SUBTYPE, &|v| v == Scalar::Id(pod::MEDIA_SUBTYPE_RAW))
+        && has(pod::FORMAT_VIDEO_FORMAT, &|v| matches!(v, Scalar::Id(id) if VideoFormat::from_spa_id(id).is_some()))
+        && has(pod::FORMAT_VIDEO_MODIFIER, &|v| v == Scalar::Long(MODIFIER_LINEAR))
+}
+
 fn buffers_request(negotiated: Negotiated, dma_buf: bool) -> Pod {
     let int = |v: i32| Value::One(Scalar::Int(v));
     let flags = |mask: u32| Value::Choice(Choice::Flags, vec![Scalar::Int(mask as i32)]);

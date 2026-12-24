@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "另一个程序正在占用显卡。"
 
@@ -3811,6 +3814,9 @@ msgstr "尚未添加插件"
 msgid "No plugins match “{text}”."
 msgstr "没有与“{text}”匹配的插件。"
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "尚无快捷键"
 
@@ -4592,6 +4598,12 @@ msgstr "固定到底栏"
 
 msgid "Pinned while several streams run"
 msgstr "多个串流运行时固定显示"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "轴心"
@@ -5542,6 +5554,9 @@ msgstr "设置胶片颗粒的粗细程度。"
 msgid "Set how far the glow reaches."
 msgstr "设置光晕扩散的范围。"
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "设置每秒采集的画面数量。Spout 发送端不共享自身帧率。"
 
@@ -5737,9 +5752,15 @@ msgstr "共享此串流"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "在这台电脑上与其他程序（例如 OBS）共享此串流的画面。"
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "此串流运行时，以 {name} 的名义共享"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "此系统不支持共享画面。"
@@ -6421,6 +6442,12 @@ msgstr "用任意设备的网页浏览器扫码即可串流。"
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "从这台电脑上通过 Spout 共享画面的游戏、OBS 和其他程序串流。"
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "从这台电脑上通过 Spout 共享画面的程序串流。"
@@ -8125,6 +8152,12 @@ msgstr "阈值"
 msgid "Throttling"
 msgstr "过热降频"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "吞吐量"
 
@@ -8861,6 +8894,9 @@ msgstr "此链接使用这台电脑的哪个网络地址"
 msgid "Which option the shortcut picks"
 msgstr "快捷键选择的选项"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "选择在预览上绘制的示波器。"
 
@@ -8939,6 +8975,12 @@ msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整
 
 msgid "With a free app or the browser"
 msgstr "使用免费应用或浏览器"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "没有 Spout 采集，发送端不在来源列表中，“Spout 采集”卡片也没有了。"
@@ -9642,6 +9684,14 @@ msgstr "画质 画面质量 图像 串流 相机输出 视频流 picture quality
 msgid "pink"
 msgstr "粉色"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "正在播放"
 
@@ -9717,6 +9767,10 @@ msgstr "智能家居 灯光 自动化 请求 网址 smart home light home assist
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "来源 添加 手机 浏览器 相机 浏览器相机 摄像头 插入 已插入 隐藏 显示 眼睛 移除 重命名 电脑 名称 sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "春绿"

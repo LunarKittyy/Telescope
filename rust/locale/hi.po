@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "कोई दूसरा प्रोग्राम ग्राफ़िक्स कार्ड को व्यस्त रख रहा है."
 
@@ -3820,6 +3823,9 @@ msgstr "अभी तक कोई प्लगइन नहीं जोड़�
 msgid "No plugins match “{text}”."
 msgstr "“{text}” से कोई प्लगइन मेल नहीं खाता."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "अभी कोई शॉर्टकट नहीं है"
 
@@ -4601,6 +4607,12 @@ msgstr "नीचे के बार में पिन करें"
 
 msgid "Pinned while several streams run"
 msgstr "कई स्ट्रीम चलते समय पिन किया गया"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "पिवट"
@@ -5554,6 +5566,9 @@ msgstr "सेट करें कि फ़िल्म ग्रेन कि�
 msgid "Set how far the glow reaches."
 msgstr "सेट करें कि ग्लो कितनी दूर तक पहुंचे."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "तय करें कि प्रति सेकंड कितनी तस्वीरें लेनी हैं. Spout सेंडर अपना रेट शेयर नहीं करते."
 
@@ -5749,9 +5764,15 @@ msgstr "यह स्ट्रीम शेयर करें"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "इस कंप्यूटर पर दूसरे प्रोग्रामों, जैसे OBS, के साथ इस स्ट्रीम की तस्वीर शेयर करें."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "इस स्ट्रीम के चलने तक {name} के नाम से शेयर हो रहा है"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "इस सिस्टम पर तस्वीरें शेयर करना उपलब्ध नहीं है."
@@ -6436,6 +6457,12 @@ msgstr "कोड स्कैन करके किसी भी डिवा�
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "इस कंप्यूटर पर मौजूद गेम्स, OBS और अन्य प्रोग्राम से स्ट्रीम करें जो Spout के ज़रिए अपनी तस्वीर शेयर करते हैं."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "इस कंप्यूटर पर मौजूद उन प्रोग्राम से स्ट्रीम करें जो Spout के ज़रिए अपनी तस्वीर शेयर करते हैं."
@@ -8143,6 +8170,12 @@ msgstr "थ्रेशोल्ड"
 msgid "Throttling"
 msgstr "थ्रॉटलिंग"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "थ्रूपुट"
 
@@ -8879,6 +8912,9 @@ msgstr "लिंक इस कंप्यूटर के किस पते 
 msgid "Which option the shortcut picks"
 msgstr "शॉर्टकट कौन सा विकल्प चुनता है"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "प्रीव्यू पर कौन-सा स्कोप दिखाया जाए."
 
@@ -8957,6 +8993,12 @@ msgstr "प्लगइन्स में वेट स्क्रीन ब�
 
 msgid "With a free app or the browser"
 msgstr "मुफ़्त ऐप या ब्राउज़र से"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout कैप्चर के बिना Spout सेंडर स्रोत की सूची में नहीं हैं, और Spout कैप्चर कार्ड भी गायब है."
@@ -9661,6 +9703,14 @@ msgstr "तस्वीर क्वालिटी इमेज स्ट्र
 msgid "pink"
 msgstr "गुलाबी"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "चल रहा है"
 
@@ -9736,6 +9786,10 @@ msgstr "स्मार्ट होम लाइट होम असिस्�
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "स्रोत जोड़ें फ़ोन ब्राउज़र कैमरा वेबकैम प्लग इन छिपाएं आंख हटाएं नाम बदलें कंप्यूटर नाम sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "चमकीला हरा"
