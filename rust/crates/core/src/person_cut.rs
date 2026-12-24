@@ -393,7 +393,7 @@ fn off_the_wall(own: f32, part: f32, wall: f32, person: f32, known: f32) -> f32 
 }
 
 impl PersonFinder {
-    /// Finds the person in this picture. False when it's one that can't be read. `effort` is FrameContext's: with it raised the model looks at fewer pictures, while the cutout still follows the edges of every one.
+    /// Finds the person in this picture. False when it's one that can't be read. `effort` is FrameContext's: with it raised the model looks at fewer pictures, while the cutout still follows the edges of every one with less work.
     pub fn find(&mut self, frame: &Frame, cut: &PersonCut, effort: u8) -> bool {
         let quarter = (frame.width as usize / 4, frame.height as usize / 4);
         let (gw, gh) = grid(frame.width as usize, frame.height as usize);
@@ -429,7 +429,7 @@ impl PersonFinder {
             self.carry_over(&moved);
         }
         self.person = decided(&self.now.1);
-        self.fit(cut);
+        self.fit(cut, effort > 0);
         self.sort_runs();
         true
     }
@@ -474,11 +474,11 @@ impl PersonFinder {
         }
     }
 
-    /// Puts the mask right by the picture's own edges, and leaves what the edge is drawn from at full size.
-    fn fit(&mut self, cut: &PersonCut) {
+    /// Puts the mask right by the picture's own edges, and leaves what the edge is drawn from at full size. With `less` that's one round and no loose hairs.
+    fn fit(&mut self, cut: &PersonCut, less: bool) {
         let w = self.grid.0;
         let guide = Guide::new(&self.now.0, w);
-        for _ in 0..ROUNDS {
+        for _ in 0..if less { 1 } else { ROUNDS } {
             let lines = guide.fitted(&self.person, w);
             guide.put_right(&mut self.person, &lines, w);
         }
@@ -487,7 +487,7 @@ impl PersonFinder {
         let soft = (cut.soft > 0.0).then(|| mean(&mean(&m, w), w));
         let steep = 1.0 / (cut.ramp.1 - cut.ramp.0);
         let (inner, outer) = range_near(&m, w);
-        self.colours_beside(&inner, sharpness(cut.soft));
+        self.colours_beside(&inner, if less { 0.0 } else { sharpness(cut.soft) });
         self.edges.clear();
         self.edges.extend((0..PIXELS).map(|i| {
             // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person

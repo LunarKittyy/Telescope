@@ -17,8 +17,12 @@ fn figure(w: usize, h: usize, shift: f32) -> Frame {
 
 /// A finder whose edges come from this mask instead of the model's.
 fn fitted(frame: &Frame, mask: Vec<f32>, cut: &PersonCut) -> PersonFinder {
+    drawn_from(frame, mask, cut, false)
+}
+
+fn drawn_from(frame: &Frame, mask: Vec<f32>, cut: &PersonCut, less: bool) -> PersonFinder {
     let mut finder = PersonFinder { grid: (WIDTH, HEIGHT), now: (small_yuv(frame, WIDTH, HEIGHT).unwrap(), Vec::new()), person: mask, ..PersonFinder::default() };
-    finder.fit(cut);
+    finder.fit(cut, less);
     finder.sort_runs();
     finder
 }
@@ -43,6 +47,15 @@ fn the_edge_is_the_pictures_own_and_not_the_masks() {
     let wrong = share.iter().zip(frame.data.iter()).filter(|(s, y)| (**s > 127) != (**y < 110)).count();
     let on_edge = 2 * 720 * 5;
     assert!(wrong < on_edge / 8, "{wrong} pixels on the wrong side");
+}
+
+#[test]
+fn with_less_work_the_edge_is_still_the_pictures_own() {
+    let frame = figure(1280, 720, 0.0);
+    let finder = drawn_from(&frame, rough_mask(&frame, 1), &PersonCut::default(), true);
+    let wrong = share(&finder, &frame).iter().zip(frame.data.iter()).filter(|(s, y)| (**s > 127) != (**y < 110)).count();
+    assert!(wrong < 2 * 720 * 5 / 4, "{wrong} pixels on the wrong side");
+    assert!(finder.hairs.iter().all(|h| h[4] == 0.0), "no loose hairs then");
 }
 
 #[test]
