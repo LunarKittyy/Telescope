@@ -2448,6 +2448,16 @@ fn program_scenes(scenes: &mut Vec<Scene>) {
             ..Setup::window(Some(services_with(quiet(), changes)), config, WIDTH_THREE_COL, 700.0)
         }
     }));
+    scenes.push(Scene::new("obs-camera-picker", move || {
+        let (config, mut sources) = sources_setup(2, 1);
+        sources.push(telescope_core::event::SourceName { id: format!("webcam:{}", telescope_outputs::webcams::OBS_KEY), name: telescope_outputs::linux_setup::OBS_LABEL.into(),
+                                                         about: SourceAbout::found("video", tr("Another program")).from_system("program") });
+        Setup {
+            page: Page::Picker { label: "Source".into(), size: (420.0, 600.0) },
+            then: Some(Box::new(move |w| w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() }))),
+            ..Setup::window(Some(services_with(quiet(), changes)), config, WIDTH_THREE_COL, 700.0)
+        }
+    }));
     scenes.push(Scene::new("program-plugins", move || Setup {
         page: Page::Settings("plugins".into()),
         ..Setup::window(Some(services_with(quiet(), changes)), with_photos_off(main_window_config(true)), SETTINGS_SIZE.0, 2100.0)

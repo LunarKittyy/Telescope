@@ -4064,6 +4064,12 @@ msgstr "Số lượng ảnh trong loạt chụp liên tiếp."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Số ảnh trong dải phơi sáng, trải đều quanh độ phơi sáng của video."
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "OK"
 
@@ -6313,6 +6319,12 @@ msgstr "Mở camera trong LensLink"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Hãy bắt đầu truyền phát trước để tính năng Tự động có hình ảnh để phân tích."
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
 
 msgid "Start this camera next to the ones that stream."
 msgstr ""

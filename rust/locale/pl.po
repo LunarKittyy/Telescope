@@ -4082,6 +4082,12 @@ msgstr "Liczba zdjęć w serii."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Liczba zdjęć w sekwencji ekspozycji, równomiernie rozłożonych wokół ekspozycji wideo."
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "OK"
 
@@ -6341,6 +6347,12 @@ msgstr "Uruchom kamerę w LensLink"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Najpierw rozpocznij strumieniowanie, aby funkcja Auto miała obraz do analizy."
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
 
 msgid "Start this camera next to the ones that stream."
 msgstr ""

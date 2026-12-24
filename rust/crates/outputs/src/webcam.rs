@@ -42,6 +42,7 @@ const T_HOLD: &str = "hold";
 const T_JOG: &str = "jog";
 const P_REPORTED: &str = "reported";
 const P_UNPLUGGED: &str = "unplugged";
+const P_OBS_OFF: &str = "obs-off";
 const P_DSLRS: &str = "dslrs";
 
 /// The card's picture settings, by section, in the order they're shown: (section, icon, [(name, label)]).
@@ -234,8 +235,9 @@ impl Default for System {
                     webcam_capture::v4l2::open(&d.location, c)
                 }
             }),
-            users: Arc::new(|p: &str| if webcams::is_gphoto(p) { String::new() } else { webcams::who_uses(p, "/proc") }),
-            exists: Arc::new(|p: &str| if webcams::is_gphoto(p) { webcams::gphoto_present(p, "/dev/bus/usb") } else { std::path::Path::new(p).exists() }),
+            // Whoever has a loopback camera open besides Telescope is the one sending to it
+            users: Arc::new(|p: &str| if webcams::is_gphoto(p) || webcams::is_loopback(std::path::Path::new(webcams::SYSFS), p) { String::new() } else { webcams::who_uses(p, "/proc") }),
+            exists: Arc::new(|p: &str| if webcams::is_gphoto(p) { webcams::gphoto_present(p, "/dev/bus/usb") } else { webcams::node_there(std::path::Path::new(webcams::SYSFS), p) }),
         };
         #[cfg(windows)]
         return System {
@@ -273,6 +275,10 @@ pub struct WebcamSource {
 }
 
 impl WebcamSource {
+    fn is_obs(&self) -> bool {
+        self.key == webcams::OBS_KEY
+    }
+
     fn deps(&self) -> ReaderDeps {
         let (s1, s2, k1, k2) = (self.shared.clone(), self.shared.clone(), self.key.clone(), self.key.clone());
         let poster = self.poster.clone();
@@ -291,6 +297,7 @@ impl WebcamSource {
             opener: self.system.opener.clone(),
             users: self.system.users.clone(),
             exists: self.system.exists.clone(),
+            gone: if self.is_obs() { webcam_capture::OBS_OFF_TEXT } else { webcam_capture::GONE_TEXT },
         }
     }
 }
@@ -317,6 +324,9 @@ impl StreamSource for WebcamSource {
         self.name.lock().unwrap().clone()
     }
     fn about(&self) -> SourceAbout {
+        if self.is_obs() {
+            return SourceAbout::found("video", tr("Another program")).from_system("program");
+        }
         SourceAbout::found("video", if self.key.starts_with(webcams::GPHOTO_KEY) { tr("Camera") } else { tr("Webcam") }).from_system("webcam")
     }
     fn url(&self) -> String {
@@ -328,7 +338,7 @@ impl StreamSource for WebcamSource {
             return true;
         }
         if let Some(p) = &self.poster {
-            p.post(P_UNPLUGGED, json!([self.id(), self.name()]));
+            p.post(if self.is_obs() { P_OBS_OFF } else { P_UNPLUGGED }, json!([self.id(), self.name()]));
         }
         false
     }
@@ -342,7 +352,7 @@ impl StreamSource for WebcamSource {
     }
     fn decoder(&self) -> Option<Box<dyn Decoder>> {
         let choice = self.last.lock().unwrap().clone()?;
-        (!choice.compressed()).then(|| Box::new(webcam_capture::RawDecoder { fourcc: choice.fourcc, width: choice.width, height: choice.height }) as Box<dyn Decoder>)
+        (!choice.compressed()).then(|| Box::new(webcam_capture::RawDecoder { fourcc: choice.fourcc, width: choice.width, height: choice.height, bt709: self.is_obs() }) as Box<dyn Decoder>)
     }
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
         Some(Box::new(NoControl))
@@ -355,7 +365,7 @@ impl StreamSource for WebcamSource {
         }
     }
     fn lost_hint(&self) -> String {
-        tr("Check that the webcam is plugged in.")
+        if self.is_obs() { tr("Start the virtual camera in OBS.") } else { tr("Check that the webcam is plugged in.") }
     }
     fn waiting_text(&self) -> String {
         self.waiting.lock().unwrap().clone()
@@ -594,6 +604,9 @@ impl WebcamPlugin {
 
     /// What reads and sets this webcam's controls, kept while it's plugged in as it is.
     fn backend(&mut self, key: &str) -> Option<&mut Box<dyn Controls>> {
+        if key == webcams::OBS_KEY {
+            return None; // it has none, and a handle kept on it would count as one of its openers
+        }
         let device = self.shared.device(key)?;
         if self.backends.get(key).is_none_or(|(d, _)| *d != device) {
             self.backends.remove(key);
@@ -1004,7 +1017,7 @@ impl WebcamPlugin {
         let (kind, text) = if key.is_empty() {
             ("status_dim", String::new())
         } else if state == "gone" || self.shared.device(key).is_none() {
-            ("status_warn", tr("Not plugged in"))
+            ("status_warn", if key == webcams::OBS_KEY { tr("Not sending anything") } else { tr("Not plugged in") })
         } else if state == "denied" {
             ("status_err", tr("Blocked by Windows or security software"))
         } else if state == "busy" {
@@ -1124,6 +1137,10 @@ impl Plugin for WebcamPlugin {
                     if !self.stopped {
                         host.schedule(0, T_SCAN);
                     }
+                } else if token == P_OBS_OFF {
+                    let id = data.get(0).and_then(Value::as_str).unwrap_or("");
+                    host.show_issue("start", Issue { title: tr("OBS isn't sending a picture"), text: tr("Start the virtual camera in OBS or pick another camera."),
+                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::CameraConnects(id.into()));
                 } else if token == P_UNPLUGGED {
                     let text = |i: usize| data.get(i).and_then(Value::as_str).unwrap_or("");
                     let (id, name) = (text(0), text(1));
