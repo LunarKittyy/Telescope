@@ -341,24 +341,29 @@ fn a_crowded_camera_that_stops_leaves_nothing_blurred() {
 
 #[test]
 fn the_switch_off_clears_every_camera_and_on_again_counts_from_new() {
-    let mut rig = Rig::new();
-    rig.switch_on();
-    rig.see(1, 0.5);
-    rig.run_behind(&["laptop", "tablet"]);
-    let step = rig.step();
     let all = ["phone", "laptop", "tablet"];
-    rig.see(2, 0.5);
-    rig.show("tablet");
-    rig.see_on("laptop", 2, 0.5);
-    assert_eq!(rig.hidden(&*step, &all), ["phone", "laptop"]);
-    rig.ui("control", vec![json!("on"), json!(0)]);
-    assert!(rig.hidden(&*step, &all).is_empty());
-    rig.see_on("laptop", 2, 0.5);
-    assert!(rig.hidden(&*step, &all).is_empty(), "people counted with the switch off");
-    rig.switch_on();
-    assert!(rig.hidden(&*step, &all).is_empty(), "a count from before the switch went off");
-    rig.see_on("laptop", 2, EVERY);
-    assert_eq!(rig.hidden(&*step, &all), ["laptop"]);
+    let on_the_card = |rig: &mut Rig, on: bool, _: &Value| rig.ui("control", vec![json!("on"), json!(i32::from(on))]);
+    let in_active_cards = |rig: &mut Rig, on: bool, was: &Value| rig.plugin.set_switched_on(&mut rig.host, on, was);
+    for switch in [on_the_card as fn(&mut Rig, bool, &Value), in_active_cards] {
+        let mut rig = Rig::new();
+        rig.switch_on();
+        rig.see(1, 0.5);
+        rig.run_behind(&["laptop", "tablet"]);
+        let step = rig.step();
+        rig.see(2, 0.5);
+        rig.show("tablet");
+        rig.see_on("laptop", 2, 0.5);
+        assert_eq!(rig.hidden(&*step, &all), ["phone", "laptop"]);
+        let was = rig.plugin.switched_on().unwrap().setting;
+        switch(&mut rig, false, &was);
+        assert!(rig.hidden(&*step, &all).is_empty());
+        rig.see_on("laptop", 2, 0.5);
+        assert!(rig.hidden(&*step, &all).is_empty(), "people counted with the switch off");
+        switch(&mut rig, true, &was);
+        assert!(rig.hidden(&*step, &all).is_empty(), "a count from before the switch went off");
+        rig.see_on("laptop", 2, EVERY);
+        assert_eq!(rig.hidden(&*step, &all), ["laptop"]);
+    }
 }
 
 #[test]

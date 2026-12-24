@@ -312,7 +312,7 @@ impl Plugin for PrivacyBlurPlugin {
             optional: true,
             needs_vision: true,
             limited: true,
-            all_cameras: n_("Only the camera you're viewing is checked for people. While it's hidden, all the others are too.").into(),
+            all_cameras: n_("Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too.").into(),
             frame_stage: FrameStage::Privacy,
             ..Default::default()
         }

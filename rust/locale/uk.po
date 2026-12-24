@@ -2007,6 +2007,9 @@ msgstr "Різниця EV між знімками"
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Кожна смуга зображення трохи відстає від попередньої."
 
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "Події та оновлення карток кожного плагіна"
 
@@ -4356,9 +4359,6 @@ msgid "Only needed when the status isn't Ready."
 msgstr "Потрібно лише тоді, коли статус не «Готово»."
 
 msgid "Only seen while the border is thicker than 0."
-msgstr ""
-
-msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
