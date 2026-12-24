@@ -22,15 +22,16 @@ impl Grid {
     pub fn load(saved: &[GridCamera], picked: Option<&str>) -> Grid {
         let mut grid = Grid::default();
         for camera in saved.iter().filter(|c| !c.source.is_empty()) {
-            if grid.holds(&camera.source) {
+            if grid.keeps(&camera.source) {
                 continue;
             }
             let free = |n: &u32| *n < MAX_SLOTS && grid.at(*n).is_none();
             let output = camera.output.and_then(|n| Some(n).filter(free).or_else(|| grid.free()));
-            if grid.has_room() && output.is_some() == camera.output.is_some() {
+            if output.is_some() == camera.output.is_some() {
                 grid.cameras.push(GridCamera { output, ..camera.clone() });
             }
         }
+        grid.make_room();
         // Nobody has said yet whether the picture is wanted, so one that's kept for it is left alone
         if grid.len() < 2 && !picked.is_some_and(|id| grid.keeps(id)) {
             grid.show(None, picked);
@@ -102,11 +103,19 @@ impl Grid {
         self.cameras.iter().filter(|c| c.output.is_none()).map(|c| c.source.clone()).collect()
     }
 
-    /// It has no virtual camera any more and stays, or comes, for the picture.
+    /// It has no virtual camera any more and stays, or comes, for the picture, as the newest of those.
     pub fn keep_in_picture(&mut self, source: &str) {
-        match self.cameras.iter_mut().find(|c| c.source == source) {
-            Some(camera) => camera.output = None,
-            None => self.cameras.push(GridCamera { source: source.into(), output: None, name: String::new() }),
+        let name = self.name_of(source).unwrap_or_default();
+        self.cameras.retain(|c| c.source != source);
+        self.cameras.push(GridCamera { source: source.into(), output: None, name });
+        self.make_room();
+    }
+
+    /// One more than there can be: the camera that has been only in the picture the longest gives way.
+    fn make_room(&mut self) {
+        while self.cameras.len() > MAX_SLOTS as usize {
+            let Some(oldest) = self.cameras.iter().position(|c| c.output.is_none()) else { return };
+            self.cameras.remove(oldest);
         }
     }
 
@@ -149,22 +158,24 @@ impl Grid {
         (0..MAX_SLOTS).find(|&n| self.at(n).is_none())
     }
 
-    /// This source goes to this virtual camera, in place of the one there. True if that changed anything.
+    /// This source goes to this virtual camera, in place of the one there. With no room left, a camera that is only in the picture
+    /// gives way to it. True if that changed anything.
     pub fn put(&mut self, source: &str, output: u32) -> bool {
         if source.is_empty() || output >= MAX_SLOTS || self.output_of(source) == Some(output) {
             return false;
         }
         self.cameras.retain(|c| c.source != source && c.output != Some(output));
         self.cameras.push(GridCamera { source: source.into(), output: Some(output), name: String::new() });
+        self.make_room();
         true
     }
 
-    /// Another camera, on the first free virtual camera. None when they're all taken.
+    /// Another camera, on the first free virtual camera. None when they're all taken, or the picture has the last ones.
     pub fn add(&mut self, source: &str) -> Option<u32> {
         if let Some(output) = self.output_of(source) {
             return Some(output);
         }
-        let output = self.free()?;
+        let output = self.free().filter(|_| self.keeps(source) || self.len() < MAX_SLOTS as usize)?;
         self.put(source, output).then_some(output)
     }
 
@@ -265,8 +276,8 @@ mod tests {
         let none = GridCamera { source: "d".into(), output: None, name: String::new() };
         let saved = [camera("a", 1), camera("a", 2), camera("b", 1), camera("", 3), camera("c", 40), none, camera("e", 0)];
         let grid = Grid::load(&saved, None);
-        assert_eq!(places(&grid), [(0, "b".into()), (1, "a".into()), (2, "c".into())]);
-        assert!(grid.only_in_picture("d") && !grid.keeps("e"), "four are the most there can be");
+        assert_eq!(places(&grid), [(0, "b".into()), (1, "a".into()), (2, "c".into()), (3, "e".into())]);
+        assert!(!grid.keeps("d"), "four are the most there can be, and a place goes before the picture");
     }
 
     #[test]
@@ -332,5 +343,41 @@ mod tests {
         assert_eq!((places(&g), g.picture_only()), (vec![(0, "b".into())], vec!["a".to_string()]), "they changed places");
         g.trade("a", "c");
         assert_eq!(g.picture_only(), ["c"]);
+    }
+
+    #[test]
+    fn a_place_goes_before_the_cameras_only_kept_for_the_picture_now_and_after_a_restart() {
+        let mut g = grid(&[("a", 0)]);
+        for id in ["p", "q"] {
+            g.keep_in_picture(id);
+        }
+        assert_eq!((g.add("b"), g.add("c")), (Some(1), Some(2)));
+        assert_eq!(g.picture_only(), ["q"], "the oldest gave way");
+        assert!(g.put("d", 3));
+        assert_eq!((g.saved().len(), g.picture_only().len()), (4, 0));
+        let again = Grid::load(&g.saved(), Some("a"));
+        assert_eq!(places(&again), [(0, "a".into()), (1, "b".into()), (2, "c".into()), (3, "d".into())]);
+        assert_eq!(again.saved(), g.saved());
+    }
+
+    #[test]
+    fn settings_with_too_many_cameras_lose_one_of_the_picture_not_one_with_a_place() {
+        let none = |id: &str| GridCamera { source: id.into(), output: None, name: String::new() };
+        let grid = Grid::load(&[camera("a", 0), none("p"), none("q"), camera("b", 1), camera("c", 2)], Some("a"));
+        assert_eq!(places(&grid), [(0, "a".into()), (1, "b".into()), (2, "c".into())]);
+        assert_eq!(grid.picture_only(), ["q"]);
+    }
+
+    #[test]
+    fn one_that_joins_by_itself_takes_nothing_from_a_picture_in_use() {
+        let mut g = grid(&[("a", 0)]);
+        for id in ["p", "q", "r"] {
+            g.keep_in_picture(id);
+        }
+        g.set_joined(true, true);
+        assert_eq!((g.add("b"), g.len()), (None, 4));
+        assert_eq!(g.add("q"), Some(1), "it was in the picture already");
+        assert!(g.put("b", 2), "a person's pick does");
+        assert_eq!((g.len(), g.picture_only()), (4, vec!["r".to_string()]));
     }
 }
