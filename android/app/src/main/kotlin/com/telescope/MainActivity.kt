@@ -186,7 +186,6 @@ class MainActivity : LookActivity() {
         cardProblem = LateView(findViewById(R.id.stubProblem))
         cardOldComputer = computerNotice(R.id.stubOldComputer, R.string.old_computer_title)
         cardComputerVersion = computerNotice(R.id.stubComputerVersion, R.string.computer_version_title)
-        checkPermissions()
         if (savedInstanceState?.getBoolean(KEY_BLACK) == true) blackScreen.enter()
     }
 
