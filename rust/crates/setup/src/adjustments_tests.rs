@@ -831,13 +831,19 @@ fn a_camera_that_stops_while_the_list_is_open_folds_away_and_a_late_undo_does_no
     p.on_event(&mut host, &Event::StreamsChanged { count: 2 });
     p.on_ui(&mut host, &late);
     assert!(host.events.is_empty());
-    p.draw(monotonic_ns() + FOLDS_NS);
+    // Numbers that come meanwhile leave them be, and what is over goes with one timer
+    assert_eq!(host.scheduled, [(FOLDS_MS, FOLDED.to_string())]);
+    host.scheduled.clear();
+    p.refresh(&mut host);
+    assert!(listed(&p).contains(&"(# Door)".to_string()) && host.scheduled.is_empty(), "{:?}", listed(&p));
+    let folded = Event::TimerFired { owner: NAME.into(), token: FOLDED.into() };
+    p.on_event(&mut host, &folded);
     assert_eq!(listed(&p), ["# Tripod", "Lower frame rate", "# All cameras", "Lighter effects"]);
     // Down to one camera the headings go too
     host.running.retain(|c| c.source_id == "b");
     host.focused = Some("b".into());
     p.on_event(&mut host, &Event::StreamsChanged { count: 1 });
-    p.draw(monotonic_ns() + 2 * FOLDS_NS);
+    p.on_event(&mut host, &folded);
     assert_eq!(listed(&p), ["Lighter effects", "Lower frame rate"]);
 }
 

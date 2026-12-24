@@ -51,8 +51,9 @@ const QUIET_NS: u64 = 120_000_000_000;
 /// A phone nobody has heard from for this long is asked how it does, sooner while the list is open. Monitoring asks more often than the first.
 const ASK_AFTER_NS: u64 = 20_000_000_000;
 const ASK_AFTER_OPEN_NS: u64 = 5_000_000_000;
-/// How long a line that is over stays in the open list, folding away.
-const FOLDS_NS: u64 = 700_000_000;
+/// How long a line that is over stays in the open list, folding away, and the timer that ends it. By the window's clock, which the fold runs on too.
+const FOLDS_MS: u64 = 700;
+const FOLDED: &str = "folded";
 
 /// What a closed banner remembers: the cause it was about and how bad it was, so only something clearly worse brings it back.
 #[derive(Clone, Debug, PartialEq)]
@@ -581,8 +582,8 @@ pub struct AdjustmentsPlugin {
     /// The falling behind banner as it was last shown, so the same one isn't shown again every second.
     shown: Option<Issue>,
     rows: Vec<Item>,
-    /// The list's lines as last drawn: the rows, the headings and since when the ones folding away are over.
-    lines: Vec<(Value, Option<u64>)>,
+    /// The list's lines as last drawn: the rows, the headings and whether each is over and folding away.
+    lines: Vec<(Value, bool)>,
     /// The banner the person closed, kept while the same trouble goes on.
     dismissed: Option<Dismissal>,
     /// When frames last stopped falling behind, while a dismissal is remembered.
@@ -901,35 +902,37 @@ impl AdjustmentsPlugin {
             (id, if live.lost { Camera::default() } else { seen })
         }).collect();
         self.rows = if cameras.is_empty() { Vec::new() } else { items(&self.computer, &cameras, self.running.len() == 1) };
-        self.draw(monotonic_ns());
+        self.draw(host);
         host.set_ui_props("header", &self.header_props());
     }
 
     /// The rows as lines with a heading over each camera's and the computer's while several stream. A line that is over stays a moment, folding away.
-    fn draw(&mut self, now: u64) {
+    fn draw(&mut self, host: &mut dyn Host) {
         let several = self.running.len() > 1;
-        let mut lines: Vec<(Value, Option<u64>)> = Vec::new();
+        let mut lines: Vec<(Value, bool)> = Vec::new();
         let mut under = None;
         for item in &self.rows {
             let camera = self.running.iter().find(|c| Some(&c.source_id) == item.camera.as_ref()).filter(|_| several);
             if several && under.as_ref() != Some(&item.camera) {
                 under = Some(item.camera.clone());
                 lines.push((camera.map_or_else(|| json!({"key": "/", "here": true, "heading": true, "name": tr("All cameras")}),
-                                               |c| heading_json(c, self.cameras.get(&c.source_id).and_then(|c| c.status.as_ref()))), None));
+                                               |c| heading_json(c, self.cameras.get(&c.source_id).and_then(|c| c.status.as_ref()))), false));
             }
-            lines.push((row_json(item, camera.map(|c| c.name.as_str())), None));
+            lines.push((row_json(item, camera.map(|c| c.name.as_str())), false));
         }
         let mut before: Option<Value> = None;
         for (mut line, over) in std::mem::take(&mut self.lines) {
             let key = line["key"].clone();
             if lines.iter().all(|(l, _)| l["key"] != key) {
-                let since = over.unwrap_or(now);
-                if !self.list_open || now.saturating_sub(since) >= FOLDS_NS {
+                if !self.list_open {
                     continue;
+                }
+                if !over {
+                    host.schedule(FOLDS_MS, FOLDED);
                 }
                 line["here"] = json!(false);
                 let at = before.and_then(|before| lines.iter().position(|(l, _)| l["key"] == before)).map_or(0, |i| i + 1);
-                lines.insert(at, (line, Some(since)));
+                lines.insert(at, (line, true));
             }
             before = Some(key);
         }
@@ -1040,6 +1043,10 @@ impl Plugin for AdjustmentsPlugin {
             Event::CameraSizeTrimmed { source_id, trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow } => {
                 let sent = Sent { size: (*width, *height), fps: *fps, picked: (*picked_width, *picked_height), picked_fps: *picked_fps, slow: *slow };
                 self.on_sent(host, source_id, trimmed.then_some(sent), monotonic_ns());
+            }
+            Event::TimerFired { token, .. } if token == FOLDED => {
+                self.lines.retain(|(_, over)| !over);
+                host.set_ui_props("header", &self.header_props());
             }
             Event::StreamStopped => self.stopped(host),
             Event::DeviceChanged { .. } | Event::StreamsChanged { .. } => self.cameras_changed(host),

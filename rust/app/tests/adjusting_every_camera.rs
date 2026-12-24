@@ -10,9 +10,10 @@ use telescope_core::event::Event;
 use telescope_core::plugin::Plugin;
 use telescope_core::stats::{Hub, Snapshot};
 use telescope_setup::adjustments::AdjustmentsPlugin;
+use telescope_shell::offscreen;
 
-/// Pixel is shown, OnePlus and Door stream behind it, all three on Dynamic and Door's connection slow.
-fn three_phones() -> Rig {
+/// Pixel is shown, OnePlus and Door stream behind it, all three on Dynamic and Door's connection slow. Only skip() moves the clock from here on.
+fn three_phones() -> (Rig, offscreen::FrozenClock) {
     let dynamic = json!({"plugin_configs": {"stream_output": {"bitrate_mbps": -1}}});
     let config = json!({"selected_device": "pixel", "plugins": {"on": ["adjustments"]}, "devices": {"pixel": dynamic, "oneplus": dynamic, "door": dynamic}});
     let r = Rig::seeded("adjusting-every-camera", config, |link, heard| {
@@ -34,11 +35,12 @@ fn three_phones() -> Rig {
     });
     r.pump();
     assert_eq!((r.shown().as_deref(), r.streaming().len()), (Some("pixel"), 3));
+    let still = offscreen::freeze_clock();
     says(&r, "door", json!({"bitrate": 8e6}));
     says(&r, "door", json!({"bitrate": 2e6}));
     says(&r, "oneplus", json!({"bitrate": 8e6, "heat_fps": 20}));
     tick(&r);
-    r
+    (r, still)
 }
 
 fn says(r: &Rig, id: &str, state: serde_json::Value) {
@@ -83,7 +85,7 @@ fn find(r: &Rig, label: &str) -> Option<ElementHandle> {
 
 #[test]
 fn an_undo_in_the_list_reaches_the_phone_of_its_row_and_not_the_shown_one() {
-    let r = three_phones();
+    let (r, _still) = three_phones();
     assert_eq!(chip(&r).accessible_label().as_deref(), Some("Adjusting · 2"));
     assert!(chip(&r).accessible_description().unwrap().contains("OnePlus and Door"), "{:?}", chip(&r).accessible_description());
     chip(&r).invoke_accessible_default_action();
@@ -91,11 +93,12 @@ fn an_undo_in_the_list_reaches_the_phone_of_its_row_and_not_the_shown_one() {
     // The shown phone gets its settings again a moment after a switch, which has to be over before the click
     let bitrates = |id: &str| r.link.control(id).actions().into_iter().filter(|(action, _)| action == "bitrate").map(|(_, value)| value).collect::<Vec<_>>();
     turns(&r, 60);
-    assert_eq!(bitrates("pixel").last(), Some(&json!(-1)), "Pixel follows its connection: {:?}", r.link.control("pixel").actions());
+    r.until("Pixel follows its connection", |_| bitrates("pixel").last() == Some(&json!(-1)));
     for id in ["door", "pixel"] {
         r.link.control(id).sent.lock().unwrap().clear();
     }
     find(&r, "Use a fixed bitrate, Door").expect("Door's undo").invoke_accessible_default_action();
+    r.until("Door gets its fixed bitrate", |_| !bitrates("door").is_empty());
     turns(&r, 3);
     assert_eq!((bitrates("door"), bitrates("pixel")), (vec![json!(0)], Vec::new()));
     assert_eq!(chip(&r).accessible_label().as_deref(), Some("Adjusting · 1"), "its row goes at once");
@@ -103,13 +106,16 @@ fn an_undo_in_the_list_reaches_the_phone_of_its_row_and_not_the_shown_one() {
 
 #[test]
 fn a_phone_that_stops_while_the_list_is_open_folds_away_step_by_step() {
-    let r = three_phones();
+    let (r, _still) = three_phones();
     chip(&r).invoke_accessible_default_action();
     turns(&r, 12);
     let rows = |r: &Rig| ElementHandle::find_by_element_type_name(&r.w.ui, "FitScroll").next().expect("the list").size().height;
     let full = rows(&r);
     r.stop(Some("oneplus"));
+    r.until("OnePlus stopped", |r| r.streaming().len() == 2);
+    r.w.process();
     let mut heights = vec![full];
+    // Shorter than the folded lines stay
     for _ in 0..40 {
         r.skip(16);
         r.w.process();
@@ -119,19 +125,18 @@ fn a_phone_that_stops_while_the_list_is_open_folds_away_step_by_step() {
     assert!(folded < full * 0.7, "its lines are gone: {heights:?}");
     assert!(heights.windows(2).all(|h| h[1] <= h[0] + 0.5), "it only gets shorter: {heights:?}");
     assert!(heights.iter().any(|h| *h > folded + 1.0 && *h < full - 1.0), "on the way there it is in between: {heights:?}");
-    // The next second's numbers drop the folded lines from the list
-    tick(&r);
+    // Past the time the folded lines leave the list
+    turns(&r, 12);
     assert!((rows(&r) - folded).abs() < 0.5, "and nothing moves once they are dropped: {folded} to {}", rows(&r));
     assert!(find(&r, "Use a fixed bitrate, Door").is_some(), "Door's row stays");
 }
 
 #[test]
 fn a_colour_picked_while_a_phone_streams_reaches_the_list_like_the_picker() {
-    let r = three_phones();
+    let (r, _still) = three_phones();
     let looks = || r.w.state.borrow().streams.running.iter().map(|c| [c.source_id.clone(), c.icon.clone(), c.system.clone(), c.colour.clone()].join(" ")).collect::<Vec<_>>();
     assert_eq!(looks(), ["pixel phone android ", "oneplus phone android ", "door phone android "]);
     r.link.given_colours.lock().unwrap().insert("door".into(), "rose".into());
     r.emit(Event::PhonesChanged { count: 3 });
-    r.pump();
-    assert_eq!(looks()[2], "door phone android rose");
+    r.until("the colour is there", |_| looks()[2] == "door phone android rose");
 }
