@@ -27,6 +27,8 @@ That leaves a short pass on a real phone every release plus whatever sections ar
    - The sentence about older phone apps under **Bracket settings** in `site-docs/reference/photos.md`
    - The section about the greyed out Preview in `site-docs/troubleshooting/missing-lenses-and-controls.md`
    - **Greyed out** in `site-docs/reference/phone-controls.md`
+   - In `site-docs/reference/sources.md`, add the Linux name to the headings **Spout capture** and **Spout send** and to the steps under them, with the same anchors. Rewrite **Linux** under Spout capture, since more than Spout2PW works by then
+   - In `site-docs/guides/obs.md`, add **PipeWire output** to "Switch on **Spout send**" and "the **Spout send** card". "That needs OBS to share through Spout." goes
 8. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
@@ -295,12 +297,15 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/outputs/src/spout/** rust/crates/outputs/src/spout_shared/** rust/crates/outputs/src/pipewire/** rust/crates/outputs/src/pipewire_camera.rs rust/crates/outputs/ui/spout.slint rust/crates/outputs/src/spout_send/** rust/crates/outputs/ui/spout_send.slint -->
 
+On Linux the two plugins are called PipeWire output and PipeWire input.
+
 - [ ] Spout send (Streaming). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera and keeps showing it after a 90 degree turn, between black bars. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
 - [ ] Spout send's **Transparent background** shares a cut-out stream. A program that lays pictures over others shows the person with nothing behind them. The virtual camera still shows the normal picture. Switching it off returns Background to what it was
 - [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the source picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
 - [ ] Closing the sender mid-stream shows the wait screen and opening it again picks the stream up. Stop is instant.
+- [ ] On Linux with PipeWire input off, **Add a source**, **Another program** opens Plugins with it switched on. After the restart `gamescope -- vkcube` shows in that list and in the picker. It streams with the right colours. Start a screen share in a browser and a stream with **Share this stream** on. Neither shows up in the list and webcams don't either.
 - [ ] On Linux a Windows game or program sending Spout under Proton with Spout2PW shows in the picker and streams the same way. With PipeWire stopped when Telescope starts and started later, the sender still shows up.
-- [ ] Linux, from the AppImage on a machine without libpipewire. Telescope starts and Spout capture lists nothing.
+- [ ] Linux, from the AppImage on a machine without libpipewire. Telescope starts and PipeWire input lists nothing.
 - [ ] Fedora, after a restart and with no stream started. Firefox lists Telescope once and shows the wait screen. With Firefox showing a stream, `systemctl --user restart wireplumber` leaves the picture moving. Telescope is listed once after Firefox lets the camera go
 
 ### On Air sign

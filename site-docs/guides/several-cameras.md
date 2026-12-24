@@ -37,6 +37,10 @@ The first time, Telescope adds a virtual camera for each extra one (**Telescope 
 
 A row of small tiles shows every stream and where it goes. Click a tile to get that camera's settings. Its **x** stops only that one.
 
+{% <upcoming version="5.5.0"> %}
+OBS can also get each camera [as its own video source](@/guides/obs.md#spout-send), without the extra virtual cameras. Use **PipeWire output** on Linux or **Spout send** on Windows and switch on **Share this stream** for each camera.
+{% </upcoming> %}
+
 {% <trouble> %}
 The phone won't join
 : It needs to be paired first. A webcam that another app is using can't start either.
