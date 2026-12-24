@@ -1194,12 +1194,22 @@ impl ShortcutsPlugin {
                 }
                 let binding = Binding { id: e.id.clone(), keys: e.keys.clone(), action, params: e.params.clone(), global: e.global };
                 let mut bindings = self.bindings.clone();
-                match bindings.iter_mut().find(|b| b.id == binding.id) {
-                    Some(old) => *old = binding,
-                    None => bindings.push(binding),
-                }
+                let added = match bindings.iter_mut().find(|b| b.id == binding.id) {
+                    Some(old) => {
+                        *old = binding;
+                        None
+                    }
+                    None => {
+                        bindings.push(binding);
+                        bindings.last().map(|b| b.id.clone())
+                    }
+                };
                 self.close_editor(host);
                 self.set_bindings(host, bindings);
+                // It lands at the end of the list, which can be far below what's in sight
+                if let Some(row) = self.rows().iter().position(|(b, _)| Some(&b.id) == added.as_ref()) {
+                    host.set_ui_props(SECTION, &json!({"show-row": row}));
+                }
             }
             "cancel" => self.close_editor(host),
             // Settings was closed: what was removed is gone for good, and keys held for an open editor come back
