@@ -162,7 +162,7 @@ impl Plugin for Menu {
         PluginInfo { name: "keys".into(), ..Default::default() }
     }
     fn setup(&mut self, host: &mut dyn Host) {
-        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), text: "Ctrl+M: Mute".into() }]));
+        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), text: "Ctrl+M: Mute".into(), value: String::new() }]));
     }
     fn on_ui(&mut self, _host: &mut dyn Host, event: &UiEvent) {
         self.0.lock().unwrap().push(format!("{} {} {}", event.ui, event.callback, event.args[0]));

@@ -709,6 +709,16 @@ impl Plugin for SpoutPlugin {
         vec![("Spout senders".to_string(), text)]
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        saved["senders"].get(&self.selected_key).and_then(|s| s["fps"].as_u64()).map(|fps| format!("{fps} fps")).unwrap_or_default()
+    }
+
+    /// A preset only touches the sender picked now.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        *now = saved["senders"].get(&self.selected_key).and_then(|_| now["senders"].get(&self.selected_key)).cloned().unwrap_or_else(|| json!({}));
+        *saved = saved["senders"].get(&self.selected_key).cloned().unwrap_or_else(|| json!({}));
+    }
+
     fn get_config(&self) -> Value {
         let mut fps = self.shared.fps.lock().unwrap().clone();
         // The picked sender's rate as it is now, the default included, so a preset can bring it back

@@ -133,6 +133,9 @@ msgid ""
 "Open the log?"
 msgstr ""
 
+msgid "A preset of how everything is set now."
+msgstr ""
+
 msgid "A record of what the app did to help track down a problem"
 msgstr ""
 
@@ -265,6 +268,9 @@ msgctxt "plugins"
 msgid "All"
 msgstr ""
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr ""
 
@@ -321,6 +327,9 @@ msgid "Also switch it on at every startup"
 msgstr ""
 
 msgid "Also works while another app is in front"
+msgstr ""
+
+msgid "Alt with an arrow key moves a row"
 msgstr ""
 
 msgid "Always fix lens distortion."
@@ -409,6 +418,9 @@ msgid "Another device on this network has this computer's name. Bookmarks with t
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another preset has this name"
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
@@ -727,9 +739,6 @@ msgstr ""
 msgid "Bring forward"
 msgstr ""
 
-msgid "Bring this layout"
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr ""
@@ -930,6 +939,9 @@ msgid "Change the keys of this shortcut."
 msgstr ""
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
+msgstr ""
+
+msgid "Changed"
 msgstr ""
 
 msgid "Channel"
@@ -1680,6 +1692,9 @@ msgstr ""
 msgid "Delete to reset"
 msgstr ""
 
+msgid "Deleted"
+msgstr ""
+
 msgid "Denoise"
 msgstr ""
 
@@ -1925,6 +1940,9 @@ msgid "Edit"
 msgstr ""
 
 msgid "Edit picture"
+msgstr ""
+
+msgid "Edit presets"
 msgstr ""
 
 msgid "Edit source"
@@ -3041,9 +3059,6 @@ msgstr ""
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr ""
 
-msgid "Leave the layout"
-msgstr ""
-
 msgid "Left"
 msgstr ""
 
@@ -3051,6 +3066,9 @@ msgid "Left and right arrows move it a step."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
+msgid "Left as it is"
 msgstr ""
 
 msgid "Left rail"
@@ -3832,6 +3850,9 @@ msgstr ""
 msgid "No wait"
 msgstr ""
 
+msgid "No zones"
+msgstr ""
+
 msgid "Noise reduction"
 msgstr ""
 
@@ -3946,6 +3967,9 @@ msgid "Nothing"
 msgstr ""
 
 msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
+msgid "Nothing has changed since it was saved."
 msgstr ""
 
 #, python-brace-format
@@ -4093,9 +4117,6 @@ msgid "On this computer"
 msgstr ""
 
 msgid "One picture"
-msgstr ""
-
-msgid "One picture layout"
 msgstr ""
 
 msgid "One-push automatic"
@@ -5058,9 +5079,6 @@ msgstr ""
 msgid "Rename layout"
 msgstr ""
 
-msgid "Rename preset"
-msgstr ""
-
 msgid "Rename this layout."
 msgstr ""
 
@@ -5268,7 +5286,10 @@ msgstr ""
 msgid "Save as"
 msgstr ""
 
-msgid "Save current as…"
+msgid "Save as new"
+msgstr ""
+
+msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr ""
 
 msgid "Save in"
@@ -8361,6 +8382,9 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
+msgid "Undo delete"
+msgstr ""
+
 msgid "Undo what the AI changed"
 msgstr ""
 
@@ -8432,6 +8456,10 @@ msgid "Update this app"
 msgstr ""
 
 msgid "Update this unzipped folder in place instead of installing Telescope for your user."
+msgstr ""
+
+#, python-brace-format
+msgid "Update {name}"
 msgstr ""
 
 #, python-brace-format
@@ -9225,6 +9253,9 @@ msgctxt "search"
 msgid "audio sound voice input volume"
 msgstr ""
 
+msgid "auto exposure"
+msgstr ""
+
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
 msgstr ""
@@ -9280,6 +9311,9 @@ msgid "capped at {n}"
 msgstr ""
 
 msgid "centred"
+msgstr ""
+
+msgid "changed"
 msgstr ""
 
 msgid "close to throttling"
@@ -9495,6 +9529,9 @@ msgstr ""
 msgid "magenta"
 msgstr ""
 
+msgid "manual focus"
+msgstr ""
+
 msgctxt "search"
 msgid "mcp ai claude model assistant agent connect access read only"
 msgstr ""
@@ -9520,6 +9557,9 @@ msgstr ""
 
 msgctxt "search"
 msgid "mirror upside down"
+msgstr ""
+
+msgid "mirrored"
 msgstr ""
 
 msgid "modprobe -r failed"
@@ -9801,6 +9841,9 @@ msgstr ""
 
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
+msgstr ""
+
+msgid "upside down"
 msgstr ""
 
 msgctxt "search"
@@ -10127,6 +10170,12 @@ msgstr ""
 #, python-brace-format
 msgid "{n} s ago"
 msgstr ""
+
+#, python-brace-format
+msgid "{n} zone"
+msgid_plural "{n} zones"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} °C"

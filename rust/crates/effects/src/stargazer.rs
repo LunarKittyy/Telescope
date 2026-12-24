@@ -2000,6 +2000,23 @@ impl Plugin for StargazerPlugin {
     }
 
     /// A run isn't saved, so a restart never begins stacking.
+    fn preset_words(&self, saved: &Value) -> String {
+        match Mode::ALL.iter().find(|m| saved["mode"] == m.key()).unwrap_or(&Mode::Lucky) {
+            Mode::Lucky => tr("Lucky imaging"),
+            Mode::Live => tr("Live stack"),
+            Mode::Trails => tr("Star trails"),
+        }
+    }
+
+    /// The first shot is made up when photos are picked, which is no change.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        for map in [saved.as_object_mut(), now.as_object_mut()].into_iter().flatten() {
+            if map.shift_remove("shot_default") == Some(json!(true)) {
+                map.shift_remove("shot");
+            }
+        }
+    }
+
     fn get_config(&self) -> Value {
         let mut cfg = json!({
             "mode": self.mode.key(), "input": self.input.key(), "frames": self.frames, "keep": self.keep, "interval": self.trail_s,

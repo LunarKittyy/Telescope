@@ -2,6 +2,7 @@
 //! the window, so the words stay English like Copy diagnostics. The MCP server lists and checks changes with it, and the
 //! writes still go through the plugin's own `apply_preset` so its own checks apply.
 
+use crate::i18n::tr;
 use serde_json::{json, Map, Value};
 
 /// What values a setting takes.
@@ -162,6 +163,38 @@ pub fn leaf_changes(before: &Value, after: &Value) -> Vec<(String, Value, Value)
         .filter(|p| was.get(*p) != now.get(*p))
         .map(|p| (p.clone(), was.get(p).cloned().unwrap_or(Value::Null), now.get(p).cloned().unwrap_or(Value::Null)))
         .collect()
+}
+
+/// Whether settings `now` were changed away from what a preset `saved`. A setting the preset doesn't have only counts when `defaults` doesn't
+/// have it either: it came with an update, or the preset leaves it out.
+pub fn moved_away(saved: &Value, now: &Value, defaults: &Value) -> bool {
+    let flat = |v: &Value| { let mut out = std::collections::BTreeMap::new(); leaves(v, "", &mut out); out };
+    let (saved, now, defaults) = (flat(saved), flat(now), flat(defaults));
+    saved.iter().any(|(path, was)| match now.get(path).or_else(|| defaults.get(path)) {
+        Some(is) => !alike(was, is),
+        None => true,
+    }) || now.keys().any(|path| !saved.contains_key(path) && !defaults.contains_key(path))
+}
+
+/// The same setting, give or take the rounding of a saved number.
+fn alike(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| alike(a, b)),
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| alike(v, w))),
+        _ => match (a.as_f64(), b.as_f64()) {
+            (Some(x), Some(y)) => (x - y).abs() <= 1e-3 * x.abs().max(y.abs()).min(1.0),
+            _ => a == b,
+        },
+    }
+}
+
+/// "On" or "Off" for settings with an on switch, "Saved" for others.
+pub fn on_words(saved: &Value) -> String {
+    match saved.get("on").or_else(|| saved.get("enabled")).and_then(Value::as_bool) {
+        Some(true) => tr("On"),
+        Some(false) => tr("Off"),
+        None => tr("Saved"),
+    }
 }
 
 /// Whether two setting values are the same, counting 3 and 3.0 as one number (a plugin can hold a whole number its check gave as a float).

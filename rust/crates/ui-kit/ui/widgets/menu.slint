@@ -4,6 +4,9 @@
 import { Theme } from "../theme.slint";
 import { Motion, Fade, Pop } from "motion.slint";
 import { Grip } from "fine.slint";
+import { FlickBar } from "scroll.slint";
+import { Icon } from "basics.slint";
+import { KeyCaps } from "tip.slint";
 
 // Kind "menu": a raised surface with `r-ctl` corners and a soft shadow, no line round it. It pops in from a little under its size and
 // fades in when it is made, and goes the same way when `leaving` is set (the owner keeps the pop-up until a `Gone` says it has gone).
@@ -37,6 +40,48 @@ export component MenuSurface inherits Rectangle {
     }
 }
 
+// Kind "helper". The rows of a menu, which scroll with a bar beside them where there are more than fit. A row says when it becomes the
+// current one (`keep`), so the arrow keys take the list with them.
+export component MenuRows inherits Rectangle {
+    out property <string> control-kind: "helper";
+    out property <length> content: rows.preferred-height;
+    out property <bool> tall: content > root.height + 0.5px;
+    preferred-height: content;
+    preferred-width: rows.preferred-width;
+    min-width: rows.min-width;
+    public function keep(y: length, height: length) {
+        let room = Theme.u(2.5);
+        // Only when it is out of sight: writing the place stops the wheel's motion
+        if (y - room < -flick.viewport-y) { flick.viewport-y = min(0px, room - y); }
+        else if (y + height + room > root.height - flick.viewport-y) { flick.viewport-y = min(0px, root.height - y - height - room); }
+    }
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.width;
+        viewport-height: rows.preferred-height;
+        interactive: tall;
+        rows := VerticalLayout {
+            x: 0px;
+            width: root.width - (tall ? Theme.u(3) : 0px);
+            padding: Theme.u(2.5);
+            @children
+        }
+    }
+    if tall: FlickBar {
+        x: parent.width - self.width - Theme.u(1);
+        y: Theme.u(1);
+        width: Theme.u(3);
+        height: parent.height - Theme.u(2);
+        content: flick.viewport-height;
+        viewport: flick.height;
+        position <=> flick.viewport-y;
+        least-thumb: Theme.u(12);
+        thumb-radius: Theme.u(1.5);
+        pages: false;
+    }
+}
+
 // A row of a menu, or a divider (`separator`). `current` is the row the pointer or the keys are on. The release of the right-click that
 // opened the menu can land on a row and is not a pick.
 export component MenuItem inherits Rectangle {
@@ -47,6 +92,11 @@ export component MenuItem inherits Rectangle {
     in property <length> wrap-at;
     in property <bool> enabled: true;
     in property <bool> current;
+    // Room for a tick before the title, and the tick (the one in use)
+    in property <bool> ticks;
+    in property <bool> ticked;
+    // The shortcut that does the same
+    in property <[string]> keys;
     callback hovered;
     callback left;
     callback activate;
@@ -70,6 +120,7 @@ export component MenuItem inherits Rectangle {
         accessible-item-selectable: true;
         accessible-item-selected: root.current;
         accessible-label: root.title;
+        accessible-description: root.ticked ? @tr("In use") : "";
         accessible-enabled: root.enabled;
         accessible-action-default => { if (root.enabled) { root.activate(); } }
         touch := TouchArea {
@@ -90,10 +141,25 @@ export component MenuItem inherits Rectangle {
                 }
             }
         }
+        if root.ticked: Icon {
+            x: Theme.u(2);
+            y: (parent.height - self.height) / 2;
+            width: Theme.u(7);
+            height: Theme.u(7);
+            source: @image-url("../icons/check.svg");
+            tint: Theme.ok;
+        }
+        caps := KeyCaps {
+            x: parent.width - self.width - Theme.u(2);
+            y: (parent.height - self.height) / 2;
+            width: self.preferred-width;
+            height: Theme.u(8);
+            keys: root.keys;
+        }
         Text {
-            x: Theme.u(4);
+            x: root.ticks ? Theme.u(11.5) : Theme.u(4);
             y: -1phx;
-            width: parent.width - Theme.u(8);
+            width: max(0px, parent.width - self.x - (root.keys.length > 0 ? caps.width + Theme.u(6) : Theme.u(4)));
             height: parent.height;
             text: root.title;
             font-family: Theme.font;

@@ -255,3 +255,84 @@ fn a_preset_made_before_a_plugin_existed_leaves_that_plugin_alone() {
     assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 1.2);
     assert_eq!(s.plugin_config("name_tag").unwrap()["name"], "Sam");
 }
+
+/// The cards whose settings no longer are the preset's.
+fn changed(s: &State, preset: &Value) -> Vec<String> {
+    [("camera_control", "camera"), ("stream_output", "stream"), ("transforms", "transforms"), ("name_tag", "name_tag"), ("framing", "framing")].iter()
+        .filter(|(plugin, key)| preset.get(*key).is_some_and(|saved| s.preset_changed(plugin, saved))).map(|(plugin, _)| plugin.to_string()).collect()
+}
+
+#[test]
+fn what_moves_by_itself_leaves_a_preset_unchanged_and_what_a_person_moves_doesnt() {
+    use telescope_effects::framing::FramingPlugin;
+    let plugins = || -> Vec<Box<dyn Plugin>> { vec![Box::new(CameraControl::new()), Box::new(FramingPlugin::new())] };
+    let (mut s, path) = fresh(plugins());
+    s.selected = Some("phone".into());
+    let stream = StreamInfo { source_id: "phone".into(), url: "https://phone/v1/video".into(), session: 0 };
+    let sizes = json!([{"width": 1920, "height": 1080}, {"width": 1280, "height": 720}]);
+    let cams = json!([{"id": "0", "label": "Back camera", "focalMm": 24, "current": true, "maxFps": 60, "supportedSizes": sizes, "h264Sizes": sizes,
+                       "isoRange": [50, 3200], "exposureRangeNs": [100000, 100000000]}]);
+    let state = |iso: i64, shutter: i64| json!({"codecs": ["h264", "mjpeg"], "codec": "h264", "cameras": cams, "auto": true, "iso": iso, "exposure_ns": shutter,
+                                               "stream_width": 1920, "stream_height": 1080});
+    // Saved before the phone was there, and it is still the same once the phone names its lens and sizes
+    set(&mut s, "framing", json!({"on": true}));
+    save_as(&mut s, "Talking");
+    let preset = |s: &State| s.plugin_config("presets").unwrap()["presets"][0].clone();
+    let everyone = |s: &mut State, state: &Value| for name in ["camera_control", "stream_output", "transforms", "framing"] {
+        let i = s.index(name).unwrap();
+        s.call(i, |p, host| p.on_phone_state(host, state));
+    };
+    for name in ["camera_control", "stream_output", "transforms", "framing"] {
+        let i = s.index(name).unwrap();
+        s.call(i, |p, host| p.on_stream_start(host, &stream));
+    }
+    everyone(&mut s, &state(100, 10_000_000));
+    s.deliver_events();
+    assert_eq!(changed(&s, &preset(&s)), Vec::<String>::new());
+    ui(&mut s, "update-clicked", vec![]);
+
+    // Automatic exposure finds other values, and Auto framing moves the picture
+    everyone(&mut s, &state(1600, 40_000_000));
+    let i = s.index("framing").unwrap();
+    s.call(i, |_, host| {
+        assert!(host.take_view("framing"));
+        host.steer_view("framing", 2.5, 0.4, -0.3);
+    });
+    s.deliver_events();
+    everyone(&mut s, &state(800, 20_000_000));
+    s.deliver_events();
+    assert_eq!(changed(&s, &preset(&s)), Vec::<String>::new());
+
+    // The next start finds nothing changed either
+    assert!(s.save_now());
+    let next = state_on(&path, plugins());
+    assert_eq!(next.plugin_config("presets").unwrap()["in_use"], "Talking");
+    assert_eq!(changed(&next, &preset(&next)), Vec::<String>::new());
+
+    // By hand it counts, and putting it back doesn't
+    for (plugin, key, off, on) in [("name_tag", "name", json!("Sam"), json!("")), ("transforms", "flip_h", json!(true), json!(false)), ("transforms", "distortion", json!(0.2), json!(0.0))] {
+        let mut cfg = s.plugin_config(plugin).unwrap();
+        cfg[key] = off;
+        set(&mut s, plugin, cfg.clone());
+        assert_eq!(changed(&s, &preset(&s)), [plugin], "{key}");
+        cfg[key] = on;
+        set(&mut s, plugin, cfg);
+        assert_eq!(changed(&s, &preset(&s)), Vec::<String>::new(), "{key} put back");
+    }
+}
+
+/// Presets, shortcuts and Stream Deck keys from 5.4.1 name a preset, and the file has nothing about which is in use.
+#[test]
+fn presets_from_before_the_window_work_as_they_did() {
+    let (mut s, _) = fresh(vec![]);
+    let old = json!({"presets": [{"name": "A", "transforms": {"zoom": 1.5, "flip_h": true}, "composite": {"on": true}}, {"name": "B", "transforms": {"zoom": 2.0}}]});
+    set(&mut s, "presets", old.clone());
+    assert_eq!(s.plugin_config("presets").unwrap(), old);
+    let i = s.index("presets").unwrap();
+    assert_eq!(s.call(i, |p, host| p.run_action(host, "presets.apply", &json!({"name": "B"}))).unwrap(), Some("Preset: B".into()));
+    assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 2.0);
+    s.call(i, |p, host| p.run_action(host, "presets.cycle", &json!({"op": "next"})));
+    assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 1.5);
+    let presets = s.plugin_config("presets").unwrap();
+    assert_eq!((&presets["presets"], &presets["in_use"], presets.get("in_use_took")), (&old["presets"], &json!("A"), None));
+}

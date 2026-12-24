@@ -1203,6 +1203,23 @@ impl Plugin for WebcamPlugin {
         out
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        let Some(cam) = saved["cameras"].get(&self.selected_key).and_then(Value::as_object).map(CamCfg::from_json) else { return String::new() };
+        let size = cam.size.map_or_else(|| tr("Auto"), |(w, h)| format!("{w} × {h}"));
+        std::iter::once(size).chain(cam.fps.map(|fps| format!("{fps} fps"))).collect::<Vec<_>>().join(", ")
+    }
+
+    /// A preset only touches the camera picked now, and what it doesn't say about it stays as it is.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        *saved = saved["cameras"].get(&self.selected_key).cloned().unwrap_or_else(|| json!({}));
+        *now = now["cameras"].get(&self.selected_key).cloned().unwrap_or_else(|| json!({}));
+        for at in ["", "/controls"] {
+            if let Some(map) = now.pointer_mut(at).and_then(Value::as_object_mut) {
+                map.retain(|key, _| saved.pointer(at).is_some_and(|s| s.get(key).is_some()));
+            }
+        }
+    }
+
     fn get_config(&self) -> Value {
         let s = self.shared.settings.lock().unwrap();
         let mut keys: Vec<&String> = s.keys().collect();

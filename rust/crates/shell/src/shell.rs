@@ -822,14 +822,14 @@ impl State {
         }
     }
 
-    /// What plugin i leaves for a preset, read like read_config.
-    fn read_preset_config(&self, i: usize, picks: &[(String, String)]) -> Option<Value> {
+    /// What plugin i says about a preset, read like read_config.
+    fn read_preset<R>(&self, i: usize, read: impl FnOnce(&dyn Plugin) -> R) -> Option<R> {
         let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
         let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| plugin.preset_config_with(picks)) {
+        match telescope_core::diagnostics::catch_plugin(|| read(plugin.as_ref())) {
             Ok(v) => Some(v),
             Err(panic) => {
-                self.stop_later(i, format!("preset_config: {}", panic_text(panic.as_ref())));
+                self.stop_later(i, format!("reading a preset: {}", panic_text(panic.as_ref())));
                 None
             }
         }
@@ -1817,6 +1817,7 @@ impl State {
             self.save_failure_notified = false;
             self.unsaved_profiles.clear();
             self.unsaved_copies.clear();
+            self.bus.emit(Event::SettingsSaved);
             for old in std::mem::take(&mut self.forget_after_save) {
                 self.forget_device_settings(&old);
             }
@@ -2179,19 +2180,25 @@ impl State {
     }
 
     pub fn plugin_preset_config(&self, name: &str) -> Option<Value> {
-        self.plugin_preset_config_with(name, &[])
+        self.read_preset(self.index(name)?, |p| p.preset_config()).filter(Value::is_object)
     }
 
-    /// What a plugin leaves for a preset given the answers to its preset_options().
-    pub fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        let i = self.index(name)?;
-        self.read_preset_config(i, picks).filter(Value::is_object)
+    pub fn preset_update(&self, name: &str, saved: &Value) -> Option<Value> {
+        self.read_preset(self.index(name)?, |p| p.preset_update(saved)).filter(Value::is_object)
     }
 
-    /// The questions plugin `name` adds to the Save preset dialog.
-    pub fn plugin_preset_options(&self, name: &str) -> Vec<telescope_core::PresetOption> {
-        let Some(plugin) = self.index(name).and_then(|i| self.slots.get(i)).filter(|s| s.stopped.is_none()).and_then(|s| s.plugin.as_ref()) else { return Vec::new() };
-        telescope_core::diagnostics::catch_plugin(|| plugin.preset_options()).unwrap_or_default()
+    pub fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.index(name).and_then(|i| self.read_preset(i, |p| p.preset_words(saved))).unwrap_or_default()
+    }
+
+    pub fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        let Some(i) = self.index(name) else { return false };
+        let defaults = &self.slots[i].defaults;
+        self.read_preset(i, |p| {
+            let (mut saved, mut now) = (saved.clone(), p.preset_config());
+            p.preset_compare(&mut saved, &mut now);
+            telescope_core::settings::moved_away(&saved, &now, defaults)
+        }).unwrap_or(false)
     }
 
     /// The built-in plugins off this run, the way the Plugins tab and diagnostics count them.

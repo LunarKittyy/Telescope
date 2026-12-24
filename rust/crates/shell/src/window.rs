@@ -673,7 +673,15 @@ impl Window {
             let chips = first.map(|b| crate::keys::key_chips(&b.text)).unwrap_or_default().into_iter().map(|k| SValue::String(k.into())).collect::<Vec<_>>();
             SValue::Model(slint::ModelRc::new(slint::VecModel::from(chips)))
         });
-        for callback in ["add", "edit"] {
+        let state = self.state.clone();
+        let _ = self.ui.set_global_callback("Shortcuts", "choice-chips", move |args| {
+            let [SValue::String(action), SValue::String(value), ..] = args else { return SValue::Model(Default::default()) };
+            let st = state.borrow();
+            let entry = st.shortcut_menu.iter().flat_map(|(_, b)| b).find(|b| b.action == action.as_str() && b.value == value.as_str());
+            let chips = entry.map(|b| crate::keys::key_chips(&b.text)).unwrap_or_default().into_iter().map(|k| SValue::String(k.into())).collect::<Vec<_>>();
+            SValue::Model(slint::ModelRc::new(slint::VecModel::from(chips)))
+        });
+        for callback in ["add", "edit", "open-for"] {
             let weak = Rc::downgrade(self);
             let _ = self.ui.set_global_callback("Shortcuts", callback, move |args| {
                 let Some(w) = weak.upgrade() else { return SValue::Void };

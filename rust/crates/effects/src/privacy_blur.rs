@@ -296,6 +296,7 @@ impl Plugin for PrivacyBlurPlugin {
             needs_vision: true,
             limited: true,
             in_presets: true,
+            presets_for_all: true,
             frame_stage: FrameStage::Privacy,
             ..Default::default()
         }

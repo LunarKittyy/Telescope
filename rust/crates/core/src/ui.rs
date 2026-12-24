@@ -124,6 +124,9 @@ pub struct ShortcutEntry {
     pub action: String,
     /// Its keys and what it does: "Ctrl+Alt+M: Mute".
     pub text: String,
+    /// What it picks, for an action with a choice (the preset's name).
+    #[serde(default)]
+    pub value: String,
 }
 
 /// A key event in one of Telescope's windows, as Slint gives it (KeyEvent): text is the key's text, special keys as

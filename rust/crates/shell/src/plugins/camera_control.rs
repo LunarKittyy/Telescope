@@ -2678,6 +2678,41 @@ impl Plugin for CameraControl {
         ]
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        let on = |key: &str| saved[key] == true;
+        let mut words = Vec::new();
+        let lens = self.lenses.cameras.iter().find(|c| c["id"].is_string() && c["id"] == saved["lens"]);
+        if let Some(mm) = lens.and_then(|c| c["focalMm"].as_i64()).filter(|mm| *mm > 0) {
+            words.push(format!("{mm} mm"));
+        }
+        match (on("exp_manual"), saved["iso"].as_i64(), saved["shutter_ns"].as_f64().filter(|ns| *ns > 0.0)) {
+            (true, Some(iso), Some(ns)) => words.push(format!("ISO {iso}, {}", if ns < 1e9 { format!("1/{:.0} s", 1e9 / ns) } else { format!("{:.1} s", ns / 1e9) })),
+            _ => words.push(tr("auto exposure")),
+        }
+        if let (true, Some(kelvin)) = (on("wb_manual"), saved["wb_kelvin"].as_i64()) {
+            words.push(format!("{kelvin} K"));
+        }
+        if on("focus_manual") {
+            words.push(tr("manual focus"));
+        }
+        words.join(", ")
+    }
+
+    /// A value the phone picks itself while its auto mode is on is no change.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        for (mode, values) in [("exp_manual", &["iso", "shutter_ns", "exp_half"][..]), ("wb_manual", &["wb_kelvin", "wb_tint"]), ("focus_manual", &["focus_diopters"])] {
+            if saved[mode] != true && now[mode] != true {
+                for map in [saved.as_object_mut(), now.as_object_mut()].into_iter().flatten() {
+                    map.retain(|key, _| !values.contains(&key.as_str()));
+                }
+            }
+        }
+        // A preset from before the lenses were known leaves the lens alone
+        if saved["lens"].is_null() {
+            now["lens"] = Value::Null;
+        }
+    }
+
     fn get_config(&self) -> Value {
         self.person.clone()
     }

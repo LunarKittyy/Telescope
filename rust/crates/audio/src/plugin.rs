@@ -1412,6 +1412,14 @@ impl Plugin for MicrophonePlugin {
         ]
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        let state = telescope_core::settings::on_words(saved);
+        match saved["gain_db"].as_i64().unwrap_or(0) as i32 {
+            0 => state,
+            gain => format!("{state}, {} dB", signed_db(gain)),
+        }
+    }
+
     fn get_config(&self) -> Value {
         let mut cfg = json!({"enabled": self.pending.unwrap_or(self.enabled), "gain_db": self.gain_db, "auto_level": self.auto_level,
                              "noise_reduction": self.noise_reduction});

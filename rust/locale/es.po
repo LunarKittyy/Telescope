@@ -139,6 +139,9 @@ msgstr ""
 "\n"
 "¿Abrir el registro?"
 
+msgid "A preset of how everything is set now."
+msgstr ""
+
 msgid "A record of what the app did to help track down a problem"
 msgstr "Un registro de lo que hizo la app para ayudar a detectar problemas"
 
@@ -271,6 +274,9 @@ msgctxt "plugins"
 msgid "All"
 msgstr "Todos"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "Todos los pasos del fotograma"
 
@@ -328,6 +334,9 @@ msgstr "Activarla también en cada inicio"
 
 msgid "Also works while another app is in front"
 msgstr "También funciona mientras otra app está en primer plano"
+
+msgid "Alt with an arrow key moves a row"
+msgstr ""
 
 msgid "Always fix lens distortion."
 msgstr "Corrige siempre la distorsión del lente."
@@ -418,6 +427,9 @@ msgid "Another device on this network has this computer's name. Bookmarks with t
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another preset has this name"
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
@@ -736,9 +748,6 @@ msgstr "Curvas de brillo, tono y saturación."
 msgid "Bring forward"
 msgstr "Traer adelante"
 
-msgid "Bring this layout"
-msgstr "Usar este diseño"
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "Ágil"
@@ -940,6 +949,9 @@ msgstr "Cambia las teclas de este atajo."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Cambia el aspecto de la imagen con ruedas de color, curvas y archivos LUT."
+
+msgid "Changed"
+msgstr ""
 
 msgid "Channel"
 msgstr "Canal"
@@ -1689,6 +1701,9 @@ msgstr "Elimina la carpeta de este complemento de la carpeta de complementos."
 msgid "Delete to reset"
 msgstr ""
 
+msgid "Deleted"
+msgstr ""
+
 msgid "Denoise"
 msgstr "Reducción de ruido"
 
@@ -1935,6 +1950,9 @@ msgstr "Editar"
 
 msgid "Edit picture"
 msgstr "Editar imagen"
+
+msgid "Edit presets"
+msgstr ""
 
 msgid "Edit source"
 msgstr "Editar fuente"
@@ -3050,9 +3068,6 @@ msgstr "Inclinarse"
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "No modifica los detalles más pequeños que este valor para mantener paredes y piel suaves."
 
-msgid "Leave the layout"
-msgstr "Dejar el diseño como está"
-
 msgid "Left"
 msgstr "Izquierda"
 
@@ -3060,6 +3075,9 @@ msgid "Left and right arrows move it a step."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
+msgid "Left as it is"
 msgstr ""
 
 msgid "Left rail"
@@ -3841,6 +3859,9 @@ msgstr "Sin transmisión"
 msgid "No wait"
 msgstr "Sin espera"
 
+msgid "No zones"
+msgstr ""
+
 msgid "Noise reduction"
 msgstr "Reducción de ruido"
 
@@ -3956,6 +3977,9 @@ msgstr "Nada"
 
 msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
 msgstr "No se cambió nada. Haz clic de nuevo en Permitir y elige Sí cuando Windows lo pida."
+
+msgid "Nothing has changed since it was saved."
+msgstr ""
 
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
@@ -4103,9 +4127,6 @@ msgstr "En esta computadora"
 
 msgid "One picture"
 msgstr "Una sola imagen"
-
-msgid "One picture layout"
-msgstr "Diseño de imagen única"
 
 msgid "One-push automatic"
 msgstr "Automático de un toque"
@@ -5067,9 +5088,6 @@ msgstr "Cambiar nombre"
 msgid "Rename layout"
 msgstr "Cambiar nombre del diseño"
 
-msgid "Rename preset"
-msgstr "Cambiar nombre del preajuste"
-
 msgid "Rename this layout."
 msgstr "Cambiar el nombre de este diseño."
 
@@ -5277,8 +5295,11 @@ msgstr "Guarda y carga grupos de configuraciones con un solo clic."
 msgid "Save as"
 msgstr "Guardar como"
 
-msgid "Save current as…"
-msgstr "Guardar actual como…"
+msgid "Save as new"
+msgstr ""
+
+msgid "Save how everything is set now in this preset, for the cards that are on."
+msgstr ""
 
 msgid "Save in"
 msgstr "Guardar en"
@@ -8402,6 +8423,9 @@ msgstr "Se deshizo lo que cambió la IA, excepto {n} que no se pudo restaurar"
 msgid "Undo"
 msgstr "Deshacer"
 
+msgid "Undo delete"
+msgstr ""
+
 msgid "Undo what the AI changed"
 msgstr "Deshacer lo que cambió la IA"
 
@@ -8474,6 +8498,10 @@ msgstr "Actualizar esta app"
 
 msgid "Update this unzipped folder in place instead of installing Telescope for your user."
 msgstr "Actualiza esta carpeta descomprimida en su lugar en vez de instalar Telescope para tu usuario."
+
+#, python-brace-format
+msgid "Update {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
@@ -9266,6 +9294,9 @@ msgctxt "search"
 msgid "audio sound voice input volume"
 msgstr "audio sonido voz entrada volumen audio sound voice input volume"
 
+msgid "auto exposure"
+msgstr ""
+
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
 msgstr "encuadre automático encuadre auto cara cabeza cuerpo seguimiento ahorro de energía efectos más ligeros procesador batería auto framing face head body tracking power saving lighter effects processor battery"
@@ -9322,6 +9353,9 @@ msgstr "limitada a {n}"
 
 msgid "centred"
 msgstr "centrado"
+
+msgid "changed"
+msgstr ""
 
 msgid "close to throttling"
 msgstr "cerca de limitar el rendimiento"
@@ -9536,6 +9570,9 @@ msgstr "reducido a {n} debido a la conexión"
 msgid "magenta"
 msgstr "magenta"
 
+msgid "manual focus"
+msgstr ""
+
 msgctxt "search"
 msgid "mcp ai claude model assistant agent connect access read only"
 msgstr "mcp ia inteligencia artificial claude modelo asistente agente conectar acceso solo lectura ai model assistant agent connect access read only"
@@ -9562,6 +9599,9 @@ msgstr "reflejar espejo mirror"
 msgctxt "search"
 msgid "mirror upside down"
 msgstr "reflejar de cabeza invertir vertical horizontal voltear mirror upside down"
+
+msgid "mirrored"
+msgstr ""
 
 msgid "modprobe -r failed"
 msgstr "modprobe -r falló"
@@ -9843,6 +9883,9 @@ msgstr "arriba"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "actualizar actualizacion nueva version version descargar instalar ultima update upgrade new version release download install latest"
+
+msgid "upside down"
+msgstr ""
 
 msgctxt "search"
 msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
@@ -10168,6 +10211,12 @@ msgstr "{n} s"
 #, python-brace-format
 msgid "{n} s ago"
 msgstr "hace {n} s"
+
+#, python-brace-format
+msgid "{n} zone"
+msgid_plural "{n} zones"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} °C"
@@ -10545,6 +10594,9 @@ msgstr "∞"
 
 #~ msgid "Brightens or darkens the darker parts"
 #~ msgstr "Aclara u oscurece las partes más oscuras"
+
+#~ msgid "Bring this layout"
+#~ msgstr "Usar este diseño"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "¿El navegador dice que la conexión no es privada?"
@@ -11186,6 +11238,9 @@ msgstr "∞"
 #~ msgid "Keys for Telescope's controls, with how much each one changes. Right-click most controls to add one for it."
 #~ msgstr "Teclas para los controles de Telescope, con cuánto cambia cada uno. Haz clic derecho en la mayoría de los controles para agregarles uno."
 
+#~ msgid "Leave the layout"
+#~ msgstr "Dejar el diseño como está"
+
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "A la izquierda de la línea, la vista previa muestra la imagen sin la gradación (las aplicaciones siempre la reciben con gradación)"
 
@@ -11505,6 +11560,9 @@ msgstr "∞"
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "Una vez que la instalación de VB-Cable indique que ha finalizado, reinicia la computadora, luego desactiva y activa esto."
 
+#~ msgid "One picture layout"
+#~ msgstr "Diseño de imagen única"
+
 #~ msgid "Only High quality cutout works on this computer's processor."
 #~ msgstr "Solo el recorte de alta calidad funciona en el procesador de esta computadora."
 
@@ -11767,6 +11825,9 @@ msgstr "∞"
 #~ msgid "Rename phone"
 #~ msgstr "Cambiar nombre del teléfono"
 
+#~ msgid "Rename preset"
+#~ msgstr "Cambiar nombre del preajuste"
+
 #~ msgid "Rename this computer"
 #~ msgstr "Cambiar el nombre de esta computadora"
 
@@ -11800,6 +11861,9 @@ msgstr "∞"
 
 #~ msgid "Save as…"
 #~ msgstr "Guardar como…"
+
+#~ msgid "Save current as…"
+#~ msgstr "Guardar actual como…"
 
 #~ msgid "Save the grade, LUT included, as a .cube file for other apps"
 #~ msgstr "Guarda la gradación, con el LUT incluido, como archivo .cube para otras apps"

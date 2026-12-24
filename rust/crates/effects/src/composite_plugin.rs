@@ -25,7 +25,7 @@ use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::PipelineFrame;
 use telescope_core::output::Outputs;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, PresetOption, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -999,6 +999,7 @@ impl Plugin for CompositePlugin {
             optional: true,
             // a preset can be a scene: "face big, desk small" for talking, side by side for a demo
             in_presets: true,
+            presets_for_all: true,
             // it's about the Telescope camera's stream, whichever one the panels show
             follows_focus: false,
             ..Default::default()
@@ -1226,23 +1227,21 @@ impl Plugin for CompositePlugin {
         cfg
     }
 
-    fn preset_options(&self) -> Vec<PresetOption> {
-        vec![PresetOption {
-            id: "layout".into(),
-            label: tr("One picture layout"),
-            items: vec![("layout".into(), tr("Bring this layout")), ("keep".into(), tr("Leave the layout"))],
-        }]
-    }
-
-    /// "Leave the layout" saves no layout, so applying it leaves whatever the picture shows when it's applied.
-    fn preset_config_with(&self, picks: &[(String, String)]) -> Value {
+    /// A preset that leaves the layout alone goes on doing so.
+    fn preset_update(&self, saved: &Value) -> Value {
         let mut cfg = self.preset_config();
-        if picks.iter().any(|(id, v)| id == "layout" && v == "keep") {
-            if let Value::Object(map) = &mut cfg {
-                map.remove("layout");
-            }
+        if let (None, Some(map)) = (saved.get("layout"), cfg.as_object_mut()) {
+            map.shift_remove("layout");
         }
         cfg
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        let state = telescope_core::settings::on_words(saved);
+        match saved["layout"]["name"].as_str().filter(|name| saved["on"] == true && !name.is_empty()) {
+            Some(name) => format!("{state}, {name}"),
+            None => state,
+        }
     }
 
     /// A preset brings back whether the picture is on and how it looks, and leaves the saved layouts alone. One saved without a layout leaves the current one.
