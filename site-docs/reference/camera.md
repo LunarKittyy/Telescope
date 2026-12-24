@@ -104,9 +104,6 @@ The button has the name of the preset in use, with **changed** next to it when s
 Update
 : Saves how everything is set now in the preset in use. Cards the preset leaves alone stay out of it.
 
-Save as new
-: Saves a new preset for the camera you picked.
-
 Edit presets
 : Opens a window with every preset. Drag them into another order (or Alt and an arrow key), rename, copy or delete them, or give one a keyboard shortcut. A deleted preset can be brought back until you close the window. On the right is what the preset saved, with a switch for each card. A card that is switched off stays the way it is when you pick the preset.
 

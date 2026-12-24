@@ -3,7 +3,7 @@
 //!
 //! Holds the camera from app start to quit except while a stream has it (a stream with the camera off doesn't). The size follows
 //! the stream (the Setup canvas, or the size the last stream opened at) so a call that's already watching keeps working when the
-//! phone takes over. The extra cameras Add camera sets up show it too while nothing streams to them. Another plugin can also ask
+//! phone takes over. The extra cameras the Cameras window sets up show it too while nothing streams to them. Another plugin can also ask
 //! for it in place of the shown stream's picture (cover_requested on the bus).
 
 use telescope_core::i18n::Fields;

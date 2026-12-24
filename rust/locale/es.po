@@ -191,9 +191,6 @@ msgstr "Agrega un brillo suave alrededor de las partes brillantes, como un lente
 msgid "Add a source"
 msgstr "Agregar fuente"
 
-msgid "Add camera"
-msgstr "Agregar cámara"
-
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Agrega contraste a los detalles medianos para que una imagen plana se vea menos apagada, o usa valores menores a 0 para suavizarla."
 
@@ -221,6 +218,9 @@ msgstr "Agrega efectos divertidos como clones, una capa de invisibilidad, pintur
 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Agrega fuentes, elige una y conecta un teléfono por Wi-Fi o USB."
+
+msgid "Add the virtual cameras this one needs."
+msgstr ""
 
 #, python-brace-format
 msgid "Add {name}"
@@ -843,6 +843,9 @@ msgstr "Cámara {id} (trasera)"
 msgid "Camera {id} (front)"
 msgstr "Cámara {id} (frontal)"
 
+msgid "Cameras"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr "Cámaras y enlace USB"
 
@@ -916,6 +919,9 @@ msgstr "Orden de las tarjetas"
 msgid "Centre cross"
 msgstr "Cruz central"
 
+msgid "Change"
+msgstr ""
+
 msgid "Change address"
 msgstr ""
 
@@ -949,6 +955,10 @@ msgstr "Cambia las teclas de este atajo."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Cambia el aspecto de la imagen con ruedas de color, curvas y archivos LUT."
+
+#, python-brace-format
+msgid "Change what goes to {camera}"
+msgstr ""
 
 msgid "Changed"
 msgstr ""
@@ -1036,6 +1046,9 @@ msgstr "Elegir"
 msgid "Choose APK"
 msgstr "Elegir APK"
 
+msgid "Choose a phone, a webcam or another source."
+msgstr ""
+
 msgid "Choose a picture"
 msgstr "Elegir una imagen"
 
@@ -1045,6 +1058,9 @@ msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "Elegir una pantalla de espera"
+
+msgid "Choose another source for this camera."
+msgstr ""
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
 msgstr "Elige cuánto se mueve la app. Sistema sigue la opción de animaciones de tu escritorio."
@@ -1057,6 +1073,9 @@ msgstr "Elegir imagen"
 
 msgid "Choose the picture apps see on the virtual camera while nothing is streaming."
 msgstr "Elige la imagen que ven las apps en la cámara virtual mientras no se transmite nada."
+
+msgid "Choose what goes to each virtual camera and stream several at the same time."
+msgstr ""
 
 msgid "Choose what turns the sign on."
 msgstr "Elige qué enciende el letrero."
@@ -1151,6 +1170,9 @@ msgstr "Fiesta de clones"
 
 msgid "Close"
 msgstr "Cerrar"
+
+msgid "Close the list"
+msgstr ""
 
 msgid "Close the setup guide"
 msgstr "Cerrar la guía de configuración"
@@ -1508,6 +1530,10 @@ msgid "Couldn't start the phone's camera"
 msgstr "No se pudo iniciar la cámara del teléfono"
 
 #, python-brace-format
+msgid "Couldn't start {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start {n} plugin"
 msgid_plural "Couldn't start {n} plugins"
 msgstr[0] "No se pudo iniciar {n} complemento"
@@ -1857,6 +1883,9 @@ msgstr "Arrastra sobre la imagen para marcar un área. Esc cancela."
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "Arrastra sobre la vista previa para marcar un lugar a vigilar. Hasta cuatro."
+
+msgid "Drag it onto another camera to swap them."
+msgstr ""
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "Arrastra las esquinas a su lugar y luego presiona Enter. Esc cancela."
@@ -2450,9 +2479,6 @@ msgstr "Retrocede una línea."
 msgid "Go back to metering the exposure on your face."
 msgstr "Vuelve a medir la exposición en tu rostro."
 
-msgid "Go back to one camera. Use Add camera to set up the others again."
-msgstr "Vuelve a una sola cámara. Usa Agregar cámara para configurar las demás de nuevo."
-
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Pulsa Iniciar en Moblin con una transmisión Mobcam en el puerto 7790 (mobcam://localhost:7790)"
 
@@ -2943,6 +2969,12 @@ msgstr "Iris"
 msgid "Is this {name} again?"
 msgstr "¿Es {name} otra vez?"
 
+msgid "It couldn't start."
+msgstr ""
+
+msgid "It isn't connected."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
@@ -3067,6 +3099,9 @@ msgstr "Inclinarse"
 
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "No modifica los detalles más pequeños que este valor para mantener paredes y piel suaves."
+
+msgid "Leave this camera empty. The source stays in your sources."
+msgstr ""
 
 msgid "Left"
 msgstr "Izquierda"
@@ -4001,6 +4036,9 @@ msgstr "No hay coincidencias para \"{text}\". Prueba con menos palabras o descri
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "No es necesario cambiar nada. Se eliminaron los cambios anteriores de Auto."
 
+msgid "Nothing picked"
+msgstr ""
+
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr "¿No aparece nada? Prueba con otro cable, porque algunos solo cargan. En el teléfono, toca la notificación de USB y selecciona Transferencia de archivos para que la computadora lo reconozca. Después de eso, Telescope se encarga del cable."
 
@@ -4534,6 +4572,9 @@ msgstr "Elige Telescope en tu app"
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Elige un archivo LUT .cube para aplicarlo sobre el ajuste."
 
+msgid "Pick a camera"
+msgstr ""
+
 msgid "Pick a control and the key for it"
 msgstr "Elige un control y la tecla para asignarle"
 
@@ -5042,6 +5083,9 @@ msgstr "Quita la regla USB y vuelve a configurarla, porque la que hay en esta co
 
 msgid "Remove the download?"
 msgstr "¿Quieres eliminar la descarga?"
+
+msgid "Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."
+msgstr ""
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Quita el color del fondo de tus bordes y tu piel."
@@ -5699,6 +5743,10 @@ msgstr "Configura la cámara virtual, su tamaño, las cámaras adicionales y los
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Configura paso a paso la cámara virtual, la app del teléfono y la vinculación."
 
+#, python-brace-format
+msgid "Set up {camera}"
+msgstr ""
+
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Restablece los permisos de las apps de IA a los valores predeterminados. El registro de actividad y el historial de deshacer no se restablecen."
 
@@ -5908,6 +5956,9 @@ msgstr "Muestra a las personas a tu alrededor que tu cámara o micrófono están
 
 msgid "Show the people around you that your camera or microphone is in use."
 msgstr "Muestra a las personas a tu alrededor que tu cámara o micrófono están en uso."
+
+msgid "Show the running cameras together on Telescope."
+msgstr ""
 
 msgid "Show the sign on a web page"
 msgstr "Mostrar el letrero en una página web"
@@ -6261,8 +6312,15 @@ msgstr "Iniciar la cámara en LensLink"
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Inicia primero la transmisión para que Auto pueda analizar la imagen."
 
+msgid "Start this camera next to the ones that stream."
+msgstr ""
+
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "Inicia con la cámara del teléfono apagada y transmite solo su micrófono."
+
+#, python-brace-format
+msgid "Start {name}"
+msgstr ""
 
 msgid "Starting"
 msgstr "Iniciando"
@@ -6442,9 +6500,6 @@ msgstr "Endereza la hoja marcada."
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Transmite la cámara de un teléfono Android 12 o más reciente por adb, sin la app de Telescope."
 
-msgid "Stream another camera at the same time on a separate virtual camera."
-msgstr "Transmite otra cámara al mismo tiempo en una cámara virtual separada."
-
 msgid "Stream dropped - reconnecting"
 msgstr "Se interrumpió la transmisión - reconectando"
 
@@ -6580,6 +6635,9 @@ msgstr "Intercambia posición y tamaño con la transmisión que elijas."
 msgid "Switch every automatic adjustment back on."
 msgstr "Vuelve a activar todos los ajustes automáticos."
 
+msgid "Switch it on in Plugins and restart Telescope to use it."
+msgstr ""
+
 msgid "Switch off"
 msgstr "Desactivar"
 
@@ -6682,6 +6740,9 @@ msgstr "Toma fotos en máxima calidad con el teléfono o una DSLR, incluido RAW 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Toma una foto, una ráfaga o una serie con distintas exposiciones o distancias de enfoque."
 
+msgid "Take out"
+msgstr ""
+
 msgid "Take photo"
 msgstr "Tomar foto"
 
@@ -6713,6 +6774,10 @@ msgid "Take this stream out of the picture."
 msgstr "Saca esta transmisión de la imagen."
 
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
+
+#, python-brace-format
+msgid "Take {name} out"
 msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
@@ -7409,6 +7474,9 @@ msgstr "El instalador tardó demasiado. Esta copia de Telescope no se modificó.
 msgid "The language of every text in the app"
 msgstr "El idioma de todos los textos de la app"
 
+msgid "The last camera can only be changed."
+msgstr ""
+
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
 msgstr "La última vez que se abrió Telescope se cerró mientras buscaba tarjetas gráficas. Ahora Telescope dibuja con el procesador y no vuelve a buscarlas hasta que se actualice."
 
@@ -7830,6 +7898,10 @@ msgstr "La cámara virtual está desactivada"
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
 msgstr "La cámara virtual {device} está configurada en {format}, que Telescope no puede escribir. Cierra las apps que la usan o vuelve a cargar v4l2loopback sin keep_format."
 
+#, python-brace-format
+msgid "The virtual camera {name} isn't set up yet."
+msgstr ""
+
 msgid "The virtual microphone stopped taking audio."
 msgstr "El micrófono virtual dejó de recibir audio."
 
@@ -8154,6 +8226,9 @@ msgstr "Esta versión"
 #, python-brace-format
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
 msgstr "Esta versión de Telescope cifra la conexión con {phone}, y eso necesita una nueva vinculación. Haz clic en Agregar fuente y escanea el código de nuevo."
+
+msgid "This virtual camera isn't set up yet."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Esas esquinas quedaron muy juntas o en línea y no se usaron. Vuelve a marcar la hoja con un punto en cada esquina."
@@ -9807,6 +9882,9 @@ msgstr "tamaño del texto fuente letra más grande más pequeño grande pequeño
 msgid "the ISO"
 msgstr "el ISO"
 
+msgid "the camera"
+msgstr ""
+
 msgid "the card was clear for a while"
 msgstr "la tarjeta estuvo libre un rato"
 
@@ -10028,6 +10106,10 @@ msgstr "{file} o archivo zip de platform-tools ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} a {last}"
+
+#, python-brace-format
+msgid "{fps} fps"
+msgstr ""
 
 #. the end of a list, as in "Camera, Microphone and Preview"
 #, python-brace-format
@@ -10476,6 +10558,9 @@ msgstr "∞"
 #~ msgid "Add another device"
 #~ msgstr "Agregar otro dispositivo"
 
+#~ msgid "Add camera"
+#~ msgstr "Agregar cámara"
+
 #~ msgid "Add device"
 #~ msgstr "Agregar dispositivo"
 
@@ -10919,6 +11004,9 @@ msgstr "∞"
 
 #~ msgid "Go back to metering on your face"
 #~ msgstr "Volver a medir la exposición en tu cara"
+
+#~ msgid "Go back to one camera. Use Add camera to set up the others again."
+#~ msgstr "Vuelve a una sola cámara. Usa Agregar cámara para configurar las demás de nuevo."
 
 #~ msgid "Go back to the Python version"
 #~ msgstr "Volver a la versión en Python"
@@ -12096,6 +12184,9 @@ msgstr "∞"
 
 #~ msgid "Stream"
 #~ msgstr "Transmisión"
+
+#~ msgid "Stream another camera at the same time on a separate virtual camera."
+#~ msgstr "Transmite otra cámara al mismo tiempo en una cámara virtual separada."
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "Transmite otra cámara al mismo tiempo, a una cámara virtual propia"

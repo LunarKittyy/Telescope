@@ -9,7 +9,7 @@ use telescope_core::Event;
 pub const MANY: usize = 100;
 
 /// The lists there are, by the end of their scenes' ids.
-pub const LISTS: &[&str] = &["shortcuts", "presets", "edit-presets", "menu", "choices", "mics", "picker", "found", "plugins", "addresses", "banners", "search"];
+pub const LISTS: &[&str] = &["shortcuts", "presets", "edit-presets", "menu", "choices", "mics", "picker", "found", "plugins", "addresses", "banners", "search", "cameras"];
 
 type Window = std::rc::Rc<telescope_shell::window::Window>;
 
@@ -91,7 +91,7 @@ pub fn banner(w: &Window, i: usize) {
 /// A list with n entries, open in a window of this size.
 pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup {
     let mut config = main_window_config(true);
-    let changes = Changes { on_air: list == "addresses", addresses: n, ..Changes::default() };
+    let changes = Changes { on_air: list == "addresses", addresses: n, four_cameras: list == "cameras", ..Changes::default() };
     match list {
         "shortcuts" => config["plugin_configs"]["shortcuts"] = json!({"bindings": bindings(n)}),
         "menu" => {
@@ -104,7 +104,9 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
         "addresses" => config["plugin_configs"]["on_air"] = json!({"token": "example-token-example-to"}),
         _ => {}
     }
-    let mut services = services_with(quiet(), changes);
+    // The first phone has the first camera, the others are there to pick
+    let paired = if list == "cameras" { n + 1 } else { 0 };
+    let mut services = services_with(SceneLink { paired, ..quiet() }, changes);
     if let (true, Some(s)) = (matches!(list, "plugins" | "search"), Arc::get_mut(&mut services)) {
         s.plugin_admin = Some(Arc::new(Installed(n)));
     }
@@ -160,6 +162,7 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
         "choices" => vec![click("Preset")],
         "mics" => vec![click("Phone mic input")],
         "picker" => vec![click("Source")],
+        "cameras" => vec![click("Cameras"), click("Telescope #2")],
         "addresses" => vec![click("Address")],
         _ => Vec::new(),
     };

@@ -818,16 +818,16 @@ impl ConnectionPlugin {
                     title: tr("Can't connect to the phone"), text: problem_text(&resolution, &name, self.adb_available),
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
                 };
-                self.unreachable_issue = Some((source_id, issue.clone()));
-                host.show_issue("start", issue, Until::Connected);
+                self.unreachable_issue = Some((source_id.clone(), issue.clone()));
+                host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
                 host.show_issue("start", Issue {
                     title: tr("Can't connect to the phone"),
                     text: tr("adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."),
-                    actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id), before: None } }],
+                    actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id.clone()), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
-                }, Until::Connected);
+                }, Until::CameraConnects(source_id));
             }
         }
     }
@@ -2294,6 +2294,7 @@ impl ConnectionPlugin {
         self.add_kind.clear();
         self.render_add(host, false);
         self.sync_guide(host);
+        host.emit(Event::AddSourceClosed);
     }
 
     /// Withdraws the pairing offer (taking in a phone that paired a moment before) and stops watching for a cable.

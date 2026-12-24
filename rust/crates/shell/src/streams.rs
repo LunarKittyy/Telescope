@@ -4,7 +4,7 @@
 use telescope_core::i18n::Fields;
 use crate::session::{Source, SourceRef, Worker};
 use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
-use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, MAX_SLOTS};
+use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
 use crate::worker::{Running, StreamWorker, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
@@ -62,6 +62,9 @@ impl Worker for ShellWorker {
     fn set_parked(&self, parked: bool) {
         self.inner.set_parked(parked);
     }
+    fn move_to(&self, slot: u32, canvas: (Option<u32>, Option<u32>), label: &str) {
+        self.inner.move_to(slot, canvas, label);
+    }
     fn failed_tries(&self) -> u32 {
         self.inner.failed_tries()
     }
@@ -90,8 +93,6 @@ pub struct Streams {
     workers: RefCell<Vec<Rc<ShellWorker>>>,
     next_worker: Cell<u64>,
     later: RefCell<Vec<Later>>,
-    /// What the Add camera menu lists now.
-    add_choices: RefCell<Vec<(String, String)>>,
     /// Whether the idle Start button was last shown for a camera that's off.
     idle_camera_off: Cell<bool>,
     reconnecting: RefCell<Option<(slint::Timer, String, Cell<u32>)>>,
@@ -130,6 +131,11 @@ pub struct Streams {
 impl Streams {
     pub fn new() -> Streams {
         Streams { flow: RefCell::new(StreamFlow::new()), ..Streams::default() }
+    }
+
+    /// The last small picture of a source's stream.
+    pub(crate) fn thumb(&self, id: &str) -> Option<slint::Image> {
+        self.thumbs.borrow().get(id).map(|(image, _)| image.clone())
     }
 }
 
@@ -370,34 +376,13 @@ impl Window {
         off
     }
 
-    /// _add_candidates: (id, name) of what Add camera offers, every phone and source that isn't streaming.
-    pub fn add_candidates(&self) -> Vec<(String, String)> {
+    /// (id, name) of everything a camera can stream from, the hidden ones left out.
+    pub fn source_choices(&self) -> Vec<(String, String)> {
         let link = self.services.as_ref().map(|s| s.link.clone());
-        let phones = link.as_ref().map(|l| l.phones()).unwrap_or_default();
-        let phones = phones.into_iter().map(|p| (p.id, p.name));
+        let phones = link.as_ref().map(|l| l.phones()).unwrap_or_default().into_iter().map(|p| (p.id, p.name));
         let sources: Vec<(String, String)> = self.streams.plugin_sources.borrow().iter()
             .map(|(id, s)| (id.clone(), link.as_ref().and_then(|l| l.source_name(id)).unwrap_or_else(|| s.lock().unwrap().name()))).collect();
-        let flow = self.streams.flow.borrow();
-        let s = &flow.sessions;
-        let pending = s.pending.as_ref().map(|p| p.id_str().to_string());
-        phones.chain(sources).filter(|(id, _)| !s.is_streaming_from(Some(id)) && Some(id) != pending.as_ref() && !link.as_ref().is_some_and(|l| l.source_hidden(id))).collect()
-    }
-
-    /// _show_add_button.
-    pub(crate) fn show_add_button(&self) {
-        let Ok(flow) = self.streams.flow.try_borrow() else { return };
-        let (count, waking) = (flow.sessions.streams.len() as u32, flow.sessions.waking);
-        drop(flow);
-        let choices = self.add_candidates();
-        let _ = self.ui.set_property("add-visible", SValue::Bool(count > 0 && count < MAX_SLOTS && !choices.is_empty()));
-        let _ = self.ui.set_property("add-enabled", SValue::Bool(!waking));
-        if std::mem::replace(&mut *self.streams.add_choices.borrow_mut(), choices.clone()) != choices {
-            let rows: Vec<SValue> = choices.into_iter().map(|(id, name)| SValue::Struct(Struct::from_iter([
-                ("id".to_string(), SValue::String(id.into())),
-                ("name".to_string(), SValue::String(name.into())),
-            ]))).collect();
-            let _ = crate::same::set(&self.ui, "add-choices", SValue::Model(ModelRc::new(VecModel::from(rows))));
-        }
+        phones.chain(sources).filter(|(id, _)| !link.as_ref().is_some_and(|l| l.source_hidden(id))).collect()
     }
 
     /// Sizes whose timeout is still running.
@@ -708,7 +693,7 @@ impl Window {
         !flow.sessions.streams.is_empty() || flow.sessions.waking
     }
 
-    /// The Start button: stop everything, or start what's picked.
+    /// The Start button: stop everything, or start every camera in the grid.
     pub fn toggle_stream(self: &Rc<Self>) {
         if self.is_streaming() {
             self.with_flow(|flow, host| {
@@ -716,7 +701,7 @@ impl Window {
                 flow.stop_all(host, true);
             });
         } else if !self.streams.flow.borrow().sessions.preparing {
-            self.with_flow(|flow, host| flow.start(host, true, None));
+            self.with_flow(|flow, host| flow.start_all(host, true));
         }
     }
 
@@ -724,7 +709,18 @@ impl Window {
     /// before: (banner, action) a plugin hears once the panels show it, so a setting it changes is that source's.
     pub fn start_source(self: &Rc<Self>, id: Option<String>, before: Option<(String, String)>) {
         let id = id.or_else(|| self.streams.flow.borrow().start_id.clone());
-        let streaming = !self.streams.flow.borrow().sessions.streams.is_empty();
+        let mut streaming = !self.streams.flow.borrow().sessions.streams.is_empty();
+        if !streaming && self.streams.flow.borrow().again_all {
+            return self.with_flow(|flow, host| flow.start_all(host, true)); // the virtual camera is there now, which all of them waited for
+        }
+        // With several cameras a person's Start adds one to them; one alone is whatever is picked
+        let grid = self.state.borrow().grid.clone();
+        if let Some(id) = id.as_deref().filter(|_| streaming || grid.borrow().len() > 1) {
+            if !grid.borrow().holds(id) && grid.borrow_mut().add(id).is_some() {
+                self.schedule_save();
+            }
+            streaming |= self.streams.flow.borrow().sessions.is_starting(); // next to the one that's starting
+        }
         if !streaming {
             self.select_first(id.as_deref());
             if let Some((key, action)) = &before {
@@ -734,7 +730,7 @@ impl Window {
         self.with_flow(move |flow, host| {
             if streaming && !flow.sessions.is_streaming_from(id.as_deref()) {
                 if let Some(id) = id.as_deref() {
-                    flow.add_stream_after(host, id, before);
+                    flow.start_next_to_after(host, id, before);
                 }
             } else if !streaming {
                 let source = host.source_by_id(id.as_deref());
@@ -853,7 +849,7 @@ impl Window {
         std::thread::spawn(move || {
             let result = outputs.set_up(telescope_core::output::SetupAction::RemoveSlots, &|_| {});
             let _ = slint::invoke_from_event_loop(move || crate::window::with_window(|w| {
-                w.with_flow(|flow, host| flow.announce_idle_outputs(host, None));
+                w.with_flow(|flow, host| flow.announce_idle_outputs(host, &[]));
                 w.state.borrow_mut().deliver_to(&plugin, &Event::RequestDone { request, ok: result.ok, message: result.message, data: serde_json::json!({}) });
                 w.process();
             }));
@@ -1370,16 +1366,12 @@ impl Window {
             };
             (src.clone(), st.slot, state, kind)
         }).collect();
-        let free = |src: &SourceRef| {
-            let used: Vec<u32> = s.streams.iter().filter(|x| !Rc::ptr_eq(x, src)).map(|x| x.slot()).collect();
-            (0..MAX_SLOTS).find(|n| !used.contains(n)).unwrap_or(0)
-        };
         if !s.streams.is_empty() {
             if let Some(src) = s.wake_source.clone().filter(|_| s.waking) {
-                entries.push((src.clone(), free(&src), tr("Starting"), "status_dim"));
+                entries.push((src.clone(), flow.slot_for(&src), tr("Starting"), "status_dim"));
             }
             if let Some(src) = s.pending.clone() {
-                entries.push((src.clone(), free(&src), tr("Waiting"), "status_dim"));
+                entries.push((src.clone(), flow.slot_for(&src), tr("Waiting"), "status_dim"));
             }
         }
         let label = |slot| self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(slot));
@@ -1415,7 +1407,8 @@ impl Window {
         use slint::Model;
         let Ok(SValue::Model(tiles)) = self.ui.get_property("tiles") else { return };
         let window = self.ui.window();
-        if tiles.row_count() == 0 || !window.is_visible() || window.is_minimized() {
+        let cameras = self.cameras.open.get();
+        if (tiles.row_count() == 0 && !cameras) || !window.is_visible() || window.is_minimized() {
             return;
         }
         let Some(services) = &self.services else { return };
@@ -1440,7 +1433,8 @@ impl Window {
                 continue;
             }
             let scale = window.scale_factor();
-            let room = ((THUMB.0 * scale).round() as u32, (THUMB.1 * scale).round() as u32);
+            let (width, height) = if cameras { crate::cameras::PICTURE } else { THUMB };
+            let room = ((width * scale).round() as u32, (height * scale).round() as u32);
             let size = crate::preview::fit_within((picture.metadata().width, picture.metadata().height), room);
             let run = *self.streams.thumb_runs.borrow_mut().entry(id.clone()).or_insert_with(|| {
                 self.streams.thumb_run_count.set(self.streams.thumb_run_count.get() + 1);
@@ -1462,11 +1456,10 @@ impl Window {
         let flow = self.streams.flow.borrow();
         for (id, (buffer, number, run)) in finished {
             // A stream that ended meanwhile has no tile to show it on, and one that took its id since isn't the picture's
-            if !flow.sessions.streams.iter().any(|src| src.id_str() == id) || self.streams.thumb_runs.borrow().get(&id) != Some(&run) {
-                continue;
-            }
+            let Some(source) = flow.sessions.find(Some(&id)).filter(|_| self.streams.thumb_runs.borrow().get(&id) == Some(&run)) else { continue };
             let image = slint::Image::from_rgb8(buffer);
             self.streams.thumbs.borrow_mut().insert(id.clone(), (image.clone(), number));
+            self.show_camera_picture(source.slot(), &image);
             for row in 0..tiles.row_count() {
                 let Some(SValue::Struct(mut tile)) = tiles.row_data(row) else { continue };
                 if tile.get_field("id") == Some(&SValue::String(id.as_str().into())) {
@@ -1624,8 +1617,20 @@ impl Window {
 
     /// Picks id as Connection does before a start, so its settings are in: the event is
     /// delivered here, as the start runs right after.
-    fn selected_now(&self) -> Option<String> {
+    pub(crate) fn selected_now(&self) -> Option<String> {
         self.services.as_ref().and_then(|s| s.link.picked_source()).or_else(|| self.state.borrow().selected.clone())
+    }
+
+    /// Whether there's a phone or a source with this id now.
+    pub(crate) fn source_there(&self, id: &str) -> bool {
+        self.streams.plugin_sources.borrow().contains_key(id) || self.services.as_ref().is_some_and(|s| s.link.phones().iter().any(|p| p.id == id))
+    }
+
+    /// What a camera of the grid is called, by its saved name while it isn't there.
+    pub(crate) fn camera_name(&self, id: &str) -> String {
+        let known = self.source_choices().into_iter().find(|(s, _)| s == id).map(|(_, name)| name);
+        let saved = || self.state.borrow().grid.borrow().name_of(id).filter(|n| !n.is_empty());
+        known.or_else(saved).unwrap_or_else(|| tr("the camera"))
     }
 
     fn select_first(self: &Rc<Self>, id: Option<&str>) {
@@ -1669,7 +1674,10 @@ impl Window {
             });
         }
         let idle = self.streams.flow.borrow().sessions.streams.is_empty();
-        let next = self.streams.plugin_sources.borrow().keys().find(|s| s.as_str() != id).cloned();
+        // Another of the cameras that are picked, before any other source
+        let others = self.state.borrow().grid.borrow().sources();
+        let next = others.into_iter().find(|s| s != id && self.source_there(s))
+            .or_else(|| self.streams.plugin_sources.borrow().keys().find(|s| s.as_str() != id).cloned());
         if idle && self.selected_now().as_deref() == Some(id) {
             // select_device tells Connection first, while it still knows the source it's leaving
             self.with_flow(|_, host| host.select_device(next.as_deref()));
@@ -1708,7 +1716,16 @@ impl Window {
             return;
         }
         if !streaming {
+            self.state.borrow_mut().picks_itself = true;
             self.select_first(Some(id));
+            self.state.borrow_mut().picks_itself = false;
+        }
+        // One that comes for a source waiting for it (the Browser camera) takes that one's place
+        let grid = self.state.borrow().grid.clone();
+        let wanted = grid.borrow().sources().into_iter().find(|s| self.source_there(s) && self.source(Some(s)).kind.redirect().as_deref() == Some(id));
+        let place = wanted.and_then(|s| grid.borrow().output_of(&s));
+        if place.is_some() && !grid.borrow().holds(id) {
+            self.source(Some(id)).state.borrow_mut().keep_slot = place;
         }
         self.with_flow(|flow, host| {
             if streaming {
@@ -2045,8 +2062,10 @@ impl FlowHost for Host<'_> {
         if self.w.selected_now().as_deref() != source_id {
             let mut st = self.w.state.borrow_mut();
             st.streams.streaming = false;
+            st.picks_itself = true;
             st.bus.emit(Event::SelectSource { source_id: source_id.unwrap_or("").to_string() });
             st.deliver_events();
+            st.picks_itself = false;
         }
         let prev = self.w.state.borrow().selected.clone();
         if prev.as_deref() != source_id {
@@ -2064,11 +2083,29 @@ impl FlowHost for Host<'_> {
     fn later(&mut self, what: Later) {
         self.w.streams.later.borrow_mut().push(what);
     }
-    fn start_problem(&mut self, title: &str, text: &str) {
+    fn start_problem(&mut self, source_id: Option<&str>, title: &str, text: &str) {
+        let several = self.w.state.borrow().grid.borrow().len() > 1;
+        let title = match source_id.filter(|_| several) {
+            Some(id) => tr("Couldn't start {name}").field("name", self.w.camera_name(id)), // which one it was
+            None => title.into(),
+        };
+        let until = source_id.map_or(Until::Connected, |id| Until::CameraConnects(id.into()));
         self.w.state.borrow_mut().banners.show("start", Issue {
-            title: title.into(), text: text.into(), actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: None, before: None } }],
+            title, text: text.into(), actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: source_id.map(String::from), before: None } }],
             kind: "warn".into(), details: String::new(), tell_dismiss: false,
-        }, Until::Connected);
+        }, until);
+    }
+    fn start_came_to_nothing(&mut self, source_id: &str) {
+        self.w.state.borrow_mut().banners.note_start_failed(source_id);
+    }
+    fn forget_problem(&mut self, source_id: &str) {
+        self.w.state.borrow_mut().banners.forget_start_problem(source_id);
+    }
+    fn source_there(&self, source_id: &str) -> bool {
+        self.w.source_there(source_id)
+    }
+    fn slot_name(&self, slot: u32) -> String {
+        self.w.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(slot))
     }
     fn clear_issue(&mut self, key: &str) {
         self.w.state.borrow_mut().banners.clear(Some(key), None);
@@ -2150,10 +2187,10 @@ impl FlowHost for Host<'_> {
         width.zip(height)
     }
     fn slot_ready(&self, slot: u32) -> bool {
-        slot == 0 || self.w.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
+        self.w.slot_is_ready(slot)
     }
     fn set_up_slots(&mut self, source_id: &str) {
-        self.w.set_up_slots(source_id);
+        self.w.set_up_slots(Some(source_id));
     }
     fn mic_enabled(&self) -> bool {
         let st = self.w.state.borrow();

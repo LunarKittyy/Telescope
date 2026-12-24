@@ -398,7 +398,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
     w.shut_down();
     window::forget();
     if let (Page::List { few: Some(few), .. }, true) = (page, WALKS.with(|w| w.borrow().is_some())) {
-        too_slow(few, opened)?;
+        too_slow(scene, &Scene { id: "few".into(), build: few }, opened)?;
     }
     picture.map(|p| (p, controls)).ok_or_else(|| "nothing drawn".into())
 }
@@ -445,20 +445,30 @@ fn open_list(w: &std::rc::Rc<window::Window>, tab: Option<&str>, open: &[(String
 /// How many times longer a long list may take to open than the same list with one entry. They take up to about 3 times as long.
 const LONGEST: u32 = 12;
 
-/// Notes it when a list took far longer to open than the same one with one entry, on the same computer a moment later.
-fn too_slow(few: Box<dyn Fn() -> Setup>, opened: Duration) -> Result<(), String> {
-    let (w, page, (width, height)) = built(&Scene { id: "few".into(), build: few })?;
-    let Page::List { tab, open, .. } = &page else { return Ok(()) };
-    let (_ui, one) = open_list(&w, tab.as_deref(), open, (width, height, 1.0))?;
-    crate::settings::forget();
-    w.shut_down();
-    window::forget();
+/// Notes it when a list took far longer to open than the same one with one entry, on the same computer a moment later. Both are timed
+/// again before that, since the computer may have been busy with something else during the first.
+fn too_slow(scene: &Scene, few: &Scene, opened: Duration) -> Result<(), String> {
+    if opened <= time_to_open(few)? * LONGEST {
+        return Ok(());
+    }
+    let (opened, one) = (time_to_open(scene)?, time_to_open(few)?);
     if opened > one * LONGEST {
         WALKS.with(|walks| if let Some(walk) = walks.borrow_mut().as_mut().and_then(|w| w.last_mut()) {
             walk.troubles.push(format!("it takes {opened:.0?} to open, and {one:.0?} with one entry"));
         });
     }
     Ok(())
+}
+
+/// How long a scene's Page::List takes to open, in a window of its own.
+fn time_to_open(scene: &Scene) -> Result<Duration, String> {
+    let (w, page, (width, height)) = built(scene)?;
+    let Page::List { tab, open, .. } = &page else { return Err(format!("{} isn't a list", scene.id)) };
+    let (_ui, took) = open_list(&w, tab.as_deref(), open, (width, height, 1.0))?;
+    crate::settings::forget();
+    w.shut_down();
+    window::forget();
+    Ok(took)
 }
 
 /// Presses the control with this name in the window or the popup open over it, as a click does, or right-clicks it.
@@ -652,6 +662,21 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
                 to(name, 0.0, 99.0);
             }
         }
+        _ => {}
+    }
+}
+
+/// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 nine places.
+pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
+    use slint_interpreter::Value as V;
+    const COLOURS: [[u8; 3]; 9] = [[92, 122, 150], [150, 118, 88], [104, 140, 104], [140, 100, 130], [96, 134, 140], [146, 136, 92], [120, 112, 152], [152, 104, 100], [110, 118, 126]];
+    w.open_cameras();
+    match how {
+        1 => {
+            let _ = w.ui.invoke("camera-pick", &[V::Number(1.0)]);
+        }
+        2 => w.pretend_cameras_run(&COLOURS[..2]),
+        3 => w.pretend_cameras_run(&COLOURS),
         _ => {}
     }
 }

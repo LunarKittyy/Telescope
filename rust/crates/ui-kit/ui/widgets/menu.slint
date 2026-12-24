@@ -87,6 +87,9 @@ export component MenuRows inherits Rectangle {
 export component MenuItem inherits Rectangle {
     out property <string> control-kind: "menu";
     in property <string> title;
+    // An icon in front and a dim word at the right, for a list of things to pick from
+    in property <image> icon;
+    in property <string> detail;
     in property <bool> separator;
     // The room a title has before it goes on to another line; 0 keeps it on one
     in property <length> wrap-at;
@@ -120,7 +123,7 @@ export component MenuItem inherits Rectangle {
         accessible-item-selectable: true;
         accessible-item-selected: root.current;
         accessible-label: root.title;
-        accessible-description: root.ticked ? @tr("In use") : "";
+        accessible-description: root.ticked ? @tr("In use") : root.detail;
         accessible-enabled: root.enabled;
         accessible-action-default => { if (root.enabled) { root.activate(); } }
         touch := TouchArea {
@@ -149,6 +152,7 @@ export component MenuItem inherits Rectangle {
             source: @image-url("../icons/check.svg");
             tint: Theme.ok;
         }
+        property <length> keys-room: root.keys.length > 0 ? caps.width + Theme.u(2) : 0px;
         caps := KeyCaps {
             x: parent.width - self.width - Theme.u(2);
             y: (parent.height - self.height) / 2;
@@ -156,10 +160,35 @@ export component MenuItem inherits Rectangle {
             height: Theme.u(8);
             keys: root.keys;
         }
-        words := Text {
-            x: root.ticks ? Theme.u(11.5) : Theme.u(4);
+        property <length> icon-room: root.icon.width > 0 ? Theme.icon + Theme.u(4) : 0px;
+        if root.icon.width > 0: Icon {
+            x: Theme.u(4);
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            tint: Theme.ink2;
+            width: Theme.icon;
+            height: Theme.icon;
+        }
+        side := Text {
+            x: parent.width - self.width - Theme.u(4);
             y: -1phx;
-            width: max(0px, parent.width - self.x - (root.keys.length > 0 ? caps.width + Theme.u(6) : Theme.u(4)));
+            // What the title leaves, and nothing at all rather than a letter or two
+            property <length> room: parent.width - icon-room - lines.preferred-width - Theme.u(12) - (root.ticks ? Theme.u(7.5) : 0px) - keys-room;
+            width: room < Theme.u(20) && room < self.preferred-width ? 0px : min(self.preferred-width, room);
+            height: parent.height;
+            text: root.detail;
+            font-family: Theme.font;
+            font-size: Theme.small;
+            color: Theme.ink2;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        words := Text {
+            x: Theme.u(4) + icon-room + (root.ticks ? Theme.u(7.5) : 0px);
+            y: -1phx;
+            width: max(0px, parent.width - self.x - (root.keys.length > 0 ? keys-room + Theme.u(4) : side.width > 0px ? side.width + Theme.u(8) : Theme.u(4)));
             height: parent.height;
             text: root.title;
             font-family: Theme.font;

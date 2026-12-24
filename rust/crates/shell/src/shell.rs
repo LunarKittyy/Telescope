@@ -183,6 +183,8 @@ pub enum Effect {
     KeepInTray(bool),
     SaveSoon,
     PickSource(Option<String>),
+    /// Event::AddSourceClosed: a source added for a place in the Cameras window goes there.
+    AddSourceClosed,
     /// switch_device's second half, once StopAll before it has run.
     FinishSwitch { new: Option<String>, start: bool },
     /// host.schedule: Event::TimerFired for plugin after ms (moves a pending one with the same token).
@@ -518,6 +520,12 @@ pub struct State {
     pub preview_dirty: Arc<std::sync::atomic::AtomicBool>,
     /// The stream flow's slot_memory: which virtual camera each source went to last.
     pub slot_memory: Rc<RefCell<std::collections::BTreeMap<String, u32>>>,
+    /// The stream flow's grid: the cameras picked in the Cameras window.
+    pub grid: Rc<RefCell<crate::grid::Grid>>,
+    /// Add a source is up for a place in the Cameras window: what's added goes there and nowhere else.
+    pub adding_camera: bool,
+    /// A pick nobody made is under way (a source came or went): it isn't written into a grid of several.
+    pub picks_itself: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
@@ -667,6 +675,9 @@ impl State {
             photo_messages: BTreeMap::new(),
             preview_dirty: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             slot_memory: Rc::default(),
+            grid: Rc::default(),
+            adding_camera: false,
+            picks_itself: false,
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
@@ -1344,6 +1355,7 @@ impl State {
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
         }
+        *self.grid.borrow_mut() = crate::grid::Grid::load(&window.cameras, self.selected.as_deref());
     }
 
     fn with_plugin(&mut self, i: usize, f: impl FnOnce(&mut dyn Plugin)) {
@@ -1809,7 +1821,7 @@ impl State {
         }
         sections.extend(self.unsaved_profiles.iter().cloned());
         sections.extend(self.profile_sections(&cfg, self.selected.as_deref()));
-        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone() };
+        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved() };
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
@@ -1878,7 +1890,14 @@ impl State {
             cfg["selected_device"] = new.map_or(Value::Null, |n| json!(n));
             self.file.save(&mut cfg);
         }
-        self.selected = new.map(String::from);
+        let prev = std::mem::replace(&mut self.selected, new.map(String::from));
+        if !self.picks_itself || self.grid.borrow().len() < 2 {
+            let before = self.grid.borrow().saved();
+            self.grid.borrow_mut().show(prev.as_deref(), new);
+            if self.grid.borrow().saved() != before {
+                self.effects.push(Effect::SaveSoon);
+            }
+        }
         let mut cfg = self.file.load();
         // A phone that was switched away from while saving failed gets back what it had, not the older file's
         let (back, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unsaved_profiles).into_iter().partition(|s| s.device.is_some() && s.device.as_deref() == new);
@@ -1896,6 +1915,7 @@ impl State {
 
     pub fn forget_device_settings(&mut self, id: &str) {
         self.slot_memory.borrow_mut().remove(id);
+        self.grid.borrow_mut().remove(id);
         self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
@@ -1919,6 +1939,7 @@ impl State {
             memory.insert(new.to_string(), slot);
         }
         drop(memory);
+        self.grid.borrow_mut().follow(old, new);
         let mut mic_only = self.mic_only.borrow_mut();
         if mic_only.contains(old) {
             mic_only.insert(new.to_string());
@@ -1981,6 +2002,9 @@ impl State {
                 if let Event::SettingsTouched { ids, changed } = &event {
                     self.effects.push(Effect::TouchSettings { ids: ids.clone(), changed: *changed });
                 }
+                if matches!(event, Event::AddSourceClosed) {
+                    self.effects.push(Effect::AddSourceClosed);
+                }
                 if matches!(event, Event::SourceSelected { .. }) {
                     self.effects.push(Effect::SourceSelected);
                 }
@@ -2041,6 +2065,11 @@ impl State {
                     }
                 }
                 self.each(|p, host| p.on_event(host, &event));
+                if let Event::ForgetSourceRequested { source_id } = &event {
+                    if self.grid.borrow_mut().remove(source_id) {
+                        self.effects.push(Effect::SaveSoon);
+                    }
+                }
             }
             if budget == 0 && !self.bus.is_empty() {
                 log::warn!("Plugins keep answering events with more events; delivering the rest after the window catches up");
