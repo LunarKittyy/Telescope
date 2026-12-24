@@ -288,7 +288,9 @@ fn a_stream_that_starts_behind_a_blurred_one_doesnt_stay_blurred() {
     rig.see(2, 0.5);
     let other = rig.step(); // handed to a camera that starts now
     rig.host.live.push("laptop".into());
-    rig.event(Event::PeopleSeen { source_id: "laptop".into(), people: people_at(&[0.2]) });
+    for _ in 0..FIRST_LOOKS {
+        rig.event(Event::PeopleSeen { source_id: "laptop".into(), people: people_at(&[0.2]) });
+    }
     assert!(!other.idle(Some("laptop"), false), "blurred with the shown one");
     rig.see(1, OFF_S + 1.0);
     assert!(other.idle(Some("laptop"), false), "nobody was seen there");
@@ -340,7 +342,7 @@ fn a_stream_that_restarts_with_someone_there_comes_back_blurred() {
     rig.see(2, 0.5);
     rig.plugin.on_stream_stop(&mut rig.host);
     assert_eq!(rig.process(), blurred(&stripes()));
-    rig.see(1, EVERY);
+    rig.see(1, FIRST_LOOKS as f64 * EVERY);
     assert_eq!(rig.process(), stripes());
 }
 
@@ -361,6 +363,48 @@ fn a_stream_that_starts_with_the_switch_on_is_blurred_until_people_were_looked_f
     assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()));
     assert_eq!(rig.host.hiding.last(), Some(&(FIRST_LOOK.to_string(), Some("phone".to_string()), false)));
     rig.see(1, OFF_S + 1.0);
+    assert_eq!(rig.process(), stripes());
+}
+
+#[test]
+fn a_second_person_the_first_look_misses_is_never_shown() {
+    let mut rig = Rig::new();
+    rig.host.streaming = false;
+    rig.plugin.set_config(&json!({"on": true})).unwrap();
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    rig.host.streaming = true;
+    rig.event(Event::StreamsChanged { count: 1 });
+    let mut step = rig.step();
+    rig.see(0, 2.0 * EVERY);
+    rig.see(1, (NOBODY_LOOKS + 1) as f64 * EVERY);
+    assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()), "clear after looks that missed someone");
+    rig.see(2, EVERY);
+    assert_eq!(rig.process(), blurred(&stripes()));
+}
+
+#[test]
+fn a_start_with_nobody_there_is_shown_sooner_and_a_slow_computer_doesnt_keep_it_blurred() {
+    let start = || {
+        let mut rig = Rig::new();
+        rig.host.streaming = false;
+        rig.plugin.set_config(&json!({"on": true})).unwrap();
+        rig.plugin.on_plugins_ready(&mut rig.host);
+        rig.host.streaming = true;
+        rig.event(Event::StreamsChanged { count: 1 });
+        rig
+    };
+    let mut rig = start();
+    rig.see(0, (NOBODY_LOOKS - 1) as f64 * EVERY);
+    assert_eq!(rig.process(), blurred(&stripes()));
+    rig.see(0, EVERY);
+    assert_eq!(rig.process(), stripes());
+    // three looks a second apart: the time is up before the looks are
+    let mut rig = start();
+    for _ in 0..2 {
+        assert_eq!(rig.process(), blurred(&stripes()));
+        *rig.clock.lock().unwrap() += FIRST_LOOKS_S;
+        rig.see(1, EVERY);
+    }
     assert_eq!(rig.process(), stripes());
 }
 
@@ -408,7 +452,7 @@ fn a_camera_that_was_off_starts_blurred_too() {
     assert_eq!(rig.process(), stripes());
     rig.plugin.on_camera_off(&mut rig.host);
     assert_eq!(rig.process(), blurred(&stripes()));
-    rig.see(1, EVERY);
+    rig.see(1, FIRST_LOOKS as f64 * EVERY);
     assert_eq!(rig.process(), stripes());
 }
 

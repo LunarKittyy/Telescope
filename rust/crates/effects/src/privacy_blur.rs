@@ -16,7 +16,7 @@ use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::pose::Person;
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, UiEvent};
-use telescope_core::vision;
+use telescope_core::vision::{self, FIRST_LOOKS};
 
 pub const NAME: &str = "privacy_blur";
 /// What it tells the host of streams it hides until people have been looked for under.
@@ -31,6 +31,10 @@ pub const MODES: [(&str, &str); 2] = [("blur", n_("Blur the whole picture")), ("
 const GONE: [&str; 2] = ["Blur the others", "Blur all but me"];
 /// Blurring stops once there's been one person (or nobody) in every update for this long, in seconds. People are counted raw, so a second person the model loses for a moment shouldn't end it, and four seconds still feels quick once they've gone.
 pub const OFF_S: f64 = 4.0;
+/// A stream that starts is shown after this many looks that found nobody. With one person it takes all of FIRST_LOOKS, since the model often finds the second one later.
+const NOBODY_LOOKS: u32 = 6;
+/// And after this long with fewer looks, on a slow computer.
+const FIRST_LOOKS_S: f64 = 1.0;
 
 /// When to blur, from how many people the latest update found: on at the first update that says two or more, off once it has said one or none for OFF_S.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -143,6 +147,8 @@ pub struct PrivacyBlurPlugin {
     told_hiding: HashMap<String, bool>,
     shown_blurs: Arc<AtomicBool>,
     looked: Arc<Looked>,
+    /// The looks each stream still waiting for that has had: how many, the most people one found and when the first was.
+    looks: HashMap<String, (u32, u32, f64)>,
     /// The streams the host was last told are hidden until people have been looked for.
     told_waiting: HashSet<String>,
     /// set_config has no host: the rest of it happens with the next hook that has one.
@@ -183,6 +189,7 @@ impl PrivacyBlurPlugin {
             told_hiding: HashMap::new(),
             shown_blurs: Arc::new(AtomicBool::new(false)),
             looked: Arc::default(),
+            looks: HashMap::new(),
             told_waiting: HashSet::new(),
             pending: true,
             clock,
@@ -385,15 +392,25 @@ impl Plugin for PrivacyBlurPlugin {
                 if !host.is_restarting() {
                     let running = Self::running(host);
                     self.looked.streams().retain(|id| running.contains(id));
+                    self.looks.retain(|id, _| running.contains(id));
                 }
                 self.tell_waiting(host);
             }
             _ => {}
         }
         // Only once the count is in, or a stream with two people would be clear in between. One from before a stop says nothing about the next start
-        if let Event::PeopleSeen { source_id, .. } = event {
-            if host.is_streaming_from(Some(source_id)) && self.looked.streams().insert(source_id.clone()) {
-                self.tell_waiting(host);
+        if let Event::PeopleSeen { source_id, people } = event {
+            if host.is_streaming_from(Some(source_id)) && !self.looked.streams().contains(source_id) {
+                let now = (self.clock)();
+                let (looks, most, since) = self.looks.entry(source_id.clone()).or_insert((0, 0, now));
+                *looks += 1;
+                *most = found_in(people).max(*most);
+                let enough = if *most == 0 { NOBODY_LOOKS } else { FIRST_LOOKS };
+                if *most >= 2 || *looks >= enough || now - *since >= FIRST_LOOKS_S {
+                    self.looks.remove(source_id);
+                    self.looked.streams().insert(source_id.clone());
+                    self.tell_waiting(host);
+                }
             }
         }
     }
@@ -421,7 +438,9 @@ impl Plugin for PrivacyBlurPlugin {
 
     fn on_camera_off(&mut self, host: &mut dyn Host) {
         // Someone can walk in before it's on again
-        self.looked.streams().remove(&host.focused_source_id().unwrap_or_default());
+        let sid = host.focused_source_id().unwrap_or_default();
+        self.looks.remove(&sid);
+        self.looked.streams().remove(&sid);
         self.tell_waiting(host);
     }
 
@@ -435,6 +454,7 @@ impl Plugin for PrivacyBlurPlugin {
         if host.is_restarting() {
             return; // back in a moment, and still hidden from its first frame if someone was there
         }
+        self.looks.remove(&sid);
         self.looked.streams().remove(&sid);
         self.set_trigger(host, Trigger::default());
     }
