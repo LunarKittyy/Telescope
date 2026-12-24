@@ -165,6 +165,22 @@ fn a_changed_setting_asks_again_and_the_old_look_stays_until_the_phone_has_it() 
 }
 
 #[test]
+fn a_grade_that_only_changes_its_table_reaches_the_phone_each_time() {
+    let mut pipeline = on_the_computer();
+    pipeline.let_phone_draw(true);
+    for shade in 1..20 {
+        let table = Frame::new(33 * 33, 33, PixelFormat::Rgba, vec![shade; 33 * 33 * 33 * 4]);
+        let step = ShaderStep { textures: vec![("lut".into(), table)], ..dim(0.5) };
+        pipeline.set_steps(vec![staged("colour", FrameStage::Colour, FrameStep::Either(step, Box::new(Counted(Arc::default(), false))))]);
+        pipeline.process(drawn(0), &Here);
+        let body = pipeline.take_phone_drawing().unwrap_or_else(|| panic!("change {shade} wasn't sent"));
+        assert_eq!(unpacked(&body)["steps"][0]["pictures"][0]["rgba"], json!(coded(&[shade; 33 * 33 * 33 * 4])));
+        pipeline.process(drawn(0), &Here);
+        assert!(pipeline.take_phone_drawing().is_none(), "nothing changed");
+    }
+}
+
+#[test]
 fn hiding_never_goes_to_the_phone_and_runs_on_every_picture() {
     for stage in [FrameStage::Background, FrameStage::Privacy, FrameStage::Cover] {
         let (hid, dimmed) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(0)));

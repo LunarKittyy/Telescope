@@ -31,10 +31,14 @@ pub(crate) struct Part<'a> {
 }
 
 impl Part<'_> {
+    /// Every picture its shader reads, the step's own and the ones for this size.
+    fn all_pictures(&self) -> impl Iterator<Item = &Frame> {
+        self.step.textures.iter().chain(self.pictures).map(|(_, f)| f)
+    }
+
     /// Whether it's small enough to send: a grade from a big LUT file isn't.
     pub fn fits(&self) -> bool {
-        let pictures = || self.step.textures.iter().map(|(_, f)| f).chain(self.pictures.iter().map(|(_, f)| f));
-        pictures().all(|f| f.width.max(f.height) <= MOST_SIDE) && pictures().map(|f| f.data.len()).sum::<usize>() <= MOST_PICTURE_BYTES
+        self.all_pictures().all(|f| f.width.max(f.height) <= MOST_SIDE) && self.all_pictures().map(|f| f.data.len()).sum::<usize>() <= MOST_PICTURE_BYTES
     }
 }
 
@@ -72,6 +76,8 @@ pub(crate) struct PhoneDraws {
     lists: VecDeque<(u32, List)>,
     /// What the last list was made from, when it was asked for, and how long to wait before it is asked for again.
     asked: Option<(u64, u64, u64)>,
+    /// The pictures of the last list, told apart by where they are in memory: held so a new one can't be put in an old one's place.
+    held: Vec<Arc<Vec<u8>>>,
     body: Option<Value>,
     translated: HashMap<String, Option<Arc<Translated>>>,
     /// Whether the newest picture came with a list drawn into it.
@@ -125,7 +131,7 @@ impl PhoneDraws {
         (size, turn, &left).hash(&mut hasher);
         for part in parts {
             (part.owner, part.stage, &part.step.wgsl, part.uniforms.to_string()).hash(&mut hasher);
-            part.pictures.iter().for_each(|(name, f)| (name, f.width, Arc::as_ptr(&f.data) as usize).hash(&mut hasher));
+            part.all_pictures().for_each(|f| (f.width, Arc::as_ptr(&f.data) as usize).hash(&mut hasher));
         }
         let wanted = if parts.is_empty() { 0 } else { hasher.finish() };
         let current = self.lists.back().map_or(0, |(n, list)| if list.drawn.is_empty() { 0 } else { *n });
@@ -143,6 +149,7 @@ impl PhoneDraws {
         }
         let wait = self.asked.filter(|a| a.0 == wanted).map_or(ASK_AGAIN_NS, |a| (a.2 * 4).min(ASK_AGAIN_MOST_NS));
         self.asked = Some((wanted, now, wait));
+        self.held = parts.iter().flat_map(Part::all_pictures).map(|f| f.data.clone()).collect();
         let (w, h) = turn.size(size);
         log::info!("Asking the phone to draw {} steps at {w}x{h}: {}", parts.len(), parts.iter().map(|p| p.owner).collect::<Vec<_>>().join(", "));
         let (there, back) = turns(turn);
