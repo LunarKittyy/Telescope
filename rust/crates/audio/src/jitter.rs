@@ -27,6 +27,8 @@ pub const PAUSE_MS: usize = 60;
 pub const PAUSE_KEPT_MS: usize = 40;
 /// This far off target, a pause gets shorter or longer.
 pub const OFF_MS: f64 = 8.0;
+/// Too little is made up for sooner: a few ms more and the output, which takes 10 ms at once, runs dry (a phone whose clock is slow).
+pub const SHORT_MS: f64 = 2.0;
 /// Without a pause for this long (music, a hum), what's further off than ALOUD_MS is made up for in the sound itself...
 pub const NO_PAUSE_S: f64 = 5.0;
 pub const ALOUD_MS: f64 = 8.0;
@@ -515,7 +517,7 @@ impl JitterBuffer {
         let calm = self.cover.is_none();
         if self.hushed >= PAUSE_MS * RATE / 1000 {
             self.talked = 0;
-            if calm && off > OFF_MS {
+            if calm && off > if over > 0.0 { OFF_MS } else { SHORT_MS } {
                 self.change_pause(over);
             } else if calm && self.pos.fract() != 0.0 {
                 self.pos = self.pos.round(); // back on the samples themselves
@@ -738,6 +740,30 @@ pub(crate) mod tests {
         let whole = whole_words(&r, 48_000);
         let hurt: Vec<usize> = (0..whole.len()).filter(|&w| !whole[w]).collect();
         assert!(hurt.is_empty(), "{hurt:?} of {}", whole.len());
+    }
+
+    #[test]
+    fn a_phone_whose_clock_is_slow_never_runs_the_buffer_dry() {
+        // At 100 ppm it took 200 s each time, so 20 minutes had six of them
+        let mut r = rig(talk);
+        let mut start = 0;
+        // Each piece comes 10 ms and 1 µs after the last one, whenever the output asks
+        let next = |sent: i64| 100.003 + sent as f64 * 0.01 * (1.0 + 100.0 / 1e6);
+        for tick in 0..120_000 {
+            let now = 100.0 + tick as f64 * 0.01;
+            while next(r.sent) <= now {
+                *r.now.lock().unwrap() = next(r.sent);
+                r.piece(r.sent);
+                r.sent += 1;
+            }
+            *r.now.lock().unwrap() = now;
+            r.pop();
+            if tick == 100 {
+                start = r.jb.covered;
+            }
+        }
+        assert_eq!((r.jb.ran_dry, r.jb.covered), (0, start)); // only the start was covered
+        assert!(r.fills[500..].iter().all(|&f| f < 35));
     }
 
     #[test]

@@ -150,6 +150,12 @@ fn check(data: &[u8]) -> Result<Holds, Refusal> {
     Ok(holds)
 }
 
+/// Whether an access unit in Annex B still has the slice its picture begins with.
+pub fn has_first_slice(data: &[u8]) -> bool {
+    // A slice begins with the number of its first macroblock, and 0 is written as a single 1 bit
+    nal_units(data).into_iter().find(|nal| matches!(nal.first().map(|h| h & 0x1f), Some(1 | 5))).is_some_and(|slice| slice.get(1).is_some_and(|b| b & 0x80 != 0))
+}
+
 /// Checks one access unit in Annex B and tells whether decoding can start at it.
 pub fn check_access_unit(data: &[u8]) -> Result<bool, Refusal> {
     let holds = check(data)?;
