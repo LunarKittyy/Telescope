@@ -207,6 +207,11 @@ fn named(ui: &ComponentInstance, text: &str) -> Option<ItemRc> {
     found.iter().find(|i| by_arrows(i)).or(found.first()).cloned()
 }
 
+/// Whether there is something with this in its name, in sight or not.
+pub fn has(ui: &ComponentInstance, text: &str) -> bool {
+    named(ui, text).is_some()
+}
+
 /// Turns the wheel over the list something is in (or the middle of the window) until it is in sight; false when it never is.
 pub fn wheel_to(ui: &ComponentInstance, text: &str) -> bool {
     let Some(item) = named(ui, text) else { return false };

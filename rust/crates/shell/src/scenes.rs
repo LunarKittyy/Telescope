@@ -371,7 +371,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             picture
         }
         Page::List { tab, open, end, .. } => {
-            let (ui, took) = open_list(&w, tab.as_deref(), open, (width, height, scale))?;
+            let (ui, took) = open_list(&w, tab.as_deref(), open, end, (width, height, scale))?;
             opened = took;
             let picture = crate::offscreen::draw(ui.window(), width, height, scale).map(Cut::from);
             // Before the walk, whose Tab closes a menu
@@ -403,8 +403,17 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
     picture.map(|p| (p, controls)).ok_or_else(|| "nothing drawn".into())
 }
 
-/// Opens a Page::List, and says how long that took without the waiting in between.
-fn open_list(w: &std::rc::Rc<window::Window>, tab: Option<&str>, open: &[(String, bool)], (width, height, scale): (f32, f32, f32)) -> Result<(slint_interpreter::ComponentInstance, Duration), String> {
+/// Lets the window work until something with this in its name is in it, however slow the computer is. Gives up after a minute, and what comes next says what is missing.
+fn wait_for(w: &std::rc::Rc<window::Window>, ui: &slint_interpreter::ComponentInstance, name: &str) {
+    let start = Instant::now();
+    settle(w);
+    while !crate::walk::has(ui, name) && start.elapsed() < Duration::from_secs(60) {
+        settle(w);
+    }
+}
+
+/// Opens a Page::List whose last entry has `end` in its name, and says how long that took without the waiting in between.
+fn open_list(w: &std::rc::Rc<window::Window>, tab: Option<&str>, open: &[(String, bool)], end: &str, (width, height, scale): (f32, f32, f32)) -> Result<(slint_interpreter::ComponentInstance, Duration), String> {
     let mut took = Duration::ZERO;
     let mut timed = |step: &mut dyn FnMut() -> Result<(), String>| {
         let start = Instant::now();
@@ -433,9 +442,10 @@ fn open_list(w: &std::rc::Rc<window::Window>, tab: Option<&str>, open: &[(String
         Ok(())
     };
     timed(&mut show)?;
-    for (label, right) in open {
+    for (i, (label, right)) in open.iter().enumerate() {
+        wait_for(w, &ui, &said(label));
         timed(&mut || press_named(&ui, label, *right))?;
-        settle(w);
+        wait_for(w, &ui, &open.get(i + 1).map_or(end.to_string(), |(next, _)| said(next)));
         timed(&mut show)?;
         crate::offscreen::skip(Duration::from_millis(400));
     }
@@ -463,8 +473,8 @@ fn too_slow(scene: &Scene, few: &Scene, opened: Duration) -> Result<(), String> 
 /// How long a scene's Page::List takes to open, in a window of its own.
 fn time_to_open(scene: &Scene) -> Result<Duration, String> {
     let (w, page, (width, height)) = built(scene)?;
-    let Page::List { tab, open, .. } = &page else { return Err(format!("{} isn't a list", scene.id)) };
-    let (_ui, took) = open_list(&w, tab.as_deref(), open, (width, height, 1.0))?;
+    let Page::List { tab, open, end, .. } = &page else { return Err(format!("{} isn't a list", scene.id)) };
+    let (_ui, took) = open_list(&w, tab.as_deref(), open, end, (width, height, 1.0))?;
     crate::settings::forget();
     w.shut_down();
     window::forget();
