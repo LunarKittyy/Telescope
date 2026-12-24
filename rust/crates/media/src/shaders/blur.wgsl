@@ -7,7 +7,7 @@
 @group(0) @binding(5) var e: texture_2d<f32>;
 @group(0) @binding(6) var smp: sampler;
 @group(0) @binding(7) var edges: texture_2d_array<f32>;
-// source size, target size, the direction of the blur, the size of an I420 picture's chroma planes, its taps, 1 when the first texture is weighted by the second, its sigma, the plane a composite makes
+// source size, target size, the direction of the blur, the size of an I420 picture's chroma planes, its taps, 1 when the first texture is weighted by the second, its sigma, the plane a composite makes, and the piece of the picture its cutout covers (left, top, width, height as shares)
 struct Pass {
     src: vec2<u32>,
     dst: vec2<u32>,
@@ -17,6 +17,7 @@ struct Pass {
     weighted: u32,
     sigma: f32,
     plane: u32,
+    piece: vec4<f32>,
 }
 @group(0) @binding(2) var<uniform> p: Pass;
 
@@ -145,7 +146,7 @@ fn person_share(uv: vec2<f32>, yuv: vec3<f32>) -> f32 {
     let outline = clamp((about.y - 0.5) / 0.25 + 0.5, 0.0, 1.0);
     let hair = textureSampleLevel(edges, smp, uv, 4, 0.0);
     let loose = clamp(dot(hair.xyz, yuv) + hair.w, 0.0, 1.0) * textureSampleLevel(edges, smp, uv, 3, 0.0).w;
-    return max(max(mix(outline, by_colour, about.x), smoothstep(0.6, 0.95, about.y)), loose);
+    return max(max(mix(outline, by_colour, about.x), smoothstep(0.5, 0.8, about.y)), loose);
 }
 
 // What taking the wall that was behind the person out of a pixel changes (person_cut's off_the_wall)
@@ -176,18 +177,21 @@ fn fs_composite(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     } else if p.plane == 2u {
         room = 128.0 + 0.439216 * rgb.r - 0.367788 * rgb.g - 0.071427 * rgb.b;
     }
+    // What the cutout doesn't cover is room
+    let within = (uv - p.piece.xy) / p.piece.zw;
+    let covered = all(within >= vec2<f32>(0.0)) && all(within < vec2<f32>(1.0));
     var share = textureSampleLevel(e, smp, uv, 0.0).r;
     if p.weighted == 1u {
         // The person found on the card, their edge as sharp as the picture's
         var yuv = vec3<f32>(textureSampleLevel(a, smp, uv, 0.0).r, textureSampleLevel(b, smp, uv, 0.0).r, textureSampleLevel(c, smp, uv, 0.0).r);
         // Not yuv[p.plane] = own: Direct3D's compiler refuses a write at an index it doesn't know
         yuv = select(yuv, vec3<f32>(own), vec3<u32>(p.plane) == vec3<u32>(0u, 1u, 2u));
-        share = person_share(uv, yuv);
+        share = select(0.0, person_share(within, yuv), covered);
     }
     let cut = u32(round(clamp(share, 0.0, 1.0) * 255.0));
     if p.weighted == 1u && cut > 0u && cut < 255u {
         let part = f32(cut) / 255.0;
-        return vec4<f32>(own * part + round(clamp(room, 0.0, 255.0)) / 255.0 * (1.0 - part) + off_the_wall(uv, own, part), 0.0, 0.0, 1.0);
+        return vec4<f32>(own * part + round(clamp(room, 0.0, 255.0)) / 255.0 * (1.0 - part) + off_the_wall(within, own, part), 0.0, 0.0, 1.0);
     }
     let top = u32(round(own * 255.0));
     let under = u32(round(clamp(room, 0.0, 255.0)));
