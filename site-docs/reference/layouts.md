@@ -22,9 +22,7 @@ Click the plus button{{ <button_icon name="plus" /> }} next to **Stop** while st
 
 {% <upcoming version="5.5.0"> %}
 **Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Pick a source for each virtual camera there and press **Start streaming** to start them all.
-{% </upcoming> %}
 
-{% <upcoming version="5.5.0"> %}
 Up to nine cameras can run. The [fifth to ninth](@/guides/several-cameras.md) have no virtual camera of their own.
 {% </upcoming> %}
 
@@ -51,14 +49,14 @@ Limits
 
 For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture**{{ <button_icon name="pencil" /> }} opens the editor with a live preview.
 
-{% <upcoming version="5.6.0"> %}
+{% <upcoming version="5.5.0"> %}
 The card has no switch any more. In the **Cameras** window, pick **Several cameras in one picture** for **Telescope** to turn it on and a camera to turn it off. The pencil{{ <button_icon name="pencil" /> }} there opens the editor.
 {% </upcoming> %}
 
 Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
 
-{% <upcoming version="5.6.0"> %}
+{% <upcoming version="5.5.0"> %}
 A camera can also be only in the picture. It uses no virtual camera and stops when the picture is turned off, unless you have the editor open.
 {% </upcoming> %}
 
@@ -95,7 +93,7 @@ Picked stream
 Looks
 : Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing. If it stays empty, look at the One picture card for the reason.
 
-{% <upcoming version="5.6.0"> %}
+{% <upcoming version="5.5.0"> %}
 The Streams list also has the cameras that aren't running, with the virtual camera each one uses or **Only here**. **Add a camera** adds up to nine in all. The trash button{{ <button_icon name="trash" /> }} on a camera that is only here and hidden stops it.
 {% </upcoming> %}
 
@@ -109,7 +107,7 @@ A new preset leaves the layout as it is. To have it bring one back, switch **Sev
 
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
 
-{% <upcoming version="5.6.0"> %}
+{% <upcoming version="5.5.0"> %}
 Everything about layouts is in the editor. Clicking a layout opens it there, and **Show on Telescope** puts it on. Changes to the layout marked **On now** are seen at once. **Update** saves your changes. Clicking that layout again, or opening another one, drops them. **Undo** brings dropped changes and deleted layouts back until you close the window. Drag the rows to set the order the next and previous shortcuts follow.
 
 **Show a layout as soon as it's clicked** makes a click switch the picture right away.
