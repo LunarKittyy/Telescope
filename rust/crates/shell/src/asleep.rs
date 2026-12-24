@@ -107,15 +107,19 @@ fn put_away(window: &Rc<Window>, keep_card: bool) {
             Err(why) => return log::warn!("The hidden window stays: {why}"),
         }
     }
-    // A stream draws on the same card, and so does a native window that outlived the hiding
+    // A stream draws on the same card, and so does a native window that outlived the hiding. A window drawn by the processor has none, and
+    // opening one on the way back would paint the preview where that window can't show it
+    let drawn_on_card = !crate::appearance::untold();
     if window.state.borrow().streams.streaming {
         PUT_OFF.set(true);
-    } else if !keep_card && !window.ui.window().has_winit_window() {
-        window.drop_painter();
-        window.ui.forget_textures();
+    } else if !keep_card && !(drawn_on_card && window.ui.window().has_winit_window()) {
         CARD_GOES.get().iter().for_each(|goes| goes());
-        i_slint_core::graphics::wgpu_30::telescope_set_card(None);
-        CARD_GONE.set(true);
+        if drawn_on_card {
+            window.drop_painter();
+            window.ui.forget_textures();
+            i_slint_core::graphics::wgpu_30::telescope_set_card(None);
+            CARD_GONE.set(true);
+        }
     }
     (app_hooks().release_memory)();
 }
@@ -129,9 +133,18 @@ pub fn drop_hidden_windows() {
     std::env::set_var(DROP_ON_HIDE, "1");
 }
 
-/// The window is about to be hidden. On Windows its native window takes the ones it owns along, so it only goes when none is open.
+/// The window is about to be hidden. On Windows its native window takes the ones it owns along, so it only goes when none is open. One
+/// that's drawn by the processor holds nothing worth it.
 pub(crate) fn hiding(window: &Window) {
-    if cfg!(windows) && !windows_over(window) && window.slots_question().is_none() {
+    if cfg!(windows) && !crate::appearance::untold() && !windows_over(window) && window.slots_question().is_none() {
+        drop_native();
+    }
+}
+
+/// Has the hide that follows let go of the native window on Windows too.
+fn drop_native() {
+    #[cfg(windows)]
+    {
         crate::settings::put_away();
         std::env::set_var(DROP_ON_HIDE, "1");
         slint::Timer::single_shot(Duration::ZERO, || std::env::remove_var(DROP_ON_HIDE));
@@ -148,7 +161,7 @@ fn drop_unseen(window: &Window) {
     }
     crate::frame::cloak(&window.ui, true);
     let _ = window.ui.show();
-    hiding(window);
+    drop_native();
     let _ = window.ui.hide();
 }
 
@@ -207,6 +220,7 @@ fn is_still(ui: &ComponentInstance) -> bool {
 fn raise() {
     if let Some(ui) = STILL.take().and_then(|ui| ui.upgrade()) {
         crate::frame::cloak(&ui, false);
+        crate::frame::open_at_once(&ui, false);
         motion::set(&ui, crate::appearance::motion_now());
     }
 }
@@ -284,7 +298,9 @@ fn bring_back(window: &Rc<Window>, started: Instant) {
 
 /// A frame was drawn: the first after a click goes in the log with where the time went.
 pub fn drawn() {
-    if STILL.with_borrow(Option::is_some) {
+    if let Some(ui) = STILL.with_borrow(|s| s.as_ref().and_then(slint::Weak::upgrade)) {
+        // A new native window is drawn once before it's put on the screen
+        crate::frame::open_at_once(&ui, true);
         raise_after(Duration::ZERO);
     }
     if let Some(at) = SHOWN_AT.take() {
