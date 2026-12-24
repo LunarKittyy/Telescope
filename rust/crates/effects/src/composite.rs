@@ -71,6 +71,12 @@ impl Tile {
         Tile { name: name.into(), x, y, w, h, ..Tile::new(source_id) }
     }
 
+    /// How big the stream's whole picture is drawn, 1 for as wide or as tall as the finished one: what the box, a crop and the zoom make of it.
+    pub fn share(&self) -> f32 {
+        let of = |size: f64, cut: f64| size / (1.0 - cut).max(MIN_SHOWN);
+        (of(self.w, self.crop_l + self.crop_r).max(of(self.h, self.crop_t + self.crop_b)) * self.zoom).min(1.0) as f32
+    }
+
     fn with_box(&self, (x, y, w, h): (f64, f64, f64, f64)) -> Tile {
         Tile { x, y, w, h, ..self.clone() }
     }

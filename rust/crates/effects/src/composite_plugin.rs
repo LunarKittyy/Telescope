@@ -13,7 +13,7 @@ use crate::compositor::{make_background, Compositor, Frames};
 use crate::shared::{main_stream, no_pictures, PictureReader};
 use crate::transition::{Ease, Kind as TransitionKind, Spec};
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, RwLock};
 use std::thread::JoinHandle;
@@ -424,6 +424,8 @@ pub struct CompositePlugin {
     max_zoom: f64,
     /// The streams whose Cut out was last announced on (Event::CutOutWantedBy), so only a change is announced again.
     cut_outs_told: BTreeSet<String>,
+    /// The stream it draws in and how big each one is in the picture, as last announced (Event::PicturesUsed).
+    used_told: (String, BTreeMap<String, f32>),
     /// Why a cut-out tile shows nothing, and whether a download would help; None while no such tile is on.
     cut_out_note: Option<String>,
     /// How the picture goes from one layout to the next when one is switched to.
@@ -457,7 +459,7 @@ impl CompositePlugin {
         let mut plugin = CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
             clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
-            max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
+            max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), used_told: Default::default(), cut_out_note: None, transition: Spec::default(), director_on: false,
             director: director::Director::new(), left: None,
         };
         plugin.prepare();
@@ -900,6 +902,7 @@ impl CompositePlugin {
         let live = self.layout.tiles.iter().filter(|t| host.is_streaming_from(Some(&t.source_id))).count();
         // the stream it draws on sends the picture of several, not one camera's view
         host.preview_composited(NAME, self.target.as_deref().filter(|_| self.on && live >= 2));
+        self.tell_used(host, live >= 2);
         let camera = self.camera_label.as_str();
         self.note = if !self.on {
             String::new()
@@ -928,6 +931,21 @@ impl CompositePlugin {
         host.set_ui_props("card", &self.card_props());
         self.sync_director(host);
         self.show_editor(host);
+    }
+
+    /// Says how big each stream is in the picture, whenever that changed (Event::PicturesUsed).
+    fn tell_used(&mut self, host: &mut dyn Host, drawing: bool) {
+        let into = self.target.clone().filter(|_| self.on && drawing);
+        let mut shares = BTreeMap::new();
+        for tile in self.layout.tiles.iter().filter(|_| into.is_some()) {
+            let share = shares.entry(tile.source_id.clone()).or_insert(0.0f32);
+            *share = share.max(tile.share());
+        }
+        let used = (into.unwrap_or_default(), shares);
+        if used != self.used_told {
+            self.used_told = used.clone();
+            host.emit(Event::PicturesUsed { owner: NAME.into(), into: used.0, shares: used.1 });
+        }
     }
 
     /// A reader of how the last picture's time split up (scaling, drawing, canvas setup) and whether a transition was playing, for the speed tests.
@@ -1024,6 +1042,7 @@ impl Plugin for CompositePlugin {
             host.emit(Event::CutOutWantedBy { owner: NAME.into(), source_id: source_id.clone(), on: false });
             host.emit(Event::CutOutWanted { source_id, on: false });
         }
+        self.tell_used(host, false);
         host.cancel_schedule(Self::CUT_OUT_TIMER);
         host.cancel_schedule(Self::CUT_OUT_NOTE_TIMER);
         host.want_people(NAME, false);

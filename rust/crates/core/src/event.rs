@@ -5,6 +5,7 @@ use crate::source::SourceAbout;
 use crate::stats::Snapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// A longer lens's view in the frame as shown: (label, x0, y0, x1, y1), 0..1.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -379,6 +380,12 @@ events! {
     /// Stream output sends a smaller size or a lower rate than the ones picked while frames run late (trimmed) or went back to the pick. The sizes and
     /// rates are the ones sent now and the ones picked. slow says the computer couldn't hold the pick, not that the camera can't use all of it.
     "stream_size_trimmed" => StreamSizeTrimmed { trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
+    /// How many phones Stream output sends smaller or slower than picked so the main camera stays smooth, because the computer or the network can't carry them
+    /// all; 0 once none is. The main one isn't in it: StreamSizeTrimmed tells of that.
+    "cameras_lightened" => CamerasLightened { count: u32 },
+    /// The pictures a plugin puts in stream into's picture ("" when each goes out by itself): how big each is in it by source id, 0 to 1 for the whole height
+    /// or width. Replaces what the same owner said before; empty when it stops.
+    "pictures_used" => PicturesUsed { owner: String, into: String, shares: BTreeMap<String, f32> },
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },

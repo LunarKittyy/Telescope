@@ -260,6 +260,8 @@ pub struct SpoutSendPlugin {
     /// How many looks in a row the shown stream went out without the cut-out it should have.
     solid: u32,
     note: Note,
+    /// The streams it shares, as last announced (Event::PicturesUsed).
+    used_told: BTreeMap<String, f32>,
 }
 
 /// Why the shown stream isn't see-through though it's switched on, for the line under the switch; no text hides it.
@@ -287,7 +289,7 @@ const SOLID_LOOKS: u32 = 3;
 
 impl SpoutSendPlugin {
     pub fn new(backend: Option<Arc<dyn Backend>>) -> SpoutSendPlugin {
-        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default() }
+        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default(), used_told: BTreeMap::new() }
     }
 
     pub fn system() -> SpoutSendPlugin {
@@ -351,6 +353,15 @@ impl SpoutSendPlugin {
         self.told = now;
     }
 
+    /// Says which streams' pictures other programs can take, now and again (Event::PicturesUsed).
+    fn tell_used(&mut self, host: &mut dyn Host, again: bool) {
+        let shares: BTreeMap<String, f32> = if self.stopped { BTreeMap::new() } else { self.shared.entries.lock().unwrap_or_else(|e| e.into_inner()).keys().map(|id| (id.clone(), 1.0)).collect() };
+        if again || shares != self.used_told {
+            self.used_told = shares.clone();
+            host.emit(Event::PicturesUsed { owner: NAME.into(), into: String::new(), shares });
+        }
+    }
+
     fn note_for(&self, host: &dyn Host) -> Note {
         if !self.shared.transparent().contains(&self.shown) {
             return Note::default();
@@ -382,6 +393,7 @@ impl SpoutSendPlugin {
     fn sync_sharing(&mut self, host: &mut dyn Host) {
         let on = !self.stopped && self.shared.any();
         host.want_frames(NAME, on);
+        self.tell_used(host, false);
         if on {
             host.schedule(STATUS_MS, T_STATUS);
         } else {
@@ -431,6 +443,7 @@ impl Plugin for SpoutSendPlugin {
         host.want_frames(NAME, false);
         host.cancel_schedule(T_STATUS);
         self.shared.stop_all();
+        self.tell_used(host, false);
         // The steps that cut a person out stop doing it, and Background goes back from the Blur it was given for this
         for id in std::mem::take(&mut self.told) {
             host.emit(Event::CutOutWantedBy { owner: NAME.into(), source_id: id.clone(), on: false });
@@ -471,6 +484,7 @@ impl Plugin for SpoutSendPlugin {
                 let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
                 if self.shared.follow_source(old, new) {
                     self.tell_cut_outs(host, false);
+                    self.tell_used(host, false);
                     host.schedule_save();
                     self.render(host);
                 }
@@ -481,6 +495,7 @@ impl Plugin for SpoutSendPlugin {
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
         self.sync_sharing(host);
+        self.tell_used(host, true); // the ones after it didn't hear it in setup
         self.tell_cut_outs(host, true);
         self.render(host);
     }

@@ -419,3 +419,14 @@ fn a_picture_that_stays_solid_is_told_after_a_few_looks() {
     look(&mut p, &mut host);
     assert_eq!(p.props()["cut-note"], json!(""));
 }
+
+#[test]
+fn it_says_which_streams_other_programs_can_take_and_once_more_when_every_plugin_is_there() {
+    let (mut p, mut host, _log) = plugin();
+    let used = |host: &FakeHost| host.events.iter().filter_map(|e| if let Event::PicturesUsed { owner, into, shares } = e { Some((owner == NAME && into.is_empty(), shares.keys().cloned().collect::<Vec<_>>())) } else { None }).collect::<Vec<_>>();
+    toggle(&mut p, &mut host, true);
+    p.on_plugins_ready(&mut host);
+    toggle(&mut p, &mut host, false);
+    let on = (true, vec!["phone-a".to_string()]);
+    assert_eq!(used(&host), [on.clone(), on, (true, vec![])]);
+}

@@ -590,6 +590,8 @@ pub struct StereoPlugin {
     focal: BTreeMap<String, f64>,
     /// The pair of streams Size was last decided for, and the size that came from the lenses (to tell it from one a person set).
     sized_for: Option<[String; 2]>,
+    /// The stream it draws in and the ones it draws, as last announced (Event::PicturesUsed).
+    used_told: (String, BTreeMap<String, f32>),
     auto_size: Option<f64>,
     /// What Match left the phones at, while Brightness can move them together.
     exposure: Option<Exposure>,
@@ -711,7 +713,7 @@ impl StereoPlugin {
         StereoPlugin {
             on: false, look: Look::default(), depth: 0.0, height: 0.0, size_percent: 100.0, tilt_left: 0.0, tilt_right: 0.0, timing: 0.0, swap: false, target: None,
             camera_size: None, canvas: (None, None), shared, pending: false, held: None, fine: false, matching: MatchState::Idle, lut: None,
-            focal: BTreeMap::new(), sized_for: None, auto_size: None, exposure: None, brightness: 0.0, brightness_sent: None, brightness_waits: false, size_swapped: None,
+            focal: BTreeMap::new(), sized_for: None, used_told: Default::default(), auto_size: None, exposure: None, brightness: 0.0, brightness_sent: None, brightness_waits: false, size_swapped: None,
             clock: None, web: None, cert_folder: None, headset: false, headset_token: token, headset_address: String::new(), headset_server: None,
             headset_worker: None, headset_problem: String::new(), headset_qr_url: String::new(), link_read: false,
         }
@@ -1068,7 +1070,7 @@ impl StereoPlugin {
     }
 
     /// While 3D makes a picture, picking the other eye's tile still shows it on the preview; with no pair, or off, the preview is as it was.
-    fn follow_preview(&self, host: &mut dyn Host) {
+    fn follow_preview(&mut self, host: &mut dyn Host) {
         let follows = self.target.clone().filter(|_| self.on).and_then(|t| {
             let [a, b] = self.eyes(host)?;
             let other = if a == t { b } else if b == t { a } else { return None };
@@ -1078,6 +1080,17 @@ impl StereoPlugin {
         // with a pair the picture that stream sends is the 3D one, not a camera's view
         let making = self.target.clone().filter(|_| self.on && self.eyes(host).is_some());
         host.preview_composited(NAME, making.as_deref());
+        // Each eye is as tall as the picture
+        let shares = making.as_ref().and_then(|_| self.eyes(host)).map(|eyes| eyes.map(|id| (id, 1.0))).into_iter().flatten().collect();
+        self.tell_used(host, (making.unwrap_or_default(), shares));
+    }
+
+    /// Says which streams the picture is made of, whenever that changed (Event::PicturesUsed).
+    fn tell_used(&mut self, host: &mut dyn Host, used: (String, BTreeMap<String, f32>)) {
+        if used != self.used_told {
+            self.used_told = used.clone();
+            host.emit(Event::PicturesUsed { owner: NAME.into(), into: used.0, shares: used.1 });
+        }
     }
 
     fn catch_up(&mut self, host: &mut dyn Host) {
@@ -1431,6 +1444,7 @@ impl Plugin for StereoPlugin {
 
     fn shutdown(&mut self, host: &mut dyn Host) {
         host.preview_follows(NAME, None, None);
+        self.tell_used(host, Default::default());
         host.want_frames(NAME, false);
         host.want_frame_history(NAME, 0);
         host.cancel_schedule(STATUS_TIMER);

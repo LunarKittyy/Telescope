@@ -453,6 +453,18 @@ fn each_stream_says_where_its_own_steps_run() {
     assert_eq!(hub.register("c", 2).steps_on.load(Ordering::Relaxed), STEPS_UNKNOWN, "nothing said yet");
 }
 
+#[test]
+fn each_stream_says_whether_its_camera_is_read_where_that_can_be_told() {
+    let hub = Hub::new();
+    let streams = [("a", Some(true)), ("b", Some(false)), ("c", None)].map(|(id, read)| {
+        let stats = hub.register(id, 0);
+        stats.set_camera_read(read);
+        (stats, read)
+    });
+    let snap = hub.snapshot_at(crate::time::monotonic_ns() + SECOND, None, None);
+    assert!(snap.sources.iter().zip(&streams).all(|(s, (_, read))| s.camera_read == *read));
+}
+
 fn power_hub() -> (Hub, Arc<Effort>) {
     let effort = Arc::new(Effort::free());
     (Hub::with_parts(Arc::new(Balance::free()), effort.clone()), effort)
