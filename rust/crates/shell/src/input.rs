@@ -287,6 +287,9 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
             | WindowEvent::KeyboardInput { .. } | WindowEvent::Touch(_) | WindowEvent::Focused(_) | WindowEvent::Resized(_)) {
             touch();
         }
+        if matches!(event, WindowEvent::RedrawRequested) {
+            weak.upgrade().iter().for_each(crate::asleep::drawing);
+        }
         let pointer = match event {
             WindowEvent::MouseInput { state: ElementState::Pressed, .. } => {
                 if let Some(ui) = weak.upgrade() {

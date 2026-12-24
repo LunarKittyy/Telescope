@@ -17,6 +17,22 @@ pub(crate) fn dress(ui: &ComponentInstance) {
     let _ = ui;
 }
 
+/// Windows only: a cloaked window is there and gets drawn, but nobody sees it.
+pub(crate) fn cloak(ui: &ComponentInstance, on: bool) {
+    #[cfg(windows)]
+    {
+        use slint::{winit_030::WinitWindowAccessor, ComponentHandle};
+        use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CLOAK};
+        if let Some(hwnd) = ui.window().with_winit_window(|w| hwnd_of(w)).flatten() {
+            let value = on as u32;
+            // SAFETY: hwnd is this process's window and value outlives the call at the size passed
+            let _ = unsafe { DwmSetWindowAttribute(windows::Win32::Foundation::HWND(hwnd as *mut _), DWMWA_CLOAK, &value as *const u32 as *const _, 4) };
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (ui, on);
+}
+
 /// A Theme colour as 0xBBGGRR, the order Windows wants colours in.
 #[cfg(windows)]
 fn colour(ui: &ComponentInstance, name: &str) -> Option<u32> {

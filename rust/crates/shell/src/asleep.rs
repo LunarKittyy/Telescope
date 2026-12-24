@@ -1,11 +1,12 @@
 //! A window nobody can see is put away: its elements, its compiled document and, when nothing streams, the graphics card. A click reads it back.
 
+use crate::motion;
 use crate::window::{app_hooks, Window};
 use i_slint_core::platform::Clipboard;
 use i_slint_core::window::WindowInner;
 use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
-use slint_interpreter::Value;
+use slint_interpreter::{ComponentInstance, Value};
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
@@ -14,9 +15,14 @@ use std::time::{Duration, Instant};
 
 /// A window opened and hidden again and again isn't put away each time.
 const AFTER: Duration = Duration::from_secs(10);
+/// Shown even if nothing was drawn by then.
+const LONGEST: Duration = Duration::from_millis(500);
 
 thread_local! {
     static WAITING: slint::Timer = slint::Timer::default();
+    static CURTAIN: slint::Timer = slint::Timer::default();
+    /// The window that neither moves nor is seen until it's drawn.
+    static STILL: RefCell<Option<slint::Weak<ComponentInstance>>> = const { RefCell::new(None) };
     static CARD_GONE: Cell<bool> = const { Cell::new(false) };
     static SHOWN_AT: Cell<Option<Instant>> = const { Cell::new(None) };
     static NOTED: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
@@ -100,13 +106,19 @@ fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
     keep_card || !streaming
 }
 
-/// Drops the window's elements. Its voice is off until it's back, or a screen reader would hear every status in it as news.
+/// Drops the window's elements. Its voice is off until it's back, or a screen reader would hear every status in it as news, and so is its
+/// motion until it's drawn, or the picture and the texts would fade in again.
 fn sleep(window: &Window) -> Result<usize, String> {
     if window.ui.is_asleep() {
         return Ok(0);
     }
     speak(window, false);
-    window.ui.sleep(false).inspect_err(|_| speak(window, true))
+    motion::set(&window.ui, motion::Motion::Off);
+    STILL.set(Some(window.ui.as_weak()));
+    window.ui.sleep(false).inspect_err(|_| {
+        speak(window, true);
+        raise();
+    })
 }
 
 fn speak(window: &Window, on: bool) {
@@ -119,6 +131,33 @@ pub(crate) fn wake(window: &Rc<Window>) {
     let started = Instant::now();
     SHOWN_AT.set(Some(started));
     bring_back(window, started);
+    if is_still(&window.ui) {
+        crate::frame::cloak(&window.ui, true);
+        raise_after(LONGEST);
+    }
+}
+
+fn is_still(ui: &ComponentInstance) -> bool {
+    STILL.with_borrow(|s| s.as_ref().and_then(slint::Weak::upgrade)).is_some_and(|s| std::ptr::eq(s.window(), ui.window()))
+}
+
+/// Lets a window that was put away be seen and move again.
+fn raise() {
+    if let Some(ui) = STILL.take().and_then(|ui| ui.upgrade()) {
+        crate::frame::cloak(&ui, false);
+        motion::set(&ui, crate::appearance::motion_now());
+    }
+}
+
+fn raise_after(time: Duration) {
+    CURTAIN.with(|t| t.start(slint::TimerMode::SingleShot, time, raise));
+}
+
+/// The window is about to be drawn. With a renderer that doesn't tell when it has, the end of this turn of the event loop is when.
+pub(crate) fn drawing(ui: &ComponentInstance) {
+    if crate::appearance::untold() && is_still(ui) {
+        slint::Timer::single_shot(Duration::ZERO, drawn);
+    }
 }
 
 /// Before another window opens over a hidden one: that one works with this one's elements and card.
@@ -202,7 +241,10 @@ fn bring_back(window: &Rc<Window>, started: Instant) {
 }
 
 /// A frame was drawn: the first after a click goes in the log with where the time went.
-pub(crate) fn drawn() {
+pub fn drawn() {
+    if STILL.with_borrow(Option::is_some) {
+        raise_after(Duration::ZERO);
+    }
     if let Some(at) = SHOWN_AT.take() {
         let parts = NOTED.take().iter().map(|(part, ms)| format!(", {part} at {ms:.1}")).collect::<String>();
         log::info!("The window was drawn {:.1} ms after it was asked for{parts}", at.elapsed().as_secs_f64() * 1e3);
