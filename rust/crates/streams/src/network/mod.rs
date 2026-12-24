@@ -468,9 +468,8 @@ impl NetworkSource {
             let device = at.zip(web).and_then(|(at, web)| web.device_name(at)).unwrap_or_default();
             poster.post(P_NAMED, json!({"id": saved.id, "address": saved.address, "named": Named { device, ..named }}));
         };
-        if let Err(e) = std::thread::Builder::new().name("stream-name".into()).spawn(work) {
-            log::warn!("Network stream: couldn't look for a name: {e}");
-        }
+        // Without a thread the name it has now stays
+        let _ = std::thread::Builder::new().name("stream-name".into()).spawn(work);
     }
 
     /// What to tell the person once an open has failed and Telescope waits to try again.

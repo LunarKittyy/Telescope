@@ -235,3 +235,18 @@ fn a_phone_announcing_itself_by_another_name_at_the_old_address_is_not_tried() {
     let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, mic_kind(false)), usbmux::Daemon::system());
     assert_eq!(source.resolve(&OpenStop::default()).unwrap_err(), "LensLink: another phone answered at the last known address");
 }
+
+#[test]
+fn a_phone_added_by_its_address_goes_by_the_name_it_says_once() {
+    let mut host = FakeHost::new();
+    let mut plugin = LensLinkPlugin::new(None).without_discovery();
+    plugin.setup(&mut host);
+    plugin.on_event(&mut host, &Event::SourceAddressEntered { kind: KIND.into(), address: "192.0.2.31".into(), choice: String::new() });
+    let id = plugin.added.saved[0].id.clone();
+    let mut say = |plugin: &mut LensLinkPlugin, name: &str| {
+        plugin.on_event(&mut host, &Event::Posted { owner: PLUGIN_NAME.into(), token: P_NAMED.into(), data: json!({"id": id, "name": name}) });
+        (plugin.added.saved[0].shown_name(), host.stream_sources.last().unwrap().name())
+    };
+    assert_eq!(say(&mut plugin, "iPhone"), ("iPhone with LensLink".into(), "iPhone with LensLink".into()));
+    assert_eq!(say(&mut plugin, "Another").0, "iPhone with LensLink", "it keeps the first");
+}

@@ -764,6 +764,10 @@ msgstr "浏览器麦克风"
 msgid "Browser microphone"
 msgstr "浏览器麦克风"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "浏览器警告连接不是私密连接？"
 
@@ -895,6 +899,9 @@ msgstr "画布大小"
 
 msgid "Canvas updated"
 msgstr "画布已更新"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "卡片配色"
@@ -2510,9 +2517,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4832,8 +4836,9 @@ msgstr "RGB 分量图"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "此应用副本缺少 RNNoise。请重新安装 Telescope 以恢复。"
 
-msgid "RTMP stream"
-msgstr "RTMP 串流"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4841,9 +4846,6 @@ msgstr "RTMP · 端口 {port}"
 
 msgid "RTSP address"
 msgstr "RTSP 地址"
-
-msgid "RTSP camera"
-msgstr "RTSP 相机"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5239,8 +5241,9 @@ msgstr "即使帧处理延迟，效果也会以完整质量运行，直到关闭
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "即使显卡繁忙，效果也会在显卡上运行，直到关闭 Telescope。"
 
-msgid "SRT stream"
-msgstr "SRT 串流"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6431,8 +6434,15 @@ msgstr "从你 iPhone 上的 LensLink 相机串流。"
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "通过 USB 线，从你 iPhone 上的 Moblin 应用串流。"
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "从连接到这台电脑的网络摄像头和采集卡串流。"
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -9884,12 +9894,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app} 正在使用摄像头。请在对应应用中关闭摄像头，然后在此处开始串流。"
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz，{n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -9906,6 +9932,10 @@ msgstr "正在读取 {device} 的应用已将其分辨率锁定为 {width}x{heig
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "由于 v4l2loopback 已使用其他设置加载，{device} 缺失。请关闭所有正在使用虚拟相机的应用，然后依次点击“卸载”和“加载”。"
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10246,6 +10276,10 @@ msgstr "{phone} 已停止串流"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} 将在 {seconds} 秒后再次接受配对请求。"
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11710,6 +11744,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "此应用副本缺少 RNNoise。重新安装即可恢复。"
 
+#~ msgid "RTMP stream"
+#~ msgstr "RTMP 串流"
+
+#~ msgid "RTSP camera"
+#~ msgstr "RTSP 相机"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP、SRT 或 RTMP"
 
@@ -11770,6 +11810,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "当一部手机相对于另一部倾斜时，轻微旋转右侧画面。"
+
+#~ msgid "SRT stream"
+#~ msgstr "SRT 串流"
 
 #~ msgid "Save as…"
 #~ msgstr "另存为…"

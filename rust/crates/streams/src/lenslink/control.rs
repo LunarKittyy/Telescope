@@ -98,6 +98,10 @@ impl Connection {
         }
     }
 
+    pub(super) fn set_phone_name(&self, name: String) {
+        *self.control.phone_name.lock().unwrap_or_else(|e| e.into_inner()) = name;
+    }
+
     /// Sends a command as it is, ahead of the camera's settings.
     pub(super) fn send(&self, command: Value) {
         let mut inner = self.control.lock();
@@ -372,10 +376,6 @@ enum Step {
 }
 
 impl Control {
-    pub(super) fn set_phone_name(&self, name: String) {
-        *self.phone_name.lock().unwrap_or_else(|e| e.into_inner()) = name;
-    }
-
     pub(super) fn phone_name(&self) -> String {
         self.phone_name.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }

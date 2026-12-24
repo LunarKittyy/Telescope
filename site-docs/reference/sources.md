@@ -18,6 +18,10 @@ checked = "48c6c1683"
 
 You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
 
+{% <upcoming version="5.5.0"> %}
+A source you haven't named is called by what Telescope can find out about it, like "Firefox on Android" for a browser. Clear the name of one you did name to get that back.
+{% </upcoming> %}
+
 ## Phone with the Telescope app {#android}
 
 An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-from-home.md). This is the source with the most controls: lenses, exposure, focus, zoom, the mic and photos. See [Camera and quality](@/reference/camera.md) and [pairing](@/reference/connection.md).
@@ -199,7 +203,7 @@ There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, Octo
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
-The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
+The **Change address** button next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab points it at a new address or port. A name you gave it and its settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}

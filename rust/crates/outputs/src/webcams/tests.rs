@@ -175,9 +175,9 @@ fn a_name_that_says_nothing_is_swapped_for_what_usb_knows() {
 fn cameras_of_one_model_keep_their_numbers_whatever_order_they_come_in() {
     let (a, b, c) = (|| dev("a", "C270", "/dev/video0"), || dev("b", "C270", "/dev/video2"), || dev("c", "Brio", "/dev/video4"));
     let mut numbers = HashMap::new();
-    let mut named = |mut devices: Vec<Device>, numbers: &mut HashMap<String, u32>| {
+    let named = |mut devices: Vec<Device>, numbers: &mut HashMap<String, u32>| {
         let news = tell_apart(&mut devices, numbers);
-        (devices.iter().map(|d| (d.key.clone() + " " + &d.name)).collect::<Vec<_>>(), news)
+        (devices.iter().map(|d| d.key.clone() + " " + &d.name).collect::<Vec<_>>(), news)
     };
     let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
     // b was there alone first, so it stays the plain one

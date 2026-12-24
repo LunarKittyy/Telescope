@@ -1153,6 +1153,7 @@ fn a_camera_is_called_by_the_first_device_that_opens_its_link_until_the_link_cha
     let mut r = Rig::new();
     let (second, third) = (r.add(), r.add());
     let name = |r: &Rig, id: &str| r.source(id).name();
+    r.select(SOURCE_ID);
     r.arrive(SOURCE_ID, "");
     assert_eq!(name(&r, SOURCE_ID), "Browser camera", "a page that hasn't said what it is");
     r.arrive(SOURCE_ID, "Firefox on Android");

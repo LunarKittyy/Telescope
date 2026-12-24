@@ -328,7 +328,7 @@ fn streams_saved_by_an_earlier_version_get_names_that_differ() {
         {"id": "network:2", "protocol": "rtsp", "address": "rtsp://192.0.2.20/a/back", "numbered": true},
         {"id": "network:3", "protocol": "srt", "address": "9000", "named": {"title": "<b>Bar\u{202e}n\n</b>", "settled": true}},
     ]})).unwrap();
-    assert_eq!(p.added.saved.iter().map(Saved::name).collect::<Vec<_>>(), ["Stream from 192.0.2.20", "Stream from 192.0.2.20 (back)", "bBarn/b"]);
+    assert_eq!(p.added.saved.iter().map(Saved::name).collect::<Vec<_>>(), ["Stream from 192.0.2.20", "Stream from 192.0.2.20 (back)", "bBarn /b"]);
 }
 
 /// A stream that has sound from its first packet on.
@@ -377,7 +377,8 @@ fn a_stream_has_a_mic_once_its_first_sound_arrived_until_its_address_changes() {
 
     feed.read().unwrap();
     feed.read().unwrap();
-    let posted = host.take_posted();
+    let mut posted = host.take_posted();
+    posted.retain(|(token, _)| token == P_SOUND);
     assert_eq!(posted, [(P_SOUND.to_string(), json!(id))], "said once");
     p.on_event(&mut host, &Event::Posted { owner: PLUGIN_NAME.into(), token: P_SOUND.into(), data: json!(id) });
     assert!(matches!(host.events.last(), Some(Event::SourceSoundFound { source_id }) if *source_id == id));

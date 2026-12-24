@@ -765,6 +765,10 @@ msgstr "Microfone do navegador"
 msgid "Browser microphone"
 msgstr "Microfone do navegador"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "O navegador avisa que a conexão não é privada?"
 
@@ -896,6 +900,9 @@ msgstr "Tamanho da tela"
 
 msgid "Canvas updated"
 msgstr "Tela atualizada"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "Cores dos cartões"
@@ -2513,9 +2520,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4841,8 +4845,9 @@ msgstr "Parade RGB"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "O RNNoise está faltando nesta cópia do Telescope. Reinstale o Telescope para recuperá-lo."
 
-msgid "RTMP stream"
-msgstr "Transmissão RTMP"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4850,9 +4855,6 @@ msgstr "RTMP · porta {port}"
 
 msgid "RTSP address"
 msgstr "Endereço RTSP"
-
-msgid "RTSP camera"
-msgstr "Câmera RTSP"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5249,8 +5251,9 @@ msgstr "Executa os efeitos em qualidade total até você fechar o Telescope, mes
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Executa os efeitos na placa de vídeo até você fechar o Telescope, mesmo quando ela estiver ocupada."
 
-msgid "SRT stream"
-msgstr "Transmissão SRT"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6446,8 +6449,15 @@ msgstr "Transmita a câmera do LensLink no seu iPhone."
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "Transmita do app Moblin no seu iPhone pelo cabo USB."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Transmita de webcams e placas de captura conectadas a este computador."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -9903,12 +9913,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app} está usando a webcam. Feche a webcam lá e inicie a transmissão aqui."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -9925,6 +9951,10 @@ msgstr "{device} está mantido em {width}x{height} por um app que o está lendo"
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "{device} está ausente porque o v4l2loopback já está carregado com outras configurações. Feche qualquer app que use uma câmera virtual, clique em Descarregar e depois em Carregar."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10270,6 +10300,10 @@ msgstr "{phone} parou de transmitir"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} volta a aceitar pedidos em {seconds} s."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11737,6 +11771,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "O RNNoise não está disponível nesta cópia do Telescope. Reinstale o Telescope para recuperá-lo."
 
+#~ msgid "RTMP stream"
+#~ msgstr "Transmissão RTMP"
+
+#~ msgid "RTSP camera"
+#~ msgstr "Câmera RTSP"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT ou RTMP"
 
@@ -11797,6 +11837,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "Gire levemente a imagem da direita quando um celular estiver inclinado em relação ao outro."
+
+#~ msgid "SRT stream"
+#~ msgstr "Transmissão SRT"
 
 #~ msgid "Save as…"
 #~ msgstr "Salvar como…"
