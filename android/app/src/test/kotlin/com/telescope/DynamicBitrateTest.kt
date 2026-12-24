@@ -123,6 +123,14 @@ class DynamicBitrateTest {
     }
 
     @Test
+    fun `losing most of it is a full link, whatever sending less does`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        repeat(60) { val m = d.bitrate / 1e6; d.feed(0, m * 0.3, m, loss = 0.7) }
+        assertTrue(d.bitrate < auto / 4) { "${d.bitrate}" }
+    }
+
+    @Test
     fun `loss that goes away with the cut was the link being full`() {
         val d = DynamicBitrate(auto, top)
         repeat(4) { d.feed(0, 7.5, 7.5) }

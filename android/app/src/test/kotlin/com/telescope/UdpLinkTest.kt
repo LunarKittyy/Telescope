@@ -86,6 +86,23 @@ class UdpLinkTest {
     }
 
     @Test
+    fun `a link that loses most of it is full and gets no spare data either`() {
+        fun share(lost: Double): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            for (n in 1..20) {
+                link.sent(n, n * 100L - 10, n * 100L - 10)
+                link.report(report((100 * n * (1 - lost)).toLong(), 100L * n, frame = n), n * 100L)
+                link.take(n * 100L, 0)
+            }
+            return link.spareShare(2_000)
+        }
+        assertEquals(1.0, share(0.5))
+        assertEquals(0.0, share(0.7))
+    }
+
+    @Test
     fun `spare data goes along while datagrams get lost on a link with room, and not on a full or a good one`() {
         fun share(lost: Long, waitingMs: Long, whole: Boolean = true): Double {
             val link = UdpLink()

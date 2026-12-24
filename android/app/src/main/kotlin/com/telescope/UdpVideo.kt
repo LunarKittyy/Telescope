@@ -280,7 +280,7 @@ class UdpLink {
         val wait = maxOf(if (waitMs == Long.MAX_VALUE) 0L else waitMs, waitingMs)
         val router = if (extraMs == Long.MAX_VALUE) 0L else extraMs
         val queue = maxOf(wait, router, staleMs)
-        if (queue >= DynamicBitrate.CONGESTED_MS) fullMs = nowMs
+        if (queue >= DynamicBitrate.CONGESTED_MS || lately >= DynamicBitrate.LOSS_FULL) fullMs = nowMs
         if (queue >= SPARE_QUEUE_MS || nowMs - fullMs < SPARE_MS) spareUntilMs = nowMs  // a full link loses datagrams too
         else if (lately >= SPARE_FROM && extraMs != Long.MAX_VALUE) {  // with no frame whole on its own, a full link looks the same
             val share = (lately * SPARE_PER_LOSS).coerceIn(SPARE_LEAST, 1.0)

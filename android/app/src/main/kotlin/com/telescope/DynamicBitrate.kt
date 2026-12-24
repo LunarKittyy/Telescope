@@ -63,6 +63,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val BLAMELESS_MS = 10_000L   // ...so for this long loss alone doesn't count, and the bitrate is what it was
         const val WORSE = 1.5              // but loss growing by this much is something else...
         const val LESS_THROUGH = 0.7       // ...and so is this much less of the video getting through than while on trial
+        const val LOSS_FULL = 0.65         // a microwave oven costs about half: more than this and the link is full, which spare data would only make worse
         const val FULL_MS = 30_000L        // for this long after that or a queue, loss means that the link is full
         const val DRAIN_MS = 2_000L      // over UDP a cut also drains a queue in the router in about this long
 
@@ -143,7 +144,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
 
     // Whether a cut for loss alone turns out to have changed nothing. A full link loses less when less is sent, and has a queue
     private fun judgeLoss(s: Sample): Boolean {
-        if (s.queueMs >= CONGESTED_MS && s.sentBytes > 0) { queuedMs = s.nowMs; blamelessUntilMs = s.nowMs; lossTrialMs = -1; lossCutMs = -1 }
+        if (s.queueMs >= CONGESTED_MS && s.sentBytes > 0 || s.lossLately >= LOSS_FULL) { queuedMs = s.nowMs; blamelessUntilMs = s.nowMs; lossTrialMs = -1; lossCutMs = -1 }
         if (s.lossLately < LOSS_CLEAR && lossTrialMs < 0) lossCutMs = -1
         if (lossTrialMs >= 0 && s.nowMs - lossTrialMs >= LOSS_TRIAL_MS) {
             lossTrialMs = -1
