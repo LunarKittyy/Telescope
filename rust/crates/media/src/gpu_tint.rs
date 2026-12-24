@@ -262,18 +262,16 @@ impl Gpu {
         let mut enc = self.device.create_command_encoder(&Default::default());
         let (ww, wh) = work_size(w, h);
         let smaller = (ww, wh) != (w, h);
-        let colours = spec.false_colour.map(|lut| {
-            let mut kept = kit.lut.lock().unwrap();
-            if kept.colours.as_ref() != Some(lut) {
-                // Not trusted until the write is through
-                kept.colours = None;
-                let rgba: Vec<u8> = lut.iter().flat_map(|c| [c[0], c[1], c[2], 255]).collect();
-                self.write_plane(&kept.texture, &rgba, 256 * 4);
-                kept.colours = Some(*lut);
-            }
-            kept.texture.create_view(&Default::default())
-        });
-        let colours = colours.unwrap_or_else(|| kit.lut.lock().unwrap().texture.create_view(&Default::default()));
+        // Held until the submit, or another tint's table could take this one's place before the card reads it
+        let mut table = kit.lut.lock().unwrap();
+        if let Some(lut) = spec.false_colour.filter(|lut| table.colours.as_ref() != Some(lut)) {
+            // Not trusted until the write is through
+            table.colours = None;
+            let rgba: Vec<u8> = lut.iter().flat_map(|c| [c[0], c[1], c[2], 255]).collect();
+            self.write_plane(&table.texture, &rgba, 256 * 4);
+            table.colours = Some(*lut);
+        }
+        let colours = table.texture.create_view(&Default::default());
         let flags = spec.zebra.map_or(0, |_| ZEBRAS) | spec.peaking.map_or(0, |_| PEAKING) | spec.false_colour.map_or(0, |_| FALSE_COLOUR) | if smaller { SMALLER } else { 0 };
         let peak = spec.peaking.map_or([0; 3], |(_, rgb)| rgb);
         let settings: [u32; 12] = [

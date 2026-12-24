@@ -893,7 +893,7 @@ mod tests {
 
     #[test]
     fn nobody_there_is_not_a_failed_handshake() {
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = telescope_core::testing::free_port();
         let auth = PhoneAuth::new("secret", &pin_of("phone"));
         let err = auth.open(Request::get(&format!("https://127.0.0.1:{port}/v1/hello", ), T)).err().unwrap();
         assert!(!handshake_failed(&err) && !pin_rejected(&err), "{err}");
@@ -1027,7 +1027,8 @@ mod tests {
     #[test]
     fn a_slow_phone_still_gets_through() {
         use std::net::TcpListener;
-        // Between this computer and the phone: everything the phone says comes in small pieces, over longer than one read may take
+        // Between this computer and the phone: what the phone says first comes in small pieces, over longer than one read may take
+        let limit = Duration::from_secs(2);
         let server = serve(Some("phone"), ok_or_redirect());
         let relay = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = relay.local_addr().unwrap().port();
@@ -1037,15 +1038,16 @@ mod tests {
             let (mut from_here, mut to_there) = (here.try_clone().unwrap(), there.try_clone().unwrap());
             std::thread::spawn(move || io::copy(&mut from_here, &mut to_there));
             let (mut from_there, mut to_here) = (there, here);
-            let mut piece = [0u8; 256];
+            let (mut piece, connected) = ([0u8; 64], Instant::now());
             while let Ok(n @ 1..) = from_there.read(&mut piece) {
-                std::thread::sleep(Duration::from_millis(120));
+                if connected.elapsed() <= limit {
+                    std::thread::sleep(limit / 4);
+                }
                 if to_here.write_all(&piece[..n]).is_err() {
                     break;
                 }
             }
         });
-        let limit = Duration::from_millis(400);
         let started = Instant::now();
         let mut resp = PhoneAuth::new("secret", &pin_of("phone")).open(Request::get(&format!("https://127.0.0.1:{port}/v1/ping"), limit)).unwrap();
         assert_eq!(resp.read_capped(100).unwrap(), br#"{"ok": true}"#);

@@ -51,10 +51,6 @@ impl Drop for Phone {
     }
 }
 
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}
-
 fn open(source: &LensLinkSource) -> Box<dyn FrameReader> {
     let (codec, feed) = source.open_feed().unwrap();
     let media = telescope_media::FfmpegMedia;
@@ -100,7 +96,7 @@ fn reconnect(source: &LensLinkSource) -> Box<dyn FrameReader> {
 #[test]
 #[ignore = "needs LensLink's fake-phone.py, see tests/lenslink/fetch.py"]
 fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
-    let port = free_port();
+    let port = telescope_core::testing::free_port();
     let source = LensLinkSource::new(SocketAddr::from(([127, 0, 0, 1], port)));
 
     let phone = Phone::start(port);
@@ -145,7 +141,7 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
 #[test]
 #[ignore = "needs LensLink's fake-phone.py, see tests/lenslink/fetch.py"]
 fn fake_phone_pictures_arrive_over_a_fake_usb_cable() {
-    let port = free_port();
+    let port = telescope_core::testing::free_port();
     let phone = Phone::start(port);
     let mux = crate::usbmux::fake::start(vec![crate::usbmux::fake::usb_phone(1)], move |socket| crate::usbmux::fake::proxy(socket, port));
     let source = LensLinkSource::over_usb(mux.daemon.clone());
@@ -158,7 +154,7 @@ fn fake_phone_pictures_arrive_over_a_fake_usb_cable() {
 #[test]
 #[ignore = "needs LensLink's fake-phone.py, see tests/lenslink/fetch.py"]
 fn fake_phone_pictures_are_not_held_back() {
-    let port = free_port();
+    let port = telescope_core::testing::free_port();
     let source = LensLinkSource::new(SocketAddr::from(([127, 0, 0, 1], port)));
     let _phone = Phone::start(port);
     let (codec, mut feed) = source.open_feed().unwrap();

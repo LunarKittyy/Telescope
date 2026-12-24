@@ -471,7 +471,7 @@ mod tests {
     #[test]
     fn a_refusing_or_absent_server_means_run_adb_instead() {
         assert!(devices_from_server(serve_once(b"000chost:devices", b"FAIL0000"), Duration::from_secs(2), false).is_none());
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let closed = telescope_core::testing::free_port();
         assert!(devices_from_server(closed, Duration::from_secs(1), false).is_none());
         assert_eq!(plain_devices(&words(&["/usr/bin/adb", "devices"])), Some(false));
         assert_eq!(plain_devices(&words(&["adb", "devices", "-l"])), Some(true));

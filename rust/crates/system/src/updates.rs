@@ -1067,7 +1067,7 @@ mod tests {
         use std::net::TcpListener;
         match behaviour {
             "refused" => {
-                let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+                let port = telescope_core::testing::free_port();
                 return format!("http://127.0.0.1:{port}/x");
             }
             "no dns" => return "http://telescope-update-test.invalid/x".into(),

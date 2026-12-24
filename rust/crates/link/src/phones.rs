@@ -1220,7 +1220,7 @@ pub(crate) mod tests {
     }
 
     fn closed_port() -> u16 {
-        std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+        telescope_core::testing::free_port()
     }
 
     #[test]

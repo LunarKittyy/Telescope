@@ -138,7 +138,8 @@ export component VisionStatus inherits Unfolding {
             spacing: Theme.u(4);
             StatusLine {
                 text: root.held-download ? root.short : root.held-text;
-                live: root.text;
+                // Announced with the reason, which is otherwise only the description
+                live: root.text != "" && root.download ? root.short + ". " + root.text : root.text;
                 kind: "status_warn";
                 detail: root.held-download ? root.held-text : "";
             }

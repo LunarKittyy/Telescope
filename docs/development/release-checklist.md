@@ -27,6 +27,9 @@ That leaves a short pass on a real phone every release plus whatever sections ar
    - The sentence about older phone apps under **Bracket settings** in `site-docs/reference/photos.md`
    - The section about the greyed out Preview in `site-docs/troubleshooting/missing-lenses-and-controls.md`
    - **Greyed out** in `site-docs/reference/phone-controls.md`
+   - "and VB-Audio's setup prompts you to restart" and the whole sentence after it in `site-docs/guides/phone-microphone.md`
+   - "Then switch the mic off and on again in Telescope." in `site-docs/troubleshooting/sound.md`, and "and restart the computer" before it (the sentence then ends "and confirm the admin prompt.")
+   - "Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope." in `site-docs/reference/sound.md`
    - In `site-docs/reference/sources.md`, add the Linux name to the headings **Spout capture** and **Spout send** and to the steps under them, with the same anchors. Rewrite **Linux** under Spout capture, since more than Spout2PW works by then
    - In `site-docs/guides/obs.md`, add **PipeWire output** to "Switch on **Spout send**" and "the **Spout send** card". "That needs OBS to share through Spout." goes
 8. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.

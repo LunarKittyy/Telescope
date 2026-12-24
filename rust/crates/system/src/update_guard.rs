@@ -945,10 +945,14 @@ mod appimage_tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_backup_that_cant_be_finished_stops_the_update_with_the_current_file_whole() {
+        // The size limit is the whole process's
+        if telescope_core::testing::on_its_own(module_path!(), "a_backup_that_cant_be_finished_stops_the_update_with_the_current_file_whole") {
+            return;
+        }
         let (dir, current, new) = placed("full-disk");
         let old = image(&"old".repeat(4000));
         std::fs::write(&current, &old).unwrap();
-        // A size limit makes the copy stop part-way, like a full disk; nextest gives each test a process of its own
+        // A size limit makes the copy stop part-way, like a full disk
         let small = SmallFiles::new(4096);
         let result = install_appimage(&new, &current, false, 131, &mut rename, &|_| true);
         drop(small);
@@ -1857,7 +1861,7 @@ mod tests {
 
     #[test]
     fn a_linux_install_that_fails_outright_is_undone_but_not_blamed_on_the_build() {
-        let base = root("lin-fail");
+        let base = root("lin-refused");
         let app = linux_app(&base);
         let staging = app.join(STAGING_DIR);
         let mut flaky = |s: &Path, d: &Path| {

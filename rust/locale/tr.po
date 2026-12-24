@@ -1030,6 +1030,10 @@ msgstr "APK seç"
 msgid "Choose a picture"
 msgstr "Bir görüntü seç"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "Bir bekleme ekranı seç"
 
@@ -2151,6 +2155,9 @@ msgstr "Filtreler"
 
 msgid "Find"
 msgstr "Bul"
+
+msgid "Find a control"
+msgstr ""
 
 msgid "Finding the current adb…"
 msgstr "Geçerli adb bulunuyor…"
@@ -3540,6 +3547,10 @@ msgstr "Telefonun pozlamasını yüzüne göre ölç."
 msgid "Method"
 msgstr "Yöntem"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -4777,6 +4788,9 @@ msgstr "Kırpma kenarlığını kendine doğru çek."
 
 msgid "Push"
 msgstr "İtme"
+
+msgid "Push to talk or push to mute"
+msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Perdenin olduğu yere bir renk veya görüntü koy."
@@ -6621,9 +6635,6 @@ msgstr "Hafif formatına geç"
 
 msgid "Switch to USB"
 msgstr "USB'ye geç"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "Basılı tutulduğunda değiştir (ses kapalıyken bas-konuş)"
 
 msgid "Switch while held, back on release"
 msgstr "Basılı tutulduğunda değiştir, bırakıldığında geri dön"
@@ -12150,6 +12161,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Telefonun ekranının sana dönük olması için ön kameraya geç."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Basılı tutulduğunda değiştir (ses kapalıyken bas-konuş)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Açmak parolanı gerektirir."
