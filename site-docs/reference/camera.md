@@ -98,6 +98,10 @@ Layouts you saved for several cameras in one picture aren't part of it. When the
 A preset only changes the source it was saved for.
 {% </fold> %}
 
+{% <upcoming version="5.5.0"> %}
+Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
+{% </upcoming> %}
+
 ## Resolution and frame rate {#resolution-and-fps}
 
 Resolution{{ <button_icon name="grid" /> }}

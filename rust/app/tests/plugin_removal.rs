@@ -201,6 +201,7 @@ const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("cinema", "preview-only aids that never reach the output"),
     ("on_air", "holds a token and addresses"),
     ("qr_reader", "a tool that starts nothing a look needs"),
+    ("privacy_blur", "it hides people on every camera, so one camera's preset must not switch it off"),
     ("wait_screen", "an image path and a size cache, both machine-bound"),
     ("notes", "the teleprompter's text and display are people's own content, kept out on purpose"),
     ("browser_camera", "its address and known browsers belong to one computer"),
