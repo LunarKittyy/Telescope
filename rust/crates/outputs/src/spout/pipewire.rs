@@ -77,7 +77,7 @@ fn is_screen_share(node: &Node) -> bool {
         || node.owner.starts_with("xdg-desktop-portal")
 }
 
-/// Whether a node is a camera the Webcam plugin lists: anything on V4L2 (Telescope's and OBS's virtual cameras with it), and a USB webcam
+/// Whether a node is the Webcam plugin's business: anything on V4L2 (it leaves the virtual cameras out too), and a USB webcam
 /// libcamera lists again, whose id ends in its USB ids ("...-046d:085c").
 fn is_webcam(node: &Node) -> bool {
     let usb = |path: &str| path.rsplit_once('-').is_some_and(|(_, ids)| ids.len() == 9 && ids.split(':').all(|id| id.len() == 4 && id.bytes().all(|c| c.is_ascii_hexdigit())));
