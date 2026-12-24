@@ -472,6 +472,13 @@ fn only_a_kind_of_source_has_a_tile_behind_its_icon() {
     assert_eq!(drawn, ["connection.slint KindRow"], "one source is its coloured icon alone (SourceIcon)");
 }
 
+/// DialogFrame dims the window behind it (see STYLE.md, What floats over the window), and a second dimming on top of that would be twice as dark.
+#[test]
+fn only_the_dialog_dims_what_is_behind_it() {
+    let dims: Vec<String> = all_slint().into_iter().filter(|(_, text)| text.contains("Theme.scrim")).map(|(path, _)| path.replace('\\', "/").rsplit('/').next().unwrap().to_string()).collect();
+    assert_eq!(dims, ["dialog.slint"]);
+}
+
 /// Every icon name v5.0.5 exported, so a user's Lua plugin card written against it still compiles
 #[test]
 fn icons_exported_in_v5_0_5_still_resolve() {

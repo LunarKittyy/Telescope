@@ -46,6 +46,10 @@ export global Theme {
     // A bubble's surface: a touch above the card, so a control at rest in it still shows
     out property <color> bubble: pick(#282828, #191e25, #000000, #f7f7f7);
 
+    // A menu's and a dropdown list's surface, a step further from the card than a control, and its row under the pointer or the keys
+    out property <color> menu: pick(#3a3a3a, #242a33, #000000, #ffffff);
+    out property <color> menu-hover: pick(#464646, #2f3744, #121212, #ebebeb);
+
     // Lines: only where one splits meaning, never a box round everything
     out property <color> line: lift(pick(#333333, #232932, #404040, #d4d4d4), 0.45);
     out property <color> line-strong: lift(pick(#4a4a4a, #2f3641, #5c5c5c, #bdbdbd), 0.6);
@@ -69,17 +73,18 @@ export global Theme {
     public pure function ctl-outline(over: bool, held: bool) -> color { held ? outline-press : over ? outline-hover : outline }
     public pure function ctl-outline-w(over: bool, held: bool) -> length { over || held ? outline-w-over : outline-w }
 
-    // Shadows and the dimming behind a dialog: lighter on Light, where the dark would be heavy
+    // Shadows and the dimming behind a dialog: lighter on Light, where the dark would be heavy. A menu's and a dialog's shadow is a picture (widgets/shadow.slint)
     out property <color> shadow: pick(#00000080, #00000080, #00000080, #00000033);
-    out property <color> shadow-strong: pick(#000000a0, #000000a0, #000000a0, #00000040);
     out property <color> scrim: #000000;
-    out property <float> scrim-a: look == 3 ? 0.3 : 0.5;
+    out property <float> scrim-a: look == 3 ? 0.42 : 0.62;
 
     // Ink
     out property <color> ink: lift(pick(#eeeeee, #e7eaef, #eeeeee, #161616), 0.9);
     out property <color> ink2: lift(pick(#d9d9d9, #a1abb8, #d9d9d9, #333333), 0.85);
     out property <color> faint: lift(pick(#c8c8c8, #7f8996, #c8c8c8, #404040), 0.8);
     out property <color> dis: lift(pick(#6f6f6f, #525b67, #6f6f6f, #9a9a9a), 0.3);
+    // Disabled on a menu
+    out property <color> menu-dis: lift(pick(#7a7a7a, #5b6571, #6f6f6f, #9a9a9a), 0.3);
     out property <color> hot: lift(pick(#ffffff, #74777a, #ffffff, #000000), 1);
     out property <color> dim: lift(pick(#b8b8b8, #8792a0, #b8b8b8, #4d4d4d), 0.8);
 
@@ -126,6 +131,9 @@ export global Theme {
     out property <color> update-ink: pick(#ffffff, #101010, #ffffff, #ffffff);
     out property <color> warn: pick(#ef8a4e, #f0b65c, #ef8a4e, #aa4d00);
     out property <color> err: pick(#ec6b69, #ef6f6b, #ec6b69, #b63a3d);
+    // The same red as text on a menu, whose surface is lighter than err reads on, and on its lit row
+    out property <color> err-menu: pick(#ff827f, #ef6f6b, #ec6b69, #b63a3d);
+    out property <color> err-menu-lit: pick(#ff9a97, #f4807c, #ec6b69, #b63a3d);
 
     // Old names for the tokens above, so a card not yet moved over still draws in the right look
     out property <color> bg: ground;

@@ -344,9 +344,33 @@ fn the_text_greys_read_on_every_surface_in_every_look() {
 }
 
 #[test]
+fn a_menus_words_read_at_rest_and_lit_and_its_lit_row_shows() {
+    let theme = theme_text();
+    for (index, look) in LOOKS.iter().enumerate() {
+        let at = |name: &str| colour(&theme, name, index);
+        for (text, surface) in [("ink", "menu"), ("ink", "menu-hover"), ("ink2", "menu"), ("ink2", "menu-hover"), ("err-menu", "menu"), ("err-menu-lit", "menu-hover")] {
+            let ratio = contrast(at(text), at(surface));
+            assert!(ratio >= TEXT_CONTRAST, "{text} on {surface} in {look} is {ratio:.2}:1, under {TEXT_CONTRAST}:1");
+        }
+        for name in SOURCES {
+            let icon = source_colour(&theme, name)[index];
+            assert!(contrast(icon, at("menu")) >= CONTRAST_MIN && contrast(icon, at("menu-hover")) >= CONTRAST_MIN, "a source's {name} icon in the picker in {look}");
+        }
+        let err = oklch(at("err"));
+        for name in ["err-menu", "err-menu-lit"] {
+            let red = oklch(at(name));
+            assert!(distance(red.h, err.h) < 6.0 && red.c > 0.1, "{name} is a red like err in {look}: {red:?} against {err:?}");
+        }
+        // OLED's lit row has an outline
+        let step = contrast(at("menu"), at("menu-hover"));
+        assert!(step >= if look == &"oled" { 1.1 } else { 1.18 }, "the lit row in {look} is only {step:.2}:1 from the menu");
+    }
+}
+
+#[test]
 fn the_neutral_looks_have_greys_with_no_tint() {
     let theme = theme_text();
-    let names = ["stage", "chrome", "ground", "trough", "card", "raise", "hover", "sel", "press", "bubble", "line", "line-strong", "line-hover", "ink", "ink2", "faint", "dis", "dim", "hot"];
+    let names = ["stage", "chrome", "ground", "trough", "card", "raise", "hover", "sel", "press", "bubble", "menu", "menu-hover", "line", "line-strong", "line-hover", "ink", "ink2", "faint", "dis", "menu-dis", "dim", "hot"];
     for look in [0, 2, 3] {
         for name in names {
             let [r, g, b] = colour(&theme, name, look);
@@ -358,7 +382,7 @@ fn the_neutral_looks_have_greys_with_no_tint() {
 #[test]
 fn oled_is_black_where_the_dark_look_layers_and_light_layers_the_other_way_up() {
     let theme = theme_text();
-    for name in ["stage", "chrome", "ground", "trough", "card", "raise", "bubble"] {
+    for name in ["stage", "chrome", "ground", "trough", "card", "raise", "bubble", "menu"] {
         assert_eq!(colour(&theme, name, 2), [0, 0, 0], "{name} in OLED is true black");
     }
     let lum = |name: &str, look: usize| luminance(colour(&theme, name, look));

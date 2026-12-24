@@ -103,11 +103,11 @@ export component W inherits Window {
     assert!(length(&w, "shown") < twenty);
 }
 
-/// How far down the page something other than the window's red shows at x, in pixels.
+/// How far down the page a dialog's own surface (Theme.card) shows at x, in pixels.
 fn bottom(picture: &offscreen::Picture, x: u32) -> u32 {
     (0..picture.height).rev().find(|y| {
         let at = ((y * picture.width + x) * 4) as usize;
-        picture.rgba[at..at + 3] != [255, 0, 0]
+        picture.rgba[at..at + 3] == [0x24; 3]
     }).unwrap_or(0)
 }
 
@@ -123,7 +123,7 @@ export component W inherits Window {
 }"#);
     offscreen::draw(w.window(), 600.0, 700.0, 1.0);
     w.set_property("open", Value::Bool(true)).unwrap();
-    offscreen::pump();
+    wait(&w);
     let before = bottom(&offscreen::draw(w.window(), 600.0, 700.0, 1.0).unwrap(), 300);
     assert!(before > 20);
     let picks = from_json(&json!([{"serial": "s1", "label": "Pair Pixel 7", "enabled": true}]));
@@ -345,15 +345,13 @@ fn a_rows_menu_opens_upwards_near_the_bottom_of_the_window() {
         if up {
             w.set_global_property("WindowBox", "height", Value::Number(f64::from(button[3]) + 40.0)).unwrap();
         }
-        let picture = || offscreen::draw(w.window(), 600.0, 620.0, 1.0).unwrap();
-        let before = picture();
         press(&w, &format!("More for Phone {row}"));
         wait(&w);
         assert!(control(&w, "Remove").is_some());
-        // Only the menu reaches this far right of the button
-        let after = picture();
+        // Only the menu reaches this far right of the button, in a colour nothing else there has (Theme.menu)
+        let after = offscreen::draw(w.window(), 600.0, 620.0, 1.0).unwrap();
         let x = button[2] as u32 + 40;
-        let drawn: Vec<u32> = (0..after.height).filter(|y| { let at = ((y * after.width + x) * 4) as usize; before.rgba[at..at + 3] != after.rgba[at..at + 3] }).collect();
+        let drawn: Vec<u32> = (0..after.height).filter(|y| { let at = ((y * after.width + x) * 4) as usize; after.rgba[at..at + 3] == [0x3a; 3] }).collect();
         let (first, last) = (drawn[0] as f32, drawn[drawn.len() - 1] as f32);
         assert!(if up { last <= button[3] && first < button[1] - 60.0 } else { first >= button[1] && last > button[3] + 60.0 }, "row {row}: {first} to {last} at {button:?}");
         press_key(&w, &slint::SharedString::from(slint::platform::Key::Escape));

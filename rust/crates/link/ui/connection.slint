@@ -1589,7 +1589,6 @@ export component SourcesTab inherits VerticalLayout {
             y: -yours-card.absolute-position.y;
             width: WindowBox.cover-w(Theme.u(200));
             height: WindowBox.cover-h(name-frame.preferred-height);
-            Rectangle { background: Theme.scrim.with-alpha(Theme.scrim-a * name-frame.presence); }
             name-frame := DialogFrame {
                 takes-focus: false;
                 x: WindowBox.left(self.width);
@@ -1641,7 +1640,6 @@ export component SourcesTab inherits VerticalLayout {
             y: -yours-card.absolute-position.y;
             width: WindowBox.cover-w(Theme.u(200));
             height: WindowBox.cover-h(confirm-frame.preferred-height);
-            Rectangle { background: Theme.scrim.with-alpha(Theme.scrim-a * confirm-frame.presence); }
             confirm-frame := DialogFrame {
                 x: WindowBox.left(self.width);
                 y: WindowBox.top(self.height);
