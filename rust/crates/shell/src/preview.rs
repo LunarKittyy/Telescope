@@ -657,12 +657,12 @@ pub fn wants_frames(popout_seen: bool, card: bool, window_seen: bool) -> bool {
     popout_seen || (card && window_seen)
 }
 
-/// One frame in how many the card paints while the stream is too much for the computer: never less than ten a second.
+/// One frame in how many the preview shows while the stream is too much for the computer: never less than ten a second.
 pub fn sparse(fps: u32) -> u32 {
     (fps / 10).max(1)
 }
 
-/// Which of a stream's new frames the window's card paints: one in every few, counted in frames so the gaps stay even at any rate.
+/// Which of a stream's new frames the preview shows: every one, or one in every few, counted in frames so the gaps stay even at any rate.
 #[derive(Default)]
 pub struct Cadence {
     seen: u64,
@@ -693,7 +693,7 @@ mod tests {
     }
 
     #[test]
-    fn the_card_paints_every_second_frame_however_often_it_looks() {
+    fn half_the_frames_is_every_second_one_however_often_it_looks() {
         let mut c = Cadence::default();
         assert!(c.due(1, 2, true), "a new stream's first frame shows at once");
         assert_eq!(painted(&mut c, 2..10, 2), [3, 5, 7, 9]);
@@ -708,7 +708,7 @@ mod tests {
     }
 
     #[test]
-    fn smooth_paints_every_frame_and_going_back_keeps_the_gaps_even() {
+    fn every_frame_is_painted_and_going_back_to_half_keeps_the_gaps_even() {
         let mut c = Cadence::default();
         assert_eq!(painted(&mut c, 1..5, 1), [1, 2, 3, 4]);
         assert_eq!(painted(&mut c, 5..9, 2), [6, 8]);

@@ -5964,9 +5964,6 @@ msgstr "Visa en bild bakom strömmarna i stället för färgen."
 msgid "Show all plugins"
 msgstr "Visa alla tillägg"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Visa varje bildruta i förhandsvisningen till priset av lite mer processoranvändning."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Visa alla värden som går att mäta, inklusive vad varje tillägg kostar."
 
@@ -6781,8 +6778,8 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "Reglagen är tillbaka som de var. {n} annan ändring kräver fortfarande en omstart"
 msgstr[1] "Reglagen är tillbaka som de var. {n} andra ändringar kräver fortfarande en omstart"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Stänger av objektivens konturer och skelett och slutar jämna ut."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Om du stänger av den tas listan Justerar, inställningarna för automatiska justeringar och bannern om att släpa efter bort. Telescope sänker fortfarande effekter, bildfrekvens och bithastighet som förut."
@@ -12216,6 +12213,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Visa en avisering när telefonen blir för varm"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Visa varje bildruta i förhandsvisningen till priset av lite mer processoranvändning."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Visa horisonten från telefonens rörelsesensorer"
 
@@ -12438,6 +12438,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Växla medan den hålls nere (tryck för att prata när tystad)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Stänger av objektivens konturer och skelett och slutar jämna ut."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Du behöver ange ditt lösenord för att slå på den."

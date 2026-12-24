@@ -5965,9 +5965,6 @@ msgstr "Muestra una imagen detrás de las transmisiones en lugar del color."
 msgid "Show all plugins"
 msgstr "Mostrar todos los complementos"
 
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Muestra cada fotograma en la vista previa a cambio de un poco más de uso de CPU."
-
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Muestra todos los números que se pueden medir, incluido lo que consume cada complemento."
 
@@ -6782,8 +6779,8 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "Los interruptores volvieron a estar como antes. {n} cambio más todavía requiere reiniciar"
 msgstr[1] "Los interruptores volvieron a estar como antes. {n} cambios más todavía requiere reiniciar"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Desactiva los contornos de lente y el esqueleto, y deja de suavizar."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Al desactivarlo se quitan la lista Ajustando, los ajustes automáticos y el aviso de retraso. Telescope sigue bajando efectos, velocidad de fotogramas y tasa de bits como antes."
@@ -12220,6 +12217,9 @@ msgstr "∞"
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Mostrar una notificación cuando el teléfono se caliente demasiado"
 
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Muestra cada fotograma en la vista previa a cambio de un poco más de uso de CPU."
+
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Muestra el horizonte con los sensores de movimiento del teléfono"
 
@@ -12442,6 +12442,9 @@ msgstr "∞"
 
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Alternar mientras se mantenga presionado (pulsar para hablar mientras esté silenciado)"
+
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Desactiva los contornos de lente y el esqueleto, y deja de suavizar."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Para activarla, se te pedirá tu contraseña."

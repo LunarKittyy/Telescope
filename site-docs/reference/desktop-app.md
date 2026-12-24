@@ -43,6 +43,10 @@ When Start can't go ahead
 Preview
 : Stops drawing while the window is minimised, in the tray or (on Windows) fully hidden behind another window, such as a game. Apps reading the camera still get every frame.
 
+  {% <upcoming version="5.5.0"> %}
+  Shows every frame. While the computer falls behind it shows every second one, and only if that isn't enough do the effects get lighter.
+  {% </upcoming> %}
+
 ## Resetting {#reset}
 
 Most cards and Settings sections have a Reset button{{ <button_icon name="reset" /> }} in their header. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
