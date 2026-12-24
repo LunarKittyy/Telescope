@@ -2009,6 +2009,9 @@ msgstr ""
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "휴대폰에 표시된 주소와 6자리 코드를 입력하세요."
 
+msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
+msgstr ""
+
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
 msgstr ""
 
@@ -6721,9 +6724,6 @@ msgstr "그려 둔 영역에서 무언가 움직이면 연사로 사진을 찍�
 msgid "Take a photo on the phone with the settings below."
 msgstr "아래 설정으로 휴대폰에서 사진을 찍어요."
 
-msgid "Take an MJPEG stream and enter its address."
-msgstr ""
-
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "카메라가 지원하는 경우 RAW를 포함해 휴대폰이나 DSLR에서 최고 화질로 사진을 찍어요."
 
@@ -6856,6 +6856,13 @@ msgstr "Telescope에서 adb를 찾을 수 없어요. 이 창을 닫고 카드에
 
 msgid "Telescope can't open that file."
 msgstr "Telescope에서 해당 파일을 열 수 없어요."
+
+#, python-brace-format
+msgid "Telescope can't play this stream's sound ({codec})."
+msgstr ""
+
+msgid "Telescope can't read encrypted streams."
+msgstr ""
 
 msgid "Telescope can't read that file as an image"
 msgstr ""
@@ -7140,11 +7147,21 @@ msgstr "테스트 요청이 성공했어요."
 msgid "Text size"
 msgstr "텍스트 크기"
 
-msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+#, python-brace-format
+msgid "That address doesn't send video that Telescope can read ({kind})."
+msgstr ""
+
+msgid "That address doesn't send video that Telescope can read."
+msgstr ""
+
+msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
+msgstr ""
+
+msgid "That address is a web page. Enter the address of the video itself."
 msgstr ""
 
 #, python-brace-format
-msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
 msgstr ""
 
 msgid "That isn't a folder in the plugins folder."
@@ -7155,6 +7172,13 @@ msgstr "해당 소스를 더 이상 사용할 수 없어요."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "색상이 거의 없는 지점이에요. 스크린 부분을 클릭해 보세요."
+
+msgid "That stream has no video."
+msgstr ""
+
+#, python-brace-format
+msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
+msgstr ""
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
 msgstr ""
@@ -7303,9 +7327,6 @@ msgstr "카메라가 요청된 것보다 적은 프레임을 생성하고 있어
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "카메라에서 사진의 일부만 전송했어요. 수신된 부분만 저장돼요."
-
-msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
-msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "카메라의 사진 촬영 시간이 너무 오래 걸렸어요. 사진이 나중에라도 전송되면 저장되고 알림을 받게 돼요."
@@ -7707,9 +7728,6 @@ msgstr "전환되는 동안 화면이 잠시 흔들릴 수 있어요."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "화면이 변경되었어요. 빈 방을 다시 촬영해 보세요."
-
-msgid "The picture from that address is broken or isn't a JPEG."
-msgstr ""
 
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
 msgstr ""

@@ -10,8 +10,11 @@ telescope-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 base64.workspace = true
-# MJPEG over HTTP and HTTPS
+# Streams over HTTP and HTTPS, and the hashes of a Digest login
 ureq = { workspace = true, features = ["platform-verifier"] }
+url = "2"
+md-5 = "0.11"
+sha2 = "0.11"
 mdns-sd.workspace = true
 # usbmuxd answers in XML property lists
 roxmltree.workspace = true
