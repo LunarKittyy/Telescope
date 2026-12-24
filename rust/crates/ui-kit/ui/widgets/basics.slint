@@ -1,5 +1,6 @@
 // Icons, the focus ring and buttons, sized in the same design pixels.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { Tip } from "tip.slint";
@@ -101,8 +102,10 @@ export component LinkText inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-handle; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
+    Tip { cut: !root.wraps && label.preferred-width > root.width + 0.5px ? root.text : ""; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.opened(url); } }
     label := Text {
+        accessible-role: none;
         y: -lift;
         width: parent.width;
         height: parent.height;
@@ -210,7 +213,8 @@ export component Button inherits Rectangle {
     animate background, border-width, border-color { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
     accessible-label: text;
-    accessible-description: (tip == text ? "" : tip) + (tip == text || tip == "" || tip-detail == "" ? "" : ". ") + tip-detail;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(root.accessible-label, tip, tip-detail, tip-hint);
     accessible-action-default => { if (enabled) { clicked(); } }
     forward-focus: focus;
     focus := FocusScope {
@@ -225,7 +229,9 @@ export component Button inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: root.border-radius; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    // The label is cut short in the room the button has now
+    property <bool> cut: !collapsed && own.preferred-width > root.width - 2 * padding-x - (has-icon ? icon-size + gap : 0px) - (has-swatch ? Theme.icon-small + gap : 0px) + 0.5px;
+    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: root.cut ? root.text : ""; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea {
         mouse-cursor: pointer;
         pointer-event(e) => {
@@ -251,7 +257,7 @@ export component Button inherits Rectangle {
         height: 0px;
         opacity: 0;
         measure := VerticalLayout {
-            Text { text: root.text; font-family: Theme.font; font-size: root.font-size; font-weight: root.font-weight; accessible-role: none; }
+            own := Text { text: root.text; font-family: Theme.font; font-size: root.font-size; font-weight: root.font-weight; accessible-role: none; }
             for t in reserve: Text { text: t; font-family: Theme.font; font-size: root.font-size; font-weight: root.font-weight; accessible-role: none; }
         }
     }
@@ -294,6 +300,7 @@ export component Button inherits Rectangle {
             min-width: root.shrinks ? 0px : min(label.preferred-width, Theme.u(60));
             preferred-width: label.preferred-width;
             label := Text {
+                accessible-role: none;
                 y: -lift;
                 width: parent.width;
                 height: parent.height;
@@ -342,7 +349,7 @@ export component IconButton inherits Rectangle {
     accessible-role: button;
     accessible-label: label;
     accessible-enabled: enabled;
-    accessible-description: (tip == label ? "" : tip) + (tip == label || tip == "" || tip-detail == "" ? "" : ". ") + tip-detail;
+    accessible-description: Spoken.more(label, tip, tip-detail, tip-hint);
     accessible-action-default => { if (enabled) { clicked(); } }
     forward-focus: focus;
     focus := FocusScope {

@@ -141,8 +141,8 @@ if ((Get-ItemProperty $allKey -ErrorAction SilentlyContinue).InstallLocation -no
 if (Test-Path $userKey) { $problems += "an all-users install also wrote a per-user uninstall entry" }
 if (Test-Path "$app\TelescopeDesktop.exe") { $problems += "an all-users install also went into the user's folder" }
 if (Test-Path "$env:ProgramFiles\Telescope\TelescopeDesktop.exe") { $problems += "an all-users install went into the camera's Program Files\Telescope" }
-# The app's update runs the same setup over it with these switches
-$p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/ALLUSERS", "/RELAUNCH=0", "/DIR=`"$all`"" -Wait -PassThru
+# The app's update runs the same setup over it with these switches. A message box here would wait for an answer that nobody gives
+$p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT", "/NORESTART", "/SP-", "/ALLUSERS", "/RELAUNCH=0", "/DIR=`"$all`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { $problems += "updating the all-users install exited with $($p.ExitCode)" }
 if (-not (Test-Path "$all\TelescopeDesktop.exe") -or (Test-Path $userKey) -or (Test-Path "$app\TelescopeDesktop.exe")) { $problems += "updating the all-users install changed its mode or folder" }
 $p = Start-Process -FilePath "$all\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru

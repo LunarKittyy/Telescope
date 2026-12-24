@@ -3,7 +3,7 @@
 import { Theme } from "../theme.slint";
 import { Icon, FocusRing, Button, IconButton, KeyFocus } from "basics.slint";
 import { Icons } from "../icons.slint";
-import { Folds, FoldText, Reveal, CardOrder } from "folds.slint";
+import { Folds, Reveal, CardOrder } from "folds.slint";
 import { Switch } from "switch.slint";
 import { Tip, Tips } from "tip.slint";
 import { SearchWords, SettingMark, ProblemMark, Tag, TagData, Status } from "setting.slint";
@@ -55,17 +55,19 @@ component FoldTitle inherits Rectangle {
     preferred-width: label.preferred-width;
     max-width: label.preferred-width;
     min-width: 0px;
-    accessible-role: button;
-    accessible-label: text;
-    accessible-checkable: foldable;
-    accessible-checked: foldable && !folded;
-    accessible-description: !foldable ? "" : folded ? FoldText.collapsed : FoldText.expanded;
-    accessible-action-default => { if (foldable) { toggling(); Folds.toggle(key); } }
     forward-focus: focus;
     // Folding moves keyboard focus out of the rows it hides, onto the title
     public function take-focus() { focus.focus(); }
     focus := FocusScope {
         focus-gained(reason) => { if (reason == FocusReason.tab-navigation) { Reveal.show(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
+        visible: foldable;
+        accessible-role: button;
+        accessible-label: text;
+        accessible-description: tip;
+        accessible-expandable: true;
+        accessible-expanded: !folded;
+        accessible-action-default => { toggling(); Folds.toggle(key); }
+        accessible-action-expand => { toggling(); Folds.toggle(key); }
         enabled: foldable;
         key-pressed(e) => {
             if (e.text == " " || e.text == "\n") {
@@ -76,7 +78,8 @@ component FoldTitle inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-handle; x: 0; y: -Theme.u(1.5); width: parent.width; height: parent.height + Theme.u(3); }
-    usage := Tip { says: root.tip != "" ? root.text : ""; detail: root.tip; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    property <bool> cut: label.preferred-width > root.width + 0.5px;
+    usage := Tip { says: root.tip != "" ? root.text : ""; detail: root.tip; cut: root.cut ? root.text : ""; hover: touch.has-hover; inert: root.cut && !foldable; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea {
         enabled: foldable;
         mouse-cursor: foldable ? pointer : default;
@@ -124,7 +127,7 @@ export component Card inherits Rectangle {
     // A line of state at the right of the title row ("Sharing 1920 × 1080 as ..."), cut short with an ellipsis before it would push the title. `header-status-kind` is "ok", "warn", "err" or blank.
     in property <string> header-status;
     in property <string> header-status-kind;
-    // The whole text when the status is cut short (a tooltip), and the name a screen reader gives it instead of the text
+    // The whole text when the status is cut short (a tooltip), and what a screen reader says it is the status of
     in property <string> header-status-detail;
     in property <string> header-status-label;
     // "<plugin>/<title in English>", set by the window; blank leaves the card unfoldable
@@ -330,6 +333,7 @@ export component Card inherits Rectangle {
                 tip: action-label;
                 tip-detail: action-tip-detail;
                 accessible-label: action-label;
+                accessible-description: action-tip-detail;
                 shortcut: root.action-shortcut;
                 clicked => { root.action(); }
             }
@@ -446,7 +450,7 @@ export component FormRow inherits HorizontalLayout {
     // The name is in a box of its own so it can be lifted, which a layout's own children can't be
     if !quiet: Rectangle {
         width: Theme.u(48);
-        Text {
+        words := Text {
             y: -lift;
             width: parent.width;
             height: parent.height;
@@ -457,6 +461,7 @@ export component FormRow inherits HorizontalLayout {
             color: enabled ? Theme.ink : Theme.dis;
             vertical-alignment: center;
             overflow: elide;
+            if words.preferred-width > words.width + 0.5px: Tip { says: label; inert: true; }
             // control_row's label is what the settings search finds
             accessible-id: "setting";
             if keywords != "": SearchWords { words: keywords; }
@@ -464,7 +469,7 @@ export component FormRow inherits HorizontalLayout {
     }
     if quiet: Rectangle {
         width: Theme.u(48);
-        Text {
+        quiet-words := Text {
             y: -lift;
             width: parent.width;
             height: parent.height;
@@ -476,6 +481,7 @@ export component FormRow inherits HorizontalLayout {
             vertical-alignment: center;
             overflow: elide;
             accessible-role: none;
+            if quiet-words.preferred-width > quiet-words.width + 0.5px: Tip { says: label; inert: true; }
             SettingMark { width: parent.width; height: parent.height; name: label; keywords: keywords; }
         }
     }
@@ -561,7 +567,8 @@ export component RailRow inherits HorizontalLayout {
             overflow: elide;
             // The row is named by it already
             accessible-role: none;
-            if tip != "": Tip { says: tip; detail: tip-detail; hint: tip-hint; inert: true; }
+            property <bool> cut: self.preferred-width > self.width + 0.5px;
+            if tip != "" || cut: Tip { says: tip; detail: tip-detail; hint: tip-hint; cut: name-text.cut ? label : ""; inert: true; }
         }
     }
     if named && tags.length > 0: HorizontalLayout {
@@ -590,6 +597,8 @@ export component SwitchRow inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> changed;
     in property <string> shortcut;
+    // The id of the setting it is, as on Switch
+    in property <string> setting;
     in-out property <bool> checked;
     // Something is wrong with what this switch needs (a missing library): a round red "!" before the switch, so the switch stays where
     // every other one is. `problem-title` and `problem` are its tooltip's name and body; blank `problem` shows no mark. Not a status dot.
@@ -647,6 +656,7 @@ export component SwitchRow inherits Rectangle {
                     tip: root.tip;
                     tip-detail: root.tip-detail; tip-hint: root.tip-hint;
                     shortcut: root.shortcut;
+                    setting: root.setting;
                     hue: root.hue;
                     enabled: root.enabled;
                     checked: root.checked;

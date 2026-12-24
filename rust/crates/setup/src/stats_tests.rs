@@ -392,7 +392,7 @@ fn only_the_nerd_view_adds_to_copy_diagnostics() {
 
 fn new_phone_state() -> Value {
     json!({
-        "takes_stats": true, "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 36.5,
+        "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 36.5,
         "wifi_band": "5", "wifi_rssi": -58, "wifi_mbps": 866, "heat_fps": 24,
         "stats": {"encode_ms": 8.4, "encode_max_ms": 15.0, "queue_ms": 3.0, "encoder_fps": 29.5, "thermal": 3, "thermal_headroom": 0.95}
     })
@@ -401,16 +401,14 @@ fn new_phone_state() -> Value {
 #[test]
 fn a_new_phones_state_reads_into_numbers() {
     let p = PhoneReading::from_state(&new_phone_state()).unwrap();
-    assert!(p.takes_stats);
     assert_eq!((p.wifi_band.as_deref(), p.wifi_rssi, p.wifi_mbps), (Some("5"), Some(-58), Some(866)));
     assert_eq!((p.encode_ms, p.queue_ms, p.thermal, p.heat_fps), (Some(8.4), Some(3.0), Some(3), Some(24)));
     assert_eq!(p.phone_delay_ms(), Some(11.4));
 }
 
 #[test]
-fn an_older_phone_has_no_stats_and_the_rest_still_reads() {
+fn a_phone_not_asked_for_stats_yet_still_says_the_rest() {
     let p = PhoneReading::from_state(&json!({"camera_fps": 30.0, "battery_temp_c": 31.0, "wifi_band": "2.4", "wifi_rssi": -70, "phone_fps": 30})).unwrap();
-    assert!(!p.takes_stats);
     assert_eq!((p.encode_ms, p.thermal, p.phone_delay_ms()), (None, None, None));
     assert_eq!(p.battery_temp_c, Some(31.0));
     assert!(PhoneReading::from_state(&json!({})).is_none(), "a state with nothing to show says nothing");
@@ -460,9 +458,9 @@ fn nerd_adds_the_encoder_and_the_camera() {
 }
 
 #[test]
-fn an_older_phone_says_it_needs_an_update_for_the_delay_and_skips_what_it_cant_give() {
+fn the_delay_is_being_measured_until_the_phones_stats_come() {
     let p = phone_props(json!({"camera_fps": 30.0, "battery_temp_c": 31.0}), false);
-    assert_eq!(row(&p, "Delay on the phone")["value"], "Phone app update required");
+    assert_eq!(row(&p, "Delay on the phone")["value"], "Measuring");
     assert!(!has_row(&p, "Phone's Wi-Fi") && !has_row(&p, "Throttling"), "no Wi-Fi on USB and no thermal status before Android 10");
     assert_eq!(row(&p, "Temperature")["value"], "31.0 °C");
 }
@@ -518,12 +516,12 @@ fn the_phone_is_only_asked_while_the_card_is_up_with_a_stream_and_told_to_stop()
 }
 
 #[test]
-fn an_older_phone_is_never_sent_the_control() {
+fn a_camera_that_isnt_our_phone_app_is_never_sent_the_control() {
     let hub = Hub::new();
     let (mut plugin, mut host) = set_up(snapshot(&hub, "phone"));
     host.streaming = true;
     plugin.on_stream_start(&mut host, &telescope_core::plugin::StreamInfo { source_id: "phone".into(), url: String::new(), session: 1 });
-    plugin.on_event(&mut host, &Event::PhoneStateUpdated { state: json!({"camera_fps": 30.0, "battery_temp_c": 30.0}) });
+    plugin.on_event(&mut host, &Event::PhoneStateUpdated { state: json!({"missing_controls": ["low_light"], "battery": 81, "charging": false}) });
     plugin.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: "phone".into() });
     plugin.on_event(&mut host, &Event::WindowShown { shown: false });
     assert!(controls(&host).is_empty());
@@ -586,8 +584,6 @@ fn switching_phones_lets_the_old_one_go_and_clears_its_numbers() {
     assert_eq!(controls(&host).last().unwrap(), r#"phone_control Some("phone") {"action":"stats","value":0}"#);
     assert!(!has_row(&props(&host), "Delay on the phone"), "the old phone's rows are gone");
     let sent = controls(&host).len();
-    plugin.on_event(&mut host, &Event::PhoneStateUpdated { state: json!({"camera_fps": 30.0, "battery_temp_c": 30.0}) });
-    assert_eq!(controls(&host).len(), sent, "an older phone is not sent a control it doesn't take");
     plugin.on_event(&mut host, &Event::TimerFired { owner: NAME.into(), token: "phone".into() });
     assert_eq!(controls(&host).len(), sent);
 }
@@ -640,14 +636,14 @@ fn the_cards_own_polls_update_the_phone_numbers() {
     let (mut plugin, mut host) = set_up(snapshot(&hub, "phone"));
     host.streaming = true;
     plugin.on_stream_start(&mut host, &telescope_core::plugin::StreamInfo { source_id: "phone".into(), url: String::new(), session: 1 });
-    plugin.on_event(&mut host, &Event::PhoneStateUpdated { state: json!({"takes_stats": true, "camera_fps": 30.0, "battery_temp_c": 30.0}) });
+    plugin.on_event(&mut host, &Event::PhoneStateUpdated { state: json!({"camera_fps": 30.0, "battery_temp_c": 30.0}) });
     // What request_phone_state asked for comes back as a poll of the shown stream, and fills in the measured rows
     plugin.on_event(&mut host, &Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: new_phone_state() });
     let rows = phone_props(new_phone_state(), false);
     assert!(rows.to_string().contains("Delay on the phone"));
     assert_eq!(plugin.phone.as_ref().and_then(|p| p.encode_ms), Some(8.4));
     // A poll of a stream that isn't shown is somebody else's
-    plugin.on_event(&mut host, &Event::PhonePolled { source_id: "other".into(), session: 1, shown: false, state: json!({"takes_stats": true, "battery_temp_c": 50.0}) });
+    plugin.on_event(&mut host, &Event::PhonePolled { source_id: "other".into(), session: 1, shown: false, state: json!({"battery_temp_c": 50.0}) });
     assert_eq!(plugin.phone.as_ref().and_then(|p| p.battery_temp_c), Some(36.5));
 }
 

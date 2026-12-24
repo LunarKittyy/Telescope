@@ -2,6 +2,9 @@
 //! a button is down, so a release that never arrives leaves a drag stuck to the cursor until the next click; the focus
 //! rings show only after keys; and a click outside a text box has to take the focus from it. Every window goes through watch().
 
+use i_slint_core::item_tree::ItemRc;
+use i_slint_core::items::{ContextMenu, FocusReason, FocusScope, TextInput};
+use i_slint_core::lengths::LogicalRect;
 use i_slint_core::window::WindowInner;
 use slint::winit_030::winit::event::{ElementState, WindowEvent};
 use slint::winit_030::winit::keyboard::{Key, NamedKey};
@@ -102,6 +105,92 @@ pub fn focused_box(ui: &ComponentInstance) -> Option<(f32, f32, f32, f32)> {
     let item = WindowInner::from_pub(ui.window()).focus_item.borrow().upgrade()?;
     let (corner, size) = (item.map_to_window(i_slint_core::lengths::LogicalPoint::default()), item.geometry().size);
     Some((corner.x, corner.y, size.width, size.height))
+}
+
+/// What a window does itself with a key no plugin took: F6 goes from card to card (Shift+F6 back), and the menu key or Shift+F10 opens the
+/// menu a right-click on the focused control would.
+pub fn window_key(ui: &ComponentInstance, key: &telescope_core::ui::KeyInput) -> bool {
+    use slint::platform::Key;
+    let is = |k: Key| key.text == slint::SharedString::from(k).as_str();
+    if key.released || key.modal || key.ctrl || key.alt || key.meta {
+        return false;
+    }
+    if is(Key::F6) {
+        focus_key(ui);
+        next_card(ui, key.shift);
+        return true;
+    }
+    (is(Key::Menu) || is(Key::F10) && key.shift) && open_menu(ui)
+}
+
+/// The focus goes to the next card or banner after the one it is in, and past the last one back to the top of the window.
+fn next_card(ui: &ComponentInstance, back: bool) {
+    use i_slint_core::accessibility::AccessibleStringProperty;
+    use i_slint_core::item_tree::ParentItemTraversalMode;
+    let inner = WindowInner::from_pub(ui.window());
+    let mut cards = Vec::new();
+    ItemRc::new_root(inner.component()).visit_descendants(|item| {
+        if item.geometry().size.height >= 1.0 && item.accessible_string_property(AccessibleStringProperty::Id).is_some_and(|id| id == "card" || id == "banner") {
+            cards.push(item.clone());
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    let inside = || std::iter::successors(inner.focus_item.borrow().upgrade(), |i| i.parent_item(ParentItemTraversalMode::StopAtPopups)).find_map(|i| cards.iter().position(|c| *c == i));
+    let at = inside();
+    let order: Vec<usize> = if back { (0..at.unwrap_or(cards.len())).rev().collect() } else { (at.map_or(0, |at| at + 1)..cards.len()).collect() };
+    for to in order {
+        inner.set_focus_item(&cards[to], true, FocusReason::TabNavigation);
+        // A card with nothing to use, or one that isn't shown, passes the focus on to the next
+        if inside() == Some(to) {
+            return;
+        }
+    }
+    let _ = ui.invoke("focus-home", &[]);
+    ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Tab.into() });
+}
+
+/// Where an item is in its window.
+fn place(item: &ItemRc) -> LogicalRect {
+    LogicalRect::new(item.map_to_window(item.geometry().origin), item.geometry().size)
+}
+
+/// The focus goes to the first control in this part of the window, as Tab would.
+pub fn focus_in(ui: &ComponentInstance, area: LogicalRect) {
+    let inner = WindowInner::from_pub(ui.window());
+    let first = ItemRc::new_root(inner.component()).visit_descendants(|item| {
+        let takes_focus = item.downcast::<FocusScope>().is_some_and(|f| f.as_pin_ref().enabled() && f.as_pin_ref().focus_on_tab_navigation()) || item.downcast::<TextInput>().is_some_and(|t| t.as_pin_ref().enabled());
+        if takes_focus && item.is_visible() && area.contains(place(item).center()) { std::ops::ControlFlow::Break(item.clone()) } else { std::ops::ControlFlow::Continue(()) }
+    });
+    if let Some(first) = first {
+        focus_key(ui);
+        inner.set_focus_item(&first, true, FocusReason::TabNavigation);
+    }
+}
+
+/// Ctrl+F, the search of the settings from either window.
+pub fn is_find(key: &telescope_core::ui::KeyInput) -> bool {
+    key.ctrl && !(key.alt || key.shift || key.meta || key.released || key.modal) && key.text.eq_ignore_ascii_case("f")
+}
+
+/// Opens the menu a right click on the control with the focus would, under the control. False when it has none.
+fn open_menu(ui: &ComponentInstance) -> bool {
+    let inner = WindowInner::from_pub(ui.window());
+    let Some(focused) = inner.focus_item.borrow().upgrade() else { return false };
+    let control = place(&i_slint_core::accessibility::nearest_accessible_item(focused));
+    let mut found = None;
+    ItemRc::new_root(inner.component()).visit_descendants(|item| {
+        if let Some(menu) = item.downcast::<ContextMenu>().filter(|m| m.as_pin_ref().enabled()) {
+            let area = place(item);
+            if area.contains(control.center()) && found.as_ref().is_none_or(|(least, _)| area.area() <= *least) {
+                found = Some((area.area(), (menu, control.max_y() - area.min_y())));
+            }
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    let Some((_, (menu, below))) = found else { return false };
+    focus_key(ui);
+    menu.as_pin_ref().show.call(&(LogicalPosition::new(0.0, below),));
+    true
 }
 
 /// Whether Wayland carries this window, where leaving during a press means the press is gone.
@@ -260,7 +349,7 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
 
 /// A resize or a focus change may be a minimise or a restore, which the main window's timer would otherwise only notice on its slow
 /// tick. Asked after the event, when Slint has taken it in.
-fn visibility_changed() {
+pub(crate) fn visibility_changed() {
     let _ = slint::invoke_from_event_loop(|| crate::window::with_window(|w| w.visibility_changed()));
 }
 

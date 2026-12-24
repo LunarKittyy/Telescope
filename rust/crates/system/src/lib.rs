@@ -29,6 +29,8 @@ pub mod tray;
 #[allow(clashing_extern_declarations)]
 pub mod tray_windows;
 #[cfg(all(test, target_os = "linux"))]
+mod closed_windows_tests;
+#[cfg(all(test, target_os = "linux"))]
 mod test_bus;
 pub mod update_guard;
 pub mod updates;
@@ -56,7 +58,7 @@ pub fn open_url(url: &str) {
 pub fn system_tray() -> Option<Box<dyn telescope_core::system::Tray>> {
     #[cfg(target_os = "linux")]
     return tray::SniTray::new().map(|t| {
-        TRAY_SHOWN.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = TRAY_SHOWN.set(t.shown.clone());
         Box::new(t) as Box<dyn telescope_core::system::Tray>
     });
     #[cfg(windows)]
@@ -75,7 +77,7 @@ pub fn notify_command(title: &str, body: &str, urgent: bool) -> Vec<String> {
 }
 
 /// Whether the tray icon is showing, which Linux notifications fall back on without notify-send (send_notification's `elif self._tray`).
-static TRAY_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static TRAY_SHOWN: std::sync::OnceLock<std::sync::Arc<std::sync::atomic::AtomicBool>> = std::sync::OnceLock::new();
 
 /// How a notification gets out.
 #[derive(Debug, PartialEq, Eq)]
@@ -104,7 +106,7 @@ fn on_path(program: &str) -> bool {
 impl Notifier for Desktop {
     fn notify(&self, title: &str, body: &str, urgent: bool) {
         let route = notify_route(cfg!(target_os = "linux"), cfg!(target_os = "linux") && on_path("notify-send"),
-                                 TRAY_SHOWN.load(std::sync::atomic::Ordering::SeqCst));
+                                 TRAY_SHOWN.get().is_some_and(|shown| shown.load(std::sync::atomic::Ordering::SeqCst)));
         if route == NotifyRoute::NotifySend {
             let cmd = notify_command(title, body, urgent);
             let args: Vec<&str> = cmd[1..].iter().map(String::as_str).collect();

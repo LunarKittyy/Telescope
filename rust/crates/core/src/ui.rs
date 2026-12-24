@@ -172,8 +172,24 @@ fn err() -> String {
     "err".into()
 }
 
+/// When a banner goes by itself. Its plugin can clear it sooner, and a person can always close it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Until {
+    /// Only its plugin clears it: a question, or a problem the plugin sees the end of.
+    Cleared,
+    /// The shown camera connects: something that went wrong once.
+    Connected,
+    CameraConnects(String),
+    CameraStops(String),
+    /// This camera connects again or its stream stops.
+    CameraConnectsOrStops(String),
+}
+
 /// Banners whose text names a program the person runs, which is read live: shown, but only their title goes in the event log.
 pub const LIVE_ONLY_BANNERS: &[&str] = &["falling_behind"];
+
+/// Banners that come up while someone may be using the cards: they lie over the preview, where opening moves nothing.
+pub const PICTURE_BANNERS: &[&str] = &["pick_camera"];
 
 /// A banner button.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

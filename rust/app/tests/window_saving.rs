@@ -254,7 +254,7 @@ fn these_built_in_plugins_keep_their_settings_per_phone() {
     let per_phone: Vec<Box<dyn Plugin>> = vec![
         Box::new(telescope_shell::plugins::camera_control::CameraControl::new()), Box::new(telescope_outputs::stream_output::StreamOutputPlugin::new(true)),
         Box::new(fx::transforms::TransformsPlugin::new()), Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
-        Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()), Box::new(telescope_audio::plugin::MicrophonePlugin::with_link(Arc::new(rig::FakeLink::default()))),
+        Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()), Box::new(telescope_audio::plugin::MicrophonePlugin::with_link(Arc::new(rig::FakeLink::default()), None)),
         Box::new(fx::desk::DeskPlugin::new()),
         Box::new(fx::colour_grading::ColourGradingPlugin::new()), Box::new(fx::fun_pack::FunPackPlugin::new()),
         Box::new(fx::background::BackgroundPlugin::new()), Box::new(fx::chroma_key::ChromaKeyPlugin::new()),

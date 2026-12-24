@@ -1,5 +1,5 @@
-//! The Spout capture plugin: stream from the Spout senders on this computer (games, OBS, VTuber and 3D programs share their picture
-//! that way).
+//! The Spout capture plugin, called PipeWire input on Linux: stream from the programs on this computer that share their picture (games,
+//! OBS, VTuber and 3D programs), each a "sender" here.
 //!
 //! Each sender is a StreamSource of its own, listed in the source picker by its name while it's there, and streams like a webcam does. One
 //! that goes away while it streams keeps its place, apps see the wait screen and the stream carries on when it's back; one that isn't
@@ -19,7 +19,7 @@ mod windows;
 mod pipewire;
 
 use crate::convert::{bgra_to_i420, rgb_to_i420};
-use crate::spout_shared::planes;
+use crate::spout_shared::{here, planes};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,12 +27,12 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::host::{Host, Poster};
-use telescope_core::i18n::{n_, tr, Fields};
-use telescope_core::event::Event;
+use telescope_core::i18n::{n_, n_ctx, tr, Fields};
+use telescope_core::event::{Event, FoundSource, SourceKindOffer};
 use telescope_core::media::{Codec, Decoded, Decoder, FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "spout";
 pub const SOURCE_PREFIX: &str = "spout:";
@@ -52,6 +52,15 @@ const FIRST_PICTURE: Duration = Duration::from_secs(5);
 const STALL_LOG_EVERY: Duration = Duration::from_secs(60);
 /// A sender that's idle gets its last picture sent again this often, so the stream doesn't take it for gone.
 const KEEP_ALIVE: Duration = Duration::from_secs(1);
+
+/// The words the settings search finds the plugin by. OBS on Linux only reads from PipeWire, and is found with PipeWire output.
+const SEARCH: &str = here(n_ctx("search", "pipewire spout spout2pw gamescope game program input capture receive"),
+                          n_ctx("search", "spout pipewire obs game program input capture receive"));
+
+/// What a sender is, under its name in lists.
+fn sharing_text() -> String {
+    tr(here(n_("Shared through PipeWire"), n_("Spout sender")))
+}
 
 const GONE_TEXT: &str = n_("The sender isn't running. Start it again to continue.");
 const SILENT_TEXT: &str = n_("The sender isn't sharing a picture. Check that it's running and sending.");
@@ -242,7 +251,7 @@ impl StreamSource for SpoutSource {
         self.name.lock().unwrap().clone()
     }
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("monitor", tr("Spout sender"))
+        SourceAbout::found("monitor", sharing_text())
     }
     fn url(&self) -> String {
         SOURCE_PREFIX.into()
@@ -267,7 +276,7 @@ impl StreamSource for SpoutSource {
         let mut reader = match self.backend.open(&self.key) {
             Ok(r) => r,
             Err(why) => {
-                log::info!("Spout sender {} didn't open: {why}", self.name());
+                log::info!("Sender {} didn't open: {why}", self.name());
                 return if self.shared.sender(&self.key).is_none() { self.say(GONE_TEXT, "gone") } else { self.say(CANT_READ_TEXT, "silent") };
             }
         };
@@ -287,7 +296,7 @@ impl StreamSource for SpoutSource {
                 Ok(None) => return self.say(SILENT_TEXT, "silent"),
                 Err(_) if open.stopped() => return Err("stopped".into()),
                 Err(why) => {
-                    log::info!("Spout sender {} gave nothing: {why}", self.name());
+                    log::info!("Sender {} gave nothing: {why}", self.name());
                     return self.say(GONE_TEXT, "gone");
                 }
             }
@@ -374,7 +383,7 @@ impl SpoutFeed {
         self.stalled = true;
         if self.stall_logged.is_none_or(|at| at.elapsed() >= STALL_LOG_EVERY) {
             self.stall_logged = Some(Instant::now());
-            log::warn!("Reading the picture of the Spout sender {} is taking too long, so its stream is frozen until the card answers", self.key);
+            log::warn!("Reading the picture of the sender {} is taking too long, so its stream is frozen until the card answers", self.key);
         }
         self.post("stalled", "");
     }
@@ -446,6 +455,8 @@ pub struct SpoutPlugin {
     scanning: bool,
     /// What the backend said last time it found nothing to read, for the diagnostics.
     problem: Option<String>,
+    /// The programs Add a source was last told about.
+    listed: Vec<FoundSource>,
 }
 
 /// Runs `backend.senders()` for each request on a thread of its own and posts the listing; it ends once `asked` has no sender left.
@@ -457,7 +468,7 @@ fn spawn_scanner(backend: Arc<dyn Backend>, poster: Arc<dyn Poster>) -> Option<m
             let data = match found {
                 Ok((senders, problem)) => json!({"senders": senders.iter().map(Sender::to_json).collect::<Vec<_>>(), "problem": problem}),
                 Err(_) => {
-                    log::error!("Looking for Spout senders failed");
+                    log::error!("Looking for programs that share a picture failed");
                     json!({"senders": [], "problem": "looking for senders failed"})
                 }
             };
@@ -472,7 +483,7 @@ impl SpoutPlugin {
     /// The plugin reading senders through `backend`; None for a system that has no way to.
     pub fn new(backend: Option<Arc<dyn Backend>>) -> SpoutPlugin {
         SpoutPlugin { backend, shared: Arc::default(), poster: None, sources: HashMap::new(), states: HashMap::new(), selected_key: String::new(), stopped: false, pace: Default::default(),
-            scanner: None, scanning: false, problem: None,
+            scanner: None, scanning: false, problem: None, listed: Vec::new(),
         }
     }
 
@@ -526,7 +537,34 @@ impl SpoutPlugin {
             }
         }
         self.drop_gone(host);
+        self.list_in_add(host);
         self.render(host);
+    }
+
+    /// Tells Add a source which programs share a picture now, when that changed.
+    fn list_in_add(&mut self, host: &mut dyn Host) {
+        let mut rows: Vec<FoundSource> = self.shared.senders.lock().unwrap().values()
+            .map(|s| FoundSource { id: format!("{SOURCE_PREFIX}{}", s.key), name: s.name.clone(), kind: sharing_text(), address: String::new(), icon: "monitor".into() }).collect();
+        rows.sort_by(|a, b| (&a.name, &a.id).cmp(&(&b.name, &b.id)));
+        if rows != self.listed {
+            self.listed = rows.clone();
+            host.emit(Event::PluggedKindSources { kind: NAME.into(), sources: rows, note: String::new() });
+        }
+    }
+
+    /// Its way into Add a source, under "program" (Connection has that row while this plugin is off too).
+    fn offer() -> SourceKindOffer {
+        SourceKindOffer {
+            id: NAME.into(),
+            title: tr("Another program"),
+            sub: sharing_text(),
+            systems: vec!["program".into()],
+            icon: "monitor".into(),
+            how_to: tr("No program is sharing its picture right now"),
+            link_text: tr("Which programs can do this?"),
+            link_url: telescope_core::version::site_page("reference/sources/#spout-capture"),
+            ..SourceKindOffer::default()
+        }
     }
 
     /// Senders that are gone leave the picker, unless they stream or are picked: those wait to be back.
@@ -601,10 +639,10 @@ impl SpoutPlugin {
         };
         let (fps, fps_i) = self.fps_items();
         json!({
-            "visible": !key.is_empty(),
+            "visible": !key.is_empty(), "pipewire": cfg!(target_os = "linux"),
             "status-text": text, "status-kind": kind,
             "fps-items": fps.iter().map(|f| format!("{f} fps")).collect::<Vec<_>>(), "fps-current": fps_i, "fps-enabled": !key.is_empty(),
-            "fps-tip": tr("Set how many pictures a second to take. Spout senders don't share their own rate."),
+            "fps-tip": tr(here(n_("Set how many pictures a second to take."), n_("Set how many pictures a second to take. Spout senders don't share their own rate."))),
         })
     }
 
@@ -618,9 +656,12 @@ impl Plugin for SpoutPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
             name: NAME.into(),
-            title: n_("Spout capture").into(),
-            about: n_("Stream from games, OBS and other programs on this computer that share their picture through Spout.").into(),
-            when_off: n_("Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too.").into(),
+            title: here(n_("PipeWire input"), n_("Spout capture")).into(),
+            about: here(n_("Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."),
+                        n_("Stream from games, OBS and other programs on this computer that share their picture through Spout.")).into(),
+            when_off: here(n_("Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."),
+                           n_("Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too.")).into(),
+            keywords: SEARCH.into(),
             optional: true,
             category: "sources".into(),
             icon: "arrow_in".into(),
@@ -638,8 +679,15 @@ impl Plugin for SpoutPlugin {
         host.schedule(0, T_SCAN); // after the window is up
     }
 
+    fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        if self.backend.is_some() {
+            host.emit(Event::SourceKindOffered { offer: Self::offer() });
+        }
+    }
+
     fn shutdown(&mut self, host: &mut dyn Host) {
         self.stopped = true;
+        host.emit(Event::SourceKindRemoved { kind: NAME.into() });
         self.scanner = None; // ends the thread once the look it may be in the middle of is done
         host.cancel_schedule(T_SCAN);
     }
@@ -673,7 +721,7 @@ impl Plugin for SpoutPlugin {
                 } else if token == P_GONE {
                     let name = data.as_str().unwrap_or("");
                     host.show_issue("start", Issue { title: tr("{name} isn't running").field("name", name), text: tr("Start it again or pick another source."),
-                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false });
+                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
                 }
             }
             Event::SourceSelected { source_id } => {
@@ -685,6 +733,10 @@ impl Plugin for SpoutPlugin {
                 }
             }
             Event::StreamsChanged { .. } => self.on_streams_changed(host),
+            // Its source is offered already, so Add only picks it
+            Event::FoundSourceAdded { source_id } if source_id.strip_prefix(SOURCE_PREFIX).is_some_and(|key| self.sources.contains_key(key)) => {
+                host.emit(Event::SourceAdded { source_id: source_id.clone() });
+            }
             _ => {}
         }
     }
@@ -706,7 +758,7 @@ impl Plugin for SpoutPlugin {
             (Some(_), Some(problem)) => problem.clone(),
             (Some(_), None) => format!("{found} found"),
         };
-        vec![("Spout senders".to_string(), text)]
+        vec![(here("PipeWire programs", "Spout senders").to_string(), text)]
     }
 
     fn get_config(&self) -> Value {

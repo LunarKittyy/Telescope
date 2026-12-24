@@ -237,11 +237,10 @@ class PresenceTest {
     }
 
     @Test
-    fun `old pairing storage migrates without inventing version or presence support`() {
-        val list = PairedComputerList.decode("""[{"id":"pc-1","name":"Desktop","token":"token","pairedAtMs":0}]""")
+    fun `old pairing storage migrates without inventing a version`() {
+        val list = PairedComputerList.decode("""[{"id":"pc-1","name":"Desktop","token":"token","pairedAtMs":0,"presence":false}]""")  // presence: 5.x wrote it
         assertEquals(computer, list.computers.single())
         assertNull(list.computers.single().desktopVersion)
-        assertNull(list.computers.single().presence)
         assertTrue(list.computers.single().addresses.isEmpty())
     }
 

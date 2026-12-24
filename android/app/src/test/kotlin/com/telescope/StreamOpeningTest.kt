@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 
 class StreamOpeningTest {
     @Test
-    fun `an older computer's start asks for nothing`() {
+    fun `a start without options asks for nothing`() {
         assertNull(StreamOpening.from(mapOf("action" to "start")))
     }
 

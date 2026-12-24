@@ -35,8 +35,6 @@ export component StreamOutputCard inherits Card {
     in-out property <float> bitrate: 0;
     in property <string> bitrate-readout;
     in property <string> bitrate-tip;
-    // value_label's fits: the column both readouts share, wide enough for "100 Mbps" and the words it can show
-    in property <length> readout-width: Theme.readout-w-wide;
     callback res-picked(int);
     callback fps-picked(int);
     callback ar-picked(int);
@@ -191,7 +189,7 @@ export component StreamOutputCard inherits Card {
                         maximum: 95;
                         value: root.quality;
                         readout: root.quality-readout;
-                        readout-width: root.readout-width;
+                        readout-width: Theme.readout-w-wide;
                         label: @tr("JPEG quality");
                         shortcut: "stream.quality";
                         hue: root.hue;
@@ -218,7 +216,7 @@ export component StreamOutputCard inherits Card {
                         maximum: 101;
                         value: root.bitrate;
                         readout: root.bitrate-readout;
-                        readout-width: root.readout-width;
+                        readout-width: Theme.readout-w-wide;
                         label: @tr("Bitrate");
                         shortcut: "stream.bitrate";
                         hue: root.hue;

@@ -9,14 +9,14 @@ the network for a while (drop()) and be plugged in over USB (plug()), which fake
 
   python fake_phone.py [CLIP.h264] [--host 127.0.0.2] [--fps 30] [--token TOKEN] [--record FILE]
                        [--video-file ANY_VIDEO] [--res 1080|4k] [--clip-seconds 10] [--heavy [--jpegs DIR]]
-                       [--audio speech|FILE] [--overdrive works|refused|stopped] [--phones N] [--name NAME] [--session-port 7480] [--stream-port 8080]
+                       [--audio speech|FILE] [--overdrive works|refused|stopped|slow|preview] [--phones N] [--name NAME] [--session-port 7480] [--stream-port 8080]
 
 Without a clip it makes a short test pattern with ffmpeg.
 For measuring, --video-file serves any video scaled and cropped to --res (cached under ~/.cache/telescope-scratch/stock/derived),
 --heavy sends it as MJPEG on /v1/video instead of H.264, --audio adds /v1/audio (a generated speech-like signal, or any
 audio file as 48 kHz mono s16le) and --phones N starts N phones in one process on 127.0.0.2, .3, ... (one entry line each,
 so a desktop can pair them all). Nothing is downloaded.
---overdrive gives its first lens a slow motion mode at 720p, which works, is refused or stops sending the picture.
+--overdrive gives its first lens a slow motion mode at 720p, which works or fails with one of the phone's reasons.
 It takes photos too (/v1/still, JPEG only: the picture in fake_phone_still.jpg), so Photos can be tried without a phone.
 Encode the clip with an access unit delimiter per frame and SPS/PPS on every keyframe, like the phone sends, e.g.
   ffmpeg -f lavfi -i "testsrc2=size=1920x1080:rate=30,noise=alls=12:allf=t" -t 60 -c:v libx264 -profile:v high
@@ -36,6 +36,7 @@ import secrets
 import shutil
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -47,13 +48,13 @@ from urllib.parse import parse_qs, urlsplit
 
 PHONE_ID = "fake-phone-0000-0000-0000-000000000001"
 PHONE_NAME = "Fake phone"
-SESSION_PROTOCOL = 3
+SESSION_PROTOCOL = 4
 SIZES = {"1080": (1920, 1080), "4k": (3840, 2160)}
 SCRATCH = Path.home() / ".cache" / "telescope-scratch"
 CACHE = SCRATCH / "stock" / "derived"
 AUDIO_RATE = 48000
 STILL_JPEG = Path(__file__).with_name("fake_phone_still.jpg")
-AUDIO_CHUNK_MS = 20
+AUDIO_CHUNK_MS = 10
 
 
 def access_units(data: bytes) -> list:
@@ -65,6 +66,23 @@ def access_units(data: bytes) -> list:
         i = data.find(b"\x00\x00\x00\x01\x09", i + 5)
     marks.append(len(data))
     return [data[a:b] for a, b in zip(marks, marks[1:])]
+
+
+def sei(ns: int, zoom: tuple) -> bytes:
+    """What the phone puts in front of each picture: when it was taken and the crop it was taken with (docs/development/protocol.md)."""
+    raw = b"\x05\x19TELESCOPE-TIME11\x00" + ns.to_bytes(8, "big") + b"\x05\x20TELESCOPE-CROP11" + struct.pack(">4f", *zoom) + b"\x80"
+    # Emulation prevention: a 03 after 00 00 when a byte up to 03 follows
+    return b"\x00\x00\x00\x01\x06" + re.sub(rb"\x00\x00(?=[\x00-\x03])", b"\x00\x00\x03", raw)
+
+
+def marked(unit: bytes, ns: int, zoom: tuple) -> bytes:
+    """An access unit with its SEI right before the picture, after any SPS and PPS."""
+    slices = [i for i in (unit.find(b"\x00\x00\x01" + bytes([kind])) for kind in (0x65, 0x61, 0x41, 0x21, 0x01, 0x25, 0x45)) if i > 0]
+    if not slices:
+        return unit
+    at = min(slices)
+    at -= unit[at - 1] == 0
+    return unit[:at] + sei(ns, zoom) + unit[at:]
 
 
 def make_clip(path: Path, fps: float = 30):
@@ -354,9 +372,10 @@ class PresenceResponder:
 
 class Stills:
     """The phone's /v1/still requests: a photo waits out its timer, takes a moment a picture and ends at done. Only JPEG, a plain
-    lens. Like the phone it takes one request at a time and keeps the newest four."""
+    lens. Like the phone it takes one request at a time and keeps each until it's told to forget it."""
     PICTURE_S = 0.05
-    KEEP = 4
+    STATUS_WAIT_S = 2.0
+    FILE_WAIT_S = 5.0
     MAX_SHOTS = 60
     MAX_TIMER_S = 30
 
@@ -410,13 +429,14 @@ class Stills:
         except ValueError:
             timer = 0
         with self.lock:
+            id = str(params.get("id") or "")
+            if id in self.jobs:
+                return {"ok": True, "id": id}
             if any(self.state(job, time.monotonic())[0] != "done" for job in self.jobs.values()):
                 return self.refuse("busy", "The phone is already taking a photo")
-            job = {"id": secrets.token_hex(8), "shots": shots, "at": time.monotonic(), "timer": timer,
+            job = {"id": id if re.fullmatch("[0-9a-f]{16}", id) else secrets.token_hex(8), "shots": shots, "at": time.monotonic(), "timer": timer,
                    "stamp": time.strftime("%Y%m%d_%H%M%S")}
             self.jobs[job["id"]] = job
-            for old in list(self.jobs)[:-self.KEEP]:
-                del self.jobs[old]
             return {"ok": True, "id": job["id"]}
 
     def state(self, job: dict, now: float) -> tuple:
@@ -430,19 +450,46 @@ class Stills:
     def name(self, job: dict, n: int) -> str:
         return f"IMG_{job['stamp']}_{n + 1:02d}.jpg"
 
-    def status(self, id: str):
+    def waiting(self) -> dict:
+        """Every photo that hasn't been fetched and forgotten."""
+        with self.lock:
+            return {"photos": [{"id": id} for id in self.jobs]}
+
+    def rev(self, id: str):
+        """A number that goes up with every step of the request, None for one the phone doesn't have."""
+        with self.lock:
+            job = self.jobs.get(id)
+            state, taken = self.state(job, time.monotonic()) if job else ("", 0)
+            return (state != "waiting") + taken if job else None
+
+    def wait(self, seconds: float, ready):
+        until = time.monotonic() + seconds
+        while not ready() and time.monotonic() < until:
+            time.sleep(0.005)
+
+    def status(self, id: str, rev=None):
+        if rev is not None:
+            self.wait(self.STATUS_WAIT_S, lambda: self.rev(id) != rev)
+        rev = self.rev(id)
         with self.lock:
             job = self.jobs.get(id)
             if job is None:
                 return None
             now = time.monotonic()
             state, taken = self.state(job, now)
-            return {"id": id, "state": state, "shots": job["shots"], "taken": taken, "paused": False,
+            return {"id": id, "rev": rev, "state": state, "shots": job["shots"], "taken": taken, "paused": False,
                     "files": [{"name": self.name(job, n), "size": len(self.jpeg), "type": "image/jpeg"} for n in range(taken)],
                     **({"countdown_ms": int((job["at"] + job["timer"] - now) * 1000) + 1} if state == "waiting" else {})}
 
-    def file(self, id: str, n: int):
-        """The picture and its name, None for a request or file the phone doesn't have."""
+    def coming(self, id: str, n: int) -> bool:
+        with self.lock:
+            job = self.jobs.get(id)
+            return job is not None and self.state(job, time.monotonic())[1] <= n < job["shots"]
+
+    def file(self, id: str, n: int, wait=False):
+        """The picture and its name, None for a request or file the phone doesn't have (yet, after waiting for it a moment)."""
+        if wait:
+            self.wait(self.FILE_WAIT_S, lambda: not self.coming(id, n))
         with self.lock:
             job = self.jobs.get(id)
             if job is None or not 0 <= n < self.state(job, time.monotonic())[1]:
@@ -453,15 +500,11 @@ class Stills:
         with self.lock:
             self.jobs.pop(id, None)
 
-    def clear(self):
-        with self.lock:
-            self.jobs.clear()
-
 
 GROUPS = ("exposure", "wb", "focus", "zoom", "lens")
 GROUP_OF = {"ae_lock": "exposure", "awb_lock": "wb", "af_lock": "focus", "auto": "exposure", "iso": "exposure", "shutter": "exposure", "exposure": "exposure", "ae_comp": "exposure",
             "meter_point": "exposure", "focus_mode": "focus", "focus_distance": "focus", "focus_point": "focus",
-            "wb_auto": "wb", "wb_gains": "wb", "wb_kelvin": "wb", "wb_hold": "wb", "zoom": "zoom", "camera": "lens"}
+            "wb_auto": "wb", "wb_kelvin": "wb", "wb_hold": "wb", "zoom": "zoom", "camera": "lens"}
 CHANGES_WAIT = 20.0
 MEASURE_AFTER = 0.5
 
@@ -476,7 +519,6 @@ class Phone:
         self.record = record or (lambda *_args, **_kw: None)
         self.stills = Stills(STILL_JPEG.read_bytes())
         self.streaming = False
-        self.presence = True
         self.presence_blocked = False
         self.local_only = False
         self.desktop_versions = {}
@@ -497,9 +539,9 @@ class Phone:
         # The protocol's own full example (docs/state.json), streaming H.264 at 1080p30
         self.state = json.loads((Path(__file__).resolve().parents[2] / "docs" / "state.json").read_text())
         # Fields that report trouble (a failed codec, heat, a taken camera, notes) stay out, as on a phone with none
-        for key in [k for k in self.state if k.startswith(("codec_error", "camera_error", "heat_", "notes", "dynamic_fps", "overdrive"))]:
+        for key in [k for k in self.state if k.startswith(("codec_error", "camera_error", "camera_gone", "heat_", "notes", "dynamic_fps", "overdrive"))]:
             del self.state[key]
-        for key in ("codec_unsupported", "camera_taken", "camera_off", "low_light"):
+        for key in ("codec_unsupported", "camera_off", "low_light"):
             self.state[key] = False
         self.state.update({"auto": True, "wb_manual": False, "iso": None, "shutter_ns": None, "focus_mode": "continuous",
                            "jpeg_quality": 85, "battery_temp_c": 31.0, "charging": True})
@@ -507,7 +549,7 @@ class Phone:
                            "phone_fps": int(fps), "camera_fps": float(fps), "bitrate": 8000000})
         self.state["cameras"] = self.state["cameras"] + [{**self.state["cameras"][0], **ULTRA_WIDE}]
         self.state.update({"wb_mode": "auto", "wb_kelvin": None, "wb_tint": None, "zoom_ratio": 1.0, "zoom_crop": 1.0, "zoom_x": 0.5,
-                           "zoom_y": 0.5, "phone_controls": True,
+                           "zoom_y": 0.5,
                            "ae_lock": False, "awb_lock": False, "af_lock": False})
         # How the phone is held (0, 90, 180 or 270); hold() turns it, and lying flat just keeps the last value
         self.state["orientation"] = 0
@@ -516,7 +558,7 @@ class Phone:
             cam["stills"] = {"formats": ["jpeg"], "width": 160, "height": 120, "burstMax": Stills.MAX_SHOTS}
         for cam in self.state["cameras"]:
             cam.pop("overdrive", None)
-        self.overdrive = None  # "works", "refused" or "stopped" once offer_overdrive() was called
+        self.overdrive = None  # "works" or why it fails once offer_overdrive() was called
         self.kept = {}  # what was set by hand, while Overdrive runs
         if jpegs:
             self.state.update({"codec": "mjpeg"})
@@ -647,8 +689,6 @@ class Phone:
             self.state.update({"wb_manual": False, "wb_mode": "auto", "wb_kelvin": None, "wb_tint": None})
         elif action == "wb_kelvin":
             self.state.update({"wb_manual": True, "wb_mode": "kelvin", "wb_kelvin": body.get("kelvin"), "wb_tint": body.get("tint")})
-        elif action == "wb_gains":
-            self.state.update({"wb_manual": True, "wb_mode": "gains", "wb_kelvin": None, "wb_tint": None})
         elif action == "wb_hold":
             if not self.measured:
                 return {"ok": False, "error": "no_measurement"}
@@ -766,13 +806,13 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                 return
             if path == "/v1/hello":
                 return self._json({"protocol": SESSION_PROTOCOL, "phoneId": phone.id, "phoneName": phone.name,
-                                   "appVersion": phone.version, "build": 1, **({"presence": 1} if phone.presence else {})})
+                                   "appVersion": phone.version, "build": 1})
             if not self._authorized():
                 return
             if path == "/v1/ping":
                 return self._json({"protocol": SESSION_PROTOCOL, "streaming": phone.streaming, "busy": False,
                                    "localOnly": phone.local_only, "phoneId": phone.id, "phoneName": phone.name,
-                                   **({"presence": 1} if phone.presence else {})})
+                                   "clock_boot_ns": time.clock_gettime_ns(time.CLOCK_BOOTTIME), "clock_mono_ns": time.monotonic_ns()})
             if path == "/v1/state" and phone.streaming:
                 return self._json(phone.snapshot())
             if path == "/v1/changes" and phone.streaming:
@@ -792,6 +832,8 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                 return self._video()
             if path == "/v1/video" and phone.streaming and phone.jpegs:
                 return self._mjpeg()
+            if path == "/v1/audio.udp":
+                return self._json({"error": "UDP needs Wi-Fi"}, 409)  # like a phone over USB: the desktop takes /v1/audio
             if path == "/v1/audio":
                 if phone.audio is None:
                     return self._json({"error": "No microphone", "code": "mic_none"}, 404)
@@ -805,12 +847,12 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
             body = self._body()
             if self._gone() or not self._authorized():
                 return
+            if path == "/v1/session" and body.get("action") == "start" and self.headers.get("X-Telescope-Protocol") != str(SESSION_PROTOCOL):
+                return self._json({"error": "Upgrade Required"}, 426)
             if path == "/v1/session":
                 phone.streaming = body.get("action") == "start"
                 if phone.streaming and phone.overdrive:
                     phone.control({**body, "action": "overdrive", "value": body.get("overdrive", "0")})
-                if not phone.streaming:
-                    phone.stills.clear()
                 return self._json({"ok": True})
             if path == "/v1/still" and self._port() == self.server.stream_port:
                 return self._json(self._take(body))
@@ -828,18 +870,21 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                 return {"ok": True}
             if action != "take":
                 return phone.stills.refuse("bad_option", f"unknown action '{action}'")
-            if not phone.streaming or phone.state["camera_off"] or phone.state["camera_taken"]:
+            if not phone.streaming or phone.state["camera_off"] or phone.state.get("camera_gone"):
                 return phone.stills.refuse("camera_off", "The camera isn't running")
             return phone.stills.take(body)
 
         def _still(self, path: str, query: dict):
-            """GET /v1/still?id= (how a photo is getting on) and /v1/still/file?id=&n= (a picture)."""
+            """GET /v1/still?id=&rev= (how a photo is getting on, all that are left without an id) and /v1/still/file?id=&n=&wait= (a picture)."""
             id = (query.get("id") or [None])[0]
             if path == "/v1/still":
-                status = phone.stills.status(id) if id else None
+                if not id:
+                    return self._json(phone.stills.waiting())
+                rev = (query.get("rev") or [""])[0]
+                status = phone.stills.status(id, int(rev) if rev.isdigit() else None)
                 return self._json(status) if status else self._json({"error": "Not Found"}, 404)
             try:
-                found = phone.stills.file(id, int((query.get("n") or [""])[0])) if id else None
+                found = phone.stills.file(id, int((query.get("n") or [""])[0]), query.get("wait") == ["1"]) if id else None
             except ValueError:
                 found = None
             if found is None:
@@ -863,7 +908,8 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
             due, n = time.monotonic(), 0
             try:
                 while phone.streaming and not phone.gone(via):
-                    self.wfile.write(phone.units[n % len(phone.units)])
+                    zoom = tuple(float(phone.state[key]) for key in ("zoom_ratio", "zoom_crop", "zoom_x", "zoom_y"))
+                    self.wfile.write(marked(phone.units[n % len(phone.units)], time.clock_gettime_ns(time.CLOCK_BOOTTIME), zoom))
                     self.wfile.flush()
                     n += 1
                     due += 1.0 / phone.rate()
@@ -895,12 +941,12 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
 
         def _audio(self):
             self.send_response(200)
-            self.send_header("Content-Type", "audio/L16")
+            self.send_header("Content-Type", "application/x-telescope-audio")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "close")
             self.end_headers()
             self.close_connection = True
-            # Real time, in chunks of 20 ms, looping the signal
+            # Real time, in numbered chunks of 10 ms, looping the signal
             chunk = AUDIO_RATE * 2 * AUDIO_CHUNK_MS // 1000
             data, start, n = phone.audio, time.monotonic(), 0
             try:
@@ -909,7 +955,7 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                     piece = data[at:at + chunk]
                     if len(piece) < chunk:
                         piece += data[:chunk - len(piece)]
-                    self.wfile.write(piece)
+                    self.wfile.write(struct.pack(">I", n) + piece)
                     self.wfile.flush()
                     n += 1
                     wait = start + n * AUDIO_CHUNK_MS / 1000 - time.monotonic()
@@ -934,7 +980,7 @@ def serve(clip, host="127.0.0.2", fps=30.0, token="", record=None, adb_state=Non
     units = access_units(Path(clip).read_bytes())
     version = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
     phone = Phone(units, fps, token or secrets.token_urlsafe(32), version, record, phone_id, name, audio, jpegs)
-    phone.presence, phone.presence_blocked = presence, presence_blocked
+    phone.presence_blocked = presence_blocked
     if size:
         phone.state.update({"stream_width": size[0], "stream_height": size[1]})
     cert, key, pin = make_cert(folder)
@@ -988,12 +1034,12 @@ def main():
     parser.add_argument("--jpegs", type=Path, help="with --heavy: a folder of .jpg frames to loop instead of encoding a video")
     parser.add_argument("--audio", metavar="speech|FILE", help="serve /v1/audio: a generated speech-like signal, or this file")
     parser.add_argument("--phones", type=int, default=1, help="how many phones to start (127.0.0.2, 127.0.0.3, ...)")
-    parser.add_argument("--overdrive", choices=["works", "refused", "stopped"], help="give the first lens Overdrive, and how it goes")
+    parser.add_argument("--overdrive", choices=["works", "refused", "stopped", "slow", "preview"], help="give the first lens Overdrive, and how it goes")
     parser.add_argument("--name", default=PHONE_NAME)
     parser.add_argument("--session-port", type=int, default=7480)
     parser.add_argument("--stream-port", type=int, default=8080)
-    parser.add_argument("--legacy-presence", action="store_true", help="omit presence capability and disable UDP presence")
-    parser.add_argument("--block-presence", action="store_true", help="advertise presence but discard UDP packets")
+    parser.add_argument("--no-presence", action="store_true", help="leave the UDP presence port alone, for another phone on the same address")
+    parser.add_argument("--block-presence", action="store_true", help="discard UDP presence packets")
     args = parser.parse_args()
     res = args.res or ("1080" if args.video_file or (args.heavy and not args.jpegs) else None)
     source = args.video_file
@@ -1015,7 +1061,7 @@ def main():
         phone_id = PHONE_ID[:-3] + f"{n + 1:03d}"
         name = args.name if n == 0 else f"{args.name} {n + 1}"
         phone, entry, _stop = serve(clip, host, args.fps, args.token if n == 0 else "", recorder, None, phone_id, name, audio, jpegs,
-                                    SIZES[res] if res else None, not args.legacy_presence, args.block_presence,
+                                    SIZES[res] if res else None, not args.no_presence, args.block_presence,
                                     (args.session_port, args.stream_port))
         if args.overdrive:
             phone.offer_overdrive(args.overdrive)

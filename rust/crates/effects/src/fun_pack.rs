@@ -10,7 +10,7 @@ use crate::cpu::Rgb;
 use crate::fun_effects::{self as fx, Clones, Effect, Inputs, Look, PlateMask};
 use crate::imgops::Gray;
 use crate::mosh::{Mosh, MosherFactory};
-use crate::shared::{mask_of, Paired};
+use crate::shared::{mask_of, with_props, Paired};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
@@ -28,7 +28,7 @@ use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::view::{upright_to_shown, Geometry};
 
 pub const NAME: &str = "fun_pack";
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/fun_pack.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/fun_pack.slint"));
 const GAME_BOY: &str = include_str!("game_boy.wgsl");
 const CRT: &str = include_str!("crt.wgsl");
 const VHS: &str = include_str!("vhs.wgsl");
@@ -275,6 +275,7 @@ enum CardLook {
     Vhs { seed: u32, t: u32 },
     /// The glyphs for the cell size the last frame had
     Ascii { atlas: Box<Option<((usize, usize), Frame)>> },
+    GameBoy,
 }
 
 impl CardLook {
@@ -282,6 +283,7 @@ impl CardLook {
         match effect {
             "vhs" => CardLook::Vhs { seed: fx::Vhs::new().seed, t: 0 },
             "ascii" => CardLook::Ascii { atlas: Box::new(None) },
+            "game_boy" => CardLook::GameBoy,
             _ => CardLook::Plain,
         }
     }
@@ -290,15 +292,19 @@ impl CardLook {
 /// vhs.wgsl's uniforms for a frame of w x h: the noise's seed and the frame's number, and the size of each pass.
 pub(crate) fn vhs_uniforms(seed: u32, t: u32, w: usize, h: usize) -> Value {
     let (sw, sh) = fx::vhs_small(w, h);
-    json!({"seed": seed, "t": t, "small": [sw, sh], "pass_sizes": [[sw, sh], [sw, sh], [sw, sh]]})
+    json!({"seed": seed, "t": t, "small": [sw, sh], "pass_sizes": [[sw, sh], [sw, sh]]})
 }
 
-/// ascii.wgsl's uniforms for a frame of w x h: how many halving passes it takes and the size of each pass (the unused ones one pixel).
+/// ascii.wgsl's uniforms for a frame of w x h: the cells across and down, which its pass is as big as.
 pub(crate) fn ascii_uniforms(w: usize, h: usize) -> Value {
-    let (halvings, cols, rows) = fx::ascii_card(w, h);
-    let mut sizes: Vec<[usize; 2]> = (0..5).map(|k| if k < halvings { [w >> (k + 1), h >> (k + 1)] } else { [1, 1] }).collect();
-    sizes.push([cols.max(1), rows.max(1)]);
-    json!({"halvings": halvings, "cells": [cols.max(1), rows.max(1)], "pass_sizes": sizes})
+    let (cw, ch) = fx::ascii_cell(w, h);
+    let cells = [(w / cw).max(1), (h / ch).max(1)];
+    json!({"cells": cells, "pass_sizes": [cells]})
+}
+
+/// game_boy.wgsl's uniforms for a frame of w x h: the size of its small picture.
+pub(crate) fn game_boy_uniforms(w: usize, h: usize) -> Value {
+    json!({"pass_sizes": [[fx::game_boy_width(w, h), fx::GAME_BOY_LINES]]})
 }
 
 impl CpuStep for FunStep {
@@ -338,6 +344,7 @@ impl CpuStep for FunStep {
                 Some(vhs_uniforms(*seed, *t, w, h))
             }
             CardLook::Ascii { .. } => Some(ascii_uniforms(w, h)),
+            CardLook::GameBoy => Some(game_boy_uniforms(w, h)),
         }
     }
 
@@ -899,10 +906,7 @@ impl Plugin for FunPackPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let mut props = FunPackPlugin::fixed_props();
-        if let (Value::Object(p), Value::Object(all)) = (&mut props, self.all_props(None)) {
-            p.extend(all);
-        }
+        let props = with_props(FunPackPlugin::fixed_props(), self.all_props(None));
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "FunPackCard".into(), props }, region: "right".into() })
     }
 
@@ -944,6 +948,31 @@ impl Plugin for FunPackPlugin {
             button("fun_pack.clean", tr("Clean up the datamosh")),
             actions::slider_action(&spec, self.sliders[4] as f64),
         ]
+    }
+
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        if !self.paired.on() {
+            return self.paired.why();
+        }
+        let wants: &[&str] = match id {
+            "fun_pack.plate" => &fx::PLATE,
+            "fun_pack.clone" => &["clones"],
+            "fun_pack.clean" | "fun_pack.smear" => &["mosh"],
+            _ => return None,
+        };
+        if !wants.contains(&self.effect) {
+            let names: Vec<String> = EFFECTS.iter().filter(|(k, _)| wants.contains(k)).map(|(_, t)| tr(t)).collect();
+            return Some(actions::pick_first(&names.iter().map(String::as_str).collect::<Vec<_>>()));
+        }
+        // The button that counts down says so itself
+        let props = self.all_props(Some(host));
+        let said = |key: &str| props[key].as_str().filter(|t| !t.is_empty()).map(String::from);
+        match self.counting {
+            Some(Grab::Plate) => said("plate-text"),
+            Some(Grab::Clone) => said("clone-text"),
+            None if self.effect == "mosh" => said("problem"),
+            None => (id == "fun_pack.clone" && props["clone-enabled"] == false).then(|| tr("There's no room for another clone. Clear them to start again.")),
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
@@ -1008,8 +1037,8 @@ impl Plugin for FunPackPlugin {
         // On the card while it has room, so it adds no trip down and back up between the steps that already run there
         let shader = |wgsl: &str, uniforms: Value, textures: Vec<(String, Frame)>| ShaderStep { keeps_geometry: false, wgsl: wgsl.into(), uniforms, textures };
         let card = match effect {
-            "game_boy" => shader(GAME_BOY, json!({}), Vec::new()),
-            "crt" => shader(CRT, json!({}), Vec::new()),
+            "game_boy" => shader(GAME_BOY, game_boy_uniforms(1, 1), Vec::new()),
+            "crt" => shader(CRT, json!({"pass_sizes": [3, 3]}), Vec::new()),
             "vhs" => shader(VHS, vhs_uniforms(0, 0, 1, 1), Vec::new()),
             "ascii" => shader(ASCII, ascii_uniforms(1, 1), vec![("glyphs".into(), Frame::new(1, 1, PixelFormat::Rgba, vec![0; 4]))]),
             _ => return Some(FrameStep::Cpu(step)),
@@ -1045,6 +1074,12 @@ impl Plugin for FunPackPlugin {
         self.across = cfg.get("across") == Some(&Value::Bool(true));
         // once, with the whole of it: the next hook with a host does it
         self.pending = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
         Ok(())
     }
 

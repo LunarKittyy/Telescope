@@ -40,8 +40,7 @@ object StreamLauncher {
         val covered = WaitingService.covering
         if (remote && !RemoteStartPolicy.allowed(
                 foreground = SessionEndpoint.isHeldBy(SessionEndpoint.OWNER_ACTIVITY),
-                notificationsShown = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-                    channelShown(context, if (covered) WaitingService.CHANNEL_ID else CameraStreamService.CHANNEL_ID),
+                notificationsShown = notificationsShown(context, if (covered) WaitingService.CHANNEL_ID else CameraStreamService.CHANNEL_ID),
             )
         ) return Result.Rejected(RemoteStartPolicy.REFUSED)
 
@@ -86,10 +85,10 @@ object StreamLauncher {
         }
     }
 
-    // False when the user turned off this notification channel (API 26+), which hides the notification as well
-    private fun channelShown(context: Context, id: String): Boolean {
-        val channel = NotificationManagerCompat.from(context).getNotificationChannel(id)
-        return RemoteStartPolicy.channelShown(channel?.importance)
+    // False with the app's notifications off, or only this channel (API 26+), which hides the notification as well
+    fun notificationsShown(context: Context, channel: String): Boolean {
+        val manager = NotificationManagerCompat.from(context)
+        return manager.areNotificationsEnabled() && RemoteStartPolicy.channelShown(manager.getNotificationChannel(channel)?.importance)
     }
 
     // Remote start using the remembered selection, at the size and rate the computer asks for when it says.
@@ -105,9 +104,9 @@ object StreamLauncher {
 }
 
 // A computer's start with the app out of sight and no notification to show the camera is on is refused, since nothing
-// would tell the owner. The desktop words start_refused as "bring Telescope to the front".
+// would tell the owner.
 object RemoteStartPolicy {
-    const val REFUSED = "start_refused"
+    const val REFUSED = "notifications_off"
 
     // A channel not made yet (null) will be made on the start, and below API 26 there are none
     fun channelShown(importance: Int?): Boolean = importance == null || importance != NotificationManagerCompat.IMPORTANCE_NONE
@@ -116,9 +115,9 @@ object RemoteStartPolicy {
 }
 
 // What a computer's start asks for, so a size that just failed (too much for the encoder) isn't what opens again.
-// Each part is optional: an older computer sends none of them, and the phone then opens as it last did.
+// Each part is optional: what's missing opens as it last did.
 // codec is the one the computer is going to read (h264 or mjpeg), so the camera opens once with it instead of again when its
-// video request arrives; an older phone ignores it and an older computer sends none.
+// video request arrives.
 data class StreamOpening(val width: Int?, val height: Int?, val fps: Int?, val cameraOff: Boolean = false, val codec: String? = null,
                          val overdrive: Boolean = false) {
     companion object {

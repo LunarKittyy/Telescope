@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Look better on calls](@/guides/look-better-on-calls.md) and [the setup guide](@/guides/phone-webcam-linux.md) have them."
 next = ["guides/look-better-on-calls.md", "troubleshooting/lag-and-low-fps.md", "reference/phone-controls.md"]
 covers = ["rust/crates/shell/src/plugins/camera_control.rs", "rust/crates/shell/src/plugins/presets.rs", "rust/crates/link/src/controls.rs", "rust/crates/effects/src/transforms.rs", "rust/crates/core/src/gpu_pick.rs", "android/app/src/main/kotlin/com/telescope/CameraSessionController.kt", "android/app/src/main/kotlin/com/telescope/H264Encoder.kt"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Camera control {#camera-control}
@@ -98,6 +98,10 @@ Layouts you saved for several cameras in one picture aren't part of it. When the
 A preset only changes the source it was saved for.
 {% </fold> %}
 
+{% <upcoming version="5.5.0"> %}
+Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
+{% </upcoming> %}
+
 ## Resolution and frame rate {#resolution-and-fps}
 
 Resolution{{ <button_icon name="grid" /> }}
@@ -106,12 +110,12 @@ Resolution{{ <button_icon name="grid" /> }}
 FPS{{ <button_icon name="film" /> }}
 : 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
 
-{% <upcoming version="5.6.0"> %}
-**Overdrive** is a switch below the frame rate, on lenses with a slow motion mode that's faster than what they give apps normally. With it on you can pick 60 or 120 fps, usually at 720p or 1080p only. It'll probably use more power and make the phone warmer.
+{% <upcoming version="5.5.0"> %}
+**Overdrive** is a switch below the frame rate, on lenses with a slow motion mode that's faster than what they give apps normally. With it on you can pick 60 or 120 fps, usually at 720p or 1080p only. The phone uses more power and gets warmer, and the picture is grainier in dim light. When the phone gets too hot, Overdrive takes a break until about five minutes after it has cooled down.
 
 Android doesn't let apps control everything in that mode. Manual exposure, white balance and focus, noise reduction, sharpening, Low light and black level lock are locked until you turn it off, and then your old values are used again. Hold, brightness, zoom, focus points, the torch and stabilisation still work. It needs **Light**. Taking a photo pauses the video for a moment.
 
-If the phone can't do it after all, Overdrive turns off with a message and the stream continues at the normal frame rate.
+If the phone can't do it after all, Overdrive turns off with a message and the stream continues at the usual frame rate.
 {% </upcoming> %}
 
 Canvas size

@@ -141,6 +141,7 @@ export component RangeSlider inherits HorizontalLayout {
             border-width: Theme.stroke;
             border-color: !enabled ? Theme.dis : hue.mix(Theme.card, 0.75 + 0.25 * (on ? 1 : 0));
             accessible-role: slider;
+            accessible-enabled: root.enabled;
             accessible-label: root.label + ": " + (which == 0 ? root.low-text : root.high-text);
             accessible-value: which == 0 ? root.low-text : root.high-text;
             accessible-value-minimum: root.minimum;

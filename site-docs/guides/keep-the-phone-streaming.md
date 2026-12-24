@@ -11,7 +11,7 @@ h1 = "Keep the phone streaming"
 lede = "Android often closes apps that run for a long time. These steps stop it from cutting your stream."
 next = ["troubleshooting/stream-stops.md", "troubleshooting/power-and-heat.md", "guides/away-from-home.md", "reference/connection.md"]
 covers = ["android/app/src/main/kotlin/com/telescope"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Let Telescope run in the background {#battery .step}
@@ -42,7 +42,7 @@ Android only runs Wi-Fi at full speed with the screen on. That's why the screen 
 
 ## Give it power and air {#power .step}
 
-A long stream drains the battery and warms the phone. Plug it into a charger, take off a thick case and don't leave it in the sun. The **Phone** card on the computer warns you when the charger can't give enough power.
+A long stream drains the battery and warms the phone. Plug it into a charger, take off a thick case and don't leave it in the sun. Telescope warns you if the battery is low and still dropping on the charger.
 
 ## Set alerts {#alerts .step}
 
@@ -55,6 +55,10 @@ The **Phone** card on the computer can warn you or stop the stream at a battery 
 ## Start it without touching the phone {#wait .step}
 
 Turn on **Wait for my computer** in the phone app. You can then start the camera from your desk with the screen off or the app closed. **Stop waiting** in the phone's notification ends it.
+
+{% <upcoming version="5.5.0"> %}
+After you restart the phone or update the app, tap the **Tap to keep waiting for your computer** notification.
+{% </upcoming> %}
 
 {% <pictures> %}
 {{ <picture src="steps/wait-for-computer.webp" alt="The phone app's Network card with the Wait for my computer switch outlined" /> }}

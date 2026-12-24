@@ -1,7 +1,7 @@
 //! The Auto framing plugin: zooms and pans to keep the people in the picture framed, through the window's view.
 
 use crate::peek;
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use crate::vision_row;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -19,7 +19,7 @@ use telescope_core::vision::{turned, Turn};
 
 pub const NAME: &str = "framing";
 const TITLE: &str = n_("Auto framing");
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/framing.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/framing.slint"));
 
 /// Framing runs through these, from 0 to len - 1, and anywhere in between.
 // Translators: keep these short, they sit in the slider's narrow readout column
@@ -685,11 +685,7 @@ impl FramingPlugin {
     }
 
     fn all_props(&self) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props()) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props())
     }
 
     fn catch_up(&mut self, host: &mut dyn Host) {
@@ -1339,6 +1335,10 @@ impl Plugin for FramingPlugin {
             actions::slider_action(&framing, self.framing as f64),
             actions::slider_action(&speed, self.speed as f64),
         ]
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.paired.why()
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

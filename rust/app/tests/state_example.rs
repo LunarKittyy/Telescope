@@ -32,7 +32,7 @@ fn the_desktop_reads_the_phones_state() {
     assert_eq!((raw["frame_iso"].as_i64(), raw["af_state"].as_str()), (Some(400), Some("focused")));
     let first = &raw["cameras"][0];
     assert_eq!((first["facing"].as_str(), first["focalMm"].as_i64(), first["lensKind"].as_str()), (Some("back"), Some(24), Some("physical")));
-    assert_eq!((camera.logical_id.as_deref(), camera.label.as_str(), camera.current, camera.has_ois, camera.iso_min), (Some("0"), "Back ~24mm OIS [phys]", true, true, 50));
+    assert_eq!((camera.logical_id.as_deref(), camera.current, camera.has_ois, camera.iso_min), (Some("0"), true, true, 50));
     assert_eq!((camera.shutter_min_ns, camera.shutter_max_ns, camera.min_focus_distance), (100_000, 1_000_000_000, 10.0));
     assert!(camera.supports_manual_sensor && camera.supports_manual_wb && camera.supports_manual_focus);
     assert!(camera.supports_focus_point && camera.supports_meter_point);
@@ -48,7 +48,7 @@ fn nested_camera_and_control_consumers_read_the_same_contract() {
     let state = example();
     let view = derive_camera_control_view(&state).expect("a view");
     assert!(view.manual_exposure && view.manual_wb && view.manual_focus);
-    assert!(view.low_light && view.low_light_available && view.torch);
+    assert!(view.low_light && view.torch);
     let caps = PhoneZoomCaps::from_camera(Some(&state["cameras"][0])).expect("zoom caps");
     assert_eq!((caps.ratio_max, caps.crop_max, caps.lens_zooms), (10.0, 8.0, vec![3.0]));
     let stills = StillCaps::from_state(Some(&state)).expect("still caps");

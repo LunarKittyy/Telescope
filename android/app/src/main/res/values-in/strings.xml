@@ -7,7 +7,6 @@
     <string name="black_screen_description">Matikan layar tanpa menghentikan streaming</string>
     <string name="black_screen_hint">Ketuk dua kali untuk mengaktifkan layar</string>
     <string name="port_busy_title">Aplikasi lain memakai port Telescope</string>
-    <string name="port_busy_text">Komputer Anda tidak bisa menjangkau ponsel ini karena aplikasi lain memakai port yang dibutuhkan Telescope. Kemungkinan itu build Telescope lain, misalnya Telescope (dev). Tutup aplikasi itu, lalu buka lagi aplikasi ini.</string>
     <string name="old_computer_title">Aplikasi komputer perlu diperbarui</string>
     <string name="old_computer_text">Perbarui Telescope di %1$s agar tetap bisa memakai ponsel ini</string>
     <string name="old_computer_text_unnamed">Perbarui Telescope di komputer Anda agar tetap bisa memakai ponsel ini</string>
@@ -54,7 +53,6 @@
     <string name="allow">Izinkan</string>
     <string name="open_settings">Buka pengaturan</string>
     <string name="pairing_title">Penyambungan</string>
-    <string name="pair_intro">Sambungkan dengan Telescope di komputer agar komputer dapat menggunakan kamera ponsel ini.</string>
     <string name="pair_a_computer">Sambungkan komputer</string>
     <string name="manage">Kelola</string>
     <plurals name="computers_paired">
@@ -73,7 +71,6 @@
     <string name="remove_all_title">Ingin menghapus semua komputer?</string>
     <string name="remove_all_message">Tidak ada yang dapat menggunakan kamera ponsel ini sampai Anda menyambungkannya lagi.</string>
     <string name="scan_prompt">Arahkan kamera ke kode penyambungan di komputer Anda</string>
-    <string name="scan_download_link">Kode ini mengunduh aplikasinya. Kode untuk penyambungan ada di komputer, di Tambahkan sumber, Android, Aplikasi Telescope.</string>
     <string name="scan_not_pairing_code">Itu bukan kode penyambungan Telescope.</string>
     <string name="scan_other_version">Kode ini berasal dari versi Telescope yang berbeda. Perbarui aplikasi di komputer Anda dan aplikasi ini ke versi yang sama, lalu coba lagi.</string>
     <string name="default_computer_name">Komputer</string>
@@ -235,7 +232,6 @@
     <string name="preview_set_focus">Fokus diatur di komputer</string>
     <string name="preview_set_zoom">Zoom diatur di komputer</string>
     <string name="preview_set_lens">Lensa diubah di komputer</string>
-    <string name="preview_update_computer">Perbarui Telescope di komputer</string>
     <string name="preview_settings">Pengaturan pratinjau</string>
     <string name="preview_peaking">Peaking</string>
     <string name="preview_magnify">Perbesar saat memfokus</string>

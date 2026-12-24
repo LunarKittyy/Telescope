@@ -1852,7 +1852,7 @@ impl WindowInner {
         let post_render = |renderer: &mut dyn crate::item_rendering::ItemRenderer| {
             self.render_drag_image_overlay(renderer);
         };
-        Some(self.pinned_fields.as_ref().project_ref().redraw_tracker.evaluate_as_dependency_root(
+        let drawn = self.pinned_fields.as_ref().project_ref().redraw_tracker.evaluate_as_dependency_root(
             || {
                 if !self
                     .active_popups
@@ -1877,7 +1877,11 @@ impl WindowInner {
                     render_components(&item_trees, &post_render)
                 }
             },
-        ))
+        );
+        // Telescope patch: animations begun since the last picture count from here (see PATCH.txt)
+        let now = crate::animations::Instant::now(self.context());
+        crate::animations::CURRENT_ANIMATION_DRIVER.with(|driver| driver.picture_drawn(now));
+        Some(drawn)
     }
 
     /// Draws the source `DragArea`'s `drag-image` under the cursor when a drag is in flight.
@@ -2242,6 +2246,16 @@ impl WindowInner {
                 let _ = adapter.set_visible(false);
             }
         }
+        // Telescope patch: who has moved on to another control while the popup faded out stays there
+        let moved_on = self.focus_item.borrow().upgrade().is_some_and(|mut item| {
+            while let Some(parent) = item.parent_item(ParentItemTraversalMode::StopAtPopups) {
+                item = parent;
+            }
+            !ItemTreeRc::ptr_eq(item.item_tree(), &current_popup.component)
+        });
+        if moved_on {
+            return;
+        }
         if let Some(focus) = current_popup.focus_item_in_parent.upgrade() {
             self.set_focus_item(&focus, true, FocusReason::PopupActivation);
         }
@@ -2253,7 +2267,13 @@ impl WindowInner {
         let maybe_index = active_popups.iter().position(|popup| popup.popup_id == popup_id);
 
         if let Some(popup_index) = maybe_index {
-            let p = active_popups.remove(popup_index);
+            let mut p = active_popups.remove(popup_index);
+            // Telescope patch: a dialog opened from a menu keeps the focus while the menu goes, and gives it back to where the menu got it from
+            if let Some(above) = active_popups.get_mut(popup_index)
+                && matches!(above.window_kind, WindowKind::Popup)
+            {
+                above.focus_item_in_parent = core::mem::take(&mut p.focus_item_in_parent);
+            }
             drop(active_popups);
             self.close_popup_impl(&p);
             if matches!(p.window_kind, WindowKind::Menu) {

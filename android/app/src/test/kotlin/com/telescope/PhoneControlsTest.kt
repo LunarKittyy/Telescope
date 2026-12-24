@@ -233,7 +233,7 @@ class PhoneControlsTest {
     }
 
     @Test
-    fun `kelvin conversion matches Rust kelvin_to_rggb formula`() {
+    fun `a temperature and tint become the channel gains`() {
         fun assertGains(kelvin: Double, tint: Double, r: Double, g: Double, b: Double) {
             val got = PhoneControls.kelvinToRggb(kelvin, tint)
             assertEquals(4, got.size)
@@ -332,43 +332,23 @@ class PhoneControlsTest {
     }
 
     @Test
-    fun `UI listener hears control, orientation and enabled updates until removed`() {
+    fun `UI listener hears control and orientation updates until removed`() {
         val (_, controls) = makeControls()
         val seen = mutableListOf<PhoneControlState>()
         val listener: (PhoneControlState) -> Unit = { seen += it }
         controls.addListener(listener)
 
-        controls.setEnabled(false)
         controls.setOrientation(270)
         controls.handleHttp(mapOf("action" to "ae_comp", "value" to "-2"))
 
-        assertEquals(3, seen.size)
-        assertFalse(seen[0].enabled)
-        assertEquals(270, seen[1].orientation)
-        assertEquals(-2, seen[2].aeComp)
-        assertEquals(1, seen[2].revs[ControlGroup.EXPOSURE])
+        assertEquals(2, seen.size)
+        assertEquals(270, seen[0].orientation)
+        assertEquals(-2, seen[1].aeComp)
+        assertEquals(1, seen[1].revs[ControlGroup.EXPOSURE])
 
         controls.removeListener(listener)
         controls.setOrientation(180)
-        assertEquals(3, seen.size)
-    }
-
-    @Test
-    fun `phone commands are refused while the controls are disabled, the computer's are not`() {
-        val (target, controls) = makeControls()
-        controls.setEnabled(false)
-
-        val refused = controls.apply("ae_comp", mapOf("value" to "3"))
-        assertFalse(refused.ok)
-        assertEquals(0, target.aeComp)
-        assertEquals(0, controls.state().revs[ControlGroup.EXPOSURE])
-
-        assertTrue(controls.handleHttp(mapOf("action" to "ae_comp", "value" to "3")).ok)
-        assertEquals(3, target.aeComp)
-
-        controls.setEnabled(true)
-        assertTrue(controls.apply("ae_comp", mapOf("value" to "4")).ok)
-        assertEquals(4, target.aeComp)
+        assertEquals(2, seen.size)
     }
 
     @Test
@@ -545,6 +525,29 @@ class PhoneControlsTest {
         val (sx, sy, sz) = gravity(270.0)
         assertEquals(270, fresh.update(sx, sy, sz))
     }
+
+    @Test
+    fun `the accelerometer shows a turn after two readings and ignores a shake`() {
+        val tracker = DeviceOrientation()
+        var smoothed: FloatArray? = null
+        fun feed(x: Float, y: Float): Int {
+            smoothed = OrientationWatcher.smooth(smoothed, floatArrayOf(x, y, 0f))
+            return tracker.update(smoothed!![0], smoothed!![1], smoothed!![2])
+        }
+        assertEquals(0, feed(0f, 9.8f))
+        // Shaken sideways by about as much as gravity
+        for (x in listOf(9f, -9f, 9f, -9f)) assertEquals(0, feed(x, 9.8f))
+        repeat(5) { feed(0f, 9.8f) }
+        feed(-9.8f, 0f)
+        assertEquals(90, feed(-9.8f, 0f))
+    }
+
+    @Test
+    fun `only Android's own gravity sensor counts as software`() {
+        assertTrue(OrientationWatcher.isSoftware("AOSP"))
+        assertFalse(OrientationWatcher.isSoftware("STMicro"))
+        assertFalse(OrientationWatcher.isSoftware(null))
+    }
 }
 
 // Three lenses to try controls against: one with every manual control and lock, one with locks only, a front one with neither
@@ -696,10 +699,6 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
 
     override fun setWbAuto() {
         awbLock = false; wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
-    }
-
-    override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
-        awbLock = false; wbMode = PhoneControls.WB_MODE_GAINS; wbKelvin = null; wbTint = null; wbGains = floatArrayOf(r, ge, go, b)
     }
 
     override fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray) {

@@ -26,7 +26,7 @@ class H264Encoder(
     private val onFrameAllowed: (timestampNs: Long, key: Boolean) -> Boolean = { _, _ -> true },
     // The crop the camera used for the frame with this encoder timestamp (us), looked up on the camera's own clock
     private val tagFor: (timestampUs: Long, waitMs: Long) -> FrameTag? = { _, _ -> null },
-    // Overdrive's camera rate, which the encoder keeps up with even where it only encodes some of the frames; null otherwise
+    // Overdrive's camera rate, of which the encoder only takes fps frames; null otherwise
     private val cameraFps: Int? = null,
 ) {
     // Optional settings. Some encoders refuse one of them outright (an Exynos S10+ threw IllegalArgumentException
@@ -273,6 +273,8 @@ class H264Encoder(
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
             setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+            // Android only reads this one here, so it can't change while the encoder runs
+            if (cameraFps != null && fps < cameraFps) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
             if (Extra.REALTIME in attempt.extras) {
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
                 cameraFps?.let { setInteger(MediaFormat.KEY_OPERATING_RATE, it) }

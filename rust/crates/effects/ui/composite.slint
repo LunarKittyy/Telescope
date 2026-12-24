@@ -33,6 +33,8 @@ export component CompositeCard inherits Card {
     callback transition-picked(int);
     callback ease-picked(int);
     callback transition-length-moved(float);
+    // Why a tile with Cut out on shows nothing
+    in property <string> cut-out-text;
 
     title: @tr("One picture");
     tip: @tr("Combine the running streams into one picture.");
@@ -100,6 +102,9 @@ export component CompositeCard inherits Card {
                     clicked => { root.edit-clicked(); }
                 }
             }
+        }
+        VisionStatus {
+            text: cut-out-text;
         }
         SwitchRow {
             icon: Icons.layout;

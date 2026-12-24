@@ -144,12 +144,12 @@ To swap a picture, replace the file with one of the same name and shape. They're
 | Folder | What's in it |
 |---|---|
 | `pictures` | What the camera sees on the home page, one 1600x900 file for each lens button |
-| `hero` | The app's window around that picture |
+| `hero` | The app's window around that picture, made by `pictures.py` |
 | `steps` | Screenshots and drawings in the guides |
 | `sky` | The nebula behind every page |
 | `lost` | The still planet on the "page not found" page, for browsers that can't draw the moving one |
 
-The small screenshots in `steps` are cut out by `automation/site-media/doc_pictures.py`, which gives them all the same size, background and outline. [Its README](../../automation/site-media/README.md#pictures-in-the-guides) explains how to make one. Crop to the part someone has to find and outline the button they need. Draw another company's app as a simple menu if you can't capture it, and don't make the drawing look like a screenshot of it.
+The pictures of the desktop app are made by `automation/site-media/pictures.py` after each release. [Its README](../../automation/site-media/README.md#after-a-release) explains how to add one. The others in `steps` are [cut from captures](../../automation/site-media/README.md#pictures-of-other-programs-and-the-phone). They all have the same size, background and outline. Crop to the part someone has to find and outline the button they need. Draw another company's app as a simple menu if you can't capture it, and don't make the drawing look like a screenshot of it.
 
 The home page also has room for a photo across its whole width. Add `wide.webp` (2520x1080) and `wide-phone.webp` (1080x1350) to `pictures` and it shows up. Until then the published page leaves it out and the preview shows an empty box.
 

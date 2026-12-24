@@ -86,4 +86,49 @@ class OverdriveTest {
         val back = TestCameras.backFull
         assertEquals(back.copy(supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false), Overdrive.lens(back))
     }
+
+    private fun OverdriveWatch.after(vararg rates: Double) = rates.map { look(100, it) }
+
+    @Test
+    fun `a mode that gives no more than the usual one is given up, after a second look`() {
+        assertEquals(listOf(OverdriveWatch.Seen.FINE, OverdriveWatch.Seen.FINE), OverdriveWatch(30, 60).after(60.0, 57.2))
+        assertEquals(listOf(OverdriveWatch.Seen.UNSURE, OverdriveWatch.Seen.SLOW), OverdriveWatch(30, 60).after(30.0, 29.5))
+        assertEquals(listOf(OverdriveWatch.Seen.UNSURE, OverdriveWatch.Seen.SLOW), OverdriveWatch(60, 120).after(60.0, 61.0))
+        assertEquals(OverdriveWatch.Seen.FINE, OverdriveWatch(30, 120).look(100, 60.0))  // half of what it promised is still twice the usual
+        // A hiccup, or a photo in between, starts the count again
+        assertEquals(listOf(OverdriveWatch.Seen.UNSURE, OverdriveWatch.Seen.FINE, OverdriveWatch.Seen.UNSURE), OverdriveWatch(30, 60).after(20.0, 60.0, 20.0))
+        val watch = OverdriveWatch(30, 60)
+        watch.after(0.0)
+        watch.skip()
+        assertEquals(OverdriveWatch.Seen.UNSURE, watch.look(100, 0.0))
+    }
+
+    @Test
+    fun `a picture that never comes or stops later is told from a slow one`() {
+        assertEquals(OverdriveWatch.Seen.STOPPED, OverdriveWatch(30, 60).look(0, 0.0))
+        assertEquals(listOf(OverdriveWatch.Seen.FINE, OverdriveWatch.Seen.UNSURE, OverdriveWatch.Seen.STOPPED), OverdriveWatch(30, 60).after(60.0, 0.0, 0.0))
+    }
+
+    @Test
+    fun `an encoder that takes all of the camera's frames is noticed`() {
+        assertEquals(OverdriveWatch.Seen.NOT_THINNED, OverdriveWatch(30, 60).look(100, 113.0))
+        assertEquals(OverdriveWatch.Seen.FINE, OverdriveWatch(30, 120).look(100, 119.0))
+    }
+
+    @Test
+    fun `a phone that got too hot stays in the usual mode for a while`() {
+        val rest = OverdriveRest()
+        assertNull(rest.heat(running = false, tooHot = true, nowMs = 0))  // hot, and not from Overdrive
+        assertNull(rest.heat(running = false, tooHot = false, nowMs = 1_000))
+        assertFalse(rest.resting(1_000))
+        assertNull(rest.heat(running = true, tooHot = true, nowMs = 2_000))
+        assertNull(rest.heat(running = false, tooHot = true, nowMs = 3_000))  // hotter still, in the usual mode by now
+        assertTrue(rest.resting(4_000))
+        assertEquals(OverdriveRest.REST_MS, rest.heat(running = false, tooHot = false, nowMs = 5_000))
+        assertTrue(rest.resting(5_000 + OverdriveRest.REST_MS - 1))
+        assertFalse(rest.resting(5_000 + OverdriveRest.REST_MS))
+        rest.heat(running = true, tooHot = true, nowMs = 0)
+        rest.clear()
+        assertFalse(rest.resting(1))
+    }
 }

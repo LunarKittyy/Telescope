@@ -1,5 +1,6 @@
 // Picking one of a few (segmented_row) or one of many (a QComboBox).
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { Icon, FocusRing, TouchRing, KeyFocus } from "basics.slint";
@@ -8,7 +9,7 @@ import { FlickBar } from "scroll.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
 import { Tip } from "tip.slint";
 import { SearchWords } from "setting.slint";
-import { Motion, Worm, WormFill, Fade } from "motion.slint";
+import { Motion, Worm, WormFill, Fade, Gone } from "motion.slint";
 import { Icons } from "../icons.slint";
 
 // Kind "segmented": equal raised segments side by side. The picked one has a thick border in the card's colour and a muted inside,
@@ -46,22 +47,25 @@ export component Segmented inherits Rectangle {
         running: quick;
         triggered => { quick = false; }
     }
-    // Every option is a Tab stop of its own, as in reading_order; Space picks it
     // The option an arrow key sends the focus to, with how often that was asked so the same one can be asked again
     property <int> arrow-to;
     property <int> arrows;
-    // QAbstractButton's moveFocus: an arrow moves the focus along the group, and picks with it from the picked option
+    // An arrow moves the focus along the group past what is off, and picks with it from the picked option
     function step(from: int, to: int) {
-        if (to < 0 || to >= items.length || disabled[to]) {
+        let by = to - from;
+        let at = !disabled[to] ? to : !disabled[to + by] ? to + by : to + 2 * by;
+        if (at < 0 || at >= items.length || disabled[at]) {
             return;
         }
         if (from == shown) {
             quick = true;
-            pick(to);
+            pick(at);
         }
-        arrow-to = to;
+        arrow-to = at;
         arrows += 1;
     }
+    // Tab stops once in the group: on the picked option, or on the first that can be picked
+    property <int> tab-stop: shown >= 0 && shown < items.length && !disabled[shown] ? shown : !disabled[0] ? 0 : !disabled[1] ? 1 : !disabled[2] ? 2 : 3;
     // The action a key can stand in for: a right-click on it offers a keyboard shortcut
     in property <string> shortcut;
     // The id of the setting it is, for the outline when something outside the window reads or changes it
@@ -96,8 +100,8 @@ export component Segmented inherits Rectangle {
             for item in items: Text { text: item; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; accessible-role: none; }
         }
     }
-    accessible-role: tab-list;
-    accessible-label: label;
+    // Unnamed: every option says the name itself, so entering the group doesn't say it twice
+    accessible-role: radio-group;
     // Layers, bottom to top: the surfaces and everything that takes a press, the worm (the picked outline, which stretches between
     // options), then each option's text. The two layouts have the same rules, so an option's text sits on its surface.
     // Where the picked option's surface is, for the worm
@@ -145,10 +149,13 @@ export component Segmented inherits Rectangle {
             border-width: off ? Theme.outline-w : Theme.ctl-outline-w(seg-touch.has-hover && !on, seg-touch.pressed && !on);
             border-color: off ? Theme.dis-outline : Theme.ctl-outline(seg-touch.has-hover && !on, seg-touch.pressed && !on);
             animate background, border-width, border-color { duration: Motion.tone-for(seg-touch.pressed || quick); easing: Motion.tone; }
-            accessible-role: tab;
+            accessible-role: radio-button;
             accessible-label: label + ": " + item;
             accessible-checkable: true;
             accessible-checked: on;
+            accessible-enabled: !off;
+            accessible-item-index: i;
+            accessible-item-count: items.length;
             accessible-action-default => { if (!off) { pick(i); } }
             bold-width := Text { text: item; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; visible: false; }
             // Where the worm goes when this one is picked
@@ -178,6 +185,7 @@ export component Segmented inherits Rectangle {
             changed off => { if (off) { seg-focus.clear-focus(); } }
             seg-focus := FocusScope {
                 enabled: !off;
+                focus-on-tab-navigation: i == tab-stop;
                 focus-gained(reason) => {
                     if (reason == FocusReason.tab-navigation) {
                         Reveal.show(root.absolute-position.x, root.absolute-position.y, root.width, root.height);
@@ -192,7 +200,7 @@ export component Segmented inherits Rectangle {
                 }
             }
             FocusRing { shown: seg-focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-            usage := Tip { says: tips[i]; detail: tip-details.length > i ? tip-details[i] : ""; hover: seg-touch.has-hover; focused: seg-focus.has-focus && KeyFocus.keyboard; }
+            usage := Tip { says: tips[i]; detail: tip-details.length > i ? tip-details[i] : ""; cut: bold-width.preferred-width > seg.width - (has-icons[i] ? Theme.icon-small + Theme.u(3) : 0px) + 0.5px ? item : ""; hover: seg-touch.has-hover; focused: seg-focus.has-focus && KeyFocus.keyboard; }
             seg-touch := TouchArea {
                 mouse-cursor: off ? default : pointer;
                 scroll-event(e) => { usage.wheel(); reject }
@@ -308,16 +316,20 @@ export component PictureSegmented inherits Rectangle {
     property <int> arrow-to;
     property <int> arrows;
     function step(from: int, to: int) {
-        if (to < 0 || to >= items.length || disabled[to]) {
+        let by = to - from;
+        let at = !disabled[to] ? to : !disabled[to + by] ? to + by : to + 2 * by;
+        if (at < 0 || at >= items.length || disabled[at]) {
             return;
         }
         if (from == shown) {
             quick = true;
-            pick(to);
+            pick(at);
         }
-        arrow-to = to;
+        arrow-to = at;
         arrows += 1;
     }
+    // Tab stops once in the group: on the picked option, or on the first that can be picked
+    property <int> tab-stop: shown >= 0 && shown < items.length && !disabled[shown] ? shown : !disabled[0] ? 0 : !disabled[1] ? 1 : !disabled[2] ? 2 : 3;
     // An arrow in the grid: along a row, or up and down the columns, never wrapping round to another row
     function go(from: int, across: int, down: int) {
         let c = mod(from, cols) + across;
@@ -363,8 +375,8 @@ export component PictureSegmented inherits Rectangle {
     height: max(1, rows) * tile-height + max(0, rows - 1) * Theme.gap;
     horizontal-stretch: 1;
     preferred-width: 0px;
-    accessible-role: tab-list;
-    accessible-label: label;
+    // Unnamed: every option says the name itself, so entering the group doesn't say it twice
+    accessible-role: radio-group;
     // Measures the widest name, out of the way: a layout's preferred width is its widest child's
     Rectangle {
         x: 0px;
@@ -424,10 +436,13 @@ export component PictureSegmented inherits Rectangle {
         changed held => { if (held) { press-i = i; } else if (press-i == i) { press-i = -1; } }
         property <bool> over: seg-touch.has-hover;
         changed over => { if (over) { hover-i = i; } else if (hover-i == i) { hover-i = -1; } }
-        accessible-role: tab;
+        accessible-role: radio-button;
         accessible-label: label + ": " + item;
         accessible-checkable: true;
         accessible-checked: on;
+        accessible-enabled: !off;
+        accessible-item-index: i;
+        accessible-item-count: items.length;
         accessible-action-default => { if (!off) { pick(i); } }
         property <int> asked: arrows;
         changed asked => {
@@ -439,6 +454,7 @@ export component PictureSegmented inherits Rectangle {
         changed off => { if (off) { seg-focus.clear-focus(); } }
         seg-focus := FocusScope {
             enabled: !off;
+            focus-on-tab-navigation: i == tab-stop;
             focus-gained(reason) => {
                 if (reason == FocusReason.tab-navigation) {
                     Reveal.show(root.absolute-position.x + seg.x, root.absolute-position.y + seg.y, seg.width, seg.height);
@@ -638,10 +654,9 @@ export component ChoiceField inherits Rectangle {
             close-now();
         }
     }
-    Timer {
-        interval: Motion.fade-out + 40ms;
-        running: closing;
-        triggered => { close-now(); }
+    Gone {
+        leaving: closing;
+        done => { close-now(); }
     }
     // Open it, or take it back from the fade-out it is in the middle of (a click on the field while it is going turns it round)
     function open-list() {
@@ -698,7 +713,8 @@ export component ChoiceField inherits Rectangle {
     accessible-value: shown < 0 ? placeholder : items[shown];
     accessible-expandable: true;
     accessible-expanded: open;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(caption != "" ? caption : name, tip, tip-detail, "");
     accessible-action-default => { if (root.enabled) { open-list(); } }
     forward-focus: focus;
     focus := FocusScope {
@@ -719,7 +735,20 @@ export component ChoiceField inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && KeyFocus.keyboard; }
+    // The value and the caption as they are drawn below, measured out of the way for the tooltip of a field that cuts them short
+    property <string> value: shown < 0 ? placeholder : items[shown];
+    property <length> text-room: root.width - (plain ? (has-icon ? Theme.u(10) + Theme.icon-small : Theme.u(6)) : centered ? side : has-icon ? Theme.u(16) : Theme.u(6)) - (!plain && centered ? side : Theme.u(13)) + 0.5px;
+    property <bool> value-cut: value-size.preferred-width > text-room;
+    property <bool> caption-cut: !plain && caption-size.preferred-width > text-room;
+    Rectangle {
+        x: 0px;
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        value-size := Text { text: root.value; font-family: Theme.font; font-size: Theme.body; font-weight: shown < 0 ? Theme.w-label : Theme.w-value; accessible-role: none; }
+        caption-size := Text { text: caption; font-family: Theme.font; font-size: Theme.tiny; accessible-role: none; }
+    }
+    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: caption-cut ? (value-cut ? caption + ": " + root.value : caption) : value-cut ? root.value : ""; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
@@ -745,8 +774,9 @@ export component ChoiceField inherits Rectangle {
         padding-right: Theme.u(13);
         padding-bottom: 2 * lift;
         alignment: center;
-        Text {
+        words := Text {
             text: shown < 0 ? placeholder : items[shown];
+            accessible-role: none;
             font-family: Theme.font;
             font-size: Theme.body;
             font-weight: shown < 0 ? Theme.w-label : Theme.w-value;
@@ -762,6 +792,7 @@ export component ChoiceField inherits Rectangle {
         y: first-baseline - Theme.tiny * 1.025;
         width: root.width - self.x - (centered ? side : Theme.u(13));
         text: caption;
+        accessible-role: none;
         font-family: Theme.font;
         font-size: Theme.tiny;
         color: enabled ? Theme.ink2 : Theme.dis;
@@ -773,6 +804,7 @@ export component ChoiceField inherits Rectangle {
         y: first-baseline + 18px - Theme.body * 1.025;
         width: root.width - self.x - (centered ? side : Theme.u(13));
         text: shown < 0 ? placeholder : items[shown];
+        accessible-role: none;
         font-family: Theme.font;
         font-size: Theme.body;
         font-weight: shown < 0 ? Theme.w-label : Theme.w-value;
@@ -811,6 +843,9 @@ export component ChoiceField inherits Rectangle {
         // Slint doesn't say when a popup closes, but its focus goes back to the field then. Taken a moment after it
         // opens, since opening clears the focus
         watch := FocusScope {
+            // The highlighted row is what has the focus for a screen reader
+            accessible-role: AccessibleRole.list;
+            accessible-delegate-focus: hl;
             // The window lost its focus while the list was up: it goes the way a click outside does
             focus-lost => { if (root.open && !closing) { close-list(true); } }
             key-pressed(e) => {
@@ -826,7 +861,7 @@ export component ChoiceField inherits Rectangle {
                 if (e.text.character-count == 1 && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta) { scan(0, e.text); return accept; }
                 reject
             }
-        }
+        // Everything in the pop-up is inside it, so the highlighted row is one of its own
         Timer {
             interval: 1ms;
             running: !root.open && !root.closing;
@@ -841,6 +876,7 @@ export component ChoiceField inherits Rectangle {
             height: 0px;
             for item[i] in items: Text {
                 text: item;
+                accessible-role: none;
                 // The room a row's picture takes goes into the width too
                 x: item-icons.length > 0 ? Theme.icon-small + 6px : 0px;
                 font-family: Theme.font;
@@ -954,6 +990,7 @@ export component ChoiceField inherits Rectangle {
                                 color: headings[i] ? Theme.ink2 : is-gone ? Theme.dis : Theme.ink;
                                 vertical-alignment: center;
                                 wrap: word-wrap;
+                                accessible-role: none;
                             }
                         }
                     }
@@ -971,6 +1008,7 @@ export component ChoiceField inherits Rectangle {
                 thumb-radius: 3px;
                 pages: false;
             }
+        }
         }
     }
 }

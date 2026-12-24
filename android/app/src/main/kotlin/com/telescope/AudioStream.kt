@@ -1,5 +1,6 @@
 package com.telescope
 
+import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -11,7 +12,31 @@ object AudioStream {
     const val SAMPLE_RATE = 48_000
     const val CHUNK_MS = 10
     const val CHUNK_BYTES = SAMPLE_RATE / 1000 * CHUNK_MS * 2  // mono s16le
-    const val CONTENT_TYPE = "audio/pcm; rate=48000; channels=1; format=s16le"
+    const val NUMBER_BYTES = 4  // before each chunk: its number (u32)
+    const val CONTENT_TYPE = "application/x-telescope-audio"
+    const val VOICE = 0xB8      // the IP traffic class for a call's sound (DSCP EF), which Wi-Fi sends ahead of the video
+
+    fun numbered(number: Int, chunk: ByteArray): ByteArray =
+        ByteBuffer.allocate(NUMBER_BYTES + chunk.size).putInt(number).put(chunk).array()
+
+    fun numberOf(numbered: ByteArray): Int = ByteBuffer.wrap(numbered).int
+}
+
+/**
+ * The chunks' numbers, by which the computer knows what got lost and lines two connections up. They go up one at a time, but by the time that
+ * passed when the microphone was off or had to be opened again.
+ */
+class ChunkCounter(private val clockMs: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private var number = 0L
+    private var lastMs = 0L
+
+    fun next(): Int {
+        val now = clockMs()
+        val gap = now - lastMs
+        number += if (gap >= MicLoop.STALL_MS) gap / AudioStream.CHUNK_MS else 1
+        lastMs = now
+        return number.toInt()
+    }
 }
 
 /**

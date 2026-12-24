@@ -10,7 +10,11 @@ struct Params {
 fn tap(uv: vec2<f32>, c: vec3<f32>, dx: f32, dy: f32, px: vec2<f32>) -> vec4<f32> {
     let q = sample(uv + vec2<f32>(dx, dy) * px).rgb;
     let d = q - c;
-    let w = exp(-(dx * dx + dy * dy) / 4.5) * exp(-dot(d, d) / (2.0 * params.range * params.range));
+    // A bell curve, near enough
+    let one = max(1.0 - dot(d, d) / (16.0 * params.range * params.range), 0.0);
+    let two = one * one;
+    let four = two * two;
+    let w = exp(-(dx * dx + dy * dy) / 4.5) * four * four;
     return vec4<f32>(q * w, w);
 }
 

@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Colour grade your picture](@/guides/colour-grading.md) has them."
 next = ["guides/colour-grading.md", "reference/effects.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/colour_grading.rs", "rust/crates/effects/src/cube.rs", "rust/crates/effects/src/filters.rs"]
-checked = "cf78e81a2"
+checked = "48c6c1683"
 +++
 
 ## Colour grading {#colour-grading}
@@ -40,7 +40,7 @@ Curves
   {% </fold> %}
 
 LUT
-: A `.cube` file on top of the grade, 1D or 3D with up to 65 points a side, with a Strength slider. **Export grade…** saves the whole grade, LUT included, as a 33 or 65 point `.cube`.
+: A `.cube` file on top of the grade, 1D or 3D with up to 65 points a side, with a Strength slider. **Export grade** saves the whole grade, LUT included, as a 33 or 65 point `.cube`.
 
 Compare{{ <button_icon name="compare" /> }}
 : Splits your preview with the ungraded picture left of the line. Apps always get the graded one.
@@ -62,7 +62,7 @@ Skin smoothing
 : Softens skin and leaves eyes, brows, hair and edges sharp. It needs the [vision download](@/reference/framing.md#the-vision-download).
 
 Sharpen
-: **Amount**, **Radius** and a **Threshold** that leaves flat areas like skin and walls alone.
+: Makes edges crisper. **Radius** sets how wide and **Threshold** leaves flat areas like skin and walls alone.
 
 Clarity
 : Adds contrast to mid-sized detail to make a flat picture less flat. Below 0 it softens.

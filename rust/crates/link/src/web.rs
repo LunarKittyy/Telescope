@@ -32,6 +32,10 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_CONNECTIONS: usize = 16;
 const MAX_PER_ADDRESS: usize = 6;
+/// How many of them devices that haven't given the link's code yet may have together; the rest wait for the ones that did.
+const MAX_NEW: usize = 10;
+/// The addresses remembered for having given it, the latest ones.
+const MAX_KNOWN: usize = 64;
 /// The longest request line or header line (http.server's limit).
 const MAX_LINE: u64 = 65536;
 const MAX_HEADERS: usize = 100;
@@ -47,6 +51,10 @@ pub struct SystemWeb;
 impl Web for SystemWeb {
     fn addresses(&self) -> Vec<String> {
         net::pairing_addresses().into_iter().map(|a| a.ip).collect()
+    }
+
+    fn device_name(&self, address: IpAddr) -> Option<String> {
+        crate::browser::names::device_name(address)
     }
 
     fn certificate(&self, folder: &Path, hosts: &[String]) -> Result<Certificate, String> {
@@ -449,6 +457,8 @@ struct Entry {
     from: IpAddr,
     /// Between requests: nothing is being asked or answered, so it can go to make room.
     idle: Arc<AtomicBool>,
+    /// A request on it gave the link's code.
+    known: Arc<AtomicBool>,
     tcp: Option<TcpStream>,
 }
 
@@ -456,20 +466,30 @@ struct Entry {
 #[derive(Default)]
 struct Open {
     list: Mutex<Vec<Entry>>,
+    /// Addresses a connection gave the link's code from, the latest last.
+    known: Mutex<Vec<IpAddr>>,
     next: AtomicU64,
 }
 
 impl Open {
     /// Takes a place for a connection from this address. At a cap, the oldest idle connection (kept alive and quiet) gives
-    /// its place up, from this address first, so a browser holding spare sockets can still open a new one.
+    /// its place up, from this address first, so a browser holding spare sockets can still open a new one. An address that never gave
+    /// the link's code shares MAX_NEW places with the others like it.
     fn enter(self: &Arc<Self>, from: IpAddr, tcp: &TcpStream) -> Option<Place> {
         let mut open = self.list.lock().unwrap_or_else(|e| e.into_inner());
-        let full = |open: &[Entry]| open.len() >= MAX_CONNECTIONS || open.iter().filter(|e| e.from == from).count() >= MAX_PER_ADDRESS;
+        for entry in open.iter().filter(|e| e.known.load(Ordering::SeqCst)) {
+            self.remember(entry.from);
+        }
+        let known = self.known.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let new = |address: &IpAddr| !known.contains(address);
+        let address_full = |open: &[Entry]| open.iter().filter(|e| e.from == from).count() >= MAX_PER_ADDRESS;
+        let new_full = |open: &[Entry]| new(&from) && open.iter().filter(|e| new(&e.from)).count() >= MAX_NEW;
+        let full = |open: &[Entry]| open.len() >= MAX_CONNECTIONS || address_full(open) || new_full(open);
         if full(&open) {
             let idle = |e: &Entry| e.idle.load(Ordering::SeqCst);
-            let address_full = open.iter().filter(|e| e.from == from).count() >= MAX_PER_ADDRESS;
             let victim = open.iter().position(|e| e.from == from && idle(e))
-                .or_else(|| if address_full { None } else { open.iter().position(idle) })?;
+                .or_else(|| if address_full(&open) { None } else { open.iter().position(|e| idle(e) && new(&e.from)) })
+                .or_else(|| if address_full(&open) || new_full(&open) { None } else { open.iter().position(idle) })?;
             let gone = open.remove(victim);
             gone.idle.store(false, Ordering::SeqCst); // tells an answer being held back to stop
             if let Some(tcp) = gone.tcp {
@@ -479,9 +499,18 @@ impl Open {
                 return None;
             }
         }
-        let (id, idle) = (self.next.fetch_add(1, Ordering::SeqCst), Arc::new(AtomicBool::new(false)));
-        open.push(Entry { id, from, idle: idle.clone(), tcp: tcp.try_clone().ok() });
-        Some(Place { open: self.clone(), id, idle })
+        let (id, idle, known) = (self.next.fetch_add(1, Ordering::SeqCst), Arc::<AtomicBool>::default(), Arc::<AtomicBool>::default());
+        open.push(Entry { id, from, idle: idle.clone(), known: known.clone(), tcp: tcp.try_clone().ok() });
+        Some(Place { open: self.clone(), id, idle, known })
+    }
+
+    fn remember(&self, address: IpAddr) {
+        let mut known = self.known.lock().unwrap_or_else(|e| e.into_inner());
+        known.retain(|a| *a != address);
+        known.push(address);
+        if known.len() > MAX_KNOWN {
+            known.remove(0);
+        }
     }
 }
 
@@ -489,13 +518,17 @@ struct Place {
     open: Arc<Open>,
     id: u64,
     idle: Arc<AtomicBool>,
+    known: Arc<AtomicBool>,
 }
 
 impl Drop for Place {
     fn drop(&mut self) {
         let mut open = self.open.list.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(i) = open.iter().position(|e| e.id == self.id) {
-            open.remove(i);
+            let gone = open.remove(i);
+            if gone.known.load(Ordering::SeqCst) {
+                self.open.remember(gone.from);
+            }
         }
     }
 }
@@ -504,6 +537,7 @@ struct Server {
     stats: Arc<ServerStats>,
     stopping: Arc<AtomicBool>,
     address: SocketAddr,
+    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl Server {
@@ -523,7 +557,7 @@ impl Server {
         }
         let stopping = Arc::new(AtomicBool::new(false));
         let (seen, quit, open) = (stats.clone(), stopping.clone(), Arc::new(Open::default()));
-        std::thread::Builder::new().name("web-server".into()).spawn(move || {
+        let thread = std::thread::Builder::new().name("web-server".into()).spawn(move || {
             for conn in listener.incoming() {
                 if quit.load(Ordering::SeqCst) {
                     return;
@@ -545,7 +579,7 @@ impl Server {
                 seen.note(Step::Connections);
                 let (config, handler, stats) = (config.clone(), handler.clone(), seen.clone());
                 let spawned = std::thread::Builder::new().name("web-connection".into()).spawn(move || {
-                    connection(conn, config, &*handler, &stats, place.idle.clone());
+                    connection(conn, config, &*handler, &stats, place.idle.clone(), place.known.clone());
                     drop(place);
                 });
                 if let Err(e) = spawned {
@@ -553,7 +587,7 @@ impl Server {
                 }
             }
         })?;
-        Ok(Server { stats, stopping, address })
+        Ok(Server { stats, stopping, address, thread: Mutex::new(Some(thread)) })
     }
 }
 
@@ -570,7 +604,11 @@ impl WebServer for Server {
         if !self.stopping.swap(true, Ordering::SeqCst) {
             // The accept loop is waiting for a connection: this is the one that lets it see it's over
             let ip = if self.address.ip().is_unspecified() { IpAddr::from([127, 0, 0, 1]) } else { self.address.ip() };
-            let _ = TcpStream::connect_timeout(&SocketAddr::new(ip, self.address.port()), Duration::from_secs(1));
+            let woken = TcpStream::connect_timeout(&SocketAddr::new(ip, self.address.port()), Duration::from_secs(1)).is_ok();
+            // The port is free once that loop has ended: a server started right after this gets it back
+            if let Some(thread) = self.thread.lock().unwrap_or_else(|e| e.into_inner()).take().filter(|_| woken) {
+                let _ = thread.join();
+            }
         }
     }
 }
@@ -623,11 +661,13 @@ struct Limited {
     deadline: Option<Instant>,
     /// Set while the connection waits for a request to begin, for the caps to find what can make room.
     idle: Arc<AtomicBool>,
+    /// Set once a request gave the link's code, which keeps places for its address.
+    known: Arc<AtomicBool>,
 }
 
 impl Limited {
     fn new(tcp: TcpStream) -> Limited {
-        Limited { tcp, timeout: Some(REQUEST_TIMEOUT), deadline: None, idle: Arc::default() }
+        Limited { tcp, timeout: Some(REQUEST_TIMEOUT), deadline: None, idle: Arc::default(), known: Arc::default() }
     }
 }
 
@@ -667,12 +707,12 @@ fn finish_handshake(tls: &mut rustls::ServerConnection, tcp: &mut Limited, withi
 }
 
 /// One connection on its own thread: the TLS handshake, then requests until the other end or a timeout ends it.
-fn connection(tcp: TcpStream, config: Arc<rustls::ServerConfig>, handler: &dyn PageHandler, stats: &ServerStats, idle: Arc<AtomicBool>) {
+fn connection(tcp: TcpStream, config: Arc<rustls::ServerConfig>, handler: &dyn PageHandler, stats: &ServerStats, idle: Arc<AtomicBool>, known: Arc<AtomicBool>) {
     let _ = tcp.set_write_timeout(Some(REQUEST_TIMEOUT));
     let _ = tcp.set_nodelay(true);
     let Ok(mut tls) = rustls::ServerConnection::new(config) else { return };
     let mut tcp = Limited::new(tcp);
-    tcp.idle = idle;
+    (tcp.idle, tcp.known) = (idle, known);
     if finish_handshake(&mut tls, &mut tcp, REQUEST_TIMEOUT).is_err() {
         // A browser that hasn't accepted the certificate yet hangs up here, which is expected
         stats.note(Step::TlsFailed);
@@ -765,6 +805,9 @@ trait Timed {
     /// Whether the connection is between requests, where it may be closed to make room for another.
     fn waiting(&mut self, _idle: bool) {}
 
+    /// Notes that a request on this connection gave the link's code.
+    fn gave_code(&mut self) {}
+
     /// Waits before an answer, open to being closed for room meanwhile; false if it was.
     fn hold(&mut self, time: Duration) -> bool {
         std::thread::sleep(time);
@@ -779,6 +822,10 @@ impl Timed for rustls::StreamOwned<rustls::ServerConnection, Limited> {
 
     fn waiting(&mut self, idle: bool) {
         self.sock.idle.store(idle, Ordering::SeqCst);
+    }
+
+    fn gave_code(&mut self) {
+        self.sock.known.store(true, Ordering::SeqCst);
     }
 
     fn hold(&mut self, time: Duration) -> bool {
@@ -892,11 +939,15 @@ fn serve_one<S: Read + Write + Timed>(stream: &mut BufReader<S>, handler: &dyn P
     }
     let head = request.method == "HEAD";
     if let Ok(Some(upgrade)) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler.upgrade(&request, stats))) {
+        stream.get_mut().gave_code();
         return Err(upgrade);
     }
     let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler.handle(&request, stats)));
     Ok(match reply {
         Ok(reply) => {
+            if reply.known {
+                stream.get_mut().gave_code();
+            }
             // An older client that asked to keep the connection waits to be told it is kept, and one that asked to close, to be told it will be
             let said = if !keep { Some("close") } else if (major, minor) < (1, 1) { Some("keep-alive") } else { None };
             if !reply.hold.is_zero() && !stream.get_mut().hold(reply.hold) {

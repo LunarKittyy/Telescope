@@ -13,7 +13,6 @@ class PhoneCameraControls(
     private val liveKelvin: () -> Double? = { null },
 ) : CameraControls {
 
-    override val available: Boolean get() = controls.state().enabled
     override val canFlip: Boolean get() = LensZoom.canFlip(cameras())
     override val canTorch: Boolean get() = controls.state().camera?.supportsFlash == true
     override fun torch(): Boolean = controls.state().torch
@@ -184,7 +183,6 @@ class PhoneCameraControls(
 
     private val listeners = CopyOnWriteArrayList<CameraControls.Listener>()
     private var seenRevs: Map<ControlGroup, Int> = emptyMap()
-    private var seenEnabled = true
     private var seenTorch = false
     private val relay: (PhoneControlState) -> Unit = ::relayChange
 
@@ -193,7 +191,6 @@ class PhoneCameraControls(
             if (listeners.isEmpty()) {
                 val s = controls.state()
                 seenRevs = s.revs
-                seenEnabled = s.enabled
                 seenTorch = s.torch
                 controls.addListener(relay)
             }
@@ -217,11 +214,8 @@ class PhoneCameraControls(
             seenTorch = torch
             val moved = ControlGroup.entries.filter { (s.revs[it] ?: 0) != (seenRevs[it] ?: 0) }
                 .map { it to (s.origin[it] ?: ControlOrigin.COMPUTER) }
-            // The row turns grey or comes back when the computer's version changes, which no group's revision says
-            val enabledChanged = s.enabled != seenEnabled
             seenRevs = s.revs
-            seenEnabled = s.enabled
-            if (enabledChanged) moved + ControlGroup.entries.filter { g -> moved.none { it.first == g } }.map { it to ControlOrigin.PHONE } else moved
+            moved
         }
         calls.forEach { (group, origin) -> listeners.forEach { it.changed(group, origin) } }
         if (torchChanged) listeners.forEach { it.torchChanged() }

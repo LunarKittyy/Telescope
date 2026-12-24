@@ -29,3 +29,6 @@ jobs:
 
       - name: Every doc has its line and every path it mentions exists
         run: python3 tools/docs_fresh.py --paths
+
+      - name: The joint run script works
+        run: python3 -m unittest discover -s tools

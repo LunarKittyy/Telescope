@@ -10,7 +10,7 @@
 //! set_cameras. It goes in a header both times, never in the address, which browsers print in their consoles. A newer connection with a camera's token takes its feed over, so two devices with different links
 //! never touch each other's camera. Wrong tokens are answered ever more slowly.
 
-use super::feed::{BrowserFeed, BrowserHub, Sent, DEFAULT_ID};
+use super::feed::{BrowserFeed, BrowserHub, Device, Sent, DEFAULT_ID};
 use super::rtc::{RtcMaker, RtcSession};
 use super::ws::{self, Closed, WsConnection};
 use serde_json::{json, Value};
@@ -215,7 +215,9 @@ impl Shared {
         let msg = msg.as_object()?;
         match msg.get("type").and_then(Value::as_str) {
             Some("hello") => {
-                feed.note_hello(gen, &clean(msg.get("device"), 48), &clean(msg.get("mic_error"), 160));
+                let word = |key: &str| telescope_core::names::clean_name(&clean(msg.get(key), 40));
+                let device = Device { browser: word("browser"), system: word("system"), model: word("model") };
+                feed.note_hello(gen, device, &clean(msg.get("mic_error"), 160));
                 (self.on_change)();
                 None
             }

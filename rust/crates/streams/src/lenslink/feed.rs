@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use telescope_core::h264;
 use telescope_core::i18n::tr;
 use telescope_core::media::{OpenStop, Packet, ACCESS_UNIT_DELIMITER};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::Value;
 
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
@@ -76,8 +76,9 @@ impl LensLinkFeed {
             };
             match message {
                 Message::Hello { name, .. } if expected.is_some_and(|announced| protocol::other_phone(announced, &name)) => return Err(protocol::OTHER_PHONE.into()),
-                Message::Hello { standby, armed, .. } => {
+                Message::Hello { standby, armed, name } => {
                     if !std::mem::replace(&mut hello, true) {
+                        feed.control.set_phone_name(name);
                         feed.control.greet(usb);
                     }
                     if standby {

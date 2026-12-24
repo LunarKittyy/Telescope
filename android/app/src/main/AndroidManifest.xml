@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- For the notification that asks to wait again after a restart (WaitAgainReceiver) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16+: the streaming notification as a Live Update. Not a runtime permission -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -67,6 +69,16 @@
             android:name=".UpdateInstallReceiver"
             android:exported="false" />
 
+        <!-- A restart or an update ended the waiting: a notification asks for the tap that starts it again (WaitingService.kt) -->
+        <receiver
+            android:name=".WaitAgainReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".CameraStreamService"
             android:foregroundServiceType="camera|microphone"
@@ -106,7 +118,7 @@
         <activity
             android:name=".PreviewActivity"
             android:exported="false"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Telescope.Dark" />
 
@@ -116,7 +128,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="fullUser"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation"
             android:theme="@style/Theme.Telescope.Dark" />
 
         <activity

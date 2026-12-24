@@ -13,13 +13,13 @@ describes = "5.4"
 meta = "Looking for steps? [Presets and shortcuts](@/guides/presets-and-shortcuts.md)."
 next = ["guides/presets-and-shortcuts.md", "reference/plugins.md", "reference/mcp.md"]
 covers = ["rust/crates/system/src", "rust/crates/shell/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Starting and hiding {#system}
 
 Automatic streaming
-: Off by default, under **Streaming**{{ <button_icon name="bolt" /> }} in Settings. It starts when the phone is ready or when an app opens the camera. It stops once no app has used the camera for **Wait before stopping** (15 seconds by default). With the phone's mic on, it only turns the camera off.
+: Off by default, under **Streaming**{{ <button_icon name="bolt" /> }} in Settings. It starts when the phone is ready or when an app opens the camera. A stream it started stops once no app has used the camera for **Wait before stopping** (15 seconds by default). One you started yourself goes on, unless you change that under **Stop**. With the phone's mic on, it only turns the camera off.
 
   After you press **Stop**{{ <button_icon name="stop" /> }} it waits until the phone or app goes away and returns.
 
@@ -27,10 +27,15 @@ Open Telescope when I sign in
 : Under **General**{{ <button_icon name="sliders" /> }}. Starts quietly in the tray.
 
 Closing the window
-: While streaming, Telescope hides to the tray. In the tray it checks the phone less often to save its battery.
+: While streaming, or with an automatic start picked, Telescope hides to the tray. Otherwise it quits. In the tray with nothing streaming it leaves the phone alone, unless **Start** is on **When the device is ready**.
 
 Wait screen
 : What apps see while the phone isn't streaming. Use the default or your own image or GIF. **Mirror** is for apps that flip the camera.
+
+{% <upcoming version="5.5.0"> %}
+Wait screen images that don't open
+: You're told what's wrong with the image and the wait screen you had is still used.
+{% </upcoming> %}
 
 When Start can't go ahead
 : A banner explains the reason and has a button that fixes it.
@@ -40,9 +45,9 @@ Preview
 
 ## Resetting {#reset}
 
-Every card has a Reset button{{ <button_icon name="reset" /> }} in its header, as do the Settings sections. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
+Most cards and Settings sections have a Reset button{{ <button_icon name="reset" /> }} in their header. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
 
-**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, sources you added, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
+**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything and restarts Telescope. That includes the plugin switches and your keyboard shortcuts. You don't lose paired phones, sources you added, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
 
 ## Cards and look {#look}
 
@@ -88,6 +93,28 @@ Shortcuts also work while another app is in front:
 {% <fold title="Running actions from the command line"> %}
 Right-click a shortcut and pick **Copy command line**, or use `telescope --action ID name=value`, for example `telescope --action microphone.mute mode=toggle`. `--list-actions` lists every action.
 {% </fold> %}
+
+{% <upcoming version="5.5.0"> %}
+## Using it without a mouse or with a screen reader {#without-a-mouse}
+
+Every control in the window works from the keyboard. A screen reader reads its name, its value and what it is for. Messages like a lost phone are read when they come up.
+
+| Keys | What they do |
+|---|---|
+| Tab, Shift+Tab | Next or previous control. A row of choices counts as one |
+| F6, Shift+F6 | Next or previous card or message |
+| Arrow keys | Pick another choice, move a slider one step or move a row in **Card order** |
+| Shift with an arrow, Page Up, Page Down | Move a slider by a tenth of its range |
+| Enter, Space | Press a button, open a list or fold a card by its title |
+| Delete | Set a slider back to its default |
+| Shift+F10 or the Menu key | The right-click menu |
+| Ctrl+F | Search the settings. Enter goes to the setting it found |
+| Escape | Close a dialog, list or menu |
+
+To pair a phone without scanning the QR code, use **Telescope app over USB** or a phone found on your network.
+
+The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
+{% </upcoming> %}
 
 ## Finding settings {#search}
 

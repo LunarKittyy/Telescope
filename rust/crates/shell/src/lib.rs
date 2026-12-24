@@ -3,6 +3,7 @@
 pub mod admin;
 pub mod banners;
 pub mod bar;
+mod cameras;
 pub mod card_order;
 pub mod collapse;
 pub mod compile;
@@ -10,14 +11,18 @@ pub mod controls;
 pub mod doc;
 mod extra_cameras;
 pub mod file_dialog;
-pub mod flow;
 mod frame;
+mod full_screen;
+pub mod grid;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod kde;
+#[cfg(target_os = "linux")]
+mod kwin;
 mod main_camera;
 pub mod handover;
 pub mod idle;
 pub mod layout;
+pub mod at_once;
 pub mod appearance;
 pub mod motion;
 pub mod notice;
@@ -57,6 +62,7 @@ pub mod input;
 pub mod keys;
 pub mod view;
 pub mod view_control;
+pub mod walk;
 pub mod window;
 pub mod worker;
 

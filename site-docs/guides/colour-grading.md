@@ -12,7 +12,7 @@ lede = "Change the colours while you stream and every app gets the graded pictur
 meta = "Set up [your camera](@/guides/_index.md) first and get a picture in the window."
 next = ["guides/look-better-on-calls.md", "guides/presets-and-shortcuts.md", "reference/colour.md"]
 covers = ["rust/crates/effects/src/colour_grading.rs", "rust/crates/effects/src/cube.rs"]
-checked = "cf78e81a2"
+checked = "48c6c1683"
 +++
 
 ## Get the camera right first {#camera .step}
@@ -51,7 +51,7 @@ Switch on **Compare** to see the picture before and after, side by side. Only yo
 
 A LUT is a ready-made look in a `.cube` file. Go to **LUT**, pick your file and use **Strength** to tone it down.
 
-To take your look into video editing or other software, **Export grade…** saves all of it, LUT included, as a `.cube` file.
+To take your look into video editing or other software, **Export grade** saves all of it, LUT included, as a `.cube` file.
 
 ## Save the look {#save .step}
 

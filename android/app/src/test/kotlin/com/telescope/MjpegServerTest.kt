@@ -646,10 +646,10 @@ class MjpegServerTest {
                 assertTrue(head.contains("Content-Type: ${AudioStream.CONTENT_TYPE}"))
                 assertEquals(1, starts.get())
                 server.sendAudio(byteArrayOf(1, 2, 3, 4))
-                val got = ByteArray(4)
+                val got = ByteArray(8)  // its number, then the sound
                 var n = 0
-                while (n < 4) n += input.read(got, n, 4 - n)
-                assertArrayEquals(byteArrayOf(1, 2, 3, 4), got)
+                while (n < 8) n += input.read(got, n, 8 - n)
+                assertArrayEquals(byteArrayOf(1, 2, 3, 4), got.copyOfRange(4, 8))
                 // With the camera off the mic is the whole stream: a listener keeps the idle watchdog away.
                 assertTrue(server.hasActiveViewer())
                 assertFalse(server.hasActiveViewer(PhoneStats.monotonicMs() + MjpegServer.VIEWER_STALE_MS + 1_000))
@@ -970,9 +970,10 @@ class MjpegServerTest {
         val file = java.io.File.createTempFile("still", ".dng").apply { writeBytes(ByteArray(100_000) { (it % 251).toByte() }) }
         val posted = AtomicReference<Map<String, String>>()
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
-            handleStill = { params -> posted.set(params); """{"ok":true,"id":"abc"}""" },
-            stillStatus = { id -> if (id == "abc") """{"id":"abc","state":"done"}""" else null },
-            stillFile = { id, n -> if (id == "abc" && n == 0) file to "IMG_1.dng" else null })
+            handleStill = { params, _ -> posted.set(params); """{"ok":true,"id":"abc"}""" },
+            stillStatus = { id, _, rev, _ -> if (id == "abc" && rev == null) """{"id":"abc","state":"done"}""" else null },
+            stillsWaiting = { token -> """{"photos":["$token"]}""" },
+            stillFile = { id, _, n, wait, _ -> if (id == "abc" && n == 0 && !wait) file to "IMG_1.dng" else null })
         server.start()
         try {
             val port = actualPort(server)
@@ -985,6 +986,7 @@ class MjpegServerTest {
 
             assertEquals("""{"id":"abc","state":"done"}""", authGet(port, "/v1/still?id=abc", "secret-token").body.toString(StandardCharsets.UTF_8))
             assertEquals(404, authGet(port, "/v1/still?id=nope", "secret-token").status)
+            assertEquals("""{"photos":["secret-token"]}""", authGet(port, "/v1/still", "secret-token").body.toString(StandardCharsets.UTF_8))
 
             val fetched = authGet(port, "/v1/still/file?id=abc&n=0", "secret-token")
             assertEquals(200, fetched.status)
@@ -1010,15 +1012,13 @@ class MjpegServerTest {
     fun `a download nobody reads any more is cut off and frees its slot`() {
         val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            stillFile = { _, _ -> file to "IMG_1.dng" }, fileTimeoutMs = 400)
+            stillFile = { _, _, _, _, _ -> file to "IMG_1.dng" }, fileTimeoutMs = 400)
         server.start()
         try {
             Socket("127.0.0.1", actualPort(server)).use { socket ->
-                socket.receiveBufferSize = 4096
-                socket.getOutputStream().write("GET /v1/still/file?id=a&n=0 HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+                startDownload(socket, "t")
                 Thread.sleep(2_000)  // reading nothing while the phone's writes fill up
-                socket.soTimeout = 5_000
-                val read = try { socket.getInputStream().readBytes().size.toLong() } catch (_: java.io.IOException) { 0L }
+                val read = drained(socket)
                 assertTrue(read < file.length(), "read $read of ${file.length()}")
             }
         } finally {
@@ -1027,8 +1027,39 @@ class MjpegServerTest {
         }
     }
 
+    @Test
+    fun `however many photos come over, another computer still gets the video`() {
+        val done = java.util.concurrent.CountDownLatch(1)
+        val waiting = java.util.concurrent.atomic.AtomicInteger()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
+            stillFile = { _, _, _, _, _ -> waiting.incrementAndGet(); done.await(); null })
+        server.start()
+        val port = actualPort(server)
+        val open = mutableListOf<Socket>()
+        fun ask(path: String) = Socket("127.0.0.1", port).also {
+            open += it
+            it.soTimeout = 5_000
+            it.getOutputStream().write("GET $path HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n".toByteArray())
+        }
+        try {
+            // More than every stream slot there is, all waiting for a picture that isn't taken yet
+            repeat(20) { ask("/v1/still/file?id=a&n=$it&wait=1") }
+            val until = System.nanoTime() + 5_000_000_000L
+            while (waiting.get() < 8 && System.nanoTime() < until) Thread.sleep(5)
+            for (path in listOf("/v1/video", "/v1/video.h264")) {
+                val first = ask(path).getInputStream().bufferedReader().readLine()
+                assertTrue(first.contains(" 200 "), "$path: $first")
+            }
+        } finally {
+            done.countDown()
+            open.forEach { it.close() }
+            server.stop()
+        }
+    }
+
+    // The files are far bigger than this, so the phone still gets stuck. Through a 4 KB one the rest trickled for a minute
     private fun startDownload(socket: Socket, token: String) {
-        socket.receiveBufferSize = 4096
+        socket.receiveBufferSize = 256 * 1024
         socket.getOutputStream().write("GET /v1/still/file?id=a&n=0 HTTP/1.1\r\nAuthorization: Bearer $token\r\n\r\n".toByteArray())
     }
 
@@ -1042,7 +1073,7 @@ class MjpegServerTest {
         val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
         val tokens = java.util.concurrent.atomic.AtomicReference(listOf("t"))
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { tokens.get() },
-            stillFile = { _, _ -> file to "IMG_1.dng" })
+            stillFile = { _, _, _, _, _ -> file to "IMG_1.dng" })
         server.start()
         try {
             Socket("127.0.0.1", actualPort(server)).use { socket ->
@@ -1062,7 +1093,7 @@ class MjpegServerTest {
     fun `stopping the server cuts off a download in flight`() {
         val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            stillFile = { _, _ -> file to "IMG_1.dng" })
+            stillFile = { _, _, _, _, _ -> file to "IMG_1.dng" })
         server.start()
         try {
             Socket("127.0.0.1", actualPort(server)).use { socket ->
@@ -1086,7 +1117,7 @@ class MjpegServerTest {
             clock = { clockReads.incrementAndGet(); System.nanoTime() / 1_000_000L })
         val server = MjpegServer(
             0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            handleChanges = { query, _, stillAllowed ->
+            handleChanges = { query, stillAllowed ->
                 controls.waitForChanges(query, timeoutMs = 200L, stillAllowed = stillAllowed)
                     ?.let { Json.encodeToString(ChangesResult.serializer(), it) }
             },
@@ -1134,7 +1165,7 @@ class MjpegServerTest {
         val endedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
         val server = MjpegServer(
             0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            handleChanges = { query, _, stillAllowed ->
+            handleChanges = { query, stillAllowed ->
                 val deadline = System.nanoTime() + 8_000_000_000L
                 while (stillAllowed() && System.nanoTime() < deadline) Thread.sleep(10)
                 endedAt[MjpegServer.queryParam(query, "n").orEmpty()] = System.nanoTime()
@@ -1184,7 +1215,7 @@ class MjpegServerTest {
         server.start()
         try {
             val raw = "GET /v1/state HTTP/1.1\r\nAuthorization: Bearer t\r\n" +
-                "X-Telescope-Version: 5.2.0\r\nX-Telescope-Presence: 1\r\n\r\n"
+                "X-Telescope-Version: 5.2.0\r\n\r\n"
             assertEquals(200, request(actualPort(server), raw).status)
             assertEquals(1, seen.size)
             assertEquals("t", seen.single().first)
@@ -1192,5 +1223,44 @@ class MjpegServerTest {
         } finally {
             server.stop()
         }
+    }
+
+    private fun stoppedAsAViewerJoins(path: String) {
+        lateinit var server: MjpegServer
+        val stopped = java.util.concurrent.atomic.AtomicBoolean()
+        // The token check comes right after the request's own check that the server runs, so the stop lands between it and the viewer's place in the list
+        server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = {
+            if (stopped.compareAndSet(false, true)) server.stop()
+            listOf("t")
+        })
+        server.start()
+        Socket("127.0.0.1", actualPort(server)).use { socket ->
+            socket.soTimeout = 3_000
+            socket.getOutputStream().write("GET $path HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+            val ended = try { socket.getInputStream().readBytes(); true } catch (_: java.net.SocketTimeoutException) { false } catch (_: java.net.SocketException) { true }
+            assertTrue(ended, "a stopped stream still holds the viewer of $path")
+        }
+    }
+
+    @Test
+    fun `a video viewer joining as the stream stops is let go`() = stoppedAsAViewerJoins("/v1/video")
+
+    @Test
+    fun `an H264 viewer joining as the stream stops is let go`() = stoppedAsAViewerJoins("/v1/video.h264")
+
+    @Test
+    fun `a viewer that comes before the camera is there waits and is answered once it is`() {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val server = MjpegServer(0, { asked.countDown(); "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
+        server.open()
+        try {
+            Socket("127.0.0.1", actualPort(server)).use { socket ->
+                socket.soTimeout = 3_000
+                socket.getOutputStream().write("GET /v1/state HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+                assertFalse(asked.await(200, java.util.concurrent.TimeUnit.MILLISECONDS), "answered before there was a camera")
+                server.start()
+                assertTrue(asked.await(3, java.util.concurrent.TimeUnit.SECONDS), "never answered")
+            }
+        } finally { server.stop() }
     }
 }

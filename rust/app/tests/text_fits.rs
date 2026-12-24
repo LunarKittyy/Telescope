@@ -90,7 +90,7 @@ fn automatic_streaming_fields_fit() {
         ui.set_property("unit-current", Value::Number(0.0)).unwrap();
         ui.set_property("delay-title", Value::String("Wait".into())).unwrap();
         ui.show().unwrap();
-        let shown = ElementHandle::find_by_accessible_label(&ui, &unit).find(|e| e.accessible_role() == Some(AccessibleRole::Text)).expect("the unit's text");
+        let shown = ElementHandle::find_by_element_id(&ui, "ChoiceField::words").find(|e| e.size().width > 0.0 && e.absolute_position().x > 0.0).expect("the unit's text");
         assert!(shown.size().width >= body_width(&unit), "{unit:?} gets {} of {}", shown.size().width, body_width(&unit));
         // The field's text sits inside 13px on each side; the longest wait is 3600 seconds
         let value = ElementHandle::find_by_accessible_label(&ui, "Wait").find(|e| e.accessible_role() == Some(AccessibleRole::TextInput)).expect("the wait's number");

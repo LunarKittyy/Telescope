@@ -56,6 +56,7 @@
     <attr name="tsUpdateFill" format="color" />
     <attr name="tsUpdateHover" format="color" />
     <attr name="tsUpdatePress" format="color" />
+    <attr name="tsUpdateInk" format="color" />
     <attr name="tsWarn" format="color" />
     <attr name="tsErr" format="color" />
     <attr name="tsHueCamera" format="color" />

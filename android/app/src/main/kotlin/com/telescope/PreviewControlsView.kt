@@ -116,6 +116,8 @@ class PreviewControlsView(
     private var downX = 0f
     private var downY = 0f
     private var swallow = false
+    // A touch that began on the rim around the cog opens the panel
+    private var onRim = false
     private val hideToast = Runnable { toastShown.target = 0f; animateOrSnap() }
     private val hideHint = Runnable { fadeHintOut() }
     // Auto's readings (ISO, shutter, white balance, focus) move with the scene: while a ruler is open they are read about 4 times a second
@@ -164,8 +166,8 @@ class PreviewControlsView(
                 else if (!held && focusRulerHeld) { focusRulerHeld = false; onFocusHeld(false) }
             }
             pill.contentDescription = context.getString(R.string.preview_zoom)
-            pill.onStop = { z -> if (controls.available) controls.setZoom(z) else say(R.string.preview_update_computer) }
-            pill.onDragBegin = { if (controls.available) setArc(true) }
+            pill.onStop = { z -> controls.setZoom(z) }
+            pill.onDragBegin = { setArc(true) }
             pill.onDrag = { dx -> if (arcOpen) arc.drag(dx) }
             pill.onDragEnd = { arc.end(); removeCallbacks(closeArc); postDelayed(closeArc, ARC_LINGER_MS) }
             arc.onZoom = { z -> controls.setZoom(z) }
@@ -208,7 +210,6 @@ class PreviewControlsView(
         torch.contentDescription = context.getString(R.string.preview_torch)
         torch.setOnClickListener {
             val src = controls ?: return@setOnClickListener
-            if (!src.available) { say(R.string.preview_update_computer); return@setOnClickListener }
             val next = !src.torch()
             src.setTorch(next)
             torch.on = next
@@ -216,8 +217,6 @@ class PreviewControlsView(
         addView(torch)
         flip.contentDescription = context.getString(R.string.preview_flip_camera)
         flip.holdToFlip = options.holdToFlip
-        flip.canAct = { controls?.available != false }
-        flip.onBlocked = { say(R.string.preview_update_computer) }
         flip.onFlip = { controls?.flipCamera() }
         addView(flip)
         panel.onOpenChanged = { opened -> if (opened) { flip.cancelHold(); closeRuler(); fadeHintOut() } }
@@ -271,12 +270,11 @@ class PreviewControlsView(
 
     private fun refresh() {
         val src = controls ?: return
-        val usable = src.available
         cells.forEach { (c, cell) ->
             val r = src.reading(c)
             cell.value = rowText(c, r)
             cell.open = c == open
-            cellAlpha[c] = if (usable && r.enabled) 1f else DISABLED_ALPHA
+            cellAlpha[c] = if (r.enabled) 1f else DISABLED_ALPHA
             cell.contentDescription = context.getString(nameOf(c)) + ", " + cell.value
         }
         if (src.canTorch != hasTorch) {
@@ -309,6 +307,7 @@ class PreviewControlsView(
             ruler.scale = fresh
             ruler.show(r.value, animate = false)
         }
+        ruler.contentDescription = context.getString(if (tintActive) wbDialName(WbDial.TINT) else nameOf(c))
         ruler.endLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
         ruler.edgeStartLabel = if (tintActive) context.getString(R.string.preview_tint_green) else null
         ruler.edgeEndLabel = if (tintActive) context.getString(R.string.preview_tint_magenta) else null
@@ -331,7 +330,6 @@ class PreviewControlsView(
 
     private fun tapped(c: CameraControl) {
         val src = controls ?: return
-        if (!src.available) { say(R.string.preview_update_computer); return }
         if (!src.reading(c).enabled) return
         if (arcOpen) setArc(false)
         if (open == c) { closeRuler(); return }
@@ -490,9 +488,11 @@ class PreviewControlsView(
         val dialCells = if (wbSlot) 2 else 3
         val dial = (cellW * dialCells + 2 * ruler.inset).roundToInt()
         ruler.measure(exactly(dial), exactly((RulerView.HEIGHT * d).roundToInt()))
-        pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.HEIGHT * d).roundToInt()))
+        pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.TOUCH_HEIGHT * d).roundToInt()))
         arc.measure(exactly(w), exactly((ZoomArc.HEIGHT * d).roundToInt()))
-        toast.measure(MeasureSpec.makeMeasureSpec((w * 0.8f).roundToInt(), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
+        // Clear of the cog, whichever side it is on
+        val toastRoom = minOf(w * 0.8f, w - 2 * (MARGIN + CogPanel.BUTTON + ROW_GAP) * d).roundToInt().coerceAtLeast(1)
+        toast.measure(MeasureSpec.makeMeasureSpec(toastRoom, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
         val hintSpan = minOf(w.toFloat(), above)
         hint.measure(MeasureSpec.makeMeasureSpec((hintSpan * 0.75f).roundToInt().coerceAtLeast(1), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
     }
@@ -551,7 +551,7 @@ class PreviewControlsView(
         glide(torch, torchGlide, (torchCx - torch.measuredWidth / 2f).roundToInt(), (ticksCy - torch.measuredHeight / 2f).roundToInt())
         arc.layout(0, h - arc.measuredHeight, w, h)
         val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
-        val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
+        val toastTop = (margin + maxOf(0f, (button - toast.measuredHeight) / 2f)).roundToInt()
         toast.layout(toastLeft, toastTop, toastLeft + toast.measuredWidth, toastTop + toast.measuredHeight)
         val hintLeft = ((w - hint.measuredWidth) / 2f).roundToInt()
         val hintTop = (((margin + button) + rulerTop - hint.measuredHeight) / 2f).roundToInt()
@@ -622,17 +622,16 @@ class PreviewControlsView(
         wbSwitch.translationX = wbSwitchGlide.value
         wbSwitch.translationY = lift
         wbSwitch.visibility = if (wbSlot && slot == VISIBLE) VISIBLE else INVISIBLE
-        val usable = controls?.available != false
         // The pill and flip button overlap the dial until the crossfade finishes.
         pill.isEnabled = open == null
         flip.isEnabled = open == null
-        pill.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        pill.alpha = (1f - rs) * row
         pill.translationX = pillGlide.value
         pill.translationY = -rs * SLOT_LIFT * d
         pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
-        flip.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        flip.alpha = (1f - rs) * row
         torch.isEnabled = open == null
-        torch.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        torch.alpha = (1f - rs) * row
         torch.translationX = torchGlide.value
         torch.translationY = -rs * SLOT_LIFT * d
         torch.visibility = when {
@@ -703,6 +702,10 @@ class PreviewControlsView(
         return panel.hits(point[0], point[1])
     }
 
+    // The rim around the shut cog, which lies outside the panel's own view
+    private fun nearCog(x: Float, y: Float) = panel.isShut &&
+        maxOf(abs(x - cogX.value), abs(y - (MARGIN + CogPanel.BUTTON / 2f) * d)) <= CogPanel.REACH * d
+
     // With the panel open, a touch anywhere else only closes it
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
         ev.actionMasked == MotionEvent.ACTION_DOWN && panel.isOpen && !onPanel(ev.x, ev.y)
@@ -718,17 +721,20 @@ class PreviewControlsView(
                     arcOpen -> { setArc(false); true }
                     else -> false
                 }
+                onRim = !swallow && nearCog(event.x, event.y)
             }
             MotionEvent.ACTION_UP -> {
                 val still = abs(event.x - downX) <= slop && abs(event.y - downY) <= slop
-                if (!swallow && streaming && still) {
+                if (onRim) {
+                    if (still) panel.open(true)
+                } else if (!swallow && streaming && still) {
                     performClick()
                     if (onTapFocus(event.x, event.y)) closeRuler()
                 }
             }
         }
         // Only a stream's picture takes taps; standalone Preview lets them through except to close the panel
-        return streaming || swallow
+        return streaming || swallow || onRim
     }
 
     override fun performClick(): Boolean = super.performClick()
@@ -741,7 +747,6 @@ class PreviewControlsView(
             state == "arc" -> { setArc(true); arc.drag(-60 * d) }
             state == "panel" -> panel.open(true)
             state == "toast" -> say(R.string.preview_set_exposure)
-            state == "unavailable" -> say(R.string.preview_update_computer)
         }
     }
 
