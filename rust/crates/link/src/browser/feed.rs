@@ -48,12 +48,12 @@ pub struct Device {
 }
 
 impl Device {
-    /// The model when it's a name people know ("Pixel 8") and not a code ("SM-A000B").
+    /// The model when it's a name people know ("Slab 4") and not a code ("SM-A000B").
     fn known_model(&self) -> Option<&str> {
         Some(self.model.as_str()).filter(|m| m.contains(|c: char| c.is_lowercase()) && m.chars().filter(|c| c.is_alphabetic()).count() >= 3)
     }
 
-    /// "Firefox on Android", or "Chrome on Pixel 8" where the model is known. "" for a page that says nothing.
+    /// "Firefox on Android", or "Chrome on Slab 4" where the model is known. "" for a page that says nothing.
     pub fn shown(&self) -> String {
         match (self.browser.as_str(), self.known_model().unwrap_or(&self.system)) {
             ("", "") => String::new(),
