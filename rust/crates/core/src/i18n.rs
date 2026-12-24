@@ -335,11 +335,9 @@ pub fn language() -> String {
 /// A number as shown in the current language: "1.0" is "1,0" in Swedish (telescope.i18n.number). Only for what's shown;
 /// saved settings and what's sent to the phone stay in plain formatting.
 pub fn number(value: f64, decimals: usize, signed: bool) -> String {
-    let mut text = if signed { format!("{value:+.decimals$}") } else { format!("{value:.decimals$}") };
-    // A slider let go just left of the middle, or a value too small for the decimals: "-0"
-    if text.starts_with('-') && !text.contains(|c| matches!(c, '1'..='9')) {
-        text.remove(0);
-    }
+    // A slider let go just left of the middle, or a value too small for the decimals, would read "-0"
+    let value = if format!("{value:.decimals$}").chars().all(|c| matches!(c, '-' | '0' | '.')) { 0.0 } else { value };
+    let text = if signed { format!("{value:+.decimals$}") } else { format!("{value:.decimals$}") };
     let language = language();
     if language == SOURCE_LANGUAGE {
         return text;
@@ -429,7 +427,8 @@ mod tests {
         set_language("en");
         assert_eq!((number(1.0, 1, false), number(0.5, 2, true), number(-3.0, 0, false)), ("1.0".into(), "+0.50".into(), "-3".into()));
         assert_eq!(percent(80.0, 0, false), "80%");
-        assert_eq!((number(-0.0, 0, false), number(-0.4, 0, true), number(-0.6, 0, false)), ("0".into(), "0".into(), "-1".into()));
+        assert_eq!((number(-0.0, 0, false), number(-0.4, 0, false), number(-0.6, 0, false)), ("0".into(), "0".into(), "-1".into()));
+        assert_eq!((number(0.0, 1, true), number(-0.04, 1, true), number(-0.05, 1, true)), ("+0.0".into(), "+0.0".into(), "-0.1".into()), "both sides of a slider's middle");
         set_language("sv");
         assert_eq!(number(1.5, 1, false), "1,5");
         assert_eq!(number(-1.5, 1, false), "\u{2212}1,5");
