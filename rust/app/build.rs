@@ -56,7 +56,7 @@ fn find_shipped_ffmpeg() {
 /// Windows' newer heap (Windows 10 2004 and later, older ones ignore it) gives memory back when it's freed. The old one kept about 1 MB more
 /// each time the window went and came.
 #[cfg(windows)]
-const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings xmlns="http://schemas.microsoft.com/SMI/2020/WindowsSettings"><heapType>SegmentHeap</heapType></windowsSettings></application></assembly>"#;
+const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings><heapType xmlns="http://schemas.microsoft.com/SMI/2020/WindowsSettings">SegmentHeap</heapType></windowsSettings></application></assembly>"#;
 
 /// The icon the tray and the window load as resource 1, the name Windows shows for the program, as telescope.spec's icon, and the version
 /// Explorer shows, the same four numbers as the setup's VersionInfoVersion.
