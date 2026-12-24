@@ -271,8 +271,14 @@ msgctxt "plugins"
 msgid "All"
 msgstr "Tümü"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "Tüm kare adımları"
+
+msgid "All phones"
+msgstr ""
 
 msgid "All settings"
 msgstr "Tüm ayarlar"
@@ -2012,6 +2018,9 @@ msgstr "1024 ile 65535 arasında bir bağlantı noktası numarası gir."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Önce http:// veya https:// ile başlayan bir adres gir."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
@@ -10332,6 +10341,10 @@ msgstr "{n} dk"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"

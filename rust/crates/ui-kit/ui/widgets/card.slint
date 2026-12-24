@@ -1,7 +1,7 @@
 // The card frame and its rows.
 
 import { Theme } from "../theme.slint";
-import { Icon, FocusRing, Button, IconButton, KeyFocus } from "basics.slint";
+import { Icon, FocusRing, TouchRing, Button, IconButton, KeyFocus } from "basics.slint";
 import { Icons } from "../icons.slint";
 import { Folds, Reveal, CardOrder } from "folds.slint";
 import { Switch } from "switch.slint";
@@ -124,6 +124,8 @@ export component Card inherits Rectangle {
     in property <string> tag;
     in property <string> tag-detail;
     in property <color> tag-tint: Theme.ink2;
+    // What it does goes for every camera, and there are several now
+    in property <bool> all-cameras;
     // A line of state at the right of the title row ("Sharing 1920 × 1080 as ..."), cut short with an ellipsis before it would push the title. `header-status-kind` is "ok", "warn", "err" or blank.
     in property <string> header-status;
     in property <string> header-status-kind;
@@ -266,6 +268,10 @@ export component Card inherits Rectangle {
                 reorderable: root.reorderable;
                 hovered-elsewhere: chip-touch.has-hover;
                 toggling => { person-folds(); }
+            }
+            if all-cameras: Rectangle {
+                width: cameras-tag.width;
+                cameras-tag := Tag { y: (parent.height - self.height) / 2; text: @tr("All cameras"); tint: Theme.ink2; lift: 0phx; }
             }
             if tag != "": Rectangle {
                 width: header-tag.width;
@@ -416,6 +422,8 @@ export component Card inherits Rectangle {
         y: Theme.u(6) + Theme.row + Theme.u(5);
         height: root.height - self.y;
     }
+    // The bar's list of what's on went to this card
+    TouchRing { setting: fold-key == "" ? "" : "card:" + fold-key; outside: 0px; radius: Theme.r-card; }
 }
 
 // Kind "section": a small semibold title that splits a card into groups. No rule, no icon: the gap above it does the splitting.

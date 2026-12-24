@@ -48,6 +48,8 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 
 **A frame's path is written down.** Each plugin that changes frames names its `FrameStage` (view, geometry, reading, background, effects, colour, privacy, overlay, combine, cover, final) and frames go through the stages in that order. Pick the stage by what has to come before and after and ignore where a plugin sits in `shell::plugins::ORDER`, which only orders plugins within a stage. A plugin whose work belongs at two places in the path (Filters cleans up before the grade and finishes after it) names the second place through `Plugin::staged_frame_steps`, which hands out steps with a stage each. Frame steps run in the Colour stage after the colour pipeline's own, which is how a step can follow the grade.
 
+**A plugin reports whether it's on.** The bottom bar lists what's on from `Plugin::switched_on` and switches it with `set_switched_on`. A card with a header switch in its `Controls` has both already. The shell asks after a plugin was called and never on a timer. `app/tests/whats_on.rs` fails for a built-in card that has neither and isn't in its `NOT_LISTED` with a reason. A card that changes every camera sets `PluginInfo::all_cameras`.
+
 **Cards fold without plugins knowing.** The window folds cards from what the kit's widgets built. A plugin builds its card completely and must not list titles or call fold code.
 
 **Each hook means one thing.** `on_stream_start` and `on_stream_stop` are for a stream that really starts or ends. `on_focus_gained` and `on_focus_lost` are for the panels moving between streams that continue running. Events about a stream carry its source id. A card about the shown stream compares it with the focused one.
@@ -152,6 +154,7 @@ The English is written in the code. `python tools/i18n.py extract` in `rust/` fi
 - `app/tests/architecture.rs` checks that crates only meet through `core`, that no plugin uses another plugin or the window and that the pieces the window drives don't use it
 - `app/tests/plugin_removal.rs` checks that every optional plugin can be left out
 - `app/tests/cards_with_a_phone.rs` checks that every optional plugin's card shows and its first switch works with the real Connection and saved phones (a plugin with no card for a phone goes in its `NO_CARD` list)
+- `app/tests/whats_on.rs` checks that every card is in the list of what's on or in `NOT_LISTED` with a reason and that switching off and on there loses nothing
 - `plugin-host/tests/lua.rs` checks that the plugin API only changes on purpose
 - `app/tests/stream_*.rs` check who hears which hook as streams start, stop and change focus
 - `app/tests/texts_in_code.rs` and `core/tests/i18n.rs` check that every text in the code is in the template and in each language's catalogue and that a translation can't break a `{field}`

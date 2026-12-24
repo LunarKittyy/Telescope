@@ -271,8 +271,14 @@ msgctxt "plugins"
 msgid "All"
 msgstr "Todos"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "Todas as etapas do quadro"
+
+msgid "All phones"
+msgstr ""
 
 msgid "All settings"
 msgstr "Todas as configurações"
@@ -2012,6 +2018,9 @@ msgstr "Digite um número de porta de 1024 a 65535."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Primeiro digite um endereço que comece com http:// ou https://."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
@@ -10332,6 +10341,10 @@ msgstr "{n} min"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"

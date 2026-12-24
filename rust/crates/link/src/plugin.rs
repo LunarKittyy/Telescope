@@ -2879,7 +2879,7 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
     json!({
         "status-kind": kind, "status-text": text,
         "using-text": route_text(route.as_ref()), "using-shown": route.is_some(),
-        "route-shown": true, "route-row-shown": true, "route-current": route_index(preference),
+        "route-shown": true, "route-row-shown": true, "several-phones": c.phones.len() > 1, "route-current": route_index(preference),
         "note-text": note, "note-kind": note_kind,
         "help-text": if !c.streaming && res.is_some_and(|r| r.status == PhoneStatus::Unreachable && !r.no_network && !r.other_app && !r.other_telescope) { tr("What to try") } else { String::new() },
         "switch-usb-shown": c.switch_usb_visible && c.streaming,

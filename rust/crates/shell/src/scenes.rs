@@ -507,6 +507,12 @@ pub fn show_live(w: &std::rc::Rc<window::Window>, fps: &str, net: &str) {
     w.set("net", net);
 }
 
+/// The cards and the list of what's on as they are while several cameras stream, with this one shown.
+pub fn show_several_cameras(w: &std::rc::Rc<window::Window>, shown: &str) {
+    let _ = w.ui.set_property("several-cameras", slint_interpreter::Value::Bool(true));
+    w.set("on-camera", shown);
+}
+
 /// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.
 /// Turns the window's motion off, so a picture is never caught mid-spring and the same settings always draw the same pixels.
 pub fn hold_still(w: &std::rc::Rc<window::Window>) {

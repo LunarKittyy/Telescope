@@ -23,7 +23,7 @@ use telescope_core::people::{self, Track};
 use telescope_core::pose::Person;
 use telescope_core::view::Geometry;
 use telescope_core::i18n::{n_, number, percent, tr};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::SettingSpec;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
@@ -1167,6 +1167,14 @@ impl Plugin for ColourGradingPlugin {
         // Only while it measures: a CPU step has every picture copied off the card, even when it does nothing
         let poster = self.auto.poster.clone().filter(|_| self.auto.busy)?;
         Some(FrameStep::Cpu(Box::new(MeasureStep { shared: self.auto.shared.clone(), poster })))
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some((self.on && !self.grade.is_identity()).into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        self.set_on(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

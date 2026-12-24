@@ -149,6 +149,19 @@ fn next_card(ui: &ComponentInstance, back: bool) {
     ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Tab.into() });
 }
 
+/// The focus goes to the first control of the card with this title.
+pub fn focus_card(ui: &ComponentInstance, title: &str) {
+    use i_slint_core::accessibility::AccessibleStringProperty as Is;
+    let inner = WindowInner::from_pub(ui.window());
+    let card = ItemRc::new_root(inner.component()).visit_descendants(|item| {
+        let says = |what: Is, text: &str| item.accessible_string_property(what).is_some_and(|t| t == text);
+        if says(Is::Id, "card") && says(Is::Label, title) { std::ops::ControlFlow::Break(item.clone()) } else { std::ops::ControlFlow::Continue(()) }
+    });
+    if let Some(card) = card {
+        inner.set_focus_item(&card, true, FocusReason::TabNavigation);
+    }
+}
+
 /// Where an item is in its window.
 fn place(item: &ItemRc) -> LogicalRect {
     LogicalRect::new(item.map_to_window(item.geometry().origin), item.geometry().size)

@@ -9,7 +9,7 @@ use telescope_core::actions::{self, round_half_even, SliderSpec};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PickKind, View};
 use telescope_core::i18n::{n_, tr};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::pose::{arm, body, hands_out, upright, Person, ARM_SEEN, SEEN, SIDES};
 use telescope_core::time::monotonic_ns;
@@ -1278,6 +1278,14 @@ impl Plugin for FramingPlugin {
         (self.seen_at, self.spring, self.goal, self.smooth) = (None, None, None, None);
         self.last_box = None;
         self.room_state.reset();
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(Switched::new(self.switch, &self.framing_text()))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        self.switched_by_hand(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

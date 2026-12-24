@@ -70,6 +70,8 @@ pub struct PluginInfo {
     pub in_presets: bool,
     /// Each phone (or other source) gets its own copy of its settings.
     pub device_local: bool,
+    /// Its card changes every camera at once: the card says "All cameras" while several stream, and the list of what's on keeps it apart.
+    pub all_cameras: bool,
     #[serde(deserialize_with = "stage_or_effects")]
     pub frame_stage: FrameStage,
     /// With several streams, hear about the one the panels show (false: the main one, like the mic).
@@ -114,6 +116,7 @@ impl Default for PluginInfo {
             pinned: false,
             in_presets: false,
             device_local: false,
+            all_cameras: false,
             frame_stage: FrameStage::Effects,
             follows_focus: true,
             header_side: "left".into(),
@@ -132,6 +135,26 @@ pub struct StreamInfo {
     /// (what Python's ctrl object tells apart).
     #[serde(default)]
     pub session: u64,
+}
+
+/// Whether what a plugin does is on for the shown camera, as the bar's list of what's on shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Switched {
+    pub on: bool,
+    /// Which of its looks it is ("Blur"), already translated, or empty.
+    pub detail: String,
+}
+
+impl Switched {
+    pub fn new(on: bool, detail: &str) -> Switched {
+        Switched { on, detail: detail.into() }
+    }
+}
+
+impl From<bool> for Switched {
+    fn from(on: bool) -> Switched {
+        Switched { on, detail: String::new() }
+    }
 }
 
 /// A set_config that couldn't take what it was given; the host then loads what fields it can (load_config_tolerantly).
@@ -191,6 +214,17 @@ pub trait Plugin: Send {
     }
     fn header_widget(&mut self) -> Option<UiSpec> {
         None
+    }
+    /// For the list of what's on in the bottom bar: on when it changes the picture or the sound now, or acts by itself. Read after the plugin was
+    /// called, so it only looks at fields. None keeps it out of the list, and app/tests/whats_on.rs wants the reason for a built-in one with a card.
+    fn switched_on(&self) -> Option<Switched> {
+        self.card_controls().and_then(Controls::header_switch).map(Switched::from)
+    }
+    /// Its switch in that list. Switched off and on again, everything is as it was.
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        if let Some(key) = self.card_controls_mut().and_then(|c| c.set_header_switch(host, on)) {
+            self.on_control(host, &key);
+        }
     }
     /// Asked for once when the settings window first opens.
     fn settings_sections(&mut self) -> Vec<SettingsSection> {

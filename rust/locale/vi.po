@@ -271,8 +271,14 @@ msgctxt "plugins"
 msgid "All"
 msgstr "Tất cả"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "Mọi bước khung hình"
+
+msgid "All phones"
+msgstr ""
 
 msgid "All settings"
 msgstr "Tất cả cài đặt"
@@ -2009,6 +2015,9 @@ msgstr "Nhập số cổng từ 1024 đến 65535."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
@@ -10310,6 +10319,10 @@ msgstr "{n} phút"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"

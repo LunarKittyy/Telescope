@@ -271,8 +271,14 @@ msgctxt "plugins"
 msgid "All"
 msgstr "Semua"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "Semua tahapan frame"
+
+msgid "All phones"
+msgstr ""
 
 msgid "All settings"
 msgstr "Semua pengaturan"
@@ -2009,6 +2015,9 @@ msgstr "Masukkan nomor port dari 1024 sampai 65535."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
@@ -10310,6 +10319,10 @@ msgstr "{n} mnt"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} mdtk"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"

@@ -973,6 +973,44 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
+/// The window while `effects` are on, with the list of what's on open or not and as with several cameras or not.
+fn whats_on(effects: &'static [&'static str], width: f32, open: bool, several: bool) -> Setup {
+    let mut config = main_window_config(true);
+    let settings = json!({
+        "background": {"mode": "blur"}, "colour_grading": {"on": true, "temperature": 20}, "filters": {"on": true, "clarity": 30}, "fun_pack": {"effect": "vhs"},
+        "framing": {"on": true}, "face_exposure": {"on": true}, "privacy_blur": {"on": true}, "cinema": {"zebras": true}, "qr_reader": {"on": true},
+        "name_tag": {"on": true, "name": "Alex"}, "microphone": {"enabled": true},
+    });
+    let on: serde_json::Map<String, Value> = effects.iter().map(|name| (name.to_string(), settings[*name].clone())).collect();
+    for (name, value) in &on {
+        config["plugin_configs"][name] = value.clone();
+    }
+    config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+    config["selected_device"] = json!("phone-1");
+    config["devices"] = json!({"phone-1": {"plugin_configs": on}});
+    let mut names: Vec<&str> = effects.to_vec();
+    names.push("photos");
+    Setup {
+        page: Page::WindowTop,
+        every_optional: false,
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            start_stream(w, "phone-1", None);
+            telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            w.process();
+            if several {
+                telescope_shell::scenes::show_several_cameras(w, "Pixel 8");
+            }
+            wait(w, 100);
+            if open {
+                let _ = w.ui.invoke("open-whats-on", &[]);
+            }
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes { every_card: true, all: true, vcam_ready: true, ..Changes::default() })), with_plugins_on(config, &names), width, 900.0)
+    }
+}
+
 /// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
 fn mcp_scene(state: Mcp, page: Page, width: f32) -> Setup {
     MCP_CLIENTS.with(|c| c.borrow_mut().clear());
@@ -1472,6 +1510,10 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
+        // What's on, in the bottom bar: with names, the list with several cameras, and what is left of it in a narrow window
+        Scene::new("main-whats-on", || whats_on(&["background", "framing", "microphone"], 1380.0, false, false)),
+        Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, true, true)),
+        Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, false, false)),
         // translation_scenes_window.banner_plugins_off*: built-ins switched off in Plugins
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),

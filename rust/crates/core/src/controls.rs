@@ -265,6 +265,8 @@ pub struct Controls {
     /// The card's properties that aren't settings, which the plugin keeps up to date with `say`.
     facts: Map<String, Value>,
     held: HashMap<String, Option<bool>>,
+    /// How the controls `set_any_on` turned off were before.
+    before_off: Vec<(String, Value)>,
     paired: Paired,
     /// What each page was told last. Null: the next hook with a host tells it everything.
     told: Vec<Value>,
@@ -273,7 +275,7 @@ pub struct Controls {
 impl Controls {
     /// The card of `plugin` (its id) with this title, tooltip and icon.
     pub fn new(plugin: &str, title: &str, tip: &str, icon: &str, controls: Vec<Control>) -> Controls {
-        Controls { plugin: plugin.into(), region: "right".into(), pages: Vec::new(), controls: Vec::new(), values: Map::new(), facts: Map::new(), held: HashMap::new(), paired: Paired::default(), told: Vec::new() }
+        Controls { plugin: plugin.into(), region: "right".into(), pages: Vec::new(), controls: Vec::new(), values: Map::new(), facts: Map::new(), held: HashMap::new(), before_off: Vec::new(), paired: Paired::default(), told: Vec::new() }
             .page("card", title, tip, icon, controls)
     }
 
@@ -346,6 +348,47 @@ impl Controls {
     /// Where a slider is, in its own steps.
     pub fn number(&self, key: &str) -> i64 {
         self.get(key).as_i64().unwrap_or_else(|| panic!("{key} of {} isn't a slider", self.plugin))
+    }
+
+    /// Whether the switch in the card's header is on. None without one.
+    pub fn header_switch(&self) -> Option<bool> {
+        self.controls.iter().find(|c| c.header && c.page == 0).map(|c| self.on(&c.key))
+    }
+
+    /// Flips the header's switch as a click on it would: the control that changed.
+    pub fn set_header_switch(&mut self, host: &mut dyn Host, on: bool) -> Option<String> {
+        let key = self.controls.iter().find(|c| c.header && c.page == 0)?.key.clone();
+        self.moved(host, &key, json!(on))
+    }
+
+    /// Whether any of these is on: a switch or a button that is lit, a choice that isn't on its first option.
+    pub fn any_on(&self, keys: &[&str]) -> bool {
+        keys.iter().any(|key| self.values[*key] != self.off(key))
+    }
+
+    /// Turns these off together and remembers how they were, or puts them back. For a card that has several switches and one place in the list of what's on.
+    pub fn set_any_on(&mut self, host: &mut dyn Host, keys: &[&str], on: bool) {
+        if on == self.any_on(keys) {
+            return;
+        }
+        if !on {
+            self.before_off = keys.iter().map(|key| (key.to_string(), self.values[*key].clone())).collect();
+        }
+        if on && self.before_off.is_empty() {
+            self.set(keys[0], json!(true));
+        }
+        for (key, value) in self.before_off.clone() {
+            let value = if on { value } else { self.off(&key) };
+            self.set(&key, value);
+        }
+        self.changed(host, ALL);
+    }
+
+    fn off(&self, key: &str) -> Value {
+        match self.of(key).map(|c| &c.kind) {
+            Some(Kind::Choice(options)) => json!(options[0].0),
+            _ => json!(false),
+        }
     }
 
     /// The saved value of what's picked.

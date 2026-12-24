@@ -18,7 +18,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx, trn, Fields};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::stack::{sharpness, Lucky, Plane, StackMode, Stacker};
 use telescope_core::system::free_space;
@@ -916,6 +916,8 @@ pub struct StargazerPlugin {
     /// Bytes a lucky run may retain.
     budget: usize,
     phase: Phase,
+    /// Whether a run went and the stack was on the camera when the list of what's on switched it off.
+    before_off: (bool, bool),
     run: u64,
     /// The stream the last run was of, which its stack belongs to.
     source: String,
@@ -994,6 +996,7 @@ impl StargazerPlugin {
             folder: Path::new(&default_folder()).join(FOLDER).display().to_string(),
             budget: LUCKY_BUDGET,
             phase: Phase::Idle,
+            before_off: (false, false),
             run: 0,
             source: String::new(),
             collected: 0,
@@ -1785,6 +1788,11 @@ impl StargazerPlugin {
         }
     }
 
+    /// Whether the camera shows the stack instead of the picture.
+    fn on_camera(&self) -> bool {
+        self.camera && self.shared.result.lock().unwrap().is_some()
+    }
+
     fn set_camera(&mut self, host: &mut dyn Host, on: bool) {
         self.camera = on;
         self.shared.camera.store(on, Ordering::SeqCst);
@@ -1931,6 +1939,28 @@ impl Plugin for StargazerPlugin {
             _ => {}
         }
         self.sync_clean_video(host);
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some((self.phase == Phase::Collecting || self.on_camera()).into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        if on {
+            let (ran, showed) = std::mem::take(&mut self.before_off);
+            if showed {
+                self.set_camera(host, true);
+            }
+            if ran {
+                self.start(host);
+            }
+        } else {
+            self.before_off = (self.phase == Phase::Collecting, self.on_camera());
+            self.stop(host);
+            if self.before_off.1 {
+                self.set_camera(host, false);
+            }
+        }
     }
 
     fn card(&mut self) -> Option<CardSpec> {

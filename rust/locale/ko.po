@@ -271,8 +271,14 @@ msgctxt "plugins"
 msgid "All"
 msgstr "전체"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "모든 프레임 단계"
+
+msgid "All phones"
+msgstr ""
 
 msgid "All settings"
 msgstr "모든 설정"
@@ -2009,6 +2015,9 @@ msgstr "1024부터 65535까지의 포트 번호를 입력하세요."
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "먼저 http:// 또는 https://로 시작하는 주소를 입력하세요."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
@@ -10310,6 +10319,10 @@ msgstr "{n}분"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"

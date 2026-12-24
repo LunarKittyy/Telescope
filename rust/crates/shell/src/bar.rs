@@ -25,11 +25,13 @@ pub struct Metrics {
     pub gap: f32,
     /// How wide the "+N" chip is.
     pub chip: f32,
+    /// What the pins leave free between the two sides: the button of the list of what's on, or 0.
+    pub free: f32,
 }
 
 impl Default for Metrics {
     fn default() -> Metrics {
-        Metrics { width: 0.0, pad: 16.0, gap: 16.0, chip: 24.0 }
+        Metrics { width: 0.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 }
     }
 }
 
@@ -318,7 +320,8 @@ impl Bar {
         };
         let (l, r) = (outer_in(&left_ids, false), outer_in(&right_ids, true));
         let sticky = |p: &Vec<(String, f32, bool)>| p.iter().map(|x| (x.1, x.2)).collect::<Vec<_>>();
-        let fit = fold(&sticky(&l), &sticky(&r), room, m.gap, m.chip);
+        let free = if m.free > 0.0 { m.free + m.gap } else { 0.0 };
+        let fit = fold(&sticky(&l), &sticky(&r), (room - free).max(0.0), m.gap, m.chip);
 
         let mut placed: BTreeMap<String, (State, Side, f32, f32)> = BTreeMap::new();
         let mut cursor = m.pad;

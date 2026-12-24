@@ -30,7 +30,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr, Fields};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -1418,6 +1418,7 @@ impl Plugin for StereoPlugin {
             in_presets: true,
             // it's about the Telescope camera's stream, whichever one the panels show
             follows_focus: false,
+            all_cameras: true,
             ..Default::default()
         }
     }
@@ -1483,6 +1484,14 @@ impl Plugin for StereoPlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
         self.follow_camera(host);
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.on.into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        self.set_on(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

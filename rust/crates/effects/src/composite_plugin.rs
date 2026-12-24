@@ -1001,6 +1001,7 @@ impl Plugin for CompositePlugin {
             in_presets: true,
             // it's about the Telescope camera's stream, whichever one the panels show
             follows_focus: false,
+            all_cameras: true,
             ..Default::default()
         }
     }

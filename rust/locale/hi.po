@@ -271,8 +271,14 @@ msgctxt "plugins"
 msgid "All"
 msgstr "सभी"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "सभी फ़्रेम चरण"
+
+msgid "All phones"
+msgstr ""
 
 msgid "All settings"
 msgstr "सभी सेटिंग्स"
@@ -2012,6 +2018,9 @@ msgstr "1024 से 65535 तक का पोर्ट नंबर डाल�
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
@@ -10332,6 +10341,10 @@ msgstr "{n} मिनट"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"

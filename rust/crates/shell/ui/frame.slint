@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip, WhatsOn, OnEntry } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -169,13 +169,40 @@ export component Footer inherits Rectangle {
     // An arrow key on a pin: one place to the right, or to the left
     callback pin-nudged(string, bool);
     callback unpin(string);
+    // What is on (WhatsOn)
+    in property <[OnEntry]> on-chips;
+    in property <[OnEntry]> on-rows;
+    in property <string> on-count;
+    in property <string> on-camera;
+    in property <int> on-split;
+    callback on-opening;
+    callback on-switched(string, bool);
+    callback on-picked(string);
+    out property <length> on-least: whats-on.least;
+    public function open-whats-on() { whats-on.open(); }
+    // The word on the left, as wide as it wants to be
+    property <length> word: said != "" ? shown-said.preferred-width : status-shown && status != "" ? shown-status.preferred-width : 0px;
+    property <length> word-room: max(0px, on-chips.length > 0 ? min(status-room, whats-on.x - Theme.u(8) - status-x) : status-room);
     height: Theme.u(20);
     background: Theme.chrome;
+    whats-on := WhatsOn {
+        chips: on-chips;
+        rows: on-rows;
+        count: on-count;
+        camera: on-camera;
+        split: on-split;
+        from: status-x + (word > 0px ? word + Theme.u(8) : 0px);
+        to: status-x + status-room;
+        headroom: root.absolute-position.y - Theme.u(6);
+        opening => { root.on-opening(); }
+        switched(id, on) => { root.on-switched(id, on); }
+        picked(id) => { root.on-picked(id); }
+    }
     status-fade := Fade { shown: status-shown && status != "" && said == ""; }
     said-fade := Fade { shown: said != ""; }
     shown-status := Text {
         x: status-x;
-        width: max(0px, status-room);
+        width: word-room;
         height: parent.height;
         text: status;
         overflow: elide;
@@ -190,7 +217,7 @@ export component Footer inherits Rectangle {
     }
     shown-said := Text {
         x: status-x;
-        width: max(0px, status-room);
+        width: word-room;
         height: parent.height;
         text: last-said;
         overflow: elide;

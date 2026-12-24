@@ -14,7 +14,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep,
 use telescope_core::host::{Host, PickKind, Poster, View};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{keep_bytes, with_spares};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -449,6 +449,14 @@ impl Plugin for DeskPlugin {
             }
             _ => {}
         }
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.on.into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        self.switch(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

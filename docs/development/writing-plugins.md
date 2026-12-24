@@ -74,6 +74,7 @@ These are optional and work like the class attributes of a built-in plugin:
 | `device_local` | Each phone gets its own copy of your settings |
 | `in_presets` | Presets save your settings and bring them back through `apply_preset` |
 | `frame_stage` | Where your shader runs: `geometry`, `background`, `effects` (the default), `colour`, `privacy`, `overlay` and others, in the order the frame goes through them |
+| `all_cameras` | Your card changes every camera at once, which it says while several stream |
 | `follows_focus` | With several phones streaming, follow the one the window shows (the default) or `false` for the main one |
 | `header_side` | Where a header widget goes, `left` or `right` |
 | `needs_vision` | Switching your plugin on downloads the vision pack first |
@@ -153,7 +154,7 @@ Each control has a `key` and its text under what kind it is:
 
 | Control | What it is | Value |
 |---|---|---|
-| `switch = "text"` | A switch. `header = true` puts it in the card's title bar | `true` or `false` |
+| `switch = "text"` | A switch. `header = true` puts it in the card's title bar and your plugin in the bottom bar's list of what's on | `true` or `false` |
 | `slider = "text"` | A slider in whole steps with `min` (0), `max` (100), `default` and `unit` | A number |
 | `choice = "text"` | A list to pick from, with `options = { { "value", tr("Text") }, ... }` | The picked option's value |
 | `button = "text"` | A button that stays lit while it's on. It's off at every start | `true` or `false` |

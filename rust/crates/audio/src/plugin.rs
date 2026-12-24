@@ -20,7 +20,7 @@ use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::link::{Link, PhoneSession};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::media::FeedEnd;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::py;
 use telescope_core::source::RouteSpec;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, TrayAction, UiEvent, UiSpec};
@@ -1377,6 +1377,18 @@ impl Plugin for MicrophonePlugin {
 
     fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {
         self.release(&mut Hosted(host), id, params);
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        // The mic of a camera behind the panels is as live as this one's
+        Some(Switched::new(self.enabled, &if self.elsewhere.is_some() { tr("On elsewhere") } else { String::new() }))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        let h = &mut Hosted(host);
+        self.catch_up(h);
+        self.set_enabled(h, on);
+        self.show_toggle(h);
     }
 
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {

@@ -492,6 +492,9 @@ pub struct State {
     pub banners: Banners,
     /// The pins in the bottom bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
+    pub whats_on: crate::whats_on::WhatsOn,
+    /// A plugin was called since what's on was last asked for.
+    pub(crate) on_stale: bool,
     pub file: ConfigFile,
     /// The file as load_builtins read it, until apply_saved_config takes it.
     start_cfg: Option<Value>,
@@ -651,6 +654,8 @@ impl State {
             collapse: Collapsing::default(),
             banners: Banners::default(),
             bar: crate::bar::Bar::new(),
+            whats_on: Default::default(),
+            on_stale: true,
             file,
             bus,
             effects: Vec::new(),
@@ -784,6 +789,7 @@ impl State {
         let mut plugin = slot.plugin.take()?;
         let name = self.slots[i].info.name.clone();
         self.calls += 1;
+        self.on_stale = true;
         // What a plugin's hooks cost is only timed while the Stats panel wants it
         let hooks = telescope_core::stats::Hub::global();
         let began = hooks.hooks().on().then(telescope_core::time::monotonic_ns);
@@ -822,12 +828,17 @@ impl State {
 
     /// Plugin i's settings as it gives them now, read so a panic stops it instead of unwinding into whoever asked; None when it can't.
     fn read_config(&self, i: usize) -> Option<Value> {
+        self.read(i, "get_config", |p| p.get_config())
+    }
+
+    /// Asks plugin i for something it only reads, like read_config.
+    pub(crate) fn read<R>(&self, i: usize, what: &str, ask: impl FnOnce(&dyn Plugin) -> R) -> Option<R> {
         let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
         let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| plugin.get_config()) {
+        match telescope_core::diagnostics::catch_plugin(|| ask(plugin.as_ref())) {
             Ok(v) => Some(v),
             Err(panic) => {
-                self.stop_later(i, format!("get_config: {}", panic_text(panic.as_ref())));
+                self.stop_later(i, format!("{what}: {}", panic_text(panic.as_ref())));
                 None
             }
         }
@@ -835,15 +846,7 @@ impl State {
 
     /// What plugin i leaves for a preset, read like read_config.
     fn read_preset_config(&self, i: usize, picks: &[(String, String)]) -> Option<Value> {
-        let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
-        let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| plugin.preset_config_with(picks)) {
-            Ok(v) => Some(v),
-            Err(panic) => {
-                self.stop_later(i, format!("preset_config: {}", panic_text(panic.as_ref())));
-                None
-            }
-        }
+        self.read(i, "preset_config", |p| p.preset_config_with(picks))
     }
 
     /// Plugin i panicked in a read and is about to be stopped: nothing reads or saves its settings from now on.

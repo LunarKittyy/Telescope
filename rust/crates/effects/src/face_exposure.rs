@@ -9,7 +9,7 @@ use telescope_core::event::Event;
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr};
 use telescope_core::people::{self, Track};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::view::{upright_to_shown, Geometry};
@@ -348,6 +348,14 @@ impl Plugin for FaceExposurePlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
         self.meter.reset();
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.switch.into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        self.switched_by_hand(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

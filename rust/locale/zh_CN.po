@@ -271,8 +271,14 @@ msgctxt "plugins"
 msgid "All"
 msgstr "全部"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "全部帧处理步骤"
+
+msgid "All phones"
+msgstr ""
 
 msgid "All settings"
 msgstr "所有设置"
@@ -2009,6 +2015,9 @@ msgstr "请输入 1024 到 65535 之间的端口号。"
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
 msgstr ""
@@ -10310,6 +10319,10 @@ msgstr "{n} 分钟"
 #, python-brace-format
 msgid "{n} ms"
 msgstr "{n} ms"
+
+#, python-brace-format
+msgid "{n} on"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} photo"

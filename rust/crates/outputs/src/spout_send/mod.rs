@@ -22,7 +22,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep,
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, n_ctx, tr, Fields};
 use telescope_core::media::PipelineFrame;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use crate::spout_shared::here;
 use worker::{Problem, State, Worker};
@@ -183,6 +183,10 @@ impl Shared {
         self.entries.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|(_, e)| e.transparent).map(|(id, _)| id.clone()).collect()
     }
 
+    fn has(&self, source: &str) -> bool {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner()).contains_key(source)
+    }
+
     fn state(&self, source: &str) -> State {
         self.states.lock().unwrap_or_else(|e| e.into_inner()).get(source).cloned().unwrap_or(State::Idle)
     }
@@ -260,6 +264,8 @@ pub struct SpoutSendPlugin {
     /// How many looks in a row the shown stream went out without the cut-out it should have.
     solid: u32,
     note: Note,
+    /// The stream shared without its background was switched off in the list of what's on.
+    clear_before_off: bool,
 }
 
 /// Why the shown stream isn't see-through though it's switched on, for the line under the switch; no text hides it.
@@ -287,7 +293,7 @@ const SOLID_LOOKS: u32 = 3;
 
 impl SpoutSendPlugin {
     pub fn new(backend: Option<Arc<dyn Backend>>) -> SpoutSendPlugin {
-        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default() }
+        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default(), clear_before_off: false }
     }
 
     pub fn system() -> SpoutSendPlugin {
@@ -302,6 +308,15 @@ impl SpoutSendPlugin {
             }
         }
         host.background_streams().into_iter().find(|s| s.source_id == source).map(|s| s.name)
+    }
+
+    fn share(&mut self, host: &mut dyn Host, on: bool) {
+        let stream = Self::stream_name(host, &self.shown).unwrap_or_default();
+        if self.shared.set(&self.shown, &stream, on) {
+            self.sync_sharing(host);
+            host.schedule_save();
+            self.tell_cut_outs(host, false);
+        }
     }
 
     fn props(&self) -> Value {
@@ -504,6 +519,23 @@ impl Plugin for SpoutSendPlugin {
         self.follow(host, &stream.source_id);
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        Some((self.shared.backend.is_some() && self.shared.has(&self.shown)).into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        if self.shown.is_empty() {
+            return;
+        }
+        if !on {
+            self.clear_before_off = self.shared.transparent().contains(&self.shown);
+        }
+        self.share(host, on);
+        if on && std::mem::take(&mut self.clear_before_off) && self.shared.set_transparent(&self.shown, true) {
+            self.tell_cut_outs(host, false);
+        }
+    }
+
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
         if self.config_changed {
             self.on_profile_applied(host);
@@ -513,14 +545,7 @@ impl Plugin for SpoutSendPlugin {
         }
         let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
         match event.callback.as_str() {
-            "toggled" => {
-                let stream = Self::stream_name(host, &self.shown).unwrap_or_default();
-                if self.shared.set(&self.shown, &stream, on) {
-                    self.sync_sharing(host);
-                    host.schedule_save();
-                    self.tell_cut_outs(host, false);
-                }
-            }
+            "toggled" => self.share(host, on),
             "transparent-toggled" => {
                 if self.shared.set_transparent(&self.shown, on) {
                     self.solid = 0;

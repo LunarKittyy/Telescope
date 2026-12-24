@@ -21,7 +21,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStep, PixelFormat
 use telescope_core::host::{Host, Poster, View};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::with_spares;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::pose::{Person, BONES, SEEN};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -449,6 +449,8 @@ pub struct FunPackPlugin {
     /// Which leg each stick figure is drawn with while theirs overlap
     legs: Vec<Option<bool>>,
     effect: &'static str,
+    /// The effect the list of what's on switched off.
+    effect_before_off: usize,
     sliders: [i64; 5],
     across: bool,
     hub: Arc<Hub>,
@@ -489,6 +491,7 @@ impl FunPackPlugin {
         });
         FunPackPlugin {
             effect: "off",
+            effect_before_off: 0,
             sliders: [SLIDERS[0].default, SLIDERS[1].default, SLIDERS[2].default, SLIDERS[3].default, SLIDERS[4].default],
             across: false,
             hub,
@@ -903,6 +906,22 @@ impl Plugin for FunPackPlugin {
             }
             _ => {}
         }
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        let at = self.effect_index();
+        Some(Switched::new(at != 0, &tr(EFFECTS[at].1)))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+        if on == (self.effect_index() != 0) {
+            return;
+        }
+        if !on {
+            self.effect_before_off = self.effect_index();
+        }
+        let to = if on { self.effect_before_off } else { 0 };
+        self.on_effect(host, to);
     }
 
     fn card(&mut self) -> Option<CardSpec> {
