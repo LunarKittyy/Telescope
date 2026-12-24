@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Một chương trình khác đang chiếm card đồ họa."
 
@@ -3846,6 +3849,9 @@ msgstr "Chưa thêm tiện ích bổ sung nào"
 msgid "No plugins match “{text}”."
 msgstr "Không có tiện ích bổ sung nào khớp với “{text}”."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Chưa có phím tắt nào"
 
@@ -4633,6 +4639,12 @@ msgstr "Ghim vào thanh dưới cùng"
 
 msgid "Pinned while several streams run"
 msgstr "Được ghim khi có nhiều luồng phát cùng chạy"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "Điểm trục"
@@ -5586,6 +5598,9 @@ msgstr "Đặt độ thô của hạt phim."
 msgid "Set how far the glow reaches."
 msgstr "Đặt phạm vi lan tỏa của ánh sáng."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Đặt số ảnh lấy mỗi giây. Các nguồn gửi Spout không chia sẻ tốc độ của riêng mình."
 
@@ -5785,9 +5800,15 @@ msgstr "Chia sẻ luồng này"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Chia sẻ hình ảnh của luồng này với các chương trình khác trên máy tính này, như OBS."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Chia sẻ với tên {name} khi luồng này đang chạy"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Hệ thống này không hỗ trợ chia sẻ hình ảnh."
@@ -6476,6 +6497,12 @@ msgstr "Truyền phát từ trình duyệt web của bất kỳ thiết bị nà
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Truyền phát từ trò chơi, OBS và các chương trình khác trên máy tính này có chia sẻ hình ảnh qua Spout."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Truyền phát từ các chương trình trên máy tính này có chia sẻ hình ảnh qua Spout."
@@ -8200,6 +8227,12 @@ msgstr "Ngưỡng"
 msgid "Throttling"
 msgstr "Giảm hiệu năng"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "Lưu lượng"
 
@@ -8936,6 +8969,9 @@ msgstr "Địa chỉ nào của máy tính này mà liên kết sử dụng"
 msgid "Which option the shortcut picks"
 msgstr "Tùy chọn mà phím tắt sẽ chọn"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Biểu đồ đo nào được vẽ trên khung xem trước."
 
@@ -9014,6 +9050,12 @@ msgstr "Khi đã tắt Màn hình chờ trong Tiện ích bổ sung, toàn bộ 
 
 msgid "With a free app or the browser"
 msgstr "Với ứng dụng miễn phí hoặc trình duyệt"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Nếu không có Thu hình Spout, các bộ gửi sẽ không còn trong danh sách chọn nguồn, và thẻ Thu hình Spout cũng biến mất."
@@ -9717,6 +9759,14 @@ msgstr "chất lượng hình ảnh luồng phát đầu ra camera picture quali
 msgid "pink"
 msgstr "hồng"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "đang phát"
 
@@ -9792,6 +9842,10 @@ msgstr "nhà thông minh đèn trợ lý nhà url yêu cầu http tự động h
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "nguồn thêm điện thoại camera trình duyệt webcam đã cắm ẩn mắt gỡ bỏ đổi tên máy tính sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "xanh lục xuân"

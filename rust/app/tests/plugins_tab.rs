@@ -767,7 +767,7 @@ fn with_no_added_plugins_there_are_no_update_switches() {
 fn grouped() -> Vec<PluginInfo> {
     let camera = PluginInfo { category: "camera".into(), about: "Makes the picture bigger.".into(), ..info("zoom_tool", "Zoom tool") };
     let other = PluginInfo { category: "camera".into(), ..info("alpha", "Alpha") };
-    let sound = PluginInfo { category: "sound".into(), ..info("echo", "Echo") };
+    let sound = PluginInfo { category: "sound".into(), keywords: "Reverb room".into(), ..info("echo", "Echo") };
     let lost = PluginInfo { category: "no_such_group".into(), ..info("lost", "Lost") };
     let mut all = builtins();
     all.extend([camera, other, sound, lost]);
@@ -805,6 +805,7 @@ fn the_search_finds_by_name_and_description() {
     let r = rig(grouped(), &[]);
     assert_eq!(r.panel.shown_tiles("pres", Filter::All), ["Presets"]);
     assert_eq!(r.panel.shown_tiles("picture bigger", Filter::All), ["Zoom tool"]); // every word, anywhere in the name or the description
+    assert_eq!(r.panel.shown_tiles("reverb", Filter::All), ["Echo"]); // or in its other words
     assert!(r.panel.shown_tiles("nothing like it", Filter::All).is_empty());
     assert_eq!(Panel::empty_note("nothing like it", Filter::All), "No plugins match “nothing like it”.");
     assert_eq!(Panel::empty_note("", Filter::All), "No plugin is switched on.");

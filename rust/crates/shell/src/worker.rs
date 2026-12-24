@@ -6961,7 +6961,8 @@ mod tests {
         let (opener, _opens) = scripted(vec![Some(steps)]);
         let events: Events = Arc::new(|_| {});
         let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "park-test".into(), url: "https://127.0.0.1:40005/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
-        wait_for(|| w.shared.stats.totals().received == 20);
+        // Arrived isn't enough: parked before the last one went out, the stream would wait for it forever
+        wait_for(|| cams.sent.lock().unwrap().contains(&29));
         w.set_parked(true);
         parked.store(true, Ordering::SeqCst);
         wait_for(|| w.shared.stats.totals().received == 100);

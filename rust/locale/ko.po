@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "다른 프로그램이 그래픽 카드를 계속 점유하고 있어요."
 
@@ -3846,6 +3849,9 @@ msgstr "아직 추가된 플러그인 없음"
 msgid "No plugins match “{text}”."
 msgstr "“{text}”와(과) 일치하는 플러그인이 없어요."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "아직 단축키 없음"
 
@@ -4633,6 +4639,12 @@ msgstr "하단 바에 고정"
 
 msgid "Pinned while several streams run"
 msgstr "여러 스트림이 실행 중일 때 고정됨"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "피벗"
@@ -5586,6 +5598,9 @@ msgstr "필름 그레인의 거칠기를 설정해요."
 msgid "Set how far the glow reaches."
 msgstr "글로우 효과가 퍼지는 범위를 설정해요."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "초당 가져올 화면 수를 설정하세요. Spout 센더는 자체 전송률을 공유하지 않아요."
 
@@ -5785,9 +5800,15 @@ msgstr "이 스트림 공유"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "이 컴퓨터의 OBS 같은 다른 프로그램과 이 스트림의 화면을 공유해요."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "이 스트림이 실행되는 동안 {name}(으)로 공유돼요"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "이 시스템에서는 화면 공유를 사용할 수 없어요."
@@ -6476,6 +6497,12 @@ msgstr "코드를 스캔하여 모든 기기의 웹 브라우저에서 스트리
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Spout을 통해 화면을 공유하는 게임, OBS 및 이 컴퓨터의 다른 프로그램에서 스트리밍해요."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Spout을 통해 화면을 공유하는 이 컴퓨터의 프로그램에서 스트리밍해요."
@@ -8200,6 +8227,12 @@ msgstr "임계값"
 msgid "Throttling"
 msgstr "스로틀링"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "처리량"
 
@@ -8936,6 +8969,9 @@ msgstr "링크에 사용할 이 컴퓨터의 주소"
 msgid "Which option the shortcut picks"
 msgstr "단축키로 선택할 옵션"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "미리보기에 표시할 스코프를 선택해요."
 
@@ -9014,6 +9050,12 @@ msgstr "플러그인에서 대기 화면이 꺼져 있으면 대신 전체 화�
 
 msgid "With a free app or the browser"
 msgstr "무료 앱 또는 브라우저로"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout 캡처가 없으면 센더가 소스 선택 목록에 없고, Spout 캡처 카드도 사라져요."
@@ -9717,6 +9759,14 @@ msgstr "화질 이미지 스트림 카메라 출력 picture quality image stream
 msgid "pink"
 msgstr "분홍색"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "재생 중"
 
@@ -9792,6 +9842,10 @@ msgstr "스마트홈 조명 홈어시스턴트 url http 요청 자동화 smart h
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "소스 추가 휴대폰 브라우저 카메라 웹캠 꽂혀 있음 숨기기 눈 제거 이름 바꾸기 컴퓨터 이름 sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "봄초록색"

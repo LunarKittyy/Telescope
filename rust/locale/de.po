@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Ein anderes Programm beschäftigt die Grafikkarte."
 
@@ -3855,6 +3858,9 @@ msgstr "Noch keine Plugins hinzugefügt"
 msgid "No plugins match “{text}”."
 msgstr "Keine Plugins für „{text}“ gefunden."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Noch keine Tastenkombinationen"
 
@@ -4642,6 +4648,12 @@ msgstr "An die untere Leiste anheften"
 
 msgid "Pinned while several streams run"
 msgstr "Angeheftet, während mehrere Streams laufen"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "Drehpunkt"
@@ -5598,6 +5610,9 @@ msgstr "Festlegen, wie grob das Filmkorn ist."
 msgid "Set how far the glow reaches."
 msgstr "Festlegen, wie weit das Leuchten reicht."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Lege fest, wie viele Bilder pro Sekunde aufgenommen werden. Spout-Sender geben ihre eigene Rate nicht an."
 
@@ -5797,9 +5812,15 @@ msgstr "Diesen Stream teilen"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Teile das Bild dieses Streams mit anderen Programmen auf diesem Computer, zum Beispiel OBS."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Wird als {name} geteilt, solange dieser Stream läuft"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Das Teilen von Bildern ist auf diesem System nicht verfügbar."
@@ -6491,6 +6512,12 @@ msgstr "Streame über den Webbrowser eines beliebigen Geräts, indem du einen Co
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Streame von Spielen, OBS und anderen Programmen auf diesem Computer, die ihr Bild über Spout teilen."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Streame von Programmen auf diesem Computer, die ihr Bild über Spout teilen."
@@ -8218,6 +8245,12 @@ msgstr "Schwellenwert"
 msgid "Throttling"
 msgstr "Drosselung"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "Durchsatz"
 
@@ -8954,6 +8987,9 @@ msgstr "Welche Adresse dieses Computers für den Link verwendet wird"
 msgid "Which option the shortcut picks"
 msgstr "Welche Option die Tastenkombination auswählt"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Welches Scope in der Vorschau eingeblendet wird."
 
@@ -9032,6 +9068,12 @@ msgstr "Ist das Wartebild unter Plugins ausgeschaltet, wird stattdessen das gesa
 
 msgid "With a free app or the browser"
 msgstr "Mit einer kostenlosen App oder dem Browser"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Ohne Spout-Aufnahme sind die Sender nicht in der Quellenauswahl, und die Karte Spout-Aufnahme ist auch weg."
@@ -9736,6 +9778,14 @@ msgstr "bildqualitaet bild stream kamera ausgabe stream-ausgabe bildoptimierung 
 msgid "pink"
 msgstr "rosa"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "läuft"
 
@@ -9811,6 +9861,10 @@ msgstr "smart home lampe licht home assistant url http anfrage automatisierung s
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "sources add phone browser camera webcam plugged in hide eye remove rename computer name Quellen hinzufügen Smartphone Browser-Kamera Webcam eingesteckt ausblenden Auge entfernen umbenennen Computer Name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "frühlingsgrün"

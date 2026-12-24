@@ -420,6 +420,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Başka bir program grafik kartını meşgul ediyor."
 
@@ -3855,6 +3858,9 @@ msgstr "Henüz eklenti eklenmedi"
 msgid "No plugins match “{text}”."
 msgstr "“{text}” ile eşleşen eklenti yok."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Henüz kısayol yok"
 
@@ -4642,6 +4648,12 @@ msgstr "Alt çubuğa sabitle"
 
 msgid "Pinned while several streams run"
 msgstr "Birkaç yayın çalışırken sabitlendi"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "Pivot"
@@ -5598,6 +5610,9 @@ msgstr "Film greninin ne kadar iri taneli olacağını ayarla."
 msgid "Set how far the glow reaches."
 msgstr "Işımanın ne kadar uzağa ulaşacağını ayarla."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Saniyede kaç görüntü alınacağını belirle. Spout göndericileri kendi hızlarını paylaşmaz."
 
@@ -5797,9 +5812,15 @@ msgstr "Bu yayını paylaş"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Bu yayının görüntüsünü OBS gibi bu bilgisayardaki diğer programlarla paylaş."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Bu yayın çalışırken {name} adıyla paylaşılır"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Bu sistemde görüntü paylaşımı kullanılamıyor."
@@ -6491,6 +6512,12 @@ msgstr "Bir kod tarayarak herhangi bir cihazın web tarayıcısından yayın yap
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki oyunlardan, OBS'ten ve diğer programlardan yayın yap."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki programlardan yayın yap."
@@ -8218,6 +8245,12 @@ msgstr "Eşik"
 msgid "Throttling"
 msgstr "Hız kısıtlama"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "Aktarım hızı"
 
@@ -8954,6 +8987,9 @@ msgstr "Bağlantının bu bilgisayarın adreslerinden hangisini kullandığı"
 msgid "Which option the shortcut picks"
 msgstr "Kısayolun hangi seçeneği belirlediği"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Önizlemede hangi skobun çizileceği."
 
@@ -9032,6 +9068,12 @@ msgstr "Eklentiler bölümünde Bekleme ekranı kapatıldığında, bunun yerine
 
 msgid "With a free app or the browser"
 msgstr "Ücretsiz bir uygulama veya tarayıcıyla"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout yakalama olmadan göndericiler kaynak listesinde yok ve Spout yakalama kartı da kayboldu."
@@ -9736,6 +9778,14 @@ msgstr "görüntü kalitesi yayın kamera çıkışı picture quality image stre
 msgid "pink"
 msgstr "pembe"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "oynatılıyor"
 
@@ -9811,6 +9861,10 @@ msgstr "akıllı ev ışık home assistant url http isteği otomasyon smart home
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "kaynak kaynaklar ekle telefon tarayıcı kamerası web kamerası webcam takılı gizle göz kaldır yeniden adlandır bilgisayar adı sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "bahar yeşili"

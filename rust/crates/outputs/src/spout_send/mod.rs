@@ -1,4 +1,4 @@
-//! Spout send: shares a stream's picture with other programs on this computer, the way Telescope's virtual camera does for call apps. On Windows that is a Spout sender
+//! Spout send, called PipeWire output on Linux: shares a stream's picture with other programs on this computer, the way Telescope's virtual camera does for call apps. On Windows that is a Spout sender
 //! (a shared graphics texture programs like OBS list), on Linux a PipeWire video node. The picture is taken in the last frame step, so it is exactly what the virtual camera
 //! gets: a stream's own picture, or with Several cameras on, the combined one the stream going to the Telescope camera shows.
 //!
@@ -20,14 +20,17 @@ use std::time::Duration;
 use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::Host;
-use telescope_core::i18n::{n_, tr, Fields};
+use telescope_core::i18n::{n_, n_ctx, tr, Fields};
 use telescope_core::media::PipelineFrame;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
+use crate::spout_shared::here;
 use worker::{Problem, State, Worker};
 
 pub const NAME: &str = "spout_send";
 const UI: &str = include_str!("../../ui/spout_send.slint");
+/// The words the settings search finds the plugin by.
+const SEARCH: &str = n_ctx("search", "pipewire spout obs share send output virtual camera program transparent see-through");
 /// Re-reads how the senders are doing for the card.
 const T_STATUS: &str = "status";
 const STATUS_MS: u64 = 1000;
@@ -318,7 +321,7 @@ impl SpoutSendPlugin {
             },
         };
         json!({
-            "visible": !self.shown.is_empty(),
+            "visible": !self.shown.is_empty(), "pipewire": cfg!(target_os = "linux"),
             "checked": entry.is_some(),
             "enabled": self.shared.backend.is_some(),
             "transparent": entry.is_some_and(|e| e.transparent),
@@ -401,9 +404,11 @@ impl Plugin for SpoutSendPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
             name: NAME.into(),
-            title: n_("Spout send").into(),
+            title: here(n_("PipeWire output"), n_("Spout send")).into(),
             about: n_("Share a stream's picture with other programs on this computer, such as OBS.").into(),
-            when_off: n_("Without Spout send the Spout send card is gone and no picture is shared.").into(),
+            when_off: here(n_("Without PipeWire output the PipeWire output card is gone and no picture is shared."),
+                           n_("Without Spout send the Spout send card is gone and no picture is shared.")).into(),
+            keywords: SEARCH.into(),
             optional: true,
             category: "streaming".into(),
             icon: "arrow_out".into(),
@@ -536,7 +541,7 @@ impl Plugin for SpoutSendPlugin {
     fn diagnostics(&self) -> Vec<(String, String)> {
         let entries = self.shared.entries.lock().unwrap_or_else(|e| e.into_inner());
         let text = if self.shared.backend.is_none() { "no way to share here".to_string() } else { format!("{} shared", entries.len()) };
-        vec![("Spout send".to_string(), text)]
+        vec![(here("PipeWire output", "Spout send").to_string(), text)]
     }
 
     fn get_config(&self) -> Value {
