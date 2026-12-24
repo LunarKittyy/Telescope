@@ -5,6 +5,7 @@ use i_slint_core::platform::Clipboard;
 use i_slint_core::window::WindowInner;
 use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
+use slint_interpreter::Value;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -68,13 +69,13 @@ fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
     if already && streaming {
         return false;
     }
-    crate::settings::forget();
+    crate::settings::put_away();
     // A start in the tray made a native window nobody saw, and only hiding one lets go of it. Nothing is drawn before the hide
     if window.ui.window().with_winit_window(|_| ()).is_some() && crate::input::on_wayland(window.ui.window()) {
         let _ = window.ui.show();
         let _ = window.ui.hide();
     }
-    match window.ui.sleep(false) {
+    match sleep(window) {
         Ok(_) if already => {}
         Ok(kept) => log::info!("The hidden window was put away in {:.1} ms ({kept} values kept, {} KB of the zone left)", started.elapsed().as_secs_f64() * 1e3, telescope_core::zone::held() >> 10),
         Err(why) => {
@@ -92,6 +93,19 @@ fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
     }
     (app_hooks().release_memory)();
     keep_card || !streaming
+}
+
+/// Drops the window's elements. Its voice is off until it's back, or a screen reader would hear every status in it as news.
+fn sleep(window: &Window) -> Result<usize, String> {
+    if window.ui.is_asleep() {
+        return Ok(0);
+    }
+    speak(window, false);
+    window.ui.sleep(false).inspect_err(|_| speak(window, true))
+}
+
+fn speak(window: &Window, on: bool) {
+    let _ = window.ui.set_global_property("Spoken", "quiet", Value::Bool(!on));
 }
 
 /// Before the window is shown: it's built again if it was put away.
@@ -134,6 +148,16 @@ fn build(window: &Rc<Window>) {
         Ok(times) => log::debug!("Building the window again: {times:?}"),
         Err(why) => log::error!("The window couldn't be built again: {why}"),
     }
+    speak(window, true);
+}
+
+/// The window put away and built again on the spot, for scenes and tests. Why not when it's in a state that has to stay.
+pub fn there_and_back(window: &Rc<Window>) -> Result<(), String> {
+    let _ = window.ui.hide();
+    crate::settings::put_away();
+    sleep(window)?;
+    build(window);
+    if window.ui.is_asleep() { Err("it couldn't be built again".into()) } else { Ok(()) }
 }
 
 fn bring_back(window: &Rc<Window>, started: Instant) {
@@ -183,6 +207,9 @@ mod tests {
             in-out property <string> typed <=> field.text;
             out property <int> clicks;
             callback told(string);
+            in property <string> answer;
+            callback typed-anew();
+            changed typed => { typed-anew(); }
             public function press() { clicks += 1; told(status); }
             public function flip-second() { flipped = true; }
             in-out property <bool> flipped;
@@ -206,6 +233,16 @@ mod tests {
             Value::Void
         }).unwrap();
         let text = |s: &str| Value::String(s.into());
+        // Set by a change handler of the window that is just being built again
+        let (weak, answered) = (ui.as_weak(), std::rc::Rc::new(std::cell::Cell::new(0)));
+        let times = answered.clone();
+        ui.set_callback("typed-anew", move |_| {
+            let ui = weak.upgrade().unwrap();
+            assert!(ui.get_property("status").is_ok());
+            ui.set_property("answer", Value::String("heard".into())).unwrap();
+            times.set(times.get() + 1);
+            Value::Void
+        }).unwrap();
         let names = slint::ModelRc::new(slint::VecModel::from(vec![text("one"), text("two")]));
         ui.set_property("names", Value::Model(names.clone())).unwrap();
         ui.set_property("at", Value::Number(-120.0)).unwrap();
@@ -226,6 +263,8 @@ mod tests {
 
         ui.wake(Some(def())).unwrap();
         assert!(!ui.is_asleep());
+        assert!(answered.get() > 0, "the handler runs while the window is built");
+        assert_eq!(ui.get_property("answer").unwrap(), text("heard"));
         for (name, value) in [("typed", text("half a name")), ("at", Value::Number(-120.0)), ("dialog", Value::Bool(true)), ("clicks", Value::Number(1.0)), ("shown", text("streaming / light"))] {
             assert_eq!(ui.get_property(name).unwrap(), value, "{name}");
         }

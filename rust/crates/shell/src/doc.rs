@@ -56,7 +56,7 @@ pub struct HeaderPlace {
 /// The window's document. cards are in registration order; panels says where each one shows.
 pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar, Announce, Voice } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar, Announce, Spoken, Voice } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
     out.push_str("import { CamerasDialog, CameraPlace, CameraChoice } from \"shell/cameras.slint\";\n");
@@ -68,7 +68,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
             out.push_str(&line);
         }
     }
-    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Touched, Tips, Motion, CardOrder }\n");
+    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Touched, Tips, Motion, CardOrder, Spoken }\n");
     out.push_str(&FRAME_TOP.field("three", WIDTH_THREE_COL).field("two", WIDTH_TWO_COL).field("margin_sum", MARGIN + MARGIN_RIGHT));
 
     // Column geometry for each mode, relative to the body's left edge

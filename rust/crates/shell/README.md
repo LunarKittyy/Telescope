@@ -53,6 +53,8 @@ Reading and writing Slint's compiled document is in `vendor/slint-interpreter/sa
 
 - Values set while the window is away are stored and applied on the next click. `get_property` returns the latest one. An `invoke` rebuilds the window out of sight first, which takes about a tenth of a second and most of its memory for the next ten seconds. Don't use it for something that happens regularly in the tray.
 - The document and the elements are allocated in `core::zone`. In the normal heap their memory would stay in the process after the drop, held by small blocks between the freed ones.
+- `Spoken` is quiet while the window is rebuilt, or a screen reader would read out every status in it.
+- `scenes OUT --hidden` drops and rebuilds the window of every scene and lists what isn't as it was. `scenes_after_hiding.rs` does it for a few of them.
 - The main window isn't dropped while a dialog, a Settings window, a pop-out or a plugin window is open. Code that opens another window calls `asleep::ready` first, because that window reads the main one's values.
 - For testing, `TELESCOPE_PUT_AWAY` takes a wait in milliseconds, `off` or `keep-card` (everything but the graphics card is dropped). The log has a line for each drop and the time each click took.
 

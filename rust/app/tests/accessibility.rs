@@ -231,6 +231,31 @@ fn search_keywords_never_reach_a_screen_reader() {
 }
 
 #[test]
+fn a_window_back_from_the_tray_reads_the_same_and_announces_nothing_old() {
+    let w = build(&telescope_core::testing::scratch_dir("a11y-back-from-tray"));
+    w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
+    w.ui.show().unwrap();
+    w.process();
+    let a_moment = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(4));
+    a_moment();
+    w.ui.set_property("spoken-status", slint_interpreter::Value::String("Stream dropped".into())).unwrap();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert!(spoken(&w.ui).iter().any(|t| t == "Stream dropped"), "a change is announced");
+    a_moment();
+    let before = spoken(&w.ui);
+    assert!(!before.iter().any(|t| t == "Stream dropped"), "and only once");
+    telescope_shell::asleep::there_and_back(&w).unwrap();
+    w.ui.show().unwrap();
+    w.process();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert_eq!(spoken(&w.ui), before);
+    w.ui.set_property("spoken-status", slint_interpreter::Value::String("Stream reconnected".into())).unwrap();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert!(spoken(&w.ui).iter().any(|t| t == "Stream reconnected"), "it speaks again");
+    w.shut_down();
+}
+
+#[test]
 fn a_colour_wheel_says_where_its_puck_is_in_words() {
     let w = build(&telescope_core::testing::scratch_dir("a11y-wheel"));
     w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));

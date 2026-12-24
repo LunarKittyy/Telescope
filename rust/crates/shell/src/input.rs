@@ -69,9 +69,12 @@ pub fn end_press(window: &slint::Window) {
     window.dispatch_event(slint::platform::WindowEvent::PointerExited);
 }
 
-/// Tells the window's `Tips` something that happened (where the pointer is, a press, a change). A window that doesn't export `Tips` has no tips to tell.
+/// Tells the window's `Tips` something that happened (where the pointer is, a press, a change). A window that doesn't export `Tips` has no tips to tell,
+/// and one that's put away isn't built again for them.
 pub fn tips(ui: &ComponentInstance, what: &str, args: &[Value]) {
-    let _ = ui.invoke_global("Tips", what, args);
+    if !ui.is_asleep() {
+        let _ = ui.invoke_global("Tips", what, args);
+    }
 }
 
 /// A key that moves the focus: from here on the rings show.
