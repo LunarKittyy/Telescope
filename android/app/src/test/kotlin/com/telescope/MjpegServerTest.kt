@@ -1032,6 +1032,8 @@ class MjpegServerTest {
         val done = java.util.concurrent.CountDownLatch(1)
         val waiting = java.util.concurrent.atomic.AtomicInteger()
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
+            // All at once from one address, which the limit on unread requests would drop some of
+            pending = PendingLimiter(maxPerAddress = 32),
             stillFile = { _, _, _, _, _ -> waiting.incrementAndGet(); done.await(); null })
         server.start()
         val port = actualPort(server)

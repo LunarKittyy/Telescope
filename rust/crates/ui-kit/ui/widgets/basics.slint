@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { Reveal } from "folds.slint";
 import { Tip } from "tip.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -16,6 +17,20 @@ export component Icon inherits Image {
     image-rendering: smooth;
     // A picture beside words, never something to announce
     accessible-role: none;
+}
+
+// One source's icon (a phone, a webcam, a stream) in the colour a person gave it, else its kind's. Never on a tile, which means a kind.
+export component SourceIcon inherits Icon {
+    // An icon's name, what the source comes from (SourceAbout::system) and the person's colour ("" for none)
+    in property <string> named;
+    in property <string> system;
+    in property <string> colour;
+    // Kept out of the picker, or gone
+    in property <bool> off;
+    source: Icons.named(named);
+    tint: off ? Theme.dis : Theme.source-hue(system, colour);
+    width: Theme.icon;
+    height: Theme.icon;
 }
 
 // What the focus last came from: true after Tab or an arrow key, false after a pointer press. The window's input watch

@@ -1,5 +1,6 @@
 //! Every test file here, built as one program so a change links it once. A new file needs its line (app/tests/architecture.rs checks).
 mod accessibility;
+mod adjusting_every_camera;
 mod adjustments_shots;
 mod appearance_render;
 mod architecture;
@@ -71,6 +72,7 @@ mod phototrap_per_phone;
 mod pins_shots;
 mod plugin_banners;
 mod plugin_removal;
+mod picture_window;
 mod plugin_window;
 mod plugins_tab;
 mod presets_state;

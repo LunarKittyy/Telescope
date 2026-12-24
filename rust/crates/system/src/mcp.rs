@@ -1176,7 +1176,7 @@ impl McpPlugin {
     }
 
     /// Notes the settings whose newest step someone has edited past since, so the saved journal can say so (the revisions are gone after a restart).
-    fn note_edits(&mut self, host: &dyn Host) {
+    fn note_edits(&mut self, host: &mut dyn Host) {
         if self.journal.is_empty() && self.edited.is_empty() {
             return;
         }
@@ -1188,7 +1188,11 @@ impl McpPlugin {
             }
         }
         let edited: HashSet<Slot> = newest.into_iter().filter(|(_, c)| c.rev.is_some_and(|rev| rev != host.setting_revision(&c.plugin, &c.key))).map(|(slot, _)| slot).collect();
-        self.edited = edited;
+        // The edit's own save may have gone out without the mark
+        if edited != self.edited {
+            self.edited = edited;
+            host.schedule_save();
+        }
     }
 
     /// The journal as it is saved: each step says whether anyone but the AI moved its setting before the next write to it, which the revisions can tell now
@@ -1329,6 +1333,8 @@ fn value_text(value: &Value) -> String {
         Value::Bool(true) => tr("on"),
         Value::Bool(false) => tr("off"),
         Value::String(s) => s.clone(),
+        // An app can send -0.0
+        Value::Number(n) if n.is_f64() && n.as_f64() == Some(0.0) => "0.0".into(),
         other => other.to_string(),
     }
 }

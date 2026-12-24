@@ -53,8 +53,8 @@ pub struct HeaderPlace {
     pub right: bool,
 }
 
-/// The window's document. cards are in registration order; panels says where each one shows.
-pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> String {
+/// The window's document. cards are in registration order; panels says where each one shows. editor is the joined picture's, which the Cameras window shows.
+pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], editor: Option<&Piece>) -> String {
     let mut out = String::new();
     out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar, Announce, Voice } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
@@ -68,6 +68,8 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
             out.push_str(&line);
         }
     }
+    let (editor_import, editor_props, editor_element) = editor.map(handed_on).unwrap_or_default();
+    out.push_str(&editor_import);
     out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Touched, Tips, Motion, CardOrder }\n");
     out.push_str(&FRAME_TOP.field("three", WIDTH_THREE_COL).field("two", WIDTH_TWO_COL).field("margin_sum", MARGIN + MARGIN_RIGHT));
 
@@ -115,6 +117,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     for piece in cards.iter().map(|c| &c.piece).chain(headers.iter().map(|h| &h.piece)) {
         out.push_str(&aliases(piece));
     }
+    out.push_str(&editor_props);
     // What a card calls itself, for the Card order dialog
     for card in cards.iter().filter(|c| c.piece.iface.card) {
         let id = &card.piece.id;
@@ -162,7 +165,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     if let Some(preview) = cards.iter().find(|c| c.fold_key.starts_with("preview/")) {
         out.push_str(&PICTURE_BANNERS.field("preview", &preview.piece.id));
     }
-    out.push_str(BODY_BOTTOM);
+    out.push_str(&BODY_BOTTOM.replace("{editor}", &editor_element));
     out
 }
 
@@ -291,6 +294,41 @@ fn aliases(piece: &Piece) -> String {
     out
 }
 
+/// A piece that is only made when it's shown, in the Cameras window's pop-up, where nothing can alias it: its import, its properties
+/// and callbacks on the window (by the same names an alias has) and the element that hands them on.
+fn handed_on(piece: &Piece) -> (String, String, String) {
+    let id = &piece.id;
+    // Slint's own types are in lower case, so a capital is one of the plugin's structs, which goes by a name of the piece's here
+    let mut structs = std::collections::BTreeSet::new();
+    let mut typed = |text: &str| -> String {
+        let mut out = String::new();
+        for word in text.split_inclusive(|c: char| !c.is_alphanumeric()) {
+            if word.starts_with(char::is_uppercase) {
+                structs.insert(word.trim_end_matches(|c: char| !c.is_alphanumeric()).to_string());
+                out.push_str(id);
+            }
+            out.push_str(word);
+        }
+        out
+    };
+    let (mut props, mut element) = (String::new(), format!("        if root.cameras-editing: {id}C {{\n"));
+    for p in &piece.iface.props {
+        let Some(kind) = piece.iface.types.get(p) else { continue };
+        props.push_str(&format!("    in property <{}> {id}-{p};\n", typed(kind)));
+        element.push_str(&format!("            {p}: root.{id}-{p};\n"));
+    }
+    for c in &piece.iface.callbacks {
+        let args = piece.iface.args.get(c).map_or("", String::as_str);
+        let names: Vec<String> = (0..args.split(',').filter(|a| !a.trim().is_empty()).count()).map(|i| format!("a{i}")).collect();
+        let names = names.join(", ");
+        props.push_str(&format!("    callback {id}-{c}({});\n", typed(args)));
+        element.push_str(&format!("            {c}({names}) => {{ root.{id}-{c}({names}); }}\n"));
+    }
+    element.push_str("        }\n");
+    let structs: String = structs.iter().map(|s| format!(", {s} as {id}{s}")).collect();
+    (format!("import {{ {} as {id}C{structs} }} from {};\n", piece.component, quote(&piece.file)), props, element)
+}
+
 /// Whether a card is drawn once into a layer of its own and reused until something in it changes. Every card but the preview's: its
 /// picture changes with every frame, and everything in a layer with it would be drawn again each time.
 fn caches(card: &CardPlace) -> bool {
@@ -401,10 +439,17 @@ export component TelescopeWindow inherits Window {
     in property <int> camera-columns: 2;
     in property <int> camera-picking: -1;
     in property <[CameraChoice]> camera-choices;
-    in property <bool> one-picture-known;
-    in property <string> one-picture-title;
-    in property <bool> one-picture-runs;
-    in property <bool> one-picture;
+    // The joined picture's editor is up in place of the grid: its title, what goes out meanwhile, and whether the button puts it on
+    in property <bool> cameras-editing;
+    in property <string> picture-title;
+    in property <string> picture-status;
+    in property <bool> picture-unseen;
+    in property <bool> picture-changed;
+    in property <string> picture-show-text;
+    in property <bool> picture-can-show;
+    // How big a place's picture is drawn
+    out property <length> camera-picture-width: cameras.picture-width;
+    out property <length> camera-picture-height: cameras.picture-height;
     callback cameras-clicked;
     callback cameras-closed;
     callback camera-pick(int);
@@ -414,8 +459,9 @@ export component TelescopeWindow inherits Window {
     callback camera-set-up(int);
     callback camera-remove(int);
     callback camera-swap(int, int);
-    callback one-picture-toggled(bool);
-    callback edit-picture;
+    callback picture-edit;
+    callback picture-back;
+    callback picture-show;
     public function open-cameras() { cameras.open(); }
     public function close-cameras() { cameras.close(); }
     callback banner-action(string, int);
@@ -423,6 +469,7 @@ export component TelescopeWindow inherits Window {
     callback banner-closed(string);
     callback tile-focus(string);
     callback tile-stop(string);
+    callback tile-layout(int);
     // A key pressed (or let go) anywhere in the window, before the focused control: true takes it (Plugin::on_key)
     callback key(KeyEvent, bool, bool) -> bool;
     // Host::copy_text, through a hidden TextInput's copy()
@@ -512,6 +559,8 @@ const HEADER: &str = r#"
         y: 0;
         width: root.width;
         height: Theme.u(30);
+        // Like the cards: every picture of the preview draws the whole window again
+        cache-rendering-hint: true;
         background: Theme.chrome;
         bar-row := HorizontalLayout {
             padding-left: {margin_left}px;
@@ -604,6 +653,7 @@ const HEADER: &str = r#"
         tiles: root.tiles;
         focus-requested(id) => { root.tile-focus(id); }
         stop-requested(id) => { root.tile-stop(id); }
+        layout-picked(i) => { root.tile-layout(i); }
     }
 "#;
 
@@ -655,6 +705,7 @@ const BODY_BOTTOM: &str = r#"        }
         ColumnScrollbar { x: root.bar2x - root.bar2-before; before: root.bar2-before; after: root.bar2-after; height: root.view-h; visible: root.bar2 && root.c2w > 0; content: root.col2-full; viewport: root.view-h; offset <=> root.scroll2; }
     }
     Footer {
+        cache-rendering-hint: true;
         x: 0;
         y: root.height - 40px;
         width: root.width;
@@ -702,10 +753,13 @@ const BODY_BOTTOM: &str = r#"        }
         columns: root.camera-columns;
         picking: root.camera-picking;
         choices: root.camera-choices;
-        one-picture-known: root.one-picture-known;
-        one-picture-title: root.one-picture-title;
-        one-picture-runs: root.one-picture-runs;
-        one-picture: root.one-picture;
+        editing: root.cameras-editing;
+        picture-title: root.picture-title;
+        picture-status: root.picture-status;
+        picture-unseen: root.picture-unseen;
+        picture-changed: root.picture-changed;
+        picture-show-text: root.picture-show-text;
+        picture-can-show: root.picture-can-show;
         pick(i) => { root.camera-pick(i); }
         picked(i, id) => { root.camera-picked(i, id); }
         add(i) => { root.camera-add(i); }
@@ -713,10 +767,11 @@ const BODY_BOTTOM: &str = r#"        }
         set-up(i) => { root.camera-set-up(i); }
         remove(i) => { root.camera-remove(i); }
         swap(a, b) => { root.camera-swap(a, b); }
-        one-picture-toggled(on) => { root.one-picture-toggled(on); }
-        edit-picture => { root.edit-picture(); }
+        picture-edit => { root.picture-edit(); }
+        picture-back => { root.picture-back(); }
+        picture-show => { root.picture-show(); }
         closed => { root.cameras-closed(); }
-    }
+{editor}    }
     // Last, so a tooltip draws over everything
     TipLayer { }
     PeekLayer { }
@@ -760,7 +815,7 @@ export component Hinted inherits Card {
             let (place, file) = crate::window::card_place(&info, &telescope_core::ui::CardSpec { ui, region: "right".into() }, "p0");
             let mut panels = Panels::default();
             panels.place(Region::Right, 0, false, "sound");
-            let doc = window(&[place], &panels, &[]);
+            let doc = window(&[place], &panels, &[], None);
             let built = crate::compile::compile("window.slint", &doc, vec![file], "TelescopeWindow").map(|_| ());
             if built.is_err() || !doc.contains(&format!("\"one/{title}\"")) {
                 wrong.push(format!("title {title:?}: {built:?}"));
@@ -780,7 +835,7 @@ export component Hinted inherits Card {
     fn every_card_takes_its_plugins_group_colour() {
         let (piece, _) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
         let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into() }];
-        let doc = window(&cards, &Panels::default(), &[]);
+        let doc = window(&cards, &Panels::default(), &[], None);
         assert!(doc.contains("hue: Theme.plugin-hue(\"sound\");"), "{doc}");
     }
 
@@ -796,7 +851,7 @@ export component Hinted inherits Card {
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "sound");
         panels.place(Region::Center, 1, false, "preview");
-        let doc = window(&cards, &panels, &[]);
+        let doc = window(&cards, &panels, &[], None);
         let block = |id: &str| doc.split(&format!("{id} := {id}C {{")).nth(1).and_then(|r| r.split("            }").next()).unwrap_or_else(|| panic!("{id} in {doc}")).to_string();
         assert!(block("p0").contains("cache-rendering-hint: true;"), "{doc}");
         assert!(!block("p1").contains("cache-rendering-hint"), "{doc}");
@@ -811,7 +866,7 @@ export component Hinted inherits Card {
             let cards = vec![CardPlace { piece: p0, region, fold_key: "one/Hinted".into(), category: "preview".into() }];
             let mut panels = Panels::default();
             panels.place(region, 0, false, "preview");
-            let text = window(&cards, &panels, &[]);
+            let text = window(&cards, &panels, &[], None);
             let def = crate::compile::compile("window.slint", &text, vec![f0], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
             let win = def.create().unwrap();
             win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -828,7 +883,7 @@ export component Hinted inherits Card {
     #[test]
     fn the_window_changes_mode_at_the_widths_the_layout_names() {
         i_slint_backend_testing::init_no_event_loop();
-        let text = window(&[], &Panels::default(), &[]);
+        let text = window(&[], &Panels::default(), &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -854,7 +909,7 @@ export component Wide inherits Rectangle {
     fn the_window_never_gets_narrower_than_its_top_bar() {
         i_slint_backend_testing::init_no_event_loop();
         let (p0, f0) = piece("p0", "plugins/a/header.slint", "Wide", WIDE_BUTTON);
-        let text = window(&[], &Panels::default(), &[HeaderPlace { piece: p0, right: true }]);
+        let text = window(&[], &Panels::default(), &[HeaderPlace { piece: p0, right: true }], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -881,7 +936,7 @@ export component Wide inherits Rectangle {
         panels.place(Region::Left, 0, false, "preview");
         panels.place(Region::Center, 1, false, "preview");
         panels.place(Region::Right, 2, false, "preview");
-        let text = window(&cards, &panels, &[]);
+        let text = window(&cards, &panels, &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0, f1, f2], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -910,7 +965,7 @@ export component Wide inherits Rectangle {
         panels.place(Region::Left, 0, false, "preview");
         panels.place(Region::Center, 1, false, "preview");
         panels.place(Region::Right, 2, false, "preview");
-        let text = window(&cards, &panels, &[]);
+        let text = window(&cards, &panels, &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0, f1, f2], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -957,7 +1012,7 @@ export component Wide inherits Rectangle {
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "camera");
         panels.place(Region::Center, 1, false, "preview");
-        let text = window(&cards, &panels, &[]);
+        let text = window(&cards, &panels, &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0, f1], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();

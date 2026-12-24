@@ -198,6 +198,33 @@ fn clicking_a_tile_brings_its_settings_back() {
 }
 
 #[test]
+fn what_changed_while_the_disk_was_full_is_there_again_and_saved_once_there_is_room() {
+    let r = moved_on("two-full-disk");
+    let zooms = |r: &Rig| {
+        let devices = r.w.state.borrow().file.load()["devices"].clone();
+        ["pixel", "oneplus"].map(|id| devices[id]["plugin_configs"]["panel"]["zoom"].clone())
+    };
+    r.w.state.borrow().file.refuse_saves(true);
+    r.configure("panel", json!({"zoom": 5}));
+    focus(&r, "pixel");
+    assert_eq!(zoom(&r), 2);
+    r.configure("panel", json!({"zoom": 6}));
+    focus(&r, "oneplus");
+    assert_eq!(zoom(&r), 5, "back on it");
+    r.configure("panel", json!({"zoom": 7}));
+    focus(&r, "pixel");
+    assert_eq!(zoom(&r), 6);
+    assert_eq!(zooms(&r), [json!(2), json!(3)], "nothing could be saved yet");
+    r.w.state.borrow().file.refuse_saves(false);
+    r.until("it is saved by itself", |r| zooms(r) == [json!(6), json!(7)]);
+    // An older change that waited doesn't come back over what was saved since
+    r.configure("panel", json!({"zoom": 8}));
+    focus(&r, "oneplus");
+    assert!(r.w.state.borrow_mut().save_now());
+    assert_eq!(zooms(&r), [json!(8), json!(7)]);
+}
+
+#[test]
 fn a_stream_behind_the_panels_keeps_its_own_zoom() {
     let r = Rig::with("two-own-zoom", |link, _| {
         vec![Box::new(telescope_effects::transforms::TransformsPlugin::default()) as Box<dyn Plugin>, Box::new(rig::Picker(link.clone()))]

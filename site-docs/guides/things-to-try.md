@@ -124,6 +124,10 @@ Two phones become one 3D picture, for red/cyan glasses or a headset. It's a Lab 
 2. Start one phone, then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and add the second.
 3. Turn on the switch on the **3D** card and pick a **Look**. **Swap eyes** fixes a picture that looks inside out.
 
+{% <upcoming version="5.6.0"> %}
+**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place in it to add the second phone.
+{% </upcoming> %}
+
 The controls for lining the phones up are in [3D from two phones](@/reference/layouts.md#3d-from-two-phones).
 
 ## Calls {#calls}
@@ -154,6 +158,10 @@ Nothing to install on their phone. Click the plus button{{ <button_icon name="pl
 
 {% <upcoming version="5.5.0"> %}
 A second device that scans the same code takes over that camera. For another friend, pick **Browser camera** under the plus button again to get them a separate one. Press **New link** on the card when the evening's over, as their link works until then.
+{% </upcoming> %}
+
+{% <upcoming version="5.6.0"> %}
+**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place there and pick **Browser camera** for each friend.
 {% </upcoming> %}
 
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}

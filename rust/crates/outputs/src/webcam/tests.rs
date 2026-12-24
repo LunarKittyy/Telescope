@@ -143,7 +143,7 @@ fn an_obs_camera_that_stops_sending_says_what_to_do_in_obs() {
     let obs = Device { key: webcams::OBS_KEY.into(), name: "OBS Virtual Camera".into(), location: "/dev/video10".into(), modes: modes() };
     let mut env = cams_with(vec![c920(), obs], Box::new(|_| panic!("nothing to set on it")));
     let src = env.plugin.sources[webcams::OBS_KEY].clone();
-    assert_eq!(src.about().description, "Another program");
+    assert_eq!((src.about().description.as_str(), src.about().system.as_str()), ("Another program", "program"));
     stream(&mut env, webcams::OBS_KEY);
     pick(&mut env, Some(webcams::OBS_KEY));
     report(&mut env, webcams::OBS_KEY, "ok", "1920×1080, YUYV, 60 fps");

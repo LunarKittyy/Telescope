@@ -486,10 +486,17 @@ pub(crate) fn header_place(info: &PluginInfo, header: &UiSpec, id: &str) -> (Hea
     (place, (file, text))
 }
 
+/// The joined picture's editor as the Cameras window shows it, with the file it imports.
+pub(crate) fn editor_place(info: &PluginInfo, picture: &telescope_core::joined::PictureSpec, id: &str) -> (Piece, (String, String)) {
+    let (file, text) = source_of(&info.name, &picture.id, &picture.ui);
+    (Piece { id: id.into(), file: file.clone(), component: picture.ui.component.clone(), iface: scan(&text, &picture.ui.component) }, (file, text))
+}
+
 /// The window as the plugins describe it, before it's compiled.
 struct Document {
     cards: Vec<CardPlace>,
     headers: Vec<HeaderPlace>,
+    editor: Option<Piece>,
     files: Vec<(String, String)>,
     pieces: Vec<PieceRef>,
     text: String,
@@ -500,7 +507,7 @@ impl Document {
     const COMPONENT: &str = "TelescopeWindow";
 
     fn of(state: &State) -> Document {
-        let (mut cards, mut headers, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut cards, mut headers, mut files, mut pieces, mut editor) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), None);
         for (i, slot) in state.slots.iter().enumerate() {
             let name = &slot.info.name;
             if let Some(card) = &slot.card {
@@ -517,6 +524,14 @@ impl Document {
                 files.push(file);
                 pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
             }
+            // The Cameras window has room for one
+            if let Some(picture) = slot.picture.as_ref().filter(|_| editor.is_none()) {
+                let id = format!("e{i}");
+                let (piece, file) = editor_place(&slot.info, picture, &id);
+                editor = Some(piece);
+                files.push(file);
+                pieces.push(PieceRef { plugin: name.clone(), ui: picture.id.clone(), id });
+            }
         }
         // Cards are numbered by their slot, so the panels' indexes are slot indexes too
         let mut panels = state.panels.clone();
@@ -524,8 +539,8 @@ impl Document {
         renumber(&mut panels.left);
         renumber(&mut panels.center);
         renumber(&mut panels.right);
-        let text = doc::window(&cards, &panels, &headers);
-        Document { cards, headers, files, pieces, text }
+        let text = doc::window(&cards, &panels, &headers, editor.as_ref());
+        Document { cards, headers, editor, files, pieces, text }
     }
 }
 
@@ -571,7 +586,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         |c| c.get("phones").and_then(Value::as_array).map_or(0, |p| p.len() as u32));
     state.bus.emit(Event::PhonesChanged { count: phones });
 
-    let Document { cards, headers, files, pieces, text } = Document::of(&state);
+    let Document { cards, headers, editor, files, pieces, text } = Document::of(&state);
     let def = crate::compile::compile(Document::NAME, &text, files.clone(), Document::COMPONENT)?;
     if let Some(step) = BEFORE_WINDOW.with(|step| step.borrow_mut().take()) {
         step()?;
@@ -644,7 +659,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
             _ => None,
         }
     }));
-    window.wire(&files, &cards, &headers);
+    window.wire(&files, &cards, &headers, editor.as_ref());
     window.first_props();
     window.state.borrow_mut().watch_main_camera();
     window.process();
@@ -664,7 +679,7 @@ impl Window {
         let _ = self.ui.set_global_callback("Shortcuts", "bindings-for", move |args| {
             let action = match args.first() { Some(SValue::String(s)) => s.to_string(), _ => String::new() };
             let st = state.borrow();
-            let listed = st.shortcut_menu.iter().flat_map(|(_, b)| b).filter(|b| action.split(' ').any(|a| a == b.action))
+            let listed = st.shortcut_menu.iter().flat_map(|(_, b)| b).filter(|b| b.is_for(&action))
                 .map(|b| crate::slint_source::from_json(&serde_json::json!({"id": b.id, "text": b.text}))).collect::<Vec<_>>();
             SValue::Model(slint::ModelRc::new(slint::VecModel::from(listed)))
         });
@@ -672,7 +687,7 @@ impl Window {
         let _ = self.ui.set_global_callback("Shortcuts", "key-chips", move |args| {
             let action = match args.first() { Some(SValue::String(s)) => s.to_string(), _ => String::new() };
             let st = state.borrow();
-            let first = st.shortcut_menu.iter().flat_map(|(_, b)| b).find(|b| action.split(' ').any(|a| a == b.action));
+            let first = st.shortcut_menu.iter().flat_map(|(_, b)| b).find(|b| b.is_for(&action));
             let chips = first.map(|b| crate::keys::key_chips(&b.text)).unwrap_or_default().into_iter().map(|k| SValue::String(k.into())).collect::<Vec<_>>();
             SValue::Model(slint::ModelRc::new(slint::VecModel::from(chips)))
         });
@@ -707,7 +722,7 @@ impl Window {
         });
     }
 
-    fn wire(self: &Rc<Self>, files: &[(String, String)], cards: &[CardPlace], headers: &[HeaderPlace]) {
+    fn wire(self: &Rc<Self>, files: &[(String, String)], cards: &[CardPlace], headers: &[HeaderPlace], editor: Option<&Piece>) {
         let ui = &self.ui;
         let state = self.state.clone();
         let _ = ui.set_global_callback("Folds", "is-folded", move |args| {
@@ -729,11 +744,11 @@ impl Window {
             }
             SValue::Void
         });
-        for (place, piece) in cards.iter().map(|c| ("card", &c.piece)).chain(headers.iter().map(|h| ("header", &h.piece))) {
+        for piece in cards.iter().map(|c| &c.piece).chain(headers.iter().map(|h| &h.piece)).chain(editor) {
             let Some(r) = self.pieces.iter().find(|r| r.id == piece.id) else { continue };
             for cb in &piece.iface.callbacks {
                 let (plugin, callback, weak) = (r.plugin.clone(), cb.clone(), Rc::downgrade(self));
-                let ui_name = place.to_string();
+                let ui_name = r.ui.clone();
                 let _ = ui.set_callback(&format!("{}-{cb}", piece.id), move |args| {
                     if let Some(w) = weak.upgrade() {
                         let event = UiEvent { ui: ui_name.clone(), callback: callback.clone(), args: args.iter().map(to_json).collect() };
@@ -766,8 +781,19 @@ impl Window {
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("tile-focus", move |args| {
             if let (Some(w), Some(SValue::String(id))) = (weak.upgrade(), args.first()) {
+                if id == crate::cameras::PICTURE_ID {
+                    w.open_picture_editor();
+                    return SValue::Void;
+                }
                 let id = id.to_string();
                 w.with_flow(move |flow, host| flow.focus_stream(host, &id));
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("tile-layout", move |args| {
+            if let (Some(w), Some(SValue::Number(at))) = (weak.upgrade(), args.first()) {
+                w.pick_picture_layout(*at as usize);
             }
             SValue::Void
         });
@@ -1182,6 +1208,9 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
+        if self.tell_cameras() {
+            return self.process(); // the picture's plugin hears of it
+        }
         self.show_cameras();
         self.show_banners();
         self.show_bar();
@@ -1232,7 +1261,7 @@ impl Window {
     /// a stream, a message or a pop-out asked for is looked after at the quick pace from then on.
     pub(crate) fn retune_housekeeping(&self) {
         let popout_visible = self.popout.borrow().as_ref().is_some_and(|p| p.window().is_visible());
-        let plugin_visible = self.plugin_windows.borrow().iter().any(|(_, _, ui)| ui.window().is_visible());
+        let plugin_visible = self.cameras.editing.get() || self.plugin_windows.borrow().iter().any(|(_, _, ui)| ui.window().is_visible());
         // A window hidden behind another is still looked after at the quick pace, so its picture is back as soon as it shows again
         let open = crate::preview::window_seen(self.ui.window().is_visible(), self.ui.window().is_minimized());
         let interval = crate::preview::housekeeping_interval(open, popout_visible, plugin_visible, self.quiet());
@@ -1404,10 +1433,9 @@ impl Window {
         if again && !resized && !ready && !(tints && self.passes.borrow().tint_newer(source)) {
             return;
         }
-        // Half the frames on the card unless Smooth is on, about ten a second while the stream is too much for the computer; what it skips only changes
-        // what's painted here, and a resized stage paints at once
-        let sparse = match prop("sparse") { Some(SValue::Number(n)) => n as u32, _ => 0 };
-        let every = if popout_seen { 1 } else { sparse.max(if on("smooth-on") { 1 } else { 2 }) };
+        // Every frame, or fewer while the computer is behind (Preview::pace); what's left out only changes what's painted here, and a resized stage paints at once
+        telescope_core::effort::Effort::global().note_preview();
+        let every = match prop("sparse") { Some(SValue::Number(n)) => n as u32, _ => 0 };
         let due = again || self.cadence.borrow_mut().due(number, every, self.painted.get() == 0 || self.painted_stage.get() != stage);
         // A picture that finished off the window's thread goes up on its own, but the next one is only asked for when the cadence says
         let take_only = match crate::preview::step(due, ready, tints) {
@@ -1677,9 +1705,10 @@ impl Window {
         }
     }
 
-    /// Visible pop-out and plugin windows keep the stream's steps running (idle.rs).
+    /// Visible pop-out and plugin windows and the joined picture's editor keep the stream's steps running (idle.rs).
     fn set_popout_open(&self, seen: bool) {
-        let open = seen || self.plugin_windows.borrow().iter().any(|(_, _, ui)| window_seen(ui.window()));
+        let editing = self.cameras.editing.get() && window_seen(self.ui.window());
+        let open = seen || editing || self.plugin_windows.borrow().iter().any(|(_, _, ui)| window_seen(ui.window()));
         let mut st = self.state.borrow_mut();
         if st.other_windows != open {
             st.other_windows = open;
@@ -1801,6 +1830,12 @@ impl Window {
         let done = self.ui.invoke(&format!("{}-{callback}", r.id), &args).is_ok();
         self.process();
         done
+    }
+
+    /// A property of a piece of a plugin's UI in the window, as it is now.
+    pub fn ui_property(&self, plugin: &str, ui: &str, name: &str) -> Option<SValue> {
+        let r = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == ui)?;
+        self.ui.get_property(&format!("{}-{name}", r.id)).ok()
     }
 
     /// Whether a plugin's card is shown in the window now (it has one and it isn't hidden).
@@ -2007,6 +2042,9 @@ impl Window {
             Effect::StreamSource(id) => self.stream_plugin_source(&id),
             Effect::OpenWindow { plugin, id, window } => self.open_plugin_window(&plugin, &id, &window),
             Effect::CloseWindow { plugin, id } => self.close_plugin_window(&plugin, &id),
+            Effect::PictureChanged => self.picture_changed(),
+            Effect::OpenPicture => self.open_picture_editor(),
+            Effect::UseInPicture { source_id, on } => self.use_in_picture(source_id.as_deref(), on),
             Effect::Stopped(plugin) => self.plugin_stopped(&plugin),
             Effect::RefreshActions(plugin) => {
                 let mut state = self.state.borrow_mut();
