@@ -3,6 +3,7 @@
 //! length-prefixed pictures without parameter sets in them, and stamps them in microseconds of capture time. Its sound goes out as each
 //! packet is full, on the same clock, which is before the picture of that moment has been encoded.
 
+use telescope_core::h264::Standard;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,69 +22,58 @@ pub(super) struct Video {
 }
 
 impl Video {
-    /// None where this build's FFmpeg has no H.264 encoder.
     pub(super) fn encode(width: u16, height: u16) -> Option<Self> {
-        Some(Self::of(width, height, &telescope_media::test_h264_moving(30, width.into(), height.into(), 10, "high")?))
-    }
-
-    /// 320x240 that's white for the first 100 ms of every `frames` frames and black otherwise.
-    fn flashes(frames: usize) -> Option<Self> {
-        let greys: Vec<u8> = (0..frames).map(|n| if n < 3 { 255 } else { 0 }).collect();
-        Some(Self::of(320, 240, &telescope_media::test_h264(&greys, 320, 240, 10, false)?))
-    }
-
-    fn of(width: u16, height: u16, packets: &[Vec<u8>]) -> Self {
-        let (mut sps, mut pps) = (Vec::new(), Vec::new());
-        let frames = packets.iter().map(|packet| {
-            let mut unit = Vec::new();
-            let mut keyframe = false;
-            for nal in nals(packet) {
-                match nal[0] & 0x1f {
-                    7 => sps = nal.to_vec(),
-                    8 => pps = nal.to_vec(),
-                    // A delimiter
-                    9 => {}
-                    kind => {
-                        keyframe |= kind == 5;
-                        unit.extend_from_slice(&u32::try_from(nal.len()).unwrap().to_be_bytes());
-                        unit.extend_from_slice(nal);
-                    }
-                }
-            }
-            (unit, keyframe)
-        }).collect();
-        let mut record = vec![1, sps[1], sps[2], sps[3], 0xff, 0xe1];
-        record.extend_from_slice(&u16::try_from(sps.len()).unwrap().to_be_bytes());
-        record.extend_from_slice(&sps);
-        record.push(1);
-        record.extend_from_slice(&u16::try_from(pps.len()).unwrap().to_be_bytes());
-        record.extend_from_slice(&pps);
-        Self { size: (width, height), codec: 0, record, frames }
+        Some(Self::of(Standard::H264, (width, height), &telescope_media::test_h264_moving(30, width.into(), height.into(), 10, "high")?))
     }
 
     /// The same in H.265.
     pub(super) fn encode_h265(width: u16, height: u16) -> Option<Self> {
         let greys: Vec<u8> = (0..30).map(|n| 60 + n * 5).collect();
-        let packets = telescope_media::test_h265(&greys, width.into(), height.into(), 10)?;
+        Self::greys(Standard::H265, (width, height), &greys)
+    }
+
+    /// White for the first 100 ms of every `frames` frames and black otherwise.
+    pub(super) fn flashes(standard: Standard, size: (u16, u16), frames: usize) -> Option<Self> {
+        let greys: Vec<u8> = (0..frames).map(|n| if n < 3 { 255 } else { 0 }).collect();
+        Self::greys(standard, size, &greys)
+    }
+
+    fn greys(standard: Standard, size: (u16, u16), greys: &[u8]) -> Option<Self> {
+        let (width, height) = (size.0.into(), size.1.into());
+        let packets = match standard {
+            Standard::H264 => telescope_media::test_h264(greys, width, height, 10, false),
+            Standard::H265 => telescope_media::test_h265(greys, width, height, 10),
+        };
+        Some(Self::of(standard, size, &packets?))
+    }
+
+    fn of(standard: Standard, size: (u16, u16), packets: &[Vec<u8>]) -> Self {
         let mut sets = std::collections::BTreeMap::new();
         let frames = packets.iter().map(|packet| {
-            let (mut unit, mut keyframe) = (Vec::new(), false);
-            for nal in nals(packet) {
-                match nal[0] >> 1 {
-                    kind @ 32..=34 => {
-                        sets.insert(kind, nal.to_vec());
-                    }
-                    kind => {
-                        keyframe |= (16..=21).contains(&kind);
-                        unit.extend_from_slice(&u32::try_from(nal.len()).unwrap().to_be_bytes());
-                        unit.extend_from_slice(nal);
-                    }
+            let mut unit = Vec::new();
+            for nal in nals(packet).into_iter().filter(|nal| !standard.delimiter()[4..].starts_with(&nal[..1])) {
+                let kind = standard.kind(nal[0]);
+                if standard.sets().contains(&kind) {
+                    sets.insert(kind, nal.to_vec());
+                } else {
+                    unit.extend_from_slice(&u32::try_from(nal.len()).unwrap().to_be_bytes());
+                    unit.extend_from_slice(nal);
                 }
             }
-            (unit, keyframe)
+            (unit, standard.has_key(packet))
         }).collect();
-        Some(Self { size: (width, height), codec: 1, record: hvcc(&sets.into_iter().collect::<Vec<_>>()), frames })
+        let sets: Vec<(u8, Vec<u8>)> = sets.into_iter().collect();
+        let (codec, record) = match standard {
+            Standard::H264 => (0, avcc(&sets[0].1, &sets[1].1)),
+            Standard::H265 => (1, hvcc(&sets)),
+        };
+        Self { size, codec, record, frames }
     }
+}
+
+fn avcc(sps: &[u8], pps: &[u8]) -> Vec<u8> {
+    let counted = |set: &[u8]| [&u16::try_from(set.len()).unwrap().to_be_bytes(), set].concat();
+    [&[1, sps[1], sps[2], sps[3], 0xff, 0xe1][..], &counted(sps), &[1], &counted(pps)].concat()
 }
 
 /// An hvcC record with one array for each parameter set.
@@ -143,7 +133,7 @@ pub(super) struct Audio {
 }
 
 /// Flashes that beep, in loops that hold a whole number of pictures and of packets. None where this build's FFmpeg can't make them.
-pub(super) fn clip(aac: bool) -> Option<(Video, Audio)> {
+pub(super) fn clip(aac: bool, standard: Standard) -> Option<(Video, Audio)> {
     let (samples, frames) = if aac { (1024, 64) } else { (960, 60) };
     let count = 100;
     let sample = |n: usize| {
@@ -155,7 +145,7 @@ pub(super) fn clip(aac: bool) -> Option<(Video, Audio)> {
     let (mut packets, header) = telescope_media::test_sound(aac, 2 * count, &sample)?;
     packets.drain(..count);
     let record = if aac { header } else { [&b"OpusHead"[..], &[1, 2, 0, 0], &48_000u32.to_le_bytes(), &[0, 0, 0]].concat() };
-    Some((Video::flashes(frames)?, Audio { codec: u8::from(!aac), record, packets, samples: samples as u64 }))
+    Some((Video::flashes(standard, (320, 240), frames)?, Audio { codec: u8::from(!aac), record, packets, samples: samples as u64 }))
 }
 
 /// How the phone's pictures and sound come out.

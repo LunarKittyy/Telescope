@@ -1,7 +1,7 @@
 //! Moblin's sound next to its picture, from the stand-in phone to what an app hears. `TELESCOPE_SOUND_SECONDS` runs each for longer, to see
 //! whether the two drift apart.
 
-use super::fake_phone::{audio_at, audio_config, clip, config, frame_at, hello, message, FakePhone, Timing, CLOCK_US, FRAME_US};
+use super::fake_phone::{audio_at, audio_config, clip, config, frame_at, hello, message, FakePhone, Timing, Video, CLOCK_US, FRAME_US};
 use super::protocol::SoundFormat;
 use super::sound::Sound;
 use super::tests::{source, IDR, RECORD};
@@ -11,6 +11,7 @@ use std::io::Write;
 use std::net::TcpListener;
 use std::thread;
 use telescope_audio::worker::{AudioWorker, MicSink, OpenSink};
+use telescope_core::h264::Standard;
 use telescope_core::media::{DecodeOptions, FrameReader};
 use telescope_core::testing::FakeHost;
 use telescope_media::FfmpegMedia;
@@ -105,7 +106,7 @@ impl App {
                 self.reader = None;
                 continue;
             };
-            let bright = read.frame.data[320 * 120 + 160] > 128;
+            let bright = read.frame.data[(read.frame.width * (read.frame.height + 1) / 2) as usize] > 128;
             if bright && self.dark {
                 self.flashes.push(Instant::now());
             }
@@ -141,7 +142,7 @@ fn say(name: &str, offsets: &[f64]) {
 }
 
 fn together(name: &str, aac: bool, timing: Timing) {
-    let Some((video, audio)) = clip(aac) else { return };
+    let Some((video, audio)) = clip(aac, Standard::H264) else { return };
     let phone = FakePhone::start_with(video, Some(audio), timing);
     let mut app = App::new(phone.port, Instant::now(), timing.fast_ppm);
     let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
@@ -169,6 +170,23 @@ fn aac_is_heard_with_its_picture_also_after_the_cable_was_out() {
 #[test]
 fn opus_is_heard_with_a_picture_that_takes_long_to_encode() {
     together("Opus, slow pictures", false, Timing { encoding: Duration::from_millis(150), fast_ppm: 0 });
+}
+
+#[test]
+fn h265_stays_with_its_sound_when_the_picture_changes_size() {
+    let Some((video, audio)) = clip(true, Standard::H265) else { return };
+    let timing = Timing { encoding: Duration::from_millis(40), fast_ppm: 0 };
+    let larger = Video::flashes(Standard::H265, (640, 480), 64).unwrap();
+    let phone = FakePhone::start_with(video, Some(audio), timing);
+    let mut app = App::new(phone.port, Instant::now(), 0);
+    let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
+    let before = app.play(Duration::from_secs(seconds));
+    say("H.265", &before);
+    assert!(close(&before), "{before:?}");
+    *phone.video.lock().unwrap() = larger;
+    let after = app.play(Duration::from_secs(16));
+    say("H.265 at another size", &after);
+    assert!(close(&after), "{after:?}");
 }
 
 /// Opus for 20 ms of silence.
