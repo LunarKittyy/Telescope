@@ -223,6 +223,22 @@ fn every_built_in_plugin_is_in_presets_or_has_a_reason_not_to_be() {
     }
 }
 
+/// The Presets window lists each card with a few words: without an "on" switch a plugin gives its own (Plugin::preset_words).
+#[test]
+fn every_plugin_in_presets_says_what_a_preset_has_of_it() {
+    // About the picked webcam or sender, and none is picked here
+    const ABOUT_ONE_PICKED: [&str; 2] = ["webcam", "spout"];
+    let bus = telescope_core::EventBus::default();
+    for p in every_plugin(&bus.sender()).iter().filter(|p| p.info().in_presets) {
+        let (name, words) = (p.info().name, p.preset_words(&p.preset_config()));
+        assert_eq!(words.is_empty(), ABOUT_ONE_PICKED.contains(&name.as_str()), "{name} says {words:?}");
+        assert_ne!(words, "Saved", "{name} needs a preset_words of its own");
+        let (mut saved, mut now) = (p.preset_config(), p.preset_config());
+        p.preset_compare(&mut saved, &mut now);
+        assert!(!telescope_core::settings::moved_away(&saved, &now, &p.get_config()), "{name} differs from itself");
+    }
+}
+
 /// With no phone and with one that isn't streaming, whatever an action refuses has a reason, and an action whose plugin is off can name it.
 #[test]
 fn every_refused_action_gives_a_reason() {

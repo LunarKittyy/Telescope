@@ -120,11 +120,14 @@ impl HostSettings for Ctx<'_> {
     fn plugin_preset_config(&self, name: &str) -> Option<Value> {
         self.state.plugin_preset_config(name)
     }
-    fn plugin_preset_options(&self, name: &str) -> Vec<telescope_core::PresetOption> {
-        self.state.plugin_preset_options(name)
+    fn preset_update(&self, name: &str, saved: &Value) -> Option<Value> {
+        self.state.preset_update(name, saved)
     }
-    fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        self.state.plugin_preset_config_with(name, picks)
+    fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.state.preset_words(name, saved)
+    }
+    fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        self.state.preset_changed(name, saved)
     }
     fn apply_preset(&mut self, name: &str, cfg: &Value) {
         self.hand_config(name, cfg, false);
@@ -185,7 +188,8 @@ impl HostSettings for Ctx<'_> {
         self.state.slots.iter().filter(|s| !s.info.name.is_empty() && s.stopped.is_none()).map(|s| (s.info.name.clone(), s.info.title.clone())).collect()
     }
     fn plugin_looks(&self) -> Vec<telescope_core::host::PluginLook> {
-        self.state.slots.iter().filter(|s| !s.info.name.is_empty()).map(|s| telescope_core::host::PluginLook { name: s.info.name.clone(), title: s.info.title.clone(), icon: s.info.icon.clone() }).collect()
+        self.state.slots.iter().filter(|s| !s.info.name.is_empty()).map(|s| telescope_core::host::PluginLook { name: s.info.name.clone(), title: s.info.title.clone(), icon: s.info.icon.clone(),
+            group: s.info.card_group().into(), presets_for_all: s.info.presets_for_all }).collect()
     }
 }
 

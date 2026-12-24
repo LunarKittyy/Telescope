@@ -1416,6 +1416,7 @@ impl Plugin for StereoPlugin {
             optional: true,
             lab: true,
             in_presets: true,
+            presets_for_all: true,
             // it's about the Telescope camera's stream, whichever one the panels show
             follows_focus: false,
             ..Default::default()

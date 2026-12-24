@@ -677,6 +677,16 @@ impl Webcam {
     }
 }
 
+/// Four presets with a few cards each, the first in use.
+fn example_presets() -> Value {
+    json!({"in_use": "Talking", "presets": [
+        {"name": "Talking", "camera": {"exp_manual": false, "wb_manual": true, "wb_kelvin": 5500}, "stream": {"resolution": "1920 x 1080", "fps": 30},
+         "transforms": {"zoom": 1.4, "flip_h": true}, "background": {"mode": "blur"}, "microphone": {"enabled": true, "gain_db": 6}},
+        {"name": "Hands on the desk", "camera": {"exp_manual": false}, "transforms": {"zoom": 2.0, "rotation": "180"}},
+        {"name": "Whiteboard", "camera": {"exp_manual": true, "iso": 200, "shutter_ns": 16666667}, "transforms": {"zoom": 1.0}, "colour_grading": {"on": true}},
+        {"name": "Evening", "camera": {"exp_manual": false}, "colour_grading": {"on": true}}]})
+}
+
 /// What a scene changes in the plugins services() loads.
 #[derive(Clone, Copy, Default)]
 struct Changes {
@@ -1972,7 +1982,7 @@ pub fn all() -> Vec<Scene> {
     let with_presets = || {
         let mut config = main_window_config(true);
         config["selected_device"] = json!("phone-1");
-        config["devices"] = json!({"phone-1": {"plugin_configs": {"presets": {"presets": [{"name": "Talking"}, {"name": "Hands on the desk"}, {"name": "Whiteboard"}]}}}});
+        config["devices"] = json!({"phone-1": {"plugin_configs": {"presets": example_presets()}}});
         config["plugin_configs"]["shortcuts"] = json!({"bindings": [
             {"id": "a", "keys": "Ctrl+Alt+1", "action": "presets.apply", "params": {"name": "Talking"}, "global": true},
             {"id": "b", "keys": "Ctrl+Alt+2", "action": "presets.apply", "params": {"name": "Hands on the desk"}, "global": true},
@@ -1984,10 +1994,33 @@ pub fn all() -> Vec<Scene> {
         let mut config = with_presets();
         config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
         Setup {
-            page: Page::Picker { label: "Presets".into(), size: (640.0, 240.0) },
+            page: Page::Picker { label: "Presets".into(), size: (640.0, 300.0) },
             ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 700.0)
         }
     }));
+    // The Presets window: as it opens, in the smallest main window, with a preset deleted, and with a hundred of them
+    for (id, size) in [("presets-window", (WIDTH_THREE_COL, 900.0)), ("presets-window-small", SMALLEST), ("presets-window-deleted", (WIDTH_THREE_COL, 900.0)), ("presets-window-hundred", (WIDTH_THREE_COL, 900.0))] {
+        scenes.push(Scene::new(id, move || {
+            let mut config = with_presets();
+            if id.ends_with("hundred") {
+                let mut presets = example_presets();
+                presets["presets"] = (1..=100).map(|n| json!({"name": format!("Preset {n}"), "transforms": {"zoom": 1.0 + n as f64 / 50.0}})).collect();
+                presets["in_use"] = json!("Preset 50");
+                config["devices"]["phone-1"]["plugin_configs"]["presets"] = presets;
+            }
+            Setup {
+                page: Page::WindowTop,
+                then: Some(Box::new(move |w| {
+                    w.call_ui("presets", "header", "edit-clicked");
+                    if id.ends_with("deleted") {
+                        w.call_ui_with("presets", "header", "remove-row", &[json!(0)]);
+                    }
+                    wait(w, 400);
+                })),
+                ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, hotkeys: true, every_card: true, all: true, ..Changes::default() })), config, size.0, size.1)
+            }
+        }));
+    }
     scenes.push(Scene::new("presets-shortcuts", move || Setup {
         page: Page::Settings("shortcuts".into()),
         ..Setup::window(Some(services_with(quiet(), Changes { hotkeys: true, ..Changes::default() })), with_presets(), SETTINGS_SIZE.0, SETTINGS_SIZE.1)

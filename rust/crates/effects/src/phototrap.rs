@@ -873,6 +873,20 @@ impl Plugin for PhototrapPlugin {
         self.keep(&*host);
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        match saved["zones"].as_array().map_or(0, Vec::len) {
+            0 => tr("No zones"),
+            zones => trn("{n} zone", "{n} zones", zones as i64),
+        }
+    }
+
+    /// A preset without zones leaves the ones that are drawn.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        if let (None, Some(now)) = (saved.get("zones"), now.as_object_mut()) {
+            now.retain(|key, _| key != "zones" && key != "turn");
+        }
+    }
+
     /// Armed isn't saved, so a restart never starts taking photos.
     fn get_config(&self) -> Value {
         let mut cfg = json!({"zones": self.zones, "sensitivity": self.sensitivity, "count": self.count, "pause": self.pause_s, "night": self.night, "use_zoom": self.use_zoom});
