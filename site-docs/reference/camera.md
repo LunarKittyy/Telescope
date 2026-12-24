@@ -108,6 +108,8 @@ Edit presets
 : Opens a window with every preset. Drag them into another order (or Alt and an arrow key), rename, copy or delete them, or give one a keyboard shortcut. A deleted preset can be brought back until you close the window. On the right is what the preset saved, with a switch for each card. A card that is switched off stays the way it is when you pick the preset.
 
 Cards under **All cameras**, like Several cameras in one picture, are off in a new preset, since they change more than its own camera. Switch them on to have the preset bring them back too. This replaces the choice in the Save box.
+
+Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
 {% </upcoming> %}
 
 ## Resolution and frame rate {#resolution-and-fps}

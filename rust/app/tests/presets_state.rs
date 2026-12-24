@@ -9,6 +9,7 @@ use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::testing::scratch_dir;
 use telescope_core::ui::UiEvent;
 use telescope_effects::name_tag::NameTagPlugin;
+use telescope_effects::privacy_blur::PrivacyBlurPlugin;
 use telescope_effects::transforms::TransformsPlugin;
 use telescope_outputs::stream_output::StreamOutputPlugin;
 use telescope_shell::plugins::camera_control::CameraControl;
@@ -335,4 +336,28 @@ fn presets_from_before_the_window_work_as_they_did() {
     assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 1.5);
     let presets = s.plugin_config("presets").unwrap();
     assert_eq!((&presets["presets"], &presets["in_use"], presets.get("in_use_took")), (&old["presets"], &json!("A"), None));
+}
+
+#[test]
+fn a_preset_leaves_privacy_blur_as_it_is_however_its_applied() {
+    let (mut s, _) = fresh(vec![Box::new(PrivacyBlurPlugin::new())]);
+    // Saved by 5.4, which kept Privacy blur in presets
+    set(&mut s, "presets", json!({"presets": [
+        {"name": "Off", "transforms": {"zoom": 1.2}, "privacy_blur": {"on": false, "mode": "blur"}},
+        {"name": "On", "transforms": {"zoom": 1.4}, "privacy_blur": {"on": true, "mode": "wait"}},
+    ]}));
+    let i = s.index("presets").unwrap();
+    for mine in [json!({"on": true, "mode": "wait"}), json!({"on": false, "mode": "blur"}), json!({"on": true, "mode": "blur", "now": true})] {
+        set(&mut s, "privacy_blur", mine.clone());
+        ui(&mut s, "apply", vec![json!("Off")]);
+        assert_eq!(s.plugin_config("privacy_blur").unwrap(), mine, "a click");
+        // Shortcuts, --action, the MCP server and added plugins all run these
+        for (id, params, zoom) in [("presets.apply", json!({"name": "On"}), 1.4), ("presets.cycle", json!({"op": "next"}), 1.2), ("presets.cycle", json!({"op": "previous"}), 1.4)] {
+            s.call(i, |p, host| p.run_action(host, id, &params)).unwrap().unwrap();
+            assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], zoom, "{id} {params} applied the rest");
+            assert_eq!(s.plugin_config("privacy_blur").unwrap(), mine, "{id} {params}");
+        }
+    }
+    save_as(&mut s, "New");
+    assert!(s.plugin_config("presets").unwrap()["presets"][2].get("privacy_blur").is_none());
 }

@@ -6078,6 +6078,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "telescope-audio",
  "telescope-core",
  "telescope-media",
  "ureq",
