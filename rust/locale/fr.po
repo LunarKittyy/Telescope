@@ -745,6 +745,9 @@ msgstr "Courbes de luminosité, de teinte et de saturation."
 msgid "Bring forward"
 msgstr "Premier plan"
 
+msgid "Bring the changes back. That works until this window is closed."
+msgstr ""
+
 msgid "Bring the deleted layout back. That works until this window is closed."
 msgstr ""
 
@@ -976,6 +979,9 @@ msgstr ""
 msgid "Changed since it was saved. Click it to undo those changes."
 msgstr ""
 
+msgid "Changes discarded"
+msgstr ""
+
 msgid "Channel"
 msgstr "Canal"
 
@@ -1195,6 +1201,9 @@ msgstr "Le plus efficace sera de la fermer."
 
 msgid "Closing other programs will help."
 msgstr "Fermer d'autres programmes aidera."
+
+msgid "Closing this doesn't stop a camera."
+msgstr ""
 
 msgid "Cloudy"
 msgstr "Nuageux"
@@ -1989,9 +1998,6 @@ msgstr "Modifier l'image"
 
 msgid "Edit source"
 msgstr "Modifier la source"
-
-msgid "Edit the picture"
-msgstr ""
 
 #, python-brace-format
 msgid "Edit {name}"
@@ -3013,6 +3019,9 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "Nécessite le plugin {plugins}, qui n'est pas disponible dans cette version de Telescope."
 msgstr[1] "Nécessite les plugins {plugins}, qui ne sont pas disponibles dans cette version de Telescope."
 
+msgid "It needs no virtual camera of its own. While others stream it starts right away."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
@@ -3023,9 +3032,6 @@ msgid "It ran into an error and is off until Telescope restarts. Everything else
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] "Il a rencontré une erreur et reste désactivé jusqu'au redémarrage de Telescope. Le reste continue de fonctionner."
 msgstr[1] "Ils ont rencontré des erreurs et restent désactivés jusqu'au redémarrage de Telescope. Le reste continue de fonctionner."
-
-msgid "It starts right away and needs no virtual camera of its own."
-msgstr ""
 
 msgid "It starts when this layout is shown."
 msgstr ""
@@ -6575,7 +6581,7 @@ msgstr "Arrêtez d'abord les flux qui leur sont destinés"
 msgid "Stop the streams going to them first."
 msgstr "Arrêtez d'abord les flux qui y sont envoyés."
 
-msgid "Stop this camera. You can start it again from Add stream."
+msgid "Stop this camera. You can start it again from Add a camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."

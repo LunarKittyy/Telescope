@@ -192,7 +192,7 @@ impl CompositePlugin {
 
     fn close_editor(&mut self, host: &mut dyn Host) {
         self.editor = None;
-        self.deleted = None;
+        self.lost.clear();
         host.cancel_schedule(T_PREVIEW);
         self.show(host);
     }
@@ -740,7 +740,7 @@ impl CompositePlugin {
         let layouts: Vec<Value> = self.layouts.iter().map(|l| {
             let boxes: Vec<Value> = l.tiles.iter().map(|t| json!({"x": t.x, "y": t.y, "w": t.w, "h": t.h})).collect();
             let picked = l.name == self.edited().name;
-            json!({"name": l.name, "picked": picked, "changed": picked && !matched, "on-now": self.on && l.name == self.layout.name, "boxes": boxes})
+            json!({"name": l.name, "picked": picked, "changed": picked && !matched, "on-now": self.on && self.target.is_some() && l.name == self.layout.name, "boxes": boxes})
         }).collect();
         let streams = self.streams();
         let live: Vec<&str> = streams.iter().map(|s| s.0.as_str()).collect();
@@ -847,8 +847,14 @@ impl CompositePlugin {
             }
             all.insert("tile-cut-out".into(), json!(picked.is_some_and(|t| t.cut_out)));
             all.insert("cut-out-text".into(), json!(self.cut_out_note.as_deref().unwrap_or_default()));
-            all.insert("deleted-name".into(), json!(self.deleted.as_ref().map_or("", |(_, l)| l.name.as_str())));
-            all.insert("deleted-at".into(), json!(self.deleted.as_ref().map_or(-1, |(at, _)| *at as i64)));
+            let lost = self.lost.last();
+            let (lost_name, deleted) = lost.map_or(("", false), |l| (l.layout.name.as_str(), l.from.is_some()));
+            // Changes are right under the layout they were made in
+            let lost_at = lost.and_then(|l| l.from.or_else(|| names.iter().position(|n| n == lost_name).map(|at| at + 1))).unwrap_or(names.len());
+            all.insert("lost-shown".into(), json!(lost.is_some()));
+            all.insert("lost-deleted".into(), json!(deleted));
+            all.insert("lost-name".into(), json!(lost_name));
+            all.insert("lost-at".into(), json!(lost_at));
             all.insert("add-items".into(), json!(addable.iter().map(|c| c.name.clone()).chain([tr("Add a source")]).collect::<Vec<_>>()));
             all.insert("add-icons".into(), json!(addable.iter().map(|c| c.icon.as_str()).chain(["plus"]).collect::<Vec<_>>()));
             all.insert("add-enabled".into(), json!(self.cameras.iter().filter(|c| c.used).count() < MAX_TILES));

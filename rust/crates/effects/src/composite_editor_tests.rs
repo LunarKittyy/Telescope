@@ -185,13 +185,13 @@ fn while_the_picture_is_off_nobody_sees_any_of_it() {
 fn a_deleted_layout_comes_back_where_it_was() {
     let mut r = with_two();
     r.ui("delete-clicked", json!([]));
-    assert_eq!((r.plugin.names(), r.props()["deleted-name"].clone(), r.props()["deleted-at"].clone()), (vec!["Two".to_string()], json!("One"), json!(0)));
+    assert_eq!((r.plugin.names(), r.props()["lost-name"].clone(), r.props()["lost-at"].clone()), (vec!["Two".to_string()], json!("One"), json!(0)));
     r.ui("undo-clicked", json!([]));
-    assert_eq!((r.plugin.names(), r.props()["deleted-name"].clone()), (vec!["One".to_string(), "Two".to_string()], json!("")));
+    assert_eq!((r.plugin.names(), r.props()["lost-shown"].clone()), (vec!["One".to_string(), "Two".to_string()], json!(false)));
     // Its name taken again meanwhile, there's nothing to bring back
     r.ui("delete-clicked", json!([]));
     r.plugin.save_layout(&mut r.host, "One");
-    assert_eq!(r.props()["deleted-name"], "");
+    assert_eq!(r.props()["lost-shown"], false);
 }
 
 #[test]
@@ -705,4 +705,66 @@ fn saving_one_layout_too_many_keeps_the_prompt_open_and_says_why() {
     // One of them can still be saved over, and the next prompt starts clean
     r.name("save-clicked", &format!("Layout {}", MAX_LAYOUTS - 1));
     assert_eq!((r.props()["asking-name"].clone(), r.props()["ask-problem"].clone()), (json!(false), json!("")));
+}
+
+/// What Undo in the list is for: (it's there, for a deleted layout, whose, in which row).
+fn lost(r: &Rig) -> (bool, bool, String, i64) {
+    let p = r.props();
+    (p["lost-shown"] == true, p["lost-deleted"] == true, p["lost-name"].as_str().unwrap().into(), p["lost-at"].as_i64().unwrap())
+}
+
+#[test]
+fn a_layout_is_on_now_only_while_something_streams_to_the_camera() {
+    let mut r = with_two();
+    assert_eq!(rows(&r)[0], ("One".into(), true, true));
+    r.host.cameras.clear();
+    r.plugin.on_event(&mut r.host, &Event::StreamsChanged { count: 0 });
+    assert_eq!(rows(&r)[0], ("One".into(), true, false));
+}
+
+#[test]
+fn changes_left_behind_for_another_layout_come_back() {
+    let mut r = with_two();
+    r.ui("layout-clicked", json!([1]));
+    assert!(!lost(&r).0, "there was nothing to lose");
+    r.plugin.select(1);
+    r.ui("radius-moved", json!([30.0]));
+    r.ui("layout-clicked", json!([0]));
+    assert_eq!(lost(&r), (true, false, "Two".into(), 2), "under the one they were made in");
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.edited().name.as_str(), r.plugin.edited().tiles[1].radius, lost(&r).0), ("Two", 30, false));
+    assert!(unseen(&r) && r.plugin.layout().name == "One", "and nobody sees them yet");
+    // Clicked once more it's the saved one
+    r.ui("layout-clicked", json!([1]));
+    assert_eq!((r.plugin.edited().tiles[1].radius, lost(&r).0), (0, true));
+    // A deleted one is another Undo, before that one
+    r.ui("delete-clicked", json!([]));
+    assert_eq!(lost(&r), (true, true, "Two".into(), 1));
+    r.ui("undo-clicked", json!([]));
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.names().len(), r.plugin.edited().tiles[1].radius, lost(&r).0), (2, 30, false));
+    r.ui("layout-clicked", json!([1]));
+    r.ui("closed", json!([]));
+    r.ui("shown", json!([]));
+    assert!(!lost(&r).0);
+}
+
+#[test]
+fn changes_to_the_layout_people_see_come_back_there() {
+    let mut r = with_two();
+    r.plugin.select(1);
+    r.ui("radius-moved", json!([30.0]));
+    r.ui("layout-clicked", json!([1]));
+    assert!(!lost(&r).0, "it goes out as it is");
+    r.ui("layout-clicked", json!([0]));
+    r.ui("layout-clicked", json!([0]));
+    assert_eq!(lost(&r), (true, false, "One".into(), 1));
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.layout().tiles[1].radius, unseen(&r)), (30, false));
+    // With a click showing a layout right away they're lost to that too
+    r.ui("pick-shows-toggled", json!([true]));
+    r.ui("layout-clicked", json!([1]));
+    assert_eq!(lost(&r).2, "One");
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.layout().name.as_str(), r.plugin.layout().tiles[1].radius), ("One", 30));
 }

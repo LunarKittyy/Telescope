@@ -11,7 +11,7 @@ use slint_interpreter::{Struct, Value as SValue};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use telescope_core::event::Event;
-use telescope_core::i18n::{tr, Fields};
+use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::joined::{CameraInfo, PictureNow, PictureSpec, CAMERAS_CHANGED};
 use telescope_core::ui::UiEvent;
 
@@ -24,6 +24,9 @@ fn columns(places: usize) -> usize {
 const ONE_PICTURE: &str = "composite";
 /// What stands for the joined picture where a source's id would be.
 pub(crate) const PICTURE_ID: &str = "\u{1}picture";
+
+/// Why the picture doesn't go out while others stream: it goes out in place of a camera that isn't needed anywhere else.
+const NO_CARRIER: &str = n_("All its cameras go to a virtual camera of their own. Take one of them out there.");
 
 #[derive(Default)]
 pub(crate) struct Cameras {
@@ -299,15 +302,13 @@ impl Window {
         let picture = self.state.borrow().picture.clone();
         let takes_over = picture.on && output == 0;
         let grid = self.state.borrow().grid.clone();
-        let mut gone = Vec::new();
-        {
+        let before = grid.borrow().sources();
+        let gone: Vec<String> = {
             let mut grid = grid.borrow_mut();
             let old = grid.at(output).map(|c| c.source.clone()).filter(|old| old != id);
-            let mut leave = |grid: &mut Grid, old: String| {
+            let leave = |grid: &mut Grid, old: String| {
                 if picture.on && shows(&picture, &old) && grid.has_room() {
                     grid.keep_in_picture(&old);
-                } else {
-                    gone.push(old);
                 }
             };
             match (grid.output_of(id), old) {
@@ -330,7 +331,8 @@ impl Window {
                     }
                 }
             }
-        }
+            before.into_iter().filter(|old| !grid.keeps(old)).collect()
+        };
         self.name_cameras();
         self.schedule_save();
         let start = [id.to_string()];
@@ -619,7 +621,9 @@ impl Window {
         let picture = self.state.borrow().picture.clone();
         let camera = self.output_name(0);
         let out = self.streaming_to(0).is_some_and(|s| s.has_session());
-        let status = if picture.on && !picture.unseen {
+        let status = if picture.on && !picture.unseen && !out && self.streams.flow.borrow().sessions.streams.iter().any(|s| s.has_session()) {
+            tr(NO_CARRIER)
+        } else if picture.on && !picture.unseen {
             (if out { tr("On {camera} now") } else { tr("Goes to {camera} once you stream") }).field("camera", &camera)
         } else if !out {
             tr("Not on {camera} yet").field("camera", &camera)
@@ -631,6 +635,7 @@ impl Window {
         let _ = crate::same::set(&self.ui, "picture-title", text(spec.short));
         let _ = crate::same::set(&self.ui, "picture-status", text(status));
         let _ = crate::same::set(&self.ui, "picture-unseen", SValue::Bool(picture.unseen));
+        let _ = crate::same::set(&self.ui, "picture-changed", SValue::Bool(picture.layout.is_empty()));
         let _ = crate::same::set(&self.ui, "picture-can-show", SValue::Bool(picture.can_show));
         let _ = crate::same::set(&self.ui, "picture-show-text", text(tr("Show on {camera}").field("camera", &camera)));
     }
@@ -731,7 +736,7 @@ impl Window {
                 (place.state, place.kind, place.problem) = doing(&source, same(&flow.sessions.pending, &source));
                 place.id = source.id_str().into();
             }
-            None if streams => place.problem = tr("All its cameras go to a virtual camera of their own. Take one of them out there."),
+            None if streams => place.problem = tr(NO_CARRIER),
             None => {}
         }
         place

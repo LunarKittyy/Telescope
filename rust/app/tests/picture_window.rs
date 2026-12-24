@@ -21,13 +21,19 @@ fn tile(id: &str, x: f64) -> Value {
 
 /// Pixel on Telescope and these besides, with a layout of pixel and oneplus saved. One picture's plugin is there.
 fn opened(name: &str, cameras: Value, on: bool) -> Rig {
+    opened_with(name, cameras, on, "Both", Vec::new())
+}
+
+/// The same with this layout in the picture, and more plugins.
+fn opened_with(name: &str, cameras: Value, on: bool, layout: &str, more: Vec<Box<dyn Plugin>>) -> Rig {
     let both = json!({"name": "Both", "tiles": [tile("pixel", 0.0), tile("oneplus", 0.5)]});
     let desk = json!({"name": "Desk", "tiles": [tile("oneplus", 0.0), tile("third", 0.5)]});
+    let out = if layout == "Desk" { &desk } else { &both };
     let config = json!({"plugins": {"on": ["composite"]}, "selected_device": "pixel", "cameras": cameras,
-        "plugin_configs": {"composite": {"on": on, "layout": both, "layouts": [both, desk]}}});
+        "plugin_configs": {"composite": {"on": on, "layout": out, "layouts": [both, desk]}}});
     let r = Rig::seeded(name, config, |link, _| {
         link.pair("third", "Third");
-        vec![Box::new(CompositePlugin::new()) as Box<dyn Plugin>, Box::new(Picker(link.clone()))]
+        [Box::new(CompositePlugin::new()) as Box<dyn Plugin>, Box::new(Picker(link.clone()))].into_iter().chain(more).collect()
     });
     r.w.open_cameras();
     r.pump();
@@ -267,4 +273,66 @@ fn a_layout_is_saved_renamed_and_deleted_with_the_pointer_and_the_keys() {
     assert_eq!(r.w.state.borrow().picture.layouts, ["Both", "Desk"]);
     click(&r, "Undo: Layout 3");
     assert_eq!(r.w.state.borrow().picture.layouts, ["Both", "Desk", "Layout 3"]);
+}
+
+/// Notes which stream is on the first virtual camera whenever one is about to open it.
+struct Watches(std::sync::Arc<std::sync::Mutex<Vec<Option<String>>>>);
+
+impl Plugin for Watches {
+    fn info(&self) -> telescope_core::plugin::PluginInfo {
+        telescope_core::plugin::PluginInfo { name: "watches".into(), title: "Watches".into(), ..Default::default() }
+    }
+    fn on_stream_starting(&mut self, host: &mut dyn telescope_core::host::Host) {
+        self.0.lock().unwrap().push(host.stream_on_camera(0).map(|(id, ..)| id));
+    }
+}
+
+#[test]
+fn a_camera_taken_out_of_the_picture_carries_it_from_its_first_frame() {
+    let told = std::sync::Arc::default();
+    let r = opened_with("pic-hidden-start", two(), true, "Desk", vec![Box::new(Watches(std::sync::Arc::clone(&told)))]);
+    stream(&r, 2);
+    assert_eq!(told.lock().unwrap().first(), Some(&Some("pixel".to_string())), "known before its worker is there");
+}
+
+#[test]
+fn a_camera_put_on_a_place_takes_the_room_of_the_oldest_one_in_the_picture() {
+    let r = opened("pic-room", json!([{"source": "pixel", "output": 0}, {"source": "oneplus"}, {"source": "third"}, {"source": "fourth"}]), true);
+    r.link.pair("fourth", "Fourth");
+    r.link.pair("fifth", "Fifth");
+    stream(&r, 4);
+    pick(&r, 1, "fifth");
+    r.until("it streams in the place of another", |r| r.streaming().contains(&"fifth".to_string()));
+    is_going(&r, &[("pixel", 0), ("third", NOWHERE + 1), ("fourth", NOWHERE + 2), ("fifth", 1)]);
+}
+
+#[test]
+fn the_editor_says_why_nothing_carries_the_picture() {
+    let r = opened("pic-no-carrier", json!([{"source": "pixel", "output": 1}, {"source": "oneplus", "output": 2}]), false);
+    stream(&r, 2);
+    let id = picture_id(&r);
+    pick(&r, 0, &id);
+    call(&r, "picture-show", &[]);
+    let says = r.text("picture-status");
+    assert_eq!(says, "All its cameras go to a virtual camera of their own. Take one of them out there.");
+    let there = |name: &str| r.w.ui_property("composite", "editor", name);
+    let Some(SValue::Model(layouts)) = there("layouts") else { panic!("the list") };
+    use slint::Model;
+    assert!(layouts.iter().all(|l| matches!(l, SValue::Struct(l) if l.get_field("on-now") == Some(&SValue::Bool(false)))), "nothing is on now");
+    call(&r, "picture-back", &[]);
+    assert_eq!(r.rows("camera-places")[0]["problem"], says);
+    // One of them taken out of its place carries it
+    call(&r, "camera-remove", &[SValue::Number(2.0)]);
+    call(&r, "picture-edit", &[]);
+    assert_eq!(r.text("picture-status"), "On Telescope now");
+}
+
+#[test]
+fn the_window_knows_when_the_layout_isnt_saved() {
+    let r = opened("pic-unsaved", joined(), true);
+    stream(&r, 2);
+    call(&r, "picture-edit", &[]);
+    assert!(!r.flag("picture-changed"));
+    editor(&r, "start-from", vec![json!(1)]);
+    assert!(r.flag("picture-changed") && !r.flag("picture-unseen"));
 }

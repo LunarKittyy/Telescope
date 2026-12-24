@@ -287,8 +287,8 @@ component PlaceTile inherits Rectangle {
                 IconButton {
                     on-strip: true;
                     icon: Icons.pencil;
-                    label: @tr("Edit the picture");
-                    tip: @tr("Edit the picture");
+                    label: @tr("Edit picture");
+                    tip: @tr("Edit picture");
                     tip-detail: @tr("Choose its cameras, move them around and save layouts to switch between.");
                     clicked => { root.edit(); }
                 }
@@ -333,6 +333,8 @@ export component CamerasDialog inherits Rectangle {
     in property <string> picture-title;
     in property <string> picture-status;
     in property <bool> picture-unseen;
+    // It isn't one of the saved layouts, or was changed since
+    in property <bool> picture-changed;
     in property <string> picture-show-text;
     in property <bool> picture-can-show;
     callback pick(int);
@@ -468,7 +470,7 @@ export component CamerasDialog inherits Rectangle {
                 spacing: Theme.gap;
                 padding-top: Theme.u(2);
                 alignment: end;
-                if !(root.editing && root.picture-unseen): Button { text: @tr("Done"); tip: @tr("Done"); tip-detail: @tr("Everything here is saved already. Closing this doesn't stop a camera."); dialog: true; role: "primary"; clicked => { frame.leave(); } }
+                if !(root.editing && root.picture-unseen): Button { text: @tr("Done"); tip: @tr("Done"); tip-detail: root.editing && root.picture-changed ? @tr("Closing this doesn't stop a camera.") : @tr("Everything here is saved already. Closing this doesn't stop a camera."); dialog: true; role: "primary"; clicked => { frame.leave(); } }
                 if root.editing && root.picture-unseen: Button { text: root.picture-show-text; tip: root.picture-show-text; tip-detail: root.picture-can-show ? @tr("Every app that uses the camera shows this picture from then on.") : @tr("Put at least two cameras in the picture first."); dialog: true; role: "primary"; enabled: root.picture-can-show; clicked => { root.picture-show(); } }
             }
         }

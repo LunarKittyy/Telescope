@@ -98,7 +98,7 @@ In the editor, **Start from** lays out the running streams **Side by side**, **B
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
 
 {% <upcoming version="5.6.0"> %}
-Everything about layouts is in the editor. Clicking a layout opens it there, and **Show on Telescope** puts it on. Changes to the layout marked **On now** are seen at once. **Update** saves your changes. Click a changed layout again to undo them. A deleted layout can be brought back with **Undo** until you close the window. Drag the rows to set the order the next and previous shortcuts follow.
+Everything about layouts is in the editor. Clicking a layout opens it there, and **Show on Telescope** puts it on. Changes to the layout marked **On now** are seen at once. **Update** saves your changes. Clicking that layout again, or opening another one, drops them. **Undo** brings dropped changes and deleted layouts back until you close the window. Drag the rows to set the order the next and previous shortcuts follow.
 
 **Show a layout as soon as it's clicked** makes a click switch the picture right away.
 {% </upcoming> %}

@@ -744,6 +744,9 @@ msgstr "明るさ、色相、彩度のカーブです。"
 msgid "Bring forward"
 msgstr "前面へ移動"
 
+msgid "Bring the changes back. That works until this window is closed."
+msgstr ""
+
 msgid "Bring the deleted layout back. That works until this window is closed."
 msgstr ""
 
@@ -975,6 +978,9 @@ msgstr ""
 msgid "Changed since it was saved. Click it to undo those changes."
 msgstr ""
 
+msgid "Changes discarded"
+msgstr ""
+
 msgid "Channel"
 msgstr "チャンネル"
 
@@ -1194,6 +1200,9 @@ msgstr "閉じると最も効果があります。"
 
 msgid "Closing other programs will help."
 msgstr "ほかのプログラムを閉じると効果があります。"
+
+msgid "Closing this doesn't stop a camera."
+msgstr ""
 
 msgid "Cloudy"
 msgstr "曇天"
@@ -1986,9 +1995,6 @@ msgstr "画像を編集"
 
 msgid "Edit source"
 msgstr "ソースを編集"
-
-msgid "Edit the picture"
-msgstr ""
 
 #, python-brace-format
 msgid "Edit {name}"
@@ -3009,6 +3015,9 @@ msgid "It needs a plugin called {plugins}, which this version of Telescope doesn
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
 msgstr[0] "{plugins}プラグインが必要ですが、このバージョンのTelescopeにはありません。"
 
+msgid "It needs no virtual camera of its own. While others stream it starts right away."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
@@ -3017,9 +3026,6 @@ msgstr[0] "{plugins}が必要ですが、オフになっています。"
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] "エラーが発生したため、Telescopeを再起動するまでオフになっています。ほかの部分は動き続けます。"
-
-msgid "It starts right away and needs no virtual camera of its own."
-msgstr ""
 
 msgid "It starts when this layout is shown."
 msgstr ""
@@ -6561,7 +6567,7 @@ msgstr "まずそれらへのストリームを停止してください"
 msgid "Stop the streams going to them first."
 msgstr "先にそれらへのストリームを停止してください。"
 
-msgid "Stop this camera. You can start it again from Add stream."
+msgid "Stop this camera. You can start it again from Add a camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."

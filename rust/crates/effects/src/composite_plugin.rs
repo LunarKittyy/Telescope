@@ -41,6 +41,12 @@ const STALE_NS: u64 = (STALE_S * 1e9) as u64;
 const KEEP_NS: u64 = 10_000_000_000;
 const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave.");
 
+/// A layout deleted in the editor and the place it had in the list, or changes that weren't saved (no place).
+struct Lost {
+    layout: Layout,
+    from: Option<usize>,
+}
+
 /// What the card calls a kind of transition.
 fn kind_name(kind: TransitionKind) -> String {
     match kind {
@@ -452,8 +458,8 @@ pub struct CompositePlugin {
     draft: Option<Layout>,
     /// Whether a layout clicked in the editor goes out right away.
     pick_shows: bool,
-    /// The layout deleted last and where it was, for Undo.
-    deleted: Option<(usize, Layout)>,
+    /// What clicking around in the editor took away since it was opened, the last one at the end, for Undo.
+    lost: Vec<Lost>,
     /// Every source there is, as the window knows them (Host::cameras).
     cameras: Vec<CameraInfo>,
 }
@@ -481,7 +487,7 @@ impl CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
             clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
             max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
-            director: director::Director::new(), left: None, draft: None, pick_shows: false, deleted: None, cameras: Vec::new(),
+            director: director::Director::new(), left: None, draft: None, pick_shows: false, lost: Vec::new(), cameras: Vec::new(),
         };
         plugin.prepare();
         plugin
@@ -738,7 +744,7 @@ impl CompositePlugin {
             return name;
         }
         let layout = Layout { name: name.clone(), ..self.edited().clone() };
-        self.deleted.take_if(|(_, l)| l.name == name);
+        self.lost.retain(|l| l.layout.name != name);
         if let Some(at) = self.layouts.iter().position(|l| l.name == name) {
             self.layouts[at] = layout.clone();
             self.left.take_if(|l| l.name == name);
@@ -758,8 +764,8 @@ impl CompositePlugin {
             return;
         }
         self.layouts.retain(|l| l.name != new);
-        self.deleted.take_if(|(_, l)| l.name == new);
-        for l in self.layouts.iter_mut().chain(&mut self.left).chain(&mut self.draft).chain([&mut self.layout]).filter(|l| l.name == old) {
+        self.lost.retain(|l| l.layout.name != new);
+        for l in self.layouts.iter_mut().chain(self.lost.iter_mut().map(|l| &mut l.layout)).chain(&mut self.left).chain(&mut self.draft).chain([&mut self.layout]).filter(|l| l.name == old) {
             l.name = new.clone();
         }
         self.director.rename_home(old, &new);
@@ -772,7 +778,7 @@ impl CompositePlugin {
 
     /// A phone paired again under a new id keeps its tiles, in the picture and in every saved layout.
     fn follow_source(&mut self, host: &mut dyn Host, old: &str, new: &str) {
-        for layout in self.layouts.iter_mut().chain(&mut self.left).chain(&mut self.draft).chain(self.deleted.as_mut().map(|(_, l)| l)).chain([&mut self.layout]) {
+        for layout in self.layouts.iter_mut().chain(&mut self.left).chain(&mut self.draft).chain(self.lost.iter_mut().map(|l| &mut l.layout)).chain([&mut self.layout]) {
             // One layout can have the new entry in it already, and a stream is in a picture once
             if !layout.tiles.iter().any(|t| t.source_id == new) {
                 layout.tiles.iter_mut().filter(|t| t.source_id == old).for_each(|t| t.source_id = new.to_string());
@@ -785,7 +791,8 @@ impl CompositePlugin {
 
     pub fn delete_layout(&mut self, host: &mut dyn Host, name: &str) {
         let Some(at) = self.layouts.iter().position(|l| l.name == name) else { return };
-        self.deleted = Some((at, self.layouts.remove(at)));
+        let layout = self.layouts.remove(at);
+        self.lost.push(Lost { layout, from: Some(at) });
         // the home layout is gone: the next one picked, or the one shown when it's looked at again, is home
         if self.director.home() == name {
             self.director.reset();
@@ -796,11 +803,37 @@ impl CompositePlugin {
         host.schedule_save();
     }
 
-    /// Undo for delete_layout: the last one is back where it was.
+    /// Undo in the list of layouts: the deleted one is back where it was, or the editor has the changes again.
     fn bring_back(&mut self, host: &mut dyn Host) {
-        let Some((at, layout)) = self.deleted.take().filter(|_| self.layouts.len() < MAX_LAYOUTS) else { return };
-        self.layouts.insert(at.min(self.layouts.len()), layout);
-        self.layouts_changed(host);
+        let Some(Lost { layout, from }) = self.lost.pop() else { return };
+        if let Some(at) = from {
+            if self.layouts.len() < MAX_LAYOUTS {
+                self.layouts.insert(at.min(self.layouts.len()), layout);
+            }
+            return self.layouts_changed(host);
+        }
+        self.let_go_of_tile();
+        let goes_out = !self.drafts() || self.layout.name == layout.name;
+        if goes_out || self.draft.is_some() {
+            self.lose_changes();
+        }
+        if goes_out {
+            self.draft = None;
+            return self.switch_layout(host, layout);
+        }
+        self.draft = Some(layout);
+        self.show(host);
+        host.schedule_save();
+    }
+
+    /// The editor is about to have something else: what isn't saved in it can be brought back.
+    fn lose_changes(&mut self) {
+        let layout = self.edited();
+        let unsaved = if layout.name.is_empty() { !layout.tiles.is_empty() } else { self.names().contains(&layout.name) && self.saved_as(layout).is_empty() };
+        if unsaved {
+            let layout = layout.clone();
+            self.lost.push(Lost { layout, from: None });
+        }
     }
 
     /// Saves the layout in the editor once more under the next free name, and opens that one.
@@ -869,6 +902,10 @@ impl CompositePlugin {
     fn open_layout(&mut self, host: &mut dyn Host, name: &str) {
         self.let_go_of_tile();
         let changed = self.edited().name == name;
+        // The one that goes out is only left, with its changes, unless it's the one clicked
+        if self.draft.is_some() || !self.drafts() || self.layout.name == name {
+            self.lose_changes();
+        }
         if self.drafts() {
             // The one that goes out is edited as it is, and clicked again it's the saved one once more
             if self.layout.name != name {
@@ -1351,7 +1388,7 @@ impl Plugin for CompositePlugin {
         self.layouts = clean_layouts(cfg.get("layouts").unwrap_or(&Value::Null));
         self.pick_shows = cfg.get("pick_shows") == Some(&Value::Bool(true));
         self.draft = cfg.get("draft").and_then(clean_layout);
-        self.deleted = None;
+        self.lost.clear();
         self.apply(cfg);
         self.pending = true;
         Ok(())

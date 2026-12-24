@@ -437,6 +437,7 @@ export component TelescopeWindow inherits Window {
     in property <string> picture-title;
     in property <string> picture-status;
     in property <bool> picture-unseen;
+    in property <bool> picture-changed;
     in property <string> picture-show-text;
     in property <bool> picture-can-show;
     // How big a place's picture is drawn
@@ -732,6 +733,7 @@ const BODY_BOTTOM: &str = r#"        }
         picture-title: root.picture-title;
         picture-status: root.picture-status;
         picture-unseen: root.picture-unseen;
+        picture-changed: root.picture-changed;
         picture-show-text: root.picture-show-text;
         picture-can-show: root.picture-can-show;
         pick(i) => { root.camera-pick(i); }

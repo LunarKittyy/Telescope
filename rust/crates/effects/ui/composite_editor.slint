@@ -549,7 +549,7 @@ component StreamLine inherits HeldRow {
                     icon: Icons.trash;
                     label: @tr("Take out");
                     tip: @tr("Take out");
-                    tip-detail: @tr("Stop this camera. You can start it again from Add stream.");
+                    tip-detail: @tr("Stop this camera. You can start it again from Add a camera.");
                     clicked => { root.leave-clicked(); }
                 }
             }
@@ -606,9 +606,11 @@ export component CompositeEditor inherits Rectangle {
     in property <[LayoutRow]> layouts;
     in property <bool> saved;
     in property <bool> changed;
-    // The layout deleted last ("" for none) and where it was, for Undo
-    in property <string> deleted-name;
-    in property <int> deleted-at: -1;
+    // The layout deleted last, or whose changes were left behind last, and which row it has, for Undo
+    in property <bool> lost-shown;
+    in property <bool> lost-deleted;
+    in property <string> lost-name;
+    in property <int> lost-at;
     // The sources that aren't used yet, then Add a source
     in property <[string]> add-items;
     in property <[string]> add-icons;
@@ -947,13 +949,13 @@ export component CompositeEditor inherits Rectangle {
                     action-tip-detail: @tr("Save what you see here under a new name.");
                     action-enabled: root.tiles.length > 0;
                     action => { root.save-clicked(); }
-                    if layouts.length > 0 || deleted-name != "": layout-list := HeldList {
+                    if layouts.length > 0 || lost-shown: layout-list := HeldList {
                         row-h: Theme.u(21);
                         gap: Theme.u(2.5);
                         count: layouts.length;
-                        // The deleted one's row, with Undo, stays where it was
-                        property <int> gone-at: deleted-name != "" ? min(deleted-at, layouts.length) : 10000;
-                        height: (layouts.length + (deleted-name != "" ? 1 : 0)) * self.pitch - self.gap;
+                        // Undo has a row too, where the deleted one was or under the one that was changed
+                        property <int> gone-at: lost-shown ? min(lost-at, layouts.length) : 10000;
+                        height: (layouts.length + (lost-shown ? 1 : 0)) * self.pitch - self.gap;
                         accessible-role: list;
                         accessible-label: @tr("Layouts");
                         moved(from, to) => { root.layout-moved(from, to); }
@@ -974,7 +976,7 @@ export component CompositeEditor inherits Rectangle {
                             drag-moved(top) => { layout-list.follow(top); }
                             drag-ended => { layout-list.end(); }
                         }
-                        if deleted-name != "": Rectangle {
+                        if lost-shown: Rectangle {
                             x: 0px;
                             y: layout-list.gone-at * layout-list.pitch;
                             width: parent.width;
@@ -982,10 +984,10 @@ export component CompositeEditor inherits Rectangle {
                             HorizontalLayout {
                                 padding-left: Theme.u(5);
                                 spacing: Theme.u(5);
-                                Text { text: @tr("Deleted") + ": " + deleted-name; horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; }
+                                Text { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; }
                                 VerticalLayout {
                                     alignment: center;
-                                    Button { text: @tr("Undo"); accessible-label: @tr("Undo") + ": " + deleted-name; tip: @tr("Undo"); tip-detail: @tr("Bring the deleted layout back. That works until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }
+                                    Button { text: @tr("Undo"); accessible-label: lost-name != "" ? @tr("Undo") + ": " + lost-name : @tr("Undo"); tip: @tr("Undo"); tip-detail: lost-deleted ? @tr("Bring the deleted layout back. That works until this window is closed.") : @tr("Bring the changes back. That works until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }
                                 }
                             }
                         }
@@ -1080,7 +1082,7 @@ export component CompositeEditor inherits Rectangle {
                         follows: true;
                         enabled: add-enabled;
                         tip: @tr("Add a camera");
-                        tip-detail: add-enabled ? @tr("It starts right away and needs no virtual camera of its own.") : @tr("Telescope runs four cameras at once. Take one out first.");
+                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs four cameras at once. Take one out first.");
                         picked(i) => { root.add-camera(i); }
                     }
                 }

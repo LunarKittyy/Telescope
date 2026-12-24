@@ -746,6 +746,9 @@ msgstr "Криві яскравості, тону та насиченості."
 msgid "Bring forward"
 msgstr "Перемістити вперед"
 
+msgid "Bring the changes back. That works until this window is closed."
+msgstr ""
+
 msgid "Bring the deleted layout back. That works until this window is closed."
 msgstr ""
 
@@ -977,6 +980,9 @@ msgstr ""
 msgid "Changed since it was saved. Click it to undo those changes."
 msgstr ""
 
+msgid "Changes discarded"
+msgstr ""
+
 msgid "Channel"
 msgstr "Канал"
 
@@ -1196,6 +1202,9 @@ msgstr "Найбільше допоможе закриття програми."
 
 msgid "Closing other programs will help."
 msgstr "Закриття інших програм допоможе."
+
+msgid "Closing this doesn't stop a camera."
+msgstr ""
 
 msgid "Cloudy"
 msgstr "Хмарно"
@@ -1992,9 +2001,6 @@ msgstr "Редагувати зображення"
 
 msgid "Edit source"
 msgstr "Редагувати джерело"
-
-msgid "Edit the picture"
-msgstr ""
 
 #, python-brace-format
 msgid "Edit {name}"
@@ -3017,6 +3023,9 @@ msgstr[0] "Потрібен плагін {plugins}, якого немає в ц�
 msgstr[1] "Потрібні плагіни {plugins}, яких немає в цій версії Telescope."
 msgstr[2] "Потрібні плагіни {plugins}, яких немає в цій версії Telescope."
 
+msgid "It needs no virtual camera of its own. While others stream it starts right away."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
@@ -3029,9 +3038,6 @@ msgid_plural "They ran into errors and are off until Telescope restarts. Everyth
 msgstr[0] "Плагін спричинив помилку й вимкнений до перезапуску Telescope. Решта працює далі."
 msgstr[1] "Плагіни спричинили помилки й вимкнені до перезапуску Telescope. Решта працює далі."
 msgstr[2] "Плагіни спричинили помилки й вимкнені до перезапуску Telescope. Решта працює далі."
-
-msgid "It starts right away and needs no virtual camera of its own."
-msgstr ""
 
 msgid "It starts when this layout is shown."
 msgstr ""
@@ -6589,7 +6595,7 @@ msgstr "Спочатку зупиніть трансляції, що йдуть 
 msgid "Stop the streams going to them first."
 msgstr "Спершу зупиніть трансляції, які йдуть на них."
 
-msgid "Stop this camera. You can start it again from Add stream."
+msgid "Stop this camera. You can start it again from Add a camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."

@@ -597,7 +597,7 @@ component StreamTile inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-card; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.focus-requested(); } }
-    Tip { says: data.joined ? @tr("Edit the picture") : data.focused ? "" : @tr("Show settings"); detail: data.focused ? "" : data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    Tip { says: data.joined ? @tr("Edit picture") : data.focused ? "" : @tr("Show settings"); detail: data.focused ? "" : data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     lay := HorizontalLayout {
         padding-left: Theme.u(4);
         padding-right: Theme.u(3);
@@ -637,7 +637,7 @@ component StreamTile inherits Rectangle {
             IconButton { raised: true;
                 icon: data.joined ? Icons.pencil : Icons.v-close;
                 icon-size: data.joined ? Theme.icon : Theme.icon-small;
-                label: data.joined ? @tr("Edit the picture") : data.stop-label;
+                label: data.joined ? @tr("Edit picture") : data.stop-label;
                 tip: self.label;
                 tip-detail: data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Only this one stops.");
                 clicked => { if (data.joined) { root.focus-requested(); } else { root.stop-requested(); } }
