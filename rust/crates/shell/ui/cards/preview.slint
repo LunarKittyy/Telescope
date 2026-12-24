@@ -270,7 +270,7 @@ export component PreviewCard inherits Rectangle {
                     icon: showing ? Icons.eye-off : Icons.eye;
                     label: toggle-text;
                     tip: showing ? @tr("Hide preview") : @tr("Show preview");
-                    tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : "";
+                    tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : @tr("Draw the picture here again. Other apps get it either way.");
                     shortcut: "show_hide";
                     enabled: !popout;
                     clicked => { root.toggle(); }

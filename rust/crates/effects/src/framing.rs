@@ -658,7 +658,7 @@ impl FramingPlugin {
                "room-tip": tr(ROOM_TIP), "hand-name": tr(HAND_NAME), "hand-detail": tr(HAND_DETAIL), "pick-name": tr("Follow one person"), "pick-text": tr("Pick someone"), "pick-again-text": tr("Pick someone else"),
                "pick-tip": tr("Click one person on the preview to follow only them."), "all-text": tr("Follow everyone"),
                "pick-blocked-tip": tr("People can't be picked while the preview shows a combined picture or another camera. Switch 3D or One picture off, or show a single camera."),
-               "all-tip": tr("Frame everyone in view again."), "fits": fits.join("\n")})
+               "all-tip": tr("Drop the person you picked and frame everyone in view."), "fits": fits.join("\n")})
     }
 
     fn state_props(&self) -> Value {

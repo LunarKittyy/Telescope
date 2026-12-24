@@ -877,6 +877,7 @@ export component CompositeEditor inherits Window {
                                 label-width: Theme.u(36);
                                 hue: Theme.plugin-hue("streaming");
                                 label: @tr("Zoom");
+                                tip-detail: @tr("Show a smaller part of this stream, larger.");
                                 tip-hint: @tr("Scroll to zoom and drag with the right mouse button to move. Double-click to reset.");
                                 minimum: 100;
                                 maximum: zoom-max;
@@ -893,7 +894,7 @@ export component CompositeEditor inherits Window {
                                 maximum: radius-max;
                                 value: radius;
                                 readout: radius-text;
-                                tip-detail: @tr("How round the corners are.");
+                                tip-detail: @tr("Round the corners of this stream. At 0 they're square.");
                                 has-default: true;
                                 default-value: 0;
                                 moved(v) => { root.radius-moved(v); }
@@ -905,7 +906,7 @@ export component CompositeEditor inherits Window {
                                 maximum: border-max;
                                 value: border;
                                 readout: border-text;
-                                tip-detail: @tr("How thick the border is.");
+                                tip-detail: @tr("Draw a line around this stream. At 0 there's none.");
                                 has-default: true;
                                 default-value: 0;
                                 moved(v) => { root.border-moved(v); }
@@ -932,6 +933,7 @@ export component CompositeEditor inherits Window {
                                         maximum: 255;
                                         value: channels[i];
                                         readout: channels[i];
+                                        tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
                                         moved(v) => { root.channel-moved(i, v); }
                                     }
                                 }
@@ -977,6 +979,7 @@ export component CompositeEditor inherits Window {
                                 maximum: 255;
                                 value: channels[i];
                                 readout: channels[i];
+                                tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
                                 moved(v) => { root.channel-moved(i, v); }
                             }
                         }

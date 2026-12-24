@@ -318,7 +318,7 @@ component FoundLine inherits Rectangle {
                 min-width: Theme.u(42);
                 accessible-label: item.add-label;
                 tip: @tr("Add");
-                tip-detail: @tr("Add it to your sources.");
+                tip-detail: @tr("Put it in the source picker, ready to stream from.");
                 clicked => { root.add(); }
             }
         }
@@ -1164,6 +1164,7 @@ export component ConnectionCard inherits Card {
                     checked: root.vcam-persist;
                     toggled(on) => { root.vcam-persist = on; }
                     label: @tr("Also switch it on at every startup");
+                    tip: @tr("Without it you're asked for your password again after a restart.");
                 }
                 Text {
                     text: @tr("Also switch it on at every startup");
@@ -1342,14 +1343,14 @@ component SourceLine inherits Rectangle {
                 icon: Icons.trash;
                 label: item.remove-label;
                 tip: @tr("Remove");
-                tip-detail: @tr("Take this source off your list.");
+                tip-detail: @tr("You're asked before anything is deleted.");
                 clicked => { root.remove(); }
             }
             if item.hideable: IconButton {
                 icon: item.hidden ? Icons.eye-off : Icons.eye;
                 label: item.eye-label;
                 tip: item.hidden ? @tr("Show in the picker") : @tr("Hide from the picker");
-                tip-detail: item.hidden ? "" : @tr("It stays in your sources.");
+                tip-detail: item.hidden ? @tr("Its name and settings are the same as before.") : @tr("It stays in your sources.");
                 clicked => { root.toggle(); }
             }
         }
@@ -1525,6 +1526,7 @@ export component SourcesTab inherits VerticalLayout {
                     text: root.name-text;
                     label: @tr("Name");
                     tip: @tr("Name");
+                    tip-detail: @tr("Shown in the source picker.");
                     init => { self.focus-all(); }
                     edited(text) => {
                         if (text.character-count > 64) {

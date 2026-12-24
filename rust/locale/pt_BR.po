@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Um registro do que o app fez para ajudar a identificar um problema"
 
+msgid "A smaller share is sharper but noisier."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Um boneco de palito toma o seu lugar."
 
@@ -196,9 +199,6 @@ msgstr "Adicione contraste aos detalhes médios para que uma imagem opaca pareç
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Adicione granulação que se move a cada quadro e é mais intensa nos tons médios, como filme."
-
-msgid "Add it to your sources."
-msgstr "Adicione-a às suas fontes."
 
 msgid "Add keyboard shortcut…"
 msgstr "Adicionar atalho de teclado…"
@@ -1098,6 +1098,9 @@ msgstr "Limpar roteiro"
 msgid "Clear the current layout without touching saved layouts."
 msgstr "Limpe o layout atual sem alterar os layouts salvos."
 
+msgid "Clear the key to press another"
+msgstr ""
+
 msgid "Clear zones"
 msgstr "Limpar zonas"
 
@@ -1109,6 +1112,9 @@ msgstr "Clique em Iniciar transmissão no canto superior direito desta janela."
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Clique em uma cor na pré-visualização. Esc cancela."
+
+msgid "Click a corner or the bottom centre in the small frame."
+msgstr ""
 
 msgid "Click a point on the picture. Esc cancels."
 msgstr "Clique em um ponto da imagem. Esc cancela."
@@ -1133,6 +1139,9 @@ msgstr "Clique na tela atrás de você na pré-visualização. Esc cancela."
 
 msgid "Click to clear"
 msgstr "Clique para limpar"
+
+msgid "Click to pick another folder."
+msgstr ""
 
 msgid "Clipped"
 msgstr "Estourado"
@@ -1861,6 +1870,12 @@ msgstr "Arraste para mover. Clique duas vezes para centralizar."
 msgid "Drag towards a colour to add it."
 msgstr "Arraste na direção de uma cor para adicioná-la."
 
+msgid "Draw a line around this stream. At 0 there's none."
+msgstr ""
+
+msgid "Draw the picture here again. Other apps get it either way."
+msgstr ""
+
 msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr ""
 
@@ -1875,6 +1890,9 @@ msgstr "Solte um cartão aqui"
 
 msgid "Drop the colour curve Match made and leave the phones' exposure as it is."
 msgstr "Descarte a curva de cores criada pelo Combinar e mantenha a exposição dos celulares como está."
+
+msgid "Drop the person you picked and frame everyone in view."
+msgstr ""
 
 msgid "Dropped"
 msgstr "Descartados"
@@ -1913,6 +1931,9 @@ msgstr "EV entre fotos"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Cada faixa da imagem fica um pouco atrás da anterior."
+
+msgid "Each camera can show a different name."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Eventos e atualizações de cartão de cada plugin"
@@ -2252,6 +2273,9 @@ msgstr "Seguir uma pessoa"
 msgid "Follow your body"
 msgstr "Seguir seu corpo"
 
+msgid "Follows the height of the picture and looks the same at 720p and 4K."
+msgstr ""
+
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr "Para Android, scrcpy via Wi-Fi"
 
@@ -2267,9 +2291,6 @@ msgstr "Encontrados na sua rede"
 #, python-brace-format
 msgid "Found {device}"
 msgstr "{device} encontrado"
-
-msgid "Frame everyone in view again."
-msgstr "Enquadre todas as pessoas visíveis de novo."
 
 msgid "Frame rate"
 msgstr "Quadros/s"
@@ -2592,6 +2613,12 @@ msgstr "Mais contraste"
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "Um ganho mais alto deixa a imagem mais clara, mas com mais granulação."
 
+msgid "Higher hides more of the room behind you."
+msgstr ""
+
+msgid "Higher is sharper but needs a faster connection and more of the computer."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "Uma qualidade mais alta gera arquivos JPEG maiores e mais nítidos."
 
@@ -2652,8 +2679,8 @@ msgstr "Quanto a borda de cima da transmissão está afastada do topo da imagem,
 msgid "How fast the text scrolls on the phone."
 msgstr "A velocidade com que o texto rola no celular."
 
-msgid "How long a transition takes."
-msgstr "Quanto tempo dura uma transição."
+msgid "How long a transition takes, from 0.1 to 3 seconds."
+msgstr ""
 
 msgid "How long the light trails last."
 msgstr "Quanto tempo duram os rastros de luz."
@@ -2682,9 +2709,6 @@ msgstr "Quantos quadros passam entre uma ponta e outra da imagem."
 msgid "How many frames to look at before stacking the sharpest ones."
 msgstr "Quantos quadros analisar antes de empilhar os mais nítidos."
 
-msgid "How many photos to take before the run ends."
-msgstr "Quantas fotos tirar antes de a série terminar."
-
 msgid "How many pictures a second the browser sends."
 msgstr "Quantas imagens por segundo o navegador envia."
 
@@ -2702,6 +2726,9 @@ msgstr ""
 
 msgid "How much each press changes it"
 msgstr "Quanto cada toque altera"
+
+msgid "How much of it is in the colour, from 0 to 255."
+msgstr ""
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Quanto da transmissão é cortada embaixo, em porcentagem da altura."
@@ -2727,9 +2754,6 @@ msgstr "Como funcionam os plugins"
 msgid "How quickly the framing follows when you move."
 msgstr "A velocidade com que o enquadramento acompanha você quando se move."
 
-msgid "How round the corners are."
-msgstr "O arredondamento dos cantos."
-
 msgid "How round the corners of cards and controls are"
 msgstr "Arredondamento dos cantos de cartões e controles"
 
@@ -2739,17 +2763,11 @@ msgstr "Nitidez da imagem agora e a melhor até aqui. Gire o foco até o maior n
 msgid "How soft the edge around you is."
 msgstr "A suavidade da borda ao seu redor."
 
-msgid "How strongly the LUT is applied."
-msgstr "A intensidade com que a LUT é aplicada."
-
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
 msgstr "Como a imagem passa de um layout para o outro. Planar move os blocos para os novos lugares, e as outras misturam as duas imagens."
 
 msgid "How the request is sent"
 msgstr "Como a requisição é enviada"
-
-msgid "How thick the border is."
-msgstr "A espessura da borda."
 
 msgid "How to fix it"
 msgstr "Como resolver"
@@ -2942,6 +2960,9 @@ msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "It starts in the tray without opening the window."
+msgstr ""
+
 msgid "It stays in your sources."
 msgstr ""
 
@@ -2949,6 +2970,9 @@ msgid "It switches on with your first picture and at every startup after that, w
 msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
+
+msgid "Its name and settings are the same as before."
 msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
@@ -2959,6 +2983,9 @@ msgstr ""
 
 msgid "JPEG"
 msgstr "JPEG"
+
+msgid "JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger."
+msgstr ""
 
 msgid "JPEG quality"
 msgstr "Qualidade do JPEG"
@@ -2986,9 +3013,6 @@ msgstr "Mantém o flash do celular aceso como lanterna."
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Mantém a imagem como está quando o celular é girado."
-
-msgid "Keep the shortcut working when another app is in front"
-msgstr "Mantenha o atalho funcionando quando outro app estiver em primeiro plano"
 
 msgid "Keep this copy where it is"
 msgstr "Manter esta cópia onde está"
@@ -3301,9 +3325,6 @@ msgstr "Procura códigos QR na imagem."
 msgid "Look for a new version of Telescope."
 msgstr "Procura uma nova versão do Telescope."
 
-msgid "Look for a new version once a day"
-msgstr "Procurar uma nova versão uma vez ao dia"
-
 msgid "Looking for phones…"
 msgstr "Procurando celulares…"
 
@@ -3343,6 +3364,12 @@ msgstr "Reduzir taxa de quadros"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+msgid "Lower it if the picture stutters or the room is dark."
+msgstr ""
+
+msgid "Lower it to mix in more of the picture without the LUT."
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -3623,6 +3650,9 @@ msgstr "Move a visão para cima ou para baixo."
 
 msgid "Move through the script"
 msgstr "Navegar pelo roteiro"
+
+msgid "Move, resize and crop the streams and save the result as a layout."
+msgstr ""
 
 msgid "Moved to the graphics card"
 msgstr "Movido para a placa de vídeo"
@@ -3955,6 +3985,9 @@ msgstr "Ainda não disparou nada"
 msgid "Nothing in it"
 msgstr "Vazio"
 
+msgid "Nothing is installed until you click Update"
+msgstr ""
+
 msgid "Nothing matches every word. These match some of the words."
 msgstr "Nada corresponde a todas as palavras. Estes correspondem a algumas das palavras."
 
@@ -4211,9 +4244,6 @@ msgstr "Abra a página do Telescope no navegador novamente."
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
-msgid "Open the editor for the layout."
-msgstr "Abre o editor de layout."
-
 msgid "Open the folder the stacks are saved in."
 msgstr "Abra a pasta onde as pilhas são salvas."
 
@@ -4246,6 +4276,9 @@ msgstr "Opção"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Ou conecte o celular por USB. Isso precisa da depuração USB."
+
+msgid "Other apps don't get this key while Telescope runs"
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
@@ -4540,11 +4573,23 @@ msgstr "Escolher outra pessoa"
 msgid "Pick the colour that goes behind you."
 msgstr "Escolha a cor que fica atrás de você."
 
+msgid "Pick the one on the same network as the device."
+msgstr ""
+
+msgid "Pick the one on the same network as the headset."
+msgstr ""
+
+msgid "Pick the one on the same network as the other device."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "Escolha a imagem que fica atrás de você."
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Escolha qual câmera do celular transmitir."
+
+msgid "Pick which of the phone's microphones to use."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Escolha qual celular receberá o app quando mais de um estiver conectado"
@@ -4776,6 +4821,9 @@ msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Coloca uma cor ou uma imagem onde estava o fundo."
+
+msgid "Put it in the source picker, ready to stream from."
+msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Coloque as transmissões que você executa lado a lado ou uma dentro da outra em uma única câmera virtual."
@@ -5225,6 +5273,9 @@ msgstr "Sincronização aproximada"
 msgid "Round"
 msgstr "Redondo"
 
+msgid "Round the corners of this stream. At 0 they're square."
+msgstr ""
+
 msgid "Round trip, jitter and clock offset"
 msgstr "Ida e volta, jitter e diferença de relógio"
 
@@ -5554,6 +5605,9 @@ msgstr "Defina quanto de você aparece na imagem, desde apenas a cabeça até o 
 msgid "Set how wide the detail Sharpen picks up is."
 msgstr "Defina a largura dos detalhes capturados pela Nitidez."
 
+msgid "Set it lower to be warned earlier."
+msgstr ""
+
 msgid "Set keys for Telescope's controls, including ones that work in other apps."
 msgstr "Defina teclas para os controles do Telescope, incluindo teclas que funcionem em outros apps."
 
@@ -5819,12 +5873,6 @@ msgstr "Exibir"
 msgid "Show a horizon line from the phone's motion sensors."
 msgstr "Mostra uma linha do horizonte usando os sensores de movimento do celular."
 
-msgid "Show a notification when a QR code is read"
-msgstr "Exibir uma notificação quando um código QR for lido"
-
-msgid "Show a notification when streaming stops automatically"
-msgstr "Mostrar uma notificação quando a transmissão parar automaticamente"
-
 msgid "Show a notification when the battery is low."
 msgstr "Mostra uma notificação quando a bateria estiver fraca."
 
@@ -5833,6 +5881,9 @@ msgstr "Mostra uma notificação quando o celular estiver quente demais."
 
 msgid "Show a picture behind the streams instead of the colour."
 msgstr "Mostra uma imagem atrás das transmissões em vez da cor."
+
+msgid "Show a smaller part of this stream, larger."
+msgstr ""
 
 msgid "Show all plugins"
 msgstr "Mostrar todos os plugins"
@@ -5848,6 +5899,9 @@ msgstr "Mostra focus peaking, zebras, cor falsa, escopos, guias e nível na pré
 
 msgid "Show hands"
 msgstr "Mostrar mãos"
+
+msgid "Show in a notification how long no app used the camera"
+msgstr ""
 
 msgid "Show in the picker"
 msgstr "Mostrar na lista de fontes"
@@ -5900,6 +5954,9 @@ msgstr "Mostrar a tela de espera"
 msgid "Show this stream's settings in the cards."
 msgstr "Mostra as configurações desta transmissão nos cartões."
 
+msgid "Show what was copied in a notification, also while another app is in front"
+msgstr ""
+
 msgid "Show your name and pronouns in a corner of the picture."
 msgstr "Mostra seu nome e pronomes em um canto da imagem."
 
@@ -5919,6 +5976,9 @@ msgstr "Mostrar {name} na lista de fontes"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Exibida em {size}"
+
+msgid "Shown in the source picker."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Embaralhar"
@@ -6679,9 +6739,6 @@ msgstr "Capture o ambiente vazio e depois entre novamente."
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Faça a sequência de foco entre as duas alças, do foco mais distante à esquerda ao mais próximo à direita. A marca mostra onde o celular está focado agora."
 
-msgid "Take this source off your list."
-msgstr "Tire esta fonte da sua lista."
-
 msgid "Take this stream out of the picture."
 msgstr "Tire esta transmissão da imagem."
 
@@ -7151,9 +7208,6 @@ msgstr "O endereço precisa começar com http:// ou https://"
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
 msgstr "O endereço tem o formato 192.168.1.20:37099, com a porta depois dos dois-pontos. Copie-o da tela de pareamento do celular."
 
-msgid "The address of this computer that the link uses."
-msgstr "O endereço deste computador que o link usa."
-
 msgid "The app"
 msgstr "O aplicativo"
 
@@ -7346,17 +7400,11 @@ msgstr "A instalação do driver encontrou um erro ao executar como administrado
 msgid "The exact value to set"
 msgstr "O valor exato a definir"
 
-msgid "The file type photos are saved as."
-msgstr "O tipo de arquivo em que as fotos são salvas."
-
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "A pasta precisa ter o mesmo nome do plugin, usando apenas letras minúsculas, dígitos e _ (começando com uma letra)."
-
-msgid "The folder path photos are saved in."
-msgstr "O caminho da pasta onde as fotos são salvas."
 
 msgid "The graphics card"
 msgstr "A placa de vídeo"
@@ -7700,6 +7748,9 @@ msgstr "O resultado pode oscilar com a câmera no automático."
 msgid "The right picture's brightness and colour now follow the left one's."
 msgstr "O brilho e as cores da imagem da direita agora seguem os da esquerda."
 
+msgid "The run ends after this many. More photos bring out fainter things."
+msgstr ""
+
 msgid "The script is on the phone's screen."
 msgstr "O roteiro está na tela do celular."
 
@@ -7720,9 +7771,6 @@ msgstr "O emissor não está compartilhando uma imagem. Verifique se ele está e
 
 msgid "The sender stopped. It tries again with the next picture."
 msgstr "O envio parou. Ele tenta de novo com a próxima imagem."
-
-msgid "The sharpest share of the frames that gets stacked."
-msgstr "A parte mais nítida dos quadros que são empilhados."
 
 msgid "The sheet as the camera sees it"
 msgstr "A folha como a câmera a vê"
@@ -7762,9 +7810,6 @@ msgstr "A transmissão parou inesperadamente"
 msgid "The teleprompter only works with a phone as the camera."
 msgstr "O teleprompter só funciona com um celular como câmera."
 
-msgid "The temperature that counts as too hot."
-msgstr "A temperatura considerada quente demais."
-
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "As duas imagens foram capturadas com menos de meio quadro de diferença."
 
@@ -7781,9 +7826,6 @@ msgstr "Não foi possível ler as informações de atualização."
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "A atualização não foi instalada enquanto {file} está em uso. Tente novamente após reiniciar."
-
-msgid "The version of Telescope you're running"
-msgstr "A versão do Telescope em execução"
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "O vídeo está pausado enquanto o celular tira uma foto"
@@ -8302,6 +8344,9 @@ msgstr "Ligar a câmera do celular novamente."
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Desliga a câmera do celular e continua transmitindo o microfone."
 
+msgid "Turn the picture by hand. Auto-rotate is added on top."
+msgstr ""
+
 msgid "Turn the picture over when the phone is turned upside down."
 msgstr "Vire a imagem quando o celular for virado de cabeça para baixo."
 
@@ -8399,6 +8444,9 @@ msgstr "As alterações feitas pela IA foram desfeitas, exceto {n} que não pude
 
 msgid "Undo"
 msgstr "Desfazer"
+
+msgid "Undo brings it back."
+msgstr ""
 
 msgid "Undo what the AI changed"
 msgstr "Desfazer o que a IA alterou"
@@ -8868,9 +8916,6 @@ msgstr "Qual API gráfica é testada primeiro"
 msgid "Which graphics card Telescope uses"
 msgstr "Qual placa de vídeo o Telescope usa"
 
-msgid "Which of this computer's addresses the code points to."
-msgstr "Para qual dos endereços deste computador o código aponta."
-
 msgid "Which of this computer's addresses the link uses"
 msgstr "Qual dos endereços deste computador o link usa"
 
@@ -8962,6 +9007,9 @@ msgstr "Sem a captura do Spout, os emissores não aparecem na lista de fontes e 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Sem o Envio Spout, o cartão Envio Spout desaparece e nenhuma imagem é compartilhada."
 
+msgid "Without it you're asked for your password again after a restart."
+msgstr ""
+
 msgid "Work out the shape from the corners."
 msgstr "Calcula o formato a partir dos cantos."
 
@@ -9018,6 +9066,9 @@ msgid_plural "You turned these off in Plugins."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "You're asked before anything is deleted."
+msgstr ""
+
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Seu ambiente de desktop pede que você confirme os atalhos globais e você pode alterar as teclas nas configurações do ambiente de desktop. A tecla atribuída pelo ambiente de desktop é exibida ao lado de cada atalho."
 
@@ -9047,6 +9098,9 @@ msgstr "Sua senha é necessária."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Seu celular está no cabo. O Telescope pode usar o USB direto, com menos atraso."
+
+msgid "Your phone needs the same version"
+msgstr ""
 
 msgid "Your saved presets aren't deleted."
 msgstr ""
@@ -10335,6 +10389,9 @@ msgstr "∞"
 #~ msgid "Add device"
 #~ msgstr "Adicionar dispositivo"
 
+#~ msgid "Add it to your sources."
+#~ msgstr "Adicione-a às suas fontes."
+
 #~ msgid "Add phone"
 #~ msgstr "Adicionar celular"
 
@@ -10779,6 +10836,9 @@ msgstr "∞"
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Código encontrado. Clique em Copiar para colocá-lo na área de transferência."
 
+#~ msgid "Frame everyone in view again."
+#~ msgstr "Enquadre todas as pessoas visíveis de novo."
+
 #~ msgid "Frames between one end of the picture and the other"
 #~ msgstr "Quadros entre uma ponta da imagem e a outra"
 
@@ -10905,11 +10965,17 @@ msgstr "∞"
 #~ msgid "How far the Zoom slider goes. Zoom beyond the phone's own range is cropped on this computer."
 #~ msgstr "Até onde vai o controle de Zoom. O zoom além do alcance do próprio celular é cortado neste computador."
 
+#~ msgid "How long a transition takes."
+#~ msgstr "Quanto tempo dura uma transição."
+
 #~ msgid "How long no app can use the camera before the stream stops."
 #~ msgstr "Quanto tempo nenhum app pode usar a câmera antes de a transmissão parar."
 
 #~ msgid "How long the light trails last"
 #~ msgstr "Quanto tempo duram os rastros de luz"
+
+#~ msgid "How many photos to take before the run ends."
+#~ msgstr "Quantas fotos tirar antes de a série terminar."
 
 #~ msgid "How much of the LUT's look goes on the picture"
 #~ msgstr "O quanto do visual do LUT é aplicado à imagem"
@@ -10923,8 +10989,17 @@ msgstr "∞"
 #~ msgid "How quickly the framing catches up when you move"
 #~ msgstr "A rapidez com que o enquadramento acompanha quando você se move"
 
+#~ msgid "How round the corners are."
+#~ msgstr "O arredondamento dos cantos."
+
 #~ msgid "How soft the edge around you is"
 #~ msgstr "O quanto a borda ao seu redor é suave"
+
+#~ msgid "How strongly the LUT is applied."
+#~ msgstr "A intensidade com que a LUT é aplicada."
+
+#~ msgid "How thick the border is."
+#~ msgstr "A espessura da borda."
 
 #~ msgid "If Discord, Zoom or a similar app was already open, quit it fully (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
 #~ msgstr "Se o Discord, Zoom ou um app parecido já estava aberto, feche-o por completo (fechar a janela não basta se ele continuar na bandeja do sistema) e abra novamente para ver a câmera."
@@ -11126,6 +11201,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Mantenha a página aberta com a tela ligada: os celulares pausam a câmera quando você sai do navegador."
 
+#~ msgid "Keep the shortcut working when another app is in front"
+#~ msgstr "Mantenha o atalho funcionando quando outro app estiver em primeiro plano"
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Salvar esta imagem com um nome"
 
@@ -11191,6 +11269,9 @@ msgstr "∞"
 
 #~ msgid "Look for QR codes in the picture"
 #~ msgstr "Procurar códigos QR na imagem"
+
+#~ msgid "Look for a new version once a day"
+#~ msgstr "Procurar uma nova versão uma vez ao dia"
 
 #~ msgid "Looking at the picture"
 #~ msgstr "Analisando a imagem"
@@ -11508,6 +11589,9 @@ msgstr "∞"
 
 #~ msgid "Open the app on the phone first."
 #~ msgstr "Abra o app no celular primeiro."
+
+#~ msgid "Open the editor for the layout."
+#~ msgstr "Abre o editor de layout."
 
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Abre o log completo. Ele fica na pasta temporária, que o sistema limpa."
@@ -11860,6 +11944,12 @@ msgstr "∞"
 #~ msgid "Sharper, more data"
 #~ msgstr "Mais nítido, mais dados"
 
+#~ msgid "Show a notification when a QR code is read"
+#~ msgstr "Exibir uma notificação quando um código QR for lido"
+
+#~ msgid "Show a notification when streaming stops automatically"
+#~ msgstr "Mostrar uma notificação quando a transmissão parar automaticamente"
+
 #~ msgid "Show a notification when the battery runs low"
 #~ msgstr "Exibir uma notificação quando a bateria estiver fraca"
 
@@ -12111,6 +12201,9 @@ msgstr "∞"
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Capture o ambiente vazio primeiro para que você possa ser recortado."
 
+#~ msgid "Take this source off your list."
+#~ msgstr "Tire esta fonte da sua lista."
+
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Leva um pouco mais de tempo e altera apenas a foto, não o vídeo"
 
@@ -12249,6 +12342,9 @@ msgstr "∞"
 #~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
 #~ msgstr "O app do Telescope em {phone} mudou desde que você o pareou. Clique em Adicionar dispositivo para parear de novo."
 
+#~ msgid "The address of this computer that the link uses."
+#~ msgstr "O endereço deste computador que o link usa."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "O navegador avisa que a conexão não é privada: é o certificado deste computador. No iPhone, toque em Mostrar Detalhes e depois em visitar este site. No Chrome, toque em Avançado e depois em Continuar."
 
@@ -12299,8 +12395,14 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "A compilação existente não funciona mais. Recompile-a com o FFmpeg do seu sistema."
 
+#~ msgid "The file type photos are saved as."
+#~ msgstr "O tipo de arquivo em que as fotos são salvas."
+
 #~ msgid "The first stream switches it on, which asks for your password."
 #~ msgstr "A primeira transmissão liga a câmera virtual, o que pede a sua senha."
+
+#~ msgid "The folder path photos are saved in."
+#~ msgstr "O caminho da pasta onde as fotos são salvas."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "O log completo, na pasta temporária (o sistema a limpa)."
@@ -12458,6 +12560,9 @@ msgstr "∞"
 #~ msgid "The resolution, frame rate and format of the stream."
 #~ msgstr "A resolução, taxa de quadros e formato da transmissão."
 
+#~ msgid "The sharpest share of the frames that gets stacked."
+#~ msgstr "A parte mais nítida dos quadros que são empilhados."
+
 #~ msgid "The shutter speed: slower is brighter but blurs movement."
 #~ msgstr "A velocidade do obturador: mais lenta deixa mais claro, mas borra o movimento."
 
@@ -12482,6 +12587,9 @@ msgstr "∞"
 #~ msgid "The temperature that counts as too hot"
 #~ msgstr "A temperatura considerada quente demais"
 
+#~ msgid "The temperature that counts as too hot."
+#~ msgstr "A temperatura considerada quente demais."
+
 #~ msgid "The update contains unexpected files, so it wasn't installed."
 #~ msgstr "A atualização contém arquivos inesperados, por isso não foi instalada."
 
@@ -12493,6 +12601,9 @@ msgstr "∞"
 
 #~ msgid "The version in this .zip takes its place with the same settings. Like any plugin you add it starts out switched off."
 #~ msgstr "A versão deste .zip substitui a atual e mantém as configurações. Como qualquer plugin que você adiciona, ela começa desativada."
+
+#~ msgid "The version of Telescope you're running"
+#~ msgstr "A versão do Telescope em execução"
 
 #~ msgid "The virtual camera, its size, extra cameras, video and microphone limits, and the Updates & About tab."
 #~ msgstr "A câmera virtual, seu tamanho, câmeras adicionais, limites de vídeo e microfone e a aba Atualizações e Sobre."
@@ -12747,6 +12858,9 @@ msgstr "∞"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "Para qual dos endereços deste computador o código aponta"
+
+#~ msgid "Which of this computer's addresses the code points to."
+#~ msgstr "Para qual dos endereços deste computador o código aponta."
 
 #~ msgid "Which of this computer's addresses the link points to"
 #~ msgstr "Para qual endereço deste computador o link aponta"

@@ -104,11 +104,13 @@ export component WebcamCard inherits Card {
     RailRow {
         icon: Icons.film;
         label: @tr("Frame rate");
+        tip-detail: @tr("Lower it if the picture stutters or the room is dark.");
         hue: root.hue;
         enabled: root.fps-enabled;
         ChoiceField {
             caption: @tr("Frame rate");
             tip: @tr("Frame rate");
+            tip-detail: @tr("Lower it if the picture stutters or the room is dark.");
             compact: true;
             items: root.fps-items;
             current <=> root.fps-current;
@@ -239,6 +241,7 @@ export component WebcamCard inherits Card {
                 current: root.tile-indexes[j];
                 enabled: tile.enabled;
                 tip: tile.label;
+                tip-detail: tile.tip;
                 previous-label: @tr("Previous");
                 next-label: @tr("Next");
                 step(by) => { root.control-step(tile.name, by); }

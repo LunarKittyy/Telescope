@@ -75,6 +75,7 @@ component Item inherits Rectangle {
             icon: Icons.trash;
             label: item.remove-label;
             tip: @tr("Remove");
+            tip-detail: @tr("Undo brings it back.");
             clicked => { root.remove(); }
         }
         if item.removed: Button { text: @tr("Undo"); clicked => { root.undo(); } }
@@ -137,6 +138,7 @@ export component KeyBox inherits Rectangle {
             icon: Icons.x;
             icon-size: Theme.icon-small;
             label: @tr("Clear");
+            tip: @tr("Clear the key to press another");
             clicked => { root.cleared(); focus.focus(); }
         }
     }
@@ -439,7 +441,7 @@ callback param-committed(int, string);
                 if !root.picking: SwitchRow {
                     icon: Icons.monitor;
                     label: @tr("Also works while another app is in front");
-                    tip: @tr("Keep the shortcut working when another app is in front");
+                    tip: @tr("Other apps don't get this key while Telescope runs");
                     hue: Theme.plugin-hue("extras");
                     checked: global;
                     toggled(on) => { root.global-toggled(on); }

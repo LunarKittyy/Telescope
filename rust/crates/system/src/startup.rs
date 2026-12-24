@@ -466,7 +466,7 @@ impl StartupPlugin {
         json!({
             "open-checked": self.autostart.enabled(),
             "open-enabled": !dev,
-            "open-tip": if dev { tr("Not available in a dev profile.") } else { String::new() },
+            "open-tip": if dev { tr("Not available in a dev profile.") } else { tr("It starts in the tray without opening the window.") },
             "reset-shown": !dev && self.autostart.enabled(),
         })
     }

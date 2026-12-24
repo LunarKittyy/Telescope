@@ -271,7 +271,7 @@ export component PhotosCard inherits Card {
                 current: format-index;
                 enabled: active && format-enabled;
                 tip: @tr("Format");
-                tip-detail: @tr("The file type photos are saved as.");
+                tip-detail: @tr("JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger.");
                 picked(i) => { root.tile-picked("format", i); }
             }
         }
@@ -524,7 +524,7 @@ export component PhotosCard inherits Card {
             shrinks: true;
             text: folder-name;
             tip: @tr("Save in");
-            tip-detail: @tr("The folder path photos are saved in.");
+            tip-detail: @tr("Click to pick another folder.");
             tip-hint: folder-tip;
             enabled: active;
             clicked => { root.folder-clicked(); }

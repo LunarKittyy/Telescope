@@ -136,6 +136,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr ""
 
+msgid "A smaller share is sharper but noisier."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr ""
 
@@ -189,9 +192,6 @@ msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, o
 msgstr ""
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
-msgstr ""
-
-msgid "Add it to your sources."
 msgstr ""
 
 msgid "Add keyboard shortcut…"
@@ -1089,6 +1089,9 @@ msgstr ""
 msgid "Clear the current layout without touching saved layouts."
 msgstr ""
 
+msgid "Clear the key to press another"
+msgstr ""
+
 msgid "Clear zones"
 msgstr ""
 
@@ -1099,6 +1102,9 @@ msgid "Click Start streaming in the top right corner of this window."
 msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
+msgstr ""
+
+msgid "Click a corner or the bottom centre in the small frame."
 msgstr ""
 
 msgid "Click a point on the picture. Esc cancels."
@@ -1123,6 +1129,9 @@ msgid "Click the screen behind you on the preview. Esc cancels."
 msgstr ""
 
 msgid "Click to clear"
+msgstr ""
+
+msgid "Click to pick another folder."
 msgstr ""
 
 msgid "Clipped"
@@ -1852,6 +1861,12 @@ msgstr ""
 msgid "Drag towards a colour to add it."
 msgstr ""
 
+msgid "Draw a line around this stream. At 0 there's none."
+msgstr ""
+
+msgid "Draw the picture here again. Other apps get it either way."
+msgstr ""
+
 msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr ""
 
@@ -1865,6 +1880,9 @@ msgid "Drop a card here"
 msgstr ""
 
 msgid "Drop the colour curve Match made and leave the phones' exposure as it is."
+msgstr ""
+
+msgid "Drop the person you picked and frame everyone in view."
 msgstr ""
 
 msgid "Dropped"
@@ -1903,6 +1921,9 @@ msgid "EV between photos"
 msgstr ""
 
 msgid "Each band of the picture runs a little behind the one before."
+msgstr ""
+
+msgid "Each camera can show a different name."
 msgstr ""
 
 msgid "Each plugin's events and card updates"
@@ -2243,6 +2264,9 @@ msgstr ""
 msgid "Follow your body"
 msgstr ""
 
+msgid "Follows the height of the picture and looks the same at 720p and 4K."
+msgstr ""
+
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr ""
 
@@ -2257,9 +2281,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
-msgstr ""
-
-msgid "Frame everyone in view again."
 msgstr ""
 
 msgid "Frame rate"
@@ -2583,6 +2604,12 @@ msgstr ""
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr ""
 
+msgid "Higher hides more of the room behind you."
+msgstr ""
+
+msgid "Higher is sharper but needs a faster connection and more of the computer."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr ""
 
@@ -2643,7 +2670,7 @@ msgstr ""
 msgid "How fast the text scrolls on the phone."
 msgstr ""
 
-msgid "How long a transition takes."
+msgid "How long a transition takes, from 0.1 to 3 seconds."
 msgstr ""
 
 msgid "How long the light trails last."
@@ -2673,9 +2700,6 @@ msgstr ""
 msgid "How many frames to look at before stacking the sharpest ones."
 msgstr ""
 
-msgid "How many photos to take before the run ends."
-msgstr ""
-
 msgid "How many pictures a second the browser sends."
 msgstr ""
 
@@ -2692,6 +2716,9 @@ msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
 msgstr ""
 
 msgid "How much each press changes it"
+msgstr ""
+
+msgid "How much of it is in the colour, from 0 to 255."
 msgstr ""
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
@@ -2718,9 +2745,6 @@ msgstr ""
 msgid "How quickly the framing follows when you move."
 msgstr ""
 
-msgid "How round the corners are."
-msgstr ""
-
 msgid "How round the corners of cards and controls are"
 msgstr ""
 
@@ -2730,16 +2754,10 @@ msgstr ""
 msgid "How soft the edge around you is."
 msgstr ""
 
-msgid "How strongly the LUT is applied."
-msgstr ""
-
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
 msgstr ""
 
 msgid "How the request is sent"
-msgstr ""
-
-msgid "How thick the border is."
 msgstr ""
 
 msgid "How to fix it"
@@ -2933,6 +2951,9 @@ msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "It starts in the tray without opening the window."
+msgstr ""
+
 msgid "It stays in your sources."
 msgstr ""
 
@@ -2942,6 +2963,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its name and settings are the same as before."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr ""
 
@@ -2949,6 +2973,9 @@ msgid "Its settings carry over. Like any added plugin, it's switched off at firs
 msgstr ""
 
 msgid "JPEG"
+msgstr ""
+
+msgid "JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger."
 msgstr ""
 
 msgid "JPEG quality"
@@ -2976,9 +3003,6 @@ msgid "Keep the phone's flash on as a light."
 msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
-msgstr ""
-
-msgid "Keep the shortcut working when another app is in front"
 msgstr ""
 
 msgid "Keep this copy where it is"
@@ -3292,9 +3316,6 @@ msgstr ""
 msgid "Look for a new version of Telescope."
 msgstr ""
 
-msgid "Look for a new version once a day"
-msgstr ""
-
 msgid "Looking for phones…"
 msgstr ""
 
@@ -3334,6 +3355,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+msgid "Lower it if the picture stutters or the room is dark."
+msgstr ""
+
+msgid "Lower it to mix in more of the picture without the LUT."
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -3613,6 +3640,9 @@ msgid "Move the view up or down."
 msgstr ""
 
 msgid "Move through the script"
+msgstr ""
+
+msgid "Move, resize and crop the streams and save the result as a layout."
 msgstr ""
 
 msgid "Moved to the graphics card"
@@ -3946,6 +3976,9 @@ msgstr ""
 msgid "Nothing in it"
 msgstr ""
 
+msgid "Nothing is installed until you click Update"
+msgstr ""
+
 msgid "Nothing matches every word. These match some of the words."
 msgstr ""
 
@@ -4202,9 +4235,6 @@ msgstr ""
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
-msgid "Open the editor for the layout."
-msgstr ""
-
 msgid "Open the folder the stacks are saved in."
 msgstr ""
 
@@ -4236,6 +4266,9 @@ msgid "Option"
 msgstr ""
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
+
+msgid "Other apps don't get this key while Telescope runs"
 msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
@@ -4531,10 +4564,22 @@ msgstr ""
 msgid "Pick the colour that goes behind you."
 msgstr ""
 
+msgid "Pick the one on the same network as the device."
+msgstr ""
+
+msgid "Pick the one on the same network as the headset."
+msgstr ""
+
+msgid "Pick the one on the same network as the other device."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
+msgstr ""
+
+msgid "Pick which of the phone's microphones to use."
 msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
@@ -4766,6 +4811,9 @@ msgid "Push to talk or push to mute"
 msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
+msgstr ""
+
+msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5216,6 +5264,9 @@ msgstr ""
 msgid "Round"
 msgstr ""
 
+msgid "Round the corners of this stream. At 0 they're square."
+msgstr ""
+
 msgid "Round trip, jitter and clock offset"
 msgstr ""
 
@@ -5545,6 +5596,9 @@ msgstr ""
 msgid "Set how wide the detail Sharpen picks up is."
 msgstr ""
 
+msgid "Set it lower to be warned earlier."
+msgstr ""
+
 msgid "Set keys for Telescope's controls, including ones that work in other apps."
 msgstr ""
 
@@ -5810,12 +5864,6 @@ msgstr ""
 msgid "Show a horizon line from the phone's motion sensors."
 msgstr ""
 
-msgid "Show a notification when a QR code is read"
-msgstr ""
-
-msgid "Show a notification when streaming stops automatically"
-msgstr ""
-
 msgid "Show a notification when the battery is low."
 msgstr ""
 
@@ -5823,6 +5871,9 @@ msgid "Show a notification when the phone is too hot."
 msgstr ""
 
 msgid "Show a picture behind the streams instead of the colour."
+msgstr ""
+
+msgid "Show a smaller part of this stream, larger."
 msgstr ""
 
 msgid "Show all plugins"
@@ -5838,6 +5889,9 @@ msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on t
 msgstr ""
 
 msgid "Show hands"
+msgstr ""
+
+msgid "Show in a notification how long no app used the camera"
 msgstr ""
 
 msgid "Show in the picker"
@@ -5891,6 +5945,9 @@ msgstr ""
 msgid "Show this stream's settings in the cards."
 msgstr ""
 
+msgid "Show what was copied in a notification, also while another app is in front"
+msgstr ""
+
 msgid "Show your name and pronouns in a corner of the picture."
 msgstr ""
 
@@ -5909,6 +5966,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
+msgstr ""
+
+msgid "Shown in the source picker."
 msgstr ""
 
 msgid "Shuffle"
@@ -6670,9 +6730,6 @@ msgstr ""
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr ""
 
-msgid "Take this source off your list."
-msgstr ""
-
 msgid "Take this stream out of the picture."
 msgstr ""
 
@@ -7129,9 +7186,6 @@ msgstr ""
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
 msgstr ""
 
-msgid "The address of this computer that the link uses."
-msgstr ""
-
 msgid "The app"
 msgstr ""
 
@@ -7320,16 +7374,10 @@ msgstr ""
 msgid "The exact value to set"
 msgstr ""
 
-msgid "The file type photos are saved as."
-msgstr ""
-
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
-msgstr ""
-
-msgid "The folder path photos are saved in."
 msgstr ""
 
 msgid "The graphics card"
@@ -7659,6 +7707,9 @@ msgstr ""
 msgid "The right picture's brightness and colour now follow the left one's."
 msgstr ""
 
+msgid "The run ends after this many. More photos bring out fainter things."
+msgstr ""
+
 msgid "The script is on the phone's screen."
 msgstr ""
 
@@ -7678,9 +7729,6 @@ msgid "The sender isn't sharing a picture. Check that it's running and sending."
 msgstr ""
 
 msgid "The sender stopped. It tries again with the next picture."
-msgstr ""
-
-msgid "The sharpest share of the frames that gets stacked."
 msgstr ""
 
 msgid "The sheet as the camera sees it"
@@ -7721,9 +7769,6 @@ msgstr ""
 msgid "The teleprompter only works with a phone as the camera."
 msgstr ""
 
-msgid "The temperature that counts as too hot."
-msgstr ""
-
 msgid "The two pictures were taken within half a frame of each other."
 msgstr ""
 
@@ -7739,9 +7784,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
-msgstr ""
-
-msgid "The version of Telescope you're running"
 msgstr ""
 
 msgid "The video is paused while the phone takes a photo"
@@ -8261,6 +8303,9 @@ msgstr ""
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr ""
 
+msgid "Turn the picture by hand. Auto-rotate is added on top."
+msgstr ""
+
 msgid "Turn the picture over when the phone is turned upside down."
 msgstr ""
 
@@ -8357,6 +8402,9 @@ msgid "Undid what the AI changed, except {n} that couldn't be restored"
 msgstr ""
 
 msgid "Undo"
+msgstr ""
+
+msgid "Undo brings it back."
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -8827,9 +8875,6 @@ msgstr ""
 msgid "Which graphics card Telescope uses"
 msgstr ""
 
-msgid "Which of this computer's addresses the code points to."
-msgstr ""
-
 msgid "Which of this computer's addresses the link uses"
 msgstr ""
 
@@ -8921,6 +8966,9 @@ msgstr ""
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr ""
 
+msgid "Without it you're asked for your password again after a restart."
+msgstr ""
+
 msgid "Work out the shape from the corners."
 msgstr ""
 
@@ -8977,6 +9025,9 @@ msgid_plural "You turned these off in Plugins."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "You're asked before anything is deleted."
+msgstr ""
+
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr ""
 
@@ -9005,6 +9056,9 @@ msgid "Your password is required."
 msgstr ""
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
+msgid "Your phone needs the same version"
 msgstr ""
 
 msgid "Your saved presets aren't deleted."

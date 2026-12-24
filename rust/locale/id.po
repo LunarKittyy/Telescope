@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Catatan tentang hal yang dilakukan aplikasi untuk membantu melacak masalah"
 
+msgid "A smaller share is sharper but noisier."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Orang lidi menggantikan posisi Anda."
 
@@ -196,9 +199,6 @@ msgstr "Tambahkan kontras pada detail berukuran sedang agar gambar tidak terliha
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Tambahkan grain yang bergerak di setiap frame dan paling terlihat di mid-tone, seperti film."
-
-msgid "Add it to your sources."
-msgstr "Tambahkan ke sumber Anda."
 
 msgid "Add keyboard shortcut…"
 msgstr "Tambahkan pintasan keyboard…"
@@ -1097,6 +1097,9 @@ msgstr "Bersihkan naskah"
 msgid "Clear the current layout without touching saved layouts."
 msgstr "Bersihkan tata letak saat ini tanpa mengubah tata letak yang disimpan."
 
+msgid "Clear the key to press another"
+msgstr ""
+
 msgid "Clear zones"
 msgstr "Hapus zona"
 
@@ -1108,6 +1111,9 @@ msgstr "Klik Mulai streaming di sudut kanan atas jendela ini."
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klik warna pada pratinjau. Esc untuk batal."
+
+msgid "Click a corner or the bottom centre in the small frame."
+msgstr ""
 
 msgid "Click a point on the picture. Esc cancels."
 msgstr "Klik satu titik pada gambar. Esc untuk membatalkan."
@@ -1132,6 +1138,9 @@ msgstr "Klik layar di belakang Anda pada pratinjau. Esc untuk membatalkan."
 
 msgid "Click to clear"
 msgstr "Klik untuk membersihkan"
+
+msgid "Click to pick another folder."
+msgstr ""
 
 msgid "Clipped"
 msgstr "Clipped"
@@ -1858,6 +1867,12 @@ msgstr "Seret untuk menggeser. Klik dua kali untuk menengahkan."
 msgid "Drag towards a colour to add it."
 msgstr "Seret ke arah warna untuk menambahkannya."
 
+msgid "Draw a line around this stream. At 0 there's none."
+msgstr ""
+
+msgid "Draw the picture here again. Other apps get it either way."
+msgstr ""
+
 msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr ""
 
@@ -1872,6 +1887,9 @@ msgstr "Lepas kartu di sini"
 
 msgid "Drop the colour curve Match made and leave the phones' exposure as it is."
 msgstr "Hapus kurva warna yang dibuat oleh Pencocokan dan biarkan eksposur ponsel apa adanya."
+
+msgid "Drop the person you picked and frame everyone in view."
+msgstr ""
 
 msgid "Dropped"
 msgstr "Terbuang"
@@ -1910,6 +1928,9 @@ msgstr "EV antarfoto"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Setiap pita gambar berjalan sedikit di belakang pita sebelumnya."
+
+msgid "Each camera can show a different name."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "Event dan pembaruan kartu tiap plugin"
@@ -2249,6 +2270,9 @@ msgstr "Ikuti satu orang"
 msgid "Follow your body"
 msgstr "Ikuti tubuh Anda"
 
+msgid "Follows the height of the picture and looks the same at 720p and 4K."
+msgstr ""
+
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr "Untuk Android, scrcpy melalui Wi-Fi"
 
@@ -2264,9 +2288,6 @@ msgstr "Ditemukan di jaringan Anda"
 #, python-brace-format
 msgid "Found {device}"
 msgstr "Ditemukan {device}"
-
-msgid "Frame everyone in view again."
-msgstr "Bingkai ulang semua orang yang terlihat."
 
 msgid "Frame rate"
 msgstr "Frame rate"
@@ -2589,6 +2610,12 @@ msgstr "Kontras lebih tinggi"
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "Gain lebih tinggi membuat gambar lebih terang tetapi lebih berbintik."
 
+msgid "Higher hides more of the room behind you."
+msgstr ""
+
+msgid "Higher is sharper but needs a faster connection and more of the computer."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "Kualitas lebih tinggi menghasilkan file JPEG yang lebih besar dan lebih bersih."
 
@@ -2649,8 +2676,8 @@ msgstr "Jarak tepi atas stream dari bagian atas gambar, dalam piksel."
 msgid "How fast the text scrolls on the phone."
 msgstr "Seberapa cepat teks bergulir di ponsel."
 
-msgid "How long a transition takes."
-msgstr "Berapa lama transisi berlangsung."
+msgid "How long a transition takes, from 0.1 to 3 seconds."
+msgstr ""
 
 msgid "How long the light trails last."
 msgstr "Seberapa lama jejak cahaya bertahan."
@@ -2679,9 +2706,6 @@ msgstr "Berapa banyak frame yang berlalu dari satu ujung gambar ke ujung lainnya
 msgid "How many frames to look at before stacking the sharpest ones."
 msgstr "Berapa banyak frame yang dilihat sebelum menumpuk yang paling tajam."
 
-msgid "How many photos to take before the run ends."
-msgstr "Berapa banyak foto yang diambil sebelum proses berakhir."
-
 msgid "How many pictures a second the browser sends."
 msgstr "Berapa banyak gambar per detik yang dikirimkan browser."
 
@@ -2699,6 +2723,9 @@ msgstr ""
 
 msgid "How much each press changes it"
 msgstr "Berapa besar perubahan setiap penekanan"
+
+msgid "How much of it is in the colour, from 0 to 255."
+msgstr ""
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Berapa persen tinggi stream yang dipangkas di bagian bawah."
@@ -2724,9 +2751,6 @@ msgstr "Cara kerja plugin"
 msgid "How quickly the framing follows when you move."
 msgstr "Seberapa cepat pembingkaian mengikuti saat Anda bergerak."
 
-msgid "How round the corners are."
-msgstr "Seberapa bulat sudut-sudutnya."
-
 msgid "How round the corners of cards and controls are"
 msgstr "Seberapa bulat sudut kartu dan kontrol"
 
@@ -2736,17 +2760,11 @@ msgstr "Seberapa tajam gambar sekarang dan yang terbaik sejauh ini. Putar pemfok
 msgid "How soft the edge around you is."
 msgstr "Seberapa halus tepi di sekitar Anda."
 
-msgid "How strongly the LUT is applied."
-msgstr "Seberapa kuat LUT diterapkan."
-
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
 msgstr "Cara gambar berpindah dari satu tata letak ke berikutnya. Glide memindahkan kotak ke posisi baru, dan yang lain mencampur kedua gambar."
 
 msgid "How the request is sent"
 msgstr "Cara permintaan dikirim"
-
-msgid "How thick the border is."
-msgstr "Seberapa tebal garis tepinya."
 
 msgid "How to fix it"
 msgstr "Cara memperbaikinya"
@@ -2936,6 +2954,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 
+msgid "It starts in the tray without opening the window."
+msgstr ""
+
 msgid "It stays in your sources."
 msgstr ""
 
@@ -2943,6 +2964,9 @@ msgid "It switches on with your first picture and at every startup after that, w
 msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
+
+msgid "Its name and settings are the same as before."
 msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
@@ -2953,6 +2977,9 @@ msgstr ""
 
 msgid "JPEG"
 msgstr "JPEG"
+
+msgid "JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger."
+msgstr ""
 
 msgid "JPEG quality"
 msgstr "Kualitas JPEG"
@@ -2980,9 +3007,6 @@ msgstr "Nyalakan terus lampu kilat ponsel sebagai penerangan."
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Biarkan gambar apa adanya saat ponsel diputar."
-
-msgid "Keep the shortcut working when another app is in front"
-msgstr "Pertahankan pintasan tetap berfungsi saat aplikasi lain berada di depan"
 
 msgid "Keep this copy where it is"
 msgstr "Biarkan salinan ini di tempatnya"
@@ -3295,9 +3319,6 @@ msgstr "Cari kode QR dalam gambar."
 msgid "Look for a new version of Telescope."
 msgstr "Cari versi baru Telescope."
 
-msgid "Look for a new version once a day"
-msgstr "Periksa versi baru sekali sehari"
-
 msgid "Looking for phones…"
 msgstr "Mencari ponsel…"
 
@@ -3337,6 +3358,12 @@ msgstr "Turunkan frame rate"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+msgid "Lower it if the picture stutters or the room is dark."
+msgstr ""
+
+msgid "Lower it to mix in more of the picture without the LUT."
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -3616,6 +3643,9 @@ msgstr "Geser tampilan ke atas atau bawah."
 
 msgid "Move through the script"
 msgstr "Navigasi naskah"
+
+msgid "Move, resize and crop the streams and save the result as a layout."
+msgstr ""
 
 msgid "Moved to the graphics card"
 msgstr "Dipindahkan ke kartu grafis"
@@ -3946,6 +3976,9 @@ msgstr "Belum ada yang memicunya"
 msgid "Nothing in it"
 msgstr "Masih kosong"
 
+msgid "Nothing is installed until you click Update"
+msgstr ""
+
 msgid "Nothing matches every word. These match some of the words."
 msgstr "Tidak ada yang cocok dengan semua kata. Hasil ini cocok dengan beberapa kata."
 
@@ -4202,9 +4235,6 @@ msgstr "Buka kembali halaman Telescope di browser."
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
-msgid "Open the editor for the layout."
-msgstr "Buka editor untuk tata letak."
-
 msgid "Open the folder the stacks are saved in."
 msgstr "Buka folder tempat tumpukan disimpan."
 
@@ -4237,6 +4267,9 @@ msgstr "Opsi"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Atau colokkan ponsel lewat USB. Ini butuh debugging USB."
+
+msgid "Other apps don't get this key while Telescope runs"
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
@@ -4531,11 +4564,23 @@ msgstr "Pilih orang lain"
 msgid "Pick the colour that goes behind you."
 msgstr "Pilih warna untuk latar belakang Anda."
 
+msgid "Pick the one on the same network as the device."
+msgstr ""
+
+msgid "Pick the one on the same network as the headset."
+msgstr ""
+
+msgid "Pick the one on the same network as the other device."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "Pilih gambar untuk latar belakang Anda."
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Pilih kamera ponsel mana yang akan di-streaming."
+
+msgid "Pick which of the phone's microphones to use."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Pilih ponsel mana yang menerima aplikasi saat lebih dari satu ponsel terhubung"
@@ -4767,6 +4812,9 @@ msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Pasang warna atau gambar di tempat layar tadi berada."
+
+msgid "Put it in the source picker, ready to stream from."
+msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Tempatkan stream yang Anda jalankan berdampingan atau bertumpuk di satu kamera virtual."
@@ -5215,6 +5263,9 @@ msgstr "Sinkron kasar"
 msgid "Round"
 msgstr "Bulat"
 
+msgid "Round the corners of this stream. At 0 they're square."
+msgstr ""
+
 msgid "Round trip, jitter and clock offset"
 msgstr "Waktu pulang-pergi, jitter, dan selisih jam"
 
@@ -5542,6 +5593,9 @@ msgstr "Atur seberapa banyak tubuh Anda yang masuk dalam gambar, mulai dari kepa
 msgid "Set how wide the detail Sharpen picks up is."
 msgstr "Atur seberapa lebar detail yang ditangkap oleh Penajaman."
 
+msgid "Set it lower to be warned earlier."
+msgstr ""
+
 msgid "Set keys for Telescope's controls, including ones that work in other apps."
 msgstr "Atur tombol untuk kontrol Telescope, termasuk yang berfungsi di aplikasi lain."
 
@@ -5807,12 +5861,6 @@ msgstr "Tampilkan"
 msgid "Show a horizon line from the phone's motion sensors."
 msgstr "Tampilkan garis cakrawala dari sensor gerak ponsel."
 
-msgid "Show a notification when a QR code is read"
-msgstr "Tampilkan notifikasi saat kode QR terbaca"
-
-msgid "Show a notification when streaming stops automatically"
-msgstr "Tampilkan notifikasi saat streaming berhenti secara otomatis"
-
 msgid "Show a notification when the battery is low."
 msgstr "Tampilkan notifikasi saat baterai lemah."
 
@@ -5821,6 +5869,9 @@ msgstr "Tampilkan notifikasi saat ponsel terlalu panas."
 
 msgid "Show a picture behind the streams instead of the colour."
 msgstr "Tampilkan gambar di belakang stream sebagai ganti warna."
+
+msgid "Show a smaller part of this stream, larger."
+msgstr ""
 
 msgid "Show all plugins"
 msgstr "Tampilkan semua plugin"
@@ -5836,6 +5887,9 @@ msgstr "Tampilkan focus peaking, zebra, false colour, scope, garis bantu, dan wa
 
 msgid "Show hands"
 msgstr "Tampilkan tangan"
+
+msgid "Show in a notification how long no app used the camera"
+msgstr ""
 
 msgid "Show in the picker"
 msgstr "Tampilkan di daftar sumber"
@@ -5888,6 +5942,9 @@ msgstr "Tampilkan layar tunggu"
 msgid "Show this stream's settings in the cards."
 msgstr "Tampilkan pengaturan stream ini di kartu."
 
+msgid "Show what was copied in a notification, also while another app is in front"
+msgstr ""
+
 msgid "Show your name and pronouns in a corner of the picture."
 msgstr "Tampilkan nama dan kata ganti Anda di sudut gambar."
 
@@ -5907,6 +5964,9 @@ msgstr "Tampilkan {name} di daftar sumber"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Ditampilkan pada {size}"
+
+msgid "Shown in the source picker."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Acak"
@@ -6663,9 +6723,6 @@ msgstr "Ambil gambar ruangan kosong, lalu masuk kembali."
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Ambil bracket fokus di antara dua pegangan, dari fokus terjauh di kiri ke terdekat di kanan. Penanda menunjukkan di mana ponsel sedang fokus sekarang."
 
-msgid "Take this source off your list."
-msgstr "Hapus sumber ini dari daftar Anda."
-
 msgid "Take this stream out of the picture."
 msgstr "Keluarkan stream ini dari gambar."
 
@@ -7135,9 +7192,6 @@ msgstr "Alamat harus diawali dengan http:// atau https://"
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
 msgstr "Format alamatnya seperti 192.168.1.20:37099, dengan port di belakang titik dua. Salin dari layar penyambungan di ponsel."
 
-msgid "The address of this computer that the link uses."
-msgstr "Alamat komputer ini yang digunakan oleh tautan."
-
 msgid "The app"
 msgstr "Aplikasi"
 
@@ -7330,17 +7384,11 @@ msgstr "Penginstalan driver mengalami kesalahan saat dijalankan sebagai admin - 
 msgid "The exact value to set"
 msgstr "Nilai pasti yang akan disetel"
 
-msgid "The file type photos are saved as."
-msgstr "Jenis file tempat foto disimpan."
-
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Folder harus memiliki nama yang sama dengan plugin, hanya menggunakan huruf kecil, angka, dan _ (diawali dengan huruf)."
-
-msgid "The folder path photos are saved in."
-msgstr "Jalur folder tempat foto disimpan."
 
 msgid "The graphics card"
 msgstr "Kartu grafis"
@@ -7683,6 +7731,9 @@ msgstr "Hasilnya dapat bergeser jika kamera disetel ke otomatis."
 msgid "The right picture's brightness and colour now follow the left one's."
 msgstr "Kecerahan dan warna gambar kanan kini mengikuti gambar kiri."
 
+msgid "The run ends after this many. More photos bring out fainter things."
+msgstr ""
+
 msgid "The script is on the phone's screen."
 msgstr "Naskah tampil di layar ponsel."
 
@@ -7703,9 +7754,6 @@ msgstr "Pengirim tidak membagikan gambar. Pastikan pengirim berjalan dan mengiri
 
 msgid "The sender stopped. It tries again with the next picture."
 msgstr "Pengirim berhenti. Akan mencoba lagi dengan gambar berikutnya."
-
-msgid "The sharpest share of the frames that gets stacked."
-msgstr "Bagian frame paling tajam yang akan ditumpuk."
 
 msgid "The sheet as the camera sees it"
 msgstr "Lembar seperti yang dilihat kamera"
@@ -7745,9 +7793,6 @@ msgstr "Stream berhenti secara tak terduga"
 msgid "The teleprompter only works with a phone as the camera."
 msgstr "Teleprompter hanya berfungsi dengan ponsel sebagai kamera."
 
-msgid "The temperature that counts as too hot."
-msgstr "Suhu yang dianggap terlalu panas."
-
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "Kedua gambar diambil dalam selisih kurang dari setengah frame satu sama lain."
 
@@ -7764,9 +7809,6 @@ msgstr "Informasi pembaruan tidak dapat dibaca."
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "Pembaruan tidak diinstal saat {file} sedang digunakan. Coba lagi setelah mulai ulang."
-
-msgid "The version of Telescope you're running"
-msgstr "Versi Telescope yang Anda jalankan"
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "Video dijeda saat ponsel mengambil foto"
@@ -8285,6 +8327,9 @@ msgstr "Aktifkan kembali kamera ponsel."
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Matikan kamera ponsel dan tetap streaming mikrofonnya."
 
+msgid "Turn the picture by hand. Auto-rotate is added on top."
+msgstr ""
+
 msgid "Turn the picture over when the phone is turned upside down."
 msgstr "Balik gambar saat ponsel dibalik."
 
@@ -8382,6 +8427,9 @@ msgstr "Perubahan oleh AI telah diurungkan, kecuali {n} perubahan yang tidak dap
 
 msgid "Undo"
 msgstr "Urungkan"
+
+msgid "Undo brings it back."
+msgstr ""
 
 msgid "Undo what the AI changed"
 msgstr "Urungkan perubahan oleh AI"
@@ -8851,9 +8899,6 @@ msgstr "API grafis mana yang dicoba lebih dulu"
 msgid "Which graphics card Telescope uses"
 msgstr "Kartu grafis mana yang dipakai Telescope"
 
-msgid "Which of this computer's addresses the code points to."
-msgstr "Alamat komputer ini yang dituju oleh kode."
-
 msgid "Which of this computer's addresses the link uses"
 msgstr "Alamat komputer ini yang digunakan oleh link"
 
@@ -8945,6 +8990,9 @@ msgstr "Tanpa Tangkapan Spout, pengirim tidak ada di daftar sumber dan kartu Tan
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Tanpa Kirim Spout, kartu Kirim Spout hilang dan tidak ada gambar yang dibagikan."
 
+msgid "Without it you're asked for your password again after a restart."
+msgstr ""
+
 msgid "Work out the shape from the corners."
 msgstr "Tentukan bentuknya dari sudut-sudutnya."
 
@@ -9000,6 +9048,9 @@ msgid "You turned this off in Plugins."
 msgid_plural "You turned these off in Plugins."
 msgstr[0] ""
 
+msgid "You're asked before anything is deleted."
+msgstr ""
+
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Lingkungan desktop Anda meminta konfirmasi untuk pintasan global dan Anda dapat mengubah tombolnya di pengaturan lingkungan desktop. Tombol yang ditetapkan lingkungan desktop ditampilkan di sebelah setiap pintasan."
 
@@ -9029,6 +9080,9 @@ msgstr "Kata sandi Anda diperlukan."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Ponsel terhubung lewat kabel. Telescope bisa langsung memakai USB untuk mengurangi jeda."
+
+msgid "Your phone needs the same version"
+msgstr ""
 
 msgid "Your saved presets aren't deleted."
 msgstr ""
@@ -10309,6 +10363,9 @@ msgstr "∞"
 #~ msgid "Add device"
 #~ msgstr "Tambah perangkat"
 
+#~ msgid "Add it to your sources."
+#~ msgstr "Tambahkan ke sumber Anda."
+
 #~ msgid "Add phone"
 #~ msgstr "Tambahkan ponsel"
 
@@ -10753,6 +10810,9 @@ msgstr "∞"
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Kode ditemukan. Klik Salin untuk menyalinnya ke papan klip."
 
+#~ msgid "Frame everyone in view again."
+#~ msgstr "Bingkai ulang semua orang yang terlihat."
+
 #~ msgid "Frames between one end of the picture and the other"
 #~ msgstr "Jumlah frame antara satu sisi gambar dan sisi lainnya"
 
@@ -10879,11 +10939,17 @@ msgstr "∞"
 #~ msgid "How far the Zoom slider goes. Zoom beyond the phone's own range is cropped on this computer."
 #~ msgstr "Seberapa jauh penggeser Zoom dapat digeser. Zoom yang melebihi rentang bawaan ponsel akan dipotong di komputer ini."
 
+#~ msgid "How long a transition takes."
+#~ msgstr "Berapa lama transisi berlangsung."
+
 #~ msgid "How long no app can use the camera before the stream stops."
 #~ msgstr "Berapa lama kamera tidak digunakan aplikasi sebelum stream berhenti."
 
 #~ msgid "How long the light trails last"
 #~ msgstr "Berapa lama jejak cahaya bertahan"
+
+#~ msgid "How many photos to take before the run ends."
+#~ msgstr "Berapa banyak foto yang diambil sebelum proses berakhir."
 
 #~ msgid "How much of the LUT's look goes on the picture"
 #~ msgstr "Seberapa kuat tampilan LUT diterapkan pada gambar"
@@ -10897,8 +10963,17 @@ msgstr "∞"
 #~ msgid "How quickly the framing catches up when you move"
 #~ msgstr "Seberapa cepat pembingkaian menyesuaikan saat Anda bergerak"
 
+#~ msgid "How round the corners are."
+#~ msgstr "Seberapa bulat sudut-sudutnya."
+
 #~ msgid "How soft the edge around you is"
 #~ msgstr "Tingkat kelembutan tepi di sekitar Anda"
+
+#~ msgid "How strongly the LUT is applied."
+#~ msgstr "Seberapa kuat LUT diterapkan."
+
+#~ msgid "How thick the border is."
+#~ msgstr "Seberapa tebal garis tepinya."
 
 #~ msgid "If Discord, Zoom or a similar app was already open, quit it fully (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
 #~ msgstr "Jika Discord, Zoom, atau aplikasi serupa sudah terbuka, tutup sepenuhnya (menutup jendela saja tidak cukup jika masih ada di baki sistem) lalu buka lagi untuk melihat kamera."
@@ -11099,6 +11174,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Biarkan halaman tetap terbuka dengan layar menyala: ponsel menjeda kamera saat Anda keluar dari browser."
 
+#~ msgid "Keep the shortcut working when another app is in front"
+#~ msgstr "Pertahankan pintasan tetap berfungsi saat aplikasi lain berada di depan"
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Simpan gambar ini dengan sebuah nama"
 
@@ -11164,6 +11242,9 @@ msgstr "∞"
 
 #~ msgid "Look for QR codes in the picture"
 #~ msgstr "Cari kode QR di dalam gambar"
+
+#~ msgid "Look for a new version once a day"
+#~ msgstr "Periksa versi baru sekali sehari"
 
 #~ msgid "Looking at the picture"
 #~ msgstr "Memeriksa gambar"
@@ -11481,6 +11562,9 @@ msgstr "∞"
 
 #~ msgid "Open the app on the phone first."
 #~ msgstr "Buka aplikasi di ponsel terlebih dahulu."
+
+#~ msgid "Open the editor for the layout."
+#~ msgstr "Buka editor untuk tata letak."
 
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Buka log lengkap. Log disimpan di folder sementara yang dibersihkan oleh sistem."
@@ -11833,6 +11917,12 @@ msgstr "∞"
 #~ msgid "Sharper, more data"
 #~ msgstr "Lebih tajam, boros data"
 
+#~ msgid "Show a notification when a QR code is read"
+#~ msgstr "Tampilkan notifikasi saat kode QR terbaca"
+
+#~ msgid "Show a notification when streaming stops automatically"
+#~ msgstr "Tampilkan notifikasi saat streaming berhenti secara otomatis"
+
 #~ msgid "Show a notification when the battery runs low"
 #~ msgstr "Tampilkan notifikasi saat baterai lemah"
 
@@ -12084,6 +12174,9 @@ msgstr "∞"
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Ambil gambar ruangan kosong terlebih dahulu agar Anda dapat dipisahkan."
 
+#~ msgid "Take this source off your list."
+#~ msgstr "Hapus sumber ini dari daftar Anda."
+
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Memerlukan waktu sedikit lebih lama dan hanya memengaruhi foto, bukan video"
 
@@ -12220,6 +12313,9 @@ msgstr "∞"
 #~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
 #~ msgstr "Aplikasi Telescope di {phone} sudah berubah sejak Anda menyandingkannya. Klik Tambahkan perangkat untuk menyandingkannya lagi."
 
+#~ msgid "The address of this computer that the link uses."
+#~ msgstr "Alamat komputer ini yang digunakan oleh tautan."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "Browser memperingatkan bahwa koneksi tidak privat: ini adalah sertifikat komputer ini sendiri. Di iPhone ketuk Tampilkan Detail, lalu kunjungi situs web ini. Di Chrome ketuk Lanjutan, lalu Lanjutkan."
 
@@ -12270,8 +12366,14 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "Build yang ada tidak lagi berfungsi. Build ulang dengan FFmpeg sistem Anda."
 
+#~ msgid "The file type photos are saved as."
+#~ msgstr "Jenis file tempat foto disimpan."
+
 #~ msgid "The first stream switches it on, which asks for your password."
 #~ msgstr "Stream pertama mengaktifkannya dan akan meminta kata sandi Anda."
+
+#~ msgid "The folder path photos are saved in."
+#~ msgstr "Jalur folder tempat foto disimpan."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Log lengkap, di folder temp (sistem akan membersihkannya)."
@@ -12429,6 +12531,9 @@ msgstr "∞"
 #~ msgid "The resolution, frame rate and format of the stream."
 #~ msgstr "Resolusi, frame rate, dan format stream."
 
+#~ msgid "The sharpest share of the frames that gets stacked."
+#~ msgstr "Bagian frame paling tajam yang akan ditumpuk."
+
 #~ msgid "The shutter speed: slower is brighter but blurs movement."
 #~ msgstr "Kecepatan shutter: makin lambat makin terang, tetapi memburamkan gerakan."
 
@@ -12453,6 +12558,9 @@ msgstr "∞"
 #~ msgid "The temperature that counts as too hot"
 #~ msgstr "Suhu yang dianggap terlalu panas"
 
+#~ msgid "The temperature that counts as too hot."
+#~ msgstr "Suhu yang dianggap terlalu panas."
+
 #~ msgid "The update contains unexpected files, so it wasn't installed."
 #~ msgstr "Pembaruan berisi file yang tidak terduga, sehingga tidak diinstal."
 
@@ -12464,6 +12572,9 @@ msgstr "∞"
 
 #~ msgid "The version in this .zip takes its place with the same settings. Like any plugin you add it starts out switched off."
 #~ msgstr "Versi di dalam .zip ini akan menggantikannya dengan pengaturan yang sama. Seperti plugin apa pun yang Anda tambahkan, plugin ini awalnya berstatus nonaktif."
+
+#~ msgid "The version of Telescope you're running"
+#~ msgstr "Versi Telescope yang Anda jalankan"
 
 #~ msgid "The virtual camera, its size, extra cameras, video and microphone limits, and the Updates & About tab."
 #~ msgstr "Kamera virtual, ukurannya, kamera tambahan, batas video dan mikrofon, serta tab Pembaruan & Tentang."
@@ -12718,6 +12829,9 @@ msgstr "∞"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "Alamat komputer ini yang dituju oleh kode"
+
+#~ msgid "Which of this computer's addresses the code points to."
+#~ msgstr "Alamat komputer ini yang dituju oleh kode."
 
 #~ msgid "Which of this computer's addresses the link points to"
 #~ msgstr "Alamat komputer ini yang dituju oleh tautan"

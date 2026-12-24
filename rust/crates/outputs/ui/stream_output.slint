@@ -58,11 +58,13 @@ export component StreamOutputCard inherits Card {
     RailRow {
         icon: Icons.grid;
         label: @tr("Resolution");
+        tip-detail: @tr("Higher is sharper but needs a faster connection and more of the computer.");
         hue: root.hue;
         enabled: active;
         ChoiceField {
             caption: @tr("Resolution");
             tip: @tr("Resolution");
+            tip-detail: @tr("Higher is sharper but needs a faster connection and more of the computer.");
             compact: true;
             shortcut: "stream.resolution";
             items: root.res-items;

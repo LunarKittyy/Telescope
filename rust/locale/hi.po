@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "समस्या का पता लगाने में मदद के लिए ऐप की गतिविधियों का रिकॉर्ड"
 
+msgid "A smaller share is sharper but noisier."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "आपकी जगह एक स्टिक फ़िगर आ जाता है."
 
@@ -196,9 +199,6 @@ msgstr "मध्यम आकार की डिटेल में कंट�
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "फ़िल्म की तरह ऐसा ग्रेन जोड़ें जो हर फ़्रेम में हिलता है और मिड-टोन्स में सबसे तेज़ होता है."
-
-msgid "Add it to your sources."
-msgstr "इसे अपने स्रोतों में जोड़ें."
 
 msgid "Add keyboard shortcut…"
 msgstr "कीबोर्ड शॉर्टकट जोड़ें…"
@@ -1098,6 +1098,9 @@ msgstr "स्क्रिप्ट साफ़ करें"
 msgid "Clear the current layout without touching saved layouts."
 msgstr "सेव किए गए लेआउट्स को छुए बिना मौजूदा लेआउट साफ़ करें."
 
+msgid "Clear the key to press another"
+msgstr ""
+
 msgid "Clear zones"
 msgstr "ज़ोन साफ़ करें"
 
@@ -1109,6 +1112,9 @@ msgstr "इस विंडो के ऊपरी दाएं कोने म
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "प्रीव्यू पर किसी रंग पर क्लिक करें. रद्द करने के लिए Esc दबाएं."
+
+msgid "Click a corner or the bottom centre in the small frame."
+msgstr ""
 
 msgid "Click a point on the picture. Esc cancels."
 msgstr "तस्वीर पर किसी पॉइंट पर क्लिक करें. Esc दबाकर रद्द करें."
@@ -1133,6 +1139,9 @@ msgstr "प्रीव्यू में अपने पीछे की स�
 
 msgid "Click to clear"
 msgstr "हटाने के लिए क्लिक करें"
+
+msgid "Click to pick another folder."
+msgstr ""
 
 msgid "Clipped"
 msgstr "क्लिप्ड"
@@ -1861,6 +1870,12 @@ msgstr "खिसकाने के लिए खींचें. बीच म
 msgid "Drag towards a colour to add it."
 msgstr "कोई रंग जोड़ने के लिए उसकी तरफ़ खींचें."
 
+msgid "Draw a line around this stream. At 0 there's none."
+msgstr ""
+
+msgid "Draw the picture here again. Other apps get it either way."
+msgstr ""
+
 msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr ""
 
@@ -1875,6 +1890,9 @@ msgstr "कार्ड यहाँ छोड़ें"
 
 msgid "Drop the colour curve Match made and leave the phones' exposure as it is."
 msgstr "मैच द्वारा बनाए गए कलर कर्व को हटा दें और फ़ोनों के एक्सपोज़र को जैसा है वैसा ही रहने दें."
+
+msgid "Drop the person you picked and frame everyone in view."
+msgstr ""
 
 msgid "Dropped"
 msgstr "छूटे हुए"
@@ -1913,6 +1931,9 @@ msgstr "फ़ोटो के बीच EV"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "तस्वीर की हर पट्टी पिछली पट्टी से थोड़ी देर बाद चलती है."
+
+msgid "Each camera can show a different name."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "हर प्लगइन के इवेंट और कार्ड अपडेट"
@@ -2252,6 +2273,9 @@ msgstr "एक व्यक्ति को फ़ॉलो करें"
 msgid "Follow your body"
 msgstr "अपने शरीर को फ़ॉलो करें"
 
+msgid "Follows the height of the picture and looks the same at 720p and 4K."
+msgstr ""
+
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr "Android के लिए, Wi-Fi पर scrcpy के ज़रिए"
 
@@ -2267,9 +2291,6 @@ msgstr "आपके नेटवर्क पर मिला"
 #, python-brace-format
 msgid "Found {device}"
 msgstr "{device} मिला"
-
-msgid "Frame everyone in view again."
-msgstr "दिखने वाले सभी लोगों को फिर से फ़्रेम करें."
 
 msgid "Frame rate"
 msgstr "फ़्रेम रेट"
@@ -2592,6 +2613,12 @@ msgstr "ज़्यादा कंट्रास्ट"
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "ज़्यादा गेन से तस्वीर चमकदार बनती है लेकिन उसमें दाने दिखते हैं."
 
+msgid "Higher hides more of the room behind you."
+msgstr ""
+
+msgid "Higher is sharper but needs a faster connection and more of the computer."
+msgstr ""
+
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "ज़्यादा क्वालिटी से बड़ी और साफ़ JPEG फ़ाइलें मिलती हैं."
 
@@ -2652,8 +2679,8 @@ msgstr "स्ट्रीम का ऊपरी किनारा तस्�
 msgid "How fast the text scrolls on the phone."
 msgstr "फ़ोन पर टेक्स्ट कितनी तेज़ी से स्क्रॉल होगा."
 
-msgid "How long a transition takes."
-msgstr "ट्रांज़िशन में कितना समय लगता है."
+msgid "How long a transition takes, from 0.1 to 3 seconds."
+msgstr ""
 
 msgid "How long the light trails last."
 msgstr "रोशनी की लकीरें कितनी देर तक रहती हैं."
@@ -2682,9 +2709,6 @@ msgstr "तस्वीर के एक सिरे से दूसरे स
 msgid "How many frames to look at before stacking the sharpest ones."
 msgstr "सबसे शार्प फ़्रेम जोड़ने से पहले कितने फ़्रेम देखने हैं."
 
-msgid "How many photos to take before the run ends."
-msgstr "रन खत्म होने से पहले कितनी फ़ोटो लेनी हैं."
-
 msgid "How many pictures a second the browser sends."
 msgstr "ब्राउज़र प्रति सेकंड कितनी तस्वीरें भेजता है."
 
@@ -2702,6 +2726,9 @@ msgstr ""
 
 msgid "How much each press changes it"
 msgstr "प्रत्येक प्रेस इसे कितना बदलता है"
+
+msgid "How much of it is in the colour, from 0 to 255."
+msgstr ""
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "स्ट्रीम की ऊँचाई के कितने प्रतिशत हिस्से को नीचे से काटा जाए."
@@ -2727,9 +2754,6 @@ msgstr "प्लगइन्स कैसे काम करते हैं"
 msgid "How quickly the framing follows when you move."
 msgstr "आपके हिलने पर फ़्रेमिंग कितनी तेज़ी से साथ चलती है."
 
-msgid "How round the corners are."
-msgstr "कोने कितने गोल हैं."
-
 msgid "How round the corners of cards and controls are"
 msgstr "कार्ड और कंट्रोल के कोने कितने गोल हों"
 
@@ -2739,17 +2763,11 @@ msgstr "अभी तस्वीर कितनी शार्प है औ�
 msgid "How soft the edge around you is."
 msgstr "आपके आस-पास का किनारा कितना मुलायम है."
 
-msgid "How strongly the LUT is applied."
-msgstr "LUT का कितना गहरा असर हो."
-
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
 msgstr "एक लेआउट से अगले पर तस्वीर कैसे जाती है. ग्लाइड टाइलों को नई जगह ले जाता है और बाकी दो तस्वीरों को मिलाते हैं."
 
 msgid "How the request is sent"
 msgstr "रिक्वेस्ट कैसे भेजी जाती है"
-
-msgid "How thick the border is."
-msgstr "बॉर्डर कितना मोटा है."
 
 msgid "How to fix it"
 msgstr "इसे ठीक कैसे करें"
@@ -2942,6 +2960,9 @@ msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "It starts in the tray without opening the window."
+msgstr ""
+
 msgid "It stays in your sources."
 msgstr ""
 
@@ -2949,6 +2970,9 @@ msgid "It switches on with your first picture and at every startup after that, w
 msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
+msgstr ""
+
+msgid "Its name and settings are the same as before."
 msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
@@ -2959,6 +2983,9 @@ msgstr ""
 
 msgid "JPEG"
 msgstr "JPEG"
+
+msgid "JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger."
+msgstr ""
 
 msgid "JPEG quality"
 msgstr "JPEG क्वालिटी"
@@ -2986,9 +3013,6 @@ msgstr "रोशनी के लिए फ़ोन का फ़्लैश 
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "फ़ोन घुमाने पर तस्वीर जैसी है वैसी ही रखें."
-
-msgid "Keep the shortcut working when another app is in front"
-msgstr "जब कोई अन्य ऐप सामने हो तब भी शॉर्टकट को काम करने दें"
 
 msgid "Keep this copy where it is"
 msgstr "यह कॉपी जहाँ है वहीं रखें"
@@ -3301,9 +3325,6 @@ msgstr "तस्वीर में QR कोड खोजें."
 msgid "Look for a new version of Telescope."
 msgstr "Telescope का नया वर्ज़न खोजें."
 
-msgid "Look for a new version once a day"
-msgstr "दिन में एक बार नए वर्ज़न की जांच करें"
-
 msgid "Looking for phones…"
 msgstr "फ़ोन खोजे जा रहे हैं…"
 
@@ -3343,6 +3364,12 @@ msgstr "फ़्रेम रेट कम करें"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+msgid "Lower it if the picture stutters or the room is dark."
+msgstr ""
+
+msgid "Lower it to mix in more of the picture without the LUT."
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -3623,6 +3650,9 @@ msgstr "व्यू को ऊपर या नीचे खिसकाएं.
 
 msgid "Move through the script"
 msgstr "स्क्रिप्ट में आगे-पीछे जाएं"
+
+msgid "Move, resize and crop the streams and save the result as a layout."
+msgstr ""
 
 msgid "Moved to the graphics card"
 msgstr "ग्राफ़िक्स कार्ड पर ले जाया गया"
@@ -3955,6 +3985,9 @@ msgstr "अभी तक कुछ भी इसे चालू नहीं �
 msgid "Nothing in it"
 msgstr "इसमें कुछ नहीं है"
 
+msgid "Nothing is installed until you click Update"
+msgstr ""
+
 msgid "Nothing matches every word. These match some of the words."
 msgstr "हर शब्द से कुछ भी मेल नहीं खाता. ये कुछ शब्दों से मेल खाते हैं."
 
@@ -4211,9 +4244,6 @@ msgstr "ब्राउज़र में Telescope पेज को फिर 
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
 
-msgid "Open the editor for the layout."
-msgstr "लेआउट के लिए एडिटर खोलें."
-
 msgid "Open the folder the stacks are saved in."
 msgstr "वह फ़ोल्डर खोलें जिसमें स्टैक सेव होते हैं."
 
@@ -4246,6 +4276,9 @@ msgstr "विकल्प"
 
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "या फ़ोन को USB से लगाएँ. इसके लिए USB डीबगिंग चाहिए."
+
+msgid "Other apps don't get this key while Telescope runs"
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
@@ -4540,11 +4573,23 @@ msgstr "किसी और को चुनें"
 msgid "Pick the colour that goes behind you."
 msgstr "अपने पीछे लगाने के लिए रंग चुनें."
 
+msgid "Pick the one on the same network as the device."
+msgstr ""
+
+msgid "Pick the one on the same network as the headset."
+msgstr ""
+
+msgid "Pick the one on the same network as the other device."
+msgstr ""
+
 msgid "Pick the picture that goes behind you."
 msgstr "अपने पीछे लगाने के लिए तस्वीर चुनें."
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "फ़ोन का कौन-सा कैमरा स्ट्रीम करना है, चुनें."
+
+msgid "Pick which of the phone's microphones to use."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "एक से ज़्यादा फ़ोन कनेक्ट होने पर चुनें कि किस फ़ोन पर ऐप इंस्टॉल हो"
@@ -4776,6 +4821,9 @@ msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "जहाँ स्क्रीन थी वहाँ कोई रंग या तस्वीर लगाएं."
+
+msgid "Put it in the source picker, ready to stream from."
+msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "अपनी चलाई जाने वाली स्ट्रीम्स को एक वर्चुअल कैमरे पर अगल-बगल या एक-दूसरे के अंदर रखें."
@@ -5225,6 +5273,9 @@ msgstr "रफ़ सिंक"
 msgid "Round"
 msgstr "गोल"
 
+msgid "Round the corners of this stream. At 0 they're square."
+msgstr ""
+
 msgid "Round trip, jitter and clock offset"
 msgstr "राउंड ट्रिप, जिटर और क्लॉक ऑफ़सेट"
 
@@ -5554,6 +5605,9 @@ msgstr "सेट करें कि तस्वीर में आपका 
 msgid "Set how wide the detail Sharpen picks up is."
 msgstr "सेट करें कि शार्पनेस द्वारा चुनी गई डिटेल कितनी चौड़ी हो."
 
+msgid "Set it lower to be warned earlier."
+msgstr ""
+
 msgid "Set keys for Telescope's controls, including ones that work in other apps."
 msgstr "Telescope के कंट्रोल्स के लिए कुंजियां सेट करें, जिसमें अन्य ऐप्स में काम करने वाली कुंजियां भी शामिल हैं."
 
@@ -5819,12 +5873,6 @@ msgstr "दिखाएं"
 msgid "Show a horizon line from the phone's motion sensors."
 msgstr "फ़ोन के मोशन सेंसर से क्षितिज रेखा दिखाएं."
 
-msgid "Show a notification when a QR code is read"
-msgstr "QR कोड पढ़े जाने पर नोटिफ़िकेशन दिखाएं"
-
-msgid "Show a notification when streaming stops automatically"
-msgstr "स्ट्रीमिंग अपने आप बंद होने पर सूचना दिखाएं"
-
 msgid "Show a notification when the battery is low."
 msgstr "बैटरी कम होने पर नोटिफ़िकेशन दिखाएं."
 
@@ -5833,6 +5881,9 @@ msgstr "फ़ोन बहुत गर्म होने पर नोटि�
 
 msgid "Show a picture behind the streams instead of the colour."
 msgstr "रंग के बजाय स्ट्रीम के पीछे कोई तस्वीर दिखाएं."
+
+msgid "Show a smaller part of this stream, larger."
+msgstr ""
 
 msgid "Show all plugins"
 msgstr "सभी प्लगइन्स दिखाएं"
@@ -5848,6 +5899,9 @@ msgstr "प्रीव्यू पर फ़ोकस पीकिंग, ज�
 
 msgid "Show hands"
 msgstr "हाथ दिखाएं"
+
+msgid "Show in a notification how long no app used the camera"
+msgstr ""
 
 msgid "Show in the picker"
 msgstr "सूची में दिखाएं"
@@ -5900,6 +5954,9 @@ msgstr "वेट स्क्रीन दिखाएं"
 msgid "Show this stream's settings in the cards."
 msgstr "कार्ड में इस स्ट्रीम की सेटिंग्स दिखाएं."
 
+msgid "Show what was copied in a notification, also while another app is in front"
+msgstr ""
+
 msgid "Show your name and pronouns in a corner of the picture."
 msgstr "तस्वीर के एक कोने में अपना नाम और सर्वनाम दिखाएं."
 
@@ -5919,6 +5976,9 @@ msgstr "{name} को सूची में दिखाएं"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "{size} पर दिखाया गया"
+
+msgid "Shown in the source picker."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "शफ़ल"
@@ -6679,9 +6739,6 @@ msgstr "खाली कमरे की तस्वीर लें, फिर
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "दोनों हैंडल के बीच फ़ोकस ब्रैकेट लें, बाईं ओर सबसे दूर के फ़ोकस से दाईं ओर सबसे पास तक. निशान दिखाता है कि फ़ोन अभी कहाँ फ़ोकस है."
 
-msgid "Take this source off your list."
-msgstr "इस स्रोत को अपनी सूची से हटाएं."
-
 msgid "Take this stream out of the picture."
 msgstr "इस स्ट्रीम को तस्वीर से बाहर निकालें."
 
@@ -7151,9 +7208,6 @@ msgstr "एड्रेस http:// या https:// से शुरू होन
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
 msgstr "पता 192.168.1.20:37099 जैसा दिखता है. इसमें पोर्ट कोलन (:) के बाद होता है. इसे पेयरिंग स्क्रीन से कॉपी करें."
 
-msgid "The address of this computer that the link uses."
-msgstr "इस कंप्यूटर का पता जिसका लिंक इस्तेमाल करता है."
-
 msgid "The app"
 msgstr "ऐप"
 
@@ -7346,17 +7400,11 @@ msgstr "एडमिन के तौर पर चलने के दौरा
 msgid "The exact value to set"
 msgstr "सेट करने के लिए सटीक मान"
 
-msgid "The file type photos are saved as."
-msgstr "फ़ोटो किस फ़ाइल प्रकार में सेव की जाती हैं."
-
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "फ़ोल्डर और प्लगइन का नाम एक ही होना चाहिए, जिसमें सिर्फ़ छोटे अक्षर, अंक और _ (अक्षर से शुरू) हों."
-
-msgid "The folder path photos are saved in."
-msgstr "फ़ोल्डर का पता जहाँ फ़ोटो सेव होती हैं."
 
 msgid "The graphics card"
 msgstr "ग्राफ़िक्स कार्ड"
@@ -7700,6 +7748,9 @@ msgstr "कैमरा ऑटो पर सेट होने पर नती
 msgid "The right picture's brightness and colour now follow the left one's."
 msgstr "दाईं तस्वीर की ब्राइटनेस और रंग अब बाईं तस्वीर के अनुसार हैं."
 
+msgid "The run ends after this many. More photos bring out fainter things."
+msgstr ""
+
 msgid "The script is on the phone's screen."
 msgstr "स्क्रिप्ट फ़ोन की स्क्रीन पर है."
 
@@ -7720,9 +7771,6 @@ msgstr "सेंडर कोई तस्वीर शेयर नहीं �
 
 msgid "The sender stopped. It tries again with the next picture."
 msgstr "सेंडर रुक गया. अगली तस्वीर के साथ फिर कोशिश करेगा."
-
-msgid "The sharpest share of the frames that gets stacked."
-msgstr "स्टैक होने वाले फ़्रेमों में सबसे शार्प हिस्सा."
 
 msgid "The sheet as the camera sees it"
 msgstr "पन्ना जैसा कैमरे को दिखता है"
@@ -7762,9 +7810,6 @@ msgstr "स्ट्रीम अचानक रुक गई"
 msgid "The teleprompter only works with a phone as the camera."
 msgstr "टेलीप्रॉम्प्टर सिर्फ़ तब काम करता है जब फ़ोन कैमरे के रूप में हो."
 
-msgid "The temperature that counts as too hot."
-msgstr "वह तापमान जिसे बहुत गर्म माना जाता है."
-
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "दोनों तस्वीरें एक-दूसरे के आधे फ़्रेम के भीतर ली गई थीं."
 
@@ -7781,9 +7826,6 @@ msgstr "अपडेट की जानकारी पढ़ी नहीं �
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "{file} के उपयोग में रहने के दौरान अपडेट इंस्टॉल नहीं किया गया. रीस्टार्ट के बाद फिर कोशिश करें."
-
-msgid "The version of Telescope you're running"
-msgstr "Telescope का वह वर्ज़न जो आप चला रहे हैं"
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "फ़ोन द्वारा फ़ोटो लिए जाने के दौरान वीडियो रुका हुआ है"
@@ -8302,6 +8344,9 @@ msgstr "फ़ोन का कैमरा फिर से चालू कर
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "फ़ोन का कैमरा बंद करें और उसका माइक स्ट्रीम करते रहें."
 
+msgid "Turn the picture by hand. Auto-rotate is added on top."
+msgstr ""
+
 msgid "Turn the picture over when the phone is turned upside down."
 msgstr "फ़ोन उल्टा करने पर तस्वीर भी पलट दें."
 
@@ -8399,6 +8444,9 @@ msgstr "AI द्वारा किए गए बदलावों को प�
 
 msgid "Undo"
 msgstr "वापस लें"
+
+msgid "Undo brings it back."
+msgstr ""
 
 msgid "Undo what the AI changed"
 msgstr "AI के बदलाव वापस लें"
@@ -8868,9 +8916,6 @@ msgstr "कौन सा ग्राफ़िक्स API पहले आज�
 msgid "Which graphics card Telescope uses"
 msgstr "Telescope कौन सा ग्राफ़िक्स कार्ड इस्तेमाल करे"
 
-msgid "Which of this computer's addresses the code points to."
-msgstr "कोड इस कंप्यूटर के किस पते की ओर इशारा करता है."
-
 msgid "Which of this computer's addresses the link uses"
 msgstr "लिंक इस कंप्यूटर के किस पते का इस्तेमाल करता है"
 
@@ -8962,6 +9007,9 @@ msgstr "Spout कैप्चर के बिना Spout सेंडर स�
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Spout भेजें प्लगइन के बिना Spout भेजें कार्ड नहीं रहता और कोई तस्वीर शेयर नहीं होती."
 
+msgid "Without it you're asked for your password again after a restart."
+msgstr ""
+
 msgid "Work out the shape from the corners."
 msgstr "कोनों के हिसाब से आकार तय करें."
 
@@ -9018,6 +9066,9 @@ msgid_plural "You turned these off in Plugins."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "You're asked before anything is deleted."
+msgstr ""
+
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "आपका डेस्कटॉप आपसे ग्लोबल शॉर्टकट की पुष्टि करने के लिए कहता है और आप डेस्कटॉप की सेटिंग्स में उनकी कुंजियां बदल सकते हैं. डेस्कटॉप द्वारा असाइन की गई कुंजी प्रत्येक शॉर्टकट के बगल में दिखाई जाती है."
 
@@ -9047,6 +9098,9 @@ msgstr "आपके पासवर्ड की ज़रूरत है."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "फ़ोन केबल पर है. Telescope कम देरी के लिए USB सीधे इस्तेमाल कर सकता है."
+
+msgid "Your phone needs the same version"
+msgstr ""
 
 msgid "Your saved presets aren't deleted."
 msgstr ""
@@ -10335,6 +10389,9 @@ msgstr "∞"
 #~ msgid "Add device"
 #~ msgstr "डिवाइस जोड़ें"
 
+#~ msgid "Add it to your sources."
+#~ msgstr "इसे अपने स्रोतों में जोड़ें."
+
 #~ msgid "Add phone"
 #~ msgstr "फ़ोन जोड़ें"
 
@@ -10779,6 +10836,9 @@ msgstr "∞"
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "कोड मिल गया. क्लिपबोर्ड पर डालने के लिए कॉपी पर क्लिक करें."
 
+#~ msgid "Frame everyone in view again."
+#~ msgstr "दिखने वाले सभी लोगों को फिर से फ़्रेम करें."
+
 #~ msgid "Frames between one end of the picture and the other"
 #~ msgstr "तस्वीर के एक सिरे से दूसरे सिरे के बीच के फ़्रेम"
 
@@ -10905,11 +10965,17 @@ msgstr "∞"
 #~ msgid "How far the Zoom slider goes. Zoom beyond the phone's own range is cropped on this computer."
 #~ msgstr "ज़ूम स्लाइडर कहां तक जाता है. फ़ोन की अपनी रेंज से आगे का ज़ूम इस कंप्यूटर पर क्रॉप किया जाता है."
 
+#~ msgid "How long a transition takes."
+#~ msgstr "ट्रांज़िशन में कितना समय लगता है."
+
 #~ msgid "How long no app can use the camera before the stream stops."
 #~ msgstr "स्ट्रीम रुकने से पहले कोई ऐप कितनी देर तक कैमरे का इस्तेमाल न करे."
 
 #~ msgid "How long the light trails last"
 #~ msgstr "रोशनी के ट्रेल्स कितनी देर तक दिखेंगे"
+
+#~ msgid "How many photos to take before the run ends."
+#~ msgstr "रन खत्म होने से पहले कितनी फ़ोटो लेनी हैं."
 
 #~ msgid "How much of the LUT's look goes on the picture"
 #~ msgstr "तस्वीर पर LUT का लुक कितना दिखेगा"
@@ -10923,8 +10989,17 @@ msgstr "∞"
 #~ msgid "How quickly the framing catches up when you move"
 #~ msgstr "हिलने-डुलने पर फ़्रेमिंग कितनी तेज़ी से आपको फ़ॉलो करती है"
 
+#~ msgid "How round the corners are."
+#~ msgstr "कोने कितने गोल हैं."
+
 #~ msgid "How soft the edge around you is"
 #~ msgstr "आपके चारों ओर का किनारा कितना सॉफ़्ट है"
+
+#~ msgid "How strongly the LUT is applied."
+#~ msgstr "LUT का कितना गहरा असर हो."
+
+#~ msgid "How thick the border is."
+#~ msgstr "बॉर्डर कितना मोटा है."
 
 #~ msgid "If Discord, Zoom or a similar app was already open, quit it fully (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
 #~ msgstr "अगर Discord, Zoom या ऐसा कोई ऐप पहले से खुला था, तो उसे पूरी तरह बंद करें (अगर वह ट्रे में है तो सिर्फ़ विंडो बंद करना काफ़ी नहीं है) और कैमरा देखने के लिए उसे दोबारा खोलें."
@@ -11126,6 +11201,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "स्क्रीन चालू रखते हुए पेज खुला रखें: ब्राउज़र से बाहर जाने पर फ़ोन कैमरा रोक देते हैं."
 
+#~ msgid "Keep the shortcut working when another app is in front"
+#~ msgstr "जब कोई अन्य ऐप सामने हो तब भी शॉर्टकट को काम करने दें"
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "इस तस्वीर को किसी नाम से सेव रखें"
 
@@ -11191,6 +11269,9 @@ msgstr "∞"
 
 #~ msgid "Look for QR codes in the picture"
 #~ msgstr "तस्वीर में QR कोड खोजें"
+
+#~ msgid "Look for a new version once a day"
+#~ msgstr "दिन में एक बार नए वर्ज़न की जांच करें"
 
 #~ msgid "Looking at the picture"
 #~ msgstr "तस्वीर देखी जा रही है"
@@ -11508,6 +11589,9 @@ msgstr "∞"
 
 #~ msgid "Open the app on the phone first."
 #~ msgstr "पहले फ़ोन पर ऐप खोलें."
+
+#~ msgid "Open the editor for the layout."
+#~ msgstr "लेआउट के लिए एडिटर खोलें."
 
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "पूरा लॉग खोलें. यह टेम्प फ़ोल्डर में रहता है, जिसे सिस्टम साफ़ कर देता है."
@@ -11860,6 +11944,12 @@ msgstr "∞"
 #~ msgid "Sharper, more data"
 #~ msgstr "ज़्यादा साफ़, ज़्यादा डेटा"
 
+#~ msgid "Show a notification when a QR code is read"
+#~ msgstr "QR कोड पढ़े जाने पर नोटिफ़िकेशन दिखाएं"
+
+#~ msgid "Show a notification when streaming stops automatically"
+#~ msgstr "स्ट्रीमिंग अपने आप बंद होने पर सूचना दिखाएं"
+
 #~ msgid "Show a notification when the battery runs low"
 #~ msgstr "बैटरी कम होने पर नोटिफ़िकेशन दिखाएं"
 
@@ -12111,6 +12201,9 @@ msgstr "∞"
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "पहले खाली कमरे की तस्वीर लें, ताकि आपको बैकग्राउंड से हटाया जा सके."
 
+#~ msgid "Take this source off your list."
+#~ msgstr "इस स्रोत को अपनी सूची से हटाएं."
+
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "इसमें थोड़ा ज़्यादा समय लगता है और यह सिर्फ़ फ़ोटो को बदलता है, वीडियो को नहीं"
 
@@ -12249,6 +12342,9 @@ msgstr "∞"
 #~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
 #~ msgstr "{phone} पर Telescope ऐप, जोड़ने के बाद से बदल गया है. उसे फिर से पेयर करने के लिए डिवाइस जोड़ें पर क्लिक करें."
 
+#~ msgid "The address of this computer that the link uses."
+#~ msgstr "इस कंप्यूटर का पता जिसका लिंक इस्तेमाल करता है."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है: यह इस कंप्यूटर का अपना सर्टिफ़िकेट है. iPhone पर 'विवरण देखें', फिर 'यह वेबसाइट देखें' पर टैप करें. Chrome में 'उन्नत', फिर 'आगे बढ़ें' पर टैप करें."
 
@@ -12299,8 +12395,14 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "मौजूदा बिल्ड अब काम नहीं करता. अपने सिस्टम के FFmpeg के साथ इसे फिर से बिल्ड करें."
 
+#~ msgid "The file type photos are saved as."
+#~ msgstr "फ़ोटो किस फ़ाइल प्रकार में सेव की जाती हैं."
+
 #~ msgid "The first stream switches it on, which asks for your password."
 #~ msgstr "पहली स्ट्रीम इसे चालू करती है, जिसके लिए आपका पासवर्ड मांगा जाएगा."
+
+#~ msgid "The folder path photos are saved in."
+#~ msgstr "फ़ोल्डर का पता जहाँ फ़ोटो सेव होती हैं."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "पूरा लॉग, temp फ़ोल्डर में (सिस्टम इसे साफ़ करता रहता है)."
@@ -12458,6 +12560,9 @@ msgstr "∞"
 #~ msgid "The resolution, frame rate and format of the stream."
 #~ msgstr "स्ट्रीम का रेज़ोल्यूशन, फ़्रेम रेट और फ़ॉर्मैट."
 
+#~ msgid "The sharpest share of the frames that gets stacked."
+#~ msgstr "स्टैक होने वाले फ़्रेमों में सबसे शार्प हिस्सा."
+
 #~ msgid "The shutter speed: slower is brighter but blurs movement."
 #~ msgstr "शटर स्पीड: धीमी रखने पर तस्वीर ज़्यादा ब्राइट होती है, लेकिन हलचल ब्लर हो जाती है."
 
@@ -12482,6 +12587,9 @@ msgstr "∞"
 #~ msgid "The temperature that counts as too hot"
 #~ msgstr "वह तापमान जिसे बहुत गर्म माना जाए"
 
+#~ msgid "The temperature that counts as too hot."
+#~ msgstr "वह तापमान जिसे बहुत गर्म माना जाता है."
+
 #~ msgid "The update contains unexpected files, so it wasn't installed."
 #~ msgstr "अपडेट में अनपेक्षित फ़ाइलें हैं, इसलिए इसे इंस्टॉल नहीं किया गया."
 
@@ -12493,6 +12601,9 @@ msgstr "∞"
 
 #~ msgid "The version in this .zip takes its place with the same settings. Like any plugin you add it starts out switched off."
 #~ msgstr "इस .zip वाला वर्ज़न उसी सेटिंग्स के साथ इसकी जगह ले लेगा. आपके द्वारा जोड़े गए किसी भी प्लगइन की तरह, यह शुरुआत में बंद रहेगा."
+
+#~ msgid "The version of Telescope you're running"
+#~ msgstr "Telescope का वह वर्ज़न जो आप चला रहे हैं"
 
 #~ msgid "The virtual camera, its size, extra cameras, video and microphone limits, and the Updates & About tab."
 #~ msgstr "वर्चुअल कैमरा, इसका साइज़, अतिरिक्त कैमरे, वीडियो और माइक्रोफ़ोन की सीमाएं, और 'अपडेट और परिचय' टैब."
@@ -12747,6 +12858,9 @@ msgstr "∞"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "कोड इस कंप्यूटर के किस पते पर ले जाता है"
+
+#~ msgid "Which of this computer's addresses the code points to."
+#~ msgstr "कोड इस कंप्यूटर के किस पते की ओर इशारा करता है."
 
 #~ msgid "Which of this computer's addresses the link points to"
 #~ msgstr "लिंक इस कंप्यूटर के किस एड्रेस पर ले जाता है"

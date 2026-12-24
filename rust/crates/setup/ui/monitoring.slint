@@ -125,7 +125,7 @@ export component MonitoringCard inherits Card {
     RailRow {
         icon: Icons.thermometer;
         label: @tr("Hotter than");
-        tip-detail: @tr("The temperature that counts as too hot.");
+        tip-detail: @tr("Set it lower to be warned earlier.");
         hue: root.hue;
         enabled: active;
         changed: temp-alert != 45 || !temp-notify || temp-stop;
@@ -145,7 +145,7 @@ export component MonitoringCard inherits Card {
             has-default: true;
             default-value: 45;
             tip: @tr("Hotter than");
-            tip-detail: @tr("The temperature that counts as too hot.");
+            tip-detail: @tr("Set it lower to be warned earlier.");
             moved(v) => { root.temp-moved(v); }
         }
     }
