@@ -62,6 +62,10 @@ OBS can also take the picture as a video source. It can be see-through behind yo
 2. Start the stream and switch on **Share this stream** on the **Spout send** card.
 3. Add it in OBS.
 
+{% <upcoming version="5.5.0"> %}
+On Linux the plugin and its card are called **PipeWire output**. On Windows they're still **Spout send**.
+{% </upcoming> %}
+
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="linux" name="Linux"> %}
 In OBS, add a **Video Capture Device (PipeWire)** source (OBS marks it BETA). Under **Device**, pick **Telescope** with your phone's name after it. It's only listed while **Share this stream** is on.
@@ -82,3 +86,7 @@ Press **Switch on** on the card if the Background plugin is off.
 ## The other direction {#from-obs}
 
 Telescope can also take a picture *from* OBS through [Spout capture](@/reference/sources.md#spout-capture). That needs OBS to share through Spout.
+
+{% <upcoming version="5.5.0"> %}
+This works on Windows, with a Spout plugin in OBS. OBS on Linux can't share its picture through PipeWire. [PipeWire input](@/reference/sources.md#spout-capture) takes the picture of programs that do, like gamescope.
+{% </upcoming> %}

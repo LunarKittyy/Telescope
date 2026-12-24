@@ -417,6 +417,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Інша програма навантажує відеокарту."
 
@@ -3847,6 +3850,9 @@ msgstr "Плагінів ще не додано"
 msgid "No plugins match “{text}”."
 msgstr "Жоден плагін не відповідає запиту «{text}»."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Комбінацій клавіш ще немає"
 
@@ -4646,6 +4652,12 @@ msgstr "Закріпити на нижній панелі"
 
 msgid "Pinned while several streams run"
 msgstr "Закріплено, поки працює кілька трансляцій"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "Точка опори"
@@ -5608,6 +5620,9 @@ msgstr "Встановлює розмір зернистості плівки."
 msgid "Set how far the glow reaches."
 msgstr "Визначає радіус поширення сяйва."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Вкажіть, скільки картинок на секунду знімати. Відправники Spout не передають власну частоту."
 
@@ -5806,9 +5821,15 @@ msgstr "Передавати цю трансляцію"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Передавати картинку цієї трансляції іншим програмам на цьому комп'ютері, наприклад OBS."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Передається як {name}, поки працює ця трансляція"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Передавання картинок недоступне в цій системі."
@@ -6505,6 +6526,12 @@ msgstr "Транслювати з веббраузера будь-якого п�
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Транслюйте з ігор, OBS та інших програм на цьому комп'ютері, які передають свою картинку через Spout."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Транслюйте з програм на цьому комп'ютері, які передають свою картинку через Spout."
@@ -8200,6 +8227,12 @@ msgstr "Поріг"
 msgid "Throttling"
 msgstr "Тротлінг"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "Пропускна здатність"
 
@@ -8939,6 +8972,9 @@ msgstr "Яку з адрес цього комп'ютера використов
 msgid "Which option the shortcut picks"
 msgstr "Який параметр вибирає комбінація клавіш"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Який прилад відображається на попередньому перегляді."
 
@@ -9017,6 +9053,12 @@ msgstr "Якщо «Екран очікування» вимкнено у Пла�
 
 msgid "With a free app or the browser"
 msgstr "З безкоштовним додатком або в браузері"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Без захоплення Spout відправників немає у списку джерел, і картки «Захоплення Spout» теж немає."
@@ -9635,6 +9677,14 @@ msgstr "якість картинки зображення потік вихід
 msgid "pink"
 msgstr "рожевого"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "відтворюється"
 
@@ -9710,6 +9760,10 @@ msgstr "розумний дім лампа світильник автомати
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "джерела додати телефон браузер камера вебкамера під'єднано сховати показати вилучити перейменувати комп'ютер назва sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "весняно-зеленого"

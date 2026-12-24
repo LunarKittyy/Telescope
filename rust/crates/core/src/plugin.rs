@@ -47,6 +47,8 @@ pub struct PluginInfo {
     pub about: String,
     /// What people lose or keep while it's off and couldn't guess, or empty.
     pub when_off: String,
+    /// More words the plugin list and the settings search find it by, marked with `n_ctx("search", ...)`.
+    pub keywords: String,
     /// Telescope can't work without it (only Connection).
     pub required: bool,
     /// A built-in one that's off until switched on in Plugins.
@@ -100,6 +102,7 @@ impl Default for PluginInfo {
             title: String::new(),
             about: String::new(),
             when_off: String::new(),
+            keywords: String::new(),
             required: false,
             optional: false,
             lab: false,

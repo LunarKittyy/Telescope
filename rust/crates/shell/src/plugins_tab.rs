@@ -91,6 +91,8 @@ pub struct Tile {
     pub badges: Vec<Badge>,
     pub optional: bool,
     pub when_off: String,
+    /// More words the searches find it by.
+    pub keywords: String,
     /// An added plugin: it has a remove button.
     pub added: bool,
     /// What the search looks through: name, description and for an added one its author.
@@ -465,7 +467,7 @@ impl Panel {
         Tile {
             name: String::new(), haystack: format!("{title} {about}").to_lowercase(), title, about, icon: icon.into(), group: group.into(), on,
             locked: false, enabled: true, tooltip: String::new(), note: String::new(), note_kind: "dim".into(), note_link: None,
-            byline: String::new(), byline_link: None, badges: vec![], optional: false, when_off: String::new(), added: false,
+            byline: String::new(), byline_link: None, badges: vec![], optional: false, when_off: String::new(), keywords: String::new(), added: false,
         }
     }
 
@@ -474,6 +476,10 @@ impl Panel {
         tile.name = p.name.clone();
         tile.optional = p.optional;
         tile.when_off = if p.when_off.is_empty() { String::new() } else { tr(&p.when_off) };
+        if !p.keywords.is_empty() {
+            tile.keywords = tr_ctx("search", &p.keywords);
+            tile.haystack = format!("{} {}", tile.haystack, tile.keywords.to_lowercase());
+        }
         if p.lab {
             tile.badges.push(Badge { text: tr("Lab"), kind: "lab".into() });
         }

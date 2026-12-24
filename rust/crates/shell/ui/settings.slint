@@ -39,6 +39,8 @@ export struct TileView {
     byline: string,
     byline-link: string,
     byline-url: string,
+    // More words the settings search finds it by
+    keywords: string,
     // An added plugin has a remove button, named for it
     removable: bool,
     remove-label: string,
@@ -318,6 +320,7 @@ component PluginRow inherits Rectangle {
     accessible-label: tile.title;
     accessible-description: tile.about;
     accessible-id: "setting";
+    if tile.keywords != "": SearchWords { words: tile.keywords; }
     // Two texts on separate lines, without an empty line when one is missing
     pure function lines(a: string, b: string) -> string { a == "" ? b : b == "" ? a : a + "\n" + b }
     // What it does is the detail; who made it, what it needs and how it's doing go in the footer
