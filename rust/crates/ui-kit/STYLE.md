@@ -151,11 +151,11 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `stepper` | Stepper | range |
 | `shot` | ShotControls | shutter, ISO, focus |
 | `strip` | SettingRow | title, controls: a row of a Settings card, on the card itself (no box of its own) |
-| `badge` | Tag, ProblemMark | text, tint, detail (tooltip); the round red "!" and its reason |
+| `badge` | Tag, ProblemMark, KeyCaps | text, tint, detail (tooltip); the round red "!" and its reason; the keys of a shortcut |
 | `status` | Status | one coloured word or short phrase, kind (quiet, ok, warn, err), detail (tooltip) |
 | `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
-| `list-row` | ListRow, DragRow, DragTile | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place, a DragTile a picture in a grid with such a strip under it |
+| `list-row` | ListRow, DragRow, DragTile, PickList | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place, a DragTile a picture in a grid with such a strip under it; a PickList is rows that are picked and dragged, with small icons under the name and keys and a word at the end |
 | `dialog` | DialogFrame | title; `back-shown` puts an arrow before the title for the step before; `room` is how tall its inside may get before it has to scroll; `holds-tab` for one drawn in the window instead of a pop-up |
 | `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu; an icon and a dim word for things to pick from |
 | `bubble` | Bubble, BubbleFrame | what is inside, width |

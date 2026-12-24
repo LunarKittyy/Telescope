@@ -873,8 +873,9 @@ impl ConnectionPlugin {
                 host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
+                let name = self.conn().phone(Some(&source_id)).map(|p| p.name.clone()).unwrap_or_else(|| tr("Phone"));
                 host.show_issue("start", Issue {
-                    title: tr("Can't connect to the phone"),
+                    title: tr("Can't reach {phone}").field("phone", &name),
                     text: tr("adb couldn't open a connection to the phone. Unplug it, plug it back in and try again."),
                     actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id.clone()), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
@@ -1265,8 +1266,8 @@ impl ConnectionPlugin {
         }
     }
 
-    /// A phone that paired by itself (over the cable or the network) under the id of a saved phone with another certificate:
-    /// never saved over it. Only pairing it on purpose (the QR code or Pair) replaces a saved phone's certificate.
+    /// A phone that paired under the id of a saved phone with another certificate: never saved over it. A reinstalled phone has both new, so
+    /// this is another phone until the saved one is removed.
     fn replaces_pin(&self, phone: &PairedPhone) -> bool {
         let clash = self.conn().phone(Some(&phone.id)).is_some_and(|saved| saved.cert_sha256 != phone.cert_sha256);
         if clash {
@@ -2161,10 +2162,19 @@ impl ConnectionPlugin {
         if self.sources.iter().any(|s| s.id == source && s.about.added) {
             self.conn().add_source(source);
         }
+        self.show_added(host, source);
+    }
+
+    /// A source just added is picked, unless the shown camera streams: then it waits in the list, as a newly paired phone does.
+    fn show_added(&mut self, host: &mut dyn Host, source: &str) {
         self.conn().set_visible(source, true);
         host.save_now();
+        let shown = host.focused_source_id().or_else(|| self.conn().selected_id.clone());
+        let taken = shown.as_deref() != Some(source) && host.is_streaming_from(shown.as_deref()) && !host.is_streaming_from(Some(source));
         self.refresh_picker(host);
-        self.select(host, Some(source), false, true);
+        if !taken || host.adding_to_place() {
+            self.select(host, Some(source), false, true);
+        }
     }
 
     /// One step back: from a kind's step to its system's list, from there (or with only one way in the list) to the first screen. The
@@ -2367,7 +2377,9 @@ impl ConnectionPlugin {
         if let Some(offer) = self.add.take().and_then(|add| add.offer.clone()) {
             offer.revoke();
             while let Some(phone) = offer.poll() {
-                self.phone_paired(host, phone);
+                if !self.replaces_pin(&phone) {
+                    self.phone_paired(host, phone);
+                }
             }
         }
         host.cancel_schedule(T_PAIR_POLL);
@@ -2382,17 +2394,29 @@ impl ConnectionPlugin {
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
-        log::info!("Paired with {} ({})", phone.name, phone.id);
-        add.paired = Some(phone.name.clone());
         offer.revoke();
         add.offer = None;
+        let other = self.replaces_pin(&phone);
+        let saved_name = self.conn().phone(Some(&phone.id)).map(|p| p.name.clone()).unwrap_or_default();
+        let Some(add) = self.add.as_mut() else { return };
+        if other {
+            // The code is used up, so the step has nothing else left to say
+            add.qr = (Vec::new(), 0);
+            add.wifi_text = tr("{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again.").field("phone", &saved_name);
+            (add.usb_text, add.usb_action, add.usb_pick_action) = Default::default();
+        } else {
+            log::info!("Paired with {} ({})", phone.name, phone.id);
+            add.paired = Some(phone.name.clone());
+        }
         // The picks go with the rest of the pairing
         add.usb_states.clear();
         add.chosen = None;
         host.cancel_schedule(T_PAIR_USB);
         host.cancel_schedule(T_FIREWALL);
         self.render_add(host, self.add_open);
-        self.phone_paired(host, phone);
+        if !other {
+            self.phone_paired(host, phone);
+        }
     }
 
     /// A phone paired: it's saved at once. A new one with an earlier one's name may be that phone again, which takes a check first.
@@ -2634,10 +2658,11 @@ impl ConnectionPlugin {
             let c = self.conn();
             (c.selected_id.as_deref() == pid, c.streaming)
         };
+        if same && pid.is_some() && self.conn().pending_pick.take().is_some() {
+            host.pick_shown(); // picking the phone already shown still overrules a waiting saved pick
+            host.schedule_save();
+        }
         if same && !force {
-            if pid.is_some() && self.conn().pending_pick.take().is_some() {
-                host.schedule_save(); // picking the phone already shown still overrules a waiting saved pick
-            }
             return;
         }
         if !same && host.pick_source(pid) {
@@ -3058,7 +3083,7 @@ impl Plugin for ConnectionPlugin {
         };
         if waiting {
             // The panels hold the settings of the saved pick, which isn't here yet: the one shown until then gets its own
-            host.switch_device(None, selected.as_deref());
+            host.stand_in(selected.as_deref());
         }
         self.active_key = selected;
         let count = self.conn().phones.len() as u32;
@@ -3120,12 +3145,13 @@ impl Plugin for ConnectionPlugin {
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
             Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.sources.iter().any(|s| s.id == BROWSER_SOURCE) => {
                 self.add_offered(host, BROWSER_SOURCE);
+                self.select(host, Some(BROWSER_SOURCE), false, true);
             }
             Event::SelectSource { source_id } => self.select(host, Some(source_id.as_str()).filter(|s| !s.is_empty()), false, false),
             Event::SourceShown { source_id } => self.show_selected(host, Some(source_id.as_str()).filter(|s| !s.is_empty())),
             Event::StreamSourcesChanged { sources } => {
                 self.sources = sources.clone();
-                let pending = self.conn().pending_pick.clone().filter(|p| sources.iter().any(|s| &s.id == p));
+                let pending = self.conn().pending_pick.clone().filter(|p| host.takes_back() && sources.iter().any(|s| &s.id == p));
                 if let Some(pending) = pending {
                     self.select(host, Some(&pending), false, false);
                 }
@@ -3192,10 +3218,7 @@ impl Plugin for ConnectionPlugin {
                 if self.add_open {
                     self.close_add(host);
                 }
-                self.conn().set_visible(source_id, true);
-                host.save_now();
-                self.refresh_picker(host);
-                self.select(host, Some(source_id), false, true);
+                self.show_added(host, source_id);
             }
             Event::SourceRefused { kind, text } => {
                 if self.add_open && self.add_kind == *kind {
@@ -4813,6 +4836,21 @@ mod tests {
     }
 
     #[test]
+    fn a_camera_added_while_another_is_live_waits_in_the_list() {
+        for live in [true, false] {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            (e.host.streaming, e.host.focused) = (live, Some("id-a".into()));
+            e.plugin.conn().streaming = live;
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
+            e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+            assert_eq!(e.plugin.conn().selected_id.as_deref(), Some(if live { "id-a" } else { "cam:1" }));
+            assert!(!e.host.calls.iter().any(|c| c.starts_with("stop_stream")), "{:?}", e.host.calls);
+            assert!(e.plugin.picker_names.iter().any(|n| n == "Porch"), "{:?}", e.plugin.picker_names);
+        }
+    }
+
+    #[test]
     fn start_on_an_unreachable_phone_shows_the_fix() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -4886,6 +4924,33 @@ mod tests {
         assert_eq!(e.shared.phones().len(), 1);
         e.ui("card", "add-closed", vec![]);
         assert_eq!(e.props("card")["add-open"], false);
+    }
+
+    #[test]
+    fn a_scanned_phone_with_a_saved_ones_id_and_another_certificate_isnt_saved() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let saved = e.shared.phones();
+        for cert in ["cd".repeat(32), saved[0].cert_sha256.clone()] {
+            let same = cert == saved[0].cert_sha256;
+            e.ui("card", "add-kind-picked", vec![json!("phone")]);
+            let offer = e.link.offer.lock().unwrap().clone().unwrap();
+            *offer.paired.lock().unwrap() = Some(PairedPhone { token: "new".into(), cert_sha256: cert, ..phone("id-a", "Pixel") });
+            e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+            e.settle();
+            let card = e.props("card");
+            assert_eq!((card["paired"] == true, card["qr-size"] == 0 && card["wifi-text"].as_str().unwrap().contains("Remove it in Settings")), (same, !same));
+            let now = e.shared.phones();
+            assert_eq!((now.len(), now[0].token == "new", &now[0].cert_sha256), (1, same, &saved[0].cert_sha256));
+            assert!(offer.revoked.load(std::sync::atomic::Ordering::SeqCst), "the code is used up");
+            e.ui("card", "add-closed", vec![]);
+        }
+        // One that paired just before the dialog closed
+        let saved = e.shared.phones();
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        *e.link.offer.lock().unwrap().clone().unwrap().paired.lock().unwrap() = Some(PairedPhone { token: "newer".into(), cert_sha256: "cd".repeat(32), ..phone("id-a", "Pixel") });
+        e.ui("card", "add-closed", vec![]);
+        assert_eq!(e.shared.phones(), saved);
     }
 
     fn told_guide(e: &Env, about: &str) -> Vec<Value> {

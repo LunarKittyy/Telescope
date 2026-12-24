@@ -76,7 +76,7 @@ class PairRequestsTest {
         assertNull(requests.prompt())
         assertTrue(requests.reveal(session, computerNonce, cert, "phone-1"))
         val prompt = requests.prompt()!!
-        assertEquals("Desk" to "computer-1", prompt.computerName to prompt.computerId)
+        assertEquals("Desk" to "computer-1", prompt.computerName to prompt.claim.computerId)
         assertEquals(PairCode.code(cert, "phone-1", "computer-1", computer.tokenSha256, computerNonce, "%032x".format(2)), prompt.code)
         assertFalse(requests.reveal(session, computerNonce, cert, "phone-1"), "a second reveal can't change the code")
     }
@@ -297,11 +297,17 @@ class PairRequestsTest {
     // ── A computer this phone has already ────────────────────────────────
 
     @Test
-    fun `a request naming a paired computer's id says it replaces that pairing`() {
-        shown()
-        val prompt = requests.prompt()!!
-        assertTrue(prompt.replaces(PairedComputerList(listOf(PairedComputer("computer-1", "Desk", "old-token", 0L)))))
-        assertFalse(prompt.replaces(PairedComputerList(listOf(PairedComputer("computer-2", "Desk", "old-token", 0L)))))
+    fun `the prompt says again only to a computer that shows it was paired before`() {
+        val hash = PairCode.tokenHash(token)
+        fun kind(proof: String, vararg paired: PairedComputer) = PairRequests.Prompt("s", computer.copy(proof = proof).claim, "Desk", "123456")
+            .kind(PairedComputerList(paired.toList()), "phone-1", cert)
+        val desk = PairedComputer("computer-1", "Desk", "old-token", 0L)
+        val proof = samePairingProof("old-token", "phone-1", cert, "computer-1", hash)
+        assertEquals(PairRequests.Kind.Again, kind(proof, desk))
+        assertEquals(PairRequests.Kind.Unproven, kind("", desk))
+        assertEquals(PairRequests.Kind.Unproven, kind(samePairingProof("another-token", "phone-1", cert, "computer-1", hash), desk))
+        assertEquals(PairRequests.Kind.New, kind(proof, desk.copy(id = "computer-2")))
+        assertEquals(PairRequests.Kind.Again, kind(proof, desk.copy(id = "pairing-7", sentId = "computer-1")))
     }
 
     @Test
@@ -312,6 +318,8 @@ class PairRequestsTest {
         assertNull(SessionServer.newComputer(params + ("token_sha256" to "short"), null))
         assertNull(SessionServer.newComputer(params - "token_sha256" + ("token" to token), null), "the token itself never comes with the request")
         assertNull(SessionServer.newComputer(params + ("computer_id" to ""), null))
+        assertNull(SessionServer.newComputer(params + ("proof" to "x".repeat(64)), null))
+        assertEquals("ab".repeat(32), SessionServer.newComputer(params + ("proof" to "ab".repeat(32)), null)!!.claim.proof)
         assertNull(SessionServer.newComputer(params + ("addresses" to "not-an-ip"), null))
         assertNull(SessionServer.newComputer(params + ("computer_name" to "x".repeat(65)), null))
     }

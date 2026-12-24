@@ -51,13 +51,6 @@ impl Drop for Phone {
     }
 }
 
-fn open(source: &LensLinkSource) -> Box<dyn FrameReader> {
-    let (codec, feed) = source.open_feed().unwrap();
-    let media = telescope_media::FfmpegMedia;
-    let decoder = media.decoder(codec, &DecodeOptions::default()).unwrap();
-    media.frame_reader(feed, decoder).unwrap()
-}
-
 /// Reads `count` pictures, all the announced size, and ends the read if it takes longer than a stuck test should.
 fn pictures(reader: &mut dyn FrameReader, count: usize) {
     let stop = reader.stopper();
@@ -76,21 +69,23 @@ fn pictures(reader: &mut dyn FrameReader, count: usize) {
     });
 }
 
-/// What the stream's worker does after a feed ends: asks the source for another one until a phone answers.
-fn reconnect(source: &LensLinkSource) -> Box<dyn FrameReader> {
+/// What the stream's worker does: asks the source for a feed until the phone answers. The first connection after `Phone::start` can be reset.
+fn answered(source: &LensLinkSource) -> (Codec, Box<dyn VideoFeed>) {
     let until = Instant::now() + Duration::from_secs(20);
     loop {
         match source.open_feed() {
-            Ok((codec, feed)) => {
-                let media = telescope_media::FfmpegMedia;
-                return media.frame_reader(feed, media.decoder(codec, &DecodeOptions::default()).unwrap()).unwrap();
-            }
-            Err(error) => {
-                assert!(Instant::now() < until, "the phone never came back: {error}");
-                thread::sleep(Duration::from_millis(200));
-            }
+            Ok(feed) => return feed,
+            Err(error) => assert!(Instant::now() < until, "the phone never answered: {error}"),
         }
+        thread::sleep(Duration::from_millis(200));
     }
+}
+
+fn open(source: &LensLinkSource) -> Box<dyn FrameReader> {
+    let (codec, feed) = answered(source);
+    let media = telescope_media::FfmpegMedia;
+    let decoder = media.decoder(codec, &DecodeOptions::default()).unwrap();
+    media.frame_reader(feed, decoder).unwrap()
 }
 
 #[test]
@@ -115,7 +110,7 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     assert!(matches!(end, FeedEnd::Error(_) | FeedEnd::Closed), "{end:?}");
 
     let phone = Phone::start(port);
-    let mut reader = reconnect(&source);
+    let mut reader = open(&source);
     pictures(&mut *reader, PICTURES);
 
     // Stop from another thread while the reader waits for the next picture, then the phone sees the connection close
@@ -157,7 +152,7 @@ fn fake_phone_pictures_are_not_held_back() {
     let port = telescope_core::testing::free_port();
     let source = LensLinkSource::new(SocketAddr::from(([127, 0, 0, 1], port)));
     let _phone = Phone::start(port);
-    let (codec, mut feed) = source.open_feed().unwrap();
+    let (codec, mut feed) = answered(&source);
     let mut decoder = telescope_media::FfmpegMedia.decoder(codec, &DecodeOptions::default()).unwrap();
     for number in 1..=30 {
         let packet = feed.read().unwrap();

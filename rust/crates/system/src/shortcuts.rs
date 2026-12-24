@@ -335,7 +335,7 @@ impl ShortcutsPlugin {
         match backend.status(&binding.id) {
             None => (tr("Everywhere (setting up)"), true),
             // The keys are on the row already, so they are said again only when the desktop picked others
-            Some(st) if st.working && st.text.strip_prefix(&tr("Everywhere: {keys}").field("keys", "")).is_some_and(|k| keys::normalize_keys(k) == binding.keys) => (tr("Everywhere"), true),
+            Some(st) if st.working && st.text.strip_prefix(&tr("Everywhere: {keys}").field("keys", "")).is_some_and(|k| keys::normalize_desktop_keys(k) == binding.keys) => (tr("Everywhere"), true),
             Some(st) if st.working => (st.text, true),
             Some(st) if st.reaches_app => (tr("In Telescope: {status}").field("status", &st.text), false),
             Some(st) => (st.text, false),
@@ -987,7 +987,21 @@ impl ShortcutsPlugin {
     fn menu_entries(&self) -> Vec<ShortcutEntry> {
         self.bindings.iter().map(|b| ShortcutEntry {
             id: b.id.clone(), action: b.action.clone(), text: format!("{}: {}", keys::native_keys(&b.keys), self.describe(b)),
+            value: self.choice_of(&b.action).and_then(|name| b.params.get(&name)).and_then(Value::as_str).unwrap_or_default().into(),
         }).collect()
+    }
+
+    /// The name of an action's first choice.
+    fn choice_of(&self, action: &str) -> Option<String> {
+        let (_, action) = self.action(action)?;
+        action.params.iter().find(|p| p["kind"] == "choice")?["name"].as_str().map(String::from)
+    }
+
+    /// The shortcut for one choice of an action (a preset): the saved one, or a new one with the choice made.
+    fn for_choice(&self, action: &str, value: &str) -> Option<Binding> {
+        let name = self.choice_of(action)?;
+        let saved = self.bindings.iter().find(|b| b.action == action && b.params.get(&name).and_then(Value::as_str) == Some(value)).cloned();
+        Some(saved.unwrap_or_else(|| Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params: Map::from_iter([(name, json!(value))]), global: true }))
     }
 
     /// A right-click menu's item: a new shortcut for an action ("add") or a saved one ("edit"), in Settings' editor.
@@ -999,6 +1013,7 @@ impl ShortcutsPlugin {
                 Some(Binding { id: new_binding_id(), keys: String::new(), action: id.into(), params: Map::new(), global: true })
             }
             "edit" => self.bindings.iter().find(|b| b.id == id).cloned(),
+            "open-for" => self.for_choice(id, args.get(1).and_then(Value::as_str).unwrap_or_default()),
             _ => None,
         };
         let Some(binding) = binding else { return };
@@ -1799,6 +1814,27 @@ mod tests {
     }
 
     #[test]
+    fn a_presets_own_shortcut_opens_or_starts_with_it_picked() {
+        let preset = ActionSpec {
+            id: "presets.apply".into(), label: "Apply a preset".into(), group: "Presets".into(),
+            params: vec![json!({"name": "name", "label": "Preset", "kind": "choice", "default": "", "choices": [["Desk", "Desk"], ["Night", "Night"]], "dynamic": true})],
+            repeats: false, on_release: false, current: None, keywords: String::new(),
+        };
+        let (mut plugin, mut host, _) = make(json!([]), false, true);
+        host.actions.push(("presets".into(), preset));
+        plugin.set_bindings(&mut host, clean_bindings(&json!([b("a", "F5", "presets.apply", json!({"name": "Desk"}), false)])));
+        let menu = plugin.menu.clone().unwrap();
+        assert_eq!((menu[0].value.as_str(), menu[0].id.as_str()), ("Desk", "a"));
+        for (name, keys) in [("Desk", "F5"), ("Night", "")] {
+            plugin.on_ui(&mut host, &UiEvent { ui: "shortcut-menu".into(), callback: "open-for".into(), args: vec![json!("presets.apply"), json!(name)] });
+            plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
+            let props = plugin.section_props();
+            assert_eq!((props["editor-open"].clone(), props["keys-text"].clone()), (json!(true), json!(keys)), "{name}");
+            assert_eq!(props["params"][0]["items"][props["params"][0]["current"].as_u64().unwrap() as usize], json!(name));
+        }
+    }
+
+    #[test]
     fn a_preset_is_only_saved_once_one_is_picked() {
         let preset = ActionSpec {
             id: "presets.apply".into(), label: "Apply a preset".into(), group: "Presets".into(),
@@ -1895,6 +1931,8 @@ mod tests {
         assert_eq!((rows[0]["where"].clone(), rows[1]["where"].clone()), (json!("Everywhere: Meta+M"), json!("In Telescope")));
         seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: CTRL+ALT+m".into()));
         assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "the keys that were asked for are said once");
+        seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: Strg+Alt+M".into()));
+        assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "in the desktop's language too");
         ui(&mut plugin, &mut host, "remove", json!([1]));
         assert_eq!(plugin.bindings().iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["a"]);
         let rows = plugin.section_props()["rows"].clone();

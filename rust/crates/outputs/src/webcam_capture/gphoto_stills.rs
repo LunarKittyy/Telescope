@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use telescope_core::busy::{Busy, Held};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::source::SourceStills;
 use telescope_core::turns::{Turn, Turns};
@@ -517,6 +518,17 @@ fn take_photo_inner(transaction: &mut Transaction<'_>, wish: &Wish, guard: Optio
     taken
 }
 
+/// Photos whose shutter may have opened and that aren't saved yet: until they are, they're only in memory.
+static UNSAVED: Busy = Busy::new();
+
+/// Waits for the photos being taken to be saved, for at most `limit`, before the process ends. Whether all are.
+pub fn finish_photos(limit: Duration) -> bool {
+    if UNSAVED.is_busy() {
+        log::info!("Waiting for a photo the camera is taking");
+    }
+    UNSAVED.wait(limit)
+}
+
 /// What to do with a photo that came after its job gave up waiting: save it and say so.
 type Late = Arc<dyn Fn(CaptureReport) + Send + Sync>;
 
@@ -525,6 +537,8 @@ struct Job {
     reply: Reply,
     late: Option<Late>,
     guard: Option<Guard>,
+    /// Held until the camera's side is done with it, a late photo saved included.
+    _unsaved: Held,
 }
 
 /// What stops a photo from being taken: the picture going hidden, or the stream going away. Shared by the job and the camera's thread.
@@ -891,10 +905,13 @@ fn save_as(folder: &Path, stem: &str, shots: &[Shot], covered: &dyn Fn() -> bool
     Ok(files)
 }
 
-/// Where a photo goes when its own folder doesn't take it: Telescope's own folder, else the one for temporary files.
-fn spare_folders() -> Vec<PathBuf> {
-    let temp = std::env::temp_dir().join("Telescope photos");
-    if cfg!(test) { vec![temp] } else { telescope_core::config::config_path().parent().map(|p| p.join("photos")).into_iter().chain([temp]).collect() }
+/// Where a photo goes when its own folder doesn't take it: Telescope's own folder, else a private one in temp. Each is made once it's its turn.
+fn spare_folders(temp: &Path) -> impl Iterator<Item = PathBuf> + use<'_> {
+    let own = if cfg!(test) { None } else { telescope_core::config::config_path().parent().map(|p| p.join("photos")) };
+    // Someone else on this computer can have the first name already
+    let mut names = (1..10).map(|n| if n == 1 { "Telescope photos".to_string() } else { format!("Telescope photos {n}") }).map(|name| temp.join(name));
+    let private = move || names.find(|folder| telescope_core::system::private_folder(folder).is_ok());
+    own.into_iter().filter(|own| std::fs::create_dir_all(own).is_ok()).chain(std::iter::once_with(private).flatten())
 }
 
 /// `save_transformed`, and into another folder when this one doesn't take the photo, since by now it's nowhere else.
@@ -905,7 +922,7 @@ fn save_somewhere(folder: &Path, shots: &[Shot], covered: &dyn Fn() -> bool, tra
         other => return other,
     };
     let left = &shots[files.len()..];
-    for spare in spare_folders().into_iter().filter(|spare| std::fs::create_dir_all(spare).is_ok()) {
+    for spare in spare_folders(&std::env::temp_dir()) {
         match save_transformed(&spare, left, covered, transform) {
             Ok(more) => {
                 log::warn!("the photo is in {} instead", spare.display());
@@ -977,12 +994,13 @@ fn run_job(shared: &Shared, wish: Wish, folder: &Path, on_progress: &dyn Fn(Valu
     }
     let longest = wait_for_photo(longest, exposure_of(shared, &wish));
     let (reply, waiter) = handover();
+    let _unsaved = UNSAVED.hold(); // until its files are written
     {
         let mut pending = shared.pending.lock().unwrap();
         if shared.closed.load(Ordering::SeqCst) {
             return failed(&Failure::Interrupted, &[]);
         }
-        *pending = Some(Job { wish, reply, late, guard: Some(guard.clone()) });
+        *pending = Some(Job { wish, reply, late, guard: Some(guard.clone()), _unsaved: UNSAVED.hold() });
     }
     on_progress(progress("capturing", 0, true));
     let (began, mut looks) = (Instant::now(), 0u32);

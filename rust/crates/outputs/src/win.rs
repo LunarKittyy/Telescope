@@ -4,9 +4,9 @@ use ::windows::core::{GUID, PCWSTR, PWSTR};
 use ::windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE, WAIT_ABANDONED, WAIT_OBJECT_0};
 use ::windows::Win32::System::Com::CoTaskMemFree;
 use ::windows::Win32::System::Memory::{
-    CreateFileMappingW, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, VirtualQuery, FILE_MAP, FILE_MAP_READ, FILE_MAP_WRITE, MEMORY_BASIC_INFORMATION,
-    MEMORY_MAPPED_VIEW_ADDRESS, MEM_COMMIT, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY, PAGE_GUARD, PAGE_NOACCESS, PAGE_READONLY,
-    PAGE_READWRITE, PAGE_WRITECOPY,
+    CreateFileMappingW, MapViewOfFile, MemoryRegionInfo, OpenFileMappingW, QueryVirtualMemoryInformation, UnmapViewOfFile, VirtualQuery, FILE_MAP,
+    FILE_MAP_READ, FILE_MAP_WRITE, MEMORY_BASIC_INFORMATION, MEMORY_MAPPED_VIEW_ADDRESS, MEM_COMMIT, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE,
+    PAGE_EXECUTE_WRITECOPY, PAGE_GUARD, PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, WIN32_MEMORY_REGION_INFORMATION,
 };
 use ::windows::Win32::System::Registry::{
     RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CLASSES_ROOT, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_EXPAND_SZ, REG_SZ,
@@ -14,7 +14,7 @@ use ::windows::Win32::System::Registry::{
 };
 use ::windows::Win32::System::SystemInformation::{GetSystemDirectoryW, OSVERSIONINFOW};
 use ::windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, OpenEventW, OpenMutexW, ReleaseMutex, SetEvent, WaitForSingleObject, SYNCHRONIZATION_ACCESS_RIGHTS,
+    CreateEventW, CreateMutexW, GetCurrentProcess, OpenEventW, OpenMutexW, ReleaseMutex, SetEvent, WaitForSingleObject, SYNCHRONIZATION_ACCESS_RIGHTS,
 };
 use crate::shared_region::Region;
 use std::ffi::c_void;
@@ -143,6 +143,21 @@ fn usable(info: &MEMORY_BASIC_INFORMATION, writable: bool) -> usize {
     info.RegionSize.min(isize::MAX as usize)
 }
 
+/// WIN32_MEMORY_REGION_INFORMATION's MappedDataFile, MappedImage and MappedPhysical bits, which the windows crate gives no names. MappedPageFile
+/// (1 << 3) isn't asked for, as an older Windows 10 may leave it empty.
+const NOT_PLAIN_MEMORY: u32 = 1 << 1 | 1 << 2 | 1 << 4;
+
+/// Whether the view at `at` is plain shared memory and not a file, a program's image or physical memory. Spout, UnityCapture and Telescope's
+/// camera all make plain ones.
+fn plain_memory(at: *const c_void) -> bool {
+    let mut info = WIN32_MEMORY_REGION_INFORMATION::default();
+    let size = std::mem::size_of::<WIN32_MEMORY_REGION_INFORMATION>();
+    // SAFETY: info is an out buffer of the size given, and the address is only looked up
+    let asked = unsafe { QueryVirtualMemoryInformation(GetCurrentProcess(), at, MemoryRegionInfo, (&raw mut info).cast(), size, None) };
+    // SAFETY: both sides of the union are the same 32 bits
+    asked.is_ok() && unsafe { info.Anonymous.Flags } & NOT_PLAIN_MEMORY == 0
+}
+
 /// A mapped view of a mapping, unmapped when dropped.
 struct Mapped {
     _map: OwnedHandle,
@@ -160,6 +175,9 @@ impl Mapped {
         let at = NonNull::new(view.Value.cast::<u8>())?;
         // Unmapped by Drop from here
         let mut mapped = Mapped { _map: map, at, len: 0 };
+        if !plain_memory(view.Value) {
+            return None;
+        }
         let mut info = MEMORY_BASIC_INFORMATION::default();
         let size = std::mem::size_of::<MEMORY_BASIC_INFORMATION>();
         // SAFETY: info is an out buffer of the size given
@@ -401,6 +419,24 @@ mod tests {
         let _reserved = unsafe { owned(CreateFileMappingW(INVALID_HANDLE_VALUE, None, PAGE_READWRITE | SEC_RESERVE, 0, 4096, PCWSTR(n.as_ptr())).expect("a mapping")) };
         assert!(View::open(name).is_none());
         assert!(ReadView::open(name).is_none());
+    }
+
+    #[test]
+    fn a_mapping_of_a_file_gives_no_view() {
+        let name = "Telescope test mapping of a file";
+        let path = std::env::temp_dir().join(format!("telescope-mapping-{}", std::process::id()));
+        std::fs::write(&path, [7u8; 4096]).expect("a file");
+        let file = std::fs::File::options().read(true).write(true).open(&path).expect("the file");
+        let n = wide(name);
+        // SAFETY: the file is open, n is NUL-terminated and outlives the call; the handle returned is ours
+        let of_a_file = unsafe { owned(CreateFileMappingW(HANDLE(file.as_raw_handle()), None, PAGE_READWRITE, 0, 4096, PCWSTR(n.as_ptr())).expect("a mapping")) };
+        let (reader, writer, maker) = (ReadView::open(name).is_some(), View::open(name).is_some(), View::create(name, 4096).is_some());
+        drop((of_a_file, file));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!((reader, writer, maker), (false, false, false));
+        let (made, _) = View::create(name, 4096).expect("the name is free again");
+        assert!(ReadView::open(name).is_some());
+        drop(made);
     }
 
     #[test]

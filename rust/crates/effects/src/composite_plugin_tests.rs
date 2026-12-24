@@ -353,6 +353,37 @@ fn with_one_stream_running_or_switched_off_frames_go_through() {
 }
 
 #[test]
+fn a_cut_out_goes_out_in_its_layout_whatever_the_other_camera_does() {
+    let (own, small) = ([255, 0, 0], Frame::new(64, 36, PixelFormat::I420, vec![200; 64 * 36 * 3 / 2]));
+    let frame = solid(own, (180, 320));
+    let shows_own = |f: &Frame| f.data.as_chunks::<4>().0.iter().any(|p| p[..3] == own);
+    // The other one is there, has been quiet for a while, or hasn't started
+    for other in [Some(0.0), Some(STALE_S + 1.0), None] {
+        let mut r = rig();
+        r.two_streams(other.unwrap_or(0.0));
+        if other.is_none() {
+            r.store.frames.lock().unwrap().pop();
+        }
+        // Switched to with a transition and without one, both from a layout where the camera is whole
+        for switched in [false, true] {
+            with_cut_out(&mut r, false, false);
+            assert!(shows_own(&r.process(&frame, "a")));
+            let whole = r.plugin.layout().clone();
+            with_cut_out(&mut r, true, false);
+            if switched {
+                let cut = r.plugin.layout().clone();
+                r.plugin.set_layout(&mut r.host, whole);
+                r.plugin.transition = Spec { kind: TransitionKind::Cut, ..Spec::default() };
+                r.plugin.switch_layout(&mut r.host, cut);
+            }
+            assert!(!shows_own(&r.process(&frame, "a")), "nobody is cut out yet, so there is nothing of it to show: {other:?} {switched}");
+            // The card's way takes the same turn: it never leaves the camera's picture as it is
+            assert!(!matches!(r.plugin.shared.compose(&small, "a", None), Composition::Leave), "{other:?} {switched}");
+        }
+    }
+}
+
+#[test]
 fn layouts_are_saved_picked_renamed_and_deleted() {
     let mut r = rig();
     r.two_streams(0.0);
@@ -782,11 +813,11 @@ fn a_preset_saved_with_keep_what_is_on_leaves_the_current_layout_alone() {
     let mut r = rig();
     r.two_streams(0.0);
     r.plugin.save_layout(&mut r.host, "Two");
-    let options = r.plugin.preset_options();
-    assert_eq!(options.len(), 1);
-    assert_eq!(options[0].items[0].0, "layout", "a new preset brings its layout, as before");
-    assert!(r.plugin.preset_config_with(&[("layout".into(), "layout".into())])["layout"]["name"] == "Two");
-    let kept = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    let full = r.plugin.preset_config();
+    assert_eq!(full["layout"]["name"], "Two");
+    assert_eq!(r.plugin.preset_update(&full), full);
+    // Saved by 5.4 with "Leave the layout": Update keeps it that way
+    let kept = r.plugin.preset_update(&json!({"on": false}));
     assert!(kept.get("layout").is_none() && kept["on"] == true, "{kept}");
     let mut other = rig();
     other.two_streams(0.0);
@@ -953,7 +984,7 @@ fn a_layout_from_settings_or_a_preset_with_cut_outs_asks_for_them() {
     assert!(r.plugin.layout().tiles[1].cut_out && !r.plugin.layout().tiles[0].cut_out);
     assert_eq!(cut_out_events(&mut r), told(&[("b", true)]));
     // "Leave the layout" keeps the current tiles, cut-outs included
-    let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    let keep = r.plugin.preset_update(&json!({"on": true}));
     assert!(keep.get("layout").is_none());
     r.plugin.apply_preset(&mut r.host, &keep).unwrap();
     assert!(r.plugin.layout().tiles[1].cut_out);
@@ -1015,7 +1046,7 @@ fn a_preset_that_leaves_the_layout_doesnt_strand_the_picture_on_the_directors_cu
     r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
     r.plugin.pick(&mut r.host, "A big");
     r.plugin.director.picked(0.0, "A big");
-    let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
+    let keep = r.plugin.preset_update(&json!({"on": true}));
     r.direct_with_hands(10.0, 20.0, true);
     assert_eq!(r.plugin.layout().name, "B big");
     r.plugin.apply_preset(&mut r.host, &keep).unwrap();

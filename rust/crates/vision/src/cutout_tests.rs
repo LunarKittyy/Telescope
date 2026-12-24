@@ -317,10 +317,35 @@ fn the_cutout_closes_when_nobody_asks_and_comes_back_when_asked() {
     let v = &r.normal.v;
     first_mask(v);
     assert_eq!(r.counts.closed.load(Ordering::SeqCst), 0);
-    v.tidy(Some(monotonic() + IDLE_CLOSE_S + 1.0));
+    // However long the last ask's mask takes, it was asked for long ago
+    v.tidy(Some(f64::INFINITY));
     assert_eq!(r.counts.closed.load(Ordering::SeqCst), 1);
     first_mask(v);
     assert_eq!(r.counts.made.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_finished_mask_is_handed_over_before_the_model_can_be_closed() {
+    let r = rig();
+    let v = &r.normal.v;
+    r.held.store(true, Ordering::SeqCst);
+    wait(|| {
+        ask(v, 1);
+        r.counts.runs.load(Ordering::SeqCst) == 1
+    });
+    let sv = cutout_stream(v);
+    // The handing over waits for this, and a close needs the model: were it free now, the close would come first and the old mask after it
+    let newest = sv.newest.lock().unwrap();
+    r.held.store(false, Ordering::SeqCst);
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_millis(100) {
+        assert!(sv.mask.try_lock().is_err(), "the model was let go of with its mask not handed over");
+        std::thread::yield_now();
+    }
+    drop(newest);
+    v.tidy(Some(f64::INFINITY));
+    assert_eq!(r.counts.closed.load(Ordering::SeqCst), 1);
+    assert!(sv.newest.lock().unwrap().mask.is_none(), "nothing of the closed model is left");
 }
 
 #[test]

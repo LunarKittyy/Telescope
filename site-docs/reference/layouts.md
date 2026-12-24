@@ -51,7 +51,7 @@ Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
 
 Needs
-: At least two of its streams running. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
+: At least two of its streams running, or one with **Cut out** on. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
 
 Pauses
 : While nothing goes to **Telescope** or that camera is off.
@@ -82,6 +82,10 @@ Looks
 ### Layouts and transitions {#layouts}
 
 In the editor, **Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. **Save as** saves a layout under a name, for you to pick on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
+
+{% <upcoming version="5.5.0"> %}
+A new preset leaves the layout as it is. To have it bring one back, switch **Several cameras in one picture** on for it in **Edit presets**.
+{% </upcoming> %}
 
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
 

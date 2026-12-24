@@ -115,7 +115,7 @@ pub struct LensLinkPlugin {
     added: Added<Saved, Target>,
     seen: Seen,
     /// Stops the thread watching for announcements.
-    watching: Option<discovery::Watcher>,
+    watching: Option<telescope_core::lan::Listening>,
     discover: bool,
     /// Each source's phone mic.
     mics: Mics,

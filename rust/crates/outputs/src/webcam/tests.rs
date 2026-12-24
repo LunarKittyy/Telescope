@@ -1460,6 +1460,43 @@ fn a_manual_value_in_a_preset_is_not_sent_while_its_auto_setting_is_on() {
 }
 
 #[test]
+fn a_preset_counts_as_changed_by_what_a_person_sets_and_not_by_what_auto_does() {
+    let (mut env, backend) = card();
+    set(&mut env, "gain", 40);
+    set(&mut env, "exposure_auto", 1);
+    let saved = env.plugin.preset_config();
+    let changed = |env: &Env| {
+        let (mut saved, mut now) = (saved.clone(), env.plugin.preset_config());
+        env.plugin.preset_compare(&mut saved, &mut now);
+        telescope_core::settings::moved_away(&saved, &now, &json!({"cameras": {}}))
+    };
+    // The camera turns its exposure by itself, and the card shows it
+    backend.values.lock().unwrap().insert("exposure_time".into(), 700);
+    env.plugin.read_controls("cam");
+    env.plugin.render(&mut env.host);
+    assert!(!changed(&env));
+    // A manual value left behind when auto went back on does nothing
+    set(&mut env, "exposure_auto", 0);
+    assert!(changed(&env));
+    set(&mut env, "exposure_time", 90);
+    set(&mut env, "exposure_auto", 1);
+    let left = json!({"cameras": {"cam": {"controls": {"gain": 40, "exposure_auto": 1, "exposure_time": 50}}}});
+    let (mut was, mut now) = (left, env.plugin.preset_config());
+    env.plugin.preset_compare(&mut was, &mut now);
+    assert_eq!(was, now);
+    // One the preset has nothing about counts too
+    let mut env = card().0;
+    set(&mut env, "gain", 40);
+    set(&mut env, "exposure_auto", 1);
+    set(&mut env, "anti_flicker", 0);
+    assert!(changed(&env));
+    // Another camera's settings don't, and a preset without this camera has nothing to compare
+    let (mut was, mut now) = (json!({"cameras": {"usb-brio": {"fps": 60}}}), env.plugin.preset_config());
+    env.plugin.preset_compare(&mut was, &mut now);
+    assert_eq!(was, now);
+}
+
+#[test]
 fn webcam_sizes_that_overflow_or_are_zero_are_ignored() {
     let (mut env, _backend) = card();
     env.plugin.set_config(&json!({"cameras": {"cam": {"size": [4294967296u64, 720]}, "other": {"size": [0, 720]}}})).unwrap();

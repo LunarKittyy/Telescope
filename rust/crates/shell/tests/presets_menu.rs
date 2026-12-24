@@ -1,4 +1,4 @@
-// The Presets menu in the real window, clicked with pointer events: save, load, rename and delete take effect.
+// The Presets menu in the real window, clicked with pointer events: save, load and update take effect, and so does what the Presets window does.
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value};
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -39,9 +39,8 @@ fn labelled(w: &window::Window, label: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_accessible_label(&w.ui, label).collect()
 }
 
-/// Where the pop-up's top left is, since its elements report their place inside it: the menu opens 6px under the Presets button, and
-/// the Rename and Delete list is in the same pop-up, beside it.
-fn popup_origin(w: &Rc<window::Window>, _beside: Option<usize>) -> (f32, f32) {
+/// Where the menu's top left is, since its elements report their place inside it: 6px under the Presets button.
+fn popup_origin(w: &Rc<window::Window>) -> (f32, f32) {
     let button = labelled(w, "Presets").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap();
     let (p, s) = (button.absolute_position(), button.size());
     (p.x, p.y + s.height + 6.0)
@@ -61,97 +60,202 @@ fn open_menu(w: &Rc<window::Window>) {
 }
 
 fn menu_row(w: &Rc<window::Window>, label: &str) {
-    press_in(w, label, 0, popup_origin(w, None));
+    press_in(w, label, 0, popup_origin(w));
     // The menu eases out after a pick, and a prompt eases in
     telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
     w.process();
 }
 
-#[test]
-fn the_menu_loads_renames_and_deletes_a_preset_by_clicking() {
-    telescope_shell::offscreen::install();
-    let dir = telescope_core::testing::scratch_dir("presets-menu");
-    let level = Arc::new(Mutex::new(3));
-    let plugin_level = level.clone();
-    let w = window::build(
-        ConfigFile::at(dir.join(CONFIG_FILENAME)),
-        move |_| vec![Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()), Box::new(Dial(plugin_level))],
-        None,
-        None,
-    )
-    .unwrap();
-    w.ui.window().set_size(slint::LogicalSize::new(1300.0, 900.0));
-    w.ui.show().unwrap();
-    w.process();
-
-    // Save the current settings as a preset, then change the setting
-    open_menu(&w);
-    menu_row(&w, "Save current as…");
-    assert!(!labelled(&w, "Save preset").is_empty(), "Save opens its prompt");
-    press_in(&w, "Save", 0, (0.0, 0.0));
-    // The prompt eases out before its pop-up goes
+/// One frame's worth of rest for what eases in or out.
+fn rest(w: &Rc<window::Window>) {
     telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
     w.process();
-    assert!(labelled(&w, "Save preset").is_empty(), "the prompt closes");
-    *level.lock().unwrap() = 9;
+}
 
-    // Clicking the preset loads it
+#[test]
+fn the_menu_loads_updates_and_edits_a_preset_by_clicking() {
+    let (w, level) = many_presets(1);
+    *level.lock().unwrap() = 9;
     open_menu(&w);
     menu_row(&w, "Preset 1");
     assert_eq!(*level.lock().unwrap(), 3, "clicking the preset loads it");
 
-    // A picture of the menu and of its Rename list, when asked for (CARD_SHOTS=dir)
-    if let Ok(dir) = std::env::var("CARD_SHOTS") {
-        let shot = |name: &str| {
-            telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-            w.process();
-            let pic = telescope_shell::offscreen::draw(w.ui.window(), 1300.0, 900.0, 2.0).expect("a picture");
-            let (cw, ch) = (pic.width as usize / 2 - 100, 560usize);
-            let mut rgba = Vec::new();
-            for y in 0..ch {
-                rgba.extend_from_slice(&pic.rgba[(y * pic.width as usize) * 4..(y * pic.width as usize + cw) * 4]);
-            }
-            telescope_shell::offscreen::Picture { width: cw as u32, height: ch as u32, rgba }.save_png(&std::path::Path::new(&dir).join(name)).unwrap();
-        };
-        open_menu(&w);
-        shot("presets-menu.png");
-        press_in(&w, "Rename", 0, popup_origin(&w, None));
-        shot("presets-menu-rename.png");
-        click_at(&w, 900.0, 700.0);
-        telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-        w.process();
-    }
-
-    // Rename opens its prompt, and typing a name and confirming renames the preset
+    // Changed by hand: the button says so once the settings are saved, and Update puts it in the preset
+    *level.lock().unwrap() = 5;
+    assert!(w.state.borrow_mut().save_now());
+    w.process();
+    let button = labelled(&w, "Presets").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap();
+    assert_eq!(button.accessible_value().as_deref(), Some("Preset 1, changed"));
     open_menu(&w);
-    press_in(&w, "Rename", 0, popup_origin(&w, None));
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
-    press_in(&w, "Preset 1", 1, popup_origin(&w, None));
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
-    assert!(!labelled(&w, "Rename preset").is_empty(), "Rename opens its prompt");
-    for c in "Desk".chars() {
-        w.ui.window().dispatch_event(WindowEvent::KeyPressed { text: c.to_string().into() });
-        w.ui.window().dispatch_event(WindowEvent::KeyReleased { text: c.to_string().into() });
-    }
+    menu_row(&w, "Update Preset 1");
+    assert_eq!(labelled(&w, "Presets")[0].accessible_value().as_deref(), Some("Preset 1"));
+    *level.lock().unwrap() = 1;
+    open_menu(&w);
+    menu_row(&w, "Preset 1");
+    assert_eq!(*level.lock().unwrap(), 5);
+
+    // The window: rename in place, delete and undo
+    open_menu(&w);
+    menu_row(&w, "Edit presets");
     press_in(&w, "Rename", 0, (0.0, 0.0));
-    // The prompt eases out before its pop-up goes
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
-    assert!(labelled(&w, "Rename preset").is_empty(), "the prompt closes");
-    open_menu(&w);
+    for c in "Desk".chars() {
+        key(&w, c.to_string());
+    }
+    key(&w, "\n");
+    rest(&w);
     assert!(!labelled(&w, "Desk").is_empty() && labelled(&w, "Preset 1").is_empty(), "the preset has its new name");
-
-    // Delete removes it
-    menu_row(&w, "Delete");
-    press_in(&w, "Desk", 1, popup_origin(&w, None));
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
+    press_in(&w, "Delete", 0, (0.0, 0.0));
+    assert!(labelled(&w, "Delete").is_empty());
+    press_in(&w, "Undo delete", 0, (0.0, 0.0));
+    press_in(&w, "Delete", 0, (0.0, 0.0));
+    press_in(&w, "Done", 0, (0.0, 0.0));
+    rest(&w);
     open_menu(&w);
     assert!(labelled(&w, "Desk").is_empty(), "the preset is gone");
 }
 
+/// The keys alone: pick, move, switch a card off, rename, delete.
+#[test]
+fn the_window_works_with_the_keyboard() {
+    use slint::platform::Key;
+    let (w, _) = many_presets(3);
+    let press = |k: slint::SharedString| telescope_shell::walk::press(&w.ui, k);
+    let names = || w.state.borrow().plugin_config("presets").unwrap()["presets"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    tab_to_the_button(&w);
+    press(Key::Return.into());
+    press(Key::End.into());
+    press(Key::Return.into());
+    rest(&w);
+    assert_eq!(focused(&w), "Preset 3", "the window opens on the one in use");
+    press(Key::UpArrow.into());
+    assert_eq!(focused(&w), "Preset 2");
+    w.ui.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Alt.into() });
+    press(Key::UpArrow.into());
+    w.ui.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Alt.into() });
+    assert_eq!((names(), focused(&w)), (vec!["Preset 2".to_string(), "Preset 1".into(), "Preset 3".into()], "Preset 2".into()));
+    press(Key::F2.into());
+    for c in "Desk".chars() {
+        key(&w, c.to_string());
+    }
+    press(Key::Return.into());
+    rest(&w);
+    assert_eq!((names()[0].as_str(), focused(&w).as_str()), ("Desk", "Desk"), "renamed, and the list has the keys again");
+    // Every control in it can be reached, and Tab stays in the window
+    let mut stops = Vec::new();
+    for _ in 0..12 {
+        press(Key::Tab.into());
+        stops.push(focused(&w));
+    }
+    for want in ["Save as new", "Update", "Rename", "Copy", "Delete", "Dial: Saved", "Done", "Desk"] {
+        assert!(stops.iter().any(|s| s == want), "{want} is no stop: {stops:?}");
+    }
+    while focused(&w) != "Desk" {
+        press(Key::Tab.into());
+    }
+    press(Key::Delete.into());
+    assert_eq!(names(), ["Preset 1", "Preset 3"]);
+    press(Key::Escape.into());
+    rest(&w);
+    assert_eq!(names(), ["Preset 1", "Preset 3"]);
+}
+
+/// A name typed after Save as new is kept by Done, and Update and its Undo share a button that keeps the keys.
+#[test]
+fn done_keeps_a_typed_name_and_an_update_can_be_undone() {
+    use slint::platform::Key;
+    let (w, level) = many_presets(2);
+    let presets = || w.state.borrow().plugin_config("presets").unwrap();
+    open_menu(&w);
+    menu_row(&w, "Edit presets");
+    press_in(&w, "Save as new", 0, (0.0, 0.0));
+    rest(&w);
+    for c in "Evening".chars() {
+        key(&w, c.to_string());
+    }
+    press_in(&w, "Done", 0, (0.0, 0.0));
+    rest(&w);
+    assert_eq!((&presets()["presets"][2]["name"], &presets()["in_use"]), (&json!("Evening"), &json!("Evening")));
+
+    *level.lock().unwrap() = 8;
+    open_menu(&w);
+    menu_row(&w, "Edit presets");
+    telescope_shell::walk::press(&w.ui, Key::Home);
+    w.process();
+    for _ in 0..12 {
+        telescope_shell::walk::press(&w.ui, Key::Tab);
+        if focused(&w) == "Update" {
+            break;
+        }
+    }
+    // Held a moment too long, Enter doesn't undo it at once
+    for _ in 0..3 {
+        key(&w, Key::Return);
+    }
+    assert_eq!((&presets()["presets"][0]["dial"], &presets()["in_use"], focused(&w).as_str()), (&json!({"level": 8}), &json!("Preset 1"), "Undo update"));
+    rest(&w);
+    rest(&w);
+    key(&w, Key::Return);
+    assert_eq!((&presets()["presets"][0]["dial"], &presets()["in_use"], focused(&w).as_str()), (&json!({"level": 3}), &json!("Evening"), "Update"));
+}
+
+/// The button's tooltip has the preset in use and whether it was changed, also where the button is only an icon.
+#[test]
+fn the_tooltip_says_which_preset_is_in_use() {
+    let (w, level) = many_presets(1);
+    let says = |width: f32| {
+        w.ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        telescope_shell::offscreen::draw(w.ui.window(), width, 900.0, 1.0);
+        rest(&w);
+        labelled(&w, "Presets").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap().accessible_description().unwrap_or_default().to_string()
+    };
+    for width in [1300.0, 300.0] {
+        *level.lock().unwrap() = 3;
+        assert!(w.state.borrow_mut().save_now());
+        w.process();
+        let text = says(width);
+        assert!(text.contains("Preset 1") && text.contains("Nothing has changed"), "{width}: {text}");
+        *level.lock().unwrap() = 5;
+        assert!(w.state.borrow_mut().save_now());
+        w.process();
+        let text = says(width);
+        assert!(text.contains("Preset 1") && text.contains("Something was changed"), "{width}: {text}");
+        assert_eq!(text.contains("Preset: Preset 1"), width < 500.0, "only the icon says it's a preset: {text}");
+    }
+}
+
+/// Somebody with a hundred presets: the menu and the window open fast and the last one can be reached.
+#[test]
+fn a_hundred_presets_open_fast() {
+    telescope_shell::offscreen::install();
+    let dir = telescope_core::testing::scratch_dir("presets-hundred");
+    let file = dir.join(CONFIG_FILENAME);
+    let presets: Vec<Value> = (1..=100).map(|n| json!({"name": format!("Preset {n}"), "dial": {"level": n}})).collect();
+    std::fs::write(&file, json!({"version": 3, "selected_device": "phone-1", "devices": {"phone-1": {"plugin_configs": {"presets": {"presets": presets}}}}}).to_string()).unwrap();
+    let level = Arc::new(Mutex::new(0));
+    let plugin_level = level.clone();
+    let w = window::build(ConfigFile::at(file), move |_| vec![Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()), Box::new(Dial(plugin_level))], None, None).unwrap();
+    w.ui.window().set_size(slint::LogicalSize::new(1300.0, 900.0));
+    w.ui.show().unwrap();
+    w.process();
+    let timed = |what: &str, f: &dyn Fn()| {
+        let began = std::time::Instant::now();
+        f();
+        telescope_shell::offscreen::draw(w.ui.window(), 1300.0, 900.0, 1.0);
+        let took = began.elapsed();
+        println!("{what}: {took:?}");
+        assert!(took < std::time::Duration::from_secs(5), "{what} took {took:?}");
+    };
+    tab_to_the_button(&w);
+    timed("menu", &|| telescope_shell::walk::press(&w.ui, slint::platform::Key::Return));
+    telescope_shell::walk::press(&w.ui, slint::platform::Key::End);
+    timed("window", &|| telescope_shell::walk::press(&w.ui, slint::platform::Key::Return));
+    rest(&w);
+    timed("last", &|| {
+        telescope_shell::walk::press(&w.ui, slint::platform::Key::End);
+        w.process();
+    });
+    assert_eq!(focused(&w), "Preset 100");
+}
 
 fn many_presets(count: usize) -> (Rc<window::Window>, Arc<Mutex<i64>>) {
     telescope_shell::offscreen::install();
@@ -170,7 +274,7 @@ fn many_presets(count: usize) -> (Rc<window::Window>, Arc<Mutex<i64>>) {
     w.process();
     for _ in 0..count {
         open_menu(&w);
-        menu_row(&w, "Save current as…");
+        menu_row(&w, "Save as new");
         press_in(&w, "Save", 0, (0.0, 0.0));
         telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
         w.process();
@@ -179,38 +283,17 @@ fn many_presets(count: usize) -> (Rc<window::Window>, Arc<Mutex<i64>>) {
 }
 
 #[test]
-fn the_delete_list_of_many_presets_is_all_inside_the_menu_and_the_last_one_can_be_picked() {
-    let (w, _) = many_presets(8);
-    open_menu(&w);
-    menu_row(&w, "Delete");
-    assert!(!labelled(&w, "Preset 8").is_empty());
-    press_in(&w, "Preset 8", 1, popup_origin(&w, None));
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
-    open_menu(&w);
-    assert!(labelled(&w, "Preset 8").is_empty(), "the last of eight is gone: the click reached it");
-    assert!(!labelled(&w, "Preset 7").is_empty());
-}
-
-#[test]
 fn the_menu_commands_are_rows_a_screen_reader_can_activate() {
     let (w, _) = many_presets(1);
     open_menu(&w);
-    for label in ["Preset 1", "Save current as…", "Rename", "Delete"] {
-        let row = labelled(&w, label).into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).unwrap_or_else(|| panic!("{label} is no row"));
-        assert_eq!(row.accessible_label().as_deref(), Some(label));
+    let row = |label: &str| labelled(&w, label).into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).unwrap_or_else(|| panic!("{label} is no row"));
+    assert_eq!(row("Preset 1").accessible_description().as_deref(), Some("In use"));
+    for label in ["Update Preset 1", "Save as new"] {
+        row(label);
     }
-    // The default action does what a click does: Rename opens its list, whose rows can be activated the same way
-    let rename = labelled(&w, "Rename").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).unwrap();
-    rename.invoke_accessible_default_action();
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(100));
-    w.process();
-    let names: Vec<_> = labelled(&w, "Preset 1").into_iter().filter(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).collect();
-    assert_eq!(names.len(), 2, "the list is up beside the menu");
-    names[1].invoke_accessible_default_action();
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
-    assert!(!labelled(&w, "Rename preset").is_empty(), "activating a name in the Rename list asks for its new name");
+    row("Edit presets").invoke_accessible_default_action();
+    rest(&w);
+    assert!(!labelled(&w, "Done").is_empty(), "the default action does what a click does");
 }
 
 fn key(w: &Rc<window::Window>, text: impl Into<slint::SharedString>) {
@@ -231,7 +314,7 @@ fn a_save_prompt_still_closes_after_the_replace_question_took_its_place() {
     let (w, _) = many_presets(1);
     // Save under the name that is taken: the replace question opens where the name prompt was going out
     open_menu(&w);
-    menu_row(&w, "Save current as…");
+    menu_row(&w, "Save as new");
     for c in "Preset 1".chars() {
         key(&w, c.to_string());
     }
@@ -244,75 +327,12 @@ fn a_save_prompt_still_closes_after_the_replace_question_took_its_place() {
     // The next Save prompt must still close on Cancel, again on Cancel, and on Save
     for how in ["Cancel", "Cancel", "Save"] {
         open_menu(&w);
-        menu_row(&w, "Save current as…");
+        menu_row(&w, "Save as new");
         assert!(!labelled(&w, "Save preset").is_empty(), "the prompt opens (then {how})");
         press_in(&w, how, 0, (0.0, 0.0));
         settle(&w);
         assert!(labelled(&w, "Save preset").is_empty(), "the prompt closes on {how}");
     }
-}
-
-/// A plugin that asks a question when a preset is saved: whether the preset brings its picture along.
-struct Picture(Arc<Mutex<Vec<String>>>);
-
-impl Plugin for Picture {
-    fn info(&self) -> PluginInfo {
-        PluginInfo { name: "picture".into(), title: "Picture".into(), in_presets: true, ..Default::default() }
-    }
-    fn get_config(&self) -> Value {
-        json!({"on": true, "layout": "side"})
-    }
-    fn preset_options(&self) -> Vec<telescope_core::PresetOption> {
-        vec![telescope_core::PresetOption {
-            id: "layout".into(),
-            label: "One picture layout".into(),
-            items: vec![("layout".into(), "Bring this layout".into()), ("keep".into(), "Leave the layout".into())],
-        }]
-    }
-    fn preset_config_with(&self, picks: &[(String, String)]) -> Value {
-        self.0.lock().unwrap().extend(picks.iter().map(|(id, v)| format!("{id}={v}")));
-        self.get_config()
-    }
-}
-
-#[test]
-fn the_save_prompt_shows_a_plugins_question_and_hands_back_the_answer() {
-    telescope_shell::offscreen::install();
-    let dir = telescope_core::testing::scratch_dir("presets-save-options");
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let plugin_asked = asked.clone();
-    let w = window::build(
-        ConfigFile::at(dir.join(CONFIG_FILENAME)),
-        move |_| vec![Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()), Box::new(Picture(plugin_asked))],
-        None,
-        None,
-    )
-    .unwrap();
-    w.ui.window().set_size(slint::LogicalSize::new(1300.0, 900.0));
-    w.ui.show().unwrap();
-    w.process();
-    open_menu(&w);
-    menu_row(&w, "Save current as…");
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
-    telescope_shell::offscreen::draw(w.ui.window(), 1300.0, 900.0, 1.0);
-    assert!(!labelled(&w, "One picture layout").is_empty(), "the prompt asks the plugin's question");
-    // A picture of the prompt, when asked for (CARD_SHOTS=dir)
-    if let Ok(dir) = std::env::var("CARD_SHOTS") {
-        let pic = telescope_shell::offscreen::draw(w.ui.window(), 1300.0, 900.0, 2.0).expect("a picture");
-        let (x, y, cw, ch) = (pic.width as usize / 2 - 520, pic.height as usize / 2 - 360, 1040usize, 720usize);
-        let mut rgba = Vec::new();
-        for row in y..y + ch {
-            rgba.extend_from_slice(&pic.rgba[(row * pic.width as usize + x) * 4..(row * pic.width as usize + x + cw) * 4]);
-        }
-        telescope_shell::offscreen::Picture { width: cw as u32, height: ch as u32, rgba }.save_png(&std::path::Path::new(&dir).join("presets-save-options.png")).unwrap();
-    }
-    assert!(!labelled(&w, "One picture layout: Leave the layout").is_empty(), "with its choices");
-    press_in(&w, "One picture layout: Leave the layout", 0, (0.0, 0.0));
-    press_in(&w, "Save", 0, (0.0, 0.0));
-    telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
-    w.process();
-    assert_eq!(*asked.lock().unwrap(), ["layout=keep"], "the choice made in the prompt reaches the plugin");
 }
 
 /// What has the focus, as a screen reader names it.
@@ -341,8 +361,8 @@ fn the_menu_has_the_keys_as_soon_as_it_opens_and_not_once_it_goes() {
     let press = |k: slint::SharedString| telescope_shell::walk::press(&w.ui, k);
     tab_to_the_button(&w);
     press(Key::Return.into());
-    assert_eq!(focused(&w), names[0], "Enter opens it on its first row");
-    press(Key::DownArrow.into());
+    assert_eq!(focused(&w), names[2], "Enter opens it on the one in use");
+    press(Key::UpArrow.into());
     assert_eq!(focused(&w), names[1]);
 
     // Still fading out: the focus is on the button, and Enter opens the menu again in place of loading a preset
@@ -350,7 +370,7 @@ fn the_menu_has_the_keys_as_soon_as_it_opens_and_not_once_it_goes() {
     press(Key::Escape.into());
     assert_eq!(focused(&w), "Presets");
     press(Key::Return.into());
-    press(Key::DownArrow.into());
+    press(Key::UpArrow.into());
     settle(&w);
     assert_eq!((focused(&w), *level.lock().unwrap()), (names[1].clone(), 7));
     // Enter held down since it opened the menu

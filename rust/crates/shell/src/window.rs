@@ -676,7 +676,17 @@ impl Window {
             let chips = first.map(|b| crate::keys::key_chips(&b.text)).unwrap_or_default().into_iter().map(|k| SValue::String(k.into())).collect::<Vec<_>>();
             SValue::Model(slint::ModelRc::new(slint::VecModel::from(chips)))
         });
-        for callback in ["add", "edit"] {
+        let state = self.state.clone();
+        let _ = self.ui.set_global_callback("Shortcuts", "choice-chips", move |args| {
+            let [SValue::String(action), SValue::String(value), ..] = args else { return SValue::Model(Default::default()) };
+            let st = state.borrow();
+            let saved = st.shortcut_menu.iter().flat_map(|(_, b)| b).filter(|b| b.action == action.as_str() && !b.value.is_empty());
+            // Without a choice, the longest there are: how much room a list needs
+            let entry = if value.is_empty() { saved.max_by_key(|b| b.text.chars().count()) } else { saved.into_iter().find(|b| b.value == value.as_str()) };
+            let chips = entry.map(|b| crate::keys::key_chips(&b.text)).unwrap_or_default().into_iter().map(|k| SValue::String(k.into())).collect::<Vec<_>>();
+            SValue::Model(slint::ModelRc::new(slint::VecModel::from(chips)))
+        });
+        for callback in ["add", "edit", "open-for"] {
             let weak = Rc::downgrade(self);
             let _ = self.ui.set_global_callback("Shortcuts", callback, move |args| {
                 let Some(w) = weak.upgrade() else { return SValue::Void };
@@ -1508,8 +1518,10 @@ impl Window {
             }
             let number = picture.metadata().number;
             if self.landing.replace(number) != number {
-                let picture = picture.clone();
+                let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
                 let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                    let _card = card;
+                    let picture = picture; // let go of before the card is
                     if picture.land_fitted_until(width, height, &|| false).is_none() {
                         picture.land();
                     }
@@ -1531,8 +1543,10 @@ impl Window {
         }
         let number = picture.metadata().number;
         if self.landing.replace(number) != number {
-            let picture = picture.clone();
+            let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
             let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                let _card = card;
+                let picture = picture; // let go of before the card is
                 picture.land();
                 let _ = slint::invoke_from_event_loop(|| with_window(|w| w.frame_ready()));
             });
