@@ -2,6 +2,8 @@
 //! as OUT/<scale>x/<id>.png. Each scene is the real window with stand-ins for the phone
 //! and the virtual camera.
 
+mod many;
+
 use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
@@ -669,6 +671,8 @@ struct Changes {
     module_ready: bool,
     /// There is a graphics card that can decode.
     graphics: bool,
+    /// How many addresses the computer has for the On Air page (0: two).
+    addresses: usize,
     /// Shortcuts work everywhere, with nothing asked of this computer's desktop.
     hotkeys: bool,
     /// The optional cards the window scenes leave out are there too (run_card draws one of them).
@@ -722,7 +726,9 @@ impl telescope_core::system::Autostart for SceneAutostart {
 }
 
 /// A web that makes a certificate out of nothing and a server that never listens, for the On Air page's scenes.
-struct SceneWeb;
+struct SceneWeb {
+    addresses: usize,
+}
 
 struct SceneServer(Arc<telescope_core::web::ServerStats>);
 
@@ -738,7 +744,7 @@ impl telescope_core::web::WebServer for SceneServer {
 
 impl telescope_core::web::Web for SceneWeb {
     fn addresses(&self) -> Vec<String> {
-        vec!["192.0.2.25".into(), "198.51.100.7".into()]
+        if self.addresses == 0 { vec!["192.0.2.25".into(), "198.51.100.7".into()] } else { (1..=self.addresses).map(|i| format!("192.0.2.{i}")).collect() }
     }
     fn certificate(&self, _folder: &std::path::Path, _hosts: &[String]) -> Result<telescope_core::web::Certificate, String> {
         Ok(telescope_core::web::Certificate { cert: Default::default(), key: Default::default() })
@@ -836,7 +842,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 plugins.push(Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(SceneAutostart))));
             }
             if changes.on_air {
-                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb))));
+                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb { addresses: changes.addresses }))));
             }
             if changes.links {
                 let nothing = Box::new(|_, _| Err("no pages in a scene".to_string()));
@@ -1727,6 +1733,7 @@ pub fn all() -> Vec<Scene> {
     }
     // The sources refresh: the picker, the Sources tab and the Connection card for a webcam
     sources_scenes(&mut scenes);
+    scenes.extend(many::scenes());
     // translation_scenes_camera.composite_editor, with the streams stopped too, and the last one picked
     scenes.push(Scene::new("composite-editor", || {
         let mut config = main_window_config(true);
