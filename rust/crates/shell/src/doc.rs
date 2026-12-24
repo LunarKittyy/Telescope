@@ -477,6 +477,10 @@ export component TelescopeWindow inherits Window {
     callback camera-set-up(int);
     callback camera-remove(int);
     callback camera-swap(int, int);
+    in property <bool> cameras-can-add;
+    callback cameras-more;
+    callback camera-send(int);
+    callback camera-join(int);
     callback picture-edit;
     callback picture-back;
     callback picture-show;
@@ -780,6 +784,10 @@ const BODY_BOTTOM: &str = r#"        }
         set-up(i) => { root.camera-set-up(i); }
         remove(i) => { root.camera-remove(i); }
         swap(a, b) => { root.camera-swap(a, b); }
+        can-add: root.cameras-can-add;
+        more => { root.cameras-more(); }
+        send(i) => { root.camera-send(i); }
+        join(i) => { root.camera-join(i); }
         picture-edit => { root.picture-edit(); }
         picture-back => { root.picture-back(); }
         picture-show => { root.picture-show(); }

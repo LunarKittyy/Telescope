@@ -290,6 +290,9 @@ pub struct FakeHost {
     pub frame_store: Option<Arc<dyn FrameStore>>,
     /// The owners that want_frames says need frames now.
     pub frames_wanted: std::collections::BTreeSet<String>,
+    /// What Host::sends_streams said last, and the sources Host::streams_small says yes to.
+    pub sends: Vec<String>,
+    pub small: std::collections::BTreeSet<String>,
     /// What phone_state() answers for any stream: the last /v1/state, or None.
     pub phone_state: Option<Value>,
     /// How many frames of history each owner asked for with want_frame_history (owners asking for 0 are left out).
@@ -465,6 +468,9 @@ impl HostStreams for FakeHost {
     }
     fn focused_source_id(&self) -> Option<String> {
         self.focused.clone()
+    }
+    fn streams_small(&self, source_id: &str) -> bool {
+        self.small.contains(source_id)
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.background.clone()
@@ -679,6 +685,9 @@ impl HostUi for FakeHost {
     }
     fn open_window(&mut self, id: &str, window: &crate::ui::WindowSpec) {
         self.note(format!("open_window {id} {}", window.ui.component));
+    }
+    fn sends_streams(&mut self, sources: &[String]) {
+        self.sends = sources.to_vec();
     }
     fn show_picture(&mut self, now: &crate::joined::PictureNow) {
         self.picture = Some(now.clone());

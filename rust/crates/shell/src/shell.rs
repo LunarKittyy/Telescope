@@ -32,6 +32,7 @@ pub struct Slot {
     pub header: Option<UiSpec>,
     /// The joined picture it makes, whose editor is in the Cameras window.
     pub picture: Option<telescope_core::joined::PictureSpec>,
+    pub sender: Option<telescope_core::joined::StreamSender>,
     pub actions: Vec<ActionSpec>,
     pub tray: Vec<TrayAction>,
     /// get_config() right after setup, which a device profile starts from.
@@ -124,6 +125,8 @@ pub enum Effect {
     /// HostUi::show_picture, open_picture and HostSources::use_in_picture: the joined picture is another one, its editor opens, or a camera
     /// runs for it or doesn't any more.
     PictureChanged,
+    /// HostUi::sends_streams said something new.
+    SendsChanged,
     OpenPicture,
     UseInPicture { source_id: Option<String>, on: bool },
     Tray(TrayAction),
@@ -327,6 +330,8 @@ pub struct Streams {
     pub background: Vec<telescope_core::host::BackgroundStream>,
     /// Every stream, the shown one first, for host.running_cameras.
     pub running: Vec<telescope_core::host::RunningCamera>,
+    /// StreamFlow::small, for host.streams_small.
+    pub small: std::collections::BTreeSet<String>,
     /// The shown stream's URL, for host.packets_problem.
     pub url: Option<String>,
 }
@@ -625,6 +630,8 @@ pub struct State {
     pub tray_close_notified: bool,
     /// Host::show_picture: the joined picture as its plugin last said it is.
     pub picture: telescope_core::joined::PictureNow,
+    /// The sources whose stream each plugin sends on (HostUi::sends_streams).
+    pub sends: BTreeMap<String, Vec<String>>,
     /// What Host::cameras answers, kept by the window (cameras.rs).
     pub cameras: Vec<telescope_core::joined::CameraInfo>,
     /// Host::set_shortcut_menu: the plugin behind the controls' right-click menu, and the shortcuts it lists.
@@ -745,6 +752,7 @@ impl State {
             preview_follows: Default::default(),
             preview_composited: Default::default(),
             picture: Default::default(),
+            sends: Default::default(),
             cameras: Vec::new(),
             preview_own_told: true,
             idle: Arc::default(),
@@ -1093,7 +1101,7 @@ impl State {
             return Err(format!("{} is already running", info.name));
         }
         let i = self.slots.len();
-        self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, picture: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
+        self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, picture: None, sender: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
         let made = self.call(i, |p, host| {
             if set_up {
                 p.setup(host);
@@ -1101,12 +1109,13 @@ impl State {
             let card = p.card();
             let header = p.header_widget();
             let picture = p.joined_picture();
+            let sender = p.stream_sender();
             let tray = p.tray_actions();
             let defaults = Some(p.get_config()).filter(Value::is_object).unwrap_or_else(|| json!({}));
-            (card, header, picture, tray, defaults)
+            (card, header, picture, sender, tray, defaults)
         });
         self.slots[i].starting = false;
-        let Some((card, header, picture, tray, defaults)) = made else {
+        let Some((card, header, picture, sender, tray, defaults)) = made else {
             self.drop_last_slot();
             return Err(format!("{} failed while starting", info.name));
         };
@@ -1115,7 +1124,7 @@ impl State {
             self.panels.place_named(region, i, info.pinned, info.card_group(), &info.name);
         }
         let slot = &mut self.slots[i];
-        (slot.card, slot.header, slot.picture, slot.tray, slot.defaults) = (card, header, picture, tray, defaults);
+        (slot.card, slot.header, slot.picture, slot.sender, slot.tray, slot.defaults) = (card, header, picture, sender, tray, defaults);
         if let Some(actions) = self.call(i, |p, _| p.actions()) {
             self.slots[i].actions = actions;
         } else {
@@ -3864,7 +3873,7 @@ mod tests {
         s.register(Box::new(Offers)).unwrap_err();
         let mut s = state();
         s.source_owners.push(("cam".into(), "offers".into()));
-        s.slots.push(Slot { plugin: Some(Box::new(Offers)), info: Offers.info(), card: None, header: None, picture: None, actions: vec![], tray: vec![], defaults: json!({}),
+        s.slots.push(Slot { plugin: Some(Box::new(Offers)), info: Offers.info(), card: None, header: None, picture: None, sender: None, actions: vec![], tray: vec![], defaults: json!({}),
                             timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: false });
         assert!(s.plugin_config("offers").is_none());
         s.stop_late();

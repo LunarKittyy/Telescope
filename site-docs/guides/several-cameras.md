@@ -41,6 +41,14 @@ The first time, Telescope adds a virtual camera for each extra one (**Telescope 
 When a camera can't start, its place shows why and the others start anyway. Drag one picture onto another to swap them, or select it with Tab and press an arrow key.
 {% </upcoming> %}
 
+{% <upcoming version="5.5.0"> %}
+### More than four
+
+With all four virtual cameras in use, **More cameras** at the bottom of the **Cameras** window adds five places. Those cameras have no virtual camera of their own and need no password. Each one goes into **One picture**, to OBS through **PipeWire output** (Linux) or **Spout send** (Windows), or both. The buttons for that are on its place. Until you press one, the camera is off.
+
+Phones from the fifth on send 720p to save power and Wi-Fi. For another size, click its tile and pick one in **Stream output**.
+{% </upcoming> %}
+
 A row of small tiles shows every stream and where it goes. Click a tile to get that camera's settings. Its **x** stops only that one.
 
 {% <upcoming version="5.5.0"> %}

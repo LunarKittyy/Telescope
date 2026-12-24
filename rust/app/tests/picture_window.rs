@@ -14,7 +14,7 @@ use telescope_shell::worker::VideoWorker as _;
 use telescope_effects::composite_plugin::CompositePlugin;
 
 /// The number a stream with no virtual camera goes by.
-const NOWHERE: u32 = 4;
+const NOWHERE: u32 = 9;
 
 fn tile(id: &str, x: f64) -> Value {
     json!({"source_id": id, "name": id, "x": x, "y": 0.0, "w": 0.5, "h": 1.0})
@@ -298,13 +298,17 @@ fn a_camera_taken_out_of_the_picture_carries_it_from_its_first_frame() {
 
 #[test]
 fn a_camera_put_on_a_place_takes_the_room_of_the_oldest_one_in_the_picture() {
-    let r = opened("pic-room", json!([{"source": "pixel", "output": 0}, {"source": "oneplus"}, {"source": "third"}, {"source": "fourth"}]), true);
-    r.link.pair("fourth", "Fourth");
-    r.link.pair("fifth", "Fifth");
-    stream(&r, 4);
-    pick(&r, 1, "fifth");
-    r.until("it streams in the place of another", |r| r.streaming().contains(&"fifth".to_string()));
-    is_going(&r, &[("pixel", 0), ("third", NOWHERE + 1), ("fourth", NOWHERE + 2), ("fifth", 1)]);
+    let more = ["p4", "p5", "p6", "p7", "p8", "p9"];
+    let cameras = [json!({"source": "pixel", "output": 0})].into_iter().chain(["oneplus", "third"].iter().chain(&more).map(|id| json!({"source": id}))).collect();
+    let r = opened("pic-room", cameras, true);
+    more.iter().chain(&["tenth"]).for_each(|id| r.link.pair(id, id));
+    stream(&r, 9);
+    pick(&r, 1, "tenth");
+    r.until("it streams in the place of another", |r| r.streaming().contains(&"tenth".to_string()));
+    let (places, streaming) = ((NOWHERE + 1..).zip(["third"].iter().chain(&more)), r.streaming());
+    assert_eq!(streaming.len(), 9);
+    let stayed: Vec<(&str, u32)> = places.map(|(n, id)| (*id, n)).collect();
+    is_going(&r, &[&[("pixel", 0)], &stayed[..], &[("tenth", 1)]].concat());
 }
 
 #[test]

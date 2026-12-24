@@ -419,3 +419,19 @@ fn a_picture_that_stays_solid_is_told_after_a_few_looks() {
     look(&mut p, &mut host);
     assert_eq!(p.props()["cut-note"], json!(""));
 }
+
+#[test]
+fn the_cameras_window_can_switch_any_stream_and_hears_which_are_sent() {
+    let (mut p, mut host, _) = plugin();
+    assert!(p.stream_sender().is_some());
+    assert!(SpoutSendPlugin::new(None).stream_sender().is_none(), "nothing to offer where there is no way to send");
+    let send = |p: &mut SpoutSendPlugin, host: &mut FakeHost, id: &str, on: bool| p.on_ui(host, &UiEvent { ui: SENDER.into(), callback: SEND.into(), args: vec![json!(id), json!("Desk"), json!(on)] });
+    send(&mut p, &mut host, "phone-e", true);
+    toggle(&mut p, &mut host, true);
+    assert_eq!(host.sends, ["phone-a", "phone-e"]);
+    assert_eq!(p.get_config()["streams"]["phone-e"]["name"], "Desk");
+    send(&mut p, &mut host, "phone-e", false);
+    assert_eq!(host.sends, ["phone-a"]);
+    p.shutdown(&mut host);
+    assert!(host.sends.is_empty());
+}

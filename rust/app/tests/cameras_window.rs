@@ -6,7 +6,10 @@ use serde_json::{json, Value};
 use slint_interpreter::Value as SValue;
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
+use telescope_core::frame::{Frame, FrameContext, FrameStep, PixelFormat};
 use telescope_core::plugin::Plugin;
+use telescope_effects::privacy_blur::PrivacyBlurPlugin;
+use telescope_shell::worker::VideoWorker as _;
 
 /// A window with pixel picked, oneplus and third paired, from settings that say this too.
 fn opened(name: &str, more: Value) -> Rig {
@@ -278,4 +281,137 @@ fn one_taken_out_before_its_turn_doesnt_start() {
     r.pump();
     is_going(&r, &[("pixel", 0)]);
     assert_eq!(r.link.logged("wake oneplus"), 0);
+}
+
+/// All four virtual cameras have a phone and a fifth has the first place past them.
+fn with_five(name: &str) -> Rig {
+    let ids = ["pixel", "oneplus", "third", "p4", "p5"];
+    let cameras: Vec<Value> = ids.iter().enumerate().map(|(n, id)| json!({"source": id, "output": n})).collect();
+    let r = Rig::seeded(name, json!({"selected_device": "pixel", "cameras": cameras}), |link, heard| {
+        ids[2..].iter().for_each(|id| link.pair(id, id));
+        link.pair("p6", "p6");
+        vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(Listener::new("microphone", heard)), Box::new(Picker(link.clone()))]
+    });
+    r.w.open_cameras();
+    r
+}
+
+fn start_all(r: &Rig, count: usize) {
+    r.w.toggle_stream();
+    r.until("they all stream", |r| going(r).len() == count && !r.w.streams.flow.borrow().sessions.is_starting());
+    r.pump();
+}
+
+fn shown_places(r: &Rig) -> usize {
+    r.w.process();
+    r.rows("camera-places").len()
+}
+
+/// What a plugin that sends streams on says it sends.
+fn sends(r: &Rig, ids: &[&str]) {
+    r.w.state.borrow_mut().sends.insert("sender".into(), ids.iter().map(|id| id.to_string()).collect());
+    r.w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::SendsChanged);
+    r.pump();
+}
+
+#[test]
+fn there_are_four_places_until_they_are_all_taken_and_someone_asks_for_more() {
+    let r = with_two("cams-more");
+    assert_eq!((shown_places(&r), r.flag("cameras-can-add")), (4, false));
+    pick(&r, 1, "third");
+    assert!(!r.flag("cameras-can-add"));
+    r.link.pair("p4", "p4");
+    r.pump();
+    pick(&r, 3, "p4");
+    assert_eq!((shown_places(&r), r.flag("cameras-can-add")), (4, true));
+    call(&r, "cameras-more", &[]);
+    assert_eq!((shown_places(&r), r.flag("cameras-can-add")), (9, false));
+    assert_eq!(place(&r, 8)["output"], "Camera 9");
+}
+
+#[test]
+fn a_fifth_camera_stays_off_and_says_so_until_something_shows_it() {
+    let r = with_five("cams-fifth");
+    r.cameras.extras.store(3, Ordering::SeqCst);
+    let fifth = place(&r, 4);
+    assert_eq!((fifth["name"].as_str(), fifth["unused"].as_str()), ("p5", "true"));
+    assert_eq!(fifth["problem"], "Off until you pick where it goes.");
+    start_all(&r, 4);
+    assert_eq!(place(&r, 4)["can-start"], "false");
+    sends(&r, &["p5"]);
+    r.until("it streams", |r| going(r).len() == 5);
+    assert_eq!(going(&r).last(), Some(&("p5".to_string(), 4)));
+    assert_eq!((place(&r, 4)["sent"].as_str(), place(&r, 4)["problem"].as_str()), ("true", ""));
+    sends(&r, &[]);
+    r.until("it stops", |r| going(r).len() == 4);
+    assert!(r.w.slots_question().is_none(), "none of it asks for a password");
+}
+
+#[test]
+fn swapped_with_a_virtual_camera_the_fifth_starts_and_the_other_stops() {
+    let r = with_five("cams-fifth-swap");
+    start_all(&r, 4);
+    call(&r, "camera-swap", &[SValue::Number(1.0), SValue::Number(4.0)]);
+    r.until("they changed places", |r| going(r).iter().any(|(id, n)| id == "p5" && *n == 1));
+    r.pump();
+    assert!(!going(&r).iter().any(|(id, _)| id == "oneplus"));
+    assert_eq!((place(&r, 1)["name"].as_str(), place(&r, 4)["name"].as_str()), ("p5", "OnePlus"));
+}
+
+#[test]
+fn one_that_joins_as_the_fifth_stays_off_and_its_banner_gives_it_a_place() {
+    let r = with_five("cams-fifth-joins");
+    start_all(&r, 4);
+    call(&r, "cameras-closed", &[]);
+    r.offer(FakeSource::new("browser:x"));
+    r.w.stream_plugin_source("browser:x");
+    r.pump();
+    assert_eq!(going(&r).len(), 4);
+    assert!(r.banner("nowhere:browser:x").is_some() && !r.w.cameras_open());
+    r.w.start_source(Some("browser:x".into()), None);
+    r.pump();
+    assert!(r.w.cameras_open());
+    assert_eq!((going(&r).len(), place(&r, 5)["name"].as_str()), (4, "Browser camera"));
+}
+
+struct Plain;
+
+impl FrameContext for Plain {
+    fn source_id(&self) -> &str {
+        ""
+    }
+    fn person_mask(&self, _frame: &Frame) -> Option<std::sync::Arc<Vec<u8>>> {
+        None
+    }
+    fn colour_preview(&self, frame: &Frame) -> Frame {
+        frame.clone()
+    }
+}
+
+#[test]
+fn blur_now_covers_the_cameras_past_the_virtual_ones_from_their_first_picture() {
+    let ids = ["pixel", "oneplus", "third", "p4", "p5", "p6"];
+    let cameras: Vec<Value> = ids.iter().enumerate().map(|(n, id)| json!({"source": id, "output": n})).collect();
+    let config = json!({"selected_device": "pixel", "cameras": cameras, "plugins": {"on": ["privacy_blur"]}, "plugin_configs": {"privacy_blur": {"now": true}}});
+    let r = Rig::seeded("cams-hidden", config, |link, _| {
+        ids[2..].iter().for_each(|id| link.pair(id, id));
+        vec![Box::new(PrivacyBlurPlugin::new()) as Box<dyn Plugin>, Box::new(Picker(link.clone()))]
+    });
+    r.cameras.extras.store(3, Ordering::SeqCst);
+    sends(&r, &["p5", "p6"]);
+    start_all(&r, 6);
+    let workers = r.workers.lock().unwrap().clone();
+    assert_eq!(workers.len(), 6);
+    for w in workers {
+        assert!(w.first_steps.iter().any(|owner| owner == "privacy_blur"), "{:?} started without it", w.source_id());
+        let stripes: Vec<u8> = (0..64 * 36).map(|i| if i % 8 < 4 { 0 } else { 255 }).chain(std::iter::repeat_n(128, 64 * 18)).collect();
+        let mut frame = Frame::new(64, 36, PixelFormat::I420, stripes.clone());
+        for staged in w.staged.lock().unwrap().iter_mut().filter(|s| s.owner == "privacy_blur") {
+            match &mut staged.step {
+                FrameStep::Cpu(step) | FrameStep::Either(_, step) => step.process(&mut frame, &Plain),
+                FrameStep::Shader(_) => panic!("Blur now works without a graphics card"),
+            }
+        }
+        assert!(frame.data[..] != stripes[..], "{:?} is clear", w.source_id());
+    }
 }

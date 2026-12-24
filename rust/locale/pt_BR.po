@@ -298,6 +298,10 @@ msgstr "Todas as transmissões"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Totalmente à direita fica o modo Dinâmico, que se ajusta à sua conexão."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "Permitir"
 
@@ -878,6 +882,10 @@ msgstr "Câmera {id} (traseira)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "Câmera {id} (frontal)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2280,6 +2288,9 @@ msgstr "Firewall"
 
 msgid "Fit its shape"
 msgstr "Ajustar ao formato"
+
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Corrija um texto ou adicione um idioma sem precisar programar."
@@ -3777,6 +3788,9 @@ msgstr "Monocromático"
 msgid "More"
 msgstr "Mais"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4223,6 +4237,9 @@ msgstr "Número de fotos na sequência."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Número de fotos na sequência de exposição, distribuídas igualmente em torno da exposição do vídeo."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4249,6 +4266,9 @@ msgstr "Fora do ar"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Desligado porque os arquivos do plugin mudaram depois que você o ligou. Ligue-o novamente se você confiar na nova versão."
 
@@ -4259,6 +4279,9 @@ msgstr "Desligado, pois o limite de {size} GB de fotos foi atingido"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Desligado, pois há menos de {size} GB livres no disco"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Desligado até você reiniciar o Telescope porque a placa de vídeo falhou"
@@ -4488,6 +4511,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Opção"
 
@@ -4501,6 +4527,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4810,6 +4839,9 @@ msgstr "Escolha a cor que fica atrás de você."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Escolha a imagem que fica atrás de você."
+
+msgid "Pick where it goes"
+msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Escolha qual câmera do celular transmitir."
@@ -6780,9 +6812,6 @@ msgstr "Transmita de webcams e placas de captura conectadas a este computador."
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Transmissão na câmera virtual {n}"
@@ -6794,6 +6823,9 @@ msgid "Stream reconnected"
 msgstr "Transmissão reconectada"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7320,7 +7352,7 @@ msgstr "O Telescope lê H.264 aqui, de 8 bits. O app está enviando {codec}. Tro
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "O Telescope rejeitou a solicitação porque ela não veio do comando Telescope deste usuário."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -10323,6 +10355,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "tema clássico escuro azul aparência visual antigo oled preto claro branco theme classic dark blue appearance look old black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "para {output}"
@@ -10657,6 +10690,10 @@ msgstr "{name} não está transmitindo"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format

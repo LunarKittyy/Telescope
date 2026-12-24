@@ -21,6 +21,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, n_ctx, tr, Fields};
+use telescope_core::joined::{StreamSender, SEND, SENDER};
 use telescope_core::media::PipelineFrame;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
@@ -176,6 +177,10 @@ impl Shared {
             }
             _ => false,
         }
+    }
+
+    fn sources(&self) -> Vec<String> {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
     }
 
     /// The streams whose senders want their cut-out.
@@ -394,6 +399,9 @@ impl SpoutSendPlugin {
 
     fn sync_sharing(&mut self, host: &mut dyn Host) {
         let on = !self.stopped && self.shared.any();
+        // Nothing is sent where there is no way to
+        let sent = if on && self.shared.backend.is_some() { self.shared.sources() } else { Vec::new() };
+        host.sends_streams(&sent);
         host.want_frames(NAME, on);
         if on {
             host.schedule(STATUS_MS, T_STATUS);
@@ -442,6 +450,7 @@ impl Plugin for SpoutSendPlugin {
     fn shutdown(&mut self, host: &mut dyn Host) {
         self.stopped = true;
         host.want_frames(NAME, false);
+        host.sends_streams(&[]);
         host.cancel_schedule(T_STATUS);
         self.shared.stop_all();
         // The steps that cut a person out stop doing it, and Background goes back from the Blur it was given for this
@@ -453,6 +462,10 @@ impl Plugin for SpoutSendPlugin {
 
     fn card(&mut self) -> Option<CardSpec> {
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "SpoutSendCard".into(), props: self.props() }, region: "right".into() })
+    }
+
+    fn stream_sender(&mut self) -> Option<StreamSender> {
+        self.shared.backend.as_ref().map(|_| StreamSender { name: tr(&self.info().title), icon: self.info().icon })
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
@@ -483,6 +496,7 @@ impl Plugin for SpoutSendPlugin {
             Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED => {
                 let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
                 if self.shared.follow_source(old, new) {
+                    self.sync_sharing(host);
                     self.tell_cut_outs(host, false);
                     host.schedule_save();
                     self.render(host);
@@ -535,6 +549,15 @@ impl Plugin for SpoutSendPlugin {
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
         if self.config_changed {
             self.on_profile_applied(host);
+        }
+        if event.ui == SENDER && event.callback == SEND {
+            let text = |i: usize| event.args.get(i).and_then(Value::as_str).unwrap_or_default();
+            if !text(0).is_empty() && self.shared.set(text(0), text(1), event.args.get(2).and_then(Value::as_bool).unwrap_or(false)) {
+                self.sync_sharing(host);
+                host.schedule_save();
+                self.tell_cut_outs(host, false);
+            }
+            return self.render(host);
         }
         if self.shown.is_empty() {
             return;

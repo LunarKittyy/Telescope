@@ -41,6 +41,7 @@ impl Ctx<'_> {
         self.want_stats(&me, false);
         self.want_system(&me, false);
         self.want_frames(&me, false);
+        self.sends_streams(&[]);
         self.want_frame_history(&me, 0);
         self.state.colour.remove_owner(&me);
         // Whatever it said about hiding goes with it, for every stream and not only the one its shutdown reported on
@@ -244,6 +245,9 @@ impl HostStreams for Ctx<'_> {
     }
     fn focused_source_id(&self) -> Option<String> {
         self.state.streams.source_id.clone().or_else(|| self.state.selected.clone())
+    }
+    fn streams_small(&self, source_id: &str) -> bool {
+        self.state.streams.small.contains(source_id)
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.state.streams.background.clone()
@@ -530,6 +534,12 @@ impl HostUi for Ctx<'_> {
             self.state.picture = now.clone();
             self.preview_source_changed(shows_own);
             self.state.effects.push(Effect::PictureChanged);
+        }
+    }
+    fn sends_streams(&mut self, sources: &[String]) {
+        if self.state.sends.get(&self.me).map_or(&[][..], Vec::as_slice) != sources {
+            self.state.sends.insert(self.me.clone(), sources.to_vec());
+            self.state.effects.push(Effect::SendsChanged);
         }
     }
     fn open_picture(&mut self) {

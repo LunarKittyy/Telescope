@@ -298,6 +298,10 @@ msgstr "全ストリーム"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "右端は「ダイナミック」で、接続状況に合わせて自動調整されます。"
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "許可"
 
@@ -877,6 +881,10 @@ msgstr "カメラ {id}（背面）"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "カメラ {id}（前面）"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2277,6 +2285,9 @@ msgstr "ファイアウォール"
 
 msgid "Fit its shape"
 msgstr "元の比率に合わせる"
+
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "コーディング不要でテキストを修正したり言語を追加したりできます。"
@@ -3770,6 +3781,9 @@ msgstr "モノクロ"
 msgid "More"
 msgstr "その他"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4214,6 +4228,9 @@ msgstr "連写する写真の枚数です。"
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "露出ブラケットの枚数です。映像の露出を中心に、均等に広げて撮影します。"
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4240,6 +4257,9 @@ msgstr "オフエア"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "プラグインをオンにした後にファイルが変更されたためオフになっています。新しいバージョンを信頼する場合は、再度オンにしてください。"
 
@@ -4250,6 +4270,9 @@ msgstr "写真の上限{size} GBに達したため、オフになっています
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "ドライブの空き容量が{size} GB未満のため、オフになっています"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "グラフィックカードのエラーのため、Telescopeを再起動するまでオフになります"
@@ -4479,6 +4502,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "オプション"
 
@@ -4492,6 +4518,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4801,6 +4830,9 @@ msgstr "背景に表示する色を選択します。"
 
 msgid "Pick the picture that goes behind you."
 msgstr "背景に表示する画像を選択します。"
+
+msgid "Pick where it goes"
+msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "ストリーミングするスマートフォンのカメラを選んでください。"
@@ -6765,9 +6797,6 @@ msgstr "このコンピューターに接続されたウェブカメラやキャ
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "仮想カメラ{n}のストリーム"
@@ -6779,6 +6808,9 @@ msgid "Stream reconnected"
 msgstr "ストリームが再接続されました"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7304,7 +7336,7 @@ msgstr "Telescopeが読み込めるのは8ビットのH.264です。アプリは
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "このユーザーのTelescopeコマンドから送信されたものではないため、Telescopeはリクエストを拒否しました。"
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -10304,6 +10336,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "テーマ クラシック ダーク ブルー 青 外観 見た目 旧 暗い 黒 ライト 明るい 白 theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "出力先: {output}"
@@ -10636,6 +10669,10 @@ msgstr "{name}はストリーミングしていません"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format

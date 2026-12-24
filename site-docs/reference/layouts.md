@@ -24,6 +24,10 @@ Click the plus button{{ <button_icon name="plus" /> }} next to **Stop** while st
 **Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Pick a source for each virtual camera there and press **Start streaming** to start them all.
 {% </upcoming> %}
 
+{% <upcoming version="5.5.0"> %}
+Up to nine cameras can run. The [fifth to ninth](@/guides/several-cameras.md) have no virtual camera of their own.
+{% </upcoming> %}
+
 Virtual cameras
 : **Telescope** and **Telescope #2** to **#4**, one each. Adding them needs your password (Linux) or permission (Windows) once. A phone gets the same one as last time if it's free.
 
@@ -67,6 +71,10 @@ Pauses
 Size and frame rate
 : The canvas size, at the frame rate of the stream on **Telescope**.
 
+{% <upcoming version="5.5.0"> %}
+A layout can have nine cameras. **Grid** adds columns as it fills up. A version before 5.5 only shows the first four of a layout.
+{% </upcoming> %}
+
 ### The editor {#editor}
 
 Move
@@ -88,7 +96,7 @@ Looks
 : Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing. If it stays empty, look at the One picture card for the reason.
 
 {% <upcoming version="5.6.0"> %}
-The Streams list also has the cameras that aren't running, with the virtual camera each one uses or **Only here**. **Add a camera** adds up to four. The trash button{{ <button_icon name="trash" /> }} on a camera that is only here and hidden stops it.
+The Streams list also has the cameras that aren't running, with the virtual camera each one uses or **Only here**. **Add a camera** adds up to nine in all. The trash button{{ <button_icon name="trash" /> }} on a camera that is only here and hidden stops it.
 {% </upcoming> %}
 
 ### Layouts and transitions {#layouts}

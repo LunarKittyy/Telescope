@@ -336,7 +336,7 @@ pub struct Sessions {
 pub fn output_label(slot: u32) -> String {
     match slot {
         0 => "Telescope".into(),
-        n if telescope_core::output::goes_nowhere(n) => "One picture".into(),
+        n if telescope_core::output::goes_nowhere(n) => "no virtual camera".into(),
         n => format!("Telescope #{}", n + 1),
     }
 }
