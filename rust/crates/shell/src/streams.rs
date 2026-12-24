@@ -841,15 +841,18 @@ impl Window {
         let posts = self.state.borrow().posts.clone();
         let Some(outputs) = self.services.as_ref().map(|s| s.outputs.clone()) else { return };
         let extras = (1..outputs.max_slots()).any(|n| outputs.slot_ready(n));
-        if !extras || self.streams.flow.borrow().sessions.streams.iter().any(|s| s.slot() != 0) {
+        // One still starting counts as well
+        if !extras || (1..outputs.max_slots()).any(|n| self.streams.flow.borrow().at(n).is_some()) {
             let message = if extras { tr("Stop the streams going to them first") } else { tr("There are none to remove") };
             return posts.push_event(plugin, Event::RequestDone { request, ok: false, message, data: serde_json::json!({}) });
         }
         let plugin = plugin.to_string();
+        self.removing_extras();
         std::thread::spawn(move || {
-            let result = outputs.set_up(telescope_core::output::SetupAction::RemoveSlots, &|_| {});
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| outputs.set_up(telescope_core::output::SetupAction::RemoveSlots, &|_| {})))
+                .unwrap_or_else(|_| telescope_core::output::SetupResult { ok: false, message: "the removal stopped unexpectedly".into(), command: None });
             let _ = slint::invoke_from_event_loop(move || crate::window::with_window(|w| {
-                w.with_flow(|flow, host| flow.announce_idle_outputs(host, &[]));
+                w.extras_removed();
                 w.state.borrow_mut().deliver_to(&plugin, &Event::RequestDone { request, ok: result.ok, message: result.message, data: serde_json::json!({}) });
                 w.process();
             }));
