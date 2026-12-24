@@ -268,3 +268,29 @@ fn controls_that_come_later_still_get_the_menu() {
     first_item();
     assert_eq!(*seen.borrow(), ["camera.lens"]);
 }
+
+// At the window's edge the menu opens under the pointer, where letting go of a slow right-click used to pick the row there
+#[test]
+fn a_slow_right_click_leaves_the_menu_open_and_a_drag_to_a_row_picks_it() {
+    let open = |w: &slint_interpreter::ComponentInstance| i_slint_core::window::WindowInner::from_pub(w.window()).active_popups().len();
+    for (dragged, picked) in [(0.0, vec![]), (-26.0, vec!["add transforms.pan_x"])] {
+        let (w, seen) = two_actions();
+        telescope_shell::offscreen::draw(w.window(), 150.0, 200.0, 1.0);
+        let button = PointerEventButton::Right;
+        let pan = LogicalPosition::new(100.0, 140.0);
+        w.window().dispatch_event(WindowEvent::PointerMoved { position: pan });
+        w.window().dispatch_event(WindowEvent::PointerPressed { position: pan, button });
+        telescope_shell::offscreen::draw(w.window(), 150.0, 200.0, 1.0);
+        telescope_shell::offscreen::skip(std::time::Duration::from_millis(500));
+        // A hand is never quite still, and the first move is what a drag starts from
+        for y in [1.0, dragged] {
+            w.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(pan.x, pan.y + y) });
+        }
+        w.window().dispatch_event(WindowEvent::PointerReleased { position: LogicalPosition::new(pan.x, pan.y + dragged), button });
+        telescope_shell::offscreen::skip(std::time::Duration::from_millis(500));
+        telescope_shell::offscreen::pump();
+        assert_eq!(*seen.borrow(), picked);
+        assert_eq!(open(&w), usize::from(dragged == 0.0));
+        let _ = w.hide();
+    }
+}

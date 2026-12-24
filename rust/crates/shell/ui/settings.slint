@@ -1,7 +1,7 @@
 // The settings window and its Plugins tab. The window itself
 // is written at startup by doc.rs, with every plugin's settings sections placed on their tabs.
 
-import { Theme, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, DialogFrame, DialogButtons, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
+import { FlickBar, Theme, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, DialogFrame, DialogButtons, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
 
 export struct NavTab {
     id: string,
@@ -262,37 +262,65 @@ export component ResultsList inherits VerticalLayout {
     spacing: Theme.gap;
     alignment: start;
     if note != "": Status { text: note; detail: note; }
-    if results.length > 0: Rectangle {
-        height: results.length * Theme.u(26);
+    if results.length > 0: found := Rectangle {
+        property <length> content: results.length * Theme.u(26);
+        height: min(content, root.height - (note != "" ? Theme.row + Theme.gap : 0px));
+        // In a low window the list scrolls, and follows the arrow keys
+        property <bool> tall: content > self.height + 0.5px;
+        property <int> at: root.current;
+        changed at => {
+            if (at * Theme.u(26) < -flick.viewport-y) { flick.viewport-y = -at * Theme.u(26); }
+            else if ((at + 1) * Theme.u(26) > found.height - flick.viewport-y) { flick.viewport-y = found.height - (at + 1) * Theme.u(26); }
+        }
         accessible-role: list;
         accessible-label: @tr("Search results");
         // The arrow keys move through these from the search box (walk.rs)
         accessible-id: "by-arrows";
-        VerticalLayout {
-            for r[i] in results: Rectangle {
-                height: Theme.u(26);
-                border-radius: Theme.r-ctl;
-                border-width: i == current ? Theme.stroke : row-touch.has-hover ? Theme.outline-w-over : 0px;
-                border-color: i == current ? Theme.accent : Theme.outline-hover;
-                background: i == current ? Theme.tint(Theme.accent) : row-touch.has-hover ? Theme.hover : transparent;
-                animate background { duration: Motion.tone-for(row-touch.pressed); easing: Motion.tone; }
-                accessible-role: list-item;
-                accessible-label: r.name;
-                accessible-description: r.path == r.name ? "" : r.path;
-                accessible-item-selectable: true;
-                accessible-item-selected: i == current;
-                accessible-action-default => { root.opened(i); }
-                if max(found-name.preferred-width, found-path.preferred-width) > found-name.width + 0.5px: Tip { says: r.name; detail: r.path; hover: row-touch.has-hover; }
-                row-touch := TouchArea { clicked => { current = i; root.opened(i); } }
-                VerticalLayout {
-                    padding-left: Theme.u(7);
-                    padding-right: Theme.u(5);
-                    alignment: center;
-                    spacing: Theme.u(1);
-                    found-name := Text { accessible-role: none; text: r.name; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; font-weight: i == current ? Theme.w-value : Theme.w-label; }
-                    found-path := Text { accessible-role: none; text: r.path; overflow: elide; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
+        flick := Flickable {
+            width: parent.width;
+            height: parent.height;
+            viewport-width: self.width;
+            viewport-height: found.content;
+            interactive: tall;
+            VerticalLayout {
+                x: 0px;
+                width: found.width - (tall ? Theme.u(6) : 0px);
+                for r[i] in results: Rectangle {
+                    height: Theme.u(26);
+                    border-radius: Theme.r-ctl;
+                    border-width: i == current ? Theme.stroke : row-touch.has-hover ? Theme.outline-w-over : 0px;
+                    border-color: i == current ? Theme.accent : Theme.outline-hover;
+                    background: i == current ? Theme.tint(Theme.accent) : row-touch.has-hover ? Theme.hover : transparent;
+                    animate background { duration: Motion.tone-for(row-touch.pressed); easing: Motion.tone; }
+                    accessible-role: list-item;
+                    accessible-label: r.name;
+                    accessible-description: r.path == r.name ? "" : r.path;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: i == current;
+                    accessible-action-default => { root.opened(i); }
+                    if max(found-name.preferred-width, found-path.preferred-width) > found-name.width + 0.5px: Tip { says: r.name; detail: r.path; hover: row-touch.has-hover; }
+                    row-touch := TouchArea { clicked => { current = i; root.opened(i); } }
+                    VerticalLayout {
+                        padding-left: Theme.u(7);
+                        padding-right: Theme.u(5);
+                        alignment: center;
+                        spacing: Theme.u(1);
+                        found-name := Text { accessible-role: none; text: r.name; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; font-weight: i == current ? Theme.w-value : Theme.w-label; }
+                        found-path := Text { accessible-role: none; text: r.path; overflow: elide; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
+                    }
                 }
             }
+        }
+        if tall: FlickBar {
+            x: parent.width - self.width;
+            width: Theme.u(3);
+            height: flick.height;
+            content: flick.viewport-height;
+            viewport: flick.height;
+            position <=> flick.viewport-y;
+            least-thumb: Theme.u(12);
+            thumb-radius: Theme.u(1.5);
+            pages: false;
         }
     }
     if empty != "": Status { text: empty; detail: empty; }

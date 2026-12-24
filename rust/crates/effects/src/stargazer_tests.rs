@@ -920,6 +920,11 @@ fn a_saved_default_shot_is_still_a_default_after_a_restart() {
     let mut restored = photo_plugin(&mut lens, saved);
     restored.catch_up(&mut lens);
     assert_eq!((restored.shot.shutter_s, restored.shot.iso), (None, None));
+    // Also with video picked again before the restart
+    photo_ui(&mut plugin, &mut host, "input-picked", json!(0));
+    let mut back = photo_plugin(&mut lens, plugin.get_config());
+    photo_ui(&mut back, &mut lens, "input-picked", json!(1));
+    assert_eq!((back.shot.shutter_s, back.shot.iso), (None, None));
     // A shot picked by hand stays a choice
     let mut hand = photo_plugin(&mut host, json!({"mode": "live", "input": "photos", "shot": {"shutter_s": 10.0, "iso": 800}}));
     assert!(hand.get_config().get("shot_default").is_none());
