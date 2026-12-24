@@ -665,21 +665,26 @@ fn cut_out_behind_the_panels(name: &str, place: Place) {
     let handed = behind.steps.lock().unwrap().len();
     let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
     pipeline.set_steps(std::mem::take(&mut *behind.staged.lock().unwrap()));
-    let mut out = |found: bool| {
-        r.worker(1).slot().publish(grey(90));
+    let mut out = |found: bool, other: bool| {
+        if other {
+            r.worker(1).slot().publish(grey(90));
+        }
         let picture = pipeline.process(grey(200), &Watched(found));
         let (w, h) = (picture.width as usize, picture.height as usize);
         // the person, then the room beside them
         (picture.data[h / 3 * w + w / 4], picture.data[h / 3 * w + w * 3 / 4])
     };
     let one_picture = |on: bool| ui(&r, "composite", "editor", if on { "put-on" } else { "take-off" }, vec![]);
-    assert_eq!(out(true), (200, 200), "Background is off and nothing asks for a cut-out");
+    assert_eq!(out(true, false), (200, 200), "Background is off and nothing asks for a cut-out");
     one_picture(true);
-    assert_eq!(out(false), (16, 16), "nobody found yet: empty, not the room");
-    let (person, room) = out(true);
-    assert!(person > 180 && room == 16, "{person} {room}");
+    // Before the other camera has sent anything, and with both
+    for other in [false, true] {
+        assert_eq!(out(false, other), (16, 16), "nobody found yet: empty, not the room");
+        let (person, room) = out(true, other);
+        assert!(person > 180 && room == 16, "{person} {room}");
+    }
     one_picture(false);
-    assert_eq!(out(true), (200, 200), "and no blur stays on it");
+    assert_eq!(out(true, true), (200, 200), "and no blur stays on it");
     assert_eq!(behind.steps.lock().unwrap().len(), handed, "all with the steps it had");
     r.w.stop_all_streams();
     r.pump();

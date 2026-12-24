@@ -365,6 +365,37 @@ fn a_camera_that_only_carries_the_picture_is_never_shown_in_its_place() {
 }
 
 #[test]
+fn a_cut_out_goes_out_in_its_layout_whatever_the_other_camera_does() {
+    let (own, small) = ([255, 0, 0], Frame::new(64, 36, PixelFormat::I420, vec![200; 64 * 36 * 3 / 2]));
+    let frame = solid(own, (180, 320));
+    let shows_own = |f: &Frame| f.data.as_chunks::<4>().0.iter().any(|p| p[..3] == own);
+    // The other one is there, has been quiet for a while, or hasn't started
+    for other in [Some(0.0), Some(STALE_S + 1.0), None] {
+        let mut r = rig();
+        r.two_streams(other.unwrap_or(0.0));
+        if other.is_none() {
+            r.store.frames.lock().unwrap().pop();
+        }
+        // Switched to with a transition and without one, both from a layout where the camera is whole
+        for switched in [false, true] {
+            with_cut_out(&mut r, false, false);
+            assert!(shows_own(&r.process(&frame, "a")));
+            let whole = r.plugin.layout().clone();
+            with_cut_out(&mut r, true, false);
+            if switched {
+                let cut = r.plugin.layout().clone();
+                r.plugin.set_layout(&mut r.host, whole);
+                r.plugin.transition = Spec { kind: TransitionKind::Cut, ..Spec::default() };
+                r.plugin.switch_layout(&mut r.host, cut);
+            }
+            assert!(!shows_own(&r.process(&frame, "a")), "nobody is cut out yet, so there is nothing of it to show: {other:?} {switched}");
+            // The card's way takes the same turn: it never leaves the camera's picture as it is
+            assert!(!matches!(r.plugin.shared.compose(&small, "a", None), Composition::Leave), "{other:?} {switched}");
+        }
+    }
+}
+
+#[test]
 fn layouts_are_saved_picked_renamed_and_deleted() {
     let mut r = rig();
     r.two_streams(0.0);

@@ -1086,7 +1086,7 @@ impl CompositePlugin {
     fn show(&mut self, host: &mut dyn Host) {
         self.tell_cut_outs(host, false);
         self.watch_cut_outs(host);
-        let live = self.layout.tiles.iter().filter(|t| host.is_streaming_from(Some(&t.source_id))).count();
+        let live = self.layout.tiles.iter().filter(|t| host.is_streaming_from(Some(&t.source_id))).map(Tile::counts).sum::<usize>();
         // the stream it draws on sends the picture of several, not one camera's view
         host.preview_composited(NAME, self.target.as_deref().filter(|_| self.on && live >= 2));
         let camera = self.camera_label.as_str();

@@ -59,7 +59,7 @@ A camera can also be only in the picture. It uses no virtual camera and stops wh
 {% </upcoming> %}
 
 Needs
-: At least two of its streams running. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
+: At least two of its streams running, or one with **Cut out** on. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
 
 Pauses
 : While nothing goes to **Telescope** or that camera is off.

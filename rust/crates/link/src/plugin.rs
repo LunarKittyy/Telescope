@@ -1236,8 +1236,8 @@ impl ConnectionPlugin {
         }
     }
 
-    /// A phone that paired by itself (over the cable or the network) under the id of a saved phone with another certificate:
-    /// never saved over it. Only pairing it on purpose (the QR code or Pair) replaces a saved phone's certificate.
+    /// A phone that paired under the id of a saved phone with another certificate: never saved over it. A reinstalled phone has both new, so
+    /// this is another phone until the saved one is removed.
     fn replaces_pin(&self, phone: &PairedPhone) -> bool {
         let clash = self.conn().phone(Some(&phone.id)).is_some_and(|saved| saved.cert_sha256 != phone.cert_sha256);
         if clash {
@@ -2338,7 +2338,9 @@ impl ConnectionPlugin {
         if let Some(offer) = self.add.take().and_then(|add| add.offer.clone()) {
             offer.revoke();
             while let Some(phone) = offer.poll() {
-                self.phone_paired(host, phone);
+                if !self.replaces_pin(&phone) {
+                    self.phone_paired(host, phone);
+                }
             }
         }
         host.cancel_schedule(T_PAIR_POLL);
@@ -2353,17 +2355,29 @@ impl ConnectionPlugin {
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
-        log::info!("Paired with {} ({})", phone.name, phone.id);
-        add.paired = Some(phone.name.clone());
         offer.revoke();
         add.offer = None;
+        let other = self.replaces_pin(&phone);
+        let saved_name = self.conn().phone(Some(&phone.id)).map(|p| p.name.clone()).unwrap_or_default();
+        let Some(add) = self.add.as_mut() else { return };
+        if other {
+            // The code is used up, so the step has nothing else left to say
+            add.qr = (Vec::new(), 0);
+            add.wifi_text = tr("{phone} has changed since you paired it. Remove it in Settings under Sources, then add it again.").field("phone", &saved_name);
+            (add.usb_text, add.usb_action, add.usb_pick_action) = Default::default();
+        } else {
+            log::info!("Paired with {} ({})", phone.name, phone.id);
+            add.paired = Some(phone.name.clone());
+        }
         // The picks go with the rest of the pairing
         add.usb_states.clear();
         add.chosen = None;
         host.cancel_schedule(T_PAIR_USB);
         host.cancel_schedule(T_FIREWALL);
         self.render_add(host, self.add_open);
-        self.phone_paired(host, phone);
+        if !other {
+            self.phone_paired(host, phone);
+        }
     }
 
     /// A phone paired: it's saved at once. A new one with an earlier one's name may be that phone again, which takes a check first.
@@ -4853,6 +4867,33 @@ mod tests {
         assert_eq!(e.shared.phones().len(), 1);
         e.ui("card", "add-closed", vec![]);
         assert_eq!(e.props("card")["add-open"], false);
+    }
+
+    #[test]
+    fn a_scanned_phone_with_a_saved_ones_id_and_another_certificate_isnt_saved() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let saved = e.shared.phones();
+        for cert in ["cd".repeat(32), saved[0].cert_sha256.clone()] {
+            let same = cert == saved[0].cert_sha256;
+            e.ui("card", "add-kind-picked", vec![json!("phone")]);
+            let offer = e.link.offer.lock().unwrap().clone().unwrap();
+            *offer.paired.lock().unwrap() = Some(PairedPhone { token: "new".into(), cert_sha256: cert, ..phone("id-a", "Pixel") });
+            e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+            e.settle();
+            let card = e.props("card");
+            assert_eq!((card["paired"] == true, card["qr-size"] == 0 && card["wifi-text"].as_str().unwrap().contains("Remove it in Settings")), (same, !same));
+            let now = e.shared.phones();
+            assert_eq!((now.len(), now[0].token == "new", &now[0].cert_sha256), (1, same, &saved[0].cert_sha256));
+            assert!(offer.revoked.load(std::sync::atomic::Ordering::SeqCst), "the code is used up");
+            e.ui("card", "add-closed", vec![]);
+        }
+        // One that paired just before the dialog closed
+        let saved = e.shared.phones();
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        *e.link.offer.lock().unwrap().clone().unwrap().paired.lock().unwrap() = Some(PairedPhone { token: "newer".into(), cert_sha256: "cd".repeat(32), ..phone("id-a", "Pixel") });
+        e.ui("card", "add-closed", vec![]);
+        assert_eq!(e.shared.phones(), saved);
     }
 
     fn told_guide(e: &Env, about: &str) -> Vec<Value> {
