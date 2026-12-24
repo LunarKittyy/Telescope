@@ -21,8 +21,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("shell", &["telescope-core", "telescope-ui-kit"]),
 ];
 
-/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline.
-const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media"])];
+/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline, and sound is timed by what comes out of audio's worker.
+const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media", "telescope-audio"])];
 
 /// The telescope crates a manifest names, each with whether only its tests use it.
 fn telescope_deps(manifest: &str) -> Vec<(String, bool)> {

@@ -1,5 +1,5 @@
-//! Encoded sound to 48 kHz mono s16le, the PCM the phone's /v1/audio sends: Opus as WebRTC carries it (the Browser camera's mic) and
-//! the AAC, Opus or G.711 of a network stream. What arrives is untrusted, so rates, channels and packet sizes have limits.
+//! Encoded sound to 48 kHz mono s16le, the PCM the phone's /v1/audio sends: Opus as WebRTC carries it (the Browser camera's mic), what Moblin
+//! sends over USB and the AAC, Opus or G.711 of a network stream. What arrives is untrusted, so rates, channels and packet sizes have limits.
 
 use ffmpeg_sys_next as ff;
 use std::ffi::c_int;
@@ -10,6 +10,10 @@ const RATE: c_int = 48_000;
 /// Senders pack a few hundred ms into one packet at most; this is far more.
 const MAX_PACKET: usize = 64 * 1024;
 const MAX_CHANNELS: c_int = 8;
+/// An AudioSpecificConfig is two bytes, or a few more with extensions.
+const MAX_AAC_CONFIG: usize = 64;
+/// AAC-LC in the five bits an AudioSpecificConfig starts with.
+const AAC_LC: u8 = 2;
 const RATES: std::ops::RangeInclusive<c_int> = 4_000..=192_000;
 
 /// The format the resampler was made for: sample format, rate, channels and which ones they are.
@@ -44,6 +48,26 @@ impl Sound {
                 // WebRTC always says opus/48000/2; a mono packet comes out on both channels
                 (*ctx).sample_rate = RATE;
                 ff::av_channel_layout_default(&mut (*ctx).ch_layout, 2);
+                0
+            })
+        }
+    }
+
+    /// AAC-LC as its AudioSpecificConfig describes it.
+    pub fn aac(config: &[u8]) -> Result<Sound, String> {
+        if !(2..=MAX_AAC_CONFIG).contains(&config.len()) || config[0] >> 3 != AAC_LC {
+            return Err("the sound isn't described as AAC-LC".into());
+        }
+        // SAFETY: the context is freshly made and frees the copy, which has FFmpeg's padding behind it
+        unsafe {
+            Sound::open(ff::AVCodecID::AV_CODEC_ID_AAC, |ctx| {
+                let copy = ff::av_mallocz(config.len() + ff::AV_INPUT_BUFFER_PADDING_SIZE as usize) as *mut u8;
+                if copy.is_null() {
+                    return -1;
+                }
+                ptr::copy_nonoverlapping(config.as_ptr(), copy, config.len());
+                (*ctx).extradata = copy;
+                (*ctx).extradata_size = config.len() as c_int;
                 0
             })
         }
@@ -204,6 +228,37 @@ mod tests {
         let pcm = opus.decode(&[0xF8, 0xFF, 0xFE]);
         assert_eq!(pcm.len(), 960 * 2);
         assert!(opus.decode(b"").is_empty());
+    }
+
+    #[test]
+    fn aac_comes_out_as_mono_pcm_and_only_low_complexity_is_taken() {
+        let Some((packets, config)) = crate::testenc::sound(true, 2, 50, &|n| (n as f64 / 8.0).sin() * 0.5) else { return };
+        let mut aac = Sound::aac(&config).unwrap();
+        let pcm: Vec<u8> = packets.iter().flat_map(|packet| aac.decode(packet)).collect();
+        assert_eq!(pcm.len(), 50 * 1024 * 2);
+        let loudest = pcm.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)).max().unwrap();
+        assert!((14_000..=19_000).contains(&loudest), "{loudest}");
+        for config in [&[][..], &[0x11], &[0x2b, 0x11, 0x88], &[0x11; MAX_AAC_CONFIG + 1]] {
+            assert!(Sound::aac(config).is_err(), "{config:?}");
+        }
+    }
+
+    #[test]
+    fn broken_aac_gives_little_or_nothing_and_the_next_packet_still_plays() {
+        let Some((packets, config)) = crate::testenc::sound(true, 2, 20, &|n| (n as f64 / 8.0).sin() * 0.5) else { return };
+        let mut aac = Sound::aac(&config).unwrap();
+        let mut random = 1u32;
+        for n in 0..5_000 {
+            let mut packet = packets[n % packets.len()].clone();
+            for _ in 0..4 {
+                random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let at = (random >> 8) as usize % packet.len();
+                packet[at] = random as u8;
+            }
+            packet.truncate(1 + (random >> 4) as usize % packet.len());
+            assert!(aac.decode(&packet).len() <= 64 * 1024);
+        }
+        assert!(packets.iter().any(|packet| !aac.decode(packet).is_empty()));
     }
 
     /// A G.711 track as a camera describes it.
