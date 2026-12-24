@@ -5,15 +5,17 @@ use crate::rig;
 use i_slint_backend_testing::ElementHandle;
 use rig::{Listener, Rig};
 use serde_json::json;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use telescope_core::event::Event;
 use telescope_core::plugin::Plugin;
 use telescope_core::stats::{Hub, Snapshot};
 use telescope_setup::adjustments::AdjustmentsPlugin;
+use telescope_shell::motion::{self, Motion};
 use telescope_shell::offscreen;
 
 /// Pixel is shown, OnePlus and Door stream behind it, all three on Dynamic and Door's connection slow. Only skip() moves the clock from here on.
-fn three_phones() -> (Rig, offscreen::FrozenClock) {
+/// The window has this motion, whatever the computer's own setting says.
+fn three_phones(motion: Motion) -> (Rig, offscreen::FrozenClock) {
     let dynamic = json!({"plugin_configs": {"stream_output": {"bitrate_mbps": -1}}});
     let config = json!({"selected_device": "pixel", "plugins": {"on": ["adjustments"]}, "devices": {"pixel": dynamic, "oneplus": dynamic, "door": dynamic}});
     let r = Rig::seeded("adjusting-every-camera", config, |link, heard| {
@@ -26,6 +28,7 @@ fn three_phones() -> (Rig, offscreen::FrozenClock) {
     });
     r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 700.0));
     r.w.ui.show().unwrap();
+    motion::set(&r.w.ui, motion);
     r.start();
     r.add("oneplus");
     r.add("door");
@@ -85,7 +88,7 @@ fn find(r: &Rig, label: &str) -> Option<ElementHandle> {
 
 #[test]
 fn an_undo_in_the_list_reaches_the_phone_of_its_row_and_not_the_shown_one() {
-    let (r, _still) = three_phones();
+    let (r, _still) = three_phones(Motion::Full);
     assert_eq!(chip(&r).accessible_label().as_deref(), Some("Adjusting · 2"));
     assert!(chip(&r).accessible_description().unwrap().contains("OnePlus and Door"), "{:?}", chip(&r).accessible_description());
     chip(&r).invoke_accessible_default_action();
@@ -104,13 +107,25 @@ fn an_undo_in_the_list_reaches_the_phone_of_its_row_and_not_the_shown_one() {
     assert_eq!(chip(&r).accessible_label().as_deref(), Some("Adjusting · 1"), "its row goes at once");
 }
 
+fn height(r: &Rig) -> f32 {
+    ElementHandle::find_by_element_type_name(&r.w.ui, "FitScroll").next().expect("the list").size().height
+}
+
+/// How many lines the list has, with those that have no height any more.
+fn lines(r: &Rig) -> usize {
+    let chip = (0..50).find(|i| r.w.ui.get_property(&format!("h{i}-costs")).is_ok()).expect("the chip");
+    match r.w.ui.get_property(&format!("h{chip}-rows")) {
+        Ok(slint_interpreter::Value::Model(rows)) => rows.row_count(),
+        other => panic!("{other:?}"),
+    }
+}
+
 #[test]
 fn a_phone_that_stops_while_the_list_is_open_folds_away_step_by_step() {
-    let (r, _still) = three_phones();
+    let (r, _still) = three_phones(Motion::Full);
     chip(&r).invoke_accessible_default_action();
     turns(&r, 12);
-    let rows = |r: &Rig| ElementHandle::find_by_element_type_name(&r.w.ui, "FitScroll").next().expect("the list").size().height;
-    let full = rows(&r);
+    let full = height(&r);
     r.stop(Some("oneplus"));
     r.until("OnePlus stopped", |r| r.streaming().len() == 2);
     r.w.process();
@@ -119,21 +134,39 @@ fn a_phone_that_stops_while_the_list_is_open_folds_away_step_by_step() {
     for _ in 0..40 {
         r.skip(16);
         r.w.process();
-        heights.push(rows(&r));
+        heights.push(height(&r));
     }
-    let folded = rows(&r);
+    let folded = height(&r);
     assert!(folded < full * 0.7, "its lines are gone: {heights:?}");
     assert!(heights.windows(2).all(|h| h[1] <= h[0] + 0.5), "it only gets shorter: {heights:?}");
     assert!(heights.iter().any(|h| *h > folded + 1.0 && *h < full - 1.0), "on the way there it is in between: {heights:?}");
-    // Past the time the folded lines leave the list
+    // Then the folded lines leave the list
+    assert_eq!(lines(&r), 4);
     turns(&r, 12);
-    assert!((rows(&r) - folded).abs() < 0.5, "and nothing moves once they are dropped: {folded} to {}", rows(&r));
+    assert_eq!(lines(&r), 2);
+    assert!((height(&r) - folded).abs() < 0.5, "and nothing moves once they are dropped: {folded} to {}", height(&r));
     assert!(find(&r, "Use a fixed bitrate, Door").is_some(), "Door's row stays");
 }
 
 #[test]
+fn with_reduced_motion_a_stopped_phones_lines_go_at_once_and_still_leave_the_list() {
+    let (r, _still) = three_phones(Motion::Reduced);
+    chip(&r).invoke_accessible_default_action();
+    turns(&r, 12);
+    let full = height(&r);
+    r.stop(Some("oneplus"));
+    r.until("OnePlus stopped", |r| r.streaming().len() == 2);
+    r.w.process();
+    r.skip(16);
+    let folded = height(&r);
+    assert!(folded < full * 0.7, "{full} to {folded}");
+    turns(&r, 20);
+    assert_eq!((lines(&r), height(&r)), (2, folded));
+}
+
+#[test]
 fn a_colour_picked_while_a_phone_streams_reaches_the_list_like_the_picker() {
-    let (r, _still) = three_phones();
+    let (r, _still) = three_phones(Motion::Full);
     let looks = || r.w.state.borrow().streams.running.iter().map(|c| [c.source_id.clone(), c.icon.clone(), c.system.clone(), c.colour.clone()].join(" ")).collect::<Vec<_>>();
     assert_eq!(looks(), ["pixel phone android ", "oneplus phone android ", "door phone android "]);
     r.link.given_colours.lock().unwrap().insert("door".into(), "rose".into());
