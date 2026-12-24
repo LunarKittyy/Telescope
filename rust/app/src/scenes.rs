@@ -823,7 +823,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 let nothing = Box::new(|_, _| Err("no pages in a scene".to_string()));
                 plugins.push(Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(nothing, Vec::new)));
                 plugins.push(Box::new(telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir())));
-                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(false).without_discovery()));
+                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(Arc::new(telescope_media::FfmpegMedia), false).without_discovery()));
             }
             if changes.every_card {
                 plugins.push(Box::new(telescope_outputs::stream_output::StreamOutputPlugin::new(true)));
