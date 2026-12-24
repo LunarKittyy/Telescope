@@ -62,6 +62,8 @@ pub const QUIET_S: f64 = 0.15;
 pub const KNOCK_S: f64 = 0.015;
 /// While the phone sends spare data, what the desktop tells it goes out again this much later: a microwave oven radiates for 10 of every 20 ms.
 pub const TWICE_AFTER_S: f64 = 0.01;
+/// While pieces come twice, a missing one isn't asked for until this much later: its second copy may still be on the way.
+pub const SETTLE_S: f64 = 0.01;
 /// Spare data came this recently: the link loses datagrams.
 pub const LOSSY_S: f64 = 0.5;
 /// A frame that held newer ones up this long is passed over for a whole keyframe behind it.
@@ -326,6 +328,8 @@ pub struct Reassembler {
     pub mended: u64,
     /// When spare data last came.
     spare_at: Option<f64>,
+    /// When it last came for at least every other piece.
+    twice_at: Option<f64>,
     /// Video taken, each piece once, whether it came or was made.
     pub bytes: u64,
     /// The newest frame that's whole...
@@ -334,6 +338,11 @@ pub struct Reassembler {
     pub whole_at: f64,
     /// Piece buffers from frames that are gone, kept for the next frame's pieces instead of allocating each.
     spare: Vec<Vec<u8>>,
+}
+
+/// Whether that kind of spare data came within LOSSY_S.
+fn recent(at: Option<f64>, now: f64) -> bool {
+    at.is_some_and(|t| now - t < LOSSY_S)
 }
 
 /// How many piece buffers are kept: a few 4K keyframes' worth.
@@ -377,6 +386,9 @@ impl Reassembler {
         let groups = if spare && incoming > SPARE_HEADER { u16::from_be_bytes([plain[HEADER_LEN], plain[HEADER_LEN + 1]]) } else { 0 };
         if spare && (idx >= groups || groups > count || self.frames.get(&seq).is_some_and(|f| f.complete() || f.spares.contains_key(&(groups, idx)))) {
             return;
+        }
+        if spare && count > 1 && groups * 2 >= count {
+            self.twice_at = Some(now);
         }
         let replaced = self.frames.get(&seq).filter(|_| !spare).and_then(|f| f.parts.get(&idx)).map_or(0, Vec::len);
         if self.held - replaced + incoming > MAX_HELD_BYTES {
@@ -506,6 +518,7 @@ impl Reassembler {
     pub fn chase(&mut self, now: f64) -> (Vec<Nack>, bool) {
         let again = self.trip.again();
         let tail = (TAIL_AFTER_S + 2.0 * self.gap).min(TAIL_AFTER_MAX_S);
+        let settle = if recent(self.twice_at, now) { SETTLE_S } else { 0.0 };
         let Some(next) = self.next else {
             let Some(seq) = self.frames.iter().filter(|(_, f)| f.key).map(|(s, _)| *s).max() else {
                 return (Vec::new(), self.newest >= 0);
@@ -548,7 +561,10 @@ impl Reassembler {
             f.notice(now);
             // Still worth repairing: its pieces are often here before the keyframe is
             self.stuck |= s == next && now - f.noticed.unwrap() >= GIVE_UP_S;
-            let patience = if (s as i64) < newest || f.has_hole() { NACK_AFTER_S } else { tail };
+            let mut patience = if (s as i64) < newest || f.has_hole() { NACK_AFTER_S } else { tail };
+            if f.asked.is_none() {
+                patience += settle;
+            }
             if f.due(now, patience, again) {
                 nacks.push((s, f.ask(now)));
             }
@@ -686,7 +702,7 @@ impl Udp {
     /// Sends it, and once more a little later on a link that loses datagrams.
     fn tell(&mut self, plain: Vec<u8>, now: f64) {
         self.send(&plain);
-        if self.frames.spare_at.is_some_and(|t| now - t < LOSSY_S) {
+        if recent(self.frames.spare_at, now) {
             self.again.push_back((now + TWICE_AFTER_S, plain));
         }
     }
@@ -1199,6 +1215,22 @@ mod tests {
         r.add(&one[1], 0.101);
         assert_eq!(r.chase(0.105), (vec![], false));
         assert_eq!(r.chase(0.102 + TAIL_AFTER_S), (vec![(1, vec![2])], false));
+    }
+
+    #[test]
+    fn a_lost_piece_gets_the_time_its_second_copy_takes_before_it_is_asked_for() {
+        for (groups, twice) in [(4, true), (1, false)] {
+            let mut r = Reassembler::new();
+            r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+            r.take(0.0);
+            let one = fragments(1, &[7; 40], false, 10);
+            for p in [&spares(1, &[7; 40], false, 10, groups)[0], &one[0], &one[3]] {
+                r.add(p, 0.2);
+            }
+            assert_eq!(r.chase(0.2), (vec![], false));
+            assert_eq!(r.chase(0.201 + NACK_AFTER_S).0.is_empty(), twice);
+            assert_eq!(r.chase(0.201 + NACK_AFTER_S + SETTLE_S).0.is_empty(), !twice);
+        }
     }
 
     #[test]
