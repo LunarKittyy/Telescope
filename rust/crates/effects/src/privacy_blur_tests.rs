@@ -267,6 +267,35 @@ fn a_stream_behind_the_panels_blurs_whenever_the_shown_one_does() {
 }
 
 #[test]
+fn blur_now_ends_on_a_stream_the_panels_left_meanwhile() {
+    let mut rig = Rig::new();
+    rig.blur_now();
+    let mut behind = rig.step();
+    rig.plugin.on_focus_lost(&mut rig.host);
+    rig.host.focused = Some("laptop".into());
+    rig.plugin.on_focus_gained(&mut rig.host, &StreamInfo { source_id: "x".into(), url: "url".into(), session: 0 });
+    assert_eq!(rig.through(&mut behind, &stripes()), blurred(&stripes()));
+    rig.blur_now();
+    assert_eq!(rig.through(&mut behind, &stripes()), stripes());
+    let last_for = |id: Option<&str>| rig.host.hiding.iter().rev().find(|(_, s, _)| s.as_deref() == id).map(|(_, _, on)| *on);
+    assert_eq!((last_for(Some("phone")), last_for(Some("laptop")), last_for(None)), (Some(false), Some(false), Some(false)));
+}
+
+#[test]
+fn a_stream_that_starts_behind_a_blurred_one_doesnt_stay_blurred() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(2, 0.5);
+    let other = rig.step(); // handed to a camera that starts now
+    rig.host.live.push("laptop".into());
+    rig.event(Event::PeopleSeen { source_id: "laptop".into(), people: people_at(&[0.2]) });
+    assert!(!other.idle(Some("laptop"), false), "blurred with the shown one");
+    rig.see(1, OFF_S + 1.0);
+    assert!(other.idle(Some("laptop"), false), "nobody was seen there");
+    assert!(!other.idle(Some("phone"), false), "the one it was seen on keeps it until it gets a new step");
+}
+
+#[test]
 fn coming_back_to_a_blurred_stream_keeps_it_blurred() {
     let mut rig = Rig::new();
     let stream = StreamInfo { source_id: "x".into(), url: "url".into(), session: 0 };
