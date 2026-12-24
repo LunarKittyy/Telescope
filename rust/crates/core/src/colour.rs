@@ -367,6 +367,8 @@ impl Bakery {
 /// second), so a dragged slider never holds anything up, and a stream keeps the LUT it had until the new one is there.
 pub struct ColourPipeline {
     shown: Vec<Entry>,
+    /// What the shown stages were when the panels left a stream, which it keeps until they are back.
+    left: HashMap<String, Vec<Entry>>,
     by_source: HashMap<String, Vec<Entry>>,
     splits: Vec<(String, f32)>,
     bakery: Arc<Bakery>,
@@ -403,7 +405,7 @@ impl ColourPipeline {
 
     fn with(inline: bool, keep: usize, bake: Box<BakeFn>) -> ColourPipeline {
         let bakery = Bakery { bakes: Mutex::default(), idle: Condvar::new(), bake, keep, on_baked: Mutex::new(None) };
-        ColourPipeline { shown: Vec::new(), by_source: HashMap::new(), splits: Vec::new(), bakery: Arc::new(bakery), inline, kind: None }
+        ColourPipeline { shown: Vec::new(), left: HashMap::new(), by_source: HashMap::new(), splits: Vec::new(), bakery: Arc::new(bakery), inline, kind: None }
     }
 
     /// Called from the baking thread each time a LUT is ready, so the streams can be given it.
@@ -437,14 +439,24 @@ impl ColourPipeline {
     /// Everything an owner set, for every stream and the compare line: a plugin taken out again leaves no stage behind.
     pub fn remove_owner(&mut self, owner: &str) {
         self.shown.retain(|e| e.owner != owner);
+        self.left.values_mut().for_each(|list| list.retain(|e| e.owner != owner));
         self.by_source.values_mut().for_each(|list| list.retain(|e| e.owner != owner));
         self.by_source.retain(|_, list| !list.is_empty());
         self.splits.retain(|(o, _)| o != owner);
     }
 
-    /// The stages source_id's stream gets, in order: the shown ones and its own.
+    /// The panels leave this stream, or are back on it: behind them it keeps the stages it had.
+    pub fn leave(&mut self, source_id: &str, left: bool) {
+        if left {
+            self.left.insert(source_id.into(), self.shown.clone());
+        } else {
+            self.left.remove(source_id);
+        }
+    }
+
+    /// The stages source_id's stream gets, in order: the shown ones (or those it was left with) and its own.
     pub fn stages(&self, source_id: Option<&str>) -> Vec<&ColourStage> {
-        let mut all: Vec<&Entry> = self.shown.iter().collect();
+        let mut all: Vec<&Entry> = source_id.and_then(|id| self.left.get(id)).unwrap_or(&self.shown).iter().collect();
         all.extend(source_id.and_then(|id| self.by_source.get(id)).into_iter().flatten());
         all.sort_by(|a, b| (a.order, &a.owner).cmp(&(b.order, &b.owner)));
         all.into_iter().map(|e| &e.stage).collect()
@@ -518,8 +530,9 @@ impl ColourPipeline {
 
     /// The streams running now, by key. One that stopped lets go of its LUT, and a frame of it still on its way doesn't hold
     /// on to it again until it streams again.
-    pub fn set_streams<'a>(&self, keys: impl IntoIterator<Item = &'a str>) {
+    pub fn set_streams<'a>(&mut self, keys: impl IntoIterator<Item = &'a str>) {
         let keys: BTreeSet<&str> = keys.into_iter().collect();
+        self.left.retain(|id, _| keys.contains(id.as_str()));
         let mut b = self.bakery.bakes.lock().unwrap();
         let known = b.current.keys().chain(b.wanted.iter().map(|(k, ..)| k)).flatten().cloned().collect::<Vec<_>>();
         let gone: BTreeSet<String> = b.gone.iter().cloned().chain(known).filter(|k| !keys.contains(k.as_str())).collect();
@@ -886,6 +899,22 @@ mod tests {
     }
 
     #[test]
+    fn a_stream_left_behind_doesnt_take_the_grade_of_the_one_shown_after_it() {
+        let half = |v: f32| ColourStage::new(2, Arc::new(lattice(2).iter().map(|x| x * v).collect()), None);
+        let mut p = ColourPipeline::inline();
+        p.set_stage("grade", Some(half(0.5)), 0, None);
+        let had = p.lut(Some("a")).unwrap();
+        p.leave("a", true);
+        p.set_stage("grade", None, 0, None);
+        assert!(Arc::ptr_eq(&had, &p.lut(Some("a")).unwrap()) && p.lut(Some("b")).is_none());
+        p.leave("b", true);
+        p.set_stage("grade", Some(half(0.2)), 0, None);
+        assert!(p.lut(Some("b")).is_none());
+        p.leave("a", false);
+        assert!(!Arc::ptr_eq(&had, &p.lut(Some("a")).unwrap()));
+    }
+
+    #[test]
     fn a_stream_behind_the_panels_keeps_the_stages_it_had() {
         let mut p = ColourPipeline::inline();
         p.set_stage("grade", Some(stage(|v| 1.0 - v, true, 33)), 0, None);
@@ -985,7 +1014,7 @@ mod tests {
 
     #[test]
     fn a_stopped_streams_lut_isnt_kept_from_the_cache_limit() {
-        let p = ColourPipeline::with(true, 2, Box::new(bake_owned));
+        let mut p = ColourPipeline::with(true, 2, Box::new(bake_owned));
         let g = grades(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
         for (sid, stages) in ["a", "b", "c", "d"].iter().zip(&g) {
             p.lut_of(stages, Some(sid));
