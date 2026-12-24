@@ -62,7 +62,7 @@ fn a_run_that_is_skipped_gives_what_working_it_out_gives() {
     let mut finder = fitted(&frame, rough_mask(&frame, 1), &PersonCut { soft: 0.3, pull_in: 1.5, ..PersonCut::default() });
     let quick = share(&finder, &frame);
     for runs in &mut finder.runs {
-        *runs = vec![Run { from: 0, to: WIDTH + 1, all: None }];
+        *runs = vec![Run { from: 0, to: WIDTH + 1, holds: Holds::Edge }];
     }
     assert_eq!(quick, share(&finder, &frame));
 }
@@ -289,6 +289,21 @@ fn the_wall_does_not_come_along_in_a_half_covered_pixel() {
         assert!(got >= 50.0 * part + f32::from(room) * (1.0 - part) - 4.0, "{got} is darker than the figure over {room}");
         assert_eq!((out.data[360 * 1280 + 600], out.data[360 * 1280 + 700]), (room, 50));
     }
+}
+
+#[test]
+fn a_loose_hair_stays_a_line_in_front_of_an_even_wall_only() {
+    // A hair two pixels thick, 25 pixels out of the figure, with the wall even or striped behind it
+    let picture = |stripes: usize| drawn(move |x, y| if x >= 640 || ((615..640).contains(&x) && (360..362).contains(&y)) { 40 } else if x / 6 % 2 < stripes { 150 } else { 190 });
+    let shown = |frame: &Frame| {
+        let share = share(&fitted(frame, from_column(128), &PersonCut::default()), frame);
+        [360, 350, 370].map(|y: usize| share[y * 1280 + 620..][..12].iter().map(|v| u32::from(*v)).sum::<u32>() / 12)
+    };
+    let [hair, above, below] = shown(&picture(0));
+    // Faint is enough: with a hair this dark the wall itself hardly counts as even any more
+    assert!(hair > 80 && above == 0 && below == 0, "{hair} on the hair, {above} and {below} beside it");
+    let [_, above, below] = shown(&picture(1));
+    assert_eq!((above, below), (0, 0), "a striped wall is no hair");
 }
 
 #[test]

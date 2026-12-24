@@ -532,7 +532,7 @@ fn lines_across(@builtin(global_invocation_id) id: vec3<u32>) {
     data[to + N] = about / f32(2 * REACH + 1);
 }
 
-// How much is left of the outline and the inside, which are sharp of their own, on the way to the plain soft mask
+// How much is left of the outline, the inside and the hairs, which are sharp of their own, on the way to the plain soft mask
 fn sharpness() -> f32 {
     return max(1.0 - 4.0 * frame.soft, 0.0);
 }
@@ -699,5 +699,52 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     // Nobody sure anywhere near: the picture's own colour, which changes nothing
     person = vec4<f32>(select(person.xyz, own, person.w < 0.05), person.w);
     textureStore(fit, o, 2, wall);
-    textureStore(fit, o, 3, person);
+    data[frame.work + 8u * N + here(o)] = wall;
+    data[frame.work + 9u * N + here(o)] = person;
+}
+
+const WEIGHS: vec3<f32> = vec3<f32>(1.0, 2.0, 2.0);
+
+// How far each pixel that is plainly the wall's is from the wall's colour around it, squared, for `carried` once more
+@compute @workgroup_size(8, 8)
+fn uneven(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
+    var outer = 0.0;
+    for (var k = 0; k < 9; k++) {
+        outer = max(outer, data[frame.work + here(o + vec2<i32>(k % 3 - 1, k / 3 - 1))].x);
+    }
+    let off = (kept[frame.turn * N + here(o)].xyz - data[frame.work + 8u * N + here(o)].xyz) * WEIGHS;
+    data[frame.work + N + here(o)] = vec4<f32>(min(dot(off, off), 25.0 / 65025.0), 0.0, 0.0, 1.0) * max(1.0 - outer * 20.0, 0.0);
+}
+
+// Loose hairs in front of an even wall, in the composite's fifth layer: how much nearer to the person's colour than what is around it a pixel is, as a line of its Y, U and V, and in the fourth layer's w how far to go by that
+@compute @workgroup_size(8, 8)
+fn hairs(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
+    let wall = data[frame.work + 8u * N + here(o)];
+    let person = data[frame.work + 9u * N + here(o)];
+    let to = (person.xyz - wall.xyz) * WEIGHS;
+    let apart = dot(to, to);
+    var near = 0.0;
+    for (var k = 0; k < 121; k++) {
+        near = max(near, select(0.0, 1.0, data[frame.work + here(o + vec2<i32>(k % 11 - 5, k / 11 - 5))].x > 0.5));
+    }
+    near *= (1.0 - smoothstep(2.5, 3.5, sqrt(max(carried(1u, o).x, 0.0)) * 255.0)) * smoothstep(25.0, 50.0, sqrt(apart) * 255.0) * wall.w * person.w * sharpness();
+    var line = vec4<f32>(0.0);
+    if near > 0.0 {
+        var around = vec3<f32>(0.0);
+        for (var k = 0; k < 9; k++) {
+            around += kept[frame.turn * N + here(o + vec2<i32>(k % 3 - 1, k / 3 - 1))].xyz;
+        }
+        let slope = to * WEIGHS / apart / 0.4;
+        line = vec4<f32>(slope, -dot(slope, around / 9.0) - 0.5);
+    }
+    textureStore(fit, o, 3, vec4<f32>(person.xyz, near));
+    textureStore(fit, o, 4, line);
 }

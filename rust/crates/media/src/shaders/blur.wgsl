@@ -143,7 +143,9 @@ fn person_share(uv: vec2<f32>, yuv: vec3<f32>) -> f32 {
     let about = textureSampleLevel(edges, smp, uv, 1, 0.0);
     let by_colour = clamp(dot(line.xyz, yuv) + line.w, 0.0, 1.0);
     let outline = clamp((about.y - 0.5) / 0.25 + 0.5, 0.0, 1.0);
-    return max(mix(outline, by_colour, about.x), smoothstep(0.6, 0.95, about.y));
+    let hair = textureSampleLevel(edges, smp, uv, 4, 0.0);
+    let loose = clamp(dot(hair.xyz, yuv) + hair.w, 0.0, 1.0) * textureSampleLevel(edges, smp, uv, 3, 0.0).w;
+    return max(max(mix(outline, by_colour, about.x), smoothstep(0.6, 0.95, about.y)), loose);
 }
 
 // What taking the wall that was behind the person out of a pixel changes (person_cut's off_the_wall)

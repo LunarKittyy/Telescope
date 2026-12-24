@@ -32,6 +32,7 @@ const OUTLINE: f32 = 0.25;
 const INSIDE: (f32, f32) = (0.6, 0.95);
 /// Chroma counts this much more than luma in what makes an edge.
 const COLOUR: f32 = 2.0;
+const WEIGHS: [f32; 3] = [1.0, COLOUR, COLOUR];
 
 /// The model's word up to the first is room and from the second on a person: half sure is what lets a room shine through.
 const DECIDED: (f32, f32) = (0.3, 0.7);
@@ -46,6 +47,17 @@ const REST_NS: u64 = 1_000_000_000;
 const HALF: f32 = 0.5;
 /// How far past the person's own colour taking the wall out may go, in levels.
 const PAST: f32 = 2.0;
+
+/// Loose hairs are looked for this many pixels of the small mask away from the person,
+const HAIR_REACH: usize = 5;
+/// where the wall varies by less than the first (levels, none are looked for from the second on), so its own pattern doesn't pass for hair,
+const EVEN: (f32, f32) = (2.5, 3.5);
+/// (one pixel counts for at most this much of that, or a hair would make its own wall uneven while a fine pattern all over would pass)
+const UNEVEN_MOST: f32 = 5.0;
+/// and is this far from the person's colour.
+const STANDS_OUT: (f32, f32) = (25.0, 50.0);
+/// How much nearer to the person's colour than its surroundings a pixel is where a hair begins to show, and where all of it does.
+const HAIR: (f32, f32) = (0.2, 0.6);
 
 type Plane = Vec<f32>;
 
@@ -143,18 +155,30 @@ pub struct PersonFinder {
     edges: Vec<[f32; 6]>,
     /// The colours next to the edge, for each of Y, U and V: the wall's, the person's (levels) and how far the wall's is known.
     colours: [Vec<[f32; 3]>; 3],
+    /// What loose hairs are drawn from: how much nearer to the person's colour than what is around it a pixel is, as a line of its Y, U and V (levels) and an offset, and how far to go by that.
+    hairs: Vec<[f32; 5]>,
     /// The mask put right by the colours, for a blur that leaves the person out.
     person: Plane,
     /// Which pixels between four lines are all person, all room or in between, in runs along each row of them.
     runs: Vec<Vec<Run>>,
 }
 
-/// Neighbouring gaps between lines, from `from` up to `to`, that are all room, all person or neither.
+/// What can be in a gap between lines.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Holds {
+    Room,
+    /// The room and maybe a loose hair.
+    Hair,
+    Edge,
+    Person,
+}
+
+/// Neighbouring gaps between lines, from `from` up to `to`, that hold the same.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Run {
     from: usize,
     to: usize,
-    all: Option<bool>,
+    holds: Holds,
 }
 
 /// A picture's Y, U and V, chroma at the same size or half of it.
@@ -222,7 +246,7 @@ impl Places {
 enum Piece {
     Person(Range<usize>),
     Room(Range<usize>),
-    /// Along the person's edge, as gaps between lines and as pixels.
+    /// Along the person's edge or where hairs may be, as gaps between lines and as pixels.
     Edge(Run, Range<usize>),
 }
 
@@ -233,6 +257,7 @@ const LANES: usize = 8;
 struct EdgeRow {
     colours: [Plane; 3],
     edges: [Plane; 6],
+    hairs: [Plane; 5],
     /// The wall's colour, the person's and how far the wall's is known, for the plane in hand.
     beside: [Plane; 3],
     share: Vec<u8>,
@@ -240,7 +265,7 @@ struct EdgeRow {
 
 impl EdgeRow {
     fn new(w: usize) -> EdgeRow {
-        EdgeRow { colours: std::array::from_fn(|_| vec![0.0; w + LANES]), edges: std::array::from_fn(|_| vec![0.0; w + LANES]), beside: std::array::from_fn(|_| vec![0.0; w + LANES]), share: vec![0; w + LANES] }
+        EdgeRow { colours: std::array::from_fn(|_| vec![0.0; w + LANES]), edges: std::array::from_fn(|_| vec![0.0; w + LANES]), hairs: std::array::from_fn(|_| vec![0.0; w + LANES]), beside: std::array::from_fn(|_| vec![0.0; w + LANES]), share: vec![0; w + LANES] }
     }
 
     fn colours(&mut self, at: &Range<usize>) -> [&mut [f32]; 3] {
@@ -294,16 +319,39 @@ avx2_too! {
     fn shares(all: Range<usize>, edge: &mut EdgeRow) {
         let [a, b, c, d, trust, mask] = edge.edges.each_ref().map(|l| &l[all.clone()]);
         let [y, u, v] = edge.colours.each_ref().map(|l| &l[all.clone()]);
+        let [ha, hb, hc, hd, near] = edge.hairs.each_ref().map(|l| &l[all.clone()]);
         let share = &mut edge.share[all];
         let n = share.len();
+        let (ha, hb, hc, hd, near) = (&ha[..n], &hb[..n], &hc[..n], &hd[..n], &near[..n]);
         let (a, b, c, d, y, u, v, trust, mask) = (&a[..n], &b[..n], &c[..n], &d[..n], &y[..n], &u[..n], &v[..n], &trust[..n], &mask[..n]);
         for i in 0..n {
             let by_colour = (d[i] + (a[i] * y[i] + b[i] * u[i] + c[i] * v[i]) / 255.0).clamp(0.0, 1.0);
             let outline = ((mask[i] - 0.5) / OUTLINE + 0.5).clamp(0.0, 1.0);
             let drawn = outline + (by_colour - outline) * trust[i];
-            share[i] = byte(drawn.max(smooth(mask[i], INSIDE)) * 255.0);
+            let hair = hair([ha[i], hb[i], hc[i], hd[i]], [y[i], u[i], v[i]], near[i]);
+            share[i] = byte(drawn.max(smooth(mask[i], INSIDE)).max(hair) * 255.0);
         }
     }
+}
+
+avx2_too! {
+    /// `shares` where only a loose hair can be.
+    fn hair_shares(all: Range<usize>, edge: &mut EdgeRow) {
+        let [a, b, c, d, near] = edge.hairs.each_ref().map(|l| &l[all.clone()]);
+        let [y, u, v] = edge.colours.each_ref().map(|l| &l[all.clone()]);
+        let share = &mut edge.share[all];
+        let n = share.len();
+        let (a, b, c, d, y, u, v, near) = (&a[..n], &b[..n], &c[..n], &d[..n], &y[..n], &u[..n], &v[..n], &near[..n]);
+        for i in 0..n {
+            share[i] = byte(hair([a[i], b[i], c[i], d[i]], [y[i], u[i], v[i]], near[i]) * 255.0);
+        }
+    }
+}
+
+/// How much of a loose hair is in a pixel of this colour.
+#[inline(always)]
+fn hair([a, b, c, d]: [f32; 4], [y, u, v]: [f32; 3], near: f32) -> f32 {
+    (d + a * y + b * u + c * v).clamp(0.0, 1.0) * near
 }
 
 /// A value from 0 to 255 rounded: a float this big has no room for a fraction, and unlike a cast this is done for eight at a time.
@@ -439,7 +487,7 @@ impl PersonFinder {
         let soft = (cut.soft > 0.0).then(|| mean(&mean(&m, w), w));
         let steep = 1.0 / (cut.ramp.1 - cut.ramp.0);
         let (inner, outer) = range_near(&m, w);
-        self.colours_beside(&inner);
+        self.colours_beside(&inner, sharpness(cut.soft));
         self.edges.clear();
         self.edges.extend((0..PIXELS).map(|i| {
             // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
@@ -458,8 +506,8 @@ impl PersonFinder {
         }));
     }
 
-    /// The wall's colour carried in under the edge and the person's carried out over it.
-    fn colours_beside(&mut self, inner: &[f32]) {
+    /// The wall's colour carried in under the edge and the person's carried out over it, and loose hairs, which show by `sharp`.
+    fn colours_beside(&mut self, inner: &[f32], sharp: f32) {
         let w = self.grid.0;
         let (_, outer) = range_near(&self.person, w);
         let small = self.now.0.each_ref().map(|p| {
@@ -468,7 +516,7 @@ impl PersonFinder {
             own
         });
         let outside: Plane = outer.iter().map(|m| (1.0 - m * 20.0).max(0.0)).collect();
-        let (wall, known) = carried(&small, outside, w);
+        let (wall, known) = carried(&small, outside.clone(), w);
         let (mut person, found) = carried(&small, inner.iter().map(|m| (m * 20.0 - 19.0).max(0.0)).collect(), w);
         // Nobody sure anywhere near: the picture's own colour, which changes nothing
         person.iter_mut().zip(&small).for_each(|(p, own)| p.iter_mut().zip(own).zip(&found).filter(|(_, found)| **found < 0.05).for_each(|((p, own), _)| *p = *own));
@@ -476,29 +524,60 @@ impl PersonFinder {
             colours.clear();
             colours.extend(wall.iter().zip(person).zip(&known).map(|((wall, person), known)| [*wall, *person, *known]));
         }
+        self.hairs.clear();
+        if sharp <= 0.0 {
+            return self.hairs.resize(PIXELS, [0.0; 5]);
+        }
+        // How the wall varies around
+        let ([varies], _) = carried(&[unevenness(&small, &wall)], outside, w);
+        let far = least(&self.person.iter().map(|m| f32::from(u8::from(*m <= 0.5))).collect::<Plane>(), w, HAIR_REACH);
+        self.hairs.extend((0..PIXELS).map(|i| {
+            if far[i] > 0.0 || varies[i] >= EVEN.1 * EVEN.1 {
+                return [0.0; 5];
+            }
+            let to: [f32; 3] = std::array::from_fn(|k| (person[k][i] - wall[k][i]) * WEIGHS[k]);
+            let apart = to.iter().map(|d| d * d).sum::<f32>();
+            let near = (1.0 - smooth(varies[i].sqrt(), EVEN)) * smooth(apart.sqrt(), STANDS_OUT) * known[i] * found[i] * sharp;
+            if near <= 0.0 {
+                return [0.0; 5];
+            }
+            let line: [f32; 3] = std::array::from_fn(|k| to[k] * WEIGHS[k] / apart / (HAIR.1 - HAIR.0));
+            let level = (0..3).map(|k| line[k] * mean_near(&small[k], i, w)).sum::<f32>() + HAIR.0 / (HAIR.1 - HAIR.0);
+            [line[0], line[1], line[2], -level, near]
+        }));
     }
 
     /// Sorts the gaps between the lines, so only the pixels along an edge are worked out one by one.
     fn sort_runs(&mut self) {
-        // The least and most there can be of a person, whatever the colour
-        let reach: Vec<(f32, f32)> = self.edges.iter().map(|&[a, b, c, level, trust, mask]| {
+        // Which of these each point says of the pixels around it, whatever their colour
+        const NOBODY: u8 = 1;
+        const ALL_PERSON: u8 = 2;
+        const NO_HAIR: u8 = 4;
+        let says: Vec<u8> = self.edges.iter().zip(&self.hairs).map(|(&[a, b, c, level, trust, mask], hair)| {
             let (low, high) = [a, b, c].iter().fold((level, level), |(low, high), s| (low + s.min(0.0), high + s.max(0.0)));
             let outline = (mask - 0.5) / OUTLINE + 0.5;
             let (low, high) = if trust >= 1.0 { (low, high) } else { (low.min(outline), high.max(outline)) };
-            (if mask >= INSIDE.1 { 1.0 } else { low }, if mask > INSIDE.0 { 1.0 } else { high })
+            let (nobody, person) = (high <= 0.0 && mask <= INSIDE.0, low >= 1.0 || mask >= INSIDE.1);
+            u8::from(nobody) * NOBODY + u8::from(person) * ALL_PERSON + u8::from(hair[4] <= 0.0) * NO_HAIR
         }).collect();
         let (w, h) = self.grid;
         self.runs.resize_with(h + 1, Vec::new);
         for (row, runs) in self.runs.iter_mut().enumerate() {
             runs.clear();
-            let rows = [row.saturating_sub(1), row.min(h - 1)].map(|r| &reach[r * w..][..w]);
+            let [above, below] = [row.saturating_sub(1), row.min(h - 1)].map(|r| &says[r * w..][..w]);
             for gap in 0..=w {
-                let corners = [gap.saturating_sub(1), gap.min(w - 1)];
-                let every = |test: fn(&(f32, f32)) -> bool| rows.iter().all(|r| corners.iter().all(|&c| test(&r[c])));
-                let all = if every(|r| r.1 <= 0.0) { Some(false) } else if every(|r| r.0 >= 1.0) { Some(true) } else { None };
-                match runs.last_mut().filter(|r| r.all == all) {
+                let (left, right) = (gap.saturating_sub(1), gap.min(w - 1));
+                let all = above[left] & above[right] & below[left] & below[right];
+                let holds = if all & NOBODY != 0 {
+                    if all & NO_HAIR != 0 { Holds::Room } else { Holds::Hair }
+                } else if all & ALL_PERSON != 0 {
+                    Holds::Person
+                } else {
+                    Holds::Edge
+                };
+                match runs.last_mut().filter(|r| r.holds == holds) {
                     Some(run) => run.to = gap + 1,
-                    None => runs.push(Run { from: gap, to: gap + 1, all }),
+                    None => runs.push(Run { from: gap, to: gap + 1, holds }),
                 }
             }
         }
@@ -553,9 +632,12 @@ impl PersonFinder {
                     Piece::Person(_) => {}
                     Piece::Room(at) => rows.write(at.start, &mut line[at]),
                     Piece::Edge(run, at) => {
-                        rows.write(at.start, &mut room[at.clone()]);
                         colours(y, line, at.clone(), edge.colours(&at));
                         self.edge_shares(places, y, run, &mut edge);
+                        if run.holds == Holds::Hair && edge.share[at.clone()].iter().all(|s| *s == 0) {
+                            return rows.write(at.start, &mut line[at]);
+                        }
+                        rows.write(at.start, &mut room[at.clone()]);
                         let rows = self.rows_at(places, y);
                         drawn_up(rows.map(|r| &self.colours[which][r]), place(y, places.size.1, places.grid.1).fract(), run, places, &mut edge.beside);
                         mix(&mut line[at.clone()], &room[at.clone()], &edge, at);
@@ -569,11 +651,11 @@ impl PersonFinder {
     fn along_row(&self, places: &Places, y: usize, mut each: impl FnMut(Piece)) {
         for run in &self.runs[place(y, places.size.1, places.grid.1) as usize] {
             let pixels = places.starts[run.from]..places.starts[run.to];
-            each(match run.all {
+            each(match run.holds {
                 _ if pixels.is_empty() => continue,
-                Some(true) => Piece::Person(pixels),
-                Some(false) => Piece::Room(pixels),
-                None => Piece::Edge(*run, pixels),
+                Holds::Person => Piece::Person(pixels),
+                Holds::Room => Piece::Room(pixels),
+                Holds::Hair | Holds::Edge => Piece::Edge(*run, pixels),
             });
         }
     }
@@ -588,8 +670,17 @@ impl PersonFinder {
     /// How much person each pixel of a run along the edge is, by its colours in `edge`.
     fn edge_shares(&self, places: &Places, y: usize, run: Run, edge: &mut EdgeRow) {
         let (rows, down) = (self.rows_at(places, y), place(y, places.size.1, places.grid.1).fract());
+        let (pixels, hairs) = (places.starts[run.from]..places.starts[run.to], rows.clone().map(|r| &self.hairs[r]));
+        if hairs.iter().any(|row| row[run.from.saturating_sub(1)..run.to.min(places.grid.0)].iter().any(|h| h[4] > 0.0)) {
+            drawn_up(hairs, down, run, places, &mut edge.hairs);
+        } else {
+            edge.hairs[4][pixels.clone()].fill(0.0);
+        }
+        if run.holds == Holds::Hair {
+            return hair_shares(pixels, edge);
+        }
         drawn_up(rows.map(|r| &self.edges[r]), down, run, places, &mut edge.edges);
-        shares(places.starts[run.from]..places.starts[run.to], edge);
+        shares(pixels, edge);
     }
 
     /// How much of each pixel is person (0 to 255) in the last picture at any size, given its own colours there.
@@ -731,6 +822,28 @@ avx2_too! {
     }
 }
 
+/// The mean of the three by three pixels around pixel `i`.
+fn mean_near(of: &[f32], i: usize, w: usize) -> f32 {
+    let (x, y, last) = (i % w, i / w, of.len() / w - 1);
+    let row = |y: usize| of[y * w + x.saturating_sub(1)] + of[y * w + x] + of[y * w + (x + 1).min(w - 1)];
+    (row(y.saturating_sub(1)) + row(y) + row((y + 1).min(last))) / 9.0
+}
+
+avx2_too! {
+    /// How far each pixel is from the wall's colour around it, squared.
+    fn unevenness(small: &[Plane; 3], wall: &[Plane; 3]) -> Plane {
+        let mut out = vec![0.0f32; small[0].len()];
+        for k in 0..3 {
+            for ((o, a), b) in out.iter_mut().zip(&small[k]).zip(&wall[k]) {
+                let off = (a - b) * WEIGHS[k];
+                *o += off * off;
+            }
+        }
+        out.iter_mut().for_each(|o| *o = if *o < UNEVEN_MOST * UNEVEN_MOST { *o } else { UNEVEN_MOST * UNEVEN_MOST });
+        out
+    }
+}
+
 avx2_too! {
     /// The mean of the five by five pixels around each one, the picture's last ones again past its edge.
     fn five(of: &[f32], w: usize) -> Plane {
@@ -757,7 +870,7 @@ avx2_too! {
     }
 }
 
-/// How much is left of the outline and the inside, which are sharp of their own, on the way to the plain soft mask.
+/// How much is left of the outline, the inside and the hairs, which are sharp of their own, on the way to the plain soft mask.
 fn sharpness(soft: f32) -> f32 {
     (1.0 - 4.0 * soft).max(0.0)
 }
@@ -906,21 +1019,23 @@ fn pulled_in(mask: &[f32], w: usize, by: f32) -> Plane {
     inner.iter().zip(least(mask, w, whole + 1)).map(|(a, b)| a.min(b + (1.0 - b) * past)).collect()
 }
 
-/// The least of the pixels within `reach` each way.
-fn least(mask: &[f32], w: usize, reach: usize) -> Plane {
-    let mut across = mask.to_vec();
-    for (line, own) in across.chunks_exact_mut(w).zip(mask.chunks_exact(w)) {
-        for by in 1..=reach {
-            line[by..].iter_mut().zip(own).for_each(|(o, v)| *o = o.min(*v));
-            line.iter_mut().zip(&own[by..]).for_each(|(o, v)| *o = o.min(*v));
+avx2_too! {
+    /// The least of the pixels within `reach` each way.
+    fn least(mask: &[f32], w: usize, reach: usize) -> Plane {
+        let mut across = mask.to_vec();
+        for (line, own) in across.chunks_exact_mut(w).zip(mask.chunks_exact(w)) {
+            for by in 1..=reach {
+                line[by..].iter_mut().zip(own).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
+                line.iter_mut().zip(&own[by..]).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
+            }
         }
+        let mut out = across.clone();
+        for by in 1..=reach {
+            out[by * w..].iter_mut().zip(&across).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
+            out.iter_mut().zip(&across[by * w..]).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
+        }
+        out
     }
-    let mut out = across.clone();
-    for by in 1..=reach {
-        out[by * w..].iter_mut().zip(&across).for_each(|(o, v)| *o = o.min(*v));
-        out.iter_mut().zip(&across[by * w..]).for_each(|(o, v)| *o = o.min(*v));
-    }
-    out
 }
 
 avx2_too! {
