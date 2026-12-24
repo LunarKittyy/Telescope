@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::window::{with_window, Window};
 use slint::ComponentHandle;
 use slint_interpreter::{ComponentInstance, Value as SValue};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use telescope_core::i18n::tr;
 use telescope_core::output::{SetupAction, SetupResult, SETUP_CANCELLED};
@@ -38,20 +38,22 @@ export component SlotsQuestion inherits Window {
 pub(crate) struct SlotSetup {
     /// While the question is open or the cameras are being set up: the ids that start after.
     waiting: RefCell<Option<Vec<String>>>,
+    /// The person said no, so a camera picked while nothing streams doesn't ask again: its place has a Set up button.
+    refused: Cell<bool>,
     question: RefCell<Option<ComponentInstance>>,
 }
 
 impl SlotSetup {
-    /// source_id wants an extra camera; true when that's the first and it's time to ask.
-    fn want(&self, source_id: &str) -> bool {
+    /// An extra camera is wanted, by source_id if that starts after; true when that's the first and it's time to ask.
+    fn want(&self, source_id: Option<&str>) -> bool {
         let mut waiting = self.waiting.borrow_mut();
         match waiting.as_mut() {
             Some(ids) => {
-                ids.push(source_id.to_string());
+                ids.extend(source_id.map(String::from));
                 false
             }
             None => {
-                *waiting = Some(vec![source_id.to_string()]);
+                *waiting = Some(source_id.map(String::from).into_iter().collect());
                 true
             }
         }
@@ -74,11 +76,23 @@ impl SlotSetup {
 }
 
 impl Window {
-    /// Sets up the extra cameras (asking first), and starts source_id after. Already under way: it goes after the others.
-    pub(crate) fn set_up_slots(self: &Rc<Self>, source_id: &str) {
+    /// Sets up the extra cameras (asking first), and starts source_id after if there is one. Already under way: it goes after the others.
+    pub(crate) fn set_up_slots(self: &Rc<Self>, source_id: Option<&str>) {
         if self.streams.slots.want(source_id) {
             self.ask_slots();
         }
+    }
+
+    /// The same for a camera that was only picked: asked for once.
+    pub(crate) fn ask_once_for_slots(self: &Rc<Self>) {
+        if !self.streams.slots.refused.get() {
+            self.set_up_slots(None);
+        }
+    }
+
+    /// Whether this virtual camera is set up to stream to.
+    pub(crate) fn slot_is_ready(&self, slot: u32) -> bool {
+        slot == 0 || self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
     }
 
     /// The question about more virtual cameras, while it's open.
@@ -137,6 +151,7 @@ impl Window {
 
     /// Nothing that waited for the extra cameras starts, now or with a banner's action of today when it's added some other day.
     fn slots_refused(&self) {
+        self.streams.slots.refused.set(true);
         for id in self.streams.slots.finish() {
             self.streams.flow.borrow_mut().forget_before(&id);
         }
@@ -151,7 +166,7 @@ impl Window {
         self.set_status(&tr("Setting up more virtual cameras…"), "dim");
         std::thread::spawn(move || {
             let run = || outputs.set_up(SetupAction::AddSlots, &|_| {});
-            // Still reports back, so a later Add camera can try again
+            // Still reports back, so the next camera picked can try again
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_or_else(|_| {
                 log::error!("Setting up more virtual cameras failed");
                 SetupResult { ok: false, message: tr("Couldn't add more virtual cameras"), command: None }
@@ -202,7 +217,7 @@ mod tests {
         let w = crate::window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap();
         w.state.borrow_mut().effects.push(crate::shell::Effect::Look(Look::Light));
         w.process();
-        w.set_up_slots("b");
+        w.set_up_slots(Some("b"));
         let question = w.slots_question().expect("the question is up");
         assert_eq!(look_of(&question), SValue::Number(Look::Light.index() as f64), "it starts in the app's look");
         w.state.borrow_mut().effects.push(crate::shell::Effect::Look(Look::Oled));
@@ -216,7 +231,7 @@ mod tests {
         i_slint_backend_testing::init_no_event_loop();
         let dir = telescope_core::testing::scratch_dir("slots-question-motion");
         let w = crate::window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap();
-        w.set_up_slots("b");
+        w.set_up_slots(Some("b"));
         let question = w.slots_question().expect("the question is up");
         let reduced = question.get_global_property("Motion", "reduced").expect("its Motion is reachable");
         assert_eq!(reduced, SValue::Bool(crate::motion::current() != crate::motion::Motion::Full), "it starts in the mode the app is in");
@@ -226,11 +241,11 @@ mod tests {
     #[test]
     fn whoever_asks_while_the_cameras_are_set_up_waits_behind_the_first() {
         let setup = SlotSetup::default();
-        assert!(setup.want("b"), "the first one asks");
-        assert!(!setup.want("c"));
+        assert!(setup.want(Some("b")), "the first one asks");
+        assert!(!setup.want(Some("c")));
         assert_eq!(setup.finish(), ["b", "c"]);
-        assert!(setup.want("d"), "and after that it can ask again");
+        assert!(setup.want(Some("d")), "and after that it can ask again");
         setup.cancel();
-        assert!(setup.want("e"));
+        assert!(setup.want(Some("e")));
     }
 }
