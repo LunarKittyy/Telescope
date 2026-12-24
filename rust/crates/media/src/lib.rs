@@ -88,6 +88,18 @@ pub fn test_h264(values: &[u8], w: u32, h: u32, gop: u32, noisy: bool) -> Option
     }
 }
 
+/// Sound at 48 kHz in stereo, for tests in other crates: `count` packets of AAC (or Opus) and the codec's own header. `sample` gives each sample from -1 to 1.
+#[doc(hidden)]
+pub fn test_sound(aac: bool, count: usize, sample: &dyn Fn(usize) -> f64) -> Option<(Vec<Vec<u8>>, Vec<u8>)> {
+    #[cfg(ffmpeg)]
+    return testenc::sound(aac, 2, count, sample);
+    #[cfg(not(ffmpeg))]
+    {
+        let _ = (aac, count, sample);
+        None
+    }
+}
+
 /// Opus packets of a 20 ms mono tone, made with this build's encoder for tests in other crates (None where it has none).
 #[doc(hidden)]
 pub fn test_opus_tone(packets: usize, peak: f64) -> Option<Vec<Vec<u8>>> {
@@ -300,6 +312,15 @@ impl Media for FfmpegMedia {
             return Ok(Box::new(sound::Sound::opus()?));
         }
         Err(decoder_missing("Opus", FFMPEG_WHY.get().map(String::as_str)))
+    }
+
+    fn aac_decoder(&self, config: &[u8]) -> Result<Box<dyn AudioDecoder>, String> {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return Ok(Box::new(sound::Sound::aac(config)?));
+        }
+        let _ = config;
+        Err(decoder_missing("AAC", FFMPEG_WHY.get().map(String::as_str)))
     }
 
     fn scaler(&self) -> Box<dyn Scaler> {

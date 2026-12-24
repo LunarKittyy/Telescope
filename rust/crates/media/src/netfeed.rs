@@ -709,6 +709,9 @@ unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes) -
         let inner = TcpListener::bind(("127.0.0.1", 0)).and_then(|l| l.local_addr()).map_err(failed)?.port();
         let sender = rtmp::next_sender(&listener, || control.stopped(), notes).map_err(failed)?.ok_or(NetworkError::Stopped)?;
         let over = Arc::new(AtomicBool::new(false));
+        if let Ok(from) = sender.peer_addr() {
+            notes.set_sender(from.ip().to_canonical());
+        }
         rtmp::pass_on(sender, inner, over.clone(), notes.clone()).map_err(failed)?;
         control.timed_out.store(false, Ordering::Release);
         control.wait_at_most(HANDSHAKE_TIME);
@@ -842,6 +845,8 @@ fn describe(input: Input, notes: &NetworkNotes, patience: Duration) -> Result<Ne
             return Err(input.failed("couldn't read the stream's description", code));
         }
         let (video, converter) = pick_video(ctx, notes)?;
+        let title = said((*ctx).metadata, c"title").or_else(|| (0..(*ctx).nb_programs as usize).find_map(|i| said((**(*ctx).programs.add(i)).metadata, c"service_name")));
+        notes.set_title(title.unwrap_or_default(), said((*ctx).metadata, c"encoder").unwrap_or_default());
         let packet = ff::av_packet_alloc();
         if packet.is_null() {
             return Err(NetworkError::Failed("out of memory".into()));
@@ -855,6 +860,19 @@ fn describe(input: Input, notes: &NetworkNotes, patience: Duration) -> Result<Ne
         let first_keyframe_by = now + FIRST_KEYFRAME_TIME.max(patience).as_nanos() as u64;
         Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by, last_picture: now, picture_time: None, patience, end: None, rate, stated, sound: None })
     }
+}
+
+/// The most bytes of a title that are looked at.
+const MAX_TITLE: usize = 256;
+
+/// The start of a text the sender put in its stream.
+unsafe fn said(metadata: *mut ff::AVDictionary, key: &CStr) -> Option<String> {
+    let entry = ff::av_dict_get(metadata, key.as_ptr(), ptr::null(), 0);
+    if entry.is_null() || (*entry).value.is_null() {
+        return None;
+    }
+    let text = CStr::from_ptr((*entry).value).to_bytes();
+    Some(String::from_utf8_lossy(&text[..text.len().min(MAX_TITLE)]).into_owned()).filter(|t| !t.is_empty())
 }
 
 /// The rate a stream says it has: the sequence parameters' timing, else what probing averaged. A guess at the lowest rate that fits the timestamps (`r_frame_rate`) is no use.

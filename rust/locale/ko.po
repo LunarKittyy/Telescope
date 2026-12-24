@@ -767,6 +767,10 @@ msgstr "브라우저 마이크"
 msgid "Browser microphone"
 msgstr "브라우저 마이크"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "브라우저에서 연결이 비공개로 설정되어 있지 않다고 경고하나요?"
 
@@ -901,6 +905,9 @@ msgstr "캔버스 크기"
 
 msgid "Canvas updated"
 msgstr "캔버스 업데이트됨"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "카드 색상"
@@ -2542,9 +2549,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4572,6 +4576,9 @@ msgstr "플러그인의 .zip 파일을 선택하세요. 파일을 이 창에 끌
 msgid "Pick a source"
 msgstr "소스 선택"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "이미 가지고 있는 adb 또는 platform-tools zip 파일을 선택하세요."
 
@@ -4888,8 +4895,9 @@ msgstr "RGB 퍼레이드"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "현재 실행 중인 프로그램에 RNNoise가 없어요. 복구하려면 Telescope를 다시 설치하세요."
 
-msgid "RTMP stream"
-msgstr "RTMP 스트림"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4897,9 +4905,6 @@ msgstr "RTMP · 포트 {port}"
 
 msgid "RTSP address"
 msgstr "RTSP 주소"
-
-msgid "RTSP camera"
-msgstr "RTSP 카메라"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5298,8 +5303,9 @@ msgstr "프레임이 늦어도 Telescope를 닫을 때까지 효과를 최고 �
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "그래픽 카드가 바빠도 Telescope를 닫을 때까지 그래픽 카드에서 효과를 실행해요."
 
-msgid "SRT stream"
-msgstr "SRT 스트림"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6516,8 +6522,15 @@ msgstr "iPhone의 LensLink 카메라로 스트리밍하세요."
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "USB 케이블로 iPhone의 Moblin 앱에서 스트리밍하세요."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "이 컴퓨터에 연결된 웹캠과 캡처 카드로 스트리밍해요."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -7297,6 +7310,9 @@ msgstr "카메라의 화질 설정이 RAW 및 JPEG 동시 저장으로 고정되
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "카메라의 화질 설정이 RAW로 고정되어 있어 JPEG를 촬영할 수 없어요."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "카메라가 사진을 찍지 못했어요."
@@ -10034,12 +10050,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app}에서 웹캠을 사용 중이에요. 해당 앱에서 웹캠을 닫은 다음, 여기서 스트리밍을 시작하세요."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -10056,6 +10088,10 @@ msgstr "읽고 있는 앱에 의해 {device} 해상도가 {width}x{height}(으)�
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "v4l2loopback이 이미 다른 설정으로 로드되어 {device}이(가) 누락되었어요. 가상 카메라를 사용하는 모든 앱을 닫고 '언로드'를 클릭한 다음 '로드'를 클릭하세요."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10400,6 +10436,10 @@ msgstr "{phone}이(가) 스트리밍을 중지함"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone}에서 {seconds}초 뒤부터 새 요청을 다시 받아요."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11870,6 +11910,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "현재 실행 중인 프로그램에 RNNoise가 없어요. 다시 설치하면 복구돼요."
 
+#~ msgid "RTMP stream"
+#~ msgstr "RTMP 스트림"
+
+#~ msgid "RTSP camera"
+#~ msgstr "RTSP 카메라"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT 또는 RTMP"
 
@@ -11930,6 +11976,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "한쪽 휴대폰이 다른 쪽보다 기울어져 있을 때 오른쪽 화면을 약간 회전하세요."
+
+#~ msgid "SRT stream"
+#~ msgstr "SRT 스트림"
 
 #~ msgid "Save as…"
 #~ msgstr "다른 이름으로 저장…"

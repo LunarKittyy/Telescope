@@ -26,3 +26,5 @@ workspace = true
 ring.workspace = true
 # real video through the real decoder, for the test against LensLink's fake phone
 telescope-media.workspace = true
+# what an app hears of Moblin's sound, next to its picture
+telescope-audio.workspace = true

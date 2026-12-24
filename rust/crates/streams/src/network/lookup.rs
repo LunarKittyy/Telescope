@@ -1,9 +1,11 @@
 //! Which computers an HTTP stream may connect to. A playlist or a redirect from the internet must not send Telescope to a router, a camera
 //! or this computer. It's checked on the addresses a name turned out to have, since anyone can point a name of theirs at 192.168.1.1.
 
-use std::net::{IpAddr, TcpStream};
+use std::net::IpAddr;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use telescope_core::media::OpenStop;
+use telescope_core::socket::DeadlineSocket;
 use ureq::http::Uri;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
 use ureq::unversioned::transport::NextTimeout;
@@ -33,7 +35,7 @@ impl Resolver for Lookup {
             if is_home(address.ip()) { &mut home } else { &mut public }.push(*address);
         }
         // A home server can have a public address as well (IPv6). It's from the internet if it answers there
-        let from_home = *self.from_home.get_or_init(|| !home.is_empty() && !public.iter().any(|address| TcpStream::connect_timeout(address, TRY).is_ok()));
+        let from_home = *self.from_home.get_or_init(|| !home.is_empty() && !public.iter().any(|address| DeadlineSocket::connect(*address, Instant::now() + TRY, &OpenStop::default()).is_ok()));
         let allowed = if from_home && !home.is_empty() { home } else { public };
         if allowed.is_empty() {
             return Err(ureq::Error::Other("a stream from the internet leads to an address in the home network".into()));

@@ -768,6 +768,10 @@ msgstr "ब्राउज़र का माइक"
 msgid "Browser microphone"
 msgstr "ब्राउज़र का माइक्रोफ़ोन"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है?"
 
@@ -902,6 +906,9 @@ msgstr "कैनवस का साइज़"
 
 msgid "Canvas updated"
 msgstr "कैनवस अपडेट हुआ"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "कार्ड के रंग"
@@ -2545,9 +2552,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4581,6 +4585,9 @@ msgstr "किसी प्लगइन की .zip फ़ाइल चुने
 msgid "Pick a source"
 msgstr "स्रोत चुनें"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "पहले से मौजूद adb या platform-tools की ज़िप चुनें."
 
@@ -4897,8 +4904,9 @@ msgstr "RGB परेड"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "Telescope की इस कॉपी में RNNoise नहीं है. इसे वापस पाने के लिए Telescope को फिर से इंस्टॉल करें."
 
-msgid "RTMP stream"
-msgstr "RTMP स्ट्रीम"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4906,9 +4914,6 @@ msgstr "RTMP · पोर्ट {port}"
 
 msgid "RTSP address"
 msgstr "RTSP पता"
-
-msgid "RTSP camera"
-msgstr "RTSP कैमरा"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5308,8 +5313,9 @@ msgstr "फ़्रेम देर से आ रहे हों तब भ�
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "कार्ड व्यस्त हो तब भी, Telescope बंद होने तक इफ़ेक्ट ग्राफ़िक्स कार्ड पर चलते हैं."
 
-msgid "SRT stream"
-msgstr "SRT स्ट्रीम"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6531,8 +6537,15 @@ msgstr "अपने iPhone के LensLink कैमरे से स्ट्�
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "USB केबल से अपने iPhone के Moblin ऐप से स्ट्रीम करें."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "इस कंप्यूटर से जुड़े वेबकैम और कैप्चर कार्ड से स्ट्रीम करें."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -7314,6 +7327,9 @@ msgstr "कैमरा अकेले JPEG नहीं ले सकता �
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "कैमरा JPEG नहीं ले सकता क्योंकि इसकी इमेज क्वालिटी RAW पर लॉक है."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "कैमरा फ़ोटो नहीं ले सका."
@@ -10053,12 +10069,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app} वेबकैम का इस्तेमाल कर रहा है. वहां वेबकैम बंद करें, फिर यहां स्ट्रीमिंग शुरू करें."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -10075,6 +10107,10 @@ msgstr "{device} को पढ़ने वाले एक ऐप ने इस
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "{device} मौजूद नहीं है क्योंकि v4l2loopback पहले से ही अन्य सेटिंग्स के साथ लोड है. वर्चुअल कैमरे का इस्तेमाल करने वाले किसी भी ऐप को बंद करें, 'अनलोड करें' और फिर 'लोड करें' पर क्लिक करें."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10424,6 +10460,10 @@ msgstr "{phone} ने स्ट्रीमिंग रोक दी"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} {seconds} सेकंड में फिर से नए पेयरिंग अनुरोध लेगा."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11897,6 +11937,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "Telescope की इस कॉपी में RNNoise मौजूद नहीं है. फिर से इंस्टॉल करने पर यह वापस आ जाएगा."
 
+#~ msgid "RTMP stream"
+#~ msgstr "RTMP स्ट्रीम"
+
+#~ msgid "RTSP camera"
+#~ msgstr "RTSP कैमरा"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT या RTMP"
 
@@ -11957,6 +12003,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "एक फ़ोन दूसरे की तुलना में झुका होने पर दाईं तस्वीर को थोड़ा घुमाएं."
+
+#~ msgid "SRT stream"
+#~ msgstr "SRT स्ट्रीम"
 
 #~ msgid "Save as…"
 #~ msgstr "नाम से सेव करें…"

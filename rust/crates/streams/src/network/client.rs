@@ -179,7 +179,7 @@ fn cnonce() -> String {
     format!("{:016x}{:x}", now.as_nanos() as u64, LAST.fetch_add(1, Ordering::Relaxed))
 }
 
-fn percent_decode(text: &str) -> String {
+pub(super) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -471,7 +471,8 @@ mod tests {
     #[test]
     fn a_public_server_cant_send_requests_into_the_home_network() {
         let (port, seen) = super::super::http_tests::serve(|_| b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".to_vec());
-        let lookup = Lookup { from_home: std::sync::OnceLock::from(false), ..Lookup::default() };
+        let lookup = Lookup::default();
+        lookup.from_home.set(false).unwrap();
         let (client, _) = Client::with("http://example.com/live.m3u8", lookup).unwrap();
         for host in ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]", "2130706433"] {
             let error = client.get(&Url::parse(&format!("http://{host}:{port}/")).unwrap(), None).err().unwrap();

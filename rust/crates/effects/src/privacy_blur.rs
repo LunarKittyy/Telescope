@@ -295,7 +295,6 @@ impl Plugin for PrivacyBlurPlugin {
             optional: true,
             needs_vision: true,
             limited: true,
-            in_presets: true,
             frame_stage: FrameStage::Privacy,
             ..Default::default()
         }
@@ -482,10 +481,6 @@ impl Plugin for PrivacyBlurPlugin {
             cfg["now"] = json!(true);
         }
         cfg
-    }
-
-    fn preset_config(&self) -> Value {
-        self.controls.config()
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {

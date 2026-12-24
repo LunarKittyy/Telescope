@@ -988,8 +988,12 @@ impl FeedStopper for NoStop {
 }
 
 fn downloaded(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    downloaded_with(container, pieces, pace, &NetworkNotes::default())
+}
+
+fn downloaded_with(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
     let video = Box::new(Downloaded { pieces: pieces.into(), container, now: Default::default() });
-    FfmpegMedia.open_byte_stream(ByteStream { video, sound: None, pace, stop: Arc::new(NoStop) }, &OpenStop::default(), &NetworkNotes::default())
+    FfmpegMedia.open_byte_stream(ByteStream { video, sound: None, pace, stop: Arc::new(NoStop) }, &OpenStop::default(), notes)
 }
 
 /// Two seconds of the test picture with a tone, wrapped as `format`.
@@ -1000,6 +1004,7 @@ fn wrapped(video: &[&str], format: &[&str]) -> Vec<u8> {
 }
 
 const SOUND: [&str; 4] = ["-map", "1:a", "-c:a", "aac"];
+const TITLED: [&str; 4] = ["-metadata", "title=Shed", "-metadata", "service_name=Shed"];
 const FRAGMENTED: [&str; 4] = ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"];
 
 #[test]
@@ -1010,7 +1015,9 @@ fn downloaded_video_is_read_whatever_it_is_wrapped_in() {
         (Container::MpegTs, [&SOUND[..], &["-f", "mpegts"]].concat()), (Container::Flv, [&SOUND[..], &["-f", "flv"]].concat()), (Container::Mp4, [&SOUND[..], &FRAGMENTED].concat()),
         (Container::Matroska, [&SOUND[..], &["-f", "matroska"]].concat()), (Container::H264, vec!["-f", "h264"]),
     ] {
-        let mut feed = downloaded(container, vec![wrapped(&h264, &format)], None).unwrap_or_else(|e| panic!("{container:?}: {e:?}"));
+        let notes = NetworkNotes::default();
+        let mut feed = downloaded_with(container, vec![wrapped(&h264, &[&TITLED, &format[..]].concat())], None, &notes).unwrap_or_else(|e| panic!("{container:?}: {e:?}"));
+        assert_eq!(notes.origin().title, if container == Container::H264 { "" } else { "Shed" }, "{container:?}");
         let pictures = std::iter::from_fn(|| feed.read().ok()).count();
         assert!((58..=60).contains(&pictures), "{container:?}: {pictures} pictures");
         assert_eq!(feed.read().unwrap_err(), FeedEnd::Closed);

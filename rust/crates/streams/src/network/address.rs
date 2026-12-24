@@ -119,6 +119,15 @@ pub fn shown(stream: &NetworkStream) -> String {
     }
 }
 
+/// The user name, the password and the values in the query of an address, as they are in it and decoded.
+pub fn secrets(url: &str) -> Vec<String> {
+    let login = split_login(url).map_or("", |(_, login, _)| login);
+    let query = url.split_once('?').map_or("", |(_, query)| query);
+    let values = query.split('&').map(|pair| pair.split_once('=').map_or(pair, |(_, value)| value));
+    let raw = login.splitn(2, ':').chain(values).filter(|s| s.len() >= 2);
+    raw.flat_map(|s| [s.to_string(), super::client::percent_decode(s)]).filter(|s| !s.is_empty()).collect()
+}
+
 /// What stands in for a password in the field Change address opens on.
 const HIDDEN_PASSWORD: &str = "*****";
 

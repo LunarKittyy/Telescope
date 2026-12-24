@@ -767,6 +767,10 @@ msgstr "Mikrofon browser"
 msgid "Browser microphone"
 msgstr "Mikrofon browser"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "Browser memperingatkan bahwa koneksi tidak privat?"
 
@@ -901,6 +905,9 @@ msgstr "Ukuran kanvas"
 
 msgid "Canvas updated"
 msgstr "Kanvas diperbarui"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "Warna kartu"
@@ -2542,9 +2549,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4572,6 +4576,9 @@ msgstr "Pilih file .zip plugin. Anda juga dapat menjatuhkan file tersebut ke jen
 msgid "Pick a source"
 msgstr "Pilih sumber"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Pilih zip adb atau platform-tools yang sudah ada di komputer ini."
 
@@ -4888,8 +4895,9 @@ msgstr "RGB parade"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "RNNoise tidak ada di salinan Telescope ini. Instal ulang Telescope untuk mengembalikannya."
 
-msgid "RTMP stream"
-msgstr "Stream RTMP"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4897,9 +4905,6 @@ msgstr "RTMP · port {port}"
 
 msgid "RTSP address"
 msgstr "Alamat RTSP"
-
-msgid "RTSP camera"
-msgstr "Kamera RTSP"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5298,8 +5303,9 @@ msgstr "Menjalankan efek dengan kualitas penuh sampai Telescope ditutup, meskipu
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Menjalankan efek di kartu grafis sampai Telescope ditutup, meskipun kartu sedang sibuk."
 
-msgid "SRT stream"
-msgstr "Stream SRT"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6516,8 +6522,15 @@ msgstr "Streaming dari kamera LensLink di iPhone Anda."
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "Streaming dari aplikasi Moblin di iPhone Anda lewat kabel USB."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Streaming dari webcam dan capture card yang tercolok ke komputer ini."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -7297,6 +7310,9 @@ msgstr "Kamera tidak dapat mengambil JPEG saja saat kualitas gambarnya terkunci 
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Kamera tidak dapat mengambil JPEG saat kualitas gambarnya terkunci pada RAW."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "Kamera tidak dapat mengambil foto."
@@ -10034,12 +10050,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app} sedang menggunakan webcam. Tutup webcam di sana, lalu mulai streaming di sini."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -10056,6 +10088,10 @@ msgstr "{device} ditahan pada {width}x{height} oleh aplikasi yang membacanya"
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "{device} tidak ada karena v4l2loopback sudah dimuat dengan pengaturan lain. Tutup aplikasi apa pun yang menggunakan kamera virtual, klik Bongkar lalu Muat."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10400,6 +10436,10 @@ msgstr "{phone} berhenti streaming"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} bisa menerima permintaan baru lagi dalam {seconds} dtk."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11870,6 +11910,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise tidak ada di salinan Telescope ini. Menginstal ulang akan mengembalikannya."
 
+#~ msgid "RTMP stream"
+#~ msgstr "Stream RTMP"
+
+#~ msgid "RTSP camera"
+#~ msgstr "Kamera RTSP"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT atau RTMP"
 
@@ -11930,6 +11976,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "Putar sedikit gambar kanan jika salah satu ponsel miring terhadap yang lain."
+
+#~ msgid "SRT stream"
+#~ msgstr "Stream SRT"
 
 #~ msgid "Save as…"
 #~ msgstr "Simpan sebagai…"

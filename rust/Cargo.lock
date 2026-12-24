@@ -6090,6 +6090,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "telescope-audio",
  "telescope-core",
  "telescope-media",
  "ureq",

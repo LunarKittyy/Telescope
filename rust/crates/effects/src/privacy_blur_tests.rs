@@ -404,7 +404,6 @@ fn blur_now_is_still_on_after_telescope_restarts() {
     rig.blur_now();
     let kept = rig.plugin.get_config();
     assert!(rig.host.calls.iter().any(|c| c == "schedule_save"), "nothing saves it");
-    assert_eq!(rig.plugin.preset_config().get("now"), None, "a preset would switch it on");
     let mut later = Rig::new();
     later.plugin.set_config(&kept).unwrap();
     later.plugin.on_plugins_ready(&mut later.host);

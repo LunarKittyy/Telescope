@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use telescope_core::media::{Container, Pace, Piece, StreamBytes};
+use telescope_core::media::{Container, FeedStopper, Pace, Piece, StreamBytes};
 
 const SIZE: (u32, u32) = (1920, 1080);
 

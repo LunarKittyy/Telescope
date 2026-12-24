@@ -90,16 +90,16 @@ For 5.4.1:
 For 5.5:
 
 - [x] **Sound** from network streams on the **Microphone** card, in time with the picture (AAC, Opus and the G.711 many IP cameras use)
-- [ ] **Sound from Moblin over USB**. Its Mobcam stream carries it and Telescope drops it
+- [x] **Sound from Moblin over USB** on the **Microphone** card, in time with the picture (AAC and Opus)
 - [ ] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. Moblin's new streams start on it. The bundled FFmpeg needs its H.265 decoder switched on
 - [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
 - [x] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP: MJPEG, HLS, MPEG-TS, FLV, MP4 and Matroska
 - [ ] **RTSP over UDP** when a camera refuses TCP
 - [ ] **Changing a network stream's address** without removing it
-- [ ] **Keyboard shortcuts and the MCP server** for a webcam's controls
-- [ ] **Anti-flicker for webcams on Windows**, if Windows passes it on
+- [x] **Keyboard shortcuts and the MCP server** for a webcam's controls
+- [x] **Anti-flicker for webcams on Windows**, if Windows passes it on
 - [ ] **A torch button** in Preview on the phone
-- [ ] **Zoom on the Browser camera's page** where the browser allows it
+- [x] **Zoom on the Browser camera's page** where the browser allows it
 
 Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
 
