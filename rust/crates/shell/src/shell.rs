@@ -526,6 +526,10 @@ pub struct State {
     pub adding_camera: bool,
     /// A pick nobody made is under way (a source came or went): it isn't written into a grid of several.
     pub picks_itself: bool,
+    /// The source that was picked at the last quit, until one is picked now. Another one can stand in for it while it isn't here yet.
+    last_pick: Option<String>,
+    /// The switch under way is to that stand-in.
+    stands_in: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
@@ -678,6 +682,8 @@ impl State {
             grid: Rc::default(),
             adding_camera: false,
             picks_itself: false,
+            last_pick: None,
+            stands_in: false,
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
@@ -1355,6 +1361,7 @@ impl State {
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
         }
+        self.last_pick = self.selected.clone();
         *self.grid.borrow_mut() = crate::grid::Grid::load(&window.cameras, self.selected.as_deref());
     }
 
@@ -1861,6 +1868,7 @@ impl State {
     /// under the stream that had it, and the new phone's settings would be filed there.
     pub fn switch_device(&mut self, prev: Option<&str>, new: Option<&str>) {
         self.let_go();
+        self.stands_in = prev.is_none() && self.last_pick.is_some() && self.selected == self.last_pick;
         let loaded = self.file.load_strict();
         let sections = self.profile_sections(loaded.as_ref().unwrap_or(&json!({})), prev);
         let saved = loaded.is_ok_and(|mut cfg| {
@@ -1890,7 +1898,13 @@ impl State {
             self.file.save(&mut cfg);
         }
         let prev = std::mem::replace(&mut self.selected, new.map(String::from));
-        if !self.picks_itself || self.grid.borrow().len() < 2 {
+        // Nobody picked the stand-in, nor the saved pick that is here now
+        let stands_in = std::mem::take(&mut self.stands_in);
+        let is_back = new.is_some() && self.last_pick.as_deref() == new;
+        if !stands_in {
+            self.last_pick = None;
+        }
+        if !(self.picks_itself || stands_in || is_back) || self.grid.borrow().len() < 2 {
             let before = self.grid.borrow().saved();
             self.grid.borrow_mut().show(prev.as_deref(), new);
             if self.grid.borrow().saved() != before {
