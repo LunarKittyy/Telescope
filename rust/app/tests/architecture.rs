@@ -102,6 +102,27 @@ fn every_test_file_is_in_its_crates_one_test_program() {
     assert!(left_out.is_empty(), "add a `mod` line to tests/all.rs for {left_out:?}, or they never run");
 }
 
+/// CI's first part names its test programs one by one (.github/workflows/rust.yml), and one that isn't there would only run here.
+#[test]
+fn every_test_program_runs_on_ci() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let workflow = std::fs::read_to_string(root.join("../.github/workflows/rust.yml")).unwrap();
+    let on_ci: Vec<&str> = workflow.lines().filter_map(|l| l.trim().strip_prefix("programs: ")).flat_map(str::split_whitespace).collect();
+    let listed = |name: &str| on_ci.windows(2).any(|w| w == ["--test", name]);
+    let mut programs = Vec::new();
+    for package in std::fs::read_dir(root.join("crates")).unwrap().flatten().map(|e| e.path()).chain([root.join("app")]) {
+        let manifest = std::fs::read_to_string(package.join("Cargo.toml")).unwrap();
+        programs.extend(manifest.split("[[test]]").skip(1).filter_map(|t| t.split_once("name = \"")?.1.split_once('"')).map(|(name, _)| name.to_string()));
+        if !manifest.contains("autotests = false") {
+            let files = std::fs::read_dir(package.join("tests")).into_iter().flatten().flatten().map(|e| e.path());
+            programs.extend(files.filter(|p| p.extension().is_some_and(|x| x == "rs") || p.join("main.rs").exists()).map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()));
+        }
+    }
+    assert!(programs.len() > 10 && on_ci.contains(&"--lib") && on_ci.contains(&"--bins"), "{programs:?} {on_ci:?}");
+    programs.retain(|name| !listed(name));
+    assert!(programs.is_empty(), "add --test {programs:?} to `programs` of part 1 in .github/workflows/rust.yml, or CI never runs it");
+}
+
 // ── Who may use whom inside a crate ───────────────────────────────────────────────────
 
 fn rust_files(dir: &std::path::Path, out: &mut Vec<PathBuf>) {

@@ -59,8 +59,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 .github/checklist_due.py --check-map
 
-  # The tests take about 20 minutes on one runner, so they're split in two by nextest, each part building the
-  # workspace itself (a shared build would wait for an upload and the downloads, which costs about the same)
+  # The tests are split by test program, so that a part only builds what it runs. Part 2 has the programs called "all" and Clippy, part 1
+  # every other one by name (app/tests/architecture.rs checks that none is missing). --workspace stays in both: a few packages alone would
+  # mean other features and a build from scratch. A shared build would wait for an upload and the downloads, which costs about as much
   linux-tests:
     name: linux (${{ matrix.part }}/2)
     needs: changes
@@ -69,8 +70,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        part: [1, 2]
+      matrix: &parts
+        include:
+          - part: 1
+            programs: --lib --bins --test connection_ui --test cutout_cost --test i18n --test microphone_ui --test motion_parity --test network_streams --test parity --test pipeline_cost --test terminate --test view_parity --test window_card
+          - part: 2
+            programs: --test all
     # A new push to a ready pull request cancels the check still running for the old one. Every push to a draft
     # waits in its line without holding a machine, finishes and reports.
     concurrency:
@@ -143,15 +148,18 @@ jobs:
 
       # Lints switched off on purpose are in rust/Cargo.toml under [workspace.lints.clippy]
       - name: Clippy
-        if: matrix.part == 1
+        if: matrix.part == 2
         run: cargo clippy --workspace --locked --all-targets -- -D warnings
 
       - name: Build
-        run: cargo nextest run --workspace --locked --no-run
+        run: cargo nextest run --workspace --locked ${{ matrix.programs }} --no-run
 
       # Tests run side by side and only failures print. rust/.config/nextest.toml has what can't share a machine
       - name: Test
-        run: cargo nextest run --workspace --locked --profile ci --partition slice:${{ matrix.part }}/2
+        # Many tests open the same window. The first one leaves the compiled window here for the others, as a start does for the next (saved.rs)
+        env:
+          TELESCOPE_SAVED_WINDOWS: ${{ runner.temp }}/windows
+        run: cargo nextest run --workspace --locked ${{ matrix.programs }} --profile ci
 
       # How long each test took, to find the slow ones
       - uses: actions/upload-artifact@v7
@@ -162,14 +170,18 @@ jobs:
           retention-days: 7
 
       # Only from runs after a merge: pull requests read it and never write one
+      - name: Build the other part's programs for the kept build
+        if: matrix.part == 2 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        run: cargo nextest run --workspace --locked --no-run
+
       - name: Note what this build was made from
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        if: matrix.part == 2 && github.event_name != 'pull_request' && steps.dates.outputs.stale
         working-directory: .
         shell: bash
         run: rm -rf rust/target/nextest && rust/.config/build_dates.sh note
 
       - uses: actions/cache/save@v6
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        if: matrix.part == 2 && github.event_name != 'pull_request' && steps.dates.outputs.stale
         with:
           path: *kept
           key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
@@ -196,8 +208,7 @@ jobs:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     strategy:
       fail-fast: false
-      matrix:
-        part: [1, 2]
+      matrix: *parts
     concurrency:
       group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
       queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
@@ -210,6 +221,16 @@ jobs:
       - name: Keep line endings as they are
         working-directory: .
         run: git config --global core.autocrlf false
+
+      # Unpacking the crates on the system drive held up the first build by 40 seconds
+      - name: Keep Cargo's crates and temporary files on the fast drive
+        working-directory: .
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/tmp"
+          echo "CARGO_HOME=$RUNNER_TEMP\\cargo" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP\\tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP\\tmp" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
 
@@ -233,7 +254,10 @@ jobs:
 
       - uses: actions/cache/restore@v6
         with:
-          path: *kept
+          path: &kept-windows |
+            ${{ runner.temp }}/cargo/registry/index
+            ${{ runner.temp }}/cargo/registry/cache
+            rust/target
           key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
@@ -250,14 +274,17 @@ jobs:
           tool: cargo-nextest@0.9.150
 
       - name: Clippy
-        if: matrix.part == 1
+        if: matrix.part == 2
         run: cargo clippy --workspace --locked --all-targets --features telescope-app/ffmpeg-windows -- -D warnings
 
       - name: Build
-        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --no-run
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows ${{ matrix.programs }} --no-run
 
       - name: Test
-        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --profile ci --partition slice:${{ matrix.part }}/2
+        # Many tests open the same window. The first one leaves the compiled window here for the others, as a start does for the next (saved.rs)
+        env:
+          TELESCOPE_SAVED_WINDOWS: ${{ runner.temp }}/windows
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows ${{ matrix.programs }} --profile ci
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -267,16 +294,20 @@ jobs:
           retention-days: 7
 
       # Only from runs after a merge: pull requests read it and never write one
+      - name: Build the other part's programs for the kept build
+        if: matrix.part == 2 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --no-run
+
       - name: Note what this build was made from
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        if: matrix.part == 2 && github.event_name != 'pull_request' && steps.dates.outputs.stale
         working-directory: .
         shell: bash
         run: rm -rf rust/target/nextest && rust/.config/build_dates.sh note
 
       - uses: actions/cache/save@v6
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        if: matrix.part == 2 && github.event_name != 'pull_request' && steps.dates.outputs.stale
         with:
-          path: *kept
+          path: *kept-windows
           key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
 
   windows:
