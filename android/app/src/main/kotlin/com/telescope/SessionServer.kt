@@ -38,6 +38,8 @@ class SessionServer(
     private val isThisPhone: (Socket) -> Boolean = OWN_ADDRESS,
     // A computer on the USB cable link, told from an app on this phone for certain. Asked once, right after the accept
     private val isCableLink: (Socket) -> Boolean = CableConnections::take,
+    // It was listening and stopped by itself
+    private val onDead: () -> Unit = {},
 ) {
     private var serverSocket: ServerSocket? = null
     private val running = AtomicBoolean(false)
@@ -56,8 +58,8 @@ class SessionServer(
         }
         serverSocket = server
         busy = false
-        // A socket that went away underneath stops the server, so the next acquire binds again
-        HttpWire.acceptLoop("session-accept", server, running, { serverSocket }, onDead = { running.set(false) }) { socket ->
+        // A socket that went away underneath stops the server, so it's bound again
+        HttpWire.acceptLoop("session-accept", server, running, { serverSocket }, onDead = { if (running.getAndSet(false)) onDead() }) { socket ->
             val address = socket.inetAddress?.hostAddress.orEmpty()
             val cable = isCableLink(socket)
             if (!pending.tryAcquire(address)) {
@@ -262,9 +264,10 @@ class SessionServer(
             socketFactory: javax.net.ServerSocketFactory,
             localOnly: () -> Boolean,
             onOldComputer: (String?) -> Unit,
+            onDead: () -> Unit = {},
             isUsbPeer: (Socket) -> Boolean = LOOPBACK_IS_USB,
         ) = SessionServer(port, computers, commands, socketFactory = socketFactory, localOnly = localOnly, isUsbPeer = isUsbPeer,
-            oldPort = true, onOldComputer = onOldComputer)
+            oldPort = true, onOldComputer = onOldComputer, onDead = onDead)
 
         private val LOOPBACK_IS_USB: (Socket) -> Boolean = { it.inetAddress?.isLoopbackAddress == true }
 
@@ -273,6 +276,9 @@ class SessionServer(
             val peer = socket.inetAddress
             peer == null || peer.isLoopbackAddress || runCatching { NetworkInterface.getByInetAddress(peer) != null }.getOrDefault(true)
         }
+
+        // Android can end a listening socket itself. Java still calls it open then, and only the message of the error tells
+        internal fun wentAway(server: ServerSocket, e: Exception): Boolean = server.isClosed || e.message == "Socket closed"
 
         // A dev build runs next to the real app and leaves the old port to it
         fun opensOldPort(buildType: String): Boolean = buildType != "dev"

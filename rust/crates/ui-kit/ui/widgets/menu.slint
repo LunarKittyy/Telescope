@@ -4,8 +4,9 @@
 import { Theme } from "../theme.slint";
 import { Motion, Fade, Pop } from "motion.slint";
 import { Grip } from "fine.slint";
-import { Icon } from "basics.slint";
 import { FlickBar } from "scroll.slint";
+import { Icon, KeyFocus } from "basics.slint";
+import { KeyCaps, Tip } from "tip.slint";
 
 // Kind "helper". Where the pointer first moved over the rows of the menu that opened last, to tell a drag to a row from a hand that isn't quite still.
 global MenuDrag {
@@ -101,6 +102,11 @@ export component MenuItem inherits Rectangle {
     in property <length> wrap-at;
     in property <bool> enabled: true;
     in property <bool> current;
+    // Room for a tick before the title, and the tick (the one in use)
+    in property <bool> ticks;
+    in property <bool> ticked;
+    // The shortcut that does the same
+    in property <[string]> keys;
     callback hovered;
     callback left;
     callback activate;
@@ -124,7 +130,7 @@ export component MenuItem inherits Rectangle {
         accessible-item-selectable: true;
         accessible-item-selected: root.current;
         accessible-label: root.title;
-        accessible-description: root.detail;
+        accessible-description: root.ticked ? @tr("In use") : root.detail;
         accessible-enabled: root.enabled;
         accessible-action-default => { if (root.enabled) { root.activate(); } }
         touch := TouchArea {
@@ -153,6 +159,22 @@ export component MenuItem inherits Rectangle {
                 }
             }
         }
+        if root.ticked: Icon {
+            x: Theme.u(2);
+            y: (parent.height - self.height) / 2;
+            width: Theme.u(7);
+            height: Theme.u(7);
+            source: @image-url("../icons/check.svg");
+            tint: Theme.ok;
+        }
+        property <length> keys-room: root.keys.length > 0 ? caps.width + Theme.u(2) : 0px;
+        caps := KeyCaps {
+            x: parent.width - self.width - Theme.u(2);
+            y: (parent.height - self.height) / 2;
+            width: self.preferred-width;
+            height: Theme.u(8);
+            keys: root.keys;
+        }
         property <length> icon-room: root.icon.width > 0 ? Theme.icon + Theme.u(4) : 0px;
         if root.icon.width > 0: Icon {
             x: Theme.u(4);
@@ -166,7 +188,7 @@ export component MenuItem inherits Rectangle {
             x: parent.width - self.width - Theme.u(4);
             y: -1phx;
             // What the title leaves, and nothing at all rather than a letter or two
-            property <length> room: parent.width - icon-room - lines.preferred-width - Theme.u(12);
+            property <length> room: parent.width - icon-room - lines.preferred-width - Theme.u(12) - (root.ticks ? Theme.u(7.5) : 0px) - keys-room;
             width: room < Theme.u(20) && room < self.preferred-width ? 0px : min(self.preferred-width, room);
             height: parent.height;
             text: root.detail;
@@ -178,10 +200,10 @@ export component MenuItem inherits Rectangle {
             overflow: elide;
             accessible-role: none;
         }
-        Text {
-            x: Theme.u(4) + icon-room;
+        words := Text {
+            x: Theme.u(4) + icon-room + (root.ticks ? Theme.u(7.5) : 0px);
             y: -1phx;
-            width: parent.width - self.x - Theme.u(4) - (side.width > 0px ? side.width + Theme.u(4) : 0px);
+            width: max(0px, parent.width - self.x - (root.keys.length > 0 ? keys-room + Theme.u(4) : side.width > 0px ? side.width + Theme.u(8) : Theme.u(4)));
             height: parent.height;
             text: root.title;
             font-family: Theme.font;
@@ -191,6 +213,12 @@ export component MenuItem inherits Rectangle {
             wrap: root.wrap-at > 0px ? word-wrap : no-wrap;
             overflow: elide;
             accessible-role: none;
+        }
+        // The whole of a title that is cut
+        if root.wrap-at == 0px && words.preferred-width > words.width + 0.5px: Tip {
+            says: root.title;
+            hover: touch.has-hover;
+            focused: root.current && KeyFocus.keyboard;
         }
     }
 }

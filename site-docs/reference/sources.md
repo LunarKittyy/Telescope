@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Android on Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)."
 next = ["reference/layouts.md", "reference/camera.md", "reference/connection.md"]
 covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/outputs/src/webcam*", "rust/crates/outputs/src/spout*", "rust/crates/shell/src/sources.rs", "rust/crates/streams"]
-checked = "48c6c1683"
+checked = "be094aaaf"
 +++
 
 You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
@@ -219,7 +219,9 @@ RTMP
 It accepts only 8-bit H.264 and has no sound, camera settings or photos. Encrypted streams don't work. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
 
 {% <upcoming version="5.5.0"> %}
-There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. Telescope connects to the camera. Enter the address of the video, like `http://192.168.1.20:8080/video`. A user name and password go in the address as `user:password@` (Basic only) and are kept like RTSP's. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. `https://` works if the camera's certificate is trusted. HTTP takes MJPEG only, not H.264.
+There's also **HTTP**, for a live stream with an `http://` or `https://` address, like `http://192.168.1.20:8080/video`. HLS (`.m3u8`), MPEG-TS, FLV, MP4 and Matroska streams work if the video is H.264, and so does MJPEG from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. A user name and password go in the address as `user:password@` and are kept like RTSP's. `https://` works if the certificate is trusted.
+
+HLS comes in parts and is usually a few seconds behind, or about one second with low-latency HLS. If it has several qualities, Telescope picks the one that fits your canvas size. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. Recordings and encrypted streams don't play.
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
@@ -227,7 +229,7 @@ The **Change address** button next to a network stream in the **Sources**{{ <but
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
-Sound in an RTSP, SRT or RTMP stream works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Telescope plays AAC, Opus and G.711. With another format or no sound you only get the picture.
+Sound in a network stream works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Telescope plays AAC, Opus and G.711. With another format or no sound you only get the picture.
 {% </upcoming> %}
 
 ## Android through scrcpy {#android-through-scrcpy}

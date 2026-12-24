@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing paired yet: the one thing to do -->
+<com.telescope.LookButton xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:text="@string/scan_the_code"
+    app:role="primary"
+    app:buttonHue="?attr/tsHueStreaming"
+    app:icon="@drawable/ic_qr_scan"
+    app:iconSize="20dp"
+    app:iconGravity="textStart" />

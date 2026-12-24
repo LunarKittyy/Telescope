@@ -55,6 +55,10 @@ pub trait SoundSink: Send {
     fn wanted(&mut self) -> bool;
     /// Decoded sound, 48 kHz mono s16le.
     fn push(&mut self, pcm: &[u8]);
+    /// The sound comes in this format, which can't be played.
+    fn cannot_play(&mut self, codec: &str) {
+        let _ = codec;
+    }
 }
 
 /// Whose microphone a source brings, which is what the Microphone card calls it.

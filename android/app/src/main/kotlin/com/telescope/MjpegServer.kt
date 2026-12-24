@@ -65,7 +65,7 @@ class MjpegServer(
     // Called on every authorized request on port 8080 so X-Telescope-Version and addresses are recorded.
     private val onAuthenticated: (token: String, headers: Map<String, String>, address: String?) -> Unit = { _, _, _ -> },
 ) {
-    private var serverSocket: ServerSocket? = null
+    @Volatile private var serverSocket: ServerSocket? = null
     private var opened = false
     private val clients = CopyOnWriteArrayList<MjpegClient>()
     private val h264Clients = CopyOnWriteArrayList<H264Client>()
@@ -135,15 +135,33 @@ class MjpegServer(
     fun start() {
         if (!opened) open()
         opened = false
-        val server = serverSocket ?: return
-        // A socket that went away underneath ends only the accepting: the streams already open carry on
-        HttpWire.acceptLoop("mjpeg-accept", server, running, { serverSocket }) { socket ->
+        accept(serverSocket ?: return)
+    }
+
+    private fun accept(server: ServerSocket) {
+        HttpWire.acceptLoop("mjpeg-accept", server, running, { serverSocket }, onDead = { reopen(server) }) { socket ->
             val address = socket.inetAddress?.hostAddress.orEmpty()
             if (localOnly() && !isUsbPeer(socket) || !pending.tryAcquire(address)) {
                 try { socket.close() } catch (_: Exception) {}
                 return@acceptLoop
             }
             thread(name = "mjpeg-client", isDaemon = true) { dispatch(socket, address) }
+        }
+    }
+
+    // The listening socket went away underneath: the streams already open carry on, and the port is taken again for new ones
+    private fun reopen(gone: ServerSocket) {
+        val port = gone.localPort
+        try { gone.close() } catch (_: Exception) {}
+        while (running.get()) {
+            try {
+                val server = HttpWire.listen(socketFactory, bindAddr, port, 50)
+                serverSocket = server
+                if (running.get()) accept(server) else server.close()  // stopped since
+                return
+            } catch (_: Exception) {
+                Thread.sleep(REOPEN_RETRY_MS)
+            }
         }
     }
 
@@ -613,6 +631,7 @@ class MjpegServer(
         }
 
         private const val MAX_CONCURRENT_STREAMS = 16
+        private const val REOPEN_RETRY_MS = 1_000L
         private const val MAX_CONCURRENT_CHANGES = 4
         private const val MAX_CONCURRENT_PHOTOS = 8  // a computer fetches at most 4 files at once
         private const val SLOT_WAIT_MS = 1_500L  // a superseded poll lets go within a second

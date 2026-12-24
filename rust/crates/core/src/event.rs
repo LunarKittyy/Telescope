@@ -395,6 +395,8 @@ events! {
     "picture_measure_requested" => PictureMeasureRequested { token: String },
     /// The answer to picture_measure_requested: ok with the picture as numbers in data, or not with why in message.
     "picture_measured" => PictureMeasured { token: String, ok: bool, message: String, data: Value },
+    /// The settings were saved, so any of them may have changed since the last time.
+    "settings_saved" => SettingsSaved,
     /// Something outside the window (the MCP server) read or changed these settings (ids as "plugin.key"). The window
     /// outlines the controls that show them for a moment: changed is true for a change and false for a read. A control that isn't on
     /// screen is skipped, nothing is opened or scrolled to.

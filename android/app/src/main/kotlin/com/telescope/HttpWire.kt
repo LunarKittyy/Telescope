@@ -47,7 +47,7 @@ object HttpWire {
         return socket
     }
 
-    // Hands every connection to serve while running and server is still current(); onDead when it closed underneath
+    // Hands every connection to serve while running and server is still current(); onDead, once, when it went away underneath
     fun acceptLoop(name: String, server: ServerSocket, running: AtomicBoolean, current: () -> ServerSocket?,
                    onDead: () -> Unit = {}, serve: (Socket) -> Unit) {
         thread(name = name, isDaemon = true) {
@@ -56,8 +56,8 @@ object HttpWire {
                     serve(server.accept())
                 } catch (e: Exception) {
                     if (!running.get() || current() !== server) break
-                    android.util.Log.e("HttpWire", "$name error", e)
-                    if (server.isClosed) { onDead(); break }
+                    runCatching { android.util.Log.e("HttpWire", "$name error", e) }  // unit tests have no Log
+                    if (SessionServer.wentAway(server, e)) { onDead(); break }
                     Thread.sleep(ACCEPT_RETRY_MS)  // out of files, say: don't spin
                 }
             }

@@ -363,6 +363,15 @@ impl Media for FfmpegMedia {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
     }
+
+    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return netfeed::open_bytes(stream, open, notes);
+        }
+        let _ = (stream, open, notes);
+        Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
+    }
 }
 
 /// The taps packet_tap() handed out, so a decoder can find its own type behind the trait object.

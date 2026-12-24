@@ -62,6 +62,69 @@ class MjpegServerTest {
         return request(port, raw)
     }
 
+    // Its sockets end the way Android ends them, on the first connection after [kill]: accept fails while Java still calls them open
+    private class Ending : javax.net.ServerSocketFactory() {
+        val kill = java.util.concurrent.atomic.AtomicBoolean()
+        val busy = java.util.concurrent.atomic.AtomicInteger()  // how many of the next sockets find the port taken
+        override fun createServerSocket() = object : ServerSocket() {
+            override fun bind(at: java.net.SocketAddress?, backlog: Int) {
+                if (busy.getAndUpdate { maxOf(0, it - 1) } > 0) throw java.net.BindException("in use")
+                super.bind(at, backlog)
+            }
+            override fun accept(): Socket = super.accept().also {
+                if (kill.getAndSet(false)) { it.close(); throw java.net.SocketException("Socket closed") }
+            }
+        }
+        override fun createServerSocket(port: Int) = error("unused")
+        override fun createServerSocket(port: Int, backlog: Int) = error("unused")
+        override fun createServerSocket(port: Int, backlog: Int, address: java.net.InetAddress?) = error("unused")
+
+        fun end(port: Int) {
+            kill.set(true)
+            Socket("127.0.0.1", port).use { it.soTimeout = 2_000; runCatching { it.getInputStream().read() } }
+        }
+    }
+
+    @Test
+    fun `a video port that Android ended answers again and the open streams carry on`() {
+        val sockets = Ending()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, socketFactory = sockets)
+        server.start()
+        try {
+            val port = actualPort(server)
+            Socket("127.0.0.1", port).use { viewer ->
+                viewer.soTimeout = 5_000
+                viewer.getOutputStream().write("GET /v1/video HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+                val stream = viewer.getInputStream().buffered()
+                while (!server.wantsJpeg()) Thread.sleep(5)
+                sockets.busy.set(1)
+                sockets.end(port)
+                val by = System.nanoTime() + 5_000_000_000
+                var answer: Int? = null
+                while (answer == null && System.nanoTime() < by) answer = runCatching { authGet(port, "/v1/state", "t").status }.getOrNull() ?: run { Thread.sleep(50); null }
+                assertEquals(200, answer, "on the same port, taken at first")
+                server.sendFrame("still here".toByteArray())
+                val seen = StringBuilder()
+                while (!seen.endsWith("still here")) seen.append(stream.read().also { assertTrue(it >= 0, "the stream ended") }.toChar())
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `a stopped server doesn't take a port that Android ended again`() {
+        val sockets = Ending()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, socketFactory = sockets)
+        server.start()
+        val port = actualPort(server)
+        sockets.busy.set(1)
+        sockets.end(port)
+        server.stop()
+        Thread.sleep(1_300)  // past the next try
+        ServerSocket(port, 1, java.net.InetAddress.getByName("127.0.0.1")).close()
+    }
+
     @Test
     fun `local only drops a peer that is not on USB even when bound to every address`() {
         var local = true
