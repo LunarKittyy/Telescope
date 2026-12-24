@@ -1028,6 +1028,61 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
+/// The window while `effects` are on, with the active cards' "list" or right-click "menu" open, with them "hidden" or beside more "pins", and as with several cameras or not.
+fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, several: bool) -> Setup {
+    let mut config = main_window_config(true);
+    let settings = json!({
+        "background": {"mode": "blur"}, "colour_grading": {"on": true, "temperature": 20}, "filters": {"on": true, "clarity": 30}, "fun_pack": {"effect": "vhs"},
+        "framing": {"on": true}, "face_exposure": {"on": true}, "privacy_blur": {"on": true}, "cinema": {"zebras": true}, "qr_reader": {"on": true},
+        "name_tag": {"on": true, "name": "Alex"}, "microphone": {"enabled": true},
+    });
+    let on: serde_json::Map<String, Value> = effects.iter().map(|name| (name.to_string(), settings[*name].clone())).collect();
+    for (name, value) in &on {
+        config["plugin_configs"][name] = value.clone();
+    }
+    config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+    config["selected_device"] = json!("phone-1");
+    config["devices"] = json!({"phone-1": {"plugin_configs": on}});
+    let mut names: Vec<&str> = effects.to_vec();
+    names.push("photos");
+    Setup {
+        page: Page::WindowTop,
+        every_optional: false,
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            start_stream(w, "phone-1", None);
+            telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            w.process();
+            if several {
+                telescope_shell::scenes::show_several_cameras(w, "Pixel 8");
+            }
+            wait(w, 100);
+            match open {
+                "list" => { let _ = w.ui.invoke("open-whats-on", &[]); }
+                "hidden" => w.show_active_cards(false),
+                "pins" => {
+                    let stat = |id: &str, name: &str, icon: &str, value: &str| telescope_core::bar::BarStat::new(&format!("stats.{id}"), name, icon, value);
+                    let stats = [stat("cpu", "Processor", "chip", "38%"), stat("memory", "Memory", "memory", "255 MB"), stat("temperature", "Phone temperature", "thermometer", "41.5 °C")];
+                    let mut st = w.state.borrow_mut();
+                    st.bar.offer("stats", &stats);
+                    stats.iter().rev().for_each(|s| { st.bar.pin(&s.id, true); });
+                    drop(st);
+                    w.process();
+                }
+                "menu" => {
+                    telescope_shell::scenes::on_active_cards(w, true, (width, 900.0));
+                    wait(w, 400);
+                    telescope_shell::scenes::on_active_cards(w, false, (width, 900.0));
+                    wait(w, 1000);
+                }
+                _ => {}
+            }
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes { every_card: true, all: true, vcam_ready: true, ..Changes::default() })), with_plugins_on(config, &names), width, 900.0)
+    }
+}
+
 /// The window with the MCP server on, after an AI app (named Claude Desktop) did what state says.
 fn mcp_scene(state: Mcp, page: Page, width: f32) -> Setup {
     MCP_CLIENTS.with(|c| c.borrow_mut().clear());
@@ -1084,7 +1139,7 @@ fn turned_off(names: &[&str]) -> Setup {
 /// A computer that can't hold the 1080p60 picked and gets 720p30.
 fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
     use telescope_core::Event;
-    let sent = Event::StreamSizeTrimmed { trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true };
+    let sent = Event::CameraSizeTrimmed { source_id: "phone-1".into(), trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true };
     start_stream(w, "phone-1", None);
     w.emit(sent);
     let mut snapshot = example_stats();
@@ -1092,6 +1147,60 @@ fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
     w.emit(Event::StatsUpdated { snapshot });
     wait(w, 600);
     telescope_shell::scenes::hold_still(w);
+}
+
+/// Several cameras in different states with the Adjusting list open: `more` has the fourth camera and all the rows there can be.
+fn adjusting_cameras(w: &std::rc::Rc<telescope_shell::window::Window>, more: bool, window: (f32, f32)) {
+    use telescope_core::host::RunningCamera;
+    use telescope_core::Event;
+    let cameras = [("phone-1", "My phone", "phone", "android", ""), ("phone-2", "Tripod", "phone", "android", ""), ("phone-3", "The phone by the front door", "phone", "android", "rose"), ("webcam:1", "HD Webcam", "video", "webcam", "")];
+    let cameras = &cameras[..if more { 4 } else { 3 }];
+    start_stream(w, "phone-1", None);
+    w.state.borrow_mut().streams.running = cameras.iter()
+        .map(|(id, name, icon, system, colour)| RunningCamera { source_id: (*id).into(), name: (*name).into(), icon: (*icon).into(), system: (*system).into(), colour: (*colour).into() }).collect();
+    let mut snapshot = example_stats();
+    snapshot.app.balance.on_card = !more;
+    let rates = [30, 20, 24, 30];
+    snapshot.sources = cameras.iter().zip(rates).map(|((id, ..), fps)| {
+        let mut source = snapshot.sources[0].clone();
+        (source.source_id, source.target_fps, source.now.delivered_fps) = ((*id).into(), fps, fps as f32);
+        source.series.drop_totals.clear();
+        source
+    }).collect();
+    snapshot.app.effort = telescope_core::effort::EffortSnapshot { level: 2, auto_level: 2, auto: true, heads: more, ..Default::default() };
+    w.emit(Event::StatsUpdated { snapshot: snapshot.clone() });
+    let says = |id: &str, state: Value| w.emit(Event::PhonePolled { source_id: id.into(), session: 1, shown: id == "phone-1", state });
+    says("phone-2", json!({"bitrate": 8e6, "heat_fps": 20}));
+    says("phone-3", json!({"bitrate": 8e6}));
+    says("phone-3", json!({"bitrate": 2.4e6, "dynamic_fps": 24}));
+    if more {
+        for id in ["phone-1", "phone-2", "phone-3"] {
+            w.emit(Event::CameraSizeTrimmed { source_id: id.into(), trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true });
+        }
+        w.emit(Event::CameraSizeTrimmed { source_id: "webcam:1".into(), trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false });
+    }
+    w.emit(Event::StatsUpdated { snapshot });
+    wait(w, 600);
+    // The narrow window's chip has only the number
+    let count = if more { "10".to_string() } else { tr("Adjusting · {n}").field("n", 4) };
+    assert!(telescope_shell::scenes::click(w, &count, window), "no {count} to click");
+    wait(w, 600);
+    telescope_shell::scenes::hold_still(w);
+}
+
+/// The main window with these cameras, the one on a slow link set to Dynamic.
+fn adjusting(more: bool, width: f32, height: f32) -> Setup {
+    let mut config = main_window_config(true);
+    let phone = |id: &str, name: &str| json!({"id": id, "name": name, "token": "token", "ips": [], "active_ip": null});
+    config["plugin_configs"]["connection"]["phones"] = json!([phone("phone-1", "My phone"), phone("phone-2", "Tripod"), phone("phone-3", "The phone by the front door")]);
+    config["plugin_configs"]["connection"]["source_colours"] = json!({"phone-3": "rose"});
+    config["devices"]["phone-3"] = json!({"plugin_configs": {"stream_output": {"bitrate_mbps": -1}}});
+    Setup {
+        then: Some(Box::new(move |w| adjusting_cameras(w, more, (width, height)))),
+        // At the small window's own height, where the list has to scroll
+        page: if more { Page::WindowTop } else { Page::Window },
+        ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), config, width, height)
+    }
 }
 
 /// What a stream that dropped a few frames over a Wi-Fi link looks like to the Stats card.
@@ -1532,6 +1641,13 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
+        // The active cards in the bottom bar: with names, the list with several cameras, the menu that hides them, the bar without them and with more stats, and what is left in a narrow window
+        Scene::new("main-whats-on", || whats_on(&["background", "framing", "microphone"], 1380.0, "", false)),
+        Scene::new("main-whats-on-menu", || whats_on(&["background", "framing", "microphone"], 1380.0, "menu", false)),
+        Scene::new("main-whats-on-pins", || whats_on(&["background", "framing", "microphone"], 1100.0, "pins", false)),
+        Scene::new("main-whats-on-hidden", || whats_on(&["background", "framing", "microphone"], 1380.0, "hidden", false)),
+        Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, "list", true)),
+        Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, "", false)),
         // translation_scenes_window.banner_plugins_off*: built-ins switched off in Plugins
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),
@@ -1571,7 +1687,7 @@ pub fn all() -> Vec<Scene> {
         Scene::new("banner-slow-decoder", || Setup {
             then: Some(Box::new(|w| {
                 use telescope_setup::adjustments::{behind_issue, SlowPart};
-                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None));
+                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None, &[]));
                 wait(w, 600);
                 telescope_shell::scenes::hold_still(w);
             })),
@@ -1585,11 +1701,14 @@ pub fn all() -> Vec<Scene> {
         Scene::new("lighter-stream-list", || Setup {
             then: Some(Box::new(|w| {
                 lighter_stream(w);
-                assert!(telescope_shell::scenes::click(w, "Adjusting · 1", (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                assert!(telescope_shell::scenes::click(w, &tr("Adjusting · {n}").field("n", 1), (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
                 wait(w, 600);
             })),
             ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
+        // One of three cameras is hot and one is on a slow link, and four cameras with every row there can be in the smallest window
+        Scene::new("adjusting-cameras", || adjusting(false, WIDTH_THREE_COL, 900.0)),
+        Scene::new("adjusting-cameras-small", || adjusting(true, 620.0, 560.0)),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];
@@ -2066,6 +2185,11 @@ pub fn all() -> Vec<Scene> {
             ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
         }));
     }
+    // General down to its last section, Layout
+    scenes.push(Scene::new("settings-general-tall", || Setup {
+        page: Page::Settings("general".into()),
+        ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, 900.0)
+    }));
     scenes.push(Scene::new("settings-plugins", || {
         let changes = Changes { sources: true, every_card: true, stats: true, on_air: true, streaming: true, mcp: true, all: true, ..Changes::default() };
         Setup { page: Page::Settings("plugins".into()), ..Setup::window(Some(services_with(quiet(), changes)), with_photos_off(main_window_config(true)), SETTINGS_SIZE.0, SETTINGS_SIZE.1) }
@@ -2171,6 +2295,7 @@ fn start_stream(w: &std::rc::Rc<telescope_shell::window::Window>, source: &str, 
         let mut st = w.state.borrow_mut();
         st.streams.live.push(source.into());
         st.streams.source_id = Some(source.into());
+        st.streams.running = vec![telescope_core::host::RunningCamera { source_id: source.into(), name: source.into(), ..Default::default() }];
         st.streams.phone_state = state.cloned();
         let info = telescope_core::plugin::StreamInfo { source_id: source.into(), url: "url".into(), session: 1 };
         for i in 0..st.slots.len() {
@@ -3040,11 +3165,19 @@ mod tests {
                 let reads = || format!("{:?} {}", telescope_shell::input::focused_box(&w.ui), (0..3).map(|c| number(&w.ui, &format!("scroll{c}")).to_string()).collect::<Vec<_>>().join("/"));
                 let (content, view) = (number(&w.ui, "content-height"), number(&w.ui, "view-height"));
                 assert!(content > 3.0 * view, "the window has to be longer than its view: {content} in {view}");
-                let forward = pressed(&w.ui, Key::Tab, 800, reads);
+                // How far down each stop is, to tell the header's from the cards'
+                let tops = std::cell::RefCell::new(Vec::new());
+                let forward = pressed(&w.ui, Key::Tab, 800, || {
+                    tops.borrow_mut().push(telescope_shell::input::focused_box(&w.ui).map_or(0.0, |b| b.1 as f64));
+                    reads()
+                });
                 let round = cycle(&forward).unwrap_or_else(|| panic!("Tab comes round to nothing it has been to: {forward:?}"));
                 // The first pass starts with the columns at the top and the others from wherever the last one left them, which is
                 // all the header's stops can show of it; from the first card on it is the same list of places each time
-                assert!(forward[6..round] == forward[round + 6..2 * round], "the first pass went another way than the second");
+                let header = tops.borrow().iter().take_while(|y| **y < number(&w.ui, "view-top")).count();
+                assert!((1..round).contains(&header), "the walk starts in the header and leaves it: {header} of {round}");
+                let other = (header..round).find(|&i| forward[i] != forward[round + i]);
+                assert!(other.is_none(), "the first pass went another way than the second: {:?}", other.map(|i| (i, &forward[i], &forward[round + i])));
                 let scrolled = forward[..round].iter().filter_map(|s| s.rsplit(' ').next()?.split('/').next()?.parse::<f64>().ok()).fold(0.0, f64::max);
                 assert!(scrolled > view * 3.0, "Tab brought the column up to {scrolled}, so it stayed in what was in view");
                 // And back the way it came, from wherever it is: the same control, wherever it scrolled to (going back reveals it at the other edge)

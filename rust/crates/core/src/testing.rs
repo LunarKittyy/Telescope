@@ -196,6 +196,8 @@ pub struct FakeHost {
     pub camera_off: bool,
     /// What background_streams() lists.
     pub background: Vec<BackgroundStream>,
+    /// What running_cameras() lists; the focused one alone when this is left empty.
+    pub running: Vec<crate::host::RunningCamera>,
     /// Whether pick_on_preview() says there is a preview to pick on.
     pub can_pick: bool,
     /// The corners each pick_on_preview() started from.
@@ -466,6 +468,15 @@ impl HostStreams for FakeHost {
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.background.clone()
+    }
+    fn running_cameras(&self) -> Vec<crate::host::RunningCamera> {
+        if self.running.is_empty() {
+            let alone = |id: &String| crate::host::RunningCamera { source_id: id.clone(), name: id.clone(), ..Default::default() };
+            return self.focused.iter().map(alone).collect();
+        }
+        let mut all = self.running.clone();
+        all.sort_by_key(|c| Some(&c.source_id) != self.focused.as_ref());
+        all
     }
     fn pick_source(&mut self, source_id: Option<&str>) -> bool {
         self.note(format!("pick_source {source_id:?}"));

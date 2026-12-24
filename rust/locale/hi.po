@@ -164,6 +164,9 @@ msgstr "एक्सेस"
 msgid "Across"
 msgstr "दाएं-बाएं"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "दो स्ट्रीम चलने पर सक्रिय होता है."
 
@@ -190,6 +193,9 @@ msgstr "पुराने लेंस या डिफ़्यूज़न �
 
 msgid "Add a source"
 msgstr "स्रोत जोड़ें"
+
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
 
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "मध्यम आकार की डिटेल में कंट्रास्ट जोड़ें ताकि सपाट तस्वीर कम सपाट लगे, या इसे सॉफ़्ट करने के लिए 0 से नीचे जाएं."
@@ -281,6 +287,9 @@ msgid "All frame steps"
 msgstr "सभी फ़्रेम चरण"
 
 msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
+
+msgid "All phones"
 msgstr ""
 
 msgid "All settings"
@@ -1206,6 +1215,9 @@ msgstr "प्रीव्यू में अपने पीछे की स�
 msgid "Click to clear"
 msgstr "हटाने के लिए क्लिक करें"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "क्लिप्ड"
 
@@ -1980,10 +1992,6 @@ msgid "Dynamic bitrate"
 msgstr "डाइनैमिक बिटरेट"
 
 #, python-brace-format
-msgid "Dynamic is following the connection: {n} Mbps"
-msgstr "डाइनैमिक कनेक्शन के हिसाब से चल रहा है: {n} Mbps"
-
-#, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "धीमे कनेक्शन के साथ तालमेल बनाए रखने के लिए डाइनैमिक ने फ़्रेम रेट घटाकर {fps} fps कर दिया."
 
@@ -2001,6 +2009,9 @@ msgstr "फ़ोटो के बीच EV"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "तस्वीर की हर पट्टी पिछली पट्टी से थोड़ी देर बाद चलती है."
+
+msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
 
 msgid "Each plugin's events and card updates"
 msgstr "हर प्लगइन के इवेंट और कार्ड अपडेट"
@@ -2057,6 +2068,9 @@ msgstr "1024 से 65535 तक का पोर्ट नंबर डाल�
 
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
+
+msgid "Enter goes to its card."
+msgstr ""
 
 msgid "Enter opens this layout. Up and down arrows move it in the list."
 msgstr ""
@@ -2404,6 +2418,10 @@ msgstr "फ़ोन के कैप्चर और वर्चुअल क�
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "फ़्रेम देर से आ रहे थे और कैमरा {sent} से ज़्यादा नहीं ले सकता, इसलिए {picked} चुना गया"
 
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
+
 msgid "Frames to collect"
 msgstr "इकट्ठा करने वाले फ़्रेम"
 
@@ -2540,6 +2558,9 @@ msgstr "Moblin में पोर्ट 7790 पर Mobcam स्ट्री�
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Moblin में पोर्ट 7790 पर Mobcam स्ट्रीम के साथ “लाइव जाएं” दबाएं (mobcam://localhost:7790). वीडियो कोडेक H.264/AVC होना ज़रूरी है."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "अगली लाइन पर जाएं."
 
@@ -2663,6 +2684,9 @@ msgstr ""
 
 msgid "Hide"
 msgstr "छिपाएं"
+
+msgid "Hide active cards"
+msgstr ""
 
 msgid "Hide from the picker"
 msgstr "सूची से छिपाएं"
@@ -3171,6 +3195,9 @@ msgstr "बड़ा"
 msgid "Layout"
 msgstr "लेआउट"
 
+msgid "Layout in Settings brings them back."
+msgstr ""
+
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "लेआउट {n}"
@@ -3339,6 +3366,10 @@ msgstr "पावर बचाते समय हल्के इफ़ेक�
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "कैमरा जैसा"
 
@@ -3499,6 +3530,10 @@ msgstr "फ़्रेम रेट कम करें"
 msgid "Lower frame rate for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "कम नंबर से लेंस ज़्यादा खुलता है और ज़्यादा रोशनी अंदर आती है."
 
@@ -3527,6 +3562,12 @@ msgstr "MCP सर्वर सेटिंग्स"
 #, python-brace-format
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "<a href=\"{url}\">LunarKittyy</a> द्वारा निर्मित"
+
+msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
 
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
@@ -4772,6 +4813,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "अपने पीछे लगाने के लिए रंग चुनें."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "अपने पीछे लगाने के लिए तस्वीर चुनें."
@@ -6266,6 +6310,10 @@ msgstr "छोटा"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "छोटा स्ट्रीम साइज़"
 
@@ -6854,6 +6902,12 @@ msgstr "लोग हिलते हैं तो आपके सेव कि
 msgid "Swaps position and size with the stream you pick."
 msgstr "आपकी चुनी स्ट्रीम के साथ पोज़िशन और साइज़ बदलता है."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "हर ऑटोमैटिक समायोजन फिर से चालू करें."
 
@@ -7201,6 +7255,10 @@ msgstr "Telescope इस कैमरे के माइक्रोफ़ो�
 msgid "Telescope had to close"
 msgstr "Telescope को बंद होना पड़ा"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope पहले से चल रहा है"
 
@@ -7212,6 +7270,10 @@ msgstr "Telescope दोनों फ़ोनों की ब्राइट�
 
 msgid "Telescope is falling behind"
 msgstr "Telescope पीछे छूट रहा है"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope अभी भी चल रहा है"
@@ -7504,6 +7566,9 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "बैटरी का वह स्तर जिसे कम माना जाता है, चार्ज होते समय भी अगर बैटरी गिरती रहे."
 
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "चमक का वह स्तर जिसे कॉन्ट्रास्ट नहीं बदलता."
 
@@ -7625,6 +7690,10 @@ msgstr "इस्तेमाल हो रहे इफ़ेक्ट के �
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
 msgstr "कनेक्शन सिर्फ़ USB पर सेट है: {why}. Wi-Fi इस्तेमाल करने के लिए ऑटो पर स्विच करें."
+
+#, python-brace-format
+msgid "The connection is slow: {n} Mbps"
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8239,6 +8308,9 @@ msgstr "इस कंप्यूटर के लिए कोई विज़�
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8316,6 +8388,9 @@ msgstr "यह कंप्यूटर पहले से Telescope को adb
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "यह कंप्यूटर अभी {phone} तक नहीं पहुँच पा रहा. लॉक खोलें, USB की सूचना पर टैप करें, फ़ाइल ट्रांसफ़र चुनें और दोबारा कोशिश करें."
@@ -8348,6 +8423,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "यह कंप्यूटर अभी नेटवर्क पर नहीं है. USB से पेयर करें."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -9234,8 +9312,8 @@ msgstr "ऑटोमैटिक रूप से स्ट्रीमिंग
 msgid "When to stop streaming automatically"
 msgstr "ऑटोमैटिक रूप से स्ट्रीमिंग कब रोकें"
 
-msgid "Where the cards sit in the window."
-msgstr "विंडो में कार्ड कहाँ स्थित हैं."
+msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "फ़ोटो कहाँ जाती हैं. फ़ोल्डर खोलने के लिए क्लिक करें."
@@ -9345,6 +9423,9 @@ msgstr "प्लगइन्स में वेट स्क्रीन ब�
 
 msgid "With a free app or the browser"
 msgstr "मुफ़्त ऐप या ब्राउज़र से"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9504,6 +9585,9 @@ msgstr "हां, {level}"
 
 msgid "You"
 msgstr "आप"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You can undo it until this window is closed."
 msgstr ""
@@ -9717,6 +9801,10 @@ msgstr "नीला"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "बूट स्टार्टअप रीबूट ड्राइवर रीस्टार्ट स्थायी boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "चमक"
@@ -10634,6 +10722,10 @@ msgid "{n} ms"
 msgstr "{n} ms"
 
 #, python-brace-format
+msgid "{n} on"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
 msgstr[0] "{n} फ़ोटो"
@@ -11317,6 +11409,10 @@ msgstr "∞"
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "MediaPipe द्वारा पहचाना गया स्केलेटन दिखाएं. कैमरे के आउटपुट में नहीं दिखता."
+
+#, python-brace-format
+#~ msgid "Dynamic is following the connection: {n} Mbps"
+#~ msgstr "डाइनैमिक कनेक्शन के हिसाब से चल रहा है: {n} Mbps"
 
 #~ msgid "Each phone keeps its own camera settings, and so does a browser once you change one. Removing a phone also unpairs it on the phone."
 #~ msgstr "हर फ़ोन अपनी कैमरा सेटिंग्स अलग रखता है, और कोई सेटिंग बदलने पर ब्राउज़र भी ऐसा ही करता है. किसी फ़ोन को हटाने पर वह फ़ोन पर भी अनपेयर हो जाता है."
@@ -13321,6 +13417,9 @@ msgstr "∞"
 
 #~ msgid "Where photos are saved"
 #~ msgstr "फ़ोटो कहां सेव की जाती हैं"
+
+#~ msgid "Where the cards sit in the window."
+#~ msgstr "विंडो में कार्ड कहाँ स्थित हैं."
 
 #~ msgid "Where the line between before and after is"
 #~ msgstr "पहले और बाद के बीच की लाइन कहां है"

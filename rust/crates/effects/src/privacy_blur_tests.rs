@@ -6,6 +6,7 @@ use crate::cpu::Rgb;
 use crate::whole_blur::{blur_planes, blurred};
 use std::sync::Mutex;
 use telescope_core::frame::PixelFormat;
+use telescope_core::host::BackgroundStream;
 use telescope_core::testing::FakeHost;
 
 const EVERY: f64 = 1.0 / 12.0;
@@ -84,6 +85,10 @@ fn sharp(frame: &Rgb, x0: usize, x1: usize) -> bool {
     (values.iter().map(|v| (*v as f64 - mean).powi(2)).sum::<f64>() / n).sqrt() > 60.0
 }
 
+fn running(id: &str) -> BackgroundStream {
+    BackgroundStream { source_id: id.into(), name: id.into(), session: 0 }
+}
+
 struct Rig {
     plugin: PrivacyBlurPlugin,
     host: FakeHost,
@@ -130,11 +135,44 @@ impl Rig {
 
     /// This many people found in each update for this many seconds, at the quick rate.
     fn see(&mut self, people: usize, seconds: f64) {
+        let id = self.host.focused.clone().unwrap();
+        self.see_on(&id, people, seconds);
+    }
+
+    /// These run next to the phone, and people were looked for on them already.
+    fn run_behind(&mut self, ids: &[&str]) {
+        self.host.background = ids.iter().map(|id| running(id)).collect();
+        self.host.live = ids.iter().map(|id| id.to_string()).chain(["phone".into()]).collect();
+        self.event(Event::StreamsChanged { count: ids.len() as u32 + 1 });
+        for id in ids {
+            self.see_on(id, 1, FIRST_LOOKS as f64 * EVERY);
+        }
+    }
+
+    /// The same as see, on any stream.
+    fn see_on(&mut self, id: &str, people: usize, seconds: f64) {
         let xs: Vec<f64> = (0..people).map(|i| 0.2 + 0.3 * i as f64).collect();
         for _ in 0..(seconds / EVERY).round_ties_even() as u32 {
             *self.clock.lock().unwrap() += EVERY;
-            self.event(Event::PeopleSeen { source_id: self.host.focused.clone().unwrap(), people: people_at(&xs) });
+            self.event(Event::PeopleSeen { source_id: id.into(), people: people_at(&xs) });
         }
+    }
+
+    /// The panels move to this stream.
+    fn show(&mut self, id: &str) {
+        self.plugin.on_focus_lost(&mut self.host);
+        self.host.focused = Some(id.into());
+        self.plugin.on_focus_gained(&mut self.host, &StreamInfo { source_id: id.into(), url: "url".into(), session: 0 });
+    }
+
+    /// Which of these a step handed out earlier hides now. What the host was told has to say the same.
+    fn hidden<'a>(&self, step: &dyn CpuStep, ids: &[&'a str]) -> Vec<&'a str> {
+        let said = |id: Option<&str>| self.host.hiding.iter().rev().find(|(owner, s, _)| owner == NAME && s.as_deref() == id).map(|(_, _, on)| *on);
+        ids.iter().copied().filter(|id| {
+            let on = !step.idle(Some(id), false);
+            assert_eq!(said(Some(id)).or(said(None)), Some(on), "what the host was told of {id}");
+            on
+        }).collect()
     }
 
     fn step(&mut self) -> Box<dyn CpuStep> {
@@ -241,12 +279,127 @@ fn the_blur_mode_never_asks_for_the_wait_screen() {
 }
 
 #[test]
-fn a_stream_left_blurred_stays_blurred_behind_the_panels() {
+fn a_camera_left_with_two_people_stays_blurred_by_itself_until_one_is_gone() {
     let mut rig = Rig::new();
     rig.switch_on();
+    rig.see(1, 0.5);
+    rig.run_behind(&["laptop", "tablet"]);
     rig.see(2, 0.5);
+    let step = rig.step();
+    let all = ["phone", "laptop", "tablet"];
+    assert_eq!(rig.hidden(&*step, &all), all, "the shown one hides them all");
+    rig.show("laptop");
+    assert_eq!(rig.hidden(&*step, &all), ["phone"]);
+    rig.show("tablet");
+    assert_eq!(rig.hidden(&*step, &all), ["phone"], "shown or not, another camera changes nothing on it");
+    rig.see_on("phone", 1, OFF_S - 0.5);
+    assert_eq!(rig.hidden(&*step, &all), ["phone"]);
+    rig.see_on("phone", 1, 1.0);
+    assert!(rig.hidden(&*step, &all).is_empty(), "blurred with one person there");
+}
+
+#[test]
+fn one_person_on_each_of_two_cameras_blurs_neither() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(1, 0.5);
+    rig.run_behind(&["laptop"]);
+    let step = rig.step();
+    for _ in 0..30 {
+        rig.see(1, EVERY);
+        rig.see_on("laptop", 1, EVERY);
+        assert!(rig.hidden(&*step, &["phone", "laptop"]).is_empty());
+    }
+    rig.show("laptop");
+    assert!(rig.hidden(&*step, &["phone", "laptop"]).is_empty());
+}
+
+#[test]
+fn a_crowded_camera_that_stops_leaves_nothing_blurred() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(1, 0.5);
+    rig.run_behind(&["laptop"]);
+    let step = rig.step();
+    rig.see_on("laptop", 2, 0.5);
+    assert_eq!(rig.hidden(&*step, &["phone", "laptop"]), ["laptop"]);
+    rig.host.background.clear();
+    rig.host.live = vec!["phone".into()];
+    rig.event(Event::StreamsChanged { count: 1 });
+    assert_eq!(rig.host.hiding.iter().rfind(|(owner, _, _)| owner == NAME), Some(&(NAME.to_string(), Some("laptop".to_string()), false)));
+    // a count that was still on its way
+    rig.see_on("laptop", 2, EVERY);
+    assert!(rig.hidden(&*step, &["phone"]).is_empty());
+    // on again: the count from before is gone, and people are looked for first like at any start
+    rig.host.background = vec![running("laptop")];
+    rig.host.live.push("laptop".into());
+    rig.event(Event::StreamsChanged { count: 2 });
+    assert!(!step.idle(Some("laptop"), false));
+    rig.see_on("laptop", 1, FIRST_LOOKS as f64 * EVERY);
+    assert!(rig.hidden(&*step, &["phone", "laptop"]).is_empty());
+}
+
+#[test]
+fn the_switch_off_clears_every_camera_and_on_again_counts_from_new() {
+    let all = ["phone", "laptop", "tablet"];
+    let on_the_card = |rig: &mut Rig, on: bool, _: &Value| rig.ui("control", vec![json!("on"), json!(i32::from(on))]);
+    let in_active_cards = |rig: &mut Rig, on: bool, was: &Value| rig.plugin.set_switched_on(&mut rig.host, on, was);
+    for switch in [on_the_card as fn(&mut Rig, bool, &Value), in_active_cards] {
+        let mut rig = Rig::new();
+        rig.switch_on();
+        rig.see(1, 0.5);
+        rig.run_behind(&["laptop", "tablet"]);
+        let step = rig.step();
+        rig.see(2, 0.5);
+        rig.show("tablet");
+        rig.see_on("laptop", 2, 0.5);
+        assert_eq!(rig.hidden(&*step, &all), ["phone", "laptop"]);
+        let was = rig.plugin.switched_on().unwrap().setting;
+        switch(&mut rig, false, &was);
+        assert!(rig.hidden(&*step, &all).is_empty());
+        rig.see_on("laptop", 2, 0.5);
+        assert!(rig.hidden(&*step, &all).is_empty(), "people counted with the switch off");
+        switch(&mut rig, true, &was);
+        assert!(rig.hidden(&*step, &all).is_empty(), "a count from before the switch went off");
+        rig.see_on("laptop", 2, EVERY);
+        assert_eq!(rig.hidden(&*step, &all), ["laptop"]);
+    }
+}
+
+#[test]
+fn blur_now_ends_on_all_but_a_crowded_camera() {
+    let mut rig = Rig::new();
+    rig.switch_on();
+    rig.see(1, 0.5);
+    rig.run_behind(&["laptop", "tablet"]);
+    let step = rig.step();
+    let all = ["phone", "laptop", "tablet"];
+    rig.see_on("laptop", 2, 0.5);
+    rig.blur_now();
+    assert_eq!(rig.hidden(&*step, &all), all);
+    rig.blur_now();
+    assert_eq!(rig.hidden(&*step, &all), ["laptop"]);
+    // it also ends while Blur now is down
+    rig.blur_now();
+    rig.see_on("laptop", 1, OFF_S + 1.0);
+    assert_eq!(rig.hidden(&*step, &all), all);
+    rig.blur_now();
+    assert!(rig.hidden(&*step, &all).is_empty());
+}
+
+#[test]
+fn a_camera_left_under_the_wait_screen_is_blurred_below_it() {
+    let mut rig = Rig::new();
+    rig.set_mode("wait");
+    rig.switch_on();
+    rig.see(2, 0.5);
+    rig.event(Event::StreamCovered { covered: true });
     let mut step = rig.step();
-    rig.see(1, OFF_S + 1.0);
+    assert_eq!(rig.through(&mut step, &stripes()), stripes(), "blurred for nothing, the wait screen covers it");
+    rig.host.live.push("phone".into());
+    rig.show("laptop");
+    rig.event(Event::StreamCovered { covered: false });
+    // the wait screen can go from its steps now, as when Wait screen is switched off
     assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()));
 }
 
@@ -294,7 +447,7 @@ fn a_stream_that_starts_behind_a_blurred_one_doesnt_stay_blurred() {
     assert!(!other.idle(Some("laptop"), false), "blurred with the shown one");
     rig.see(1, OFF_S + 1.0);
     assert!(other.idle(Some("laptop"), false), "nobody was seen there");
-    assert!(!other.idle(Some("phone"), false), "the one it was seen on keeps it until it gets a new step");
+    assert!(other.idle(Some("phone"), false));
 }
 
 #[test]
@@ -307,7 +460,7 @@ fn coming_back_to_a_blurred_stream_keeps_it_blurred() {
     rig.host.focused = Some("laptop".into());
     rig.plugin.on_focus_gained(&mut rig.host, &stream);
     // nobody else on this one
-    assert_eq!(rig.process(), stripes());
+    assert!(!rig.plugin.active);
     rig.plugin.on_focus_lost(&mut rig.host);
     rig.host.focused = Some("phone".into());
     // back, long after the pose model was closed: no update yet
@@ -488,11 +641,23 @@ fn blur_now_is_still_on_after_telescope_restarts() {
 }
 
 #[test]
-fn people_on_a_stream_that_isnt_shown_are_ignored() {
+fn a_crowded_camera_that_isnt_shown_blurs_by_itself() {
     let mut rig = Rig::new();
     rig.switch_on();
-    rig.event(Event::PeopleSeen { source_id: "laptop".into(), people: people_at(&[0.2, 0.6]) });
-    assert_eq!(rig.process(), stripes());
+    rig.see(1, 1.0);
+    rig.run_behind(&["laptop"]);
+    let step = rig.step();
+    let both = ["phone", "laptop"];
+    assert!(rig.hidden(&*step, &both).is_empty());
+    rig.see_on("laptop", 2, EVERY);
+    assert_eq!(rig.hidden(&*step, &both), ["laptop"]);
+    // shown now: it goes on without a gap, takes the other one with it, and ends after the hold like any other
+    rig.show("laptop");
+    assert_eq!(rig.hidden(&*step, &both), both);
+    rig.see(1, OFF_S - 0.5);
+    assert_eq!(rig.hidden(&*step, &both), both);
+    rig.see(1, 1.0);
+    assert!(rig.hidden(&*step, &both).is_empty());
 }
 
 #[test]
@@ -759,8 +924,8 @@ fn a_blurred_stream_stays_reported_hidden_while_another_is_in_front() {
     rig.host.focused = Some("laptop".into());
     rig.plugin.on_focus_gained(&mut rig.host, &stream);
     let told = rig.host.hiding.clone();
-    assert_eq!(told.iter().rfind(|(owner, _, _)| owner == NAME), Some(&(NAME.to_string(), Some("laptop".to_string()), false)));
-    assert_eq!(told.iter().rev().find(|(_, id, _)| id.is_none()).map(|(_, _, on)| *on), Some(true), "a stream never in front still reads blurring");
+    assert!(told.contains(&(NAME.to_string(), Some("laptop".to_string()), false)));
+    assert_eq!(told.iter().rev().find(|(_, id, _)| id.is_none()).map(|(_, _, on)| *on), Some(false), "a stream never in front is clear again");
     // the phone's last word is still that it hides
     let last_for = |id: &str| told.iter().rev().find(|(_, s, _)| s.as_deref() == Some(id)).map(|(_, _, on)| *on);
     assert_eq!(last_for("phone"), Some(true));
@@ -777,7 +942,7 @@ fn blur_now_is_told_for_every_stream_again_while_one_behind_the_panels_is_blurre
     rig.host.hiding.clear();
     rig.blur_now();
     let every: Vec<bool> = rig.host.hiding.iter().filter(|(_, id, _)| id.is_none()).map(|(_, _, on)| *on).collect();
-    assert_eq!(every, [false, true], "a third stream starts blurring now, and nobody was told");
+    assert_eq!(every, [true], "a third stream starts blurring now, and nobody was told");
 }
 
 #[test]

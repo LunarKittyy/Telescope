@@ -1,0 +1,428 @@
+// The active cards in the bottom bar: a button with how many, a chip for each and the list the button opens, with a switch per row.
+
+import { Theme } from "../theme.slint";
+import { WindowBox } from "window-box.slint";
+import { Icons } from "../icons.slint";
+import { Icon, FocusRing, KeyFocus } from "basics.slint";
+import { Tip, TipLayer } from "tip.slint";
+import { Switch } from "switch.slint";
+import { Spoken } from "spoken.slint";
+import { MenuAround, MenuSurface, MenuRows } from "menu.slint";
+import { Motion, Settle, Fade, Gone } from "motion.slint";
+
+export struct OnEntry {
+    id: string,
+    name: string,
+    // Which of its looks it is ("Blur"), or blank
+    detail: string,
+    icon: string,
+    // The plugin group, for its colour
+    group: string,
+    // False in the list for what was just switched off there
+    on: bool,
+    // In the bar: its name and the ones after it, for the tooltip of the "+N" that stands for them
+    rest: string,
+}
+
+// Kind "readout". One thing that is on: its icon, and its name while every name fits. A click goes to its card.
+component OnChip inherits Rectangle {
+    out property <string> control-kind: "readout";
+    in property <OnEntry> entry;
+    in property <bool> named;
+    in property <bool> ringed;
+    callback clicked;
+    // A right click: where, in the window
+    callback menu-asked(length);
+    height: Theme.u(13);
+    width: named ? Theme.u(11) + Theme.icon-small + word.preferred-width : self.height;
+    border-radius: Theme.r-ctl;
+    border-width: Theme.ctl-outline-w(touch.has-hover, touch.pressed);
+    border-color: Theme.ctl-outline(touch.has-hover, touch.pressed);
+    background: touch.pressed ? Theme.press : touch.has-hover ? Theme.hover : Theme.raise;
+    animate background { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
+    accessible-role: button;
+    accessible-label: entry.name;
+    accessible-description: entry.detail;
+    accessible-action-default => { root.clicked(); }
+    FocusRing { shown: root.ringed; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
+    Icon {
+        x: named ? Theme.u(4) : (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: Icons.named(entry.icon);
+        tint: Theme.plugin-hue(entry.group);
+        width: Theme.icon-small;
+        height: Theme.icon-small;
+    }
+    word := Text {
+        property <length> lift: 1phx;
+        visible: named;
+        x: Theme.u(7) + Theme.icon-small;
+        y: -lift;
+        height: parent.height;
+        text: entry.name;
+        font-family: Theme.font;
+        font-size: Theme.body;
+        color: Theme.ink;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { tip.press(); root.menu-asked(self.absolute-position.x + self.mouse-x); }
+        }
+    }
+    tip := Tip { says: root.named ? @tr("Go to its card") : entry.name; detail: entry.detail; hint: root.named ? "" : @tr("Click to go to its card"); hover: touch.has-hover; focused: root.ringed && KeyFocus.keyboard; }
+}
+
+// The button that opens the list ("3 on" and a chevron), and the chip for what didn't fit ("+4").
+component OnButton inherits Rectangle {
+    out property <string> control-kind: "button";
+    in property <string> text;
+    in property <string> name: text;
+    in property <bool> chevron;
+    in property <bool> takes-tab: true;
+    in property <string> tip;
+    in property <string> tip-detail;
+    callback clicked;
+    // A right click or the Menu key: where, in the window
+    callback menu-asked(length);
+    height: Theme.u(13);
+    width: Theme.u(8) + word.preferred-width + (chevron ? Theme.u(2) + Theme.icon-small : 0px);
+    border-radius: Theme.r-ctl;
+    border-width: Theme.ctl-outline-w(touch.has-hover, touch.pressed);
+    border-color: Theme.ctl-outline(touch.has-hover, touch.pressed);
+    background: touch.pressed ? Theme.press : touch.has-hover ? Theme.hover : Theme.raise;
+    animate background { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
+    accessible-role: button;
+    accessible-label: name;
+    accessible-description: Spoken.more(name, tip, tip-detail, "");
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        enabled: root.takes-tab;
+        key-pressed(e) => {
+            if ((e.text == " " || e.text == "\n") && !e.repeat) { root.clicked(); return accept; }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.menu-asked(root.absolute-position.x); return accept; }
+            reject
+        }
+    }
+    FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
+    word := Text {
+        property <length> lift: 1phx;
+        x: Theme.u(4);
+        y: -lift;
+        height: parent.height;
+        text: root.text;
+        font-family: Theme.font;
+        font-size: Theme.body;
+        font-weight: Theme.w-value;
+        color: Theme.ink;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    if chevron: Icon {
+        x: parent.width - self.width - Theme.u(3);
+        y: (parent.height - self.height) / 2;
+        source: Icons.chevron;
+        tint: Theme.ink2;
+        width: Theme.icon-small;
+        height: Theme.icon-small;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { bubble.press(); root.menu-asked(self.absolute-position.x + self.mouse-x); }
+        }
+    }
+    bubble := Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+}
+
+// A row of the list: the switch turns it off, a click anywhere else goes to its card.
+component OnRow inherits Rectangle {
+    out property <string> control-kind: "list-row";
+    in property <OnEntry> entry;
+    in property <bool> current;
+    callback hovered;
+    callback picked;
+    callback switched(bool);
+    height: Theme.u(16);
+    border-radius: Theme.r-handle;
+    background: current ? Theme.hover : transparent;
+    border-width: current ? Theme.outline-w-over : 0px;
+    border-color: Theme.outline-hover;
+    accessible-role: AccessibleRole.switch;
+    accessible-label: entry.name;
+    accessible-description: entry.detail == "" ? @tr("Enter goes to its card.") : entry.detail + ". " + @tr("Enter goes to its card.");
+    accessible-checkable: true;
+    accessible-checked: entry.on;
+    accessible-action-default => { root.switched(!entry.on); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        moved => { root.hovered(); }
+        changed has-hover => { if (self.has-hover) { root.hovered(); } }
+        clicked => { root.picked(); }
+    }
+    Tip { says: @tr("Go to its card"); cut: name.preferred-width > name.width + 0.5px ? name.text : ""; hover: touch.has-hover; }
+    HorizontalLayout {
+        padding-left: Theme.u(4);
+        padding-right: Theme.u(3);
+        spacing: Theme.u(3);
+        Icon { y: (parent.height - self.height) / 2; source: Icons.named(entry.icon); tint: entry.on ? Theme.plugin-hue(entry.group) : Theme.dis; width: Theme.icon-small; height: Theme.icon-small; }
+        name := Text {
+            text: entry.name;
+            accessible-role: none;
+            min-width: 0px;
+            overflow: elide;
+            font-family: Theme.font;
+            font-size: Theme.body;
+            color: Theme.ink;
+            vertical-alignment: center;
+        }
+        Text {
+            text: entry.detail;
+            accessible-role: none;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            overflow: elide;
+            font-family: Theme.font;
+            font-size: Theme.small;
+            color: Theme.faint;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: Theme.switch-w;
+            Switch {
+                changed has-hover => { if (self.has-hover) { root.hovered(); } }
+                y: (parent.height - self.height) / 2;
+                accessible-role: none;
+                checked: entry.on;
+                hue: Theme.plugin-hue(entry.group);
+                label: entry.name;
+                track: root.current ? Theme.press : Theme.sel;
+                tip: entry.on ? @tr("Switch off") : @tr("Switch back on");
+                tip-detail: entry.on ? @tr("You can switch it back on here until you close the list.") : @tr("With the same settings as before.");
+                toggled(on) => { root.switched(on); }
+            }
+        }
+    }
+}
+
+component OnHeading inherits Rectangle {
+    in property <string> text;
+    height: self.visible ? Theme.u(12) : 0px;
+    Text {
+        x: Theme.u(4);
+        width: parent.width - Theme.u(8);
+        height: parent.height;
+        text: root.text;
+        overflow: elide;
+        font-family: Theme.font;
+        font-size: Theme.small;
+        font-weight: Theme.w-value;
+        color: Theme.ink2;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// Kind "readout". Everything that is on, between the status on the left of the bar and the pins on the right. It starts at a fixed place, and
+// further on only when what is before it needs the room. The names go first when it gets tight, then the icons past the last one that fits; the
+// button always stays. The chips are one Tab stop, with the arrows between them.
+export component WhatsOn inherits Rectangle {
+    out property <string> control-kind: "readout";
+    // What is on, and the list's rows: the same and what was switched off there since it was opened
+    in property <[OnEntry]> chips;
+    in property <[OnEntry]> rows;
+    // "3 on"
+    in property <string> count;
+    // With several cameras: the shown one's name over its rows, and where the rows for every camera start
+    in property <string> camera;
+    in property <int> split: 1000;
+    // The room in the bar: from the end of what is before it to the start of what comes after
+    in property <length> from;
+    in property <length> to;
+    // How far up the list may go
+    in property <length> headroom;
+    callback opening;
+    callback switched(string, bool);
+    callback picked(string);
+    // A right click or the Menu key on any of it: where, in the window
+    callback menu-asked(length);
+    // How much of the bar it takes at the least, for the pins to leave
+    out property <length> least: chips.length > 0 ? button.width : 0px;
+    property <length> gap: Theme.u(2);
+    property <length> cell: Theme.u(13);
+    property <length> room: max(0px, to - at - button.width - gap);
+    // What the names need in all
+    out property <bool> named: ruler.preferred-width <= room;
+    // How many chips fit as icons; when not all do, the last place says how many more there are
+    property <int> fit: floor((room + gap) / (cell + gap));
+    out property <int> shown: named || fit >= chips.length ? chips.length : max(0, fit - 1);
+    property <bool> more: shown > 0 && shown < chips.length;
+    property <length> at: max(0px, min(max(Theme.u(100), from), to - button.width));
+    presence := Fade { shown: chips.length > 0; }
+    place := Settle { to: root.at / 1px; snap: chips.length == 0; }
+    x: round(place.value * 1px / 1phx) * 1phx;
+    y: Theme.u(3.5);
+    height: Theme.u(13);
+    width: button.width + (shown > 0 ? gap + (named ? ruler.preferred-width : fit * (cell + gap)) : 0px);
+    opacity: presence.value;
+    visible: chips.length > 0;
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        ruler := HorizontalLayout {
+            spacing: root.gap;
+            for e in chips: Rectangle {
+                width: Theme.u(11) + Theme.icon-small + name.preferred-width;
+                name := Text { text: e.name; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+            }
+        }
+    }
+    button := OnButton {
+        x: 0px;
+        text: root.count;
+        chevron: true;
+        tip: @tr("Active cards");
+        tip-detail: @tr("Switch effects off here without looking for their cards.");
+        clicked => { root.open(); }
+        menu-asked(x) => { root.menu-asked(x); }
+    }
+    property <int> current-chip;
+    changed shown => { current-chip = max(0, min(current-chip, shown - 1)); }
+    row := FocusScope {
+        x: button.width + root.gap;
+        width: root.width - self.x;
+        height: root.height;
+        enabled: shown > 0;
+        accessible-role: AccessibleRole.list;
+        accessible-label: @tr("Active cards");
+        accessible-delegate-focus: root.current-chip;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { current-chip = max(0, current-chip - 1); return accept; }
+            if (e.text == Key.RightArrow) { current-chip = min(shown - 1, current-chip + 1); return accept; }
+            if (e.text == Key.Home) { current-chip = 0; return accept; }
+            if (e.text == Key.End) { current-chip = shown - 1; return accept; }
+            if ((e.text == " " || e.text == "\n") && !e.repeat) { root.picked(chips[current-chip].id); return accept; }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.menu-asked(row.absolute-position.x + (named ? 0px : current-chip * (cell + gap))); return accept; }
+            reject
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: root.gap;
+            for e[i] in chips: Rectangle {
+                width: i < shown ? chip.width : 0px;
+                visible: i < shown;
+                chip := OnChip {
+                    x: 0px;
+                    entry: e;
+                    named: root.named;
+                    ringed: row.has-focus && root.current-chip == i;
+                    clicked => { root.picked(e.id); }
+                    menu-asked(x) => { root.menu-asked(x); }
+                }
+            }
+        }
+        if more: OnButton {
+            x: shown * (cell + gap);
+            takes-tab: false;
+            text: "+" + (chips.length - shown);
+            name: @tr("More");
+            tip: self.name;
+            tip-detail: shown < chips.length ? chips[shown].rest : "";
+            clicked => { root.open(); }
+            menu-asked(x) => { root.menu-asked(x); }
+        }
+    }
+
+    // The list
+    property <bool> leaving;
+    property <int> current: -1;
+    // Where to go once the list has closed: what follows a close in a row of it doesn't run
+    property <string> going;
+    property <bool> headed: camera != "";
+    property <length> heading: Theme.u(12);
+    pure function top-of(i: int) -> length {
+        Theme.u(2.5) + i * Theme.u(16) + (headed && split > 0 ? heading : 0px) + (headed && i >= split ? heading : 0px)
+    }
+    property <length> content: top-of(rows.length - 1) + Theme.u(16) + Theme.u(2.5);
+    out property <length> list-height: min(content, max(Theme.u(21), headroom));
+    public function open() {
+        root.opening();
+        leaving = false;
+        going = "";
+        current = KeyFocus.keyboard ? 0 : -1;
+        list.show();
+    }
+    function step(by: int) { current = current < 0 ? (by > 0 ? 0 : rows.length - 1) : mod(current + by + rows.length, rows.length); }
+    function go(id: string) { going = id; leaving = true; }
+    Gone {
+        leaving: root.leaving;
+        done => {
+            root.leaving = false;
+            list.close();
+            if (root.going != "") { root.picked(root.going); root.going = ""; }
+        }
+    }
+    // Hidden while it's open: nothing is left to list
+    property <int> listed: rows.length;
+    changed listed => { if (listed == 0) { list.close(); } }
+    list := PopupWindow {
+        // The whole window, for a tooltip in it to know where it is
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: WindowBox.cover-w(Theme.u(160));
+        height: WindowBox.cover-h(root.list-height);
+        close-policy: no-auto-close;
+        MenuAround { pressed => { root.leaving = true; } }
+        MenuSurface {
+            x: root.absolute-position.x;
+            y: root.absolute-position.y - (root.list-height + Theme.u(5));
+            width: Theme.u(160);
+            height: root.list-height;
+            leaving: root.leaving;
+            FocusScope {
+                width: parent.width;
+                height: parent.height;
+                init => { self.focus(); }
+                accessible-role: AccessibleRole.list;
+                accessible-label: @tr("Active cards");
+                accessible-delegate-focus: root.current;
+                // Before a switch that was clicked, which has the focus then
+                capture-key-pressed(e) => {
+                    if (root.leaving || (e.repeat && (e.text == " " || e.text == "\n"))) { return accept; }
+                    if (e.text == Key.Escape || e.text == Key.Tab || e.text == Key.Backtab) { root.leaving = true; return accept; }
+                    if (e.text == Key.UpArrow || e.text == Key.DownArrow) {
+                        root.step(e.text == Key.UpArrow ? -1 : 1);
+                        let y = root.current == 0 ? Theme.u(2.5) : root.top-of(root.current);
+                        list-rows.keep(y, root.top-of(root.current) + Theme.u(16) - y);
+                        return accept;
+                    }
+                    if (e.text == " " && root.current >= 0) { root.switched(root.rows[root.current].id, !root.rows[root.current].on); return accept; }
+                    if (e.text == "\n" && root.current >= 0) { root.go(root.rows[root.current].id); return accept; }
+                    reject
+                }
+                list-rows := MenuRows {
+                    width: parent.width;
+                    height: parent.height;
+                    for e[i] in root.rows: VerticalLayout {
+                        OnHeading { visible: root.headed && ((i == 0 && root.split > 0) || i == root.split); text: i == root.split ? @tr("All cameras") : root.camera; }
+                        OnRow {
+                            entry: e;
+                            current: root.current == i;
+                            hovered => { root.current = i; }
+                            picked => { root.go(e.id); }
+                            switched(on) => { root.switched(e.id, on); }
+                        }
+                    }
+                }
+            }
+        }
+        // A pop-up covers the window's own
+        TipLayer { }
+    }
+}
