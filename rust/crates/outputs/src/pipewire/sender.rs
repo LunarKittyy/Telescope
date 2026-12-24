@@ -9,6 +9,8 @@ use std::sync::{Arc, Mutex};
 use telescope_core::image::{fit_box, resize_linear_into};
 
 const PW_STREAM_FLAG_MAP_BUFFERS: u32 = 4;
+/// What the name of every video node Telescope makes starts with, so none of them is ever taken as a source.
+pub const OWN_NODE: &str = "telescope-";
 
 /// The picture the next cycle puts in a buffer, and its size.
 struct Latest {
@@ -203,7 +205,7 @@ impl VideoSender {
         let readable: String = description.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
         // Names that differ only in letters a node name can't hold (accents, other scripts) still get different nodes
         let hash = description.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
-        let node = format!("telescope-{readable}-{:08x}", hash >> 32);
+        let node = format!("{OWN_NODE}{readable}-{:08x}", hash >> 32);
         let props = [("media.class", "Video/Source"), ("node.name", node.as_str()), ("node.description", description), ("media.role", "Camera")];
         let latest = Arc::new(Latest { streaming: AtomicBool::new(false), error: Mutex::new(None), width: AtomicU32::new(width), height: AtomicU32::new(height), ready_width: AtomicU32::new(0), ready_height: AtomicU32::new(0), agreed: Mutex::new(None), bytes: Mutex::new(Arc::default()) });
         let config = StreamConfig { name: description, props: &props, direction: PW_DIRECTION_OUTPUT, target: SPA_ID_INVALID, flags: PW_STREAM_FLAG_DRIVER | PW_STREAM_FLAG_MAP_BUFFERS };

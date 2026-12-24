@@ -1,17 +1,23 @@
-//! Spout senders on Linux: Spout2PW bridges each sender running under Proton to a PipeWire video node, so this lists
-//! those nodes (and no others) as senders and reads them through the shared PipeWire consumer.
+//! What PipeWire input can stream from: every video node another program shares on purpose (gamescope, GStreamer, what Spout2PW makes of
+//! a Spout sender under Proton), read through the shared PipeWire consumer.
 
 use super::{Backend, Picture, Reader, Sender};
-use crate::pipewire::{Connection, Node, VideoConsumer, VideoFrame};
+use crate::pipewire::{Connection, Node, VideoConsumer, VideoFrame, OWN_NODE};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// What the stream is called in PipeWire's graph tools.
-const CLIENT_NAME: &str = "Telescope Spout capture";
+const CLIENT_NAME: &str = "Telescope PipeWire input";
 /// Spout2PW names its nodes "<app id>.<sender>", with its app id "spout2pw" (or "spout2pw.<name>" when SPOUT2PW_APPNAME is set).
 const NODE_PREFIX: &str = "spout2pw";
+/// How the nodes of a running screen share are named, by who makes them: KWin, GNOME, niri, COSMIC, and the wlroots and Hyprland portals.
+const SCREEN_SHARES: [&str; 6] = ["kwin-screencast-", "meta-screen-cast", "niri-screen-cast", "cosmic-screencast", "xdpw-stream-", "xdph-streaming-"];
+/// Programs whose video nodes are always somebody's screen or window.
+const DESKTOPS: [&str; 3] = ["kwin_wayland", "gnome-shell", "niri"];
+/// The longest name shown for a node, which another program picks.
+const NAME_CHARS: usize = 80;
 
-/// The PipeWire side of Spout capture. PipeWire not running yet isn't the end of it: the connection is tried again with each look for senders.
+/// The PipeWire side of the plugin. PipeWire not running yet isn't the end of it: the connection is tried again with each look for senders.
 pub fn backend() -> Box<dyn Backend> {
     Box::new(PipeWireBackend::new(Box::new(Connection::shared)))
 }
@@ -63,28 +69,60 @@ fn is_spout2pw(node: &Node) -> bool {
     node.media_class() == "Stream/Output/Video" && (from_spout2pw(node.name()) || node.prop("application.id").is_some_and(from_spout2pw))
 }
 
-/// The Spout sender's own name: the node's nick, or what follows the app name in its description.
-fn sender_name(node: &Node) -> String {
-    if let Some(nick) = node.prop("node.nick").filter(|n| !n.is_empty()) {
-        return nick.to_string();
+/// Whether a node is part of a running screen share, which only the program that asked for it should get.
+fn is_screen_share(node: &Node) -> bool {
+    node.prop("media.role") == Some("Screen")
+        || SCREEN_SHARES.iter().any(|name| node.name().starts_with(name))
+        || DESKTOPS.contains(&node.owner.as_str())
+        || node.owner.starts_with("xdg-desktop-portal")
+}
+
+/// Whether a node is a camera the Webcam plugin lists: anything on V4L2 (Telescope's and OBS's virtual cameras with it), and a USB webcam
+/// libcamera lists again, whose id ends in its USB ids ("...-046d:085c").
+fn is_webcam(node: &Node) -> bool {
+    let usb = |path: &str| path.rsplit_once('-').is_some_and(|(_, ids)| ids.len() == 9 && ids.split(':').all(|id| id.len() == 4 && id.bytes().all(|c| c.is_ascii_hexdigit())));
+    node.prop("device.api") == Some("v4l2") || node.prop("api.v4l2.path").is_some()
+        || node.prop("object.path").is_some_and(|path| path.starts_with("v4l2:") || path.starts_with("libcamera:") && usb(path))
+}
+
+/// Whether a node is a picture some program shares for others to take. Never one of Telescope's own, which would stream its own picture.
+fn is_shared(node: &Node) -> bool {
+    if is_spout2pw(node) {
+        return true;
     }
-    if let Some((_, name)) = node.prop("node.description").and_then(|d| d.split_once(": ")) {
-        return name.to_string();
-    }
-    node.name().strip_prefix(NODE_PREFIX).map(|n| n.trim_start_matches('.')).unwrap_or(node.name()).to_string()
+    matches!(node.media_class(), "Stream/Output/Video" | "Video/Source")
+        && !node.name().is_empty()
+        && !node.name().starts_with(OWN_NODE)
+        && !is_webcam(node)
+        && !is_screen_share(node)
+        // Aimed at one other node
+        && node.prop("target.object").or(node.prop("node.target")).is_none()
+        && node.readable == Some(true)
+}
+
+/// What a node is called in lists: a Spout sender's own name, or what its program describes it as.
+fn shown_name(node: &Node) -> String {
+    let said = |key: &str| node.prop(key).filter(|text| !text.trim().is_empty());
+    let own = said("node.nick").or_else(|| said("node.description").and_then(|d| d.split_once(": ")).map(|(_, name)| name));
+    let name = if is_spout2pw(node) {
+        own.unwrap_or_else(|| node.name().strip_prefix(NODE_PREFIX).map_or(node.name(), |n| n.trim_start_matches('.')))
+    } else {
+        said("node.description").or_else(|| said("node.nick")).unwrap_or(node.name())
+    };
+    name.chars().filter(|c| !c.is_control()).take(NAME_CHARS).collect::<String>().trim().to_string()
 }
 
 impl Backend for PipeWireBackend {
     fn senders(&self) -> Vec<Sender> {
         let Ok(connection) = self.connection() else { return Vec::new() };
         let mut senders: Vec<Sender> = Vec::new();
-        for node in connection.nodes().iter().filter(|n| is_spout2pw(n)) {
+        for node in connection.nodes().iter().filter(|n| is_shared(n)) {
             let key = node.name().to_string();
             if senders.iter().any(|s| s.key == key) {
                 continue;
             }
             let (width, height) = node.video_size.unwrap_or((0, 0));
-            senders.push(Sender { key, name: sender_name(node), width, height });
+            senders.push(Sender { key, name: shown_name(node), width, height });
         }
         senders
     }
@@ -95,7 +133,7 @@ impl Backend for PipeWireBackend {
 
     fn open(&self, key: &str) -> Result<Box<dyn Reader>, String> {
         let connection = self.connection()?;
-        let node = connection.nodes().into_iter().find(|n| is_spout2pw(n) && n.name() == key).ok_or_else(|| "the sender isn't running".to_string())?;
+        let node = connection.nodes().into_iter().find(|n| is_shared(n) && n.name() == key).ok_or_else(|| "the sender isn't running".to_string())?;
         let mut consumer = VideoConsumer::open(&connection, node.id, CLIENT_NAME)?;
         consumer.set_owner(key);
         Ok(Box::new(PipeWireReader { consumer }))
@@ -176,21 +214,19 @@ mod tests {
             Ok(source) => source,
             Err(why) => return eprintln!("skipped: {why}"),
         };
-        // Something else that is a video output stream but not Spout2PW's stays out of the list
-        let mut other = spout2pw_node("Webcam thing", memory, format);
-        other.props.retain(|(k, _)| k != "application.id");
-        for (k, v) in &mut other.props {
-            if k == "node.name" {
-                *v = "someapp.webcam".into();
-            }
-        }
-        let _other = FakeSource::start(&connection, other).unwrap();
+        // Telescope's own source and somebody's screen share are there too and stay out of the list
+        let _own = crate::pipewire::VideoSender::open(&connection, &format!("Own {sender}"), WIDTH, HEIGHT).unwrap();
+        let mut share = spout2pw_node("Shared screen", memory, format);
+        share.props.retain(|(k, _)| k == "media.class");
+        share.props.push(("node.name".into(), "kwin-screencast-1".into()));
+        let _share = FakeSource::start(&connection, share).unwrap();
 
         let listed = wait_for(Duration::from_secs(5), || backend.senders().into_iter().find(|s| s.name == sender && s.width != 0));
         let listed = listed.expect("the sender should be listed with its size");
         assert_eq!((listed.width, listed.height), (WIDTH, HEIGHT));
         assert_eq!(listed.key, format!("spout2pw.{}", sender.replace(' ', "_")));
-        assert!(backend.senders().iter().all(|s| s.name != "Webcam thing"), "only Spout2PW's nodes are senders");
+        assert!(connection.wait_for_nodes(Duration::from_secs(5), |nodes| nodes.iter().filter(|n| n.name() == "kwin-screencast-1" || n.name().starts_with(OWN_NODE)).filter(|n| n.readable == Some(true)).count() >= 2));
+        assert!(backend.senders().iter().all(|s| !s.key.starts_with("kwin-") && !s.key.starts_with(OWN_NODE)), "{:?}", backend.senders());
 
         let mut reader = backend.open(&listed.key).expect("the sender should open");
         let picture = wait_for(Duration::from_secs(8), || reader.next(Duration::from_millis(500)).expect("reading shouldn't fail")).expect("a picture should arrive");
@@ -322,28 +358,82 @@ mod tests {
         }
     }
 
-    #[test]
-    fn spout2pw_nodes_are_told_from_others() {
-        let node = |pairs: &[(&str, &str)]| Node { id: 1, serial: 1, props: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), video_size: None };
-        assert!(is_spout2pw(&node(&[("media.class", "Stream/Output/Video"), ("node.name", "spout2pw.Cam")])));
-        assert!(is_spout2pw(&node(&[("media.class", "Stream/Output/Video"), ("node.name", "spout2pw.Game.Cam")])));
-        assert!(is_spout2pw(&node(&[("media.class", "Stream/Output/Video"), ("node.name", "x"), ("application.id", "spout2pw.Game")])));
-        assert!(!is_spout2pw(&node(&[("media.class", "Stream/Input/Video"), ("node.name", "spout2pw.Cam")])));
-        assert!(!is_spout2pw(&node(&[("media.class", "Video/Source"), ("node.name", "spout2pw.Cam")])));
-        assert!(!is_spout2pw(&node(&[("media.class", "Stream/Output/Video"), ("node.name", "spout2pwx.Cam")])));
-        assert!(!is_spout2pw(&node(&[("media.class", "Stream/Output/Video"), ("node.name", "obs.screen")])));
-        let named = node(&[("node.name", "spout2pw.My_Cam"), ("node.description", "Spout2PW: My Cam")]);
-        assert_eq!(sender_name(&named), "My Cam");
+    fn node(pairs: &[(&str, &str)]) -> Node {
+        Node { id: 1, serial: 1, props: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), readable: Some(true), ..Node::default() }
     }
 
-    /// Manual check against a live Spout2PW sender: prints the frame rate over 5 s, how long open and drop took, and writes the last frame to PROBE_OUT (a PPM path) if that is set.
     #[test]
-    #[ignore = "needs a Spout2PW sender running"]
+    fn spout2pw_nodes_are_told_from_others() {
+        for (class, name, app, yes) in [
+            ("Stream/Output/Video", "spout2pw.Cam", "", true), ("Stream/Output/Video", "spout2pw.Game.Cam", "", true), ("Stream/Output/Video", "x", "spout2pw.Game", true),
+            ("Stream/Input/Video", "spout2pw.Cam", "", false), ("Video/Source", "spout2pw.Cam", "", false), ("Stream/Output/Video", "spout2pwx.Cam", "", false),
+        ] {
+            assert_eq!(is_spout2pw(&node(&[("media.class", class), ("node.name", name), ("application.id", app)])), yes, "{class} {name} {app}");
+        }
+    }
+
+    #[test]
+    fn what_programs_share_is_listed_and_the_rest_is_not() {
+        let shared = |class: &str, name: &str| node(&[("media.class", class), ("node.name", name)]);
+        assert!(is_shared(&shared("Video/Source", "gamescope")));
+        assert!(is_shared(&shared("Stream/Output/Video", "gst-launch-1.0")));
+        for (class, name) in [
+            ("Video/Sink", "a"), ("Stream/Input/Video", "a"), ("Audio/Source", "a"), ("Video/Source", ""),
+            // Screen shares
+            ("Stream/Output/Video", "kwin-screencast-DP-1"), ("Stream/Output/Video", "meta-screen-cast-src"), ("Stream/Output/Video", "niri-screen-cast-src"),
+            ("Video/Source", "cosmic-screencast"), ("Video/Source", "xdpw-stream-a1B2c3"), ("Video/Source", "xdph-streaming-x"),
+        ] {
+            assert!(!is_shared(&shared(class, name)), "{class} {name}");
+        }
+        let with = |key: &str, value: &str| node(&[("media.class", "Video/Source"), ("node.name", "a"), (key, value)]);
+        assert!(is_shared(&with("object.path", "libcamera:\\_SB_.PC00.LNK0")), "a laptop camera only libcamera can read");
+        for (key, value) in [
+            ("media.role", "Screen"), ("target.object", "42"), ("node.target", "42"),
+            // Webcams, Telescope's virtual cameras among them
+            ("object.path", "v4l2:/dev/video11"), ("device.api", "v4l2"), ("api.v4l2.path", "/dev/video0"), ("object.path", "libcamera:\\_SB_.PCI0.XHC0.RHUB.PRT1-1.2:1.0-046d:085c"),
+        ] {
+            assert!(!is_shared(&with(key, value)), "{key} {value}");
+        }
+        for owner in ["gnome-shell", "kwin_wayland", "xdg-desktop-portal-hyprland"] {
+            assert!(!is_shared(&Node { owner: owner.into(), ..shared("Video/Source", "a") }), "{owner}");
+        }
+        for readable in [None, Some(false)] {
+            assert!(!is_shared(&Node { readable, ..shared("Video/Source", "a") }), "a picture nobody here can read");
+        }
+    }
+
+    #[test]
+    fn every_node_telescope_makes_stays_out() {
+        let Ok(connection) = Connection::shared() else { return eprintln!("skipped: PipeWire isn't running") };
+        // What a virtual camera and a shared stream are called, and a name a node can't hold
+        let made: Vec<_> = ["Telescope", "Telescope #2", "Telescope - Pixel 7", "\u{671b}\u{9060}\u{93e1}"].iter()
+            .map(|name| crate::pipewire::VideoSender::open(&connection, &format!("{name} own test {}", std::process::id()), 64, 36).unwrap()).collect();
+        let mine = |n: &Node| n.prop("node.description").is_some_and(|d| d.ends_with(&format!("own test {}", std::process::id())));
+        assert!(connection.wait_for_nodes(Duration::from_secs(5), |nodes| nodes.iter().filter(|n| mine(n) && n.readable == Some(true)).count() == made.len()));
+        for own in connection.nodes().iter().filter(|n| mine(n)) {
+            assert!(!is_shared(own), "{own:?}");
+        }
+    }
+
+    #[test]
+    fn nodes_get_a_name_a_person_can_read() {
+        let named = |pairs: &[(&str, &str)]| shown_name(&node(pairs));
+        assert_eq!(shown_name(&node(&[("media.class", "Stream/Output/Video"), ("node.name", "spout2pw.My_Cam"), ("node.description", "Spout2PW: My Cam")])), "My Cam");
+        assert_eq!(named(&[("node.name", "app.scene"), ("node.nick", "Scene"), ("node.description", "App: Scene")]), "App: Scene");
+        assert_eq!(named(&[("node.name", "gamescope")]), "gamescope");
+        assert_eq!(named(&[("node.name", "a"), ("node.description", " "), ("node.nick", "Tab\there\n")]), "Tabhere");
+        assert_eq!(named(&[("node.name", "a"), ("node.description", &"x".repeat(500))]).len(), NAME_CHARS);
+    }
+
+    /// Manual check against a program sharing a picture (PROBE_NAME picks one by its shown name, else the first): prints the frame rate over 5 s, how long open and drop took, and writes the last frame to PROBE_OUT (a PPM path) if that is set.
+    #[test]
+    #[ignore = "needs a program sharing its picture through PipeWire"]
     fn probe_real_sender() {
         let backend = live_backend().expect("PipeWire isn't running");
         let wait = Instant::now();
         let sender = loop {
-            if let Some(sender) = backend.senders().into_iter().next() {
+            let wanted = std::env::var("PROBE_NAME").ok();
+            if let Some(sender) = backend.senders().into_iter().find(|s| wanted.as_ref().is_none_or(|w| s.name == *w)) {
                 break sender;
             }
             assert!(wait.elapsed() < Duration::from_secs(120), "no sender showed up in 120 s");

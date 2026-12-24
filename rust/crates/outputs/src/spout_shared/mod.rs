@@ -8,3 +8,8 @@ pub mod poll;
 pub mod protocol;
 #[cfg(windows)]
 pub mod win;
+
+/// The text for this system, where pictures are shared through PipeWire (Linux) or Spout.
+pub(crate) const fn here(pipewire: &'static str, spout: &'static str) -> &'static str {
+    if cfg!(target_os = "linux") { pipewire } else { spout }
+}

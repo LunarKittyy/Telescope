@@ -1,4 +1,4 @@
-//! Spout send on Linux: a PipeWire video source for each shared stream.
+//! PipeWire output (Spout send on Linux): a PipeWire video source for each shared stream.
 
 use super::{Backend, Resized, Sender};
 use crate::pipewire::{Connection, VideoSender};

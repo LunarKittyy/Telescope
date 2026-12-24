@@ -646,6 +646,18 @@ fn finds_what_people_would_look_for_on_windows() {
 }
 
 #[test]
+fn sharing_with_other_programs_is_found_by_the_names_people_know_it_by() {
+    let (_w, settings) = opened("search-programs");
+    let (input, output) = if cfg!(target_os = "linux") { ("PipeWire input", "PipeWire output") } else { ("Spout capture", "Spout send") };
+    for (query, wanted) in [("pipewire", input), ("pipewire", output), ("spout", input), ("spout", output), ("obs", output),
+                            ("share", output), ("virtual camera", output), ("output", output), ("game", input)] {
+        let found = names(&settings, query);
+        assert!(found.iter().any(|n| n == wanted), "{query:?} doesn't find {wanted}: {found:?}");
+    }
+    telescope_shell::settings::forget();
+}
+
+#[test]
 fn nonsense_finds_nothing() {
     let (_w, settings) = opened("search-nonsense");
     for query in ["zzzzzz", "qwertyuiop", "banana bread", "xx", "kubernetes"] {
