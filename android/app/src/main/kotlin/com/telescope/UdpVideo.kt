@@ -128,6 +128,9 @@ class UdpLink {
         const val SPARE_PER_LOSS = 3.0 // ...this many times the share lost, since losses come in runs...
         const val SPARE_LEAST = 0.2    // ...at least this much and at most every piece twice
         const val SPARE_MS = 5_000L    // and for this long after: a microwave oven or a busy channel comes back
+        const val SPARE_HOLES = 3      // this many pieces of a frame missing before one that came, and this share of it, starts it at once
+        const val SPARE_HOLES_SHARE = 0.3
+        const val SPARE_START_MS = 500L  // ...for this long, by when the reports say whether datagrams get lost or only come out of order
         const val SPARE_QUEUE_MS = 30L // with a queue this long on the way the link is full, and more data would only lose more
         const val PEAK_MS = 5_000L     // peakBps is the fastest the video came in over this long...
         const val PEAK_QUEUE_MS = 20L  // ...while every frame that came in meanwhile queued at least this long on the way
@@ -191,9 +194,20 @@ class UdpLink {
     @Synchronized
     fun stale(waitedMs: Long) { staleMs = maxOf(staleMs, waitedMs) }
 
-    /** The desktop asked for pieces of a frame again: it's whole late because of the loss, which says nothing about a queue on the way. */
+    /**
+     * The desktop asked for these pieces (rising) of a frame's [count] again: it's whole late because of the loss, which says
+     * nothing about a queue on the way. Many at once start the spare data without waiting for the next [take].
+     */
     @Synchronized
-    fun repaired(frame: Int) { sentAt.remove(frame) }
+    fun repaired(frame: Int, missing: List<Int>, count: Int, nowMs: Long) {
+        sentAt.remove(frame)
+        // The end of a frame may just be on its way. A piece is lost when one behind it came
+        val holes = missing.withIndex().count { (before, piece) -> piece - before < count - missing.size }
+        if (holes < maxOf(SPARE_HOLES.toDouble(), count * SPARE_HOLES_SHARE)) return
+        if (nowMs - longTripMs < SPARE_MS || nowMs - fullMs < SPARE_MS) return
+        spare = 1.0
+        spareUntilMs = maxOf(spareUntilMs, nowMs + SPARE_START_MS)
+    }
 
     @Synchronized
     fun report(r: UdpReport, nowMs: Long) {
@@ -788,8 +802,8 @@ class UdpVideoClient(
                 val b = ByteBuffer.wrap(plain, 1, plain.size - 1)
                 val seq = b.int
                 val missing = List(b.remaining() / 2) { b.short.toInt() and 0xFFFF }
-                link.repaired(seq)
                 val frame = synchronized(sent) { sent[seq] } ?: return
+                link.repaired(seq, missing, frame.count, nowMs())
                 // Sent by the sender thread, paced and for a little while only: this thread has reports to read
                 queue.offerRepairs(frame, missing.ifEmpty { (0 until frame.count).toList() })
             }

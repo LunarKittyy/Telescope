@@ -62,7 +62,7 @@ class UdpLinkTest {
         link.take(0, 0)
         for ((frame, late) in listOf(1 to 5L, 2 to 200L)) {
             link.sent(frame, frame * 1000L, frame * 1000L)
-            if (frame == 2) link.repaired(2)
+            if (frame == 2) link.repaired(2, listOf(3), 10, 2_100)
             link.report(report(10L * frame, 10L * frame, frame = frame), frame * 1000L + late)
         }
         assertEquals(0L, link.take(2_250, 0)!!.queueMs)
@@ -136,6 +136,26 @@ class UdpLinkTest {
         }
         assertTrue(share(tripMs = 12) > 0)
         assertEquals(0.0, share(tripMs = 10 + UdpLink.SPARE_QUEUE_MS))
+    }
+
+    @Test
+    fun `a frame with many holes starts the spare data at once`() {
+        fun share(missing: List<Int>, tripMs: Long = 10, laterMs: Long = 0): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            for ((n, trip) in listOf(1 to 10L, 2 to tripMs)) {
+                link.sent(n, n * 100L, n * 100L)
+                link.report(report(10L * n, 10L * n, clockMs = n * 100L + trip, frame = n), n * 100L + trip)
+            }
+            link.repaired(3, missing, 10, 300)
+            return link.spareShare(300 + laterMs)
+        }
+        assertEquals(1.0, share(listOf(2, 3, 4, 8, 9)))
+        assertEquals(0.0, share(listOf(2, 3)))
+        assertEquals(0.0, share(listOf(5, 6, 7, 8, 9)))  // those may be on their way
+        assertEquals(0.0, share(emptyList()))
+        assertEquals(0.0, share(listOf(2, 3, 4), tripMs = 10 + UdpLink.SPARE_QUEUE_MS))
+        assertEquals(0.0, share(listOf(2, 3, 4), laterMs = UdpLink.SPARE_START_MS))  // no report says that anything got lost
     }
 
     @Test
