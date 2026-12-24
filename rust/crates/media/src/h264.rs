@@ -3,6 +3,7 @@
 //! for software on the spot without ending the stream, and not tried again this run. The stream is asked for a keyframe, so the
 //! picture resumes right away instead of at the next one the phone was going to send.
 
+use crate::card_wait;
 use crate::ffmpeg::{Codec, Fault, Forced, Hw};
 use crate::packets::{Steps, Tap};
 use crate::slow::{self, Rate, Timings};
@@ -746,7 +747,7 @@ impl H264 {
             self.drop_candidate(cand, "the card failed");
         }
         // A decoder on the picked card's render node can reject a stream the default node takes: software meanwhile, the default node at the next keyframe
-        if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi) {
+        if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi && !card_wait::lost()) {
             log::warn!("Hardware decoding ({}) failed on the picked card ({why}); trying the default render node at the next keyframe", hw.name());
             let fed = self.swap_to_software(hw, data);
             if self.codec.hw.is_none() {
@@ -1013,7 +1014,7 @@ impl H264 {
             }
             Plan::Card(hw) => {
                 // A decoder on the picked card's render node can reject a stream the default node takes: the next candidate is on the default node
-                if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi) {
+                if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi && !card_wait::lost()) {
                     log::warn!("Hardware decoding ({}) failed on the picked card ({why}); trying the default render node", hw.name());
                     return;
                 }
@@ -1679,12 +1680,14 @@ pub(crate) mod tests {
         static TURN: Mutex<()> = Mutex::new(());
         let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         HW_FAILED.store(false, Ordering::SeqCst);
+        card_wait::forget();
         CardTest(turn)
     }
 
     impl Drop for CardTest {
         fn drop(&mut self) {
             HW_FAILED.store(false, Ordering::SeqCst);
+            card_wait::forget();
         }
     }
 
@@ -1813,6 +1816,14 @@ pub(crate) mod tests {
     #[test]
     fn a_card_that_stops_giving_pictures_hands_over_mid_stream() {
         fails_mid_stream(Forced::Silent);
+    }
+
+    #[test]
+    fn a_card_stuck_on_a_picture_hands_over_and_no_card_is_opened_again() {
+        fails_mid_stream(Forced::Stuck);
+        let _turn = card_test();
+        card_wait::set_lost();
+        assert!(Codec::h264(Some(HW_TYPES[0])).err().unwrap().contains("stuck"));
     }
 
     #[test]
