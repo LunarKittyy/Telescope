@@ -117,6 +117,9 @@ impl Line {
 
 /// The banner offering the USB link's Set up.
 const USB_OFFER: &str = "usb_offer";
+/// The setup guide, and what tells it to look for the virtual camera again.
+const GUIDE: &str = "onboarding";
+const CAMERA_CHANGED: &str = "camera_changed";
 
 /// What decides whether that banner shows.
 #[derive(Default)]
@@ -1514,6 +1517,9 @@ impl Plugin for SetupPlugin {
             Event::StreamStopped => self.update_usb_offer(host),
             Event::Posted { owner, token, data } if owner == NAME => {
                 let sections = self.on_posted(host, token, data);
+                if matches!(token.as_str(), "uc-done" | "v4l-loaded" | "v4l-unloaded" | "persisted" | "removed-all") {
+                    host.emit(Event::Posted { owner: GUIDE.into(), token: CAMERA_CHANGED.into(), data: Value::Null });
+                }
                 self.refresh(host, &sections);
             }
             Event::TimerFired { owner, token } if owner == NAME && token == "copied" => {
