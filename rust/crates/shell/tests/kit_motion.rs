@@ -253,6 +253,7 @@ export component T inherits Window {
 
 #[test]
 fn the_glow_breathes_three_times_and_then_nothing_runs() {
+    let _still = offscreen::freeze_clock();
     let ui = make(GLOW, 100.0, 100.0);
     let seen: Vec<f32> = (0..260).map(|_| { step(34); num(&ui, "level") }).collect();
     let jump = seen.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
@@ -265,6 +266,7 @@ fn the_glow_breathes_three_times_and_then_nothing_runs() {
 
 #[test]
 fn a_slow_computer_draws_less_of_the_glow_and_not_a_longer_one() {
+    let _still = offscreen::freeze_clock();
     let ui = make(GLOW, 100.0, 100.0);
     let mut late = Vec::new();
     // Its first tick comes 900 ms late and doesn't use the glow up, the others come five times a second
@@ -281,6 +283,7 @@ fn a_slow_computer_draws_less_of_the_glow_and_not_a_longer_one() {
 #[test]
 fn without_movement_the_glow_is_a_still_ring() {
     for how in ["reduced", "off"] {
+        let _still = offscreen::freeze_clock();
         let ui = make(GLOW, 100.0, 100.0);
         ui.set_global_property("Motion", how, Value::Bool(true)).unwrap();
         for _ in 0..40 {

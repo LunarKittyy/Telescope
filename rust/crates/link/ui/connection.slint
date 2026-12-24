@@ -103,6 +103,7 @@ export struct AddView {
     step-found: [FoundRow],
     // What that kind found plugged in, and what the cable still needs ("" for nothing)
     step-plugged: [FoundRow],
+    step-plugged-title: string,
     step-plugged-note: string,
     // A line to run in a terminal, under what the step says ("" for none)
     step-command: string,
@@ -653,7 +654,7 @@ component AddSourceBody inherits VerticalLayout {
             }
             VerticalLayout {
                 spacing: Theme.u(2);
-                Note { text: view.how-to; font-weight: Theme.w-value; }
+                if view.how-to != "": Note { text: view.how-to; font-weight: Theme.w-value; }
                 if view.link-text != "": HorizontalLayout {
                     alignment: start;
                     LinkText {
@@ -679,7 +680,7 @@ component AddSourceBody inherits VerticalLayout {
             }
             if view.step-plugged.length > 0: VerticalLayout {
                 spacing: Theme.u(2);
-                Text { text: @tr("Plugged in"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
+                Text { text: view.step-plugged-title; font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
                 ScrollList {
                     cap: 4 * (Theme.row + Theme.u(6));
                     gutter: view.step-plugged.length > 4;
@@ -920,6 +921,7 @@ export component ConnectionCard inherits Card {
     in property <string> step-busy;
     in property <[FoundRow]> step-found;
     in property <[FoundRow]> step-plugged;
+    in property <string> step-plugged-title;
     in property <string> step-plugged-note;
     in property <string> step-command;
     callback add-address(string);
@@ -1110,7 +1112,7 @@ export component ConnectionCard inherits Card {
                     field-label: root.field-label, placeholder: root.placeholder, code-label: root.code-label, code-placeholder: root.code-placeholder,
                     step-action: root.step-action, field-value: root.field-value,
                     send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-busy: root.step-busy, step-found: root.step-found,
-                    step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
+                    step-plugged: root.step-plugged, step-plugged-title: root.step-plugged-title, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
                 };
                 address-entered(text) => { root.add-address(text); }
                 add-found(id) => { root.add-found(id); }

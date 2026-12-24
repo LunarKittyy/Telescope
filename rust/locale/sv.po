@@ -419,6 +419,9 @@ msgstr ""
 msgid "Another network stream already uses this address."
 msgstr ""
 
+msgid "Another program"
+msgstr ""
+
 msgid "Another program is keeping the graphics card busy."
 msgstr "Ett annat program håller grafikkortet upptaget."
 
@@ -3823,6 +3826,9 @@ msgstr "Inga tillägg tillagda än"
 msgid "No plugins match “{text}”."
 msgstr "Inga tillägg matchar “{text}”."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Inga kortkommandon än"
 
@@ -4604,6 +4610,12 @@ msgstr "Fäst i nederkanten"
 
 msgid "Pinned while several streams run"
 msgstr "Fäst medan flera strömmar körs"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "Brytpunkt"
@@ -5556,6 +5568,9 @@ msgstr "Ställ in hur grovt filmkornet är."
 msgid "Set how far the glow reaches."
 msgstr "Ställ in hur långt glöden når."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Ställ in hur många bilder i sekunden som ska tas. Spout-sändare delar inte sin egen bildfrekvens."
 
@@ -5751,9 +5766,15 @@ msgstr "Dela den här strömmen"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Dela den här strömmens bild med andra program på den här datorn, till exempel OBS."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Delas som {name} medan den här strömmen körs"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Det går inte att dela bilder på det här systemet."
@@ -6438,6 +6459,12 @@ msgstr "Strömma från webbläsaren på valfri enhet genom att skanna en kod."
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Strömma från spel, OBS och andra program på den här datorn som delar sin bild via Spout."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Strömma från program på den här datorn som delar sin bild via Spout."
@@ -8152,6 +8179,12 @@ msgstr "Tröskelvärde"
 msgid "Throttling"
 msgstr "Strypning"
 
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
+
 msgid "Throughput"
 msgstr "Dataflöde"
 
@@ -8888,6 +8921,9 @@ msgstr "Vilken av den här datorns adresser som länken använder"
 msgid "Which option the shortcut picks"
 msgstr "Vilket alternativ kortkommandot väljer"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Vilket skop som ritas i förhandsvisningen."
 
@@ -8966,6 +9002,12 @@ msgstr "Med Väntebild avstängd i Tillägg blir hela bilden oskarp i stället."
 
 msgid "With a free app or the browser"
 msgstr "Med en gratis app eller webbläsaren"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Utan Spout-fångst finns inte Spout-sändarna i källistan och kortet Spout-fångst försvinner också."
@@ -9670,6 +9712,14 @@ msgstr "bildkvalitet kvalitet bild ström kamera utgående ström picture qualit
 msgid "pink"
 msgstr "rosa"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "spelar"
 
@@ -9745,6 +9795,10 @@ msgstr "smarta hem lampa url http-förfrågan automatisering smart home light ho
 msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "källor lägg till telefon webbläsarkamera webbkamera inkopplad dölj ögonikon ta bort byt namn dator datornamn sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
 
 msgid "spring green"
 msgstr "vårgrön"
