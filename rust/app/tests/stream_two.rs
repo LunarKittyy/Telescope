@@ -679,6 +679,34 @@ fn extra_cameras_stay_while_a_stream_goes_to_one() {
     assert!(r.heard().iter().any(|l| l.starts_with("panel done false Stop the streams going to them first")), "{:?}", r.heard());
 }
 
+#[test]
+fn a_camera_started_while_the_extra_ones_are_removed_waits_for_that() {
+    let r = Rig::new("extra-removing");
+    r.start();
+    r.pump();
+    r.link.hold_wakes(true);
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.w.remove_extras("panel", RequestId(1));
+    r.pump();
+    assert!(r.cameras.asked.lock().unwrap().is_empty(), "one that is starting is about to use one");
+    r.w.with_flow(|flow, host| flow.stop_stream(host, Some("oneplus")));
+    r.link.hold_wakes(false);
+    r.pump();
+    let made = r.workers_made();
+
+    r.cameras.held.store(true, Ordering::SeqCst);
+    r.w.remove_extras("panel", RequestId(2));
+    r.until("they are being removed", |r| !r.cameras.asked.lock().unwrap().is_empty());
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.pump();
+    assert_eq!((r.workers_made(), r.w.slots_question().is_some()), (made, false), "nothing opens a camera that is going");
+    r.cameras.held.store(false, Ordering::SeqCst);
+    r.until("the cameras are gone and it asks for new ones", |r| r.w.slots_question().is_some());
+    assert_eq!(r.workers_made(), made);
+    answer(&r, true);
+    r.until("both stream", |r| r.streaming().len() == 2);
+}
+
 fn with_output(name: &str) -> Rig {
     Rig::with(name, |_, heard| vec![Box::new(StreamOutputPlugin::new(true)) as Box<dyn Plugin>, Box::new(Listener::new("panel", heard))])
 }

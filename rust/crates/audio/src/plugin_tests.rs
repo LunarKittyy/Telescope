@@ -948,6 +948,17 @@ fn quitting_stops_a_vb_cable_download_at_once_and_leaves_nothing_of_it() {
 }
 
 #[test]
+fn the_download_is_gone_once_the_setup_has_started() {
+    let folder = crate::vb_cable::tests::scratch("gone").join("telescope-vbcable-1");
+    std::fs::create_dir(&folder).unwrap();
+    let pack = folder.join("pack.zip");
+    std::fs::write(&pack, "pack").unwrap();
+    let backend = crate::backend::WindowsMic::new(Box::new(Vec::new), Box::new(move || Ok(pack.clone())), Box::new(|pack| if pack.exists() { String::new() } else { "no pack".into() }));
+    assert_eq!(backend.install(), "");
+    assert!(!folder.exists());
+}
+
+#[test]
 fn a_failed_install_falls_back_to_the_link() {
     let calls: Shared<Vec<String>> = Default::default();
     let backend = windows_mic(Err("Couldn't download VB-Cable: offline".into()), "", &calls);
