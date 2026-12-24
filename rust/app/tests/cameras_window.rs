@@ -74,7 +74,9 @@ fn before_anything_streams_the_picked_source_is_on_the_first_one_and_nothing_new
 fn picking_for_an_empty_place_while_idle_starts_nothing_and_comes_back_after_a_restart() {
     let r = opened("cams-pick", json!({}));
     call(&r, "camera-pick", &[SValue::Number(2.0)]);
-    assert_eq!(r.rows("camera-choices").iter().map(|c| c["name"].clone()).collect::<Vec<_>>(), ["OnePlus", "Third"], "not the one that's in already");
+    let list: Vec<_> = r.rows("camera-choices").iter().map(|c| (c["name"].clone(), c["detail"].clone())).collect();
+    assert_eq!(list.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["Pixel", "OnePlus", "Third"]);
+    assert_eq!(list[0].1, "Telescope", "where it goes now");
     call(&r, "camera-picked", &[SValue::Number(2.0), SValue::String("oneplus".into())]);
     assert_eq!(names(&r), ["Pixel", "", "OnePlus", ""]);
     assert!(r.workers_made() == 0 && !r.w.is_streaming());

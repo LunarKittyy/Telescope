@@ -2006,11 +2006,12 @@ impl Shared {
         let cam_w = canvas.0.unwrap_or(src0.width);
         let cam_h = canvas.1.unwrap_or(src0.height);
         // An app already reading the camera (the wait screen's) keeps it at that size; frames are fitted to it.
-        let (cam_w, cam_h) = self.outputs.locked_size(slot_number).unwrap_or((cam_w, cam_h));
+        let (cam_w, cam_h) = Some(slot_number).filter(|n| !telescope_core::output::goes_nowhere(*n)).and_then(|n| self.outputs.locked_size(n)).unwrap_or((cam_w, cam_h));
         let mut fps = self.fps.load(Ordering::SeqCst);
         self.camera_fps.store(fps, Ordering::SeqCst);
         self.vcam_free.clear();
-        let result = self.outputs.open(slot_number, cam_w, cam_h, fps);
+        let nowhere = telescope_core::output::goes_nowhere(slot_number);
+        let result = if nowhere { Ok(Box::new(Nowhere((cam_w, cam_h))) as Box<dyn VideoOutput>) } else { self.outputs.open(slot_number, cam_w, cam_h, fps) };
         let mut cam: Box<dyn VideoOutput> = match result {
             Ok(cam) => cam,
             Err(e) => {
@@ -2054,7 +2055,7 @@ impl Shared {
             Some(CAUGHT_UP) => *self.published.lock().unwrap(), // after a park: what was published while the camera was let go isn't skipped
             other => other.unwrap_or(0),
         };
-        let reader = self.watch_reader(slot_number);
+        let reader = if nowhere { Reader { watch: Some(Box::new(NeverRead)), gone_at: Arc::new(AtomicU64::new(1)) } } else { self.watch_reader(slot_number) };
         let mut sent_at = Instant::now();
         // Since when nothing could go out for something that began hiding, and whether the camera was sent a dark picture meanwhile
         let mut held: Option<(Instant, bool)> = None;
@@ -2406,6 +2407,34 @@ impl Reader {
     fn nobody(&self) -> bool {
         let gone = self.gone_at.load(Ordering::SeqCst);
         gone != 0 && telescope_core::time::monotonic_ns().saturating_sub(gone) >= UNREAD_AFTER_NS && self.watch.as_ref().is_some_and(|w| w.certain())
+    }
+}
+
+/// The virtual camera of a stream that has none (goes_nowhere): nobody reads it, so nothing is made for it.
+struct Nowhere((u32, u32));
+
+impl VideoOutput for Nowhere {
+    fn send(&mut self, _frame: &Frame) -> Result<(), String> {
+        Ok(())
+    }
+    fn size(&self) -> (u32, u32) {
+        self.0
+    }
+    fn device(&self) -> String {
+        tr("One picture")
+    }
+}
+
+struct NeverRead;
+
+impl telescope_core::output::Held for NeverRead {
+    fn start(&self) {}
+    fn stop(&self) {}
+    fn running(&self) -> bool {
+        true
+    }
+    fn certain(&self) -> bool {
+        true
     }
 }
 

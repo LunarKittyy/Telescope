@@ -2,6 +2,8 @@
 //! Sessions' to know.
 //!
 //! One camera alone is always the source the picker shows, so with one camera nobody has to think about the grid.
+//!
+//! A camera without an output is only in the joined picture. While nobody wants that picture it's kept, but isn't one of the cameras.
 
 use telescope_core::config::GridCamera;
 use crate::stream_flow::MAX_SLOTS;
@@ -9,6 +11,10 @@ use crate::stream_flow::MAX_SLOTS;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Grid {
     cameras: Vec<GridCamera>,
+    /// The joined picture goes out on the first virtual camera, whatever is picked for that.
+    joined: bool,
+    /// Someone wants the picture, on that camera or in its editor, so the cameras that are only in it run.
+    wanted: bool,
 }
 
 impl Grid {
@@ -19,12 +25,14 @@ impl Grid {
             if grid.holds(&camera.source) {
                 continue;
             }
-            let output = camera.output.filter(|&n| n < MAX_SLOTS && grid.at(n).is_none()).or_else(|| grid.free());
-            if output.is_some() {
+            let free = |n: &u32| *n < MAX_SLOTS && grid.at(*n).is_none();
+            let output = camera.output.and_then(|n| Some(n).filter(free).or_else(|| grid.free()));
+            if grid.has_room() && output.is_some() == camera.output.is_some() {
                 grid.cameras.push(GridCamera { output, ..camera.clone() });
             }
         }
-        if grid.cameras.len() < 2 {
+        // Nobody has said yet whether the picture is wanted, so one that's kept for it is left alone
+        if grid.len() < 2 && !picked.is_some_and(|id| grid.keeps(id)) {
             grid.show(None, picked);
         }
         grid
@@ -38,16 +46,76 @@ impl Grid {
         }
     }
 
+    /// Whether the picture goes out, and whether anyone wants it. True if that's news.
+    pub fn set_joined(&mut self, joined: bool, wanted: bool) -> bool {
+        let news = (self.joined, self.wanted) != (joined, wanted);
+        (self.joined, self.wanted) = (joined, wanted);
+        news
+    }
+
+    pub fn joined(&self) -> bool {
+        self.joined
+    }
+
+    /// The cameras that count now: all but those that wait for the picture to be wanted.
+    fn counted(&self) -> impl Iterator<Item = &GridCamera> {
+        self.cameras.iter().filter(|c| c.output.is_some() || self.wanted)
+    }
+
     pub fn len(&self) -> usize {
-        self.cameras.len()
+        self.counted().count()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.cameras.is_empty()
+        self.len() == 0
     }
 
     pub fn holds(&self, source: &str) -> bool {
+        self.counted().any(|c| c.source == source)
+    }
+
+    /// Whether it's kept here at all, in use now or not.
+    pub fn keeps(&self, source: &str) -> bool {
         self.cameras.iter().any(|c| c.source == source)
+    }
+
+    pub fn kept(&self) -> Vec<String> {
+        self.cameras.iter().map(|c| c.source.clone()).collect()
+    }
+
+    /// How many go to a virtual camera.
+    pub fn placed(&self) -> usize {
+        self.cameras.iter().filter(|c| c.output.is_some()).count()
+    }
+
+    pub fn has_room(&self) -> bool {
+        self.cameras.len() < MAX_SLOTS as usize
+    }
+
+    /// Whether it has no virtual camera and is only here for the picture.
+    pub fn only_in_picture(&self, source: &str) -> bool {
+        self.cameras.iter().any(|c| c.source == source && c.output.is_none())
+    }
+
+    /// Every camera that is only here for the picture.
+    pub fn picture_only(&self) -> Vec<String> {
+        self.cameras.iter().filter(|c| c.output.is_none()).map(|c| c.source.clone()).collect()
+    }
+
+    /// It has no virtual camera any more and stays, or comes, for the picture.
+    pub fn keep_in_picture(&mut self, source: &str) {
+        match self.cameras.iter_mut().find(|c| c.source == source) {
+            Some(camera) => camera.output = None,
+            None => self.cameras.push(GridCamera { source: source.into(), output: None, name: String::new() }),
+        }
+    }
+
+    /// Another source takes a camera's place, whichever that is.
+    pub fn trade(&mut self, old: &str, new: &str) {
+        self.cameras.retain(|c| c.source != new);
+        if let Some(camera) = self.cameras.iter_mut().find(|c| c.source == old) {
+            (camera.source, camera.name) = (new.into(), String::new());
+        }
     }
 
     /// The camera that goes to this virtual camera.
@@ -61,10 +129,8 @@ impl Grid {
 
     /// The virtual camera of the only one there is, whatever it streams from.
     pub fn only_output(&self) -> Option<u32> {
-        match self.cameras.as_slice() {
-            [only] => only.output,
-            _ => None,
-        }
+        let mut counted = self.counted();
+        counted.next().filter(|_| counted.next().is_none())?.output
     }
 
     pub fn takes(&self, output: u32) -> bool {
@@ -73,7 +139,7 @@ impl Grid {
 
     /// Every source in it, by virtual camera.
     pub fn sources(&self) -> Vec<String> {
-        let mut cameras: Vec<&GridCamera> = self.cameras.iter().collect();
+        let mut cameras: Vec<&GridCamera> = self.counted().collect();
         cameras.sort_by_key(|c| c.output.unwrap_or(u32::MAX));
         cameras.into_iter().map(|c| c.source.clone()).collect()
     }
@@ -106,8 +172,12 @@ impl Grid {
     pub fn show(&mut self, prev: Option<&str>, new: Option<&str>) {
         let Some(new) = new.filter(|id| !id.is_empty() && !self.holds(id)) else { return };
         let place = self.only_output().or_else(|| prev.and_then(|id| self.output_of(id))).or_else(|| self.free());
-        if let Some(output) = place {
-            self.put(new, output);
+        let Some(output) = place else { return };
+        // Both are cameras of the picture: they only change places, and none is lost to it
+        let old = self.at(output).map(|c| c.source.clone()).filter(|_| self.only_in_picture(new));
+        self.put(new, output);
+        if let Some(old) = old {
+            self.keep_in_picture(&old);
         }
     }
 
@@ -140,10 +210,11 @@ impl Grid {
 
     /// With both in here already, the old one's place is the new one's.
     fn remove_twin(&mut self, old: &str, new: &str) -> bool {
-        let (Some(place), true) = (self.output_of(old), self.holds(new)) else { return false };
-        self.remove(old);
-        self.put(new, place);
-        true
+        let both = old != new && self.keeps(old) && self.keeps(new);
+        if both {
+            self.trade(old, new);
+        }
+        both
     }
 
     pub fn name_of(&self, source: &str) -> Option<String> {
@@ -166,7 +237,7 @@ mod tests {
     }
 
     fn grid(cameras: &[(&str, u32)]) -> Grid {
-        Grid { cameras: cameras.iter().map(|(s, n)| camera(s, *n)).collect() }
+        Grid { cameras: cameras.iter().map(|(s, n)| camera(s, *n)).collect(), ..Grid::default() }
     }
 
     fn places(grid: &Grid) -> Vec<(u32, String)> {
@@ -193,7 +264,9 @@ mod tests {
     fn a_damaged_grid_keeps_each_source_once_and_each_on_its_own() {
         let none = GridCamera { source: "d".into(), output: None, name: String::new() };
         let saved = [camera("a", 1), camera("a", 2), camera("b", 1), camera("", 3), camera("c", 40), none, camera("e", 0)];
-        assert_eq!(places(&Grid::load(&saved, None)), [(0, "b".into()), (1, "a".into()), (2, "c".into()), (3, "d".into())]);
+        let grid = Grid::load(&saved, None);
+        assert_eq!(places(&grid), [(0, "b".into()), (1, "a".into()), (2, "c".into())]);
+        assert!(grid.only_in_picture("d") && !grid.keeps("e"), "four are the most there can be");
     }
 
     #[test]
@@ -239,5 +312,25 @@ mod tests {
         g.put("old", 3);
         g.follow("old", "new");
         assert_eq!(places(&g), [(0, "b".into()), (3, "new".into())]);
+    }
+
+    #[test]
+    fn a_camera_only_in_the_picture_counts_while_the_picture_is_wanted() {
+        let mut g = grid(&[("a", 0)]);
+        g.keep_in_picture("b");
+        assert_eq!((g.len(), g.only_output(), g.holds("b"), g.sources()), (1, Some(0), false, vec!["a".to_string()]));
+        assert_eq!(g.saved().len(), 2, "it's there again after a restart");
+        assert!(g.set_joined(false, true) && !g.set_joined(false, true));
+        assert_eq!((g.len(), g.only_output(), g.sources()), (2, None, vec!["a".to_string(), "b".to_string()]));
+        assert_eq!(Grid::load(&g.saved(), Some("a")).saved(), g.saved());
+        assert_eq!(Grid::load(&g.saved(), Some("b")).saved(), g.saved(), "the one shown last can be one that's only in the picture");
+        let mut off = Grid::load(&g.saved(), Some("a"));
+        off.show(Some("a"), Some("b"));
+        assert_eq!((places(&off), off.picture_only()), (vec![(0, "b".into())], vec!["a".to_string()]), "picked with the picture off, they change places");
+        g.put("b", 0);
+        g.keep_in_picture("a");
+        assert_eq!((places(&g), g.picture_only()), (vec![(0, "b".into())], vec!["a".to_string()]), "they changed places");
+        g.trade("a", "c");
+        assert_eq!(g.picture_only(), ["c"]);
     }
 }

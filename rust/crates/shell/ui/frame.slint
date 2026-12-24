@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -31,6 +31,10 @@ export struct TileData {
     focused: bool,
     thumb: image,
     has-thumb: bool,
+    // The tile of the joined picture: the layouts to switch between (-1 for one that isn't saved)
+    joined: bool,
+    layouts: [string],
+    layout: int,
 }
 
 export global StatusColors {
@@ -572,6 +576,7 @@ component StreamTile inherits Rectangle {
     in property <TileData> data;
     callback focus-requested;
     callback stop-requested;
+    callback layout-picked(int);
     width: lay.preferred-width;
     border-radius: Theme.r-card;
     border-width: data.focused ? Theme.stroke : touch.has-hover ? Theme.outline-w-over : Theme.card-outline-w;
@@ -579,8 +584,8 @@ component StreamTile inherits Rectangle {
     border-color: data.focused ? Theme.accent : touch.has-hover ? Theme.outline-hover : Theme.card-outline;
     accessible-role: button;
     accessible-label: data.name;
-    accessible-description: data.output + ". " + data.state;
-    accessible-checkable: true;
+    accessible-description: data.state == "" ? data.output : data.output + ". " + data.state;
+    accessible-checkable: !data.joined;
     accessible-checked: data.focused;
     accessible-action-default => { focus-requested(); }
     forward-focus: focus;
@@ -592,7 +597,7 @@ component StreamTile inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-card; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.focus-requested(); } }
-    Tip { says: data.focused ? "" : @tr("Show settings"); detail: data.focused ? "" : @tr("Show this stream's settings in the cards."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    Tip { says: data.joined ? @tr("Edit the picture") : data.focused ? "" : @tr("Show settings"); detail: data.focused ? "" : data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     lay := HorizontalLayout {
         padding-left: Theme.u(4);
         padding-right: Theme.u(3);
@@ -613,37 +618,58 @@ component StreamTile inherits Rectangle {
             alignment: start;
             Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
             Text { text: data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
-            Text { text: data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(data.kind); }
+            if data.joined && data.layouts.length > 0: ChoiceField {
+                width: Theme.u(68);
+                compact: true;
+                caption: @tr("Layout");
+                placeholder: @tr("Not saved");
+                items: data.layouts;
+                current: data.layout;
+                tip: @tr("Layout");
+                tip-detail: @tr("Another one goes out right away.");
+                shortcut: "composite.layout";
+                picked(i) => { root.layout-picked(i); }
+            }
+            if !data.joined: Text { text: data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(data.kind); }
         }
         VerticalLayout {
             alignment: start;
             IconButton { raised: true;
-                icon: Icons.v-close;
-                icon-size: Theme.icon-small;
-                label: data.stop-label;
-                tip: data.stop-label;
-                clicked => { root.stop-requested(); }
+                icon: data.joined ? Icons.pencil : Icons.v-close;
+                icon-size: data.joined ? Theme.icon : Theme.icon-small;
+                label: data.joined ? @tr("Edit the picture") : data.stop-label;
+                tip: self.label;
+                tip-detail: data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Only this one stops.");
+                clicked => { if (data.joined) { root.focus-requested(); } else { root.stop-requested(); } }
             }
         }
     }
 }
 
-export component StreamTiles inherits HorizontalLayout {
+export component StreamTiles inherits Rectangle {
     in property <[TileData]> tiles;
     callback focus-requested(string);
     callback stop-requested(string);
+    callback layout-picked(int);
     in property <length> margin-left: Theme.u(8);
-    padding-left: margin-left;
-    padding-right: Theme.u(8);
-    padding-top: tiles.length > 1 ? Theme.u(6) : 0px;
-    spacing: Theme.u(5);
-    alignment: start;
-    if tiles.length > 1: HorizontalLayout {
+    property <length> above: tiles.length > 1 ? Theme.u(6) : 0px;
+    // Where the last tile ends: those that don't fit go on a second line, which the layout's own preferred height leaves out
+    property <length> ends;
+    preferred-height: tiles.length > 1 ? max(line.preferred-height, ends) + above : 0px;
+    line := FlexboxLayout {
+        x: margin-left;
+        y: above;
+        width: root.width - margin-left - Theme.u(8);
         spacing: Theme.u(5);
-        for t in tiles: StreamTile {
+        for t[i] in tiles.length > 1 ? tiles : []: StreamTile {
+            property <length> bottom: self.y + self.height;
+            property <bool> last: i == tiles.length - 1;
+            init => { if (last) { root.ends = bottom; } }
+            changed bottom => { if (last) { root.ends = bottom; } }
             data: t;
             focus-requested => { root.focus-requested(t.id); }
             stop-requested => { root.stop-requested(t.id); }
+            layout-picked(i) => { root.layout-picked(i); }
         }
     }
 }

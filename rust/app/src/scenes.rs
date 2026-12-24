@@ -714,6 +714,8 @@ struct Changes {
     vcam_ready: bool,
     /// Every virtual camera is set up (the Cameras window).
     four_cameras: bool,
+    /// Several cameras in one picture is there.
+    one_picture: bool,
     /// The virtual camera isn't there and its setup check says this (the Get set up card's Linux states).
     vcam_status: Option<fn() -> telescope_core::output::SetupStatus>,
     /// The firewall that keeps phones out (the firewall line in Add a source).
@@ -890,6 +892,9 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 plugins.push(Box::new(telescope_effects::composite_plugin::CompositePlugin::new()));
                 plugins.push(Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))));
             }
+            if changes.one_picture {
+                plugins.push(Box::new(telescope_effects::composite_plugin::CompositePlugin::new()));
+            }
             plugins.extend(changes.webcam.map(|w| Box::new(w.plugin()) as Box<dyn telescope_core::plugin::Plugin>));
             plugins
         }),
@@ -948,6 +953,41 @@ fn cameras_window(how: u8, cameras: usize, (width, height): (f32, f32)) -> Setup
         // The third one is gone since it was picked
         ..Setup::window(Some(services_with(SceneLink { paired: if how == 2 { 2 } else { 4 }, ..quiet() }, changes)), config, width, height)
     }
+}
+
+/// Three saved layouts of One picture, the first of them on Telescope, for these cameras in the Cameras window.
+fn picture_config() -> Value {
+    let phone = |n: usize| (CAMERA_PHONES[n].0, CAMERA_PHONES[n].1);
+    let tile = |n: usize, x: f64, y: f64, w: f64, h: f64| json!({"source_id": phone(n).0, "name": phone(n).1, "x": x, "y": y, "w": w, "h": h, "radius": 14});
+    let layouts = json!([
+        {"name": tr("Big and small"), "tiles": [tile(0, 0.0, 0.0, 1.0, 1.0), tile(1, 0.71, 0.69, 0.26, 0.26)]},
+        {"name": tr("Side by side"), "tiles": [tile(0, 0.02, 0.14, 0.47, 0.72), tile(1, 0.51, 0.14, 0.47, 0.72)]},
+        {"name": "Desk", "tiles": [tile(1, 0.0, 0.0, 1.0, 1.0), tile(0, 0.03, 0.69, 0.26, 0.26)]},
+    ]);
+    json!({"on": true, "layout": layouts[0], "layouts": layouts})
+}
+
+/// cameras_window with One picture on Telescope, two cameras only in it and one on its own virtual camera.
+fn picture_window(then: impl Fn(&std::rc::Rc<telescope_shell::window::Window>) + 'static, (width, height): (f32, f32)) -> Setup {
+    let mut setup = cameras_window(0, 1, (width, height));
+    setup.config["plugin_configs"]["composite"] = picture_config();
+    setup.config["cameras"] = json!([
+        {"source": CAMERA_PHONES[0].0, "output": 0, "name": CAMERA_PHONES[0].1},
+        {"source": CAMERA_PHONES[1].0, "name": CAMERA_PHONES[1].1},
+        {"source": CAMERA_PHONES[2].0, "output": 1, "name": CAMERA_PHONES[2].1},
+    ]);
+    let changes = Changes { four_cameras: true, links: true, one_picture: true, hotkeys: true, ..Changes::default() };
+    setup.services = Some(services_with(SceneLink { paired: 4, ..quiet() }, changes));
+    setup.then = Some(Box::new(then));
+    setup
+}
+
+fn cameras_with_picture(how: u8) -> Setup {
+    picture_window(move |w| telescope_shell::scenes::arrange_cameras(w, how), (WIDTH_THREE_COL, 900.0))
+}
+
+fn picture_editor(did: fn() -> Vec<(&'static str, Vec<Value>)>, size: (f32, f32)) -> Setup {
+    picture_window(move |w| telescope_shell::scenes::edit_picture(w, "composite", &did(), Some((0.84, 0.8))), size)
 }
 
 /// The window right after a shortcut that could do nothing, streaming or not.
@@ -1797,33 +1837,19 @@ pub fn all() -> Vec<Scene> {
     // The sources refresh: the picker, the Sources tab and the Connection card for a webcam
     sources_scenes(&mut scenes);
     scenes.extend(many::scenes());
-    // translation_scenes_camera.composite_editor, with the streams stopped too, and the last one picked
-    scenes.push(Scene::new("composite-editor", || {
-        let mut config = main_window_config(true);
-        config["plugin_configs"]["composite"] = json!({"layout": {"tiles": [
-            {"source_id": "phone:a", "name": "Pixel 8"},
-            {"source_id": "phone:b", "name": "Desk phone", "x": 0.71, "y": 0.6867, "w": 0.26, "h": 0.26, "border": 4, "radius": 24},
-            {"source_id": "browser:c", "name": "Laptop", "x": 0.71, "y": 0.3733, "w": 0.26, "h": 0.26, "border": 4, "radius": 24},
-        ]}});
-        Setup {
-            page: Page::PluginWindow { plugin: "composite".into(), open: "edit-clicked".into(), id: "editor".into(), click: Some((0.84, 0.5)) },
-            plugins: Some(|_| vec![Box::new(telescope_effects::composite_plugin::CompositePlugin::new()) as Box<dyn telescope_core::plugin::Plugin>]),
-            ..Setup::window(Some(services(quiet())), config, 1240.0, 760.0)
-        }
-    }));
-    // translation_scenes_camera.composite_editor_alone, with both streams stopped: a scene has none to run
-    scenes.push(Scene::new("composite-editor-alone", || {
-        let mut config = main_window_config(true);
-        config["plugin_configs"]["composite"] = json!({"layout": {"tiles": [
-            {"source_id": "phone:a", "name": "Pixel 8"},
-            {"source_id": "phone:b", "name": "Desk phone", "x": 0.62, "y": 0.6, "w": 0.33, "h": 0.33},
-        ]}});
-        Setup {
-            page: Page::PluginWindow { plugin: "composite".into(), open: "edit-clicked".into(), id: "editor".into(), click: None },
-            plugins: Some(|_| vec![Box::new(telescope_effects::composite_plugin::CompositePlugin::new()) as Box<dyn telescope_core::plugin::Plugin>]),
-            ..Setup::window(Some(services(quiet())), config, 1240.0, 760.0)
-        }
-    }));
+    // One picture's editor in the Cameras window: as it opens, with another layout opened, naming a new one, after a delete, and in a small window
+    let changed = || vec![("layout-clicked", vec![json!(1)])];
+    let naming = || vec![("save-clicked", vec![])];
+    let deleted = || vec![("layout-clicked", vec![json!(2)]), ("delete-clicked", vec![])];
+    for (id, did, size) in [
+        ("composite-editor", Vec::new as fn() -> Vec<(&'static str, Vec<Value>)>, (WIDTH_THREE_COL, 900.0)),
+        ("composite-editor-unseen", changed, (WIDTH_THREE_COL, 900.0)),
+        ("composite-editor-name", naming, (WIDTH_THREE_COL, 900.0)),
+        ("composite-editor-deleted", deleted, (WIDTH_THREE_COL, 900.0)),
+        ("composite-editor-narrow", Vec::new, SMALLEST),
+    ] {
+        scenes.push(Scene::new(id, move || picture_editor(did, size)));
+    }
     // The Card order dialog as it opens, after one card moved rail (restart bar up), and with every card on the left rail
     for (id, how) in [("dialog-card-order", 0), ("dialog-card-order-changed", 1), ("dialog-card-order-one-rail", 2)] {
         scenes.push(Scene::new(id, move || Setup {
@@ -1836,6 +1862,9 @@ pub fn all() -> Vec<Scene> {
     for (id, how, cameras) in [("dialog-cameras", 0, 1), ("cameras-picking", 1, 1), ("cameras-running", 2, 3)] {
         scenes.push(Scene::new(id, move || cameras_window(how, cameras, (WIDTH_THREE_COL, 900.0))));
     }
+    // The same with One picture on the first virtual camera, and its list open
+    scenes.push(Scene::new("cameras-picture", || cameras_with_picture(0)));
+    scenes.push(Scene::new("cameras-picture-picking", || cameras_with_picture(4)));
     // Nine places, which there may be one day
     scenes.push(Scene::new("cameras-running-nine", || cameras_window(3, 4, (WIDTH_THREE_COL, 900.0))));
     // Two that stream in a window too small for tall pictures

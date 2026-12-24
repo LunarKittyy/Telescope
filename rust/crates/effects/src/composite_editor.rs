@@ -1,15 +1,14 @@
-//! The editor for One picture, a window of the plugin's own: a live preview to drag, resize and crop
-//! the streams on, and the controls for borders, corners, the background and saved layouts. Every change goes out at once. Its
-//! window draws what editor_props says and reports the pointer in px of the picture.
+//! The editor for One picture, which the Cameras window shows in place of its cameras: a live preview to drag, resize and crop
+//! the streams on, and the controls for borders, corners, the background and saved layouts. Changes to the layout that goes out are
+//! seen at once, those to another one (the draft) when it's put on. It draws what editor_props says and reports the pointer in px of the picture.
 
 use telescope_core::i18n::Fields;
 use super::*;
 use crate::composite::{self, crop_px, Tile, MAX_BORDER, MAX_RADIUS, MAX_TILES, MIN_SIZE, SNAP};
 use telescope_core::frame::PixelFormat;
 use telescope_core::host::{FileDialog, FileDialogKind, RequestId};
-use telescope_core::ui::WindowSpec;
 
-/// The window, as a piece of the plugin's UI.
+/// The editor, as a piece of the plugin's UI.
 pub(super) const WINDOW: &str = "editor";
 const EDITOR_UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/composite_editor.slint"));
 const T_PREVIEW: &str = "editor-preview";
@@ -52,6 +51,34 @@ struct Mods {
     alt: bool,
 }
 
+/// A row of the Streams list.
+struct Entry {
+    id: String,
+    name: String,
+    running: bool,
+    /// As the window knows it. None for one it doesn't.
+    camera: Option<CameraInfo>,
+}
+
+impl Entry {
+    fn row(&self) -> Value {
+        let c = self.camera.as_ref();
+        let (word, about) = match c {
+            Some(c) if !c.place.is_empty() => (c.place.clone(), String::new()),
+            Some(c) if c.used && !c.there => (tr("Not connected"), tr("Its place in the picture is empty until it's connected.")),
+            Some(c) if c.used => (tr("Only here"), tr("It has no virtual camera of its own.")),
+            _ if self.running => (String::new(), String::new()),
+            _ => (tr("Not in use"), tr("It starts when this layout is shown.")),
+        };
+        json!({
+            "text": self.name, "icon": c.map(|c| c.icon.as_str()).filter(|i| !i.is_empty()).unwrap_or("camera"), "word": word, "about": about,
+            "streaming": self.running, "status": if self.running { tr("Streaming") } else { tr("Not streaming") },
+            // One with no virtual camera is stopped when it's taken out of here
+            "leaves": c.is_some_and(|c| c.used && c.place.is_empty()),
+        })
+    }
+}
+
 /// What a name typed into the prompt is for.
 #[derive(Clone, Debug, PartialEq)]
 enum NameFor {
@@ -82,6 +109,8 @@ pub(super) struct Editor {
     picture_asked: Option<RequestId>,
     compositor: Compositor,
     prepared: Option<(Layout, (u32, u32))>,
+    /// The streams whose pictures the last drawing had.
+    drawn: Vec<String>,
     /// Tiles the eye took out of the layout while this window is open, with the layer they were on: the eye brings one back as it was.
     forgotten: Vec<(usize, Tile)>,
 }
@@ -90,7 +119,7 @@ impl Editor {
     fn new(reader: PictureReader) -> Editor {
         Editor {
             selected: -1, hover: (-1, String::new()), drag: None, mode: String::new(), guides: (Vec::new(), Vec::new()), area: (960.0, 540.0),
-            cursor: "", asking: None, ask_problem: String::new(), replacing: None, colour: "", picture_asked: None, compositor: Compositor::new(reader), prepared: None, forgotten: Vec::new(),
+            cursor: "", asking: None, ask_problem: String::new(), replacing: None, colour: "", picture_asked: None, compositor: Compositor::new(reader), prepared: None, drawn: Vec::new(), forgotten: Vec::new(),
         }
     }
 
@@ -148,14 +177,24 @@ fn hex_channels(colour: &str) -> [u8; 3] {
 }
 
 impl CompositePlugin {
-    /// Opens the editor, or brings it forward.
-    pub fn open_editor(&mut self, host: &mut dyn Host) {
+    pub(super) fn editor_spec(&self) -> UiSpec {
+        UiSpec { source: SlintSource::Text(EDITOR_UI.into()), component: "CompositeEditor".into(), props: self.editor_props() }
+    }
+
+    /// The editor came up in the Cameras window.
+    fn open_editor(&mut self, host: &mut dyn Host) {
         if self.editor.is_none() {
             self.editor = Some(Editor::new(self.reader.clone()));
         }
-        let ui = UiSpec { source: SlintSource::Text(EDITOR_UI.into()), component: "CompositeEditor".into(), props: self.editor_props() };
-        host.open_window(WINDOW, &WindowSpec { ui, size: [1240.0, 760.0] });
         host.schedule(PREVIEW_MS, T_PREVIEW);
+        self.show(host);
+    }
+
+    fn close_editor(&mut self, host: &mut dyn Host) {
+        self.editor = None;
+        self.deleted = None;
+        host.cancel_schedule(T_PREVIEW);
+        self.show(host);
     }
 
     #[cfg(test)]
@@ -183,6 +222,15 @@ impl CompositePlugin {
         out
     }
 
+    /// What a new arrangement is made of: the running streams, or the cameras in use while nothing streams.
+    fn to_arrange(&self) -> Vec<composite::Stream> {
+        let streams = self.streams();
+        if !streams.is_empty() {
+            return streams;
+        }
+        self.cameras.iter().filter(|c| c.used).map(|c| (c.id.clone(), c.name.clone(), self.canvas_aspect())).collect()
+    }
+
     fn canvas_aspect(&self) -> f64 {
         let (w, h) = self.size();
         w as f64 / h as f64
@@ -196,17 +244,17 @@ impl CompositePlugin {
     /// The selected tile as it is drawn, at the zoom Max zoom allows.
     fn picked(&self) -> Option<Tile> {
         let e = self.editor.as_ref()?;
-        self.layout.tiles.get(usize::try_from(e.selected).ok()?).map(|t| self.capped(t))
+        self.edited().tiles.get(usize::try_from(e.selected).ok()?).map(|t| self.capped(t))
     }
 
     /// The tiles as they are drawn: a zoom saved above Max zoom shows at Max zoom and is kept, to come back when Max zoom goes up.
     fn shown_tiles(&self) -> Vec<Tile> {
-        self.layout.tiles.iter().map(|t| self.capped(t)).collect()
+        self.edited().tiles.iter().map(|t| self.capped(t)).collect()
     }
 
     fn replace_tile(&mut self, host: &mut dyn Host, index: i64, mut tile: Tile) {
-        let Some(at) = usize::try_from(index).ok().filter(|i| *i < self.layout.tiles.len()) else { return };
-        let old = self.layout.tiles[at].clone();
+        let Some(at) = usize::try_from(index).ok().filter(|i| *i < self.edited().tiles.len()) else { return };
+        let old = self.edited().tiles[at].clone();
         // a locked tile takes no change but its own lock
         if old.locked && (Tile { locked: old.locked, ..tile.clone() }) != old {
             return;
@@ -216,9 +264,9 @@ impl CompositePlugin {
             tile.zoom = old.zoom;
         }
         if old != tile {
-            let mut layout = self.layout.clone();
+            let mut layout = self.edited().clone();
             layout.tiles[at] = tile;
-            self.set_layout(host, layout);
+            self.edit(host, layout);
         }
     }
 
@@ -238,7 +286,7 @@ impl CompositePlugin {
         if index < 0 {
             return;
         }
-        let saved = self.layout.tiles.get(index as usize).map_or(1.0, |t| t.zoom);
+        let saved = self.edited().tiles.get(index as usize).map_or(1.0, |t| t.zoom);
         let Some(e) = self.editor.as_mut() else { return };
         let kind = if right { DragKind::Pan } else if handle.is_empty() { DragKind::Move } else { DragKind::Resize(handle) };
         let start = (pos.0 / e.area.0, pos.1 / e.area.1);
@@ -406,12 +454,12 @@ impl CompositePlugin {
     /// The picked tile and another trade places and sizes; `other` counts the tiles but the picked one.
     fn swap_picked(&mut self, host: &mut dyn Host, other: i64) {
         let picked = self.editor.as_ref().map_or(-1, |e| e.selected);
-        let others: Vec<usize> = (0..self.layout.tiles.len()).filter(|i| *i as i64 != picked).collect();
+        let others: Vec<usize> = (0..self.edited().tiles.len()).filter(|i| *i as i64 != picked).collect();
         let (Some(&there), true) = (usize::try_from(other).ok().and_then(|o| others.get(o)), picked >= 0) else { return };
-        if self.layout.tiles[picked as usize].locked || self.layout.tiles[there].locked {
+        if self.edited().tiles[picked as usize].locked || self.edited().tiles[there].locked {
             return;
         }
-        let mut tiles = composite::swapped(&self.layout.tiles, picked as usize, there);
+        let mut tiles = composite::swapped(&self.edited().tiles, picked as usize, there);
         // each is cut to the shape of its new box, so a wide picture isn't squeezed into a tall box
         let canvas = self.canvas_aspect();
         for i in [picked as usize, there] {
@@ -421,7 +469,7 @@ impl CompositePlugin {
         }
         // the picked stream is now where the other was in the layers
         self.select(there as i64);
-        self.set_layout(host, Layout { tiles, ..self.layout.clone() });
+        self.edit(host, Layout { tiles, ..self.edited().clone() });
     }
 
     fn nudge(&mut self, host: &mut dyn Host, key: &str, shift: bool) {
@@ -447,7 +495,7 @@ impl CompositePlugin {
 
     fn start_from(&mut self, host: &mut dyn Host, which: i64) {
         self.forget_hidden();
-        let streams = self.streams();
+        let streams = self.to_arrange();
         let aspect = self.canvas_aspect();
         let tiles = match which {
             0 => composite::side_by_side(&streams, aspect),
@@ -455,7 +503,13 @@ impl CompositePlugin {
             _ => composite::grid(&streams, aspect),
         };
         self.select(-1);
-        self.set_layout(host, Layout { tiles, ..self.layout.clone() });
+        let layout = Layout { tiles, ..self.edited().clone() };
+        if self.draft.is_none() && self.drafts() {
+            // As a layout clicked in the list: people keep seeing the one before
+            self.draft = Some(Layout { name: String::new(), ..layout.clone() });
+        }
+        let name = self.edited().name.clone();
+        self.edit(host, Layout { name, ..layout });
     }
 
     // ── Saved layouts ─────────────────────────────────────────────────
@@ -473,8 +527,7 @@ impl CompositePlugin {
     }
 
     fn ask_save(&mut self) {
-        let current = self.layout.name.clone();
-        let start = if current.is_empty() { self.unused_name() } else { current };
+        let start = self.unused_name();
         if let Some(e) = self.editor.as_mut() {
             e.asking = Some((NameFor::Save, start));
             e.ask_problem.clear();
@@ -482,7 +535,7 @@ impl CompositePlugin {
     }
 
     fn ask_rename(&mut self) {
-        let old = Some(self.saved_match()).filter(|m| !m.is_empty()).unwrap_or_else(|| self.layout.name.clone());
+        let old = self.edited().name.clone();
         if self.names().contains(&old) {
             if let Some(e) = self.editor.as_mut() {
                 e.asking = Some((NameFor::Rename(old.clone()), old));
@@ -498,16 +551,10 @@ impl CompositePlugin {
         if name.is_empty() {
             return;
         }
-        let same = match &purpose {
-            NameFor::Save => name == self.layout.name,
-            NameFor::Rename(old) => {
-                if name == *old {
-                    return;
-                }
-                false
-            }
-        };
-        if !same && self.names().contains(&name) {
+        if matches!(&purpose, NameFor::Rename(old) if name == *old) {
+            return;
+        }
+        if self.names().contains(&name) {
             if let Some(e) = self.editor.as_mut() {
                 e.replacing = Some((purpose, name));
             }
@@ -532,42 +579,60 @@ impl CompositePlugin {
         }
     }
 
-    fn delete_shown(&mut self, host: &mut dyn Host) {
-        let name = Some(self.saved_match()).filter(|m| !m.is_empty()).unwrap_or_else(|| self.layout.name.clone());
-        if self.names().contains(&name) {
-            self.delete_layout(host, &name);
-        }
-    }
 
     // ── Which streams are in it ───────────────────────────────────────
 
-    /// (source id, name, running) of everything the Streams list shows.
-    fn stream_entries(&self) -> Vec<(String, String, bool)> {
+    /// Everything the Streams list shows.
+    fn stream_entries(&self) -> Vec<Entry> {
         let running = self.streams();
-        let mut entries: Vec<(String, String, bool)> = Vec::new();
+        let known = |id: &str| self.cameras.iter().find(|c| c.id == id);
+        let entry = |id: &str, saved: &str| {
+            let live = running.iter().find(|r| r.0 == id);
+            let camera = known(id);
+            let name = live.map(|r| r.1.as_str()).or(camera.map(|c| c.name.as_str())).filter(|n| !n.is_empty()).unwrap_or(if saved.is_empty() { id } else { saved });
+            Entry { id: id.into(), name: name.into(), running: live.is_some(), camera: camera.cloned() }
+        };
         // the tiles of the layout first, the front one on top
-        for tile in self.layout.tiles.iter().rev() {
-            let live = running.iter().find(|r| r.0 == tile.source_id);
-            let name = live.map(|r| r.1.clone()).unwrap_or_else(|| if tile.name.is_empty() { tile.source_id.clone() } else { tile.name.clone() });
-            entries.push((tile.source_id.clone(), name, live.is_some()));
-        }
-        for (sid, name, _) in running {
-            if !entries.iter().any(|e| e.0 == sid) {
-                entries.push((sid, name, true));
+        let mut entries: Vec<Entry> = self.edited().tiles.iter().rev().map(|t| entry(&t.source_id, &t.name)).collect();
+        for id in self.cameras.iter().filter(|c| c.used).map(|c| &c.id).chain(running.iter().map(|r| &r.0)) {
+            if !entries.iter().any(|e| e.id == *id) {
+                entries.push(entry(id, ""));
             }
         }
         entries
     }
 
+    /// The sources that could be put in, by the list's order.
+    fn addable(&self) -> Vec<&CameraInfo> {
+        self.cameras.iter().filter(|c| !c.used).collect()
+    }
+
+    /// The row of Add a camera that was picked: one of addable(), or a new source after them.
+    fn add_camera(&mut self, host: &mut dyn Host, at: usize) {
+        let Some((id, name)) = self.addable().get(at).map(|c| (c.id.clone(), c.name.clone())) else { return host.use_in_picture(None, true) };
+        host.use_in_picture(Some(&id), true);
+        self.put(host, &id, &name, true);
+    }
+
+    /// Host::use_in_picture's new source is there.
+    fn camera_added(&mut self, host: &mut dyn Host, id: &str) {
+        self.cameras = host.cameras();
+        if !self.edited().tiles.iter().any(|t| t.source_id == id) {
+            let name = self.name_of(id);
+            self.put(host, id, &name, true);
+        }
+    }
+
     fn put(&mut self, host: &mut dyn Host, source_id: &str, name: &str, on: bool) {
-        let at = self.layout.tiles.iter().position(|t| t.source_id == source_id);
-        let mut tiles: Vec<Tile> = self.layout.tiles.iter().filter(|t| t.source_id != source_id).cloned().collect();
+        let at = self.edited().tiles.iter().position(|t| t.source_id == source_id);
+        let mut tiles: Vec<Tile> = self.edited().tiles.iter().filter(|t| t.source_id != source_id).cloned().collect();
         let mut picked = tiles.len() as i64 - 1;
         if !on {
             // the eye off: the stream leaves the picture, and its tile is remembered for as long as the window is open
-            if let (Some(i), Some(e)) = (at, self.editor.as_mut()) {
+            let taken = at.map(|i| (i, self.edited().tiles[i].clone()));
+            if let (Some(taken), Some(e)) = (taken, self.editor.as_mut()) {
                 e.forgotten.retain(|(_, t)| t.source_id != source_id);
-                e.forgotten.push((i, self.layout.tiles[i].clone()));
+                e.forgotten.push(taken);
             }
         } else if tiles.len() < MAX_TILES {
             let back = self.editor.as_mut().and_then(|e| e.forgotten.iter().position(|(_, t)| t.source_id == source_id).map(|p| e.forgotten.remove(p)));
@@ -583,7 +648,7 @@ impl CompositePlugin {
             }
         }
         self.select(if on { picked } else { -1 });
-        self.set_layout(host, Layout { tiles, ..self.layout.clone() });
+        self.edit(host, Layout { tiles, ..self.edited().clone() });
     }
 
     // ── The picked stream ─────────────────────────────────────────────
@@ -604,26 +669,26 @@ impl CompositePlugin {
 
     /// The stream on row `from` of the Streams list (the front layer first) dragged to row `to`.
     fn move_layer(&mut self, host: &mut dyn Host, from: usize, to: usize) {
-        let n = self.layout.tiles.len();
+        let n = self.edited().tiles.len();
         if from >= n || to >= n || from == to {
             return;
         }
         let (index, step) = ((n - 1 - from) as i64, from as i64 - to as i64);
         let picked = self.editor.as_ref().map_or(-1, |e| e.selected);
-        let tiles = composite::raised(&self.layout.tiles, index, step);
+        let tiles = composite::raised(&self.edited().tiles, index, step);
         // whoever was picked stays picked, wherever its layer went
-        let id = usize::try_from(picked).ok().and_then(|i| self.layout.tiles.get(i)).map(|t| t.source_id.clone());
+        let id = usize::try_from(picked).ok().and_then(|i| self.edited().tiles.get(i)).map(|t| t.source_id.clone());
         let now = id.and_then(|id| tiles.iter().position(|t| t.source_id == id)).map_or(-1, |i| i as i64);
         self.select(now);
-        self.set_layout(host, Layout { tiles, ..self.layout.clone() });
+        self.edit(host, Layout { tiles, ..self.edited().clone() });
     }
 
     fn restack(&mut self, host: &mut dyn Host, step: i64) {
         let index = self.editor.as_ref().map_or(-1, |e| e.selected);
-        let tiles = composite::raised(&self.layout.tiles, index, step);
+        let tiles = composite::raised(&self.edited().tiles, index, step);
         let to = (index + step).max(0).min(tiles.len() as i64 - 1);
         self.select(to);
-        self.set_layout(host, Layout { tiles, ..self.layout.clone() });
+        self.edit(host, Layout { tiles, ..self.edited().clone() });
     }
 
     // ── Background ────────────────────────────────────────────────────
@@ -646,21 +711,21 @@ impl CompositePlugin {
         }
         if let (true, Some(path)) = (ok, data.get("path").and_then(Value::as_str)) {
             let picture = path.to_string();
-            self.set_layout(host, Layout { picture, ..self.layout.clone() });
+            self.edit(host, Layout { picture, ..self.edited().clone() });
         }
         true
     }
 
     fn colour_changed(&mut self, host: &mut dyn Host, channel: usize, value: u8) {
         let target = self.editor.as_ref().map_or("", |e| e.colour);
-        let current = if target == "border" { self.picked().map(|t| t.border_colour.clone()) } else { Some(self.layout.background.clone()) };
+        let current = if target == "border" { self.picked().map(|t| t.border_colour.clone()) } else { Some(self.edited().background.clone()) };
         let Some(mut rgb) = current.map(|c| hex_channels(&c)) else { return };
         rgb[channel.min(2)] = value;
         let colour = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
         if target == "border" {
             self.edit_picked(host, |t| t.border_colour = colour);
         } else if target == "background" {
-            self.set_layout(host, Layout { background: colour, ..self.layout.clone() });
+            self.edit(host, Layout { background: colour, ..self.edited().clone() });
         }
     }
 
@@ -669,10 +734,14 @@ impl CompositePlugin {
     /// Everything the window shows, as it is now (a preset or a shortcut may have changed the picture).
     pub(super) fn editor_props(&self) -> Value {
         let Some(e) = &self.editor else { return json!({}) };
-        let layout = &Layout { tiles: self.shown_tiles(), ..self.layout.clone() };
+        let layout = &Layout { tiles: self.shown_tiles(), ..self.edited().clone() };
         let names = self.names();
-        let matched = self.saved_match();
-        let current = names.iter().position(|n| *n == matched).map_or(-1, |i| i as i64);
+        let (saved, matched) = (names.contains(&self.edited().name), !self.saved_as(self.edited()).is_empty());
+        let layouts: Vec<Value> = self.layouts.iter().map(|l| {
+            let boxes: Vec<Value> = l.tiles.iter().map(|t| json!({"x": t.x, "y": t.y, "w": t.w, "h": t.h})).collect();
+            let picked = l.name == self.edited().name;
+            json!({"name": l.name, "picked": picked, "changed": picked && !matched, "on-now": self.on && l.name == self.layout.name, "boxes": boxes})
+        }).collect();
         let streams = self.streams();
         let live: Vec<&str> = streams.iter().map(|s| s.0.as_str()).collect();
         // A running stream's name as it is now, else the one it had when it was put in
@@ -690,12 +759,15 @@ impl CompositePlugin {
             json!({"x": t.x + across * t.w, "y": t.y + down * t.h, "corner": name.len() == 2, "wide": *name == "t" || *name == "b",
                    "hot": dragged || (e.hover.0 == e.selected && e.hover.1 == *name)})
         }).collect()).unwrap_or_default();
-        let rows: Vec<Value> = self.stream_entries().into_iter().map(|(sid, name, running)| {
-            let status = if running { tr("Streaming") } else { tr("Not streaming") };
-            let at = layout.tiles.iter().position(|t| t.source_id == sid);
-            json!({"text": name, "status": status, "streaming": running, "dim": !running, "on": at.is_some(), "layer": at.is_some(), "locked": at.is_some_and(|i| layout.tiles[i].locked),
-                   "picked": at.is_some_and(|i| i as i64 == e.selected)})
+        let rows: Vec<Value> = self.stream_entries().into_iter().map(|e| {
+            let at = layout.tiles.iter().position(|t| t.source_id == e.id);
+            let mut row = e.row();
+            row["on"] = json!(at.is_some());
+            row["locked"] = json!(at.is_some_and(|i| layout.tiles[i].locked));
+            row["picked"] = json!(at.is_some_and(|i| Some(i) == usize::try_from(self.editor.as_ref().map_or(-1, |e| e.selected)).ok()));
+            row
         }).collect();
+        let addable = self.addable();
         let picture_name = if layout.picture.is_empty() {
             tr("None")
         } else {
@@ -710,11 +782,10 @@ impl CompositePlugin {
         let mut props = json!({
             "canvas-width": w,
             "canvas-height": h,
-            "layout-items": names,
-            "layout-current": current,
-            "layout-enabled": !names.is_empty(),
-            "saved": !matched.is_empty(),
-            "starts-enabled": !streams.is_empty(),
+            "layouts": layouts,
+            "saved": saved,
+            "changed": saved && !matched,
+            "starts-enabled": !self.to_arrange().is_empty(),
             "tiles": tiles,
             "selected": index,
             "selected-tile": picked.map_or_else(|| json!({"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0, "missing": false, "name": "", "gone": "", "hover": false}), |t| json!({
@@ -728,7 +799,6 @@ impl CompositePlugin {
         });
         let side = json!({
             "streams": rows,
-            "few-streams": streams.len() < 2,
             "tile-shown": picked.is_some(),
             "zoom": picked.map_or(100.0, |t| (t.zoom * 100.0).round()),
             "zoom-max": self.max_zoom * 100.0,
@@ -772,7 +842,17 @@ impl CompositePlugin {
         if let (Value::Object(all), Value::Object(side)) = (&mut props, side) {
             all.extend(side);
             // outside the json! above, which is at its recursion limit
+            if let Value::Object(switching) = self.switching_props() {
+                all.extend(switching);
+            }
             all.insert("tile-cut-out".into(), json!(picked.is_some_and(|t| t.cut_out)));
+            all.insert("cut-out-text".into(), json!(self.cut_out_note.as_deref().unwrap_or_default()));
+            all.insert("deleted-name".into(), json!(self.deleted.as_ref().map_or("", |(_, l)| l.name.as_str())));
+            all.insert("deleted-at".into(), json!(self.deleted.as_ref().map_or(-1, |(at, _)| *at as i64)));
+            all.insert("add-items".into(), json!(addable.iter().map(|c| c.name.clone()).chain([tr("Add a source")]).collect::<Vec<_>>()));
+            all.insert("add-icons".into(), json!(addable.iter().map(|c| c.icon.as_str()).chain(["plus"]).collect::<Vec<_>>()));
+            all.insert("add-enabled".into(), json!(self.cameras.iter().filter(|c| c.used).count() < MAX_TILES));
+            all.insert("picked-name".into(), json!(self.edited().name));
             all.insert("ask-problem".into(), json!(e.ask_problem));
             all.insert("picture-problem".into(), json!(if e.compositor.picture_missing() { tr("Can't open that picture") } else { String::new() }));
         }
@@ -791,12 +871,16 @@ impl CompositePlugin {
         let flag = |i: usize| event.args.get(i).and_then(Value::as_bool).unwrap_or(false);
         let text = |i: usize| event.args.get(i).and_then(Value::as_str).unwrap_or_default();
         match event.callback.as_str() {
-            "closed" => {
-                self.editor = None;
-                host.cancel_schedule(T_PREVIEW);
+            "shown" => return self.open_editor(host),
+            "closed" => return self.close_editor(host),
+            "picked" => return self.picked_for_camera(host),
+            "put-on" => return self.put_on(host),
+            "take-off" => return self.set_on(host, false),
+            "layout-picked" => {
+                self.pick(host, text(0));
                 return;
             }
-            "close-clicked" => return host.close_window(WINDOW),
+            "camera-added" => return self.camera_added(host, text(0)),
             // kind, x, y, width, height, right button, ctrl, shift, alt
             "pointer" => {
                 if let Some(e) = self.editor.as_mut() {
@@ -837,26 +921,66 @@ impl CompositePlugin {
             "crop-reset" => self.set_crop(host, "reset", 0.0, false),
             "swap-picked" => self.swap_picked(host, number(0) as i64),
             "stream-picked" | "stream-locked" => {
-                let Some((sid, ..)) = self.stream_entries().get(number(0) as usize).cloned() else { return };
-                let Some(at) = self.layout.tiles.iter().position(|t| t.source_id == sid) else { return };
+                let Some(sid) = self.stream_entries().get(number(0) as usize).map(|e| e.id.clone()) else { return };
+                let Some(at) = self.edited().tiles.iter().position(|t| t.source_id == sid) else { return };
                 if event.callback == "stream-picked" {
                     self.select(at as i64);
                 } else {
-                    self.replace_tile(host, at as i64, Tile { locked: flag(1), ..self.layout.tiles[at].clone() });
+                    self.replace_tile(host, at as i64, Tile { locked: flag(1), ..self.edited().tiles[at].clone() });
                 }
             }
             "stream-moved" => self.move_layer(host, number(0) as usize, number(1) as usize),
             "start-from" => self.start_from(host, number(0) as i64),
-            "layout-picked" => {
+            "layout-clicked" => {
                 if let Some(name) = self.names().get(number(0) as usize).cloned() {
-                    self.forget_hidden();
-                    self.select(-1);
-                    self.pick(host, &name);
+                    self.open_layout(host, &name);
                 }
             }
+            "layout-moved" => self.move_layout(host, number(0) as usize, number(1) as usize),
             "save-clicked" => self.ask_save(),
+            "update-clicked" => {
+                let name = self.edited().name.clone();
+                if self.names().contains(&name) {
+                    self.save_layout(host, &name);
+                }
+            }
             "rename-clicked" => self.ask_rename(),
-            "delete-clicked" => self.delete_shown(host),
+            "copy-clicked" => {
+                let name = self.edited().name.clone();
+                self.copy_layout(host, &name);
+            }
+            "delete-clicked" => {
+                let name = self.edited().name.clone();
+                self.delete_layout(host, &name);
+            }
+            "undo-clicked" => self.bring_back(host),
+            "director-toggled" => return self.set_director(host, flag(0)),
+            "pick-shows-toggled" => {
+                self.pick_shows = flag(0);
+                host.schedule_save();
+            }
+            "transition-picked" => {
+                if let Some(kind) = TransitionKind::ALL.get(number(0) as usize) {
+                    self.transition.kind = *kind;
+                    host.schedule_save();
+                }
+            }
+            "ease-picked" => {
+                if let Some(ease) = Ease::ALL.get(number(0) as usize) {
+                    self.transition.ease = *ease;
+                    host.schedule_save();
+                }
+            }
+            "transition-length-moved" => {
+                self.transition.ms = (number(0).round() as i64).clamp(i64::from(crate::transition::MIN_MS), i64::from(crate::transition::MAX_MS)) as u32;
+                host.schedule_save();
+            }
+            "add-camera" => self.add_camera(host, number(0) as usize),
+            "take-out" => {
+                if let Some(id) = self.stream_entries().get(number(0) as usize).map(|e| e.id.clone()) {
+                    host.use_in_picture(Some(&id), false);
+                }
+            }
             "name-entered" => self.name_entered(host, text(0)),
             "name-cancelled" => {
                 if let Some(e) = self.editor.as_mut() {
@@ -870,8 +994,8 @@ impl CompositePlugin {
                 }
             }
             "stream-toggled" => {
-                if let Some((sid, name, _)) = self.stream_entries().get(number(0) as usize).cloned() {
-                    self.put(host, &sid, &name, flag(1));
+                if let Some((id, name)) = self.stream_entries().get(number(0) as usize).map(|e| (e.id.clone(), e.name.clone())) {
+                    self.put(host, &id, &name, flag(1));
                 }
             }
             "zoom-moved" => {
@@ -900,10 +1024,10 @@ impl CompositePlugin {
             }
             "channel-moved" => self.colour_changed(host, number(0) as usize, number(1).round().clamp(0.0, 255.0) as u8),
             "picture-clicked" => self.ask_picture(host),
-            "no-picture" => self.set_layout(host, Layout { picture: String::new(), ..self.layout.clone() }),
+            "no-picture" => self.edit(host, Layout { picture: String::new(), ..self.edited().clone() }),
             _ => return,
         }
-        if self.editor.as_ref().is_some_and(|e| usize::try_from(e.selected).is_ok_and(|i| i >= self.layout.tiles.len())) {
+        if self.editor.as_ref().is_some_and(|e| usize::try_from(e.selected).is_ok_and(|i| i >= self.edited().tiles.len())) {
             self.select(-1);
         }
         self.show_editor(host);
@@ -916,7 +1040,7 @@ impl CompositePlugin {
         }
         let frames = self.frames_now();
         let (full_w, full_h) = self.size();
-        let layout = self.shown_layout();
+        let layout = self.as_drawn(self.edited());
         let Some(e) = self.editor.as_mut() else { return };
         let width = (e.area.0.round() as u32).clamp(16, PREVIEW_MAX_W);
         let height = (((width as f64) * full_h as f64 / full_w as f64).round() as u32).max(9);
@@ -928,6 +1052,13 @@ impl CompositePlugin {
             if e.compositor.picture_missing() != before {
                 self.show_editor(host);
             }
+        }
+        let Some(e) = self.editor.as_mut() else { return };
+        let drawn: Vec<String> = frames.keys().cloned().collect();
+        if e.drawn != drawn {
+            // A tile says when its stream has no picture, which nothing but the picture tells
+            e.drawn = drawn;
+            self.show_editor(host);
         }
         let Some(e) = self.editor.as_mut() else { return };
         if let Some(picture) = e.compositor.render(&frames, PixelFormat::Rgba) {

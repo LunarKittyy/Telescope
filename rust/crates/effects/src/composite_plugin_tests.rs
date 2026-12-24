@@ -138,7 +138,7 @@ impl Rig {
     }
 
     fn switch(&mut self, on: bool) {
-        self.plugin.on_ui(&mut self.host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(on)] });
+        self.plugin.set_on(&mut self.host, on);
     }
 
     /// The frame as the plugin's step in source_id's stream hands it on.
@@ -159,12 +159,6 @@ impl Rig {
 
     fn draw_stalled(&self, now: u64) -> bool {
         self.plugin.shared.draw_stalled(now)
-    }
-
-    fn current_text(&self) -> String {
-        let props = self.plugin.card_props();
-        let i = props["layout-current"].as_i64().unwrap();
-        if i < 0 { String::new() } else { props["layout-items"][i as usize].as_str().unwrap().to_string() }
     }
 }
 
@@ -353,14 +347,33 @@ fn with_one_stream_running_or_switched_off_frames_go_through() {
 }
 
 #[test]
+fn a_camera_that_only_carries_the_picture_is_never_shown_in_its_place() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("b", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("c", "", 0.5, 0.0, 0.5, 1.0)]));
+    let frame = solid([255, 0, 0], (180, 320));
+    let green = |f: &Frame| px(f, 90, 80) == [0, 255, 0] && px(f, 90, 240) != [255, 0, 0];
+    assert!(green(&r.process(&frame, "a")), "the one camera there is in its place, the other empty");
+    // The last camera of the layout drops: the picture stays, without them
+    r.store.frames.lock().unwrap()[1].frame.time_ns = monotonic_ns() - (STALE_S * 2e9) as u64;
+    let out = r.process(&frame, "a");
+    assert!([80, 240].iter().all(|x| px(&out, 90, *x) != [255, 0, 0]));
+    // A picture that never went out leaves Telescope its camera
+    r.switch(false);
+    r.switch(true);
+    assert!(same(&r.process(&frame, "a"), &frame));
+}
+
+#[test]
 fn layouts_are_saved_picked_renamed_and_deleted() {
     let mut r = rig();
     r.two_streams(0.0);
     assert_eq!(r.plugin.save_layout(&mut r.host, "  Side by side "), "Side by side");
-    assert!(r.plugin.saved_match() == "Side by side" && r.current_text() == "Side by side");
+    let shown = |r: &Rig| r.host.picture.as_ref().unwrap().layout.clone();
+    assert!(r.plugin.saved_match() == "Side by side" && shown(&r) == "Side by side");
     r.plugin.set_layout(&mut r.host, Layout::named("Side by side", vec![Tile::new("a")]));
     // changed since
-    assert!(r.plugin.saved_match().is_empty() && r.plugin.card_props()["layout-current"] == -1);
+    assert!(r.plugin.saved_match().is_empty() && shown(&r).is_empty());
     r.plugin.save_layout(&mut r.host, "Just one");
     assert!(r.plugin.pick(&mut r.host, "Side by side") && r.plugin.layout().tiles.len() == 2);
     r.host.events.clear();
@@ -381,14 +394,14 @@ fn settings_and_presets_bring_the_picture_back() {
     let mut other = rig();
     other.plugin.set_config(&saved).unwrap();
     other.plugin.on_event(&mut other.host, &Event::StreamsChanged { count: 2 });
-    assert!(other.plugin.get_config() == saved && other.plugin.card_props()["on"] == true);
+    assert!(other.plugin.get_config() == saved && other.host.picture.as_ref().unwrap().on);
     // what a preset saved, and a layout list that's changed since
     let mut preset = saved.clone();
     preset["layouts"] = json!([]);
     r.plugin.set_layout(&mut r.host, Layout::default());
     r.switch(false);
     r.plugin.apply_preset(&mut r.host, &preset).unwrap();
-    assert!(r.plugin.layout() == other.plugin.layout() && r.plugin.card_props()["on"] == true);
+    assert!(r.plugin.layout() == other.plugin.layout() && r.host.picture.as_ref().unwrap().on);
     // a preset leaves the saved layouts alone
     assert_eq!(r.plugin.names(), ["Two"]);
 }
@@ -519,21 +532,6 @@ fn nothing_is_drawn_while_nobody_needs_the_picture() {
 }
 
 #[test]
-fn reset_clears_the_picture_and_keeps_the_switch_and_saved_layouts() {
-    let mut r = rig();
-    r.two_streams(0.0);
-    r.plugin.save_layout(&mut r.host, "Two");
-    assert!(r.plugin.reset_shown());
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "reset-clicked".into(), args: vec![] });
-    assert!(r.plugin.layout().tiles.is_empty());
-    assert_eq!(r.plugin.get_config()["on"], true);
-    assert_eq!(r.plugin.names(), ["Two"]);
-    assert!(!r.plugin.reset_shown());
-    assert!(r.host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"reset-shown\":false")));
-    assert!(r.host.calls.iter().any(|c| c == "schedule_save"));
-}
-
-#[test]
 fn the_auto_director_works_only_while_on_and_switches_layouts_on_hands() {
     let mut r = rig();
     r.two_streams(0.0);
@@ -543,9 +541,9 @@ fn the_auto_director_works_only_while_on_and_switches_layouts_on_hands() {
     r.plugin.set_layout(&mut r.host, two("b", "a"));
     r.plugin.save_layout(&mut r.host, "B big");
     r.plugin.pick(&mut r.host, "A big");
-    assert_eq!(r.plugin.card_props()["director"], false, "off by default");
+    assert_eq!(r.plugin.switching_props()["director"], false, "off by default");
     assert!(!r.host.calls.iter().any(|c| c == "want_people composite true"));
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
     assert!(r.host.calls.iter().any(|c| c == "want_people composite true"), "asks for people on every stream");
     assert_eq!(r.plugin.get_config()["director"], true);
     // hands on b for long enough: B big goes on; the pick at the start is long past
@@ -558,7 +556,7 @@ fn the_auto_director_works_only_while_on_and_switches_layouts_on_hands() {
     // the director's own switch is not a hand pick: A big stays home
     assert_eq!(r.plugin.director.home(), "A big");
     // off: nothing asked for any more
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
     assert_eq!(r.host.calls.iter().rev().find(|c| c.starts_with("want_people composite")).map(String::as_str), Some("want_people composite false"));
     r.plugin.direct(&mut r.host, 100.0);
     assert_eq!(r.plugin.layout().name, "A big", "off puts the layout picked by hand back, and it changes nothing after that");
@@ -634,7 +632,7 @@ fn the_auto_director_saves_the_layout_picked_by_hand_follows_a_rename_and_puts_i
     r.plugin.set_layout(&mut r.host, two("b", "a"));
     r.plugin.save_layout(&mut r.host, "B big");
     r.plugin.pick(&mut r.host, "A big");
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
     r.plugin.director.picked(0.0, "A big");
     for t in 0..8 {
         r.plugin.director.hear(10.0 + t as f64 * 0.5, "b", true);
@@ -646,12 +644,12 @@ fn the_auto_director_saves_the_layout_picked_by_hand_follows_a_rename_and_puts_i
     r.plugin.rename_layout(&mut r.host, "A big", "Talking");
     assert_eq!(r.plugin.director.home(), "Talking");
     // off while cut: the picture is back on the one picked by hand
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
     assert_eq!(r.plugin.layout().name, "Talking");
     // a card with one layout left can still switch it off
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
     r.plugin.delete_layout(&mut r.host, "B big");
-    assert_eq!(r.plugin.card_props()["director-enabled"], true);
+    assert_eq!(r.plugin.switching_props()["director-enabled"], true);
     assert_eq!(r.host.calls.iter().rev().find(|c| c.starts_with("want_people composite")).map(String::as_str), Some("want_people composite false"), "no pose work without two layouts");
 }
 
@@ -721,7 +719,7 @@ fn a_stream_joining_in_the_middle_of_a_transition_does_not_end_it() {
 #[test]
 fn a_preset_without_a_transition_leaves_the_cards_alone_and_one_with_its_own_uses_it() {
     let mut r = with_saved_layout();
-    let ui = |r: &mut Rig, callback: &str, arg: f64| r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: callback.into(), args: vec![json!(arg)] });
+    let ui = |r: &mut Rig, callback: &str, arg: f64| r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: callback.into(), args: vec![json!(arg)] });
     ui(&mut r, "transition-picked", TransitionKind::ALL.iter().position(|k| *k == TransitionKind::Slide).unwrap() as f64);
     let old = json!({"on": true, "layout": {"name": "Big", "tiles": [{"source_id": "a", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}]}});
     r.plugin.apply_preset(&mut r.host, &old).unwrap();
@@ -747,7 +745,7 @@ fn reduced_motion_fades_briefly_and_off_cuts() {
 #[test]
 fn the_transition_is_set_from_the_card_saved_and_clamped() {
     let mut r = rig();
-    let ui = |r: &mut Rig, callback: &str, arg: f64| r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: callback.into(), args: vec![json!(arg)] });
+    let ui = |r: &mut Rig, callback: &str, arg: f64| r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: callback.into(), args: vec![json!(arg)] });
     assert_eq!(r.plugin.get_config()["transition"], json!({"kind": "glide", "ms": 600, "ease": "springy"}));
     ui(&mut r, "transition-picked", TransitionKind::ALL.iter().position(|k| *k == TransitionKind::Slide).unwrap() as f64);
     ui(&mut r, "ease-picked", 2.0);
@@ -983,7 +981,7 @@ fn the_director_comes_home_to_the_picture_as_it_was_edited() {
         r.plugin.set_layout(&mut r.host, big(a, b));
         r.plugin.save_layout(&mut r.host, name);
     }
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
     r.plugin.pick(&mut r.host, "A big");
     r.plugin.director.picked(0.0, "A big");
     let mut edited = r.plugin.layout().clone();
@@ -999,7 +997,7 @@ fn the_director_comes_home_to_the_picture_as_it_was_edited() {
     // Switched off while away, it comes home to the same
     r.direct_with_hands(40.0, 50.0, true);
     assert_eq!(shown(&r).0, "B big");
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(false)] });
     assert_eq!(shown(&r), ("A big".to_string(), 0.6));
 }
 
@@ -1012,7 +1010,7 @@ fn a_preset_that_leaves_the_layout_doesnt_strand_the_picture_on_the_directors_cu
         r.plugin.set_layout(&mut r.host, big(a, b));
         r.plugin.save_layout(&mut r.host, name);
     }
-    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
+    r.plugin.on_ui(&mut r.host, &UiEvent { ui: "editor".into(), callback: "director-toggled".into(), args: vec![json!(true)] });
     r.plugin.pick(&mut r.host, "A big");
     r.plugin.director.picked(0.0, "A big");
     let keep = r.plugin.preset_config_with(&[("layout".into(), "keep".into())]);
