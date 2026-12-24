@@ -5,6 +5,7 @@
 
 use crate::pool::Pool;
 use crate::transfers;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -107,6 +108,36 @@ pub(crate) enum Fault {
 
 // wgpu compares devices by id alone, and two instances hand out the same ids, so each connection gets its own number
 static NEXT_SERIAL: AtomicU64 = AtomicU64::new(1);
+
+thread_local! {
+    /// The first error of each `CardErrors` that is catching on this thread, the innermost last.
+    static CAUGHT: RefCell<Vec<Option<String>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Catches what the card refuses on this thread until it goes. wgpu's own error scopes keep an entry for every thread that ever used one, and each stream has new threads.
+struct CardErrors(());
+
+impl CardErrors {
+    fn catch() -> CardErrors {
+        CAUGHT.with_borrow_mut(|c| c.push(None));
+        CardErrors(())
+    }
+
+    /// Keeps the error for whoever is catching on this thread; false when nobody is.
+    fn take(e: &wgpu::Error) -> bool {
+        CAUGHT.with_borrow_mut(|c| c.last_mut().map(|first| { first.get_or_insert_with(|| e.to_string()); }).is_some())
+    }
+
+    fn first(self) -> Option<String> {
+        CAUGHT.with_borrow_mut(|c| c.last_mut().and_then(Option::take))
+    }
+}
+
+impl Drop for CardErrors {
+    fn drop(&mut self) {
+        CAUGHT.with_borrow_mut(|c| c.pop());
+    }
+}
 
 pub struct Gpu {
     serial: u64,
@@ -460,7 +491,7 @@ impl Gpu {
 
     fn on(device: wgpu::Device, queue: wgpu::Queue, adapter_name: String, wait_limit: std::time::Duration) -> Gpu {
         // Without this a mistake in a plugin's shader that slips past the checks would end the app
-        device.on_uncaptured_error(Arc::new(|e: wgpu::Error| log::error!("Graphics card error: {e}")));
+        device.on_uncaptured_error(Arc::new(|e: wgpu::Error| if !CardErrors::take(&e) { log::error!("Graphics card error: {e}") }));
 
         let convert_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("convert"),
@@ -660,9 +691,8 @@ impl Gpu {
 
     /// Runs work that sends pictures to the card with the card's errors caught: a refused allocation or write comes out as an error, not only a line in the log with the card's old contents left to be used.
     fn scoped<T>(&self, work: impl FnOnce() -> T) -> Result<T, String> {
-        let scopes: Vec<_> = [wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::Validation].into_iter().map(|f| self.device.push_error_scope(f)).collect();
+        let errors = CardErrors::catch();
         let out = work();
-        let errors: Vec<String> = scopes.into_iter().rev().filter_map(|scope| pollster::block_on(scope.pop())).map(|e| e.to_string()).collect();
         match errors.first() {
             Some(first) => Err(format!("the card refused a picture ({first})")),
             None => Ok(out),
@@ -888,7 +918,7 @@ impl Gpu {
             }, t.size());
         }
         // A refused submission leaves a reused buffer holding another picture, so every error from here on is caught and the buffer isn't kept
-        let scopes: Vec<_> = [wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::Validation].into_iter().map(|f| self.device.push_error_scope(f)).collect();
+        let errors = CardErrors::catch();
         #[cfg(test)]
         let fault = self.fault();
         #[cfg(test)]
@@ -917,7 +947,6 @@ impl Gpu {
         if matches!(fault, Some(Fault::Lost)) {
             self.lost.store(true, Ordering::SeqCst);
         }
-        let errors: Vec<String> = scopes.into_iter().rev().filter_map(|scope| pollster::block_on(scope.pop())).map(|e| e.to_string()).collect();
         if let Some(first) = errors.first() {
             return Err(format!("the card refused the readback ({first})"));
         }
@@ -2396,7 +2425,7 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
     let params = shader::pack_uniforms(&step.wgsl, &step.uniforms)?;
     let has_uniforms = !params.is_empty();
     validate(&src)?;
-    let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let errors = CardErrors::catch();
     let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("plugin shader"),
         source: wgpu::ShaderSource::Wgsl(src.clone().into()),
@@ -2446,7 +2475,7 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
     // With a blur the group is made for each frame, as its copies are new each time
     let extras = extras_layout.as_ref().filter(|_| blur_bindings.is_none() && kinds.is_empty()).map(|l| extras_group(gpu, l, ubuf.as_ref(), &views, &[]));
     let blur = (blur_bindings.is_some() || step.textures.iter().any(|(n, _)| n == shader::ROOM_PICTURE)).then(|| BlurKit::new(gpu));
-    if let Some(e) = pollster::block_on(scope.pop()) {
+    if let Some(e) = errors.first() {
         return Err(e.to_string());
     }
     let n = views.len();
