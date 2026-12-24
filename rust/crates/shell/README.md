@@ -52,9 +52,10 @@ Reading and writing Slint's compiled document is in `vendor/slint-interpreter/sa
 `asleep.rs` runs ten seconds after the window went into the tray. It drops the window's elements, its compiled document and, once nothing streams, the graphics card. `State` holds no Slint types and plugins, streams and sound carry on without the window. A click reads the saved document and rebuilds the window with the same values, scrolling and typed text.
 
 - Values set while the window is away are stored and applied on the next click. `get_property` returns the latest one. An `invoke` rebuilds the window out of sight first, which takes about a tenth of a second and most of its memory for the next ten seconds. Don't use it for something that happens regularly in the tray.
-- The document and the elements are allocated in `core::zone`. In the normal heap their memory would stay in the process after the drop, held by small blocks between the freed ones.
 - `Spoken` is quiet while the window is rebuilt, or a screen reader would read out every status in it.
 - `scenes OUT --hidden` drops and rebuilds the window of every scene and lists what isn't as it was. `scenes_after_hiding.rs` does it for a few of them.
+- A list whose rows moved while the window was away gives each row back what was its own, and a `changed` handler runs when what it watches isn't what it last saw. Both work as in a window that was only hidden (`tray_return.rs`).
+- Hiding also destroys the native window, as Wayland always does. The graphics card can only go once that window is gone. On Windows it stays while Settings or another window it owns is open, and on X11 after a start in the tray until the window was open once.
 - The main window isn't dropped while a dialog, a Settings window, a pop-out or a plugin window is open. Code that opens another window calls `asleep::ready` first, because that window reads the main one's values.
 - For testing, `TELESCOPE_PUT_AWAY` takes a wait in milliseconds, `off` or `keep-card` (everything but the graphics card is dropped). The log has a line for each drop and the time each click took.
 

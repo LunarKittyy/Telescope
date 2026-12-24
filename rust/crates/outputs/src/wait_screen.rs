@@ -153,17 +153,11 @@ fn paint_lens(pm: &mut tiny_skia::Pixmap, c: (f32, f32), k: f32) {
 
 /// A font to draw the name and note with: Inter like the app, else whatever sans the system has. Loaded once, as each load keeps its bytes for good.
 fn find_font(display: bool) -> Option<telescope_core::text::FontArc> {
-    static FONTS: [OnceLock<Option<telescope_core::text::FontArc>>; 2] = [OnceLock::new(), OnceLock::new()];
-    FONTS[usize::from(display)].get_or_init(|| load_font(display)).clone()
-}
-
-fn load_font(display: bool) -> Option<telescope_core::text::FontArc> {
-    let names: &[&str] = if display {
-        &["InterDisplay-Bold.ttf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf", "segoeuib.ttf", "arialbd.ttf"]
-    } else {
-        &["Inter-Regular.ttf", "Inter.ttf", "DejaVuSans.ttf", "segoeui.ttf", "arial.ttf"]
-    };
-    telescope_core::text::font_named(names)
+    static NAME: OnceLock<Option<telescope_core::text::FontArc>> = OnceLock::new();
+    if !display {
+        return telescope_core::text::app_font(telescope_core::text::Weight::Regular);
+    }
+    NAME.get_or_init(|| telescope_core::text::font_named(&["InterDisplay-Bold.ttf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf", "segoeuib.ttf", "arialbd.ttf"])).clone()
 }
 
 /// text centred across the pixmap with its top at top, px high, letters spaced apart by spacing px.
@@ -712,7 +706,7 @@ impl ScreenJob {
             match open.get(i) {
                 Some(frame) => cam.send(frame)?,
                 // Gone again before the wait for the next one
-                None => cam.send(&telescope_core::zone::with(|| frames[i].0.frame()))?,
+                None => cam.send(&frames[i].0.frame())?,
             }
             if let Some(frame) = open.get(i) {
                 i = (i + 1) % frames.len();
@@ -766,8 +760,7 @@ impl Job for ScreenJob {
             // An app still reading what the stream sent keeps the camera at that size, so show the screen at it.
             let size = (self.deps.locked)().unwrap_or_else(|| self.shown.lock().unwrap().0);
             if prepared.as_ref().is_none_or(|p| p.0 != size) {
-                // Apart from the rest, since glibc would keep the drawing's memory
-                match telescope_core::zone::with(|| self.prepare(size.0, size.1)) {
+                match self.prepare(size.0, size.1) {
                     Ok((fmt, frames)) => prepared = Some((size, fmt, frames)),
                     Err(e) => {
                         log::error!("Preparing the wait screen failed: {e}");

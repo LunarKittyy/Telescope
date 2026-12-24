@@ -576,7 +576,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     if let Some(step) = BEFORE_WINDOW.with(|step| step.borrow_mut().take()) {
         step()?;
     }
-    let ui = telescope_core::zone::with(|| def.create()).map_err(|e| e.to_string())?;
+    let ui = def.create().map_err(|e| e.to_string())?;
     drop(def);
     crate::appearance::apply(&ui);
     set_app_icon(&ui);
@@ -2382,6 +2382,8 @@ pub struct AppHooks {
     pub release_memory: fn(),
     /// The same for a pause or a window nobody sees: from a thread of its own, at most once in a few seconds, so it never holds up a frame.
     pub release_memory_soon: fn(),
+    /// Whether anything streams, for the allocator. Told again and again.
+    pub frames_are_coming: fn(bool),
     /// Starts argv on its own, outliving this process.
     pub relaunch: fn(&[String]) -> std::io::Result<()>,
     /// Starts the hidden run that has the windows of these cards saved in the folder (`telescope-rs save-windows FOLDER CARDS`).
@@ -2400,6 +2402,7 @@ pub(crate) fn app_hooks() -> &'static AppHooks {
         commit: || "",
         release_memory: || {},
         release_memory_soon: || {},
+        frames_are_coming: |_| {},
         relaunch: |_| Err(std::io::ErrorKind::Unsupported.into()),
         save_windows: |_, _| Err(std::io::ErrorKind::Unsupported.into()),
     })

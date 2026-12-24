@@ -23,10 +23,6 @@
 //! lists them, --minimized starts in the tray, --after-update and --restarted wait for the old copy to let go of
 //! the lock, --moved-from FOLDER is the unzipped copy the installed one replaced, which it removes once it has started fine.
 
-/// The window's memory has a place of its own, or a hidden one would leave most of it behind
-#[global_allocator]
-static ALLOCATOR: telescope_core::zone::Zoned = telescope_core::zone::Zoned;
-
 #[cfg(target_os = "linux")]
 mod camera_check;
 mod cli;
@@ -627,6 +623,7 @@ fn main() {
     // Before any thread: it sets environment variables for libgphoto2
     // SAFETY: nothing has started a thread yet
     unsafe { telescope_outputs::webcam_capture::prepare_gphoto_environment() };
+    telescope_shell::asleep::drop_hidden_windows();
     #[cfg(windows)]
     {
         use_parent_console();
@@ -638,11 +635,18 @@ fn main() {
         commit: version::commit,
         release_memory: memory::release_freed_memory,
         release_memory_soon: memory::release_freed_memory_soon,
+        frames_are_coming: |coming| {
+            static COMING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if COMING.swap(coming, std::sync::atomic::Ordering::SeqCst) != coming {
+                memory::frames_are_coming(coming);
+            }
+        },
         relaunch: update_guard::launch,
         save_windows: cli::start_saving_windows,
     });
     // Before the decoder and the stream start their threads, which would each get a pool of their own
     telescope_system::memory::limit_malloc_arenas(2);
+    telescope_system::memory::frames_are_coming(false);
     start_logging();
     #[cfg(windows)]
     {

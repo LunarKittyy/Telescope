@@ -82,7 +82,6 @@ pub mod vision;
 pub mod workers;
 pub mod yuv;
 pub mod web;
-pub mod zone;
 
 pub use bus::{BusSender, EventBus};
 pub use event::Event;

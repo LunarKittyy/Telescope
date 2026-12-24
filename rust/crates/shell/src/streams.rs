@@ -482,6 +482,7 @@ impl Window {
             st.upright.lock().unwrap().back(&id); // one that starts again is turned as the panels say
         }
         st.streams.streaming = !s.streams.is_empty();
+        (crate::window::app_hooks().frames_are_coming)(st.streams.streaming);
         st.streams.starting = s.is_starting();
         st.streams.restarting = s.restarting;
         st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
