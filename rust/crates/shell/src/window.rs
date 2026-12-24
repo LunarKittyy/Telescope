@@ -2533,11 +2533,14 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     let started = std::time::Instant::now();
     let first = Cell::new(true);
     let pace = crate::appearance::Pace::default();
-    let noted = window.ui.window().set_rendering_notifier(move |state, _| {
+    let noted = window.ui.window().set_rendering_notifier(move |state, api| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
         }
-        crate::asleep::drawn();
+        crate::asleep::drawn(match api {
+            slint::GraphicsAPI::WGPU30 { device, .. } => Some(device.clone()),
+            _ => None,
+        });
         if first.replace(false) {
             crate::appearance::let_move(weak_ui.clone());
         }

@@ -248,7 +248,7 @@ fn a_window_back_from_the_tray_reads_the_same_and_announces_nothing_old() {
     assert_eq!(w.ui.get_global_property("Motion", "off").unwrap(), slint_interpreter::Value::Bool(true), "nothing fades in a second time");
     w.ui.show().unwrap();
     w.process();
-    telescope_shell::asleep::drawn();
+    telescope_shell::asleep::drawn(None);
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
     assert_eq!(w.ui.get_global_property("Motion", "off").unwrap(), slint_interpreter::Value::Bool(false), "and things move again once it's drawn");
     assert_eq!(spoken(&w.ui), before);

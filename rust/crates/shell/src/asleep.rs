@@ -202,6 +202,10 @@ pub(crate) fn wake(window: &Rc<Window>) {
     NOTED.take();
     SHOWN_AT.set(Some(started));
     bring_back(window, started);
+    if cfg!(windows) && !crate::appearance::untold() && !window.ui.window().has_winit_window() {
+        // Its new native window is white until a frame is on it
+        STILL.set(Some(window.ui.as_weak()));
+    }
     if is_still(&window.ui) {
         crate::frame::cloak(&window.ui, true);
         raise_after(LONGEST);
@@ -228,7 +232,7 @@ fn raise_after(time: Duration) {
 /// The window is about to be drawn. With a renderer that doesn't tell when it has, the end of this turn of the event loop is when.
 pub(crate) fn drawing(ui: &ComponentInstance) {
     if crate::appearance::untold() && is_still(ui) {
-        slint::Timer::single_shot(Duration::ZERO, drawn);
+        slint::Timer::single_shot(Duration::ZERO, || drawn(None));
     }
 }
 
@@ -294,12 +298,19 @@ fn bring_back(window: &Rc<Window>, started: Instant) {
     note("card", started);
 }
 
-/// A frame was drawn: the first after a click goes in the log with where the time went.
-pub fn drawn() {
+/// A frame was drawn, on this card: the first after a click goes in the log with where the time went.
+pub fn drawn(card: Option<slint::wgpu_30::wgpu::Device>) {
     if let Some(ui) = STILL.with_borrow(|s| s.as_ref().and_then(slint::Weak::upgrade)) {
-        // A new native window is drawn once before it's put on the screen
         crate::frame::open_at_once(&ui, true);
-        raise_after(Duration::ZERO);
+        if crate::frame::is_unmapped(&ui) {
+            // Windows throws away what a new native window is given before it's on the screen, so the next frame is the first one it shows
+            crate::frame::cloak(&ui, true);
+            return raise_after(LONGEST);
+        }
+        CURTAIN.with(|t| t.start(slint::TimerMode::SingleShot, Duration::ZERO, move || {
+            crate::frame::wait_until_shown(card.as_ref(), LONGEST);
+            raise();
+        }));
     }
     if let Some(at) = SHOWN_AT.take() {
         let parts = NOTED.take().iter().map(|(part, ms)| format!(", {part} at {ms:.1}")).collect::<String>();

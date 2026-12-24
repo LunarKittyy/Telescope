@@ -33,6 +33,26 @@ pub(crate) fn open_at_once(ui: &ComponentInstance, on: bool) {
     let _ = (ui, on);
 }
 
+/// Windows only: the native window is there and not on the screen yet.
+pub(crate) fn is_unmapped(ui: &ComponentInstance) -> bool {
+    use slint::{winit_030::WinitWindowAccessor, ComponentHandle};
+    cfg!(windows) && ui.window().with_winit_window(|w| w.is_visible()).flatten() == Some(false)
+}
+
+/// Windows only: returns once the last frame given to the card is on the window, or after `longest`.
+pub(crate) fn wait_until_shown(card: Option<&slint::wgpu_30::wgpu::Device>, longest: std::time::Duration) {
+    #[cfg(windows)]
+    {
+        if let Some(card) = card {
+            let _ = card.poll(slint::wgpu_30::wgpu::PollType::Wait { submission_index: None, timeout: Some(longest) });
+        }
+        // SAFETY: takes nothing and only waits for the desktop's next picture
+        let _ = unsafe { windows::Win32::Graphics::Dwm::DwmFlush() };
+    }
+    #[cfg(not(windows))]
+    let _ = (card, longest);
+}
+
 #[cfg(windows)]
 fn switch(ui: &ComponentInstance, what: windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE, on: bool) {
     use slint::{winit_030::WinitWindowAccessor, ComponentHandle};
