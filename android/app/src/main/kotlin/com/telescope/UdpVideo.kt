@@ -858,7 +858,7 @@ class UdpVideoClient(
         const val REPAIR_QUEUE = 512     // datagrams waiting to be sent again
         const val REPAIR_BURST = 32 * 1024
         const val SPARE_HASTE = 3.0      // with every piece sent twice, this many times faster on top
-        const val SPARE_AFTER_MS = 10L   // a microwave oven radiates for 10 of every 20 ms (8 of 17 at 60 Hz)
+        const val SPARE_AFTER_MS = 9L    // a microwave oven radiates for 10 of every 20 ms, or 8.3 of 16.7 at 60 Hz: in between, one of the two gets past either
         // What may go out again each second: a share of the pace, so a whole-frame request can't crowd out live video
         fun repairBpsFor(paceBps: Int): Int = if (paceBps <= 0) 8_000_000 else maxOf(2_000_000, paceBps * 3 / 10)
         const val KEEP_FRAMES = 90       // at most this many frames kept for a NACK to ask for again

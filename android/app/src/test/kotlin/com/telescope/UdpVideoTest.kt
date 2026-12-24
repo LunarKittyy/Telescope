@@ -95,7 +95,7 @@ class UdpVideoTest {
             queue.offerSpare(frame, index, 1.0)
             (queue.due() as UdpJob.Spare?)?.let { due.add(it.group to now) }
         }
-        assertEquals((0 until 10).map { it to it + UdpVideoClient.SPARE_AFTER_MS }, due)
+        assertEquals((0 until frame.count - UdpVideoClient.SPARE_AFTER_MS.toInt()).map { it to it + UdpVideoClient.SPARE_AFTER_MS }, due)
         // Half as many: each covers two pieces and follows the last of them
         val half = UdpSendQueue(clock = { now })
         for (index in 0 until frame.count) half.offerSpare(frame, index, 0.5)

@@ -60,8 +60,9 @@ pub const NO_PICTURE_S: f64 = 10.0;
 /// Nothing from the phone for this long: the link is gone, and a hello goes out every KNOCK_S so the phone knows the moment it's back.
 pub const QUIET_S: f64 = 0.15;
 pub const KNOCK_S: f64 = 0.015;
-/// While the phone sends spare data, what the desktop tells it goes out again this much later: a microwave oven radiates for 10 of every 20 ms.
-pub const TWICE_AFTER_S: f64 = 0.01;
+/// While the phone sends spare data, what the desktop tells it goes out again this much later: a microwave oven radiates for 10 of every 20 ms,
+/// or 8.3 of 16.7 where the mains has 60 Hz.
+pub const TWICE_AFTER_S: f64 = 0.009;
 /// While pieces come twice, a missing one isn't asked for until this much later: its second copy may still be on the way.
 pub const SETTLE_S: f64 = 0.01;
 /// Spare data came this recently: the link loses datagrams.
