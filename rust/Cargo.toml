@@ -112,6 +112,8 @@ i-slint-core = { path = "vendor/i-slint-core" }
 accesskit_unix = { path = "vendor/accesskit_unix" }
 # Linux screen readers get no value from a slider with a unit in it, nor from a list: see vendor/accesskit_atspi_common/PATCH.txt
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
+# The search for phones finds nothing new after a busy moment on the network: see vendor/mdns-sd/PATCH.txt
+mdns-sd = { path = "vendor/mdns-sd" }
 
 [profile.release]
 opt-level = 3
