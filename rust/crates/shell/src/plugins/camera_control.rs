@@ -2890,10 +2890,14 @@ impl Plugin for CameraControl {
         if let Some(mm) = lens.and_then(|c| c["focalMm"].as_i64()).filter(|mm| *mm > 0) {
             words.push(format!("{mm} mm"));
         }
-        match (on("exp_manual"), saved["iso"].as_i64(), saved["shutter_ns"].as_f64().filter(|ns| *ns > 0.0)) {
-            (true, Some(iso), Some(ns)) => words.push(format!("ISO {iso}, {}", if ns < 1e9 { format!("1/{:.0} s", 1e9 / ns) } else { format!("{:.1} s", ns / 1e9) })),
+        let iso = saved["iso"].as_i64().filter(|_| !self.lacks("iso")).map(|iso| format!("ISO {iso}"));
+        let shutter = saved["shutter_ns"].as_f64().filter(|ns| *ns > 0.0 && !self.lacks("shutter"));
+        let shutter = shutter.map(|ns| if ns < 1e9 { format!("1/{:.0} s", 1e9 / ns) } else { format!("{:.1} s", ns / 1e9) });
+        match [iso, shutter].into_iter().flatten().collect::<Vec<_>>() {
+            by_hand if on("exp_manual") && !by_hand.is_empty() => words.extend(by_hand),
             _ => words.push(tr("auto exposure")),
         }
+        words.extend(saved["aperture"].as_f64().map(f_text));
         if let (true, Some(kelvin)) = (on("wb_manual"), saved["wb_kelvin"].as_i64()) {
             words.push(format!("{kelvin} K"));
         }

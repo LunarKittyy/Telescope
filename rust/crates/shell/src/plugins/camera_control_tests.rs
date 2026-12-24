@@ -2125,6 +2125,8 @@ fn a_cameras_aperture_is_a_setting_like_the_others_and_its_own_controls_are_only
     preset["aperture"] = json!(1.8);
     r.cam.apply_preset(&mut r.host, &preset).unwrap();
     assert!(r.sent().contains(&json!({"action": "aperture", "value": 1.8})), "{:?}", r.sent());
+    (preset["exp_manual"], preset["iso"], preset["shutter_ns"]) = (json!(true), json!(400), json!(20_000_000));
+    assert_eq!(r.cam.preset_words(&preset), "1/50 s, f/1.8", "this camera has no ISO");
 
     // A drag keeps its place against answers from before it, and nothing of the camera's own is saved
     r.clear();
