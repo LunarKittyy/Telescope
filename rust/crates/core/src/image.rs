@@ -161,15 +161,18 @@ pub fn with_spares<R>(held: &mut Vec<Vec<u8>>, work: impl FnOnce() -> R) -> R {
 #[derive(Default)]
 pub struct SparePool {
     held: Vec<Vec<u8>>,
+    /// Whether any work asked for a buffer since `take_asked`.
+    asked: bool,
 }
 
 impl SparePool {
     /// Runs one step's work drawing on this pool (with_spares inside it joins in), keeping at most `cap` bytes of buffers afterwards.
     pub fn scope<R>(&mut self, cap: usize, work: impl FnOnce() -> R) -> R {
-        struct Back<'a>(&'a mut Vec<Vec<u8>>, usize);
+        struct Back<'a>(&'a mut Vec<Vec<u8>>, usize, &'a mut bool);
         impl Drop for Back<'_> {
             fn drop(&mut self) {
                 let Some(mut lent) = SPARES.with_borrow_mut(Option::take) else { return };
+                *self.2 |= lent.asked > 0;
                 lent.held.sort_by_key(|b| std::cmp::Reverse(b.capacity()));
                 let mut total = 0;
                 lent.held.retain(|b| {
@@ -187,8 +190,18 @@ impl SparePool {
             return work();
         }
         SPARES.with_borrow_mut(|s| *s = Some(Lent { held: std::mem::take(&mut self.held), asked: 0, cap: Some(cap) }));
-        let _back = Back(&mut self.held, cap);
+        let _back = Back(&mut self.held, cap, &mut self.asked);
         work()
+    }
+
+    /// Whether any work asked for a buffer since the last call.
+    pub fn take_asked(&mut self) -> bool {
+        std::mem::take(&mut self.asked)
+    }
+
+    /// Lets go of every buffer; whether there were any.
+    pub fn clear(&mut self) -> bool {
+        !std::mem::take(&mut self.held).is_empty()
     }
 
     /// Bytes held between steps.
