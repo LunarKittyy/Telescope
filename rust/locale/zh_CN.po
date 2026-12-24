@@ -194,6 +194,9 @@ msgstr "在高光区域周围添加柔和的光晕，类似老镜头或柔光镜
 msgid "Add a source"
 msgstr "添加来源"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "增强中等尺寸细节的对比度，使平淡的画面更有层次感；设为 0 以下则可柔化画面。"
 
@@ -4798,6 +4801,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "选择放在你身后的背景颜色。"
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "选择放在你身后的背景图片。"

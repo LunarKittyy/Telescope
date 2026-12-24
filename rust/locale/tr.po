@@ -194,6 +194,9 @@ msgstr "Eski bir lens veya difüzyon filtresi gibi, parlak kısımların etrafı
 msgid "Add a source"
 msgstr "Kaynak ekle"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Düz bir görüntünün daha az düz görünmesi için orta boyutlu ayrıntılara kontrast ekle veya yumuşatmak için 0'ın altına in."
 
@@ -4807,6 +4810,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Arkana gelecek rengi seç."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Arkana gelecek görüntüyü seç."

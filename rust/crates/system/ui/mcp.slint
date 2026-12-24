@@ -31,7 +31,7 @@ export component McpSettings inherits VerticalLayout {
         title: @tr("MCP server");
         tip: @tr("Let an AI app read and change Telescope's settings.");
         keywords: @tr("search" => "mcp ai claude model assistant agent connect access read only");
-        icon: Icons.plug;
+        icon: Icons.robot;
         hue: Theme.plugin-hue("extras");
         has-reset: true;
         reset-lit: reset-shown;
@@ -222,7 +222,7 @@ export component McpButton inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     Icon {
-                        source: Icons.plug;
+                        source: Icons.robot;
                         tint: connected ? Theme.ink : Theme.ink2;
                         width: Theme.icon;
                         height: Theme.icon;

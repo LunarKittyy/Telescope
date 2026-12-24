@@ -77,6 +77,11 @@ Motion
 Tooltips
 : **Tooltip delay** from instant to 1.5 seconds. **Show the next tooltip sooner** cuts the wait for the one after.
 
+{% <upcoming version="5.5.0"> %}
+Plugins button
+: **Plugins** at the top of the window opens the list of cards and features you can add or switch off.
+{% </upcoming> %}
+
 {% <fold title="Folding and reordering cards"> %}
 Click a card's title to fold it and again to open it. Section titles inside a card work too. Folds are the same for every phone and shortcuts still work on folded controls. With the keyboard, Tab reaches the titles and Space or Enter folds them.
 

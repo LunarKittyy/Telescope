@@ -194,6 +194,9 @@ msgstr "オールドレンズや拡散フィルターのように、明るい部
 msgid "Add a source"
 msgstr "ソースを追加"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "中域のディテールにコントラストを加えて平板な映像にメリハリを付けます。0未満にすると柔らかい印象になります。"
 
@@ -4798,6 +4801,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "背景に表示する色を選択します。"
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "背景に表示する画像を選択します。"

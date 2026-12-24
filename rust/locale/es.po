@@ -194,6 +194,9 @@ msgstr "Agrega un brillo suave alrededor de las partes brillantes, como un lente
 msgid "Add a source"
 msgstr "Agregar fuente"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Agrega contraste a los detalles medianos para que una imagen plana se vea menos apagada, o usa valores menores a 0 para suavizarla."
 
@@ -4807,6 +4810,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Elige el color que va detrás de ti."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Elige la imagen que va detrás de ti."

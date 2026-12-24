@@ -194,6 +194,9 @@ msgstr "Adicione um halo suave ao redor das partes claras, como em uma lente ant
 msgid "Add a source"
 msgstr "Adicionar fonte"
 
+msgid "Add cards and features and switch off those you don't use."
+msgstr ""
+
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Adicione contraste aos detalhes médios para que uma imagem opaca pareça menos opaca, ou vá abaixo de 0 para suavizá-la."
 
@@ -4807,6 +4810,9 @@ msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Escolha a cor que fica atrás de você."
+
+msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Escolha a imagem que fica atrás de você."
