@@ -517,7 +517,8 @@ impl PresetsPlugin {
     /// Something else was done while a name was being typed: the preset gets it if it can.
     fn keep_typed(&mut self, host: &mut dyn Host) {
         let Some(at) = self.picked() else { return };
-        let Some(editing) = self.editing.as_mut().filter(|e| std::mem::take(&mut e.renaming)) else { return };
+        let Some(editing) = self.editing.as_mut().filter(|e| e.renaming) else { return };
+        editing.renaming = false;
         let (old, new) = (self.entries[at].name().to_string(), std::mem::take(&mut editing.typed));
         self.rename(host, &old, &new);
     }
