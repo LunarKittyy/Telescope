@@ -56,7 +56,7 @@ With [several cameras](@/guides/several-cameras.md) running, each has its own de
 
 ## Send the picture straight to OBS {#spout-send}
 
-OBS can also take the picture as a video source. It can be see-through behind you, for laying yourself over a game without a green screen.
+OBS can also take the picture as a video source. It can be see-through behind you, to [put yourself over a game or your screen](@/guides/over-a-game.md).
 
 1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** under **Streaming**, then click **Restart now**.
 2. Start the stream and switch on **Share this stream** on the **Spout send** card.
@@ -71,13 +71,13 @@ On Linux the plugin and its card are called **PipeWire output**. On Windows they
 In OBS, add a **Video Capture Device (PipeWire)** source (OBS marks it BETA). Under **Device**, pick **Telescope** with your phone's name after it. It's only listed while **Share this stream** is on.
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
-It's a Spout sender called **Telescope** followed by your phone's name. OBS needs a Spout plugin to receive it, which adds a Spout source. For a [see-through background](#see-through), set **Composite mode** in that source's properties to **Default**. It starts on **Opaque**.
+It's a Spout sender called **Telescope** followed by your phone's name. OBS needs the [Spout plugin](https://obsproject.com/forum/resources/obs-spout-bi-directional-video-sharing-with-obs-studio-from-any-spout-program.1384/) to receive it, which adds a **Spout2 Capture** source. For a [see-through background](#see-through), set **Composite mode** in that source's properties to **Default**. It starts on **Opaque**.
 {% </tab> %}
 {% </tabs> %}
 
 ### A see-through background {#see-through}
 
-Turn on **Transparent background** on the same card. It uses the cut-out from Background or Chroma key and switches Background to Blur if neither is on. Whether it shows through depends on the program reading it.
+Turn on **Transparent background** on the same card. It needs the **Background** or **Chroma key** plugin switched on. Whether it shows through depends on the program reading it.
 
 {% <upcoming version="5.5.0"> %}
 Press **Switch on** on the card if the Background plugin is off.

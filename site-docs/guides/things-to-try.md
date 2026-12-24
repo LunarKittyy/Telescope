@@ -102,7 +102,7 @@ Use Telescope as a big live preview and a comfortable settings panel for a DSLR.
 {{ <picture src="steps/photos-take.webp" alt="The Photos card for a DSLR with the Take photo button outlined" /> }}
 {% </pictures> %}
 
-The live picture on older cameras is small. More in [the DSLR section](@/guides/webcam-capture-card-dslr.md#dslr) and [Photos](@/reference/photos.md).
+The live picture on older cameras is small. More in [the DSLR guide](@/guides/dslr-webcam.md) and [Photos](@/reference/photos.md).
 
 ### Read a script while looking at the lens {#read-a-script-while-looking-at-the-lens}
 
@@ -143,6 +143,10 @@ Save one scene with you talking and another with the whiteboard behind you, cut 
 {% </pictures> %}
 
 With two cameras, put Desk mode on the board's one and combine them in [one picture](@/guides/several-cameras.md).
+
+### Stand in front of your game or slides {#stand-in-front-of-your-game}
+
+Telescope can cut you out without a green screen and OBS puts you over whatever is on the screen. [Put yourself over a game or your screen](@/guides/over-a-game.md) has the steps.
 
 ### Have a friend as a remote guest {#friend-as-guest}
 
