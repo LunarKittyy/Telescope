@@ -1,4 +1,4 @@
-// The Spout send card: whether the shown stream's picture is shared with other programs, and how that is going.
+// The Spout send card (PipeWire output on Linux): whether the shown stream's picture is shared with other programs, and how that is going.
 
 import { Theme, Icons, Card, SwitchTile, UnfoldGroup, VisionStatus } from "@ui-kit/ui-kit.slint";
 
@@ -11,11 +11,13 @@ export component SpoutSendCard inherits Card {
     in property <string> cut-note;
     in property <string> cut-short;
     in property <string> cut-action;
+    // On Linux, where the picture goes out through PipeWire
+    in property <bool> pipewire;
     callback note-clicked;
     callback toggled(bool);
     callback transparent-toggled(bool);
 
-    title: @tr("Spout send");
+    title: root.pipewire ? @tr("PipeWire output") : @tr("Spout send");
     tip: @tr("Share this stream's picture with other programs on this computer, such as OBS.");
     icon: Icons.arrow-out;
     header-status: root.status-text;

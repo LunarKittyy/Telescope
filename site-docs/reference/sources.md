@@ -1,6 +1,6 @@
 +++
 title = "Sources: Telescope"
-description = "Phones, browser camera, webcams, capture cards, DSLRs and Spout capture."
+description = "Phones, browser camera, webcams, capture cards, DSLRs and other programs through Spout or PipeWire."
 weight = 7
 
 [extra]
@@ -137,6 +137,14 @@ When a sender stops
 Odd names
 : Senders whose name isn't plain text (some old programs) aren't listed.
 
+{% <upcoming version="5.5.0"> %}
+On Linux this is called **PipeWire input**. It takes the picture of any program that shares one through PipeWire, like gamescope or a GStreamer pipeline. On Windows it's still **Spout capture**. Pick **Another program** in **Add a source**{{ <button_icon name="plus" /> }} to switch it on.
+
+Another app's screen share, a picture meant for one particular program and Telescope's own cameras aren't listed. Webcams are in the source picker without this.
+
+A program has to offer an ordinary 8-bit RGB picture. One that only has compressed or YUV video isn't listed. OBS can only send its picture here on Windows, with a Spout plugin. On Linux it reads from PipeWire but doesn't share anything there.
+{% </upcoming> %}
+
 ## iPhone with LensLink {#lenslink}
 
 [LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. LensLink has its own controls for the lens, zoom and exposure.
@@ -253,3 +261,7 @@ Background switches to Blur for those too.
 
 When it appears
 : With the first picture. On Windows it goes a few seconds after the stream stops. On Linux it stays while **Share this stream** is on.
+
+{% <upcoming version="5.5.0"> %}
+On Linux this is called **PipeWire output**. On Windows it's still **Spout send**.
+{% </upcoming> %}

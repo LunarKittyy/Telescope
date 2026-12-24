@@ -188,9 +188,6 @@ msgstr "पुराने लेंस या डिफ़्यूज़न �
 msgid "Add a source"
 msgstr "स्रोत जोड़ें"
 
-msgid "Add camera"
-msgstr "कैमरा जोड़ें"
-
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "मध्यम आकार की डिटेल में कंट्रास्ट जोड़ें ताकि सपाट तस्वीर कम सपाट लगे, या इसे सॉफ़्ट करने के लिए 0 से नीचे जाएं."
 
@@ -218,6 +215,9 @@ msgstr "क्लोन, अदृश्य होने वाला चोग�
 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "स्रोत जोड़ें, एक चुनें, और Wi-Fi या USB से किसी फ़ोन से कनेक्ट करें."
+
+msgid "Add the virtual cameras this one needs."
+msgstr ""
 
 #, python-brace-format
 msgid "Add {name}"
@@ -418,6 +418,9 @@ msgid "Another device on this network has this computer's name. Bookmarks with t
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another program"
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
@@ -837,6 +840,9 @@ msgstr "कैमरा {id} (पीछे)"
 msgid "Camera {id} (front)"
 msgstr "कैमरा {id} (फ़्रंट)"
 
+msgid "Cameras"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr "कैमरे और USB लिंक"
 
@@ -910,6 +916,9 @@ msgstr "कार्ड का क्रम"
 msgid "Centre cross"
 msgstr "सेंटर क्रॉस"
 
+msgid "Change"
+msgstr ""
+
 msgid "Change address"
 msgstr ""
 
@@ -936,6 +945,10 @@ msgstr "इस शॉर्टकट की कुंजियां बदल�
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "कलर व्हील्स, कर्व्स और LUT फ़ाइलों से तस्वीर का लुक बदलें."
+
+#, python-brace-format
+msgid "Change what goes to {camera}"
+msgstr ""
 
 msgid "Channel"
 msgstr "चैनल"
@@ -1020,6 +1033,9 @@ msgstr "चुनें"
 msgid "Choose APK"
 msgstr "APK चुनें"
 
+msgid "Choose a phone, a webcam or another source."
+msgstr ""
+
 msgid "Choose a picture"
 msgstr "तस्वीर चुनें"
 
@@ -1029,6 +1045,9 @@ msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "वेट स्क्रीन चुनें"
+
+msgid "Choose another source for this camera."
+msgstr ""
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
 msgstr "ऐप में कितना मोशन दिखे, यह चुनें. सिस्टम आपके डेस्कटॉप की एनिमेशन सेटिंग फ़ॉलो करता है."
@@ -1041,6 +1060,9 @@ msgstr "तस्वीर चुनें"
 
 msgid "Choose the picture apps see on the virtual camera while nothing is streaming."
 msgstr "वह तस्वीर चुनें जो ऐप्स को वर्चुअल कैमरा पर तब दिखती है जब कुछ भी स्ट्रीम नहीं हो रहा हो."
+
+msgid "Choose what goes to each virtual camera and stream several at the same time."
+msgstr ""
 
 msgid "Choose what turns the sign on."
 msgstr "चुनें कि क्या चीज़ साइन को चालू करती है."
@@ -1135,6 +1157,9 @@ msgstr "क्लोन पार्टी"
 
 msgid "Close"
 msgstr "बंद करें"
+
+msgid "Close the list"
+msgstr ""
 
 msgid "Close the setup guide"
 msgstr "सेटअप गाइड बंद करें"
@@ -1492,6 +1517,10 @@ msgid "Couldn't start the phone's camera"
 msgstr "फ़ोन का कैमरा शुरू नहीं किया जा सका"
 
 #, python-brace-format
+msgid "Couldn't start {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start {n} plugin"
 msgid_plural "Couldn't start {n} plugins"
 msgstr[0] "{n} प्लगइन शुरू नहीं किया जा सका"
@@ -1838,6 +1867,9 @@ msgstr "एरिया मार्क करने के लिए तस्�
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "देखने की जगह चिह्नित करने के लिए प्रीव्यू पर खींचें. अधिकतम चार."
+
+msgid "Drag it onto another camera to swap them."
+msgstr ""
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "कोनों को सही जगह ड्रैग करें, फिर Enter दबाएं. Esc दबाकर रद्द करें."
@@ -2421,9 +2453,6 @@ msgstr "एक लाइन पीछे जाएं."
 msgid "Go back to metering the exposure on your face."
 msgstr "अपने चेहरे पर एक्सपोज़र मापने पर वापस जाएं."
 
-msgid "Go back to one camera. Use Add camera to set up the others again."
-msgstr "वापस एक कैमरे पर जाएं. बाकी कैमरों को फिर से सेट अप करने के लिए 'कैमरा जोड़ें' का इस्तेमाल करें."
-
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblin में पोर्ट 7790 पर Mobcam स्ट्रीम के साथ “लाइव जाएं” दबाएं (mobcam://localhost:7790)"
 
@@ -2914,6 +2943,12 @@ msgstr "आइरिस"
 msgid "Is this {name} again?"
 msgstr "क्या यह फिर से {name} है?"
 
+msgid "It couldn't start."
+msgstr ""
+
+msgid "It isn't connected."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
@@ -3041,6 +3076,9 @@ msgstr "स्मूथ त्वचा और दीवारों के ल�
 
 msgid "Leave the layout"
 msgstr "लेआउट वैसा ही रहने दें"
+
+msgid "Leave this camera empty. The source stays in your sources."
+msgstr ""
 
 msgid "Left"
 msgstr "बाएँ"
@@ -3813,6 +3851,9 @@ msgstr "अभी तक कोई प्लगइन नहीं जोड़�
 msgid "No plugins match “{text}”."
 msgstr "“{text}” से कोई प्लगइन मेल नहीं खाता."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "अभी कोई शॉर्टकट नहीं है"
 
@@ -3969,6 +4010,9 @@ msgstr "“{text}” से कुछ भी मेल नहीं खाता
 
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "कुछ भी बदलने की ज़रूरत नहीं है. ऑटो के पुराने बदलाव हटा दिए गए."
+
+msgid "Nothing picked"
+msgstr ""
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr "कुछ दिख नहीं रहा? कोई और केबल आज़माएं, कुछ केबल सिर्फ़ चार्ज करते हैं. फ़ोन पर USB सूचना टैप करें और फ़ाइल ट्रांसफ़र करना चुनें, ताकि कंप्यूटर उसे देख सके. उसके बाद Telescope इसी केबल को संभाल लेता है."
@@ -4509,6 +4553,9 @@ msgstr "अपने ऐप में Telescope चुनें"
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "ग्रेड के ऊपर लगाने के लिए कोई .cube LUT फ़ाइल चुनें."
 
+msgid "Pick a camera"
+msgstr ""
+
 msgid "Pick a control and the key for it"
 msgstr "एक कंट्रोल और उसके लिए की (key) चुनें"
 
@@ -4600,6 +4647,12 @@ msgstr ""
 
 msgid "Pinned while several streams run"
 msgstr "कई स्ट्रीम चलते समय पिन किया गया"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "पिवट"
@@ -5017,6 +5070,9 @@ msgstr "USB नियम हटाकर उसे फिर से सेटअ
 
 msgid "Remove the download?"
 msgstr "क्या आप डाउनलोड हटाना चाहते हैं?"
+
+msgid "Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."
+msgstr ""
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "अपने किनारों और त्वचा से स्क्रीन का रंग हटाएं."
@@ -5552,6 +5608,9 @@ msgstr "सेट करें कि फ़िल्म ग्रेन कि�
 msgid "Set how far the glow reaches."
 msgstr "सेट करें कि ग्लो कितनी दूर तक पहुंचे."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "तय करें कि प्रति सेकंड कितनी तस्वीरें लेनी हैं. Spout सेंडर अपना रेट शेयर नहीं करते."
 
@@ -5676,6 +5735,10 @@ msgstr "वर्चुअल कैमरा, इसका साइज़, अ
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "वर्चुअल कैमरा, फ़ोन ऐप और पेयरिंग को एक-एक चरण में सेट अप करें."
 
+#, python-brace-format
+msgid "Set up {camera}"
+msgstr ""
+
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AI ऐप्स को क्या करने की अनुमति है, इसे वापस डिफ़ॉल्ट पर सेट करें. एक्टिविटी लॉग और अनडू हिस्ट्री रीसेट नहीं होती हैं."
 
@@ -5747,9 +5810,15 @@ msgstr "यह स्ट्रीम शेयर करें"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "इस कंप्यूटर पर दूसरे प्रोग्रामों, जैसे OBS, के साथ इस स्ट्रीम की तस्वीर शेयर करें."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "इस स्ट्रीम के चलने तक {name} के नाम से शेयर हो रहा है"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "इस सिस्टम पर तस्वीरें शेयर करना उपलब्ध नहीं है."
@@ -5885,6 +5954,9 @@ msgstr "दूसरे डिवाइस की स्क्रीन पर �
 
 msgid "Show the people around you that your camera or microphone is in use."
 msgstr "अपने आस-पास के लोगों को दिखाएं कि आपका कैमरा या माइक्रोफ़ोन इस्तेमाल में है."
+
+msgid "Show the running cameras together on Telescope."
+msgstr ""
 
 msgid "Show the sign on a web page"
 msgstr "वेब पेज पर साइन दिखाएं"
@@ -6238,8 +6310,15 @@ msgstr "LensLink में कैमरा शुरू करें"
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "पहले स्ट्रीम शुरू करें ताकि ऑटो के पास देखने के लिए कोई तस्वीर हो."
 
+msgid "Start this camera next to the ones that stream."
+msgstr ""
+
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "फ़ोन का कैमरा बंद रखकर शुरू करें और सिर्फ़ उसका माइक स्ट्रीम करें."
+
+#, python-brace-format
+msgid "Start {name}"
+msgstr ""
 
 msgid "Starting"
 msgstr "शुरू हो रहा है"
@@ -6419,9 +6498,6 @@ msgstr "चिह्नित किए गए पन्ने को सीध�
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Android 12 या उससे नए फ़ोन का कैमरा adb से स्ट्रीम करें, उस पर Telescope ऐप के बिना."
 
-msgid "Stream another camera at the same time on a separate virtual camera."
-msgstr "एक अलग वर्चुअल कैमरे पर एक ही समय में दूसरा कैमरा स्ट्रीम करें."
-
 msgid "Stream dropped - reconnecting"
 msgstr "स्ट्रीम टूट गई - फिर से कनेक्ट हो रहा है"
 
@@ -6434,6 +6510,12 @@ msgstr "कोड स्कैन करके किसी भी डिवा�
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "इस कंप्यूटर पर मौजूद गेम्स, OBS और अन्य प्रोग्राम से स्ट्रीम करें जो Spout के ज़रिए अपनी तस्वीर शेयर करते हैं."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "इस कंप्यूटर पर मौजूद उन प्रोग्राम से स्ट्रीम करें जो Spout के ज़रिए अपनी तस्वीर शेयर करते हैं."
@@ -6557,6 +6639,9 @@ msgstr "आपकी चुनी स्ट्रीम के साथ पो�
 msgid "Switch every automatic adjustment back on."
 msgstr "हर ऑटोमैटिक समायोजन फिर से चालू करें."
 
+msgid "Switch it on in Plugins and restart Telescope to use it."
+msgstr ""
+
 msgid "Switch off"
 msgstr "बंद करें"
 
@@ -6659,6 +6744,9 @@ msgstr "फ़ोन या DSLR पर पूरी क्वालिटी �
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "एक फ़ोटो, बर्स्ट या अलग-अलग एक्सपोज़र या फ़ोकस दूरी पर फ़ोटो का सेट लें."
 
+msgid "Take out"
+msgstr ""
+
 msgid "Take photo"
 msgstr "फ़ोटो लें"
 
@@ -6687,6 +6775,10 @@ msgid "Take this stream out of the picture."
 msgstr "इस स्ट्रीम को तस्वीर से बाहर निकालें."
 
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
+
+#, python-brace-format
+msgid "Take {name} out"
 msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
@@ -7383,6 +7475,9 @@ msgstr "इंस्टॉलर ने बहुत ज़्यादा स�
 msgid "The language of every text in the app"
 msgstr "ऐप के प्रत्येक टेक्स्ट की भाषा"
 
+msgid "The last camera can only be changed."
+msgstr ""
+
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
 msgstr "ग्राफ़िक्स कार्ड ढूँढते समय Telescope की पिछली शुरुआत बंद हो गई थी. अब Telescope प्रोसेसर पर चलता है और अपडेट होने तक दोबारा नहीं ढूँढता."
 
@@ -7804,6 +7899,10 @@ msgstr "वर्चुअल कैमरा बंद है"
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
 msgstr "वर्चुअल कैमरा {device} {format} पर सेट है, जिसमें Telescope लिख नहीं सकता. उसे इस्तेमाल करने वाले ऐप बंद करें, या keep_format के बिना v4l2loopback दोबारा लोड करें."
 
+#, python-brace-format
+msgid "The virtual camera {name} isn't set up yet."
+msgstr ""
+
 msgid "The virtual microphone stopped taking audio."
 msgstr "वर्चुअल माइक्रोफ़ोन ने ऑडियो लेना बंद कर दिया."
 
@@ -8129,6 +8228,9 @@ msgstr "यह वर्शन"
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
 msgstr "Telescope का यह वर्शन {phone} से कनेक्शन एन्क्रिप्ट करता है, इसके लिए नई पेयरिंग चाहिए. “स्रोत जोड़ें” दबाएं और कोड फिर से स्कैन करें."
 
+msgid "This virtual camera isn't set up yet."
+msgstr ""
+
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "वे कोने आपस में सटे हुए थे या एक लाइन में थे और उनका इस्तेमाल नहीं किया गया. हर कोने पर एक पॉइंट लगाकर शीट को फिर से मार्क करें."
 
@@ -8137,6 +8239,12 @@ msgstr "थ्रेशोल्ड"
 
 msgid "Throttling"
 msgstr "थ्रॉटलिंग"
+
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
 
 msgid "Throughput"
 msgstr "थ्रूपुट"
@@ -8877,6 +8985,9 @@ msgstr "लिंक इस कंप्यूटर के किस पते 
 msgid "Which option the shortcut picks"
 msgstr "शॉर्टकट कौन सा विकल्प चुनता है"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "प्रीव्यू पर कौन-सा स्कोप दिखाया जाए."
 
@@ -8955,6 +9066,12 @@ msgstr "प्लगइन्स में वेट स्क्रीन ब�
 
 msgid "With a free app or the browser"
 msgstr "मुफ़्त ऐप या ब्राउज़र से"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout कैप्चर के बिना Spout सेंडर स्रोत की सूची में नहीं हैं, और Spout कैप्चर कार्ड भी गायब है."
@@ -9662,6 +9779,14 @@ msgstr "तस्वीर क्वालिटी इमेज स्ट्र
 msgid "pink"
 msgstr "गुलाबी"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "चल रहा है"
 
@@ -9738,6 +9863,10 @@ msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "स्रोत जोड़ें फ़ोन ब्राउज़र कैमरा वेबकैम प्लग इन छिपाएं आंख हटाएं नाम बदलें कंप्यूटर नाम sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
+
 msgid "spring green"
 msgstr "चमकीला हरा"
 
@@ -9767,6 +9896,9 @@ msgstr "टेक्स्ट साइज़ फ़ॉन्ट बड़ा �
 
 msgid "the ISO"
 msgstr "ISO"
+
+msgid "the camera"
+msgstr ""
 
 msgid "the card was clear for a while"
 msgstr "कार्ड कुछ देर से खाली था"
@@ -9986,6 +10118,10 @@ msgstr "{file} या platform-tools ज़िप ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} से {last}"
+
+#, python-brace-format
+msgid "{fps} fps"
+msgstr ""
 
 #. the end of a list, as in "Camera, Microphone and Preview"
 #, python-brace-format
@@ -10427,6 +10563,9 @@ msgstr "∞"
 
 #~ msgid "Add another device"
 #~ msgstr "दूसरा डिवाइस जोड़ें"
+
+#~ msgid "Add camera"
+#~ msgstr "कैमरा जोड़ें"
 
 #~ msgid "Add device"
 #~ msgstr "डिवाइस जोड़ें"
@@ -10878,6 +11017,9 @@ msgstr "∞"
 
 #~ msgid "Go back to metering on your face"
 #~ msgstr "वापस अपने चेहरे पर मीटरिंग करें"
+
+#~ msgid "Go back to one camera. Use Add camera to set up the others again."
+#~ msgstr "वापस एक कैमरे पर जाएं. बाकी कैमरों को फिर से सेट अप करने के लिए 'कैमरा जोड़ें' का इस्तेमाल करें."
 
 #~ msgid "Go back to the Python version"
 #~ msgstr "Python वर्ज़न पर वापस जाएं"
@@ -12047,6 +12189,9 @@ msgstr "∞"
 
 #~ msgid "Stream"
 #~ msgstr "स्ट्रीम"
+
+#~ msgid "Stream another camera at the same time on a separate virtual camera."
+#~ msgstr "एक अलग वर्चुअल कैमरे पर एक ही समय में दूसरा कैमरा स्ट्रीम करें."
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "एक ही समय में दूसरे कैमरे को उसके अपने वर्चुअल कैमरे में स्ट्रीम करें"

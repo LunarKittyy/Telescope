@@ -188,9 +188,6 @@ msgstr "Eski bir lens veya difüzyon filtresi gibi, parlak kısımların etrafı
 msgid "Add a source"
 msgstr "Kaynak ekle"
 
-msgid "Add camera"
-msgstr "Kamera ekle"
-
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Düz bir görüntünün daha az düz görünmesi için orta boyutlu ayrıntılara kontrast ekle veya yumuşatmak için 0'ın altına in."
 
@@ -218,6 +215,9 @@ msgstr "Klonlar, görünmezlik pelerini, ışıkla boyama, retro görünümler v
 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Kaynak ekle, birini seç ve Wi-Fi ya da USB üzerinden bir telefona bağlan."
+
+msgid "Add the virtual cameras this one needs."
+msgstr ""
 
 #, python-brace-format
 msgid "Add {name}"
@@ -418,6 +418,9 @@ msgid "Another device on this network has this computer's name. Bookmarks with t
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another program"
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
@@ -837,6 +840,9 @@ msgstr "Kamera {id} (arka)"
 msgid "Camera {id} (front)"
 msgstr "Kamera {id} (ön)"
 
+msgid "Cameras"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr "Kameralar ve USB bağlantısı"
 
@@ -910,6 +916,9 @@ msgstr "Kart sırası"
 msgid "Centre cross"
 msgstr "Merkez artı"
 
+msgid "Change"
+msgstr ""
+
 msgid "Change address"
 msgstr ""
 
@@ -936,6 +945,10 @@ msgstr "Bu kısayolun tuşlarını değiştir."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Renk çarkları, eğriler ve LUT dosyalarıyla görüntünün görünümünü değiştir."
+
+#, python-brace-format
+msgid "Change what goes to {camera}"
+msgstr ""
 
 msgid "Channel"
 msgstr "Kanal"
@@ -1020,6 +1033,9 @@ msgstr "Seç"
 msgid "Choose APK"
 msgstr "APK seç"
 
+msgid "Choose a phone, a webcam or another source."
+msgstr ""
+
 msgid "Choose a picture"
 msgstr "Bir görüntü seç"
 
@@ -1029,6 +1045,9 @@ msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "Bir bekleme ekranı seç"
+
+msgid "Choose another source for this camera."
+msgstr ""
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
 msgstr "Uygulamanın ne kadar hareket edeceğini seç. Sistem, masaüstünün animasyon ayarını takip eder."
@@ -1041,6 +1060,9 @@ msgstr "Görüntü seç"
 
 msgid "Choose the picture apps see on the virtual camera while nothing is streaming."
 msgstr "Hiçbir şey yayınlanmıyorken uygulamaların sanal kamerada göreceği görüntüyü seç."
+
+msgid "Choose what goes to each virtual camera and stream several at the same time."
+msgstr ""
 
 msgid "Choose what turns the sign on."
 msgstr "Tabelayı neyin açacağını seç."
@@ -1135,6 +1157,9 @@ msgstr "Klon partisi"
 
 msgid "Close"
 msgstr "Kapat"
+
+msgid "Close the list"
+msgstr ""
 
 msgid "Close the setup guide"
 msgstr "Kurulum kılavuzunu kapat"
@@ -1492,6 +1517,10 @@ msgid "Couldn't start the phone's camera"
 msgstr "Telefon kamerası başlatılamadı"
 
 #, python-brace-format
+msgid "Couldn't start {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start {n} plugin"
 msgid_plural "Couldn't start {n} plugins"
 msgstr[0] "{n} eklenti başlatılamadı"
@@ -1838,6 +1867,9 @@ msgstr "Bir alanı işaretlemek için resim üzerinde sürükle. Esc iptal eder.
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "İzlenecek bir yer işaretlemek için önizlemenin üzerinde sürükle. En fazla dört."
+
+msgid "Drag it onto another camera to swap them."
+msgstr ""
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "Köşeleri yerine sürükle, ardından Enter'a bas. Esc iptal eder."
@@ -2421,9 +2453,6 @@ msgstr "Bir satır geri git."
 msgid "Go back to metering the exposure on your face."
 msgstr "Pozlamayı tekrar yüzüne göre ölçmeye dön."
 
-msgid "Go back to one camera. Use Add camera to set up the others again."
-msgstr "Tek kameraya geri dön. Diğerlerini tekrar kurmak için Kamera ekle'yi kullan."
-
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblin'de 7790 numaralı bağlantı noktasında bir Mobcam yayını oluştur ve Canlı yayına geç'e bas (mobcam://localhost:7790)"
 
@@ -2914,6 +2943,12 @@ msgstr "İris"
 msgid "Is this {name} again?"
 msgstr "Bu yine {name} mi?"
 
+msgid "It couldn't start."
+msgstr ""
+
+msgid "It isn't connected."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
@@ -3041,6 +3076,9 @@ msgstr "Pürüzsüz bir ten ve duvarlar için bundan küçük ayrıntılara doku
 
 msgid "Leave the layout"
 msgstr "Düzeni koru"
+
+msgid "Leave this camera empty. The source stays in your sources."
+msgstr ""
 
 msgid "Left"
 msgstr "Sol"
@@ -3813,6 +3851,9 @@ msgstr "Henüz eklenti eklenmedi"
 msgid "No plugins match “{text}”."
 msgstr "“{text}” ile eşleşen eklenti yok."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "Henüz kısayol yok"
 
@@ -3969,6 +4010,9 @@ msgstr "“{text}” ile hiçbir şey eşleşmiyor. Daha az sözcük dene veya n
 
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Hiçbir şeyin değişmesi gerekmiyor. Otomatik'in önceki değişiklikleri kaldırıldı."
+
+msgid "Nothing picked"
+msgstr ""
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr "Hiçbir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve bilgisayarın görebilmesi için Dosya aktarımını seç. Bundan sonra kabloyu Telescope devralır."
@@ -4509,6 +4553,9 @@ msgstr "Uygulamanda Telescope'u seç"
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Renk düzenlemesinin üzerine uygulamak için bir .cube LUT dosyası seç."
 
+msgid "Pick a camera"
+msgstr ""
+
 msgid "Pick a control and the key for it"
 msgstr "Bir denetim ve bunun için tuşu seç"
 
@@ -4600,6 +4647,12 @@ msgstr ""
 
 msgid "Pinned while several streams run"
 msgstr "Birkaç yayın çalışırken sabitlendi"
+
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
 
 msgid "Pivot"
 msgstr "Pivot"
@@ -5017,6 +5070,9 @@ msgstr "USB kuralını kaldır ve yeniden kur, çünkü bu bilgisayardaki kural 
 
 msgid "Remove the download?"
 msgstr "İndirmeyi kaldırmak istiyor musun?"
+
+msgid "Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."
+msgstr ""
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Perdenin rengini kenarlarından ve cildinden temizle."
@@ -5552,6 +5608,9 @@ msgstr "Film greninin ne kadar iri taneli olacağını ayarla."
 msgid "Set how far the glow reaches."
 msgstr "Işımanın ne kadar uzağa ulaşacağını ayarla."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "Saniyede kaç görüntü alınacağını belirle. Spout göndericileri kendi hızlarını paylaşmaz."
 
@@ -5676,6 +5735,10 @@ msgstr "Sanal kamerayı, boyutunu, ek kameraları, video ve mikrofon sınırlar�
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Sanal kamerayı, telefon uygulamasını ve eşleştirmeyi adım adım kur."
 
+#, python-brace-format
+msgid "Set up {camera}"
+msgstr ""
+
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Yapay zeka uygulamalarının yapmasına izin verilenleri varsayılana sıfırla. Etkinlik günlüğü ve geri alma geçmişi sıfırlanmaz."
 
@@ -5747,9 +5810,15 @@ msgstr "Bu yayını paylaş"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Bu yayının görüntüsünü OBS gibi bu bilgisayardaki diğer programlarla paylaş."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Bu yayın çalışırken {name} adıyla paylaşılır"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Bu sistemde görüntü paylaşımı kullanılamıyor."
@@ -5885,6 +5954,9 @@ msgstr "Kameranın veya mikrofonun kullanımda olduğunu başka bir aygıtın ek
 
 msgid "Show the people around you that your camera or microphone is in use."
 msgstr "Kameranın veya mikrofonun kullanımda olduğunu etrafındakilere göster."
+
+msgid "Show the running cameras together on Telescope."
+msgstr ""
 
 msgid "Show the sign on a web page"
 msgstr "Tabelayı bir web sayfasında göster"
@@ -6238,8 +6310,15 @@ msgstr "Kamerayı LensLink'te başlat"
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Otomatik'in bakabileceği bir görüntü olması için önce yayını başlat."
 
+msgid "Start this camera next to the ones that stream."
+msgstr ""
+
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "Telefonun kamerası kapalı olarak başla ve sadece mikrofonundan yayın yap."
+
+#, python-brace-format
+msgid "Start {name}"
+msgstr ""
 
 msgid "Starting"
 msgstr "Başlatılıyor"
@@ -6419,9 +6498,6 @@ msgstr "İşaretlenen kağıdı düzelt."
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Android 12 ya da daha yeni bir telefonun kamerasından adb üzerinden yayın yap, telefonda Telescope uygulaması olmadan."
 
-msgid "Stream another camera at the same time on a separate virtual camera."
-msgstr "Aynı anda ayrı bir sanal kamerada başka bir kameradan yayın yap."
-
 msgid "Stream dropped - reconnecting"
 msgstr "Yayın kesildi - yeniden bağlanıyor"
 
@@ -6434,6 +6510,12 @@ msgstr "Bir kod tarayarak herhangi bir cihazın web tarayıcısından yayın yap
 
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki oyunlardan, OBS'ten ve diğer programlardan yayın yap."
+
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki programlardan yayın yap."
@@ -6557,6 +6639,9 @@ msgstr "Seçtiğin yayınla yer ve boyut değiştirir."
 msgid "Switch every automatic adjustment back on."
 msgstr "Tüm otomatik ayarlamaları yeniden aç."
 
+msgid "Switch it on in Plugins and restart Telescope to use it."
+msgstr ""
+
 msgid "Switch off"
 msgstr "Kapat"
 
@@ -6659,6 +6744,9 @@ msgstr "Telefonda veya bir DSLR'de, kamera destekliyorsa RAW dahil tam kalitede 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Tek bir fotoğraf, seri çekim veya farklı pozlama ya da odak mesafelerinde bir dizi fotoğraf çek."
 
+msgid "Take out"
+msgstr ""
+
 msgid "Take photo"
 msgstr "Fotoğraf çek"
 
@@ -6687,6 +6775,10 @@ msgid "Take this stream out of the picture."
 msgstr "Bu yayını görüntüden çıkar."
 
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
+
+#, python-brace-format
+msgid "Take {name} out"
 msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
@@ -7383,6 +7475,9 @@ msgstr "Yükleyici çok uzun sürdü. Telescope'un bu kopyası değiştirilmedi.
 msgid "The language of every text in the app"
 msgstr "Uygulamadaki her metnin dili"
 
+msgid "The last camera can only be changed."
+msgstr ""
+
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
 msgstr "Telescope'un son açılışı grafik kartı ararken kapandı. Telescope artık çizimi işlemcide yapıyor ve güncellenene kadar yeniden bakmıyor."
 
@@ -7804,6 +7899,10 @@ msgstr "Sanal kamera kapalı"
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
 msgstr "Sanal kamera {device} {format} olarak ayarlı, Telescope bunu yazamıyor. Onu kullanan uygulamaları kapat ya da v4l2loopback'i keep_format olmadan yeniden yükle."
 
+#, python-brace-format
+msgid "The virtual camera {name} isn't set up yet."
+msgstr ""
+
 msgid "The virtual microphone stopped taking audio."
 msgstr "Sanal mikrofon ses almayı durdurdu."
 
@@ -8129,6 +8228,9 @@ msgstr "Bu sürüm"
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
 msgstr "Bu Telescope sürümü {phone} ile bağlantıyı şifreliyor, bu da yeni bir eşleştirme gerektiriyor. Kaynak ekle'ye tıkla ve kodu yeniden tara."
 
+msgid "This virtual camera isn't set up yet."
+msgstr ""
+
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Bu köşeler birbirine çok yakındı veya bir çizgi üzerindeydi ve kullanılmadı. Her köşeye bir nokta koyarak sayfayı tekrar işaretle."
 
@@ -8137,6 +8239,12 @@ msgstr "Eşik"
 
 msgid "Throttling"
 msgstr "Hız kısıtlama"
+
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
 
 msgid "Throughput"
 msgstr "Aktarım hızı"
@@ -8877,6 +8985,9 @@ msgstr "Bağlantının bu bilgisayarın adreslerinden hangisini kullandığı"
 msgid "Which option the shortcut picks"
 msgstr "Kısayolun hangi seçeneği belirlediği"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "Önizlemede hangi skobun çizileceği."
 
@@ -8955,6 +9066,12 @@ msgstr "Eklentiler bölümünde Bekleme ekranı kapatıldığında, bunun yerine
 
 msgid "With a free app or the browser"
 msgstr "Ücretsiz bir uygulama veya tarayıcıyla"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout yakalama olmadan göndericiler kaynak listesinde yok ve Spout yakalama kartı da kayboldu."
@@ -9662,6 +9779,14 @@ msgstr "görüntü kalitesi yayın kamera çıkışı picture quality image stre
 msgid "pink"
 msgstr "pembe"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "oynatılıyor"
 
@@ -9738,6 +9863,10 @@ msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "kaynak kaynaklar ekle telefon tarayıcı kamerası web kamerası webcam takılı gizle göz kaldır yeniden adlandır bilgisayar adı sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
+
 msgid "spring green"
 msgstr "bahar yeşili"
 
@@ -9767,6 +9896,9 @@ msgstr "metin boyutu yazı tipi büyük küçük yakınlaştır okunabilir text 
 
 msgid "the ISO"
 msgstr "ISO"
+
+msgid "the camera"
+msgstr ""
 
 msgid "the card was clear for a while"
 msgstr "kart bir süredir boştu"
@@ -9986,6 +10118,10 @@ msgstr "{file} ya da platform-tools zip ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} ile {last} arası"
+
+#, python-brace-format
+msgid "{fps} fps"
+msgstr ""
 
 #. the end of a list, as in "Camera, Microphone and Preview"
 #, python-brace-format
@@ -10427,6 +10563,9 @@ msgstr "∞"
 
 #~ msgid "Add another device"
 #~ msgstr "Başka bir cihaz ekle"
+
+#~ msgid "Add camera"
+#~ msgstr "Kamera ekle"
 
 #~ msgid "Add device"
 #~ msgstr "Cihaz ekle"
@@ -10878,6 +11017,9 @@ msgstr "∞"
 
 #~ msgid "Go back to metering on your face"
 #~ msgstr "Yüzüne göre ölçüm yapmaya geri dön"
+
+#~ msgid "Go back to one camera. Use Add camera to set up the others again."
+#~ msgstr "Tek kameraya geri dön. Diğerlerini tekrar kurmak için Kamera ekle'yi kullan."
 
 #~ msgid "Go back to the Python version"
 #~ msgstr "Python sürümüne geri dön"
@@ -12047,6 +12189,9 @@ msgstr "∞"
 
 #~ msgid "Stream"
 #~ msgstr "Yayın"
+
+#~ msgid "Stream another camera at the same time on a separate virtual camera."
+#~ msgstr "Aynı anda ayrı bir sanal kamerada başka bir kameradan yayın yap."
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "Aynı anda başka bir kameradan kendi sanal kamerasına yayın yap"

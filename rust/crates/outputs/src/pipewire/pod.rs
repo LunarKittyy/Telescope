@@ -116,6 +116,15 @@ impl Value {
         }
     }
 
+    /// The things picked from: a choice's values after its default, or the one there is.
+    pub fn options(&self) -> &[Scalar] {
+        match self {
+            Value::One(v) => std::slice::from_ref(v),
+            Value::Choice(_, values) if values.len() > 1 => &values[1..],
+            Value::Choice(_, values) | Value::List(values) => values,
+        }
+    }
+
     fn write(&self, out: &mut Vec<u8>) {
         match self {
             Value::One(v) => {
