@@ -74,7 +74,7 @@ These are optional and work like the class attributes of a built-in plugin:
 | `device_local` | Each phone gets its own copy of your settings |
 | `in_presets` | Presets save your settings and bring them back through `apply_preset` |
 | `frame_stage` | Where your shader runs: `geometry`, `background`, `effects` (the default), `colour`, `privacy`, `overlay` and others, in the order the frame goes through them |
-| `all_cameras` | Your card changes every camera at once, which it says while several stream |
+| `all_cameras` | What your card does to every camera. It gets an **All cameras** tag while several stream and this text is the tooltip |
 | `follows_focus` | With several phones streaming, follow the one the window shows (the default) or `false` for the main one |
 | `header_side` | Where a header widget goes, `left` or `right` |
 | `needs_vision` | Switching your plugin on downloads the vision pack first |

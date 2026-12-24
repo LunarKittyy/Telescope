@@ -1166,6 +1166,9 @@ msgstr "Clique na tela atrás de você na pré-visualização. Esc cancela."
 msgid "Click to clear"
 msgstr "Clique para limpar"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "Estourado"
 
@@ -2486,6 +2489,9 @@ msgstr "Toque em Vá ao vivo no Moblin com uma transmissão Mobcam na porta 7790
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Toque em Vá ao vivo no Moblin com uma transmissão Mobcam na porta 7790 (mobcam://localhost:7790). O codec de vídeo precisa ser H.264/AVC."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Vai para a próxima linha."
 
@@ -3434,6 +3440,12 @@ msgstr "Configurações do servidor MCP"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Criado por <a href=\"{url}\">LunarKittyy</a>"
 
+msgid "Made from all the cameras in the layout and sent out on Telescope. The others also go to their own virtual cameras."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
 
@@ -4186,6 +4198,9 @@ msgstr "Apenas um celular pode desligar a câmera e continuar transmitindo o mic
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Necessário apenas quando o status não é Pronto."
+
+msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
+msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Só quem está conectado neste computador pode usar um celular por USB. Entre lá e tente de novo."
@@ -6672,6 +6687,12 @@ msgstr "Troca entre os layouts salvos conforme as pessoas se movem. Mãos levant
 msgid "Swaps position and size with the stream you pick."
 msgstr "Troca a posição e o tamanho com a transmissão escolhida."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "Ligue de novo todos os ajustes automáticos."
 
@@ -8021,6 +8042,9 @@ msgstr "Ainda não há um download de visão para este computador."
 msgid "There's no vision pack for this computer."
 msgstr "Não há pacote de visão para este computador."
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8973,6 +8997,9 @@ msgstr "O que {name} acrescenta a cada quadro"
 msgid "What's new"
 msgstr "Novidades"
 
+msgid "What's on"
+msgstr ""
+
 msgid "When an app opens the camera"
 msgstr "Quando um app abrir a câmera"
 
@@ -9105,6 +9132,9 @@ msgstr "Com a Tela de espera desativada em Plugins, toda a imagem é desfocada e
 
 msgid "With a free app or the browser"
 msgstr "Com um app gratuito ou o navegador"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9261,6 +9291,9 @@ msgstr "Sim, {level}"
 
 msgid "You"
 msgstr "Você"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "Você já tem a versão mais recente."

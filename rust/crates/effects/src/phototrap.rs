@@ -807,7 +807,7 @@ impl Plugin for PhototrapPlugin {
         Some(self.armed.into())
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         self.arm(host, on);
     }
 

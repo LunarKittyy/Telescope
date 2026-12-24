@@ -455,7 +455,7 @@ impl Plugin for DeskPlugin {
         Some(self.on.into())
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         self.switch(host, on);
     }
 

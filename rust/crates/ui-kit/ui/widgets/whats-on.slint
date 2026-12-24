@@ -3,11 +3,10 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Icon, FocusRing, KeyFocus } from "basics.slint";
-import { Tip } from "tip.slint";
-import { Spoken } from "spoken.slint";
+import { Tip, TipLayer } from "tip.slint";
 import { Switch } from "switch.slint";
 import { MenuSurface, MenuRows } from "menu.slint";
-import { Motion, Settle, Fade, Tone, Gone } from "motion.slint";
+import { Motion, Settle, Fade, Gone } from "motion.slint";
 
 export struct OnEntry {
     id: string,
@@ -19,6 +18,8 @@ export struct OnEntry {
     group: string,
     // False in the list for what was just switched off there
     on: bool,
+    // In the bar: its name and the ones after it, for the tooltip of the "+N" that stands for them
+    rest: string,
 }
 
 // Kind "readout". One thing that is on: its icon, and its name while every name fits. A click goes to its card.
@@ -62,7 +63,7 @@ component OnChip inherits Rectangle {
         accessible-role: none;
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    Tip { says: root.named ? "" : entry.name; detail: root.named ? "" : entry.detail; hover: touch.has-hover; focused: root.ringed && KeyFocus.keyboard; }
+    Tip { says: root.named ? @tr("Go to its card") : entry.name; detail: entry.detail; hint: root.named ? "" : @tr("Click to go to its card"); hover: touch.has-hover; focused: root.ringed && KeyFocus.keyboard; }
 }
 
 // The button that opens the list ("3 on" and a chevron), and the chip for what didn't fit ("+4").
@@ -72,6 +73,8 @@ component OnButton inherits Rectangle {
     in property <string> name: text;
     in property <bool> chevron;
     in property <bool> takes-tab: true;
+    in property <string> tip;
+    in property <string> tip-detail;
     callback clicked;
     height: Theme.u(13);
     width: Theme.u(8) + word.preferred-width + (chevron ? Theme.u(2) + Theme.icon-small : 0px);
@@ -82,6 +85,7 @@ component OnButton inherits Rectangle {
     animate background { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
     accessible-label: name;
+    accessible-description: tip-detail;
     accessible-action-default => { root.clicked(); }
     forward-focus: focus;
     focus := FocusScope {
@@ -114,6 +118,7 @@ component OnButton inherits Rectangle {
         height: Theme.icon-small;
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
 }
 
 // A row of the list: the switch turns it off, a click anywhere else goes to its card.
@@ -141,6 +146,7 @@ component OnRow inherits Rectangle {
         changed has-hover => { if (self.has-hover) { root.hovered(); } }
         clicked => { root.picked(); }
     }
+    Tip { says: @tr("Go to its card"); cut: name.preferred-width > name.width + 0.5px ? name.text : ""; hover: touch.has-hover; }
     HorizontalLayout {
         padding-left: Theme.u(4);
         padding-right: Theme.u(3);
@@ -155,7 +161,6 @@ component OnRow inherits Rectangle {
             font-size: Theme.body;
             color: Theme.ink;
             vertical-alignment: center;
-            Tip { says: name.text; enabled: name.preferred-width > name.width + 0.5px; inert: true; }
         }
         Text {
             text: entry.detail;
@@ -171,11 +176,15 @@ component OnRow inherits Rectangle {
         Rectangle {
             width: Theme.switch-w;
             Switch {
+                changed has-hover => { if (self.has-hover) { root.hovered(); } }
                 y: (parent.height - self.height) / 2;
                 accessible-role: none;
                 checked: entry.on;
                 hue: Theme.plugin-hue(entry.group);
                 label: entry.name;
+                track: root.current ? Theme.press : Theme.sel;
+                tip: entry.on ? @tr("Switch off") : @tr("Switch back on");
+                tip-detail: entry.on ? @tr("You can switch it back on here until you close the list.") : @tr("With the same settings as before.");
                 toggled(on) => { root.switched(on); }
             }
         }
@@ -257,6 +266,8 @@ export component WhatsOn inherits Rectangle {
         x: 0px;
         text: root.count;
         chevron: true;
+        tip: @tr("What's on");
+        tip-detail: @tr("Switch effects off here without looking for their cards.");
         clicked => { root.open(); }
     }
     property <int> current-chip;
@@ -297,6 +308,8 @@ export component WhatsOn inherits Rectangle {
             takes-tab: false;
             text: "+" + (chips.length - shown);
             name: @tr("More");
+            tip: self.name;
+            tip-detail: shown < chips.length ? chips[shown].rest : "";
             clicked => { root.open(); }
         }
     }
@@ -377,5 +390,7 @@ export component WhatsOn inherits Rectangle {
                 }
             }
         }
+        // A pop-up covers the window's own
+        TipLayer { }
     }
 }

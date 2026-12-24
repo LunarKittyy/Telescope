@@ -916,8 +916,6 @@ pub struct StargazerPlugin {
     /// Bytes a lucky run may retain.
     budget: usize,
     phase: Phase,
-    /// Whether a run went and the stack was on the camera when the list of what's on switched it off.
-    before_off: (bool, bool),
     run: u64,
     /// The stream the last run was of, which its stack belongs to.
     source: String,
@@ -996,7 +994,6 @@ impl StargazerPlugin {
             folder: Path::new(&default_folder()).join(FOLDER).display().to_string(),
             budget: LUCKY_BUDGET,
             phase: Phase::Idle,
-            before_off: (false, false),
             run: 0,
             source: String::new(),
             collected: 0,
@@ -1942,22 +1939,21 @@ impl Plugin for StargazerPlugin {
     }
 
     fn switched_on(&self) -> Option<Switched> {
-        Some((self.phase == Phase::Collecting || self.on_camera()).into())
+        let (runs, shown) = (self.phase == Phase::Collecting, self.on_camera());
+        Some(Switched::from(runs || shown).set_to(json!({"runs": runs, "on_camera": shown})))
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
         if on {
-            let (ran, showed) = std::mem::take(&mut self.before_off);
-            if showed {
+            if was["on_camera"] == true {
                 self.set_camera(host, true);
             }
-            if ran {
+            if was["runs"] == true {
                 self.start(host);
             }
         } else {
-            self.before_off = (self.phase == Phase::Collecting, self.on_camera());
             self.stop(host);
-            if self.before_off.1 {
+            if self.on_camera() {
                 self.set_camera(host, false);
             }
         }

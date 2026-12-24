@@ -726,8 +726,6 @@ impl Step {
 
 pub struct BackgroundPlugin {
     mode: usize,
-    /// What the list of what's on goes back to when it's switched on again there.
-    mode_before_off: usize,
     blur: i64,
     edges: i64,
     cut_in: i64,
@@ -775,7 +773,6 @@ impl BackgroundPlugin {
     pub fn with_reader(reader: PictureReader) -> BackgroundPlugin {
         BackgroundPlugin {
             mode: 0,
-            mode_before_off: 1,
             blur: DEFAULT_BLUR,
             edges: DEFAULT_EDGES,
             cut_in: DEFAULT_CUT_IN,
@@ -1000,17 +997,11 @@ impl Plugin for BackgroundPlugin {
     fn switched_on(&self) -> Option<Switched> {
         // Blur that only a cut-out switched on isn't shown behind anyone
         let mode = if self.auto_on { 0 } else { self.mode };
-        Some(Switched::new(mode != 0, &tr(MODES[mode].1)))
+        Some(Switched::new(mode != 0, &tr(MODES[mode].1)).set_to(json!(MODES[mode].0)))
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
-        if on == (self.mode != 0 && !self.auto_on) {
-            return;
-        }
-        if !on {
-            self.mode_before_off = self.mode;
-        }
-        self.mode = if on { self.mode_before_off } else { 0 };
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.mode = if on { MODES.iter().position(|m| was == m.0).unwrap_or(0) } else { 0 };
         self.auto_on = false;
         self.changed(host);
     }

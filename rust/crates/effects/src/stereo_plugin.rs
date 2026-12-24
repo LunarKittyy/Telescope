@@ -1418,7 +1418,7 @@ impl Plugin for StereoPlugin {
             in_presets: true,
             // it's about the Telescope camera's stream, whichever one the panels show
             follows_focus: false,
-            all_cameras: true,
+            all_cameras: n_("Made from two cameras and sent out on Telescope, whichever camera you're viewing.").into(),
             ..Default::default()
         }
     }
@@ -1490,7 +1490,7 @@ impl Plugin for StereoPlugin {
         Some(self.on.into())
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         self.set_on(host, on);
     }
 

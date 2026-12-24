@@ -124,8 +124,8 @@ export component Card inherits Rectangle {
     in property <string> tag;
     in property <string> tag-detail;
     in property <color> tag-tint: Theme.ink2;
-    // What it does goes for every camera, and there are several now
-    in property <bool> all-cameras;
+    // What it does to every camera, while there are several: the tooltip of the "All cameras" tag. Blank for no tag
+    in property <string> all-cameras;
     // A line of state at the right of the title row ("Sharing 1920 × 1080 as ..."), cut short with an ellipsis before it would push the title. `header-status-kind` is "ok", "warn", "err" or blank.
     in property <string> header-status;
     in property <string> header-status-kind;
@@ -269,9 +269,9 @@ export component Card inherits Rectangle {
                 hovered-elsewhere: chip-touch.has-hover;
                 toggling => { person-folds(); }
             }
-            if all-cameras: Rectangle {
+            if all-cameras != "": Rectangle {
                 width: cameras-tag.width;
-                cameras-tag := Tag { y: (parent.height - self.height) / 2; text: @tr("All cameras"); tint: Theme.ink2; lift: 0phx; }
+                cameras-tag := Tag { y: (parent.height - self.height) / 2; text: @tr("All cameras"); detail: root.all-cameras; tint: Theme.ink2; lift: 0phx; }
             }
             if tag != "": Rectangle {
                 width: header-tag.width;

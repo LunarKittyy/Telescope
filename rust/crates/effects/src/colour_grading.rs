@@ -1170,10 +1170,15 @@ impl Plugin for ColourGradingPlugin {
     }
 
     fn switched_on(&self) -> Option<Switched> {
-        Some((self.on && !self.grade.is_identity()).into())
+        let on = self.on && !self.grade.is_identity();
+        Some(Switched::from(on).set_to(if on { self.get_config() } else { Value::Null }))
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        // Neutral by now, by Reset or a preset: the switch alone would do nothing
+        if on && self.grade.is_identity() && self.apply_preset(host, was).is_ok() {
+            host.schedule_save();
+        }
         self.set_on(host, on);
     }
 

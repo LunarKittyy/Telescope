@@ -34,6 +34,8 @@ const NOT_LISTED: &[(&str, &str)] = &[
 /// What makes a plugin's card do something, for the ones whose switch alone doesn't.
 fn something_on(plugin: &str) -> Option<Value> {
     Some(match plugin {
+        "background" => json!({"mode": "blur"}),
+        "privacy_blur" => json!({"on": true}),
         "colour_grading" => json!({"on": true, "saturation": 1.4}),
         "filters" => json!({"on": true, "clarity": 40}),
         "fun_pack" => json!({"effect": "vhs"}),
@@ -44,7 +46,7 @@ fn something_on(plugin: &str) -> Option<Value> {
 }
 
 /// Can't be switched on in this test, with why.
-const NEEDS_MORE: &[(&str, &str)] = &[("stargazer", "it needs pictures from a phone, see stargazer_tests"), ("notes", "it needs a script on a phone, see notes_tests")];
+const NEEDS_MORE: &[(&str, &str)] = &[("stargazer", "it needs pictures from a phone, see stargazer_tests"), ("notes", "it needs a phone that answers, see notes_tests")];
 
 #[test]
 fn every_plugin_with_a_card_says_whether_it_is_on() {
@@ -115,6 +117,24 @@ fn listed(r: &Rig) -> Vec<String> {
     st.slots.iter().filter(|s| s.plugin.as_ref().is_some_and(|p| p.switched_on().is_some())).map(|s| s.info.name.clone()).collect()
 }
 
+/// A row of the open list, where it is in the window.
+fn in_list(r: &Rig, name: &str) -> telescope_shell::controls::Control {
+    telescope_shell::controls::of(r.w.ui.window()).into_iter().find(|c| c.layer > 0 && c.text == name).unwrap_or_else(|| panic!("no {name} in the list"))
+}
+
+/// The bar as full as it gets: the stream's numbers and every effect on.
+fn everything_on(r: &Rig) {
+    r.last_worker().running("Telescope", (1920, 1080), 30);
+    r.last_worker().rate(30.0, (1920, 1080));
+    r.last_worker().says("net", "12.4 Mbps");
+    for plugin in listed(r).iter().filter(|p| !NEEDS_MORE.iter().any(|(n, _)| n == p)) {
+        match something_on(plugin) {
+            Some(cfg) => set(r, plugin, &cfg),
+            None => r.w.switch_from_bar(plugin, true),
+        }
+    }
+}
+
 fn key(r: &Rig, key: Key) {
     r.w.ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
     r.w.ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
@@ -146,9 +166,139 @@ fn everything_switches_off_in_the_list_and_back_on_as_it_was() {
     }
 }
 
+/// The settings of a plugin as the settings file has them, once the save that's due was made.
+fn saved(r: &Rig, plugin: &str) -> Value {
+    r.skip(5000);
+    let cfg = r.w.state.borrow().file.load();
+    let kept = &cfg["devices"]["pixel"]["plugin_configs"][plugin];
+    if kept.is_null() { cfg["plugin_configs"][plugin].clone() } else { kept.clone() }
+}
+
+#[test]
+fn blur_now_is_kept_over_a_restart_both_ways() {
+    let r = window("whats-on-blur-now", &["pixel"]);
+    let now = |r: &Rig| {
+        let mut st = r.w.state.borrow_mut();
+        let i = st.index("privacy_blur").unwrap();
+        st.call(i, |p, host| p.run_action(host, "privacy_blur.now", &json!({})));
+        drop(st);
+        r.w.process();
+    };
+    now(&r);
+    assert_eq!(saved(&r, "privacy_blur")["now"], true, "the card's own button");
+    r.w.switch_from_bar("privacy_blur", false);
+    assert_ne!(saved(&r, "privacy_blur")["now"], true);
+    r.w.switch_from_bar("privacy_blur", true);
+    let kept = saved(&r, "privacy_blur");
+    assert_eq!((&kept["now"], kept["on"] == true), (&json!(true), false), "and the automatic one stays off");
+}
+
+#[test]
+fn what_something_else_switched_off_comes_back_as_it_was_too() {
+    let r = window("whats-on-elsewhere", &["pixel"]);
+    for (plugin, on, off) in [
+        ("background", json!({"mode": "picture"}), json!({"mode": "off"})),
+        ("fun_pack", json!({"effect": "vhs"}), json!({"effect": "off"})),
+        ("cinema", json!({"zebras": true, "guides": "thirds"}), json!({"zebras": false, "guides": "off"})),
+        ("privacy_blur", json!({"on": true}), json!({"on": false})),
+        ("filters", json!({"on": true, "clarity": 40}), json!({"clarity": 0})),
+        ("colour_grading", json!({"on": true, "saturation": 1.4}), json!({"saturation": 1.0})),
+    ] {
+        set(&r, plugin, &on);
+        let before = r.w.state.borrow().plugin_config(plugin);
+        assert_eq!(rows(&r), [(plugin.to_string(), true)]);
+        set(&r, plugin, &off);
+        assert_eq!(rows(&r), [(plugin.to_string(), false)], "{plugin} is still listed");
+        r.w.switch_from_bar(plugin, true);
+        assert_eq!(r.w.state.borrow().plugin_config(plugin), before, "{plugin} came back different");
+        r.w.switch_from_bar(plugin, false);
+        let _ = r.w.ui.invoke("on-opening", &[]);
+    }
+}
+
+#[test]
+fn nothing_of_one_camera_comes_back_on_another() {
+    let r = window("whats-on-two", &["pixel", "oneplus"]);
+    r.add("oneplus");
+    r.last_worker().says("ok", "Streaming");
+    settle(&r);
+    let show = |id: &str| {
+        r.w.with_flow(|flow, host| flow.focus_stream(host, id));
+        assert_eq!(r.shown().as_deref(), Some(id));
+    };
+    let mode = |r: &Rig| r.w.state.borrow().plugin_config("background").unwrap()["mode"].clone();
+    show("pixel");
+    set(&r, "background", &json!({"mode": "picture"}));
+    r.w.switch_from_bar("background", false);
+    show("oneplus");
+    settle(&r);
+    assert!(rows(&r).is_empty(), "the other camera's list: {:?}", rows(&r));
+    set(&r, "background", &json!({"mode": "blur"}));
+    r.w.switch_from_bar("background", false);
+    show("pixel");
+    settle(&r);
+    assert_eq!((rows(&r), mode(&r)), (vec![], json!("off")));
+    // Even a click that was on its way
+    r.w.switch_from_bar("background", true);
+    assert_eq!(mode(&r), "off");
+}
+
+/// Every control of the bar's list, and the two tags, has a tooltip with more than its label.
+#[test]
+fn everything_new_has_a_tooltip() {
+    let r = window("whats-on-tips", &["pixel", "oneplus"]);
+    r.add("oneplus");
+    r.w.switch_from_bar("name_tag", true);
+    set(&r, "privacy_blur", &json!({"on": true}));
+    settle(&r);
+    let at = |label: &str, role: AccessibleRole| {
+        let e = r.w.ui.root_element().query_descendants().match_accessible_role(role).find_all().into_iter().find(|e| e.accessible_label().as_deref() == Some(label)).unwrap_or_else(|| panic!("no {label}"));
+        slint::LogicalPosition::new(e.absolute_position().x + 6.0, e.absolute_position().y + e.size().height / 2.0)
+    };
+    let tip = |position| {
+        r.w.ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(700.0, 5.0) });
+        settle(&r);
+        r.w.ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+        r.skip(1500);
+        settle(&r);
+        assert_eq!(r.w.ui.get_global_property("Tips", "shown"), Ok(slint_interpreter::Value::Bool(true)));
+        let get = |name: &str| match r.w.ui.get_global_property("Tips", name) { Ok(slint_interpreter::Value::String(s)) => s.to_string(), v => panic!("{name}: {v:?}") };
+        (get("says"), get("detail"))
+    };
+    assert_eq!(tip(at("2 on", AccessibleRole::Button)).0, "What's on");
+    assert_eq!(tip(at("Name tag", AccessibleRole::Button)).0, "Go to its card");
+    let _ = r.w.ui.invoke("open-whats-on", &[]);
+    settle(&r);
+    let row = in_list(&r, "Name tag");
+    let middle = row.y + row.height / 2.0;
+    assert_eq!(tip(slint::LogicalPosition::new(row.x + 40.0, middle)).0, "Go to its card", "a row of the list");
+    assert_eq!(tip(slint::LogicalPosition::new(row.x + row.width - 25.0, middle)).0, "Switch off");
+    key(&r, Key::Escape);
+    r.w.go_to_card("privacy_blur");
+    settle(&r);
+    let (says, detail) = tip(at("All cameras", AccessibleRole::Text));
+    assert!(says == "All cameras" && detail.contains("the camera you're viewing"), "{says}: {detail}");
+    let (says, detail) = tip(at("All phones", AccessibleRole::Text));
+    assert!(says == "All phones" && !detail.is_empty(), "{says}: {detail}");
+    // Too narrow for the names and for every icon
+    everything_on(&r);
+    let more = |r: &Rig| ElementHandle::find_by_accessible_label(&r.w.ui, "More").next().is_some();
+    let narrow = (560..1380).step_by(40).find(|width| {
+        r.w.ui.window().set_size(slint::LogicalSize::new(*width as f32, 800.0));
+        settle(&r);
+        more(&r)
+    });
+    assert!(narrow.is_some(), "a width where some icons don't fit");
+    let (first, on) = (r.rows("on-chips")[0].clone(), chips(&r).len());
+    assert_eq!(tip(at(&first["name"], AccessibleRole::Button)).0, first["name"]);
+    let (says, detail) = tip(at("More", AccessibleRole::Button));
+    assert!(says == "More" && detail.split(", ").count() > 0 && detail.split(", ").count() < on, "{says}: {detail}");
+}
+
 #[test]
 fn a_click_opens_the_card_and_brings_it_into_view() {
     let r = window("whats-on-goes", &["pixel"]);
+    set(&r, "privacy_blur", &json!({"on": true}));
     for plugin in ["privacy_blur", "name_tag", "desk"] {
         r.w.switch_from_bar(plugin, true);
         let go = |plugin: &str| {
@@ -199,17 +349,37 @@ fn the_list_works_with_the_keyboard() {
 }
 
 #[test]
+fn a_click_on_a_row_goes_to_its_card_and_one_on_its_switch_does_not() {
+    let r = window("whats-on-clicks", &["pixel"]);
+    r.w.switch_from_bar("name_tag", true);
+    r.w.switch_from_bar("qr_reader", true);
+    settle(&r);
+    let _ = r.w.ui.invoke("open-whats-on", &[]);
+    settle(&r);
+    let click = |dx: f32, from_right: bool| {
+        let row = in_list(&r, "Name tag");
+        let position = slint::LogicalPosition::new(if from_right { row.x + row.width - dx } else { row.x + dx }, row.y + row.height / 2.0);
+        let button = slint::platform::PointerEventButton::Left;
+        for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button }, WindowEvent::PointerReleased { position, button }] {
+            r.w.ui.window().dispatch_event(event);
+        }
+        settle(&r);
+    };
+    click(25.0, true);
+    assert!(rows(&r).contains(&("name_tag".into(), false)), "its switch: {:?}", rows(&r));
+    click(25.0, true);
+    assert!(rows(&r).contains(&("name_tag".into(), true)));
+    let in_view = |r: &Rig| r.w.card_rect("name_tag").is_some();
+    assert!(!in_view(&r), "still further down");
+    // On its name
+    click(40.0, false);
+    assert!(in_view(&r));
+}
+
+#[test]
 fn the_bar_gives_names_up_first_and_never_covers_a_pin() {
     let r = window("whats-on-room", &["pixel"]);
-    r.last_worker().running("Telescope", (1920, 1080), 30);
-    r.last_worker().rate(30.0, (1920, 1080));
-    r.last_worker().says("net", "12.4 Mbps");
-    for plugin in listed(&r).iter().filter(|p| !NEEDS_MORE.iter().any(|(n, _)| n == p)) {
-        match something_on(plugin) {
-            Some(cfg) => set(&r, plugin, &cfg),
-            None => r.w.switch_from_bar(plugin, true),
-        }
-    }
+    everything_on(&r);
     let chips_shown = |width: f32| -> usize {
         r.w.ui.window().set_size(slint::LogicalSize::new(width, 800.0));
         settle(&r);
@@ -240,7 +410,7 @@ fn cards_for_every_camera_say_so_while_several_stream() {
     settle(&r);
     let tags = |r: &Rig| ElementHandle::find_by_accessible_label(&r.w.ui, "All cameras").count();
     assert_eq!(tags(&r), 0, "one camera");
-    r.w.switch_from_bar("privacy_blur", true);
+    set(&r, "privacy_blur", &json!({"on": true}));
     r.w.switch_from_bar("name_tag", true);
     r.add("oneplus");
     settle(&r);

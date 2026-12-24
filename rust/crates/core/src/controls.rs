@@ -5,6 +5,7 @@ use crate::config::clamped_int;
 use crate::event::Event;
 use crate::host::Host;
 use crate::i18n::tr;
+use crate::plugin::Switched;
 use crate::settings::{off_default, reset_config, SettingSpec};
 use crate::ui::{ActionSpec, CardSpec, SettingsSection, SlintSource, UiEvent, UiSpec};
 use serde::Deserialize;
@@ -265,8 +266,6 @@ pub struct Controls {
     /// The card's properties that aren't settings, which the plugin keeps up to date with `say`.
     facts: Map<String, Value>,
     held: HashMap<String, Option<bool>>,
-    /// How the controls `set_any_on` turned off were before.
-    before_off: Vec<(String, Value)>,
     paired: Paired,
     /// What each page was told last. Null: the next hook with a host tells it everything.
     told: Vec<Value>,
@@ -275,7 +274,7 @@ pub struct Controls {
 impl Controls {
     /// The card of `plugin` (its id) with this title, tooltip and icon.
     pub fn new(plugin: &str, title: &str, tip: &str, icon: &str, controls: Vec<Control>) -> Controls {
-        Controls { plugin: plugin.into(), region: "right".into(), pages: Vec::new(), controls: Vec::new(), values: Map::new(), facts: Map::new(), held: HashMap::new(), before_off: Vec::new(), paired: Paired::default(), told: Vec::new() }
+        Controls { plugin: plugin.into(), region: "right".into(), pages: Vec::new(), controls: Vec::new(), values: Map::new(), facts: Map::new(), held: HashMap::new(), paired: Paired::default(), told: Vec::new() }
             .page("card", title, tip, icon, controls)
     }
 
@@ -361,25 +360,19 @@ impl Controls {
         self.moved(host, &key, json!(on))
     }
 
-    /// Whether any of these is on: a switch or a button that is lit, a choice that isn't on its first option.
-    pub fn any_on(&self, keys: &[&str]) -> bool {
-        keys.iter().any(|key| self.values[*key] != self.off(key))
+    /// Whether any of these is on, and what they're all set to: a switch or a button that is lit, a choice that isn't on its first option. For a card
+    /// that has several switches and one place in the list of what's on.
+    pub fn any_on(&self, keys: &[&str]) -> Switched {
+        let on = keys.iter().any(|key| self.values[*key] != self.off(key));
+        Switched::from(on).set_to(Value::Object(keys.iter().map(|key| (key.to_string(), self.values[*key].clone())).collect()))
     }
 
-    /// Turns these off together and remembers how they were, or puts them back. For a card that has several switches and one place in the list of what's on.
-    pub fn set_any_on(&mut self, host: &mut dyn Host, keys: &[&str], on: bool) {
-        if on == self.any_on(keys) {
-            return;
-        }
-        if !on {
-            self.before_off = keys.iter().map(|key| (key.to_string(), self.values[*key].clone())).collect();
-        }
-        if on && self.before_off.is_empty() {
-            self.set(keys[0], json!(true));
-        }
-        for (key, value) in self.before_off.clone() {
-            let value = if on { value } else { self.off(&key) };
-            self.set(&key, value);
+    /// Turns these off together, or puts them back to what `any_on` said they `was`.
+    pub fn set_any_on(&mut self, host: &mut dyn Host, keys: &[&str], on: bool, was: &Value) {
+        for key in keys {
+            if let Some(value) = if on { was.get(key).cloned() } else { Some(self.off(key)) } {
+                self.set(key, value);
+            }
         }
         self.changed(host, ALL);
     }

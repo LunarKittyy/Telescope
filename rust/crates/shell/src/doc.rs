@@ -45,8 +45,8 @@ pub struct CardPlace {
     pub fold_key: String,
     /// The plugin group, for its colour.
     pub category: String,
-    /// It changes every camera (PluginInfo::all_cameras).
-    pub all_cameras: bool,
+    /// What it does to every camera (PluginInfo::all_cameras), already translated.
+    pub all_cameras: String,
 }
 
 #[derive(Clone, Debug)]
@@ -320,7 +320,7 @@ fn card_element(i: usize, card: &CardPlace, cards: &[CardPlace], cols: &[[(Vec<u
             format!("({p}.y + ({p}.visible ? {p}.height + {GAP}px : 0px))")
         }
     });
-    let everywhere = if card.all_cameras && card.piece.iface.card { "                all-cameras: root.several-cameras;\n" } else { "" };
+    let everywhere = if card.all_cameras.is_empty() || !card.piece.iface.card { String::new() } else { format!("                all-cameras: root.several-cameras ? {} : \"\";\n", quote(&card.all_cameras)) };
     let extra = if card.region == Region::Center { mode_expr(|m| format!("root.extra{}", place(m).0)) } else { "0px".into() };
     let cache = if caches(card) { "                cache-rendering-hint: true;\n" } else { "" };
     // The stage's card isn't one of the cards the Card order dialog lists
@@ -789,7 +789,7 @@ export component Hinted inherits Card {
     #[test]
     fn every_card_takes_its_plugins_group_colour() {
         let (piece, _) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
-        let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: false }];
+        let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: String::new() }];
         let doc = window(&cards, &Panels::default(), &[]);
         assert!(doc.contains("hue: Theme.plugin-hue(\"sound\");"), "{doc}");
     }
@@ -800,8 +800,8 @@ export component Hinted inherits Card {
         let (other, f0) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
         let (preview, f1) = piece("p1", "plugins/preview/card.slint", "Stage", STAGE);
         let cards = vec![
-            CardPlace { piece: other, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: false },
-            CardPlace { piece: preview, region: Region::Center, fold_key: "preview/Stage".into(), category: "preview".into(), all_cameras: false },
+            CardPlace { piece: other, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: String::new() },
+            CardPlace { piece: preview, region: Region::Center, fold_key: "preview/Stage".into(), category: "preview".into(), all_cameras: String::new() },
         ];
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "sound");
@@ -818,7 +818,7 @@ export component Hinted inherits Card {
         i_slint_backend_testing::init_no_event_loop();
         let height = |region: Region| {
             let (p0, f0) = piece("p0", "plugins/one/card.slint", "Hinted", HINTED);
-            let cards = vec![CardPlace { piece: p0, region, fold_key: "one/Hinted".into(), category: "preview".into(), all_cameras: false }];
+            let cards = vec![CardPlace { piece: p0, region, fold_key: "one/Hinted".into(), category: "preview".into(), all_cameras: String::new() }];
             let mut panels = Panels::default();
             panels.place(region, 0, false, "preview");
             let text = window(&cards, &panels, &[]);
@@ -885,7 +885,7 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
         let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
         let (p2, f2) = piece("p2", "plugins/c/card.slint", "Stage", STAGE);
-        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: false };
+        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: String::new() };
         let cards = vec![place(p0, Region::Left, "a"), place(p1, Region::Center, "b"), place(p2, Region::Right, "c")];
         let mut panels = Panels::default();
         panels.place(Region::Left, 0, false, "preview");
@@ -914,7 +914,7 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
         let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
         let (p2, f2) = piece("p2", "plugins/c/card.slint", "Stage", STAGE);
-        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: false };
+        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: String::new() };
         let cards = vec![place(p0, Region::Left, "a"), place(p1, Region::Center, "b"), place(p2, Region::Right, "c")];
         let mut panels = Panels::default();
         panels.place(Region::Left, 0, false, "preview");
@@ -961,8 +961,8 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/camera_control/card.slint", "CameraCard", camera);
         let (p1, f1) = piece("p1", "plugins/stage/card.slint", "Stage", STAGE);
         let cards = vec![
-            CardPlace { piece: p0, region: Region::Right, fold_key: "camera_control/Camera".into(), category: "camera".into(), all_cameras: false },
-            CardPlace { piece: p1, region: Region::Center, fold_key: "stage/Stage".into(), category: "preview".into(), all_cameras: false },
+            CardPlace { piece: p0, region: Region::Right, fold_key: "camera_control/Camera".into(), category: "camera".into(), all_cameras: String::new() },
+            CardPlace { piece: p1, region: Region::Center, fold_key: "stage/Stage".into(), category: "preview".into(), all_cameras: String::new() },
         ];
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "camera");

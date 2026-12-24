@@ -3,6 +3,7 @@
 //! Plugins are asked again only after one of them was called, so nothing here runs while nothing happens. Holds no Slint (kit: whats-on.slint).
 
 use crate::shell::State;
+use serde_json::Value;
 use telescope_core::plugin::{Switched, PLUGIN_CATEGORIES};
 
 /// One plugin that can be on.
@@ -27,7 +28,13 @@ impl WhatsOn {
     /// Takes in what the plugins say now, about this camera. True when the bar has something new to show.
     pub fn update(&mut self, now: Vec<Entry>, camera: Option<String>, several: bool) -> bool {
         let same_camera = camera == self.camera;
-        let rows: Vec<Entry> = now.into_iter().filter(|e| e.now.on || same_camera && self.rows.iter().any(|r| r.plugin == e.plugin)).collect();
+        let rows: Vec<Entry> = now.into_iter().filter_map(|mut e| {
+            if !e.now.on {
+                // Off, by its switch here or anything else: it keeps what it was set to on this camera
+                e.now.setting = self.rows.iter().find(|r| same_camera && r.plugin == e.plugin)?.now.setting.clone();
+            }
+            Some(e)
+        }).collect();
         let changed = rows != self.rows || !same_camera || several != self.several;
         (self.rows, self.camera, self.several) = (rows, camera, several);
         changed
@@ -40,6 +47,11 @@ impl WhatsOn {
 
     pub fn rows(&self) -> &[Entry] {
         &self.rows
+    }
+
+    /// What a plugin in the list was set to when it was last on.
+    pub fn setting(&self, plugin: &str) -> Value {
+        self.rows.iter().find(|e| e.plugin == plugin).map(|e| e.now.setting.clone()).unwrap_or_default()
     }
 
     pub fn on(&self) -> impl Iterator<Item = &Entry> {
@@ -71,7 +83,7 @@ impl State {
         let mut out: Vec<Entry> = (0..self.slots.len()).filter_map(|i| {
             let now = self.read(i, "switched_on", |p| p.switched_on())??;
             let info = &self.slots[i].info;
-            Some(Entry { plugin: info.name.clone(), icon: info.icon.clone(), group: info.card_group().to_string(), all_cameras: info.all_cameras, now })
+            Some(Entry { plugin: info.name.clone(), icon: info.icon.clone(), group: info.card_group().to_string(), all_cameras: !info.all_cameras.is_empty(), now })
         }).collect();
         self.stop_late();
         out.sort_by_key(|e| (e.all_cameras, place(&e.group)));
@@ -105,5 +117,20 @@ mod tests {
         w.update(says(true, true), Some("a".into()), false);
         w.update(says(false, true), Some("b".into()), false);
         assert_eq!(names(&w), [("privacy", true)], "another camera's list");
+    }
+
+    #[test]
+    fn what_goes_off_keeps_what_it_was_set_to_on_its_own_camera() {
+        let mut w = WhatsOn::default();
+        let blur = |on: bool, setting: &str| vec![Entry { now: Switched::from(on).set_to(setting.into()), ..entry("blur", on) }];
+        w.update(blur(true, "cut out"), Some("a".into()), true);
+        w.update(blur(false, "off"), Some("a".into()), true);
+        w.update(blur(false, "off"), Some("a".into()), true);
+        assert_eq!(w.setting("blur"), "cut out");
+        w.update(blur(true, "blur"), Some("b".into()), true);
+        w.update(blur(false, "off"), Some("b".into()), true);
+        assert_eq!(w.setting("blur"), "blur");
+        w.update(blur(false, "off"), Some("a".into()), true);
+        assert_eq!((names(&w), w.setting("blur")), (vec![], Value::Null), "nothing of the other camera comes along");
     }
 }

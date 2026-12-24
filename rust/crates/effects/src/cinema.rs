@@ -237,11 +237,11 @@ impl Plugin for CinemaPlugin {
     }
 
     fn switched_on(&self) -> Option<Switched> {
-        Some(self.controls.any_on(TOOLS).into())
+        Some(self.controls.any_on(TOOLS))
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
-        self.controls.set_any_on(host, TOOLS, on);
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.controls.set_any_on(host, TOOLS, on, was);
         self.changed(host);
     }
 

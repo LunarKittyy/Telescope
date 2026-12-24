@@ -297,7 +297,7 @@ impl Plugin for PrivacyBlurPlugin {
             optional: true,
             needs_vision: true,
             limited: true,
-            all_cameras: true,
+            all_cameras: n_("Only the camera you're viewing is checked for people. While it's hidden, all the others are too.").into(),
             frame_stage: FrameStage::Privacy,
             ..Default::default()
         }
@@ -313,11 +313,11 @@ impl Plugin for PrivacyBlurPlugin {
 
     fn switched_on(&self) -> Option<Switched> {
         let detail = if self.controls.on("now") { tr("Blur now") } else { String::new() };
-        Some(Switched::new(self.controls.any_on(BLURS), &detail))
+        Some(Switched { detail, ..self.controls.any_on(BLURS) })
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
-        self.controls.set_any_on(host, BLURS, on);
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.controls.set_any_on(host, BLURS, on, was);
         self.on_control(host, "on");
     }
 

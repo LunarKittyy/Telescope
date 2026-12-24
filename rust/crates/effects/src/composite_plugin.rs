@@ -1001,7 +1001,7 @@ impl Plugin for CompositePlugin {
             in_presets: true,
             // it's about the Telescope camera's stream, whichever one the panels show
             follows_focus: false,
-            all_cameras: true,
+            all_cameras: n_("Made from all the cameras in the layout and sent out on Telescope. The others also go to their own virtual cameras.").into(),
             ..Default::default()
         }
     }

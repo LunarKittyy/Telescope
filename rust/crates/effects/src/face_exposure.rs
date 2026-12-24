@@ -354,7 +354,7 @@ impl Plugin for FaceExposurePlugin {
         Some(self.switch.into())
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         self.switched_by_hand(host, on);
     }
 

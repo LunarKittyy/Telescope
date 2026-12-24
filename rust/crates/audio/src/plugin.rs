@@ -1384,7 +1384,7 @@ impl Plugin for MicrophonePlugin {
         Some(Switched::new(self.enabled, &if self.elsewhere.is_some() { tr("On elsewhere") } else { String::new() }))
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         let h = &mut Hosted(host);
         self.catch_up(h);
         self.set_enabled(h, on);

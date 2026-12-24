@@ -70,8 +70,9 @@ pub struct PluginInfo {
     pub in_presets: bool,
     /// Each phone (or other source) gets its own copy of its settings.
     pub device_local: bool,
-    /// Its card changes every camera at once: the card says "All cameras" while several stream, and the list of what's on keeps it apart.
-    pub all_cameras: bool,
+    /// Its card isn't about the picked camera alone, and what it does to all of them (in English): the tooltip of the "All cameras" tag the card
+    /// has while several stream. The list of what's on keeps it apart. Empty for a card about one camera.
+    pub all_cameras: String,
     #[serde(deserialize_with = "stage_or_effects")]
     pub frame_stage: FrameStage,
     /// With several streams, hear about the one the panels show (false: the main one, like the mic).
@@ -116,7 +117,7 @@ impl Default for PluginInfo {
             pinned: false,
             in_presets: false,
             device_local: false,
-            all_cameras: false,
+            all_cameras: String::new(),
             frame_stage: FrameStage::Effects,
             follows_focus: true,
             header_side: "left".into(),
@@ -143,17 +144,23 @@ pub struct Switched {
     pub on: bool,
     /// Which of its looks it is ("Blur"), already translated, or empty.
     pub detail: String,
+    /// What it's set to while it's on, for `set_switched_on` to go back to. Null when on is all there is to it.
+    pub setting: Value,
 }
 
 impl Switched {
     pub fn new(on: bool, detail: &str) -> Switched {
-        Switched { on, detail: detail.into() }
+        Switched { on, detail: detail.into(), setting: Value::Null }
+    }
+
+    pub fn set_to(self, setting: Value) -> Switched {
+        Switched { setting, ..self }
     }
 }
 
 impl From<bool> for Switched {
     fn from(on: bool) -> Switched {
-        Switched { on, detail: String::new() }
+        Switched::new(on, "")
     }
 }
 
@@ -220,8 +227,8 @@ pub trait Plugin: Send {
     fn switched_on(&self) -> Option<Switched> {
         self.card_controls().and_then(Controls::header_switch).map(Switched::from)
     }
-    /// Its switch in that list. Switched off and on again, everything is as it was.
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    /// Its switch in that list. `was` is the `Switched::setting` it had when it was last on, whoever switched it off: on again, everything is as it was.
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         if let Some(key) = self.card_controls_mut().and_then(|c| c.set_header_switch(host, on)) {
             self.on_control(host, &key);
         }

@@ -1167,6 +1167,9 @@ msgstr "Нажми на фон позади тебя на предпросмот
 msgid "Click to clear"
 msgstr "Нажми, чтобы сбросить"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "Пересвет"
 
@@ -2489,6 +2492,9 @@ msgstr "Нажми «В эфир!» в Moblin для трансляции Mobcam
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Нажми «В эфир!» в Moblin для трансляции Mobcam на порту 7790 (mobcam://localhost:7790). Видеокодек должен быть H.264/AVC."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "На строку вперед."
 
@@ -3440,6 +3446,12 @@ msgstr "Настройки MCP-сервера"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Создано <a href=\"{url}\">LunarKittyy</a>"
 
+msgid "Made from all the cameras in the layout and sent out on Telescope. The others also go to their own virtual cameras."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
 
@@ -4195,6 +4207,9 @@ msgstr "Только телефон может выключить камеру �
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Нужно только тогда, когда статус не «Готово»."
+
+msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
+msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Использовать телефон по USB может только тот, кто вошёл в систему на этом компьютере. Войди там и попробуй ещё раз."
@@ -6687,6 +6702,12 @@ msgstr "Меняет сохраненные макеты, когда люди д
 msgid "Swaps position and size with the stream you pick."
 msgstr "Меняет местами положение и размер с выбранной трансляцией."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "Включить все автоматические корректировки снова."
 
@@ -8039,6 +8060,9 @@ msgstr "Пакета компьютерного зрения для этого �
 msgid "There's no vision pack for this computer."
 msgstr "Для этого компьютера нет пакета Vision."
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8991,6 +9015,9 @@ msgstr "Что {name} добавляет к каждому кадру"
 msgid "What's new"
 msgstr "Что нового"
 
+msgid "What's on"
+msgstr ""
+
 msgid "When an app opens the camera"
 msgstr "Когда приложение открывает камеру"
 
@@ -9123,6 +9150,9 @@ msgstr "Если плагин «Экран ожидания» выключен �
 
 msgid "With a free app or the browser"
 msgstr "С бесплатным приложением или в браузере"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9279,6 +9309,9 @@ msgstr "Да, {level}"
 
 msgid "You"
 msgstr "Ты"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "У тебя последняя версия."

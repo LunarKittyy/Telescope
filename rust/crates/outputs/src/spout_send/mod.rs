@@ -264,8 +264,6 @@ pub struct SpoutSendPlugin {
     /// How many looks in a row the shown stream went out without the cut-out it should have.
     solid: u32,
     note: Note,
-    /// The stream shared without its background was switched off in the list of what's on.
-    clear_before_off: bool,
 }
 
 /// Why the shown stream isn't see-through though it's switched on, for the line under the switch; no text hides it.
@@ -293,7 +291,7 @@ const SOLID_LOOKS: u32 = 3;
 
 impl SpoutSendPlugin {
     pub fn new(backend: Option<Arc<dyn Backend>>) -> SpoutSendPlugin {
-        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default(), clear_before_off: false }
+        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default() }
     }
 
     pub fn system() -> SpoutSendPlugin {
@@ -520,18 +518,16 @@ impl Plugin for SpoutSendPlugin {
     }
 
     fn switched_on(&self) -> Option<Switched> {
-        Some((self.shared.backend.is_some() && self.shared.has(&self.shown)).into())
+        let on = self.shared.backend.is_some() && self.shared.has(&self.shown);
+        Some(Switched::from(on).set_to(json!({"clear": self.shared.transparent().contains(&self.shown)})))
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
         if self.shown.is_empty() {
             return;
         }
-        if !on {
-            self.clear_before_off = self.shared.transparent().contains(&self.shown);
-        }
         self.share(host, on);
-        if on && std::mem::take(&mut self.clear_before_off) && self.shared.set_transparent(&self.shown, true) {
+        if on && was["clear"] == true && self.shared.set_transparent(&self.shown, true) {
             self.tell_cut_outs(host, false);
         }
     }

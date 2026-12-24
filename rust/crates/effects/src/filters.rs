@@ -471,7 +471,17 @@ impl Plugin for FiltersPlugin {
     }
 
     fn switched_on(&self) -> Option<Switched> {
-        Some((self.is_on() && !self.used().is_empty()).into())
+        Some(Switched::from(self.is_on() && !self.used().is_empty()).set_to(self.controls.config()))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        // At neutral by now, by Reset or a preset: the switch alone would do nothing
+        if on && self.used().is_empty() {
+            self.controls.set_config(was);
+        }
+        self.controls.set("on", json!(on));
+        host.schedule_save();
+        self.on_control(host, "on");
     }
 
     fn on_control(&mut self, host: &mut dyn Host, _key: &str) {

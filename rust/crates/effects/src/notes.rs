@@ -611,7 +611,7 @@ impl Plugin for NotesPlugin {
         Some(self.is_sent().into())
     }
 
-    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool) {
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         if on { self.send(host) } else { self.clear(host) }
     }
 

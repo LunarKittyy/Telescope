@@ -477,7 +477,7 @@ pub(crate) fn card_place(info: &PluginInfo, card: &CardSpec, id: &str) -> (CardP
         region: Region::from_name(&card.region),
         fold_key: format!("{}/{}", info.name, crate::slint_source::heading(&text, &card.ui.component).unwrap_or(title)),
         category: info.card_group().to_string(),
-        all_cameras: info.all_cameras,
+        all_cameras: tr(&info.all_cameras),
     };
     (place, (file, text))
 }
@@ -712,7 +712,6 @@ impl Window {
         }
     }
 
-    /// The TextCap global behind a text field with a cap.
     /// Folds or unfolds a card or a section, and remembers it.
     fn fold(self: &Rc<Self>, key: &str, folded: bool) {
         if !self.state.borrow_mut().collapse.set_folded(key, folded) {
@@ -725,6 +724,7 @@ impl Window {
         self.process();
     }
 
+    /// The TextCap global behind a text field with a cap.
     fn wire_text_cap(&self) {
         let _ = self.ui.set_global_callback("TextCap", "fit", |args| match args {
             [SValue::String(old), SValue::String(new), SValue::Number(cap)] => SValue::String(telescope_core::names::fit_to_cap(old, new, *cap as usize).into()),
@@ -975,18 +975,24 @@ impl Window {
         if !st.whats_on.update(now, camera, several) {
             return;
         }
-        let entry = |e: &crate::whats_on::Entry| {
-            let title = self.pieces.iter().find(|r| r.plugin == e.plugin && r.ui == "card").and_then(|r| self.ui.get_property(&format!("{}-card-title", r.id)).ok());
+        let title = |e: &crate::whats_on::Entry| match self.pieces.iter().find(|r| r.plugin == e.plugin && r.ui == "card").map(|r| self.ui.get_property(&format!("{}-card-title", r.id))) {
+            Some(Ok(SValue::String(title))) => title,
+            _ => e.plugin.as_str().into(),
+        };
+        let entry = |e: &crate::whats_on::Entry, rest: &str| {
             SValue::Struct(Struct::from_iter([
                 ("id".to_string(), SValue::String(e.plugin.as_str().into())),
-                ("name".to_string(), title.unwrap_or(SValue::String(e.plugin.as_str().into()))),
+                ("name".to_string(), SValue::String(title(e))),
                 ("detail".to_string(), SValue::String(e.now.detail.as_str().into())),
                 ("icon".to_string(), SValue::String(e.icon.as_str().into())),
                 ("group".to_string(), SValue::String(e.group.as_str().into())),
                 ("on".to_string(), SValue::Bool(e.now.on)),
+                ("rest".to_string(), SValue::String(rest.into())),
             ]))
         };
-        let (rows, chips): (Vec<SValue>, Vec<SValue>) = (st.whats_on.rows().iter().map(entry).collect(), st.whats_on.on().map(entry).collect());
+        let rows: Vec<SValue> = st.whats_on.rows().iter().map(|e| entry(e, "")).collect();
+        let names: Vec<String> = st.whats_on.on().map(|e| title(e).to_string()).collect();
+        let chips: Vec<SValue> = st.whats_on.on().enumerate().map(|(i, e)| entry(e, &names[i..].join(", "))).collect();
         let camera = st.whats_on.camera().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
         let split = st.whats_on.split();
         drop(st);
@@ -1011,7 +1017,8 @@ impl Window {
     pub fn switch_from_bar(self: &Rc<Self>, plugin: &str, on: bool) {
         let mut st = self.state.borrow_mut();
         let Some(i) = st.index(plugin) else { return };
-        st.call(i, |p, host| p.set_switched_on(host, on));
+        let was = st.whats_on.setting(plugin);
+        st.call(i, |p, host| p.set_switched_on(host, on, &was));
         st.deliver_events();
         drop(st);
         self.process();

@@ -1165,6 +1165,9 @@ msgstr "プレビュー上の背後のスクリーンをクリックしてくだ
 msgid "Click to clear"
 msgstr "クリックでクリア"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "白飛び"
 
@@ -2483,6 +2486,9 @@ msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamスト�
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamストリームを開始してください（mobcam://localhost:7790）。映像コーデックはH.264/AVCにしてください。"
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "次の行に進みます。"
 
@@ -3428,6 +3434,12 @@ msgstr "MCPサーバー設定"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "作成者: <a href=\"{url}\">LunarKittyy</a>"
 
+msgid "Made from all the cameras in the layout and sent out on Telescope. The others also go to their own virtual cameras."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
 
@@ -4177,6 +4189,9 @@ msgstr "カメラをオフにしてマイクのみのストリーミングを継
 
 msgid "Only needed when the status isn't Ready."
 msgstr "ステータスが「準備完了」でない場合にのみ必要です。"
+
+msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
+msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB でスマートフォンを使えるのは、このコンピューターにサインインしているユーザーだけです。そちらでサインインして、もう一度お試しください。"
@@ -6657,6 +6672,12 @@ msgstr "人の動きに合わせて、保存したレイアウトを切り替え
 msgid "Swaps position and size with the stream you pick."
 msgstr "選んだストリームと位置とサイズを入れ替えます。"
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "自動調整をすべてオンに戻します。"
 
@@ -8003,6 +8024,9 @@ msgstr "このコンピューター向けのビジョン パックのダウン�
 msgid "There's no vision pack for this computer."
 msgstr "このコンピューター用のVisionパックはありません。"
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8955,6 +8979,9 @@ msgstr "{name}が各フレームに加える効果"
 msgid "What's new"
 msgstr "新機能"
 
+msgid "What's on"
+msgstr ""
+
 msgid "When an app opens the camera"
 msgstr "アプリがカメラを開いたとき"
 
@@ -9087,6 +9114,9 @@ msgstr "「プラグイン」で待機画面がオフになっている場合、
 
 msgid "With a free app or the browser"
 msgstr "無料アプリまたはブラウザーで"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9243,6 +9273,9 @@ msgstr "あり（{level}）"
 
 msgid "You"
 msgstr "自分"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "最新バージョンを使用しています。"

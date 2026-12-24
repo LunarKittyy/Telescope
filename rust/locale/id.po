@@ -1165,6 +1165,9 @@ msgstr "Klik layar di belakang Anda pada pratinjau. Esc untuk membatalkan."
 msgid "Click to clear"
 msgstr "Klik untuk membersihkan"
 
+msgid "Click to go to its card"
+msgstr ""
+
 msgid "Clipped"
 msgstr "Clipped"
 
@@ -2483,6 +2486,9 @@ msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
 msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 (mobcam://localhost:7790). Codec video-nya harus H.264/AVC."
 
+msgid "Go to its card"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Maju ke baris berikutnya."
 
@@ -3428,6 +3434,12 @@ msgstr "Pengaturan server MCP"
 msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "Dibuat oleh <a href=\"{url}\">LunarKittyy</a>"
 
+msgid "Made from all the cameras in the layout and sent out on Telescope. The others also go to their own virtual cameras."
+msgstr ""
+
+msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
+msgstr ""
+
 msgid "Make a new link and code for this camera. The old ones stop working."
 msgstr ""
 
@@ -4177,6 +4189,9 @@ msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikr
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Hanya diperlukan saat statusnya bukan Siap."
+
+msgid "Only the camera you're viewing is checked for people. While it's hidden, all the others are too."
+msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Hanya orang yang masuk di komputer ini yang bisa memakai ponsel lewat USB. Masuk di sana lalu coba lagi."
@@ -6657,6 +6672,12 @@ msgstr "Bergantian antara tata letak yang tersimpan saat orang bergerak. Tangan 
 msgid "Swaps position and size with the stream you pick."
 msgstr "Menukar posisi dan ukuran dengan stream yang Anda pilih."
 
+msgid "Switch back on"
+msgstr ""
+
+msgid "Switch effects off here without looking for their cards."
+msgstr ""
+
 msgid "Switch every automatic adjustment back on."
 msgstr "Nyalakan kembali semua penyesuaian otomatis."
 
@@ -8003,6 +8024,9 @@ msgstr "Belum ada unduhan vision untuk komputer ini."
 msgid "There's no vision pack for this computer."
 msgstr "Tidak ada paket vision untuk komputer ini."
 
+msgid "There's one choice for all your paired phones, not one for each."
+msgstr ""
+
 msgid "There's only one photo mode here"
 msgstr ""
 
@@ -8955,6 +8979,9 @@ msgstr "Yang ditambahkan {name} ke setiap frame"
 msgid "What's new"
 msgstr "Yang baru"
 
+msgid "What's on"
+msgstr ""
+
 msgid "When an app opens the camera"
 msgstr "Saat aplikasi membuka kamera"
 
@@ -9087,6 +9114,9 @@ msgstr "Jika Layar tunggu dinonaktifkan di Plugin, seluruh gambar akan diburamka
 
 msgid "With a free app or the browser"
 msgstr "Dengan aplikasi gratis atau browser"
+
+msgid "With the same settings as before."
+msgstr ""
 
 msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
 msgstr ""
@@ -9243,6 +9273,9 @@ msgstr "Ya, {level}"
 
 msgid "You"
 msgstr "Anda"
+
+msgid "You can switch it back on here until you close the list."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "Anda menggunakan versi terbaru."
