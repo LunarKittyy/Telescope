@@ -303,8 +303,10 @@ impl Trip {
     }
 
     /// How long to wait for an answer before asking again.
-    fn again(&self) -> f64 {
-        self.usual.map_or(NACK_AGAIN_S, |u| (u + 4.0 * self.spread).clamp(NACK_AGAIN_MIN_S, NACK_AGAIN_MAX_S))
+    fn again(&self, lossy: bool) -> f64 {
+        // On a link that loses datagrams an answer that's late is probably lost
+        let spreads = if lossy { 1.0 } else { 4.0 };
+        self.usual.map_or(NACK_AGAIN_S, |u| (u + spreads * self.spread).clamp(NACK_AGAIN_MIN_S, NACK_AGAIN_MAX_S))
     }
 }
 
@@ -435,7 +437,10 @@ impl Reassembler {
         if !spare && !f.parts.contains_key(&idx) {
             self.bytes += (plain.len() - HEADER_LEN) as u64;
             if let (Some(first), Some(last)) = (f.first_asked.take(), f.asked) {
-                self.trip.answered(now, first, last);
+                // Asked for more than once, nobody knows which one it answers: on a link that loses many it would look slower and slower
+                if first == last || !recent(self.spare_at, now) {
+                    self.trip.answered(now, first, last);
+                }
             } else if let Some(grew) = f.grew {
                 f.gap = f.gap.max(now - grew);
             }
@@ -516,7 +521,7 @@ impl Reassembler {
 
     /// (NACKs to send, whether to ask for a keyframe).
     pub fn chase(&mut self, now: f64) -> (Vec<Nack>, bool) {
-        let again = self.trip.again();
+        let again = self.trip.again(recent(self.spare_at, now));
         let tail = (TAIL_AFTER_S + 2.0 * self.gap).min(TAIL_AFTER_MAX_S);
         let settle = if recent(self.twice_at, now) { SETTLE_S } else { 0.0 };
         let Some(next) = self.next else {
@@ -1236,15 +1241,41 @@ mod tests {
     #[test]
     fn asking_again_follows_how_long_answers_take() {
         let mut trip = Trip::default();
-        assert_eq!(trip.again(), NACK_AGAIN_S);
+        assert_eq!(trip.again(false), NACK_AGAIN_S);
         for i in 0..40 {
             trip.answered(i as f64 + 0.005, i as f64, i as f64);
         }
-        assert_eq!(trip.again(), NACK_AGAIN_MIN_S);
+        assert_eq!(trip.again(false), NACK_AGAIN_MIN_S);
         for i in 0..40 {
             trip.answered(i as f64 + 0.2, i as f64, i as f64);
         }
-        assert!((0.2..NACK_AGAIN_MAX_S).contains(&trip.again()), "{}", trip.again());
+        assert!((0.2..NACK_AGAIN_MAX_S).contains(&trip.again(false)), "{}", trip.again(false));
+    }
+
+    #[test]
+    fn answers_that_get_lost_do_not_make_the_next_ones_wait_longer() {
+        let mut r = Reassembler::new();
+        r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+        r.take(0.0);
+        for i in 1..60u32 {
+            let (at, one) = (i as f64 * 0.1, fragments(i, &[7; 40], false, 10));
+            r.add(&spares(i, &[7; 40], false, 10, 1)[0], at);
+            r.add(&one[0], at);
+            r.add(&one[3], at);
+            // Answers take 5 ms, and every other time the first four get lost
+            let (mut t, mut asked, mut answer) = (at, 0, f64::MAX);
+            while t < answer {
+                t += 0.001;
+                asked += r.chase(t).0.len();
+                if asked == if i % 2 == 0 { 5 } else { 1 } && answer == f64::MAX {
+                    answer = t + 0.005;
+                }
+            }
+            r.add(&one[1], t);
+            r.add(&one[2], t);
+            assert!(r.take(t).is_some());
+        }
+        assert_eq!(r.trip.again(true), NACK_AGAIN_MIN_S);
     }
 
     #[test]
