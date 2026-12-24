@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: ade473dac -->
+<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: c4c214dd1 -->
 # Writing a plugin
 
 Plugins are written in Lua, with GPU shaders for whatever changes the picture. To switch plugins on and off or install ones other people made, see [Plugins](https://telescope.webcam/reference/plugins/). Plugins written in Python for the old Telescope (API 1) don't run any more.
