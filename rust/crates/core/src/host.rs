@@ -460,6 +460,10 @@ pub trait HostSettings {
     }
     /// Hand a saved config to another plugin's apply_preset(); unknown names are ignored.
     fn apply_preset(&mut self, name: &str, cfg: &Value);
+    /// Hand another plugin back everything it had, through its put_back(): an undo, which also moves what a preset leaves alone.
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.apply_preset(name, cfg);
+    }
     /// Whether the person asked for less motion: (reduced, off). Motion in the picture follows it as the windows do.
     fn reduced_motion(&self) -> (bool, bool) {
         (false, false)
@@ -474,6 +478,16 @@ pub trait HostSettings {
         Vec::new()
     }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>);
+    /// name is only shown until the source picked last is there: its settings are applied, but it isn't one of the cameras somebody picked.
+    fn stand_in(&mut self, name: Option<&str>) {
+        self.switch_device(None, name);
+    }
+    /// The source that stood in was picked by hand after all.
+    fn pick_shown(&mut self) {}
+    /// Whether the source picked last is shown now that it's there. Not while somebody streams what stood in for it.
+    fn takes_back(&self) -> bool {
+        true
+    }
     fn forget_device_settings(&mut self, name: &str);
     /// Store a device's settings (presets included) and its virtual camera under a new id too, and show them if the panels are on the new id.
     /// The old id's stay until forget_device_settings.

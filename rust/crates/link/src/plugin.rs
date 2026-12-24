@@ -2621,10 +2621,11 @@ impl ConnectionPlugin {
             let c = self.conn();
             (c.selected_id.as_deref() == pid, c.streaming)
         };
+        if same && pid.is_some() && self.conn().pending_pick.take().is_some() {
+            host.pick_shown(); // picking the phone already shown still overrules a waiting saved pick
+            host.schedule_save();
+        }
         if same && !force {
-            if pid.is_some() && self.conn().pending_pick.take().is_some() {
-                host.schedule_save(); // picking the phone already shown still overrules a waiting saved pick
-            }
             return;
         }
         if !same && host.pick_source(pid) {
@@ -3052,7 +3053,7 @@ impl Plugin for ConnectionPlugin {
         };
         if waiting {
             // The panels hold the settings of the saved pick, which isn't here yet: the one shown until then gets its own
-            host.switch_device(None, selected.as_deref());
+            host.stand_in(selected.as_deref());
         }
         self.active_key = selected;
         let count = self.conn().phones.len() as u32;
@@ -3120,7 +3121,7 @@ impl Plugin for ConnectionPlugin {
             Event::SourceShown { source_id } => self.show_selected(host, Some(source_id.as_str()).filter(|s| !s.is_empty())),
             Event::StreamSourcesChanged { sources } => {
                 self.sources = sources.clone();
-                let pending = self.conn().pending_pick.clone().filter(|p| sources.iter().any(|s| &s.id == p));
+                let pending = self.conn().pending_pick.clone().filter(|p| host.takes_back() && sources.iter().any(|s| &s.id == p));
                 if let Some(pending) = pending {
                     self.select(host, Some(&pending), false, false);
                 }
