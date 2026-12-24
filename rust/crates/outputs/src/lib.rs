@@ -363,6 +363,9 @@ impl Outputs for VirtualCameras {
     }
 
     fn slots(&self) -> Vec<Slot> {
+        if nine_read(0).is_some() {
+            return (0..MAX_SLOTS).map(|slot| Slot { slot, name: slot_label(slot), device: format!("nine{slot}") }).collect();
+        }
         (0..MAX_SLOTS).filter_map(|slot| {
             #[cfg(target_os = "linux")]
             let device = self.node(slot).filter(|d| std::path::Path::new(d).exists())?;
