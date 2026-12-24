@@ -34,6 +34,14 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** `unregister_adapter` in [`rust/vendor/accesskit_unix/src/atspi/bus.rs`](../../rust/vendor/accesskit_unix/src/atspi/bus.rs)
 - **Fixed when:** accesskit_unix unregisters the nodes of a dropped adapter and the test passes without the vendored folder.
 
+### accesskit_atspi_common leaves out values in words
+
+- **Bug:** a control's value only reaches AT-SPI when it is a number, and a disabled button is still reported as enabled. Seen in 0.19.1. The disabled state is fixed in 0.21.
+- **Symptom:** Orca read "Zoom, slider" with no value and nothing while it moved. The picked item of a list was missing too. Linux only.
+- **Workaround:** `rust/vendor/accesskit_atspi_common` passes the words on as the `valuetext` attribute and announces them when they change (see its `PATCH.txt`).
+- **Code:** [`rust/vendor/accesskit_atspi_common/src/node.rs`](../../rust/vendor/accesskit_atspi_common/src/node.rs)
+- **Fixed when:** `a_value_in_words_and_open_or_shut_reach_a_screen_reader` in `rust/crates/system` passes without the vendored folder.
+
 ## wgpu
 
 ### wgpu 30 crashes Intel's Windows Vulkan driver

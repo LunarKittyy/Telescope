@@ -199,6 +199,16 @@ class PresenceTest {
     }
 
     @Test
+    fun `two pairings under one sent id are told apart by their token`() {
+        val newer = PairedComputer("pairing-2", "Desktop", "newer-token", 0, sentId = computer.id)
+        val exchange = PresenceExchange("phone-1", "5.1.4", Clock()::read) { challenge }
+        val query = PresencePacket.decode(exchange.request(newer, address, emptyList())!!.bytes, newer.token)!!
+        assertEquals(computer.id, query.recipient)
+        val answer = PresencePacket("a", computer.id, "phone-1", challenge, "5.1.4", emptyList()).encode(newer.token)!!
+        assertEquals(newer, exchange.receive(answer, address, listOf(computer, newer), emptyList()).second?.computer)
+    }
+
+    @Test
     fun `revocation and replacement token invalidate outstanding exchanges`() {
         val clock = Clock()
         val exchange = PresenceExchange("phone-1", "5.1.4", clock::read) { challenge }

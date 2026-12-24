@@ -31,6 +31,8 @@ pub enum Problem {
 pub enum State {
     /// Sending pictures of this size.
     Sending(u32, u32),
+    /// Sending pictures of this size without the cut-out that was asked for: they have none.
+    Solid(u32, u32),
     /// Couldn't open or write the sender.
     Failed(Problem),
     /// Nothing to send right now.
@@ -245,6 +247,7 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
         }
         // Colours that are already multiplied by the cut-out stay opaque
         let cut_out = frame.alpha().filter(|a| offer.transparent && !a.premultiplied);
+        let cut = cut_out.is_some();
         if !pack::bgra(&frame, cut_out.map(|a| &a.data[..]), &mut bytes) {
             tell(State::Failed(Problem::Format));
             continue;
@@ -259,6 +262,7 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
         }
         if let Some((_, _, sender)) = open.as_mut() {
             match sender.send_buffer(&mut bytes) {
+                Ok(()) if offer.transparent && !cut => tell(State::Solid(size.0, size.1)),
                 Ok(()) => tell(State::Sending(size.0, size.1)),
                 Err(why) => {
                     log::warn!("the sender {name} stopped: {why}");

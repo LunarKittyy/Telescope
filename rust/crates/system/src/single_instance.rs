@@ -284,8 +284,8 @@ pub enum Acquired {
     Taken,
 }
 
-/// How long a new copy waits for one that said it's on its way out.
-const LEAVING_WAIT: Duration = Duration::from_secs(40);
+/// How long a new copy waits for one that said it's on its way out, longer than that one waits for a photo a camera is taking.
+const LEAVING_WAIT: Duration = Duration::from_secs(90);
 
 /// Set once this copy's window has gone while the process still has things to finish.
 static LEAVING: AtomicBool = AtomicBool::new(false);
@@ -759,9 +759,8 @@ mod tests {
         }
     }
 
-    /// One the system hands out: Windows reserves whole ranges of ports, and which ones changes from machine to machine. A fixed one may be in use.
     fn free_port() -> Address {
-        Address::Port(std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port())
+        Address::Port(telescope_core::testing::free_port())
     }
 
     #[test]

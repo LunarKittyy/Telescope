@@ -144,7 +144,7 @@ fn a_closed_app_and_a_phone_that_does_not_trust_this_computer_are_told_apart() {
 #[test]
 fn a_missing_service_is_said_and_only_windows_is_told_what_to_install() {
     // Nothing listens there
-    let nobody = usbmux::Daemon::Tcp(std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
+    let nobody = usbmux::Daemon::Tcp(([127, 0, 0, 1], telescope_core::testing::free_port()).into());
     let note = |host: &FakeHost| host.events.iter().rev().find_map(|e| match e {
         Event::PluggedKindSources { note, .. } => Some(note.clone()),
         _ => None,

@@ -460,6 +460,10 @@ pub trait HostSettings {
     }
     /// Hand a saved config to another plugin's apply_preset(); unknown names are ignored.
     fn apply_preset(&mut self, name: &str, cfg: &Value);
+    /// Hand another plugin back everything it had, through its put_back(): an undo, which also moves what a preset leaves alone.
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.apply_preset(name, cfg);
+    }
     /// Whether the person asked for less motion: (reduced, off). Motion in the picture follows it as the windows do.
     fn reduced_motion(&self) -> (bool, bool) {
         (false, false)
@@ -474,6 +478,16 @@ pub trait HostSettings {
         Vec::new()
     }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>);
+    /// name is only shown until the source picked last is there: its settings are applied, but it isn't one of the cameras somebody picked.
+    fn stand_in(&mut self, name: Option<&str>) {
+        self.switch_device(None, name);
+    }
+    /// The source that stood in was picked by hand after all.
+    fn pick_shown(&mut self) {}
+    /// Whether the source picked last is shown now that it's there. Not while somebody streams what stood in for it.
+    fn takes_back(&self) -> bool {
+        true
+    }
     fn forget_device_settings(&mut self, name: &str);
     /// Store a device's settings (presets included) and its virtual camera under a new id too, and show them if the panels are on the new id.
     /// The old id's stay until forget_device_settings.
@@ -579,6 +593,10 @@ pub trait HostStreams {
     fn background_streams(&self) -> Vec<BackgroundStream>;
     /// The phone picker moved to source_id; true if the host handled it.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool;
+    /// Add a source was opened for a place in the Cameras window, where pick_source puts what gets added.
+    fn adding_to_place(&self) -> bool {
+        false
+    }
     /// (id, name) of the stream plugins that don't follow the panels are on.
     fn main_stream(&self) -> Option<(String, String)>;
     fn make_main(&mut self, source_id: &str) -> bool;
@@ -631,6 +649,8 @@ pub trait HostShell {
     /// own: the lines of the plugin asking, which is busy with this call.
     fn diagnostics_report(&self, own: &[(String, String)]) -> String;
     fn open_settings(&mut self, tab: &str);
+    /// Switches a plugin on in Settings > Plugins and opens it there, where the restart it needs is offered. A host without a window ignores it.
+    fn switch_on_plugin(&mut self, _name: &str) {}
     /// Every plugin's actions, in registration order, as (plugin, action).
     fn shortcut_actions(&self) -> Vec<(String, crate::ui::ActionSpec)>;
     /// Runs another plugin's action as a key would (Shortcuts and `--action` use it): what to say about it, or None

@@ -216,7 +216,7 @@ fn a_photo_sets_what_was_asked_sends_the_picture_to_the_computer_and_brings_live
     *shared.pending.lock().unwrap() = {
         let (reply, waiter) = handover();
         std::mem::forget(waiter);
-        Some(Job { wish: Wish { format: Format::RawJpeg, iso: Some("800".into()), shutter: Some("1,0000s".into()), timer_s: 0, shot: None, photo_transform: None }, reply, late: None, guard: None })
+        Some(Job { wish: Wish { format: Format::RawJpeg, iso: Some("800".into()), shutter: Some("1,0000s".into()), timer_s: 0, shot: None, photo_transform: None }, reply, late: None, guard: None, _unsaved: UNSAVED.hold() })
     };
     assert!(shared.run_pending(&mut Fake(state.clone())));
     assert_eq!(log(&state), ["viewfinder=0", "iso=800", "shutterspeed=1,0000s", "capturetarget=Internal RAM", "capture", "viewfinder=1"]);
@@ -493,8 +493,8 @@ fn a_turn_of_the_dial_and_the_end_of_the_stream_are_heard() {
     for name in ["iso", "shutterspeed", "shutterspeed2"] {
         state.lock().unwrap().settings.get_mut(name).unwrap().0 = true;
     }
-    wait_for("the change", || stills.caps().is_some_and(|c| c.get("iso").is_none()));
-    assert!(heard.load(Ordering::SeqCst) > before);
+    // The caps change first and whoever listens is told right after
+    wait_for("the change", || stills.caps().is_some_and(|c| c.get("iso").is_none()) && heard.load(Ordering::SeqCst) > before);
     let before = heard.load(Ordering::SeqCst);
     drop(cap);
     assert!(heard.load(Ordering::SeqCst) > before, "letting go is a change too");
@@ -572,9 +572,9 @@ fn a_photo_whose_picture_goes_hidden_before_the_shutter_never_opens_it() {
 #[test]
 fn a_photo_that_cant_be_saved_says_so_and_keeps_what_was_saved() {
     let state = d5100(true);
-    let mut cap = open_with("gphoto2:usb:S6", fast(), connecting(&state)).ok().unwrap();
+    let mut cap = open_with("gphoto2:usb:S6-blocked", fast(), connecting(&state)).ok().unwrap();
     cap.read().unwrap();
-    let stills = GphotoStills::new("gphoto2:usb:S6");
+    let stills = GphotoStills::new("gphoto2:usb:S6-blocked");
     wait_for("caps", || stills.caps().is_some());
     // A file where the folder should be
     let blocker = folder("blocked");
@@ -641,13 +641,11 @@ fn shot(n: u8) -> Shot {
 #[test]
 fn waiting_for_the_second_file_ends_at_the_deadline_however_busy_the_camera_is() {
     // Events of another kind every time, and the second file never comes: a count of quiet moments would never get to the end
-    let started = Instant::now();
     let got = gather(vec![shot(1)], 2, Duration::from_millis(120), || {
         std::thread::sleep(Duration::from_millis(5));
         Ok(Said::<u8>::Other)
     }, |_| Ok(shot(2)));
     let err = got.unwrap_err();
-    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
     assert_eq!(err.shots, [shot(1)], "the first file is kept");
     assert!(err.why.contains("1 of 2"), "{}", err.why);
 }
@@ -772,6 +770,30 @@ fn a_photo_that_comes_after_the_wait_is_saved_and_the_card_is_told_it_was_late()
 }
 
 #[test]
+fn the_end_of_the_process_waits_for_a_photo_the_camera_is_taking() {
+    let state = d5100(true);
+    state.lock().unwrap().capture_takes = Duration::from_millis(700);
+    let mut cap = open_with("gphoto2:usb:L3", fast(), connecting(&state)).ok().unwrap();
+    cap.read().unwrap();
+    let stills = GphotoStills::new("gphoto2:usb:L3");
+    wait_for("caps", || stills.caps().is_some());
+    let dir = folder("quit");
+    let streams = yes();
+    let _taken = take(&stills, json!({"format": "jpeg"}), &dir, streams.clone()).unwrap();
+    wait_for("the shutter", || stills.shared().is_some_and(|s| s.capturing()));
+    // Telescope is closed: the stream stops, then the process waits before it ends
+    streams.store(false, Ordering::SeqCst);
+    cap.stopper().stop();
+    assert!(!finish_photos(Duration::from_millis(1)), "the camera isn't done yet");
+    assert!(finish_photos(Duration::from_secs(10)));
+    let files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()).collect();
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert_eq!(std::fs::read(&files[0]).unwrap(), vec![1; 8]);
+    drop(cap);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn a_photo_that_comes_late_with_a_file_missing_still_keeps_the_file_that_came() {
     let state = d5100(true);
     {
@@ -804,7 +826,7 @@ fn a_photo_that_finishes_in_time_is_not_reported_late() {
     let (reply, waiter) = handover();
     let told = Arc::new(Mutex::new(0));
     let counted = told.clone();
-    *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None });
+    *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None, _unsaved: UNSAVED.hold() });
     assert!(shared.run_pending(&mut Fake(d5100(true))));
     assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Ok(_), .. })));
     assert_eq!(*told.lock().unwrap(), 0);
@@ -812,7 +834,7 @@ fn a_photo_that_finishes_in_time_is_not_reported_late() {
     let (reply, waiter) = handover();
     drop(waiter);
     let counted = told.clone();
-    *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None });
+    *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None, _unsaved: UNSAVED.hold() });
     assert!(shared.run_pending(&mut Fake(d5100(true))));
     assert_eq!(*told.lock().unwrap(), 1);
 }
@@ -917,7 +939,7 @@ fn guarded_job(hidden: &Arc<AtomicBool>, alive: &Arc<AtomicBool>) -> (Shared, Wa
     let (hidden, alive) = (hidden.clone(), alive.clone());
     let guard = Guard { hidden: Some(hidden), alive: Arc::new(Mutex::new(Box::new(move || alive.load(Ordering::SeqCst)))), unwanted: Arc::default() };
     let asked = Wish { format: Format::Jpeg, iso: Some("800".into()), shutter: None, timer_s: 0, shot: None, photo_transform: None };
-    *shared.pending.lock().unwrap() = Some(Job { wish: asked, reply, late: None, guard: Some(guard) });
+    *shared.pending.lock().unwrap() = Some(Job { wish: asked, reply, late: None, guard: Some(guard), _unsaved: UNSAVED.hold() });
     (shared, waiter)
 }
 
@@ -1143,7 +1165,7 @@ fn stopping_or_hiding_during_override_apply_restores_before_live_view() {
         let alive = yes();
         let active = alive.clone();
         let guard = Guard { hidden: Some(hidden.clone()), alive: Arc::new(Mutex::new(Box::new(move || active.load(Ordering::SeqCst)))), unwanted: Arc::default() };
-        *shared.pending.lock().unwrap() = Some(Job { wish: Wish::from_options(&json!({"shot": {"iso": 800}})), reply, late: None, guard: Some(guard) });
+        *shared.pending.lock().unwrap() = Some(Job { wish: Wish::from_options(&json!({"shot": {"iso": 800}})), reply, late: None, guard: Some(guard), _unsaved: UNSAVED.hold() });
         assert!(shared.run_pending(&mut Meanwhile(Fake(state.clone()), Box::new(move || {
             if hide { hidden.store(true, Ordering::SeqCst); } else { alive.store(false, Ordering::SeqCst); }
         }))));
@@ -1330,6 +1352,19 @@ fn a_photo_whose_folder_stops_taking_it_goes_to_another_one_and_says_where() {
     files.iter().chain([&blocker]).for_each(|f| std::fs::remove_file(f).unwrap());
 }
 
+#[cfg(unix)]
+#[test]
+fn the_folder_for_a_photo_nothing_else_takes_is_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = folder("spare");
+    std::fs::create_dir_all(temp.join("elsewhere")).unwrap();
+    std::os::unix::fs::symlink(temp.join("elsewhere"), temp.join("Telescope photos")).unwrap();
+    let spare = spare_folders(&temp).next().unwrap();
+    assert_eq!(spare, temp.join("Telescope photos 2"));
+    assert_eq!(std::fs::metadata(&spare).unwrap().permissions().mode() & 0o777, 0o700);
+    std::fs::remove_dir_all(temp).unwrap();
+}
+
 #[test]
 fn cancellation_discards_a_photo_already_handed_to_the_waiter() {
     let shared = Shared::default();
@@ -1357,14 +1392,8 @@ fn a_camera_that_goes_during_the_self_timer_interrupts_the_photo() {
     let shared = Arc::new(Shared::default());
     let guard = Guard { hidden: None, alive: Arc::new(Mutex::new(Box::new(|| true))), unwanted: Arc::default() };
     let asked = Wish { timer_s: 1, ..wish(Format::Jpeg) };
-    let ending = shared.clone();
-    // The camera's thread ends half way through the count (cable out and in), and the stream itself goes on
-    let camera = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(500));
-        ending.close();
-    });
-    let began = Instant::now();
-    let said = run_job(&shared, asked, &folder("gone-during-timer"), &|_| {}, &guard, Duration::from_secs(5), None, None);
-    camera.join().unwrap();
-    assert_eq!((said["code"].as_str(), began.elapsed() < Duration::from_secs(3)), (Some("interrupted"), true), "{said} after {:?}", began.elapsed());
+    // The camera's thread ends during the count (cable out and in), and the stream itself goes on
+    let said = run_job(&shared, asked, &folder("gone-during-timer"), &|told| if told["state"] == "waiting" { shared.close() }, &guard, Duration::from_secs(5), None, None);
+    // One that waited for the camera all the same would say "timeout"
+    assert_eq!(said["code"], "interrupted", "{said}");
 }

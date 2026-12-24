@@ -350,6 +350,8 @@ struct Rig {
     crops: stamp::CropTags,
     #[cfg(test)]
     hold: Option<Arc<Mutex<()>>>,
+    /// Last, so it's let go of once the decoder is closed. The thread of one that was given up on is not joined.
+    _card: telescope_core::busy::Held,
 }
 
 impl Rig {
@@ -825,6 +827,7 @@ impl H264 {
             crops: stamp::CropTags::default(),
             #[cfg(test)]
             hold: self.hold.clone(),
+            _card: telescope_core::busy::CARD.hold(),
         };
         let engine = Engine::start(rig, #[cfg(test)] self.threaded)?;
         // Without this the picture waits for the phone's next keyframe, up to ten seconds with intra refresh
@@ -2469,7 +2472,7 @@ pub(crate) mod tests {
     }
 
     fn rig() -> Rig {
-        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::default() }, crops: stamp::CropTags::default(), hold: None }
+        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::default() }, crops: stamp::CropTags::default(), hold: None, _card: telescope_core::busy::CARD.hold() }
     }
 
     fn named(report: &Report) -> &'static str {

@@ -1,7 +1,7 @@
 // The Updates plugin: the green Update button in the header and the Telescope card on
 // Updates & About. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, Button, Card, RailRow, SwitchRow, ChoiceField, Status, UnfoldGroup, Unfolding, TopBar } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Button, FocusRing, Card, RailRow, SwitchRow, ChoiceField, Status, UnfoldGroup, Unfolding, TopBar } from "@ui-kit/ui-kit.slint";
 
 // The kit's Status takes ok, warn and err; the plugin says it the way the other cards' notes did
 global StatusKind {
@@ -28,6 +28,15 @@ export component UpdateButton inherits Rectangle {
     accessible-label: @tr("Update");
     accessible-description: tip;
     accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        enabled: root.shown;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { shown: focus.has-focus; radius: root.border-radius; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -40,6 +49,7 @@ export component UpdateButton inherits Rectangle {
         width: word.preferred-width;
         height: parent.height;
         text: @tr("Update");
+        accessible-role: none;
         font-family: Theme.font;
         font-size: Theme.body;
         font-weight: 600;
@@ -125,7 +135,7 @@ export component UpdatesSettings inherits Card {
             open: status-text != "";
             RailRow {
                 has-icon: false;
-                Status { text: held-status; kind: StatusKind.of(held-kind); horizontal: "end"; }
+                Status { text: held-status; live: status-text; kind: StatusKind.of(held-kind); horizontal: "end"; }
             }
         }
         Unfolding {

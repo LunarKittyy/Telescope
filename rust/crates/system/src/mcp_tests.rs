@@ -1355,6 +1355,21 @@ fn an_action_that_turns_off_something_no_setting_declares_is_put_back_by_revert(
 }
 
 #[test]
+fn an_undo_the_plugin_doesnt_take_isnt_called_undone() {
+    fn stays_off(name: &str, cfg: &mut Value) {
+        if name == "blur" {
+            cfg["on"] = json!(false);
+        }
+    }
+    let mut r = Rig::new();
+    blur_action(&mut r);
+    r.ask("run_action", json!({"action": "privacy_blur.auto"})).unwrap();
+    r.host.preset_rules = Some(stays_off);
+    let back = r.ask("revert", json!({})).unwrap();
+    assert_eq!((back["reverted"].clone(), back["left"][0]["id"].clone()), (json!([]), json!("blur.on")), "{back}");
+}
+
+#[test]
 fn the_headers_undo_puts_back_an_actions_undeclared_state_beside_a_declared_setting() {
     let mut r = Rig::new();
     blur_action(&mut r);

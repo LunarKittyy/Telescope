@@ -245,12 +245,15 @@ def watch_log(out: str) -> list:
 
 
 def hung_seconds(rows: list) -> float:
-    """The longest stretch any window was hung (Windows calls it Not Responding after about 5 s of that)."""
+    """The longest stretch a window someone can see was hung (Windows calls it Not Responding after about 5 s of that)."""
     longest, since = 0.0, {}
     for r in rows:
-        if r.get("hung") and r["hwnd"] not in since:
+        # The app's own 16 x 16 window without a title is never drawn, and waits for its thread while the app loads
+        seen = not r["gone"] and min(r["rect"][2] - r["rect"][0], r["rect"][3] - r["rect"][1]) > 32
+        hung = seen and r["hung"]
+        if hung and r["hwnd"] not in since:
             since[r["hwnd"]] = r["t"]
-        elif not r.get("hung") and r["hwnd"] in since:
+        elif not hung and r["hwnd"] in since:
             longest = max(longest, r["t"] - since.pop(r["hwnd"]))
     end = rows[-1]["t"] if rows else 0
     return max([longest] + [end - t for t in since.values()])
@@ -385,7 +388,9 @@ if (Get-Process TelescopeDesktop -ErrorAction SilentlyContinue) { throw "unticki
 # Add a source asks what people have and then how to connect it, or opens on the phone's step when Get set up's button was the one pressed
 ADD_PHONE = ('Press-Control "Add a source" "Button"; $system = Find-Control "Android" "" 3; '
              'if ($system -and -not (Find-Control "Pairing code" "" 1)) { Press $system; Press (Need-Control "Telescope app" "" 5) }')
-CLOSE_ADD_PHONE = 'Press-Control "Close" "Button"'
+# Without the mouse: the dialog can grow a row about the firewall at any moment, which moves the button from under a click
+CLOSE_ADD_PHONE = ('(Need-Control "Close" "Button").GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); '
+                   'if (-not (Wait-Until { -not (Find-Control "Pairing code" "" 0) } 20)) { throw "Add a source stayed open" }')
 
 
 @check

@@ -11,6 +11,7 @@ use crate::phones::{is_usb, phone_from_value, phone_to_value, usb_note_text, Usb
 use crate::session_client::{Ping, PingStatus, SessionClient, SessionResult, PING_PORT, START_FAST_POLL_FOR,
                             START_FAST_POLL_INTERVAL, START_POLL_INTERVAL, START_TIMEOUT};
 use crate::util::clean_name;
+use telescope_core::names::{tag_for, with_tag};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
@@ -180,6 +181,8 @@ pub struct Connection {
     pub hidden_sources: Vec<String>,
     /// The names people gave sources that aren't phones, by id.
     pub source_names: BTreeMap<String, String>,
+    /// The names phones came with, by id, for the ones that go by another here.
+    pub phone_names: BTreeMap<String, String>,
     /// Linux: the serial number each phone has on a USB port, by phone id. Only these are asked for the direct cable link by themselves.
     pub usb_serials: BTreeMap<String, String>,
     /// Linux: plugged-in phones the window has asked about once, by serial number.
@@ -242,7 +245,7 @@ impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
             computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, udp_off: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
-            source_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
+            source_names: BTreeMap::new(), phone_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
@@ -300,7 +303,7 @@ impl Connection {
 
     /// Tells the log which names are the person's own, so a copied report shows "phone 1" and "computer 1" instead.
     fn hide_names(&self) {
-        let phones: Vec<String> = self.phones.iter().map(|p| p.name.clone()).collect();
+        let phones: Vec<String> = self.phones.iter().map(|p| p.name.clone()).chain(self.phone_names.values().cloned()).collect();
         telescope_core::redact::set_hidden("phone", &phones);
         telescope_core::redact::set_hidden("computer", std::slice::from_ref(&self.computer_name));
     }
@@ -330,6 +333,9 @@ impl Connection {
         }
         if !self.source_names.is_empty() {
             map.insert("source_names".into(), json!(self.source_names));
+        }
+        if !self.phone_names.is_empty() {
+            map.insert("phone_names".into(), json!(self.phone_names));
         }
         if !self.usb_serials.is_empty() {
             map.insert("usb_serials".into(), json!(self.usb_serials));
@@ -368,6 +374,8 @@ impl Connection {
         self.hidden_sources = get("hidden_sources").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
         self.source_names = get("source_names").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(k, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty()).map(|n| (k.clone(), n))).collect();
+        self.phone_names = get("phone_names").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(id, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty() && self.phone(Some(id)).is_some()).map(|n| (id.clone(), n))).collect();
         self.usb_serials = get("usb_serials").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(id, serial)| serial.as_str().filter(|s| !s.is_empty() && self.phone(Some(id)).is_some()).map(|s| (id.clone(), s.to_string())))
             .collect();
@@ -801,25 +809,53 @@ impl Connection {
                 existing.ips = phone.ips;
                 existing.active_ip = phone.active_ip;
             }
+            if phone.name != existing.name {
+                self.phone_names.insert(phone.id, phone.name);
+            }
             return Paired { existing: true, reconnect };
+        }
+        let mut phone = phone;
+        let own = phone.name.clone();
+        phone.name = self.free_name(&phone.id, &own);
+        if phone.name != own {
+            self.phone_names.insert(phone.id.clone(), own);
         }
         self.phones.push(phone);
         self.hide_names();
         Paired { existing: false, reconnect }
     }
 
+    /// The name a phone came with, whatever it's called here.
+    pub fn own_name<'a>(&'a self, phone: &'a PairedPhone) -> &'a str {
+        self.phone_names.get(&phone.id).unwrap_or(&phone.name)
+    }
+
+    /// name, numbered when another phone goes by it.
+    fn free_name(&self, pid: &str, name: &str) -> String {
+        with_tag(name, &tag_for(name, &[], |n| self.phones.iter().any(|p| p.id != pid && p.name == n)))
+    }
+
     /// A listed phone with phone's name that no longer answers as itself: maybe the same phone after Telescope was
     /// reinstalled or its data cleared, which gives it a new id. status is what each one's last check over Automatic said.
     pub fn earlier_install(&self, phone: &PairedPhone, streaming_from: impl Fn(&str) -> bool,
                            status: impl Fn(&PairedPhone) -> Option<PhoneStatus>) -> Option<PairedPhone> {
-        self.phones.iter().filter(|old| old.id != phone.id && old.name == phone.name && !streaming_from(&old.id))
+        self.phones.iter().filter(|old| old.id != phone.id && self.own_name(old) == self.own_name(phone) && !streaming_from(&old.id))
             .find(|old| matches!(status(old), Some(PhoneStatus::NotPaired | PhoneStatus::Unreachable | PhoneStatus::UsbNeedsAttention)))
             .cloned()
     }
 
     /// The listed phone new_id is old_id again: it takes old's place (the host moves the settings). False, with nothing changed, when either is gone.
     pub fn take_over(&mut self, old_id: &str, new_id: &str) -> bool {
-        let Some(new) = self.phone(Some(new_id)).filter(|_| old_id != new_id && self.phone(Some(old_id)).is_some()).cloned() else { return false };
+        let Some(old) = self.phone(Some(old_id)).filter(|_| old_id != new_id).cloned() else { return false };
+        let Some(mut new) = self.phone(Some(new_id)).cloned() else { return false };
+        let own = self.own_name(&new).to_string();
+        // It keeps the name it had here, which someone may have typed
+        self.phone_names.remove(old_id);
+        self.phone_names.remove(new_id);
+        new.name = old.name;
+        if new.name != own {
+            self.phone_names.insert(new_id.to_string(), own);
+        }
         self.phones.retain(|p| p.id != new_id);
         if let Some(slot) = self.phones.iter_mut().find(|p| p.id == old_id) {
             *slot = new;
@@ -848,7 +884,7 @@ impl Connection {
     pub fn phone_to_ask_about<'a>(&self, plugged: &'a [CablePhone]) -> Option<(&'a CablePhone, String)> {
         let strangers: Vec<&CablePhone> = plugged.iter().filter(|p| !self.usb_serials.values().any(|s| *s == p.serial)).collect();
         let waiting: Vec<&PairedPhone> = self.phones.iter().filter(|p| !self.usb_serials.contains_key(&p.id)).collect();
-        let alike = |usb: &CablePhone, saved: &PairedPhone| usb.name.to_lowercase().ends_with(&saved.name.to_lowercase());
+        let alike = |usb: &CablePhone, saved: &PairedPhone| usb.name.to_lowercase().ends_with(&self.own_name(saved).to_lowercase());
         let (usb, saved) = strangers.iter().find_map(|usb| waiting.iter().find(|p| alike(usb, p)).map(|p| (*usb, *p)))
             .or(match (&strangers[..], &waiting[..]) {
                 ([usb], [saved]) => Some((*usb, *saved)),
@@ -862,11 +898,18 @@ impl Connection {
         if self.route_pref == RoutePreference::Wifi { Vec::new() } else { self.usb_serials.values().cloned().collect() }
     }
 
+    /// Calls a phone something else here; an empty name goes back to the one it came with.
     pub fn rename_phone(&mut self, pid: &str, name: &str) -> bool {
-        let Some(phone) = self.phones.iter_mut().find(|p| p.id == pid) else { return false };
-        let cleaned = clean_name(name);
-        if !cleaned.is_empty() {
-            phone.name = cleaned;
+        let Some(phone) = self.phone(Some(pid)).cloned() else { return false };
+        let (cleaned, own) = (clean_name(name), self.own_name(&phone).to_string());
+        let now = if cleaned.is_empty() { self.free_name(pid, &own) } else { cleaned };
+        if now == own {
+            self.phone_names.remove(pid);
+        } else {
+            self.phone_names.insert(pid.to_string(), own);
+        }
+        if let Some(phone) = self.phones.iter_mut().find(|p| p.id == pid) {
+            phone.name = now;
         }
         self.hide_names();
         true
@@ -876,6 +919,7 @@ impl Connection {
     pub fn forget_phone(&mut self, pid: &str) -> Option<(PairedPhone, Option<Option<String>>)> {
         let phone = self.phone(Some(pid))?.clone();
         self.phones.retain(|p| p.id != pid);
+        self.phone_names.remove(pid);
         self.hidden_sources.retain(|h| h != pid);
         self.usb_serials.remove(pid);
         self.hide_names();
@@ -1517,6 +1561,43 @@ mod tests {
         c.set_visible("id-a", false);
         c.forget_phone("id-a");
         assert!(c.hidden_sources.is_empty(), "a forgotten phone's eye goes with it");
+    }
+
+    #[test]
+    fn a_renamed_phone_goes_back_to_its_own_name_and_two_of_one_name_are_told_apart() {
+        let mut c = model().0;
+        c.on_phone_paired(phone("a", "Slab 4", &[]), |_| false);
+        c.on_phone_paired(phone("b", "Slab 4", &[]), |_| false);
+        let names = |c: &Connection| c.phones.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&c), ["Slab 4", "Slab 4 (2)"]);
+        c.rename_phone("a", "Tripod");
+        c.rename_phone("b", " ");
+        assert_eq!(names(&c), ["Tripod", "Slab 4"], "the name is free now");
+        let saved = c.get_config();
+        assert_eq!(saved["phone_names"], json!({"a": "Slab 4"}));
+        let mut again = model().0;
+        again.set_config(&saved, |_| false);
+        again.rename_phone("a", "");
+        assert_eq!(names(&again), ["Slab 4 (2)", "Slab 4"]);
+        assert!(c.earlier_install(&phone("c", "Slab 4", &[]), |_| false, |p| (p.id == "a").then_some(PhoneStatus::NotPaired)).is_some(), "known by its own name");
+        // The same phone after a reinstall keeps the name someone typed
+        c.on_phone_paired(phone("c", "Slab 4", &[]), |_| false);
+        assert!(c.take_over("a", "c"));
+        assert_eq!(names(&c), ["Tripod", "Slab 4"]);
+        c.rename_phone("b", "Desk");
+        c.rename_phone("c", "");
+        assert_eq!(names(&c), ["Slab 4", "Desk"]);
+        c.forget_phone("b");
+        assert!(c.get_config().get("phone_names").is_none());
+    }
+
+    #[test]
+    fn a_name_typed_the_same_as_the_automatic_one_is_still_a_typed_one() {
+        let mut c = model().0;
+        c.rename_source("network:1", "Stream from 192.0.2.20");
+        assert_eq!(c.source_names["network:1"], "Stream from 192.0.2.20");
+        c.rename_source("network:1", "");
+        assert!(c.source_names.is_empty());
     }
 
     #[test]

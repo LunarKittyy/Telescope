@@ -9,6 +9,7 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
+use telescope_core::testing::free_port;
 use telescope_media::FfmpegMedia;
 
 const PICTURES: usize = 12;
@@ -41,14 +42,6 @@ fn sender_ready(protocol: &str) -> Option<&'static str> {
         return None;
     }
     Some(encoder)
-}
-
-fn free_tcp_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}
-
-fn free_udp_port() -> u16 {
-    UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
 fn sender(encoder: &str, seconds: u32, codec_args: &[&str], output: &[&str]) -> Child {
@@ -491,7 +484,7 @@ fn an_rtsp_server_that_hangs_up_ends_the_feed() {
 #[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn srt_is_listened_for_and_stops_cleanly() {
     let Some(encoder) = sender_ready("srt") else { return };
-    let port = free_udp_port();
+    let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, open.clone());
     let done = Arc::new(AtomicBool::new(false));
@@ -505,7 +498,7 @@ fn srt_is_listened_for_and_stops_cleanly() {
 #[test]
 fn rtmp_takes_one_publish_and_stops_cleanly() {
     let Some(encoder) = sender_ready("rtmp") else { return };
-    let port = free_tcp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let publisher = keep_sending(encoder, 20, &[], vec!["-f".into(), "flv".into(), format!("rtmp://127.0.0.1:{port}/anything/some-key")], done.clone());
@@ -526,7 +519,7 @@ fn programs_started_while_rtmp_opens_dont_make_its_port_look_taken() {
             });
         }
         let ends: Vec<_> = (0..40).map(|_| {
-            let port = free_tcp_port();
+            let port = free_port();
             // Any copy of the listener that found the port is gone by then
             thread::sleep(Duration::from_millis(10));
             let open = OpenStop::default();
@@ -544,7 +537,7 @@ fn programs_started_while_rtmp_opens_dont_make_its_port_look_taken() {
 fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
     let Some(encoder) = sender_ready("rtmp") else { return };
     // The sender ends after 2 seconds of pictures
-    let port = free_tcp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let publisher = keep_sending(encoder, 2, &[], vec!["-f".into(), "flv".into(), format!("rtmp://127.0.0.1:{port}/live/key")], done.clone());
@@ -562,7 +555,7 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
     drop(feed);
 
     // Waiting for a sender that never comes: a stop ends it and the port is free again
-    let port = free_tcp_port();
+    let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
     thread::sleep(Duration::from_millis(500));
@@ -580,7 +573,7 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
 #[test]
 fn video_that_is_not_h264_is_refused_by_name() {
     let Some(encoder) = sender_ready("srt") else { return };
-    let port = free_udp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let caller = keep_sending(encoder, 20, &["-c:v", "mpeg2video", "-pix_fmt", "yuv420p"], vec!["-f".into(), "mpegts".into(), format!("srt://127.0.0.1:{port}?mode=caller")], done.clone());
@@ -594,7 +587,7 @@ fn video_that_is_not_h264_is_refused_by_name() {
 
 #[test]
 fn an_address_nobody_answers_fails_without_hanging() {
-    let port = free_tcp_port();
+    let port = free_port();
     let begin = Instant::now();
     let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/none") }, &OpenStop::default(), &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::Failed(_))), "{:?}", result.map(|_| ()));
@@ -659,7 +652,7 @@ fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNote
 #[test]
 fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
     let Some(encoder) = sender_ready("rtmp") else { return };
-    let port = free_tcp_port();
+    let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
     thread::sleep(Duration::from_millis(500));
@@ -678,7 +671,7 @@ fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
 #[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
     let Some(encoder) = sender_ready("srt") else { return };
-    let port = free_udp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     thread::sleep(Duration::from_millis(500));
     let noise = UdpSocket::bind("127.0.0.1:0").unwrap();
@@ -698,7 +691,7 @@ fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_wh
     // 2 seconds at 320x240 and then pictures wider than the limit, one stream the sender copies as it is
     let mut data = encoded_clip(encoder, "320x240", 2, "mpegts", &[]);
     data.extend(encoded_clip(encoder, "4112x64", 2, "mpegts", &[]));
-    let port = free_udp_port();
+    let port = free_port();
     let notes = NetworkNotes::default();
     let rx = open_in_thread_with(NetworkStream::SrtListen { port }, OpenStop::default(), notes.clone());
     let done = Arc::new(AtomicBool::new(false));
@@ -760,7 +753,7 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("two.flv");
     std::fs::write(&file, join_flv(&first, &second)).unwrap();
-    let port = free_tcp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let args = ["-i", file.to_str().unwrap(), "-c", "copy", "-an", "-f", "flv"].map(String::from).into_iter().chain([format!("rtmp://127.0.0.1:{port}/live/key")]).collect();
@@ -831,7 +824,7 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
     let lost = video[first + 1].0 * 188;
     data.drain(lost..lost + 188);
 
-    let port = free_udp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     let sender = thread::spawn(move || {
         thread::sleep(Duration::from_millis(400));
@@ -912,7 +905,7 @@ fn an_rtmp_stream_over_the_memory_limit_ends_and_another_sender_gets_in() {
     use std::io::Write;
     let Some(encoder) = sender_ready("rtmp") else { return };
     let flv = encoded_clip(encoder, "320x240", 3, "flv", &[]);
-    let port = free_tcp_port();
+    let port = free_port();
     let notes = NetworkNotes::default();
     let rx = open_in_thread_with(NetworkStream::RtmpListen { port }, OpenStop::default(), notes.clone());
     thread::sleep(Duration::from_millis(300));

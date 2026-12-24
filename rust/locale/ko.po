@@ -188,9 +188,6 @@ msgstr "오래된 렌즈나 디퓨전 필터처럼 밝은 부분 주변에 부�
 msgid "Add a source"
 msgstr "소스 추가"
 
-msgid "Add camera"
-msgstr "카메라 추가"
-
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "중간 크기 디테일에 대비를 더해 밋밋한 화면을 입체적으로 만들거나, 0 아래로 내려 부드럽게 만들어요."
 
@@ -218,6 +215,9 @@ msgstr "분신, 투명 망토, 라이트 페인팅, 레트로 분위기, 데이�
 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "소스를 추가하고 하나를 고른 다음, Wi-Fi 또는 USB로 휴대폰에 연결하세요."
+
+msgid "Add the virtual cameras this one needs."
+msgstr ""
 
 #, python-brace-format
 msgid "Add {name}"
@@ -350,6 +350,9 @@ msgstr "앱에서 카메라를 사용하는 중"
 msgid "An app is using the camera or the mic is live"
 msgstr "앱에서 카메라를 사용하는 중이거나 마이크가 켜져 있음"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "역할처럼 이름 아래에 작게 표시할 선택적 문구예요."
 
@@ -411,10 +414,17 @@ msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서
 msgid "Another app on the phone is using the camera"
 msgstr "휴대폰의 다른 앱에서 카메라를 사용 중임"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another program"
 msgstr ""
 
 msgid "Another program is keeping the graphics card busy."
@@ -471,6 +481,9 @@ msgstr[0] "{n}개 영역을 감시하는 중"
 
 msgid "Arrived too late"
 msgstr "너무 늦게 도착함"
+
+msgid "Arrow keys move it. Space presses and lets go."
+msgstr ""
 
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "화살표 키로 선택한 화면을 조금씩 이동하고, Shift와 화살표 키를 함께 누르면 더 많이 이동해요."
@@ -566,6 +579,9 @@ msgstr "배경 흐림"
 
 msgid "Background colour"
 msgstr "배경 색상"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "배경 사진"
@@ -755,6 +771,10 @@ msgstr "브라우저 마이크"
 msgid "Browser microphone"
 msgstr "브라우저 마이크"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "브라우저에서 연결이 비공개로 설정되어 있지 않다고 경고하나요?"
 
@@ -793,6 +813,10 @@ msgstr "Windows에서 카메라 접근이 꺼져 있어요(설정 > 개인 정�
 msgid "Camera access is switched off on the phone"
 msgstr ""
 
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "카메라 프레임 레이트"
 
@@ -823,6 +847,9 @@ msgstr "카메라 {id} (후면)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "카메라 {id} (전면)"
+
+msgid "Cameras"
+msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "카메라와 USB 직결"
@@ -887,6 +914,9 @@ msgstr "캔버스 크기"
 msgid "Canvas updated"
 msgstr "캔버스 업데이트됨"
 
+msgid "Capture card"
+msgstr ""
+
 msgid "Card colours"
 msgstr "카드 색상"
 
@@ -896,6 +926,9 @@ msgstr "카드 순서"
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Centre cross"
 msgstr "중앙 십자선"
+
+msgid "Change"
+msgstr ""
 
 msgid "Change address"
 msgstr ""
@@ -930,6 +963,10 @@ msgstr "이 단축키의 키를 변경해요."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "컬러 휠, 커브 및 LUT 파일을 사용하여 화면의 분위기를 바꿔보세요."
+
+#, python-brace-format
+msgid "Change what goes to {camera}"
+msgstr ""
 
 msgid "Channel"
 msgstr "채널"
@@ -1014,11 +1051,21 @@ msgstr "선택"
 msgid "Choose APK"
 msgstr "APK 선택"
 
+msgid "Choose a phone, a webcam or another source."
+msgstr ""
+
 msgid "Choose a picture"
 msgstr "사진 선택"
 
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
+
 msgid "Choose a wait screen"
 msgstr "대기 화면 선택"
+
+msgid "Choose another source for this camera."
+msgstr ""
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
 msgstr "앱에서 움직이는 정도를 고르세요. '시스템 설정과 동일'은 데스크톱의 애니메이션 설정을 따라요."
@@ -1031,6 +1078,9 @@ msgstr "사진 선택"
 
 msgid "Choose the picture apps see on the virtual camera while nothing is streaming."
 msgstr "아무것도 스트리밍하지 않는 동안 앱이 가상 카메라에서 보게 될 화면을 선택하세요."
+
+msgid "Choose what goes to each virtual camera and stream several at the same time."
+msgstr ""
 
 msgid "Choose what turns the sign on."
 msgstr "표시를 켤 조건을 선택하세요."
@@ -1126,6 +1176,9 @@ msgstr "클론 파티"
 msgid "Close"
 msgstr "닫기"
 
+msgid "Close the list"
+msgstr ""
+
 msgid "Close the setup guide"
 msgstr "설정 가이드 닫기"
 
@@ -1146,9 +1199,6 @@ msgstr "코드"
 
 msgid "Codes match"
 msgstr "코드 일치"
-
-msgid "Collapsed. Press Space or Enter to expand."
-msgstr "축소됨. 확장하려면 스페이스바 또는 Enter를 누르세요."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
@@ -1485,6 +1535,10 @@ msgid "Couldn't start the phone's camera"
 msgstr "휴대폰 카메라를 시작할 수 없었어요"
 
 #, python-brace-format
+msgid "Couldn't start {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start {n} plugin"
 msgid_plural "Couldn't start {n} plugins"
 msgstr[0] "플러그인 {n}개를 시작할 수 없음"
@@ -1512,9 +1566,6 @@ msgstr "Telescope가 로그인 시 자동 시작되지 않도록 설정하지 �
 
 msgid "Couldn't take the photo"
 msgstr "사진을 찍을 수 없어요"
-
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "VB-Cable 압축을 풀지 못했어요. 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."
 
 msgid "Couldn't unpack adb. Try again."
 msgstr "adb 압축을 풀지 못했어요. 다시 시도해 보세요."
@@ -1673,6 +1724,9 @@ msgstr "이 레이아웃을 삭제해요."
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "플러그인 폴더에서 이 플러그인의 폴더를 삭제해요."
 
+msgid "Delete to reset"
+msgstr ""
+
 msgid "Denoise"
 msgstr "노이즈 감소"
 
@@ -1827,6 +1881,9 @@ msgstr "화면 위를 드래그해서 영역을 지정하세요. Esc를 누르�
 msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "미리보기에서 드래그해 감시할 곳을 표시하세요. 최대 4곳까지 가능해요."
 
+msgid "Drag it onto another camera to swap them."
+msgstr ""
+
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "모서리를 원하는 위치로 드래그한 다음 Enter를 누르세요. Esc를 누르면 취소돼요."
 
@@ -1958,6 +2015,9 @@ msgstr "1024부터 65535까지의 포트 번호를 입력하세요."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "먼저 http:// 또는 https://로 시작하는 주소를 입력하세요."
 
+msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "휴대폰에 표시된 주소와 6자리 코드를 입력하세요."
 
@@ -2021,9 +2081,6 @@ msgstr "모든 위치: {keys}"
 #, python-brace-format
 msgid "Existing v4l2loopback config found in {paths} - remove it first"
 msgstr "{paths}에서 기존 v4l2loopback 설정을 찾았음 - 먼저 제거하세요"
-
-msgid "Expanded. Press Space or Enter to collapse."
-msgstr "확장됨. 축소하려면 스페이스바 또는 Enter를 누르세요."
 
 msgid "Experimental"
 msgstr "실험적"
@@ -2137,6 +2194,9 @@ msgstr "필터"
 msgid "Find"
 msgstr "찾기"
 
+msgid "Find a control"
+msgstr ""
+
 msgid "Finding the current adb…"
 msgstr "현재 adb 찾는 중…"
 
@@ -2148,6 +2208,9 @@ msgstr "미세 조정"
 
 msgid "Finish"
 msgstr "마무리"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "방화벽"
@@ -2410,9 +2473,6 @@ msgstr "한 줄 뒤로 가요."
 msgid "Go back to metering the exposure on your face."
 msgstr "얼굴 기준 노출 측광으로 돌아가요."
 
-msgid "Go back to one camera. Use Add camera to set up the others again."
-msgstr "카메라 1개로 돌아가요. 다른 카메라를 다시 설정하려면 카메라 추가를 사용하세요."
-
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblin에서 포트 7790번 Mobcam 스트림을 만들고 방송 시작을 누르세요 (mobcam://localhost:7790)"
 
@@ -2491,9 +2551,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -2903,6 +2960,12 @@ msgstr "아이리스"
 msgid "Is this {name} again?"
 msgstr "{name} 휴대폰이 맞나요?"
 
+msgid "It couldn't start."
+msgstr ""
+
+msgid "It isn't connected."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
@@ -3028,8 +3091,17 @@ msgstr "매끄러운 피부와 벽면을 위해 이보다 작은 디테일은 �
 msgid "Leave the layout"
 msgstr "레이아웃 유지"
 
+msgid "Leave this camera empty. The source stays in your sources."
+msgstr ""
+
 msgid "Left"
 msgstr "왼쪽"
+
+msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
 
 msgid "Left rail"
 msgstr "왼쪽 레일"
@@ -3515,6 +3587,10 @@ msgstr "얼굴을 기준으로 휴대폰의 노출을 측광해요."
 msgid "Method"
 msgstr "메서드"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "마이크"
 
@@ -3785,6 +3861,9 @@ msgstr "아직 추가된 플러그인 없음"
 msgid "No plugins match “{text}”."
 msgstr "“{text}”와(과) 일치하는 플러그인이 없어요."
 
+msgid "No program is sharing its picture right now"
+msgstr ""
+
 msgid "No shortcuts yet"
 msgstr "아직 단축키 없음"
 
@@ -3942,6 +4021,9 @@ msgstr "“{text}”와(과) 일치하는 항목이 없어요. 더 적은 단어
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "변경할 내용이 없어요. 이전에 적용된 자동 변경 사항이 제거되었어요."
 
+msgid "Nothing picked"
+msgstr ""
+
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr "아무것도 안 보이나요? 다른 케이블을 써 보세요. 일부 케이블은 충전만 돼요. 휴대폰에서 USB 알림을 누르고 파일 전송을 선택하세요. 그래야 컴퓨터가 휴대폰을 볼 수 있어요. 그 뒤로는 케이블을 Telescope에서 맡아요."
 
@@ -3984,6 +4066,12 @@ msgstr "연속 촬영할 사진 수예요."
 
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "노출 브라케팅의 사진 수예요. 영상 노출을 기준으로 고르게 나눠요."
+
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
 
 msgid "OK"
 msgstr "확인"
@@ -4478,6 +4566,9 @@ msgstr "앱에서 Telescope를 고르세요"
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "색보정 위에 적용할 .cube LUT 파일을 선택하세요."
 
+msgid "Pick a camera"
+msgstr ""
+
 msgid "Pick a control and the key for it"
 msgstr "컨트롤과 사용할 키를 선택하세요"
 
@@ -4495,6 +4586,9 @@ msgstr "플러그인의 .zip 파일을 선택하세요. 파일을 이 창에 끌
 
 msgid "Pick a source"
 msgstr "소스 선택"
+
+msgid "Pick a webcam to use this"
+msgstr ""
 
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "이미 가지고 있는 adb 또는 platform-tools zip 파일을 선택하세요."
@@ -4567,6 +4661,12 @@ msgstr "하단 바에 고정"
 msgid "Pinned while several streams run"
 msgstr "여러 스트림이 실행 중일 때 고정됨"
 
+msgid "PipeWire input"
+msgstr ""
+
+msgid "PipeWire output"
+msgstr ""
+
 msgid "Pivot"
 msgstr "피벗"
 
@@ -4631,6 +4731,9 @@ msgstr "플러그인…"
 
 msgid "Point focus"
 msgstr "포인트 초점"
+
+msgid "Point on the picture"
+msgstr ""
 
 msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
@@ -4742,6 +4845,9 @@ msgstr "분리된 경계선을 안쪽으로 당겨요."
 msgid "Push"
 msgstr "푸시"
 
+msgid "Push to talk or push to mute"
+msgstr ""
+
 msgid "Put a colour or a picture where the screen was."
 msgstr "배경막이 있던 자리에 색상이나 사진을 넣어요."
 
@@ -4800,8 +4906,9 @@ msgstr "RGB 퍼레이드"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "현재 실행 중인 프로그램에 RNNoise가 없어요. 복구하려면 Telescope를 다시 설치하세요."
 
-msgid "RTMP stream"
-msgstr "RTMP 스트림"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4809,9 +4916,6 @@ msgstr "RTMP · 포트 {port}"
 
 msgid "RTSP address"
 msgstr "RTSP 주소"
-
-msgid "RTSP camera"
-msgstr "RTSP 카메라"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -4981,6 +5085,9 @@ msgstr "USB 규칙을 제거하고 다시 설정하세요. 이 컴퓨터의 규�
 msgid "Remove the download?"
 msgstr "다운로드 파일을 제거할까요?"
 
+msgid "Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."
+msgstr ""
+
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "가장자리와 피부에 비친 배경막 색상을 제거해요."
 
@@ -5135,9 +5242,6 @@ msgstr "선택한 그래픽 설정으로 Telescope를 다시 시작하세요."
 msgid "Restart now"
 msgstr "지금 다시 시작"
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "VB-Cable 설치가 완료되면 컴퓨터를 다시 시작한 다음, 이 기능을 껐다가 켜세요."
-
 msgid "Restart to apply changes."
 msgstr "변경 사항을 적용하려면 다시 시작하세요."
 
@@ -5210,8 +5314,9 @@ msgstr "프레임이 늦어도 Telescope를 닫을 때까지 효과를 최고 �
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "그래픽 카드가 바빠도 Telescope를 닫을 때까지 그래픽 카드에서 효과를 실행해요."
 
-msgid "SRT stream"
-msgstr "SRT 스트림"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -5513,6 +5618,9 @@ msgstr "필름 그레인의 거칠기를 설정해요."
 msgid "Set how far the glow reaches."
 msgstr "글로우 효과가 퍼지는 범위를 설정해요."
 
+msgid "Set how many pictures a second to take."
+msgstr ""
+
 msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
 msgstr "초당 가져올 화면 수를 설정하세요. Spout 센더는 자체 전송률을 공유하지 않아요."
 
@@ -5637,6 +5745,10 @@ msgstr "가상 카메라, 크기, 추가 카메라, 비디오 및 마이크 제�
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "가상 카메라, 휴대폰 앱 및 페어링을 단계별로 설정해요."
 
+#, python-brace-format
+msgid "Set up {camera}"
+msgstr ""
+
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AI 앱의 허용 권한을 기본값으로 다시 설정해요. 활동 로그와 실행 취소 기록은 초기화되지 않아요."
 
@@ -5708,9 +5820,15 @@ msgstr "이 스트림 공유"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "이 컴퓨터의 OBS 같은 다른 프로그램과 이 스트림의 화면을 공유해요."
 
+msgid "Shared through PipeWire"
+msgstr ""
+
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "이 스트림이 실행되는 동안 {name}(으)로 공유돼요"
+
+msgid "Sharing now"
+msgstr ""
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "이 시스템에서는 화면 공유를 사용할 수 없어요."
@@ -5846,6 +5964,9 @@ msgstr "다른 기기의 화면이나 스마트 홈 조명을 통해 주변 사�
 
 msgid "Show the people around you that your camera or microphone is in use."
 msgstr "주변 사람들에게 카메라나 마이크가 사용 중임을 알려요."
+
+msgid "Show the running cameras together on Telescope."
+msgstr ""
 
 msgid "Show the sign on a web page"
 msgstr "웹 페이지로 표시"
@@ -6197,8 +6318,21 @@ msgstr "LensLink에서 카메라 시작"
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "자동 기능이 화면을 분석할 수 있도록 먼저 스트림을 시작하세요."
 
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
+
+msgid "Start this camera next to the ones that stream."
+msgstr ""
+
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "휴대폰의 카메라를 끈 상태로 시작해 마이크만 스트리밍해요."
+
+#, python-brace-format
+msgid "Start {name}"
+msgstr ""
 
 msgid "Starting"
 msgstr "시작 중"
@@ -6377,9 +6511,6 @@ msgstr "표시한 용지를 반듯하게 펴요."
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Telescope 앱 없이 adb로 Android 12 이상 휴대폰의 카메라를 스트리밍하세요."
 
-msgid "Stream another camera at the same time on a separate virtual camera."
-msgstr "별도의 가상 카메라에서 다른 카메라를 동시에 스트리밍해요."
-
 msgid "Stream dropped - reconnecting"
 msgstr "스트림 끊김 - 다시 연결 중"
 
@@ -6393,6 +6524,12 @@ msgstr "코드를 스캔하여 모든 기기의 웹 브라우저에서 스트리
 msgid "Stream from games, OBS and other programs on this computer that share their picture through Spout."
 msgstr "Spout을 통해 화면을 공유하는 게임, OBS 및 이 컴퓨터의 다른 프로그램에서 스트리밍해요."
 
+msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
+msgstr ""
+
+msgid "Stream from programs on this computer that share their picture through PipeWire."
+msgstr ""
+
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Spout을 통해 화면을 공유하는 이 컴퓨터의 프로그램에서 스트리밍해요."
 
@@ -6402,8 +6539,15 @@ msgstr "iPhone의 LensLink 카메라로 스트리밍하세요."
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "USB 케이블로 iPhone의 Moblin 앱에서 스트리밍하세요."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "이 컴퓨터에 연결된 웹캠과 캡처 카드로 스트리밍해요."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -6515,6 +6659,9 @@ msgstr "고른 스트림과 위치와 크기를 맞바꿔요."
 msgid "Switch every automatic adjustment back on."
 msgstr "모든 자동 조정을 다시 켜요."
 
+msgid "Switch it on in Plugins and restart Telescope to use it."
+msgstr ""
+
 msgid "Switch off"
 msgstr "끄기"
 
@@ -6561,9 +6708,6 @@ msgstr "가볍게 포맷으로 전환"
 
 msgid "Switch to USB"
 msgstr "USB로 전환"
-
-msgid "Switch while held (push to talk while muted)"
-msgstr "누르고 있는 동안 전환(음소거 중 누르고 말하기)"
 
 msgid "Switch while held, back on release"
 msgstr "누르고 있는 동안 전환, 떼면 복귀"
@@ -6619,6 +6763,9 @@ msgstr "카메라가 지원하는 경우 RAW를 포함해 휴대폰이나 DSLR�
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "사진 한 장, 연속 촬영, 또는 서로 다른 노출이나 초점 거리로 여러 장을 찍어요."
 
+msgid "Take out"
+msgstr ""
+
 msgid "Take photo"
 msgstr "사진 촬영"
 
@@ -6650,6 +6797,10 @@ msgid "Take this stream out of the picture."
 msgstr "이 스트림을 화면에서 빼요."
 
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
+
+#, python-brace-format
+msgid "Take {name} out"
 msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
@@ -7047,6 +7198,9 @@ msgstr "현재 연결된 AI 앱"
 msgid "The AI hasn't changed anything."
 msgstr "AI가 변경한 내용이 없어요."
 
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
+
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "카메라 카드에는 휴대폰 자체의 선명도 및 노이즈 감소 기능이 있어요. 둘 다 사용하면 화질이 더 안 좋아 보일 수 있어요."
 
@@ -7117,6 +7271,9 @@ msgstr "앱"
 msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr "앱이 {width}×{height} 화면을 보내고 있어요. Telescope가 받을 수 있는 크기보다 커요. 앱 설정에서 해상도를 낮추세요."
 
+msgid "The arrow keys move it"
+msgstr ""
+
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "배터리 부족으로 간주할 잔량이에요. 충전 중에도 잔량이 계속 줄어들면 적용돼요."
 
@@ -7149,6 +7306,9 @@ msgstr "카메라의 화질 설정이 RAW 및 JPEG 동시 저장으로 고정되
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "카메라의 화질 설정이 RAW로 고정되어 있어 JPEG를 촬영할 수 없어요."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "카메라가 사진을 찍지 못했어요."
@@ -7338,6 +7498,9 @@ msgstr "설치 프로그램 작업 시간이 너무 오래 걸렸어요. 현재 
 
 msgid "The language of every text in the app"
 msgstr "앱의 모든 텍스트에 적용되는 언어"
+
+msgid "The last camera can only be changed."
+msgstr ""
 
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
 msgstr "마지막 실행 때 그래픽 카드를 찾는 중에 Telescope가 종료됐어요. 이제 Telescope는 프로세서로 그리며, 업데이트될 때까지 다시 찾지 않아요."
@@ -7759,6 +7922,10 @@ msgstr "가상 카메라가 꺼져 있음"
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
 msgstr "가상 카메라 {device}은(는) {format}(으)로 설정돼 있어서 Telescope가 쓸 수 없어요. 이를 사용하는 앱을 닫거나, keep_format 없이 v4l2loopback을 다시 불러오세요."
 
+#, python-brace-format
+msgid "The virtual camera {name} isn't set up yet."
+msgstr ""
+
 msgid "The virtual microphone stopped taking audio."
 msgstr "가상 마이크가 오디오 입력을 받지 못하고 중지되었어요."
 
@@ -8084,6 +8251,9 @@ msgstr "현재 버전"
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
 msgstr "이 버전의 Telescope는 {phone} 연결을 암호화해요. 그래서 다시 페어링해야 해요. '소스 추가'를 누르고 코드를 다시 스캔하세요."
 
+msgid "This virtual camera isn't set up yet."
+msgstr ""
+
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "모서리들이 뭉쳐 있거나 일직선상에 있어 적용되지 않았어요. 각 모서리에 점을 찍어 용지를 다시 표시해 보세요."
 
@@ -8092,6 +8262,12 @@ msgstr "임계값"
 
 msgid "Throttling"
 msgstr "스로틀링"
+
+msgid "Through PipeWire on this computer"
+msgstr ""
+
+msgid "Through Spout on this computer"
+msgstr ""
 
 msgid "Throughput"
 msgstr "처리량"
@@ -8556,9 +8732,6 @@ msgstr "VB-Audio Virtual Cable이 필요해요. VB-Audio에서 제공하는 무�
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "이 Telescope 버전이 출시된 이후 VB-Audio의 다운로드 파일이 변경되었어요. 대신 해당 사이트에서 직접 다운로드하세요."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "VB-Audio의 다운로드 파일에 더 이상 설치 파일이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "vb-audio.com에서 VB-Cable을 다운로드하고 설치 프로그램을 열면 관리자 권한을 요청해요. 이후 컴퓨터를 다시 시작하세요."
 
@@ -8826,6 +8999,9 @@ msgstr "링크에 사용할 이 컴퓨터의 주소"
 msgid "Which option the shortcut picks"
 msgstr "단축키로 선택할 옵션"
 
+msgid "Which programs can do this?"
+msgstr ""
+
 msgid "Which scope is drawn on the preview."
 msgstr "미리보기에 표시할 스코프를 선택해요."
 
@@ -8904,6 +9080,12 @@ msgstr "플러그인에서 대기 화면이 꺼져 있으면 대신 전체 화�
 
 msgid "With a free app or the browser"
 msgstr "무료 앱 또는 브라우저로"
+
+msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgstr ""
+
+msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
+msgstr ""
 
 msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr "Spout 캡처가 없으면 센더가 소스 선택 목록에 없고, Spout 캡처 카드도 사라져요."
@@ -9607,6 +9789,14 @@ msgstr "화질 이미지 스트림 카메라 출력 picture quality image stream
 msgid "pink"
 msgstr "분홍색"
 
+msgctxt "search"
+msgid "pipewire spout obs share send output virtual camera program transparent see-through"
+msgstr ""
+
+msgctxt "search"
+msgid "pipewire spout spout2pw gamescope game program input capture receive"
+msgstr ""
+
 msgid "playing"
 msgstr "재생 중"
 
@@ -9683,6 +9873,10 @@ msgctxt "search"
 msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr "소스 추가 휴대폰 브라우저 카메라 웹캠 꽂혀 있음 숨기기 눈 제거 이름 바꾸기 컴퓨터 이름 sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 
+msgctxt "search"
+msgid "spout pipewire obs game program input capture receive"
+msgstr ""
+
 msgid "spring green"
 msgstr "봄초록색"
 
@@ -9712,6 +9906,9 @@ msgstr "글자 크기 폰트 크게 작게 대형 소형 줌 읽기 쉬움 text 
 
 msgid "the ISO"
 msgstr "ISO"
+
+msgid "the camera"
+msgstr ""
 
 msgid "the card was clear for a while"
 msgstr "카드가 한동안 여유로웠음"
@@ -9849,12 +10046,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app}에서 웹캠을 사용 중이에요. 해당 앱에서 웹캠을 닫은 다음, 여기서 스트리밍을 시작하세요."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -9871,6 +10084,10 @@ msgstr "읽고 있는 앱에 의해 {device} 해상도가 {width}x{height}(으)�
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "v4l2loopback이 이미 다른 설정으로 로드되어 {device}이(가) 누락되었어요. 가상 카메라를 사용하는 모든 앱을 닫고 '언로드'를 클릭한 다음 '로드'를 클릭하세요."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -9931,6 +10148,10 @@ msgstr "{file} 또는 platform-tools zip ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first}~{last}"
+
+#, python-brace-format
+msgid "{fps} fps"
+msgstr ""
 
 #. the end of a list, as in "Camera, Microphone and Preview"
 #, python-brace-format
@@ -10197,6 +10418,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone}이(가) {computer}에 스트리밍 중임"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone}에서 지금 요청을 받지 않고 있어요. Telescope가 열려 있나요?"
 
@@ -10213,6 +10438,10 @@ msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone}에서 {seconds}초 뒤부터 새 요청을 다시 받아요."
 
 #, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
 msgstr "{phone}이(가) 뽑혔어요. 다시 꽂고 다시 시도해 주세요."
 
@@ -10223,6 +10452,14 @@ msgstr "{phone}: 네트워크에서 찾지 못했어요. iPhone에서 LensLink�
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone}의 배터리가 {level}%예요"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -10364,6 +10601,9 @@ msgstr "∞"
 
 #~ msgid "Add another device"
 #~ msgstr "다른 기기 추가"
+
+#~ msgid "Add camera"
+#~ msgstr "카메라 추가"
 
 #~ msgid "Add device"
 #~ msgstr "기기 추가"
@@ -10595,6 +10835,9 @@ msgstr "∞"
 #~ msgid "Click to add a point and drag it. Double-click a point to remove it, or the curve to reset."
 #~ msgstr "점을 추가하려면 클릭하고 드래그하세요. 점을 제거하려면 더블 클릭하고, 곡선을 초기화하려면 곡선을 더블 클릭하세요."
 
+#~ msgid "Collapsed. Press Space or Enter to expand."
+#~ msgstr "축소됨. 확장하려면 스페이스바 또는 Enter를 누르세요."
+
 #~ msgid "Colour the picture by how bright it is"
 #~ msgstr "밝기에 따라 화면에 색을 입혀요"
 
@@ -10662,6 +10905,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "{version}에 필요한 Python 라이브러리를 설정할 수 없어요. 인터넷 연결과 쓰기 가능한 폴더({folder})가 필요해요. 아무것도 변경되지 않았어요."
+
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "VB-Cable 압축을 풀지 못했어요. 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."
 
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
@@ -10741,6 +10987,9 @@ msgstr "∞"
 #~ msgid "Everywhere, {keys} would stop typing it in other apps. Adding Ctrl, Alt or {meta} is safer."
 #~ msgstr "'모든 위치'로 설정하면 다른 앱에서 {keys} 입력이 차단될 수 있어요. Ctrl, Alt 또는 {meta} 키를 함께 추가하는 것이 안전해요."
 
+#~ msgid "Expanded. Press Space or Enter to collapse."
+#~ msgstr "확장됨. 축소하려면 스페이스바 또는 Enter를 누르세요."
+
 #~ msgid "Export grade…"
 #~ msgstr "그레이딩 내보내기…"
 
@@ -10799,6 +11048,9 @@ msgstr "∞"
 
 #~ msgid "Go back to metering on your face"
 #~ msgstr "얼굴 기준 측광으로 돌아가기"
+
+#~ msgid "Go back to one camera. Use Add camera to set up the others again."
+#~ msgstr "카메라 1개로 돌아가요. 다른 카메라를 다시 설정하려면 카메라 추가를 사용하세요."
 
 #~ msgid "Go back to the Python version"
 #~ msgstr "Python 버전으로 되돌아가기"
@@ -11669,6 +11921,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "현재 실행 중인 프로그램에 RNNoise가 없어요. 다시 설치하면 복구돼요."
 
+#~ msgid "RTMP stream"
+#~ msgstr "RTMP 스트림"
+
+#~ msgid "RTSP camera"
+#~ msgstr "RTSP 카메라"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT 또는 RTMP"
 
@@ -11721,11 +11979,17 @@ msgstr "∞"
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "전환하려면 Telescope를 다시 시작하세요."
 
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "VB-Cable 설치가 완료되면 컴퓨터를 다시 시작한 다음, 이 기능을 껐다가 켜세요."
+
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "대부분의 컨트롤을 마우스 오른쪽 버튼으로 클릭해 단축키를 추가할 수 있어요."
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "한쪽 휴대폰이 다른 쪽보다 기울어져 있을 때 오른쪽 화면을 약간 회전하세요."
+
+#~ msgid "SRT stream"
+#~ msgstr "SRT 스트림"
 
 #~ msgid "Save as…"
 #~ msgstr "다른 이름으로 저장…"
@@ -11962,6 +12226,9 @@ msgstr "∞"
 #~ msgid "Stream"
 #~ msgstr "스트림"
 
+#~ msgid "Stream another camera at the same time on a separate virtual camera."
+#~ msgstr "별도의 가상 카메라에서 다른 카메라를 동시에 스트리밍해요."
+
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "다른 카메라를 별도의 가상 카메라로 동시에 스트리밍해요"
 
@@ -12033,6 +12300,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "휴대폰 화면이 앞을 향하도록 전면 카메라로 전환하세요."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "누르고 있는 동안 전환(음소거 중 누르고 말하기)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "가상 카메라를 켜려면 비밀번호를 입력해야 해요."
@@ -12576,6 +12846,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audio 다운로드 파일에 기존 설치 프로그램이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "VB-Audio의 다운로드 파일에 더 이상 설치 파일이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-Audio 사이트에서 VB-Cable을 제공하지 않았어요. 나중에 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."

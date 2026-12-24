@@ -60,6 +60,7 @@ Telescope loads a plugin you're working on straight from its folder when it runs
 - `api` is the plugin API you wrote it for, which is `2` (Python plugins were `1`). It only goes up for a change that would break existing plugins.
 - `category` picks the group on the Plugins tab: `sources` (for something that brings pictures in), `camera`, `look`, `vision` (People), `preview`, `on_screen`, `sound` or `streaming`. Any other value lands under Extras.
 - `when_off` tells people what goes missing when they switch your plugin off.
+- `keywords` holds other words the search on the Plugins tab finds your plugin by, with spaces between them (from 5.5).
 - `repo` is an optional `https://` link to your plugin's source, shown next to the author. A GitHub address also lets Telescope tell people about new versions (see [Sharing it](#sharing-it)).
 - `permissions` lists the parts of the host API your plugin needs that could surprise someone. See the table under [Events and the host](#events-and-the-host).
 - `needs` lists built-in plugins your plugin can't work without, by their `name` (`["preview", "photos"]`). Your plugin doesn't start while one of them is off. Telescope also stops your plugin and calls its shutdown when one of them stops later. Only its setup has run when that happens before the ready hooks. Its tile on the Plugins tab names the one to switch on. A name Telescope doesn't know gets its own note on the tile. Switching that one off asks first. It has to be a list of up to 16 names, or the plugin doesn't load.
@@ -232,7 +233,7 @@ fn effect(uv: vec2<f32>) -> vec4<f32> {
 - `uv` goes from `(0, 0)` at the top left to `(1, 1)` at the bottom right. Sampling somewhere else than `uv` moves things around (a mirror is `sample(vec2<f32>(1.0 - uv.x, uv.y))`).
 - Colours are 0 to 1 in the camera's own values. Whatever alpha you return is ignored.
 - `struct Params` holds your settings. Each field gets the value of the same name from `uniforms` (a missing one is 0). Fields can be `f32`, `i32`, `u32`, `vec2`, `vec3` and `vec4` of `f32`, or a `mat4x4<f32>`. Give a vector as a list, like `tint = { 1, 0.5, 0 }`, a matrix as 16 numbers column by column, and a `true` or `false` arrives as 1 or 0.
-- `frame` has the picture's `size` in pixels, the stream's `time` in seconds and the frame's `number`, for effects that move.
+- `frame` has the picture's `size` in pixels, the stream's `time` in seconds and the frame's `number`, for effects that move. After four hours `time` restarts at two hours, because a shader's numbers get too coarse beyond that.
 - Don't declare bindings of your own. Telescope adds those around your code.
 
 The shader runs on the GPU for every frame of every stream your plugin is on. Keeping up with 60 fps is free for your Lua code because it isn't involved per frame at all. `check-plugin` compiles every `.wgsl` file in your plugin and points at the line of any error.

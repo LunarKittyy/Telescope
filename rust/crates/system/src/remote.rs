@@ -217,8 +217,12 @@ pub(crate) fn param_problem(action: &ActionSpec, params: &Map<String, Value>, st
     None
 }
 
+/// A number as a person would write it.
 pub(crate) fn fmt_number(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 { format!("{}", n as i64) } else { format!("{n}") }
+    // Six decimals hide what a step like 1/3 or a scale of 0.1 leaves behind
+    let text = format!("{n:.6}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0".into() } else { text.into() }
 }
 
 /// What --list-actions prints (list_text).
@@ -275,13 +279,14 @@ fn gone_choice(action: &ActionSpec, params: &Value) -> Option<String> {
 }
 
 /// Why no plugin offers an action this version has: its plugin is off, or it comes with a camera that isn't there. None for an id it hasn't got.
-pub(crate) fn why_missing(host: &dyn Host, id: &str) -> Option<String> {
+pub(crate) fn why_missing(host: &mut dyn Host, id: &str) -> Option<String> {
     let owner = actions::owner_of(id);
     if let Some(plugin) = host.plugin_off(owner) {
         return Some(trn_open("{plugins} is turned off", "{plugins} are turned off", 1).field("plugins", plugin));
     }
     let action = actions::PHONE_ACTIONS.iter().find(|a| a.id == id && host.has_plugin(a.plugin))?;
-    let why = if host.is_streaming() { tr("This camera doesn't have this control") } else { tr("Not streaming") };
+    let why = host.why_not(action.plugin, id, &Value::Null)
+        .unwrap_or_else(|| if host.is_streaming() { tr("This camera doesn't have this control") } else { tr("Not streaming") });
     Some(actions::slider_text(&tr(action.label), &why))
 }
 
@@ -311,5 +316,16 @@ pub fn handle_remote(host: &mut dyn Host, request: &Value) -> Value {
     match said {
         Some(text) => json!({"ok": true, "text": text}),
         None => json!({"ok": false, "text": refusal(host, plugin.as_deref(), &action, &full)}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fmt_number;
+
+    #[test]
+    fn numbers_are_listed_without_what_floats_leave_behind() {
+        let shown = [0.09999999999999999, 4.0000000799999995, 1000.0, -0.0, 0.5, -12.25, 100.0, 1e-9].map(fmt_number);
+        assert_eq!(shown, ["0.1", "4", "1000", "0", "0.5", "-12.25", "100", "0"]);
     }
 }

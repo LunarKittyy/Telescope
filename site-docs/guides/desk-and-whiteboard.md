@@ -39,7 +39,7 @@ The corners were refused
 : They were bunched up or in a line. Put one on each corner.
 
 It looks squashed
-: Drag the handle on the pad at the bottom of the card. Sideways changes the width and up and down the height. **Shape** can also be set to **A4**, **Letter** or **Square**.
+: Move the **Width** and **Height** sliders at the bottom of the card. **Shape** can also be set to **A4**, **Letter** or **Square**.
 
 The page is cut off
 : Zoom out, or mark the sheet again.

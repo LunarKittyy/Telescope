@@ -255,7 +255,16 @@ pub enum NetworkError {
 /// What a network stream leaves for the source's card besides an error (a picture too large, even one that grows while it runs) and what
 /// it remembers for its next open: whether its RTSP camera has to be read over UDP, and which senders were refused and until when.
 #[derive(Clone, Default)]
-pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>, Arc<std::sync::atomic::AtomicBool>, Arc<Mutex<Vec<(IpAddr, Instant)>>>);
+pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>, Arc<std::sync::atomic::AtomicBool>, Arc<Mutex<Vec<(IpAddr, Instant)>>>, Arc<Mutex<StreamOrigin>>);
+
+/// What a network stream says about where it comes from. The texts are the sender's own words, cut to a length and not cleaned.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StreamOrigin {
+    pub title: String,
+    pub encoder: String,
+    /// Who sends it, for a stream that comes to this computer.
+    pub sender: Option<IpAddr>,
+}
 
 /// How long a refused sender leaves the port to others.
 const REFUSED_FOR: Duration = Duration::from_secs(60);
@@ -267,6 +276,19 @@ impl NetworkNotes {
 
     pub fn clear(&self) {
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    pub fn set_sender(&self, sender: IpAddr) {
+        self.3.lock().unwrap_or_else(|e| e.into_inner()).sender = Some(sender);
+    }
+
+    pub fn set_title(&self, title: String, encoder: String) {
+        let mut origin = self.3.lock().unwrap_or_else(|e| e.into_inner());
+        (origin.title, origin.encoder) = (title, encoder);
+    }
+
+    pub fn origin(&self) -> StreamOrigin {
+        self.3.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// The size of the picture that was refused for being too large.
@@ -302,6 +324,10 @@ pub trait Media: Send + Sync {
     /// Opus as WebRTC carries it (the Browser camera's mic).
     fn opus_decoder(&self) -> Result<Box<dyn AudioDecoder>, String> {
         Err("Opus decoding isn't in this build".into())
+    }
+    /// AAC-LC in packets of one frame, as its AudioSpecificConfig describes it.
+    fn aac_decoder(&self, _config: &[u8]) -> Result<Box<dyn AudioDecoder>, String> {
+        Err("AAC decoding isn't in this build".into())
     }
 
     /// A decoder whose H.264 goes through tap's packet steps first (StreamWorker.packets); other codecs ignore the tap.

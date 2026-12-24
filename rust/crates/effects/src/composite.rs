@@ -66,6 +66,11 @@ impl Tile {
         }
     }
 
+    /// How many live tiles it counts as: a layout goes out with two of them, and one that is cut out is enough.
+    pub fn counts(&self) -> usize {
+        1 + usize::from(self.cut_out)
+    }
+
     /// Tile(source_id, name, x, y, w, h).
     pub fn boxed(source_id: &str, name: &str, x: f64, y: f64, w: f64, h: f64) -> Tile {
         Tile { name: name.into(), x, y, w, h, ..Tile::new(source_id) }

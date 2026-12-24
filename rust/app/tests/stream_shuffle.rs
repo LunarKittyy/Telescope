@@ -1,7 +1,7 @@
 //! Three phones and a browser camera switched, added, dropped and stopped in any order: what holds whatever was pressed.
 use crate::rig;
 
-use rig::{Listener, Rig};
+use rig::{FakeSource, Listener, Rig};
 use serde_json::{json, Value};
 use slint_interpreter::Value as SValue;
 use std::collections::BTreeMap;
@@ -78,37 +78,49 @@ impl Dice {
 
 struct Show {
     r: Rig,
+    pairs: Arc<Pairs>,
     shared: Arc<Shared>,
     /// Each camera's own setting, for the panels' plugin and the mic's.
     zoom: BTreeMap<String, u64>,
     gain: BTreeMap<String, u64>,
     counter: u64,
     held: bool,
+    /// The Cameras window is used too.
+    grid: bool,
     did: Vec<String>,
 }
 
 impl Show {
     fn new(name: &str) -> Show {
-        let link = Arc::new(Pairs::default());
+        let show = Show::opened(name, json!({}));
+        for id in PHONES {
+            show.pair(id);
+        }
+        show
+    }
+
+    /// Telescope opened with these settings.
+    fn opened(name: &str, config: Value) -> Show {
+        let pairs = Arc::new(Pairs::default());
         let shared = Shared::new(Arc::new(NoForwards));
-        let (l, s) = (link.clone(), shared.clone());
-        let r = Rig::with(name, move |_, heard| {
+        let (l, s) = (pairs.clone(), shared.clone());
+        let r = Rig::seeded(name, config, move |_, heard| {
             vec![Box::new(ConnectionPlugin::new(l, s)) as Box<dyn Plugin>, Box::new(Listener::new("panel", heard)),
                  Box::new(Listener::new("microphone", heard))]
         });
         let picks = shared.clone();
         *r.link.picks.lock().unwrap() = Some(Box::new(move || picks.picked_source()));
         r.link.pair("third", "Third");
-        let show = Show { r, shared, zoom: BTreeMap::new(), gain: BTreeMap::new(), counter: 0, held: false, did: Vec::new() };
-        for id in PHONES {
-            *link.0.lock().unwrap() = Some(PairedPhone { id: id.into(), name: id.into(), token: format!("tok-{id}"), ips: vec!["10.0.0.5".into()],
-                                                         active_ip: None, cert_sha256: "ab".repeat(32) });
-            show.ui("card", "add-source", vec![]);
-            show.ui("card", "add-kind-picked", vec![json!("phone")]);
-            show.connection(|p, host| p.on_event(host, &Event::TimerFired { owner: "connection".into(), token: "pair_poll".into() }));
-            show.ui("card", "add-closed", vec![]);
-        }
-        show
+        Show { r, pairs, shared, zoom: BTreeMap::new(), gain: BTreeMap::new(), counter: 0, held: false, grid: false, did: Vec::new() }
+    }
+
+    fn pair(&self, id: &str) {
+        *self.pairs.0.lock().unwrap() = Some(PairedPhone { id: id.into(), name: id.into(), token: format!("tok-{id}"), ips: vec!["10.0.0.5".into()],
+                                                          active_ip: None, cert_sha256: "ab".repeat(32) });
+        self.ui("card", "add-source", vec![]);
+        self.ui("card", "add-kind-picked", vec![json!("phone")]);
+        self.connection(|p, host| p.on_event(host, &Event::TimerFired { owner: "connection".into(), token: "pair_poll".into() }));
+        self.ui("card", "add-closed", vec![]);
     }
 
     fn connection(&self, f: impl FnOnce(&mut dyn Plugin, &mut dyn telescope_core::host::Host)) {
@@ -145,6 +157,9 @@ impl Show {
             self.r.link.hold_wakes(self.held);
             self.did.push(format!("phones {}", if self.held { "slow to wake" } else { "awake" }));
         }
+        if self.grid && dice.roll(3) == 0 {
+            return self.arrange(dice);
+        }
         let streaming = self.r.streaming();
         let waking = PHONES.into_iter().find(|id| self.r.w.streams.flow.borrow().sessions.is_waking(Some(id)));
         // Half the time a phone that isn't up, and mostly Start with nothing up
@@ -164,7 +179,11 @@ impl Show {
                 (format!("pick {phone}"), Some(shown.into_iter().filter(|_| !streaming.contains(&phone)).collect()))
             }
             4..=6 => {
-                self.r.w.with_flow(|flow, host| flow.add_stream(host, &phone));
+                if self.grid {
+                    self.r.w.start_source(Some(phone.clone()), None);
+                } else {
+                    self.r.w.with_flow(|flow, host| flow.add_stream(host, &phone));
+                }
                 (format!("add {phone}"), Some(vec![]))
             }
             7 | 8 => {
@@ -221,6 +240,28 @@ impl Show {
         may_stop
     }
 
+    /// One thing someone does in the Cameras window.
+    fn arrange(&mut self, dice: &mut Dice) -> Option<Vec<String>> {
+        let (at, phone) = (dice.roll(4) as u32, PHONES[dice.roll(PHONES.len())]);
+        let (what, may_stop) = match dice.roll(4) {
+            0 | 1 => {
+                self.r.w.put_camera(at, phone);
+                (format!("{phone} to camera {at}"), None)
+            }
+            2 => {
+                let to = dice.roll(4) as u32;
+                self.r.w.swap_cameras(at, to);
+                (format!("swap {at} and {to}"), Some(vec![]))
+            }
+            _ => {
+                self.r.w.ui.invoke("camera-remove", &[SValue::Number(at.into())]).unwrap();
+                (format!("empty {at}"), None)
+            }
+        };
+        self.did.push(what);
+        may_stop
+    }
+
     fn settle(&mut self) {
         if self.held {
             self.held = false;
@@ -262,6 +303,10 @@ impl Show {
             same("workers running", &running.len(), &streaming.len())?;
             (flow.sessions.streams.iter().map(|s| s.slot()).collect(), streaming.clone())
         };
+        for (id, slot) in live.iter().zip(&slots) {
+            let picked = self.r.w.state.borrow().grid.borrow().output_of(id).filter(|_| self.grid);
+            same(&format!("{id}'s virtual camera"), slot, &picked.unwrap_or(*slot))?;
+        }
         let mut apart = slots.clone();
         apart.sort();
         apart.dedup();
@@ -285,8 +330,9 @@ impl Show {
     }
 }
 
-fn shuffle(seed: u64, presses: usize) -> Result<(), String> {
-    let mut show = Show::new(&format!("shuffle-{seed}"));
+fn shuffle(seed: u64, presses: usize, grid: bool) -> Result<(), String> {
+    let mut show = Show::new(&format!("shuffle-{seed}-{grid}"));
+    show.grid = grid;
     let mut dice = Dice(seed.wrapping_mul(7919).wrapping_add(1));
     let mut result = Ok(());
     for _ in 0..presses {
@@ -316,10 +362,119 @@ fn shuffle(seed: u64, presses: usize) -> Result<(), String> {
     result.map_err(|why| format!("seed {seed}: {why} after {}", show.did.join(", ")))
 }
 
+/// Goes through these seeds, or as many as TELESCOPE_SHUFFLES says.
+fn shuffles(seeds: &[u64], grid: bool) {
+    let rounds = std::env::var("TELESCOPE_SHUFFLES").ok().and_then(|n| n.parse().ok()).map_or(seeds.to_vec(), |n: u64| (0..n).collect());
+    let wrong: Vec<String> = rounds.iter().filter_map(|seed| shuffle(*seed, 40, grid).err()).collect();
+    assert!(wrong.is_empty(), "{} of {}:\n{}", wrong.len(), rounds.len(), wrong.join("\n"));
+}
+
+/// Start with several cameras goes on to the next one, and the panels with it.
+#[test]
+fn a_camera_keeps_its_settings_when_the_one_started_before_it_doesnt_answer() {
+    let show = Show::new("shuffle-no-answer");
+    let zoom_of = |id: &str| show.r.w.state.borrow().file.load()["devices"][id]["plugin_configs"]["panel"]["zoom"].clone();
+    show.r.w.put_camera(0, "pixel");
+    show.r.w.put_camera(1, "oneplus");
+    for (id, zoom) in [("pixel", 1), ("oneplus", 2)] {
+        show.ui("header", "picked", vec![json!(PHONES.iter().position(|p| *p == id).unwrap())]);
+        assert_eq!(show.selected().as_deref(), Some(id));
+        show.r.configure("panel", json!({"zoom": zoom}));
+    }
+    *show.r.link.wake_error.lock().unwrap() = Some("The phone doesn't answer.".into());
+    show.r.w.toggle_stream();
+    show.r.until("both have had their turn", |r| ["pixel", "oneplus"].iter().all(|id| r.link.logged(&format!("wake {id}")) > 0) && !r.w.streams.flow.borrow().sessions.is_starting());
+    show.r.pump();
+    assert!(show.r.w.state.borrow_mut().save_now());
+    assert_eq!((zoom_of("pixel"), zoom_of("oneplus")), (json!(1), json!(2)));
+}
+
 #[test]
 fn whatever_is_pressed_each_camera_keeps_its_own_stream_settings_and_virtual_camera() {
     // The three always run are ones that fail when a pick stops every camera or the mic's settings go to another phone
-    let rounds = std::env::var("TELESCOPE_SHUFFLES").ok().and_then(|n| n.parse().ok()).map_or(vec![4, 9, 12], |n: u64| (0..n).collect());
-    let wrong: Vec<String> = rounds.iter().filter_map(|seed| shuffle(*seed, 40).err()).collect();
-    assert!(wrong.is_empty(), "{} of {}:\n{}", wrong.len(), rounds.len(), wrong.join("\n"));
+    shuffles(&[4, 9, 12], false);
+}
+
+#[test]
+fn whatever_is_done_in_the_cameras_window_each_camera_goes_where_it_was_put() {
+    // Three that fail when a camera changes places while another is still starting, or the mic's settings go to another phone
+    shuffles(&[11, 20, 29], true);
+}
+
+/// Two webcams in the Cameras window, neither plugged in, and this one picked at the last quit, with these phones paired.
+fn without_webcams(name: &str, picked: &str, phones: &[&str]) -> Show {
+    let phones: Vec<Value> = phones.iter().map(|id| json!({"id": id, "name": id, "token": "t"})).collect();
+    Show::opened(name, json!({"selected_device": picked, "plugin_configs": {"connection": {"phones": phones, "selected_phone": picked}},
+        "cameras": [{"source": picked, "output": 0, "name": "Desk"}, {"source": "webcam:clip", "output": 1, "name": "Clip"}]}))
+}
+
+impl Show {
+    /// Which source goes to which virtual camera, as the Cameras window has it.
+    fn places(&self) -> Vec<(String, u32)> {
+        let mut all: Vec<_> = self.r.w.state.borrow().grid.borrow().saved().iter().map(|c| (c.source.clone(), c.output.unwrap())).collect();
+        all.sort_by_key(|(_, output)| *output);
+        all
+    }
+
+    fn going(&self) -> Vec<(String, u32)> {
+        self.r.w.streams.flow.borrow().sessions.streams.iter().map(|s| (s.id_str().to_string(), s.slot())).collect()
+    }
+
+    fn start(&self) {
+        self.r.w.toggle_stream();
+        self.r.until("the start is through", |r| !r.w.streams.flow.borrow().sessions.is_starting());
+        self.r.pump();
+    }
+}
+
+fn at(places: &[(&str, u32)]) -> Vec<(String, u32)> {
+    places.iter().map(|(id, output)| (id.to_string(), *output)).collect()
+}
+
+/// The phone shown while no picked camera is there streams on Start, and is still none of the picked ones.
+#[test]
+fn start_streams_the_phone_that_is_shown_while_none_of_the_picked_cameras_is_there() {
+    let show = without_webcams("shuffle-stand-in", "webcam:desk", &["pixel", "oneplus"]);
+    let picked = at(&[("webcam:desk", 0), ("webcam:clip", 1)]);
+    assert_eq!(show.selected().as_deref(), Some("pixel"));
+    for _ in 0..2 {
+        show.start();
+        assert_eq!((show.going(), show.places()), (at(&[("pixel", 0)]), picked.clone()));
+        show.r.w.stop_all_streams();
+        show.r.pump();
+        assert_eq!((show.going(), show.selected().as_deref()), (vec![], Some("pixel")));
+    }
+    show.start();
+    show.r.offer(FakeSource::new("webcam:desk"));
+    show.r.pump();
+    assert_eq!((show.going(), show.selected().as_deref()), (at(&[("pixel", 0)]), Some("pixel")), "a webcam plugged in starts and stops nothing");
+    show.r.w.stop_all_streams();
+    show.r.pump();
+    show.start();
+    assert_eq!((show.going(), show.places()), (at(&[("webcam:desk", 0)]), picked));
+}
+
+/// A phone picked by hand takes the place of the camera that was picked, also when it's the one shown already.
+#[test]
+fn a_phone_picked_by_hand_takes_the_place_of_the_camera_that_isnt_there() {
+    for (row, id) in ["pixel", "oneplus"].into_iter().enumerate() {
+        let show = without_webcams(&format!("shuffle-by-hand-{id}"), "webcam:desk", &["pixel", "oneplus"]);
+        show.ui("header", "picked", vec![json!(row)]);
+        assert_eq!((show.selected().as_deref(), show.places()), (Some(id), at(&[(id, 0), ("webcam:clip", 1)])));
+        show.r.offer(FakeSource::new("webcam:clip"));
+        show.start();
+        assert_eq!(show.going(), at(&[(id, 0), ("webcam:clip", 1)]));
+    }
+}
+
+/// The first phone paired while nothing at all is there is picked, not only shown.
+#[test]
+fn a_phone_paired_while_nothing_is_there_takes_the_place_of_the_camera_that_isnt() {
+    for (n, gone) in ["webcam:desk", "browser"].into_iter().enumerate() {
+        let show = without_webcams(&format!("shuffle-nothing-{n}"), gone, &[]);
+        show.pair("pixel");
+        assert_eq!((show.selected().as_deref(), show.places()), (Some("pixel"), at(&[("pixel", 0), ("webcam:clip", 1)])), "{gone}");
+        show.start();
+        assert_eq!(show.going(), at(&[("pixel", 0)]));
+    }
 }

@@ -139,6 +139,7 @@ pub struct Window {
     picture_banner_rows: Rc<VecModel<SValue>>,
     /// The Card order dialog's rows (card_order.rs). Changed in place so a row that is dragged keeps its element.
     pub(crate) order_rows: Rc<VecModel<SValue>>,
+    pub(crate) cameras: crate::cameras::Cameras,
 }
 
 /// _PopoutWindow: the picture alone on black, in a window of its own.
@@ -621,9 +622,11 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         picture_banner_view: RefCell::default(),
         picture_banner_rows: Rc::new(VecModel::default()),
         order_rows: Rc::new(VecModel::default()),
+        cameras: Default::default(),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
+    window.streams.flow.borrow_mut().grid = window.state.borrow().grid.clone();
     window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
     // Events emitted from other threads get delivered on this one
     window.state.borrow().bus.set_waker(|| {
@@ -759,13 +762,6 @@ impl Window {
             SValue::Void
         });
         let weak = Rc::downgrade(self);
-        let _ = ui.set_callback("add-picked", move |args| {
-            if let (Some(w), Some(SValue::String(id))) = (weak.upgrade(), args.first()) {
-                w.with_flow(|flow, host| flow.add_stream(host, id));
-            }
-            SValue::Void
-        });
-        let weak = Rc::downgrade(self);
         let _ = ui.set_callback("tile-stop", move |args| {
             if let (Some(w), Some(SValue::String(id))) = (weak.upgrade(), args.first()) {
                 let id = id.to_string();
@@ -814,10 +810,18 @@ impl Window {
             let Some(w) = weak.upgrade() else { return SValue::Bool(false) };
             let (released, typing) = (args.get(1) == Some(&SValue::Bool(true)), args.get(2) == Some(&SValue::Bool(true)));
             let input = crate::keys::key_input(&args[0], released, typing, w.modal());
-            SValue::Bool(w.key(&input))
+            if w.key(&input) || crate::input::window_key(&w.ui, &input) {
+                return SValue::Bool(true);
+            }
+            let find = crate::input::is_find(&input);
+            if find {
+                crate::settings::open(&w, "");
+            }
+            SValue::Bool(find)
         });
         self.wire_bar();
         self.wire_card_order();
+        self.wire_cameras();
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("settings-clicked", move |_| {
             if let Some(w) = weak.upgrade() {
@@ -874,6 +878,16 @@ impl Window {
             if let (Some(w), Some(id)) = (weak.upgrade(), args.first()) {
                 let moved = w.state.borrow_mut().bar.drag_end(&text(id));
                 if moved {
+                    w.state.borrow_mut().effects.push(Effect::SaveSoon);
+                }
+                w.process();
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("bar-nudged", move |args| {
+            if let (Some(w), [id, right]) = (weak.upgrade(), args) {
+                if w.state.borrow_mut().bar.nudge(&text(id), *right == SValue::Bool(true)) {
                     w.state.borrow_mut().effects.push(Effect::SaveSoon);
                 }
                 w.process();
@@ -1150,7 +1164,7 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
-        self.show_add_button();
+        self.show_cameras();
         self.show_banners();
         self.show_bar();
         self.paint_pick();
@@ -1494,8 +1508,10 @@ impl Window {
             }
             let number = picture.metadata().number;
             if self.landing.replace(number) != number {
-                let picture = picture.clone();
+                let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
                 let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                    let _card = card;
+                    let picture = picture; // let go of before the card is
                     if picture.land_fitted_until(width, height, &|| false).is_none() {
                         picture.land();
                     }
@@ -1517,8 +1533,10 @@ impl Window {
         }
         let number = picture.metadata().number;
         if self.landing.replace(number) != number {
-            let picture = picture.clone();
+            let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
             let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                let _card = card;
+                let picture = picture; // let go of before the card is
                 picture.land();
                 let _ = slint::invoke_from_event_loop(|| with_window(|w| w.frame_ready()));
             });
@@ -1989,7 +2007,7 @@ impl Window {
             Effect::Tell(text) => self.tell(&text),
             Effect::Start { interactive } => {
                 if !self.is_streaming() && !self.streams.flow.borrow().sessions.preparing {
-                    self.with_flow(|flow, host| flow.start(host, interactive, None));
+                    self.with_flow(|flow, host| flow.start_all(host, interactive));
                 }
             }
             Effect::StartAgain(id) => self.start_source(id, None),
@@ -2003,7 +2021,11 @@ impl Window {
             Effect::MakeMain(id) => self.with_flow(|flow, host| {
                 flow.make_main(host, &id);
             }),
+            Effect::AddSourceClosed => self.add_source_closed(),
             Effect::PickSource(id) => {
+                if id.as_deref().is_some_and(|id| self.put_added(id)) {
+                    return;
+                }
                 let handled = Cell::new(false);
                 self.with_flow(|flow, host| handled.set(flow.pick_source(host, id.as_deref())));
                 if !handled.get() {
@@ -2021,7 +2043,10 @@ impl Window {
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),
-            Effect::SourcesRenamed => self.sources_renamed(),
+            Effect::SourcesRenamed => {
+                self.sources_renamed();
+                self.name_cameras();
+            }
             Effect::ResolutionPending { width, height } => self.resolution_pending(width, height),
             Effect::SettleStream => self.settle_stream(),
             Effect::Schedule { plugin, token, ms } => {
@@ -2050,6 +2075,7 @@ impl Window {
             Effect::ToggleWindow => self.toggle_window(),
             Effect::KeepInTray(_) => {}
             Effect::OpenSettings(tab) => crate::settings::open(self, &tab),
+            Effect::SwitchOnPlugin(name) => crate::settings::switch_on(self, &name),
             Effect::TouchSettings { ids, changed } => self.touch_settings(&ids, changed),
             Effect::OpenUrl(url) => self.follow_url(&url),
             Effect::CopyText(text) => self.copy_text(&text),
@@ -2406,7 +2432,12 @@ fn app_plugins(services: &Services, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
     crate::plugins::in_order(plugins)
 }
 
+/// Slint opens Windows' own menus, white in a dark app, unless this is set; then it draws the kit's.
+pub(crate) const OWN_MENUS: &str = "SLINT_NO_MUDA";
+
 pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
+    #[cfg(windows)]
+    std::env::set_var(OWN_MENUS, "1");
     // On Linux the card opens on a thread while the window's document compiles, and the backend is chosen just before the window is made.
     // Elsewhere both happen here, first, as they always did
     let early_card = crate::preview::begin_wgpu_backend();

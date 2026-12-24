@@ -1,7 +1,7 @@
 //! A client stands in for the browser over TLS and a WebSocket, and FakeRtc
 //! for its WebRTC side (rtc_tests.rs runs the real one).
 
-use super::feed::{BrowserAudio, BrowserFeed, BrowserHub, BrowserVideo, Frame, Sent};
+use super::feed::{BrowserAudio, BrowserFeed, BrowserHub, BrowserVideo, Device, Frame, Sent};
 use super::rtc::{max_kbps_for, AudioSink, RtcError, RtcMaker, RtcSession, VideoSink};
 use super::server::*;
 use super::ws;
@@ -155,15 +155,7 @@ fn server() -> Run {
 
 /// The logger is process-wide, so a test that reads it reruns itself alone: true once that passed, false inside that rerun.
 fn on_its_own(test: &str) -> bool {
-    const ALONE: &str = "TELESCOPE_TEST_ALONE";
-    if std::env::var_os(ALONE).is_some() {
-        return false;
-    }
-    let name = format!("browser::server_tests::{test}");
-    let out = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", &name, "--nocapture"]).env(ALONE, "1").output().unwrap();
-    let said = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success() && said.contains("1 passed"), "{said}\n{}", String::from_utf8_lossy(&out.stderr));
-    true
+    telescope_core::testing::on_its_own(module_path!(), test)
 }
 
 struct Lines(Arc<Mutex<Vec<String>>>);
@@ -454,8 +446,8 @@ fn an_offer_is_answered_and_the_browsers_video_and_mic_come_out() {
     assert_eq!(config, json!({"type": "config", "width": 1280, "height": 720, "fps": 30, "audio": false,
                               "max_kbps": max_kbps_for(1280, 720, 30)}));
 
-    b.text(json!({"type": "hello", "device": "Safari on <iPhone>", "mic_error": ""}));
-    assert!(wait(|| feed.device() == "Safari on iPhone", FIVE));
+    b.text(json!({"type": "hello", "browser": "Safari", "system": "<iPhone>", "model": "\u{202e}Slim", "mic_error": ""}));
+    assert!(wait(|| feed.device() == Device { browser: "Safari".into(), system: "iPhone".into(), model: "Slim".into() }, FIVE));
 
     assert_eq!(b.offer("offer-sdp"), json!({"type": "answer", "sdp": "answer to offer-sdp", "max_kbps": max_kbps_for(1280, 720, 30)}));
     let rtc = run.last();
@@ -539,13 +531,13 @@ fn fragmented_messages_and_pings_are_handled() {
     b.recv_json();
     b.send(ws::PING, b"hey", true);
     assert_eq!(b.recv(), (ws::PONG, b"hey".to_vec()));
-    let data = json!({"type": "hello", "device": "Firefox on Android", "mic_error": ""}).to_string();
+    let data = json!({"type": "hello", "browser": "Firefox", "system": "Android", "mic_error": ""}).to_string();
     b.send(ws::TEXT, &data.as_bytes()[..10], false);
     b.send(0x0, &data.as_bytes()[10..], true);
-    assert!(wait(|| feed.device() == "Firefox on Android", FIVE));
+    assert!(wait(|| feed.device().shown() == "Firefox on Android", FIVE));
     b.send(ws::BINARY, b"\x01old page media", true); // a page from before WebRTC: ignored, not an error
-    b.text(json!({"type": "hello", "device": "still here", "mic_error": ""}));
-    assert!(wait(|| feed.device() == "still here", FIVE));
+    b.text(json!({"type": "hello", "browser": "still here", "mic_error": ""}));
+    assert!(wait(|| feed.device().shown() == "still here", FIVE));
 }
 
 #[test]
@@ -943,7 +935,7 @@ fn mic_is_refused_with_the_browsers_reason() {
     let feed = run.feed();
     let mut b = run.browser("");
     b.recv_json();
-    b.text(json!({"type": "hello", "device": "x", "mic_error": "The browser didn't allow the microphone."}));
+    b.text(json!({"type": "hello", "browser": "x", "mic_error": "The browser didn't allow the microphone."}));
     assert!(wait(|| !feed.mic_error().is_empty(), FIVE));
     assert_eq!(feed.open_audio().err().as_deref(), Some("The browser didn't allow the microphone."));
 }

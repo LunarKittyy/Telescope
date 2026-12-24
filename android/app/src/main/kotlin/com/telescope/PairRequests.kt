@@ -26,6 +26,8 @@ object PairCode {
 
     fun tokenHash(token: String): String = sha256Hex(token)
 
+    fun same(a: String, b: String): Boolean = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+
     private fun isHex(value: String) = value.all { it in '0'..'9' || it in 'a'..'f' }
 
     private fun sha256(text: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
@@ -55,13 +57,22 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
     }
 
     // What the person is asked: pair with this computer, which shows this code
-    data class Prompt(val session: String, val computerId: String, val computerName: String, val code: String) {
-        // Accept would replace the pairing of a computer this phone has already, which the prompt has to say
-        fun replaces(paired: PairedComputerList): Boolean = paired.computers.any { it.id == computerId }
+    data class Prompt(val session: String, val claim: PairClaim, val computerName: String, val code: String) {
+        // What Accept does to the computers this phone has, which the prompt has to say
+        fun kind(paired: PairedComputerList, phoneId: String, certSha256: String): Kind = when {
+            paired.provenBy(claim, phoneId, certSha256) != null -> Kind.Again
+            paired.computers.any { it.computerId == claim.computerId } -> Kind.Unproven
+            else -> Kind.New
+        }
     }
 
+    // Again: takes the place of its pairing from before. Unproven: says it was paired before but can't show it, so it's added as a new one
+    enum class Kind { New, Again, Unproven }
+
     // The computer a request names. Its token only arrives with the computer's Codes match
-    data class NewComputer(val id: String, val name: String, val tokenSha256: String, val addresses: List<String>)
+    data class NewComputer(val id: String, val name: String, val tokenSha256: String, val addresses: List<String>, val proof: String = "") {
+        val claim: PairClaim get() = PairClaim(id, tokenSha256, proof)
+    }
 
     // What Accept did: paired now, or paired once the computer's Codes match arrives. TooSoon: the prompt has only just
     // come up (or isn't drawn yet), and the tap doesn't count
@@ -130,7 +141,7 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
             end(r, Outcome.Cancelled)
             return@change false
         }
-        if (!PairCode.isNonce(computerNonce) || !same(PairCode.commit(computerNonce), r.commit)) {
+        if (!PairCode.isNonce(computerNonce) || !PairCode.same(PairCode.commit(computerNonce), r.commit)) {
             end(r, Outcome.Failed)
             return@change false
         }
@@ -150,7 +161,7 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
     }
 
     fun prompt(): Prompt? = synchronized(lock) {
-        current?.takeIf { !it.accepted }?.let { r -> r.code?.let { Prompt(r.session, r.computer.id, r.computer.name, it) } }
+        current?.takeIf { !it.accepted }?.let { r -> r.code?.let { Prompt(r.session, r.computer.claim, r.computer.name, it) } }
     }
 
     // Accept on the phone. store runs once the computer's token is in too, before the computer hears "accepted"
@@ -168,7 +179,7 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
     fun confirm(session: String, token: String): Boolean = change {
         expire()
         val r = current?.takeIf { it.session == session && it.code != null && it.token == null } ?: return@change false
-        if (!same(PairCode.tokenHash(token), r.computer.tokenSha256)) {
+        if (!PairCode.same(PairCode.tokenHash(token), r.computer.tokenSha256)) {
             end(r, Outcome.Failed)
             return@change false
         }
@@ -280,8 +291,6 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         val wait = if (s.count >= STRIKES_FOR_LONG_WAIT) LONG_WAIT_MS else shortWait
         if (wait > 0) s.until = now + wait
     }
-
-    private fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
     companion object {
         const val REVEAL_MS = 5_000L

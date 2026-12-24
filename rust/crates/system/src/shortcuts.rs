@@ -16,7 +16,7 @@ use crate::remote::{all_actions, answered, choices, clean_value, fmt_number, ful
 use crate::hotkeys::{self, Hotkey, HotkeyBackend, Signals, HOTKEY};
 use crate::keys;
 use serde_json::{json, Map, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasher, Hasher};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
@@ -173,6 +173,8 @@ pub struct ShortcutsPlugin {
     bindings: Vec<Binding>,
     notify: bool,
     actions: Vec<(Option<String>, ActionSpec)>,
+    /// The plugins running now that have actions in PHONE_ACTIONS.
+    phone_plugins: std::collections::HashSet<&'static str>,
     backend: Option<Box<dyn HotkeyBackend>>,
     started: bool,
     /// Binding id: where it was pressed, while held.
@@ -190,6 +192,8 @@ pub struct ShortcutsPlugin {
     /// Why the actions of some shortcuts aren't there, by action id.
     missing: HashMap<String, String>,
     editor: Option<Editor>,
+    /// The shortcuts removed since Settings opened, by their row in the list, where they stay with an Undo.
+    removed: BTreeMap<usize, Binding>,
     /// Settings asked for the page, so its props are worth sending.
     section_made: bool,
     /// Why the desktop's settings didn't open, in place of the backend's note.
@@ -208,9 +212,9 @@ impl ShortcutsPlugin {
 
     pub fn with_backend(remote: RemoteActions, factory: BackendFactory) -> ShortcutsPlugin {
         ShortcutsPlugin {
-            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(),
+            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(), phone_plugins: Default::default(),
             backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
-            refused: None, missing: HashMap::new(), editor: None, section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
+            refused: None, missing: HashMap::new(), editor: None, removed: BTreeMap::new(), section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
     }
 
@@ -219,7 +223,7 @@ impl ShortcutsPlugin {
             return;
         }
         self.started = true;
-        self.actions = all_actions(host);
+        self.sync_actions(host);
         if let (Some(factory), Some(poster)) = (self.factory.take(), self.poster.clone()) {
             self.backend = factory(Signals(poster));
         }
@@ -230,6 +234,7 @@ impl ShortcutsPlugin {
     fn sync_actions(&mut self, host: &dyn Host) {
         if self.started {
             self.actions = all_actions(host);
+            self.phone_plugins = PHONE_ACTIONS.iter().map(|a| a.plugin).filter(|p| host.has_plugin(p)).collect();
         }
     }
 
@@ -237,9 +242,9 @@ impl ShortcutsPlugin {
         self.actions.iter().find(|(_, a)| a.id == id)
     }
 
-    /// An action that comes and goes with the phone, while the plugin that lists it is there.
+    /// An action that comes and goes with the phone or camera, while the plugin that lists it is there.
     fn phone_action(&self, id: &str) -> Option<&'static PhoneAction> {
-        PHONE_ACTIONS.iter().find(|a| a.id == id && self.actions.iter().any(|(plugin, _)| plugin.as_deref() == Some(a.plugin)))
+        PHONE_ACTIONS.iter().find(|a| a.id == id && self.phone_plugins.contains(a.plugin))
     }
 
     /// Whether this version has the action, on the phone that's connected or on another.
@@ -329,6 +334,8 @@ impl ShortcutsPlugin {
         let Some(backend) = &self.backend else { return (tr("In Telescope (no global shortcuts here)"), false) };
         match backend.status(&binding.id) {
             None => (tr("Everywhere (setting up)"), true),
+            // The keys are on the row already, so they are said again only when the desktop picked others
+            Some(st) if st.working && st.text.strip_prefix(&tr("Everywhere: {keys}").field("keys", "")).is_some_and(|k| keys::normalize_desktop_keys(k) == binding.keys) => (tr("Everywhere"), true),
             Some(st) if st.working => (st.text, true),
             Some(st) if st.reaches_app => (tr("In Telescope: {status}").field("status", &st.text), false),
             Some(st) => (st.text, false),
@@ -523,6 +530,23 @@ fn param_tip(p: &Value) -> String {
     }
 }
 
+/// A choice's value, None while nothing is picked for it (a preset before the person picks one).
+fn picked_choice(p: &Value, params: &Map<String, Value>) -> Option<String> {
+    let v = match params.get(p["name"].as_str()?)? { Value::String(s) => s.clone(), Value::Null => return None, v => v.to_string() };
+    (!v.is_empty() || choices(p).iter().any(|(c, _)| c.is_empty())).then_some(v)
+}
+
+/// The one thing an action does that a search named ("push to talk", where the control is Mute), to start it on.
+fn searched_choice(action: &ActionSpec, query: &str) -> Map<String, Value> {
+    let fits = |text: &str| !fuzzy::split(query).is_empty() && Doc::new(&[("text", text)]).score(query, &[("text", 1.0)], false) > 0.0;
+    let Some(p) = action.params.first().filter(|p| p["kind"] != "number" && !fits(&action.label)) else { return Map::new() };
+    let named: Vec<String> = choices(p).into_iter().filter(|(_, l)| fits(l)).map(|(v, _)| v).collect();
+    match (p["name"].as_str(), named.as_slice()) {
+        (Some(name), [only]) => Map::from_iter([(name.to_string(), json!(only))]),
+        _ => Map::new(),
+    }
+}
+
 fn param<'a>(action: &'a ActionSpec, name: &str) -> Option<&'a Value> {
     action.params.iter().find(|p| p["name"] == name)
 }
@@ -545,13 +569,6 @@ fn builder_summary(action: &ActionSpec, params: &Map<String, Value>) -> Option<S
         shown.unwrap_or_else(|| "…".into())
     };
     match names.as_slice() {
-        ["mode"] => {
-            // A card's own words for a mode ("Mute") stand alone; the generic ones read on from the label in lower case
-            let mode = text("mode");
-            let generic = actions::TOGGLE_MODES.iter().find(|(m, _)| *m == mode).map(|(_, t)| tr(t))?;
-            let own = choices(param(action, "mode")?).into_iter().find(|(v, _)| *v == mode).map(|(_, l)| l)?;
-            (own != generic).then_some(own)
-        }
         ["op", "amount", "value"] => Some(match text("op") {
             "set" => fill(tr("{label}: set to {value}"), &[("label", label), ("value", &value_text("value"))]),
             "reset" => fill(tr("{label}: reset to default"), &[("label", label)]),
@@ -725,7 +742,9 @@ fn matches(action: &ActionSpec, query: &str) -> bool {
 struct Editor {
     id: String,
     query: String,
-    /// Kept while a search hides it.
+    /// The list to pick a control from is up in place of the rest.
+    picking: bool,
+    /// Kept while another is looked for.
     action: Option<String>,
     params: Map<String, Value>,
     keys: String,
@@ -740,14 +759,14 @@ impl ShortcutsPlugin {
         self.actions.iter().map(|(_, a)| a).filter(|a| matches(a, query)).collect()
     }
 
-    /// _fill_actions: the Control list's rows, each group's name in capitals over its actions; the action each row picks.
+    /// The Control list's rows, each group's name over its actions; the action each row picks.
     fn control_rows(listed: &[&ActionSpec]) -> Vec<(String, Option<usize>)> {
         let mut rows = Vec::new();
         let mut group = None;
         for (i, a) in listed.iter().enumerate() {
             if group != Some(&a.group) {
                 group = Some(&a.group);
-                rows.push((a.group.to_uppercase(), None));
+                rows.push((a.group.clone(), None));
             }
             rows.push((a.label.clone(), Some(i)));
         }
@@ -758,13 +777,7 @@ impl ShortcutsPlugin {
         let action = self.action(&binding.action).map(|(_, a)| a.clone());
         let params = action.as_ref().map_or_else(|| binding.params.clone(), |a| self.start_params(a, &binding.params));
         let action = (!binding.action.is_empty()).then(|| binding.action.clone());
-        self.editor = Some(Editor { id: binding.id, query: String::new(), action, params, keys: binding.keys, bare_modifier: false, global: binding.global, copied: false });
-        // A new shortcut starts on the first control
-        if self.editor.as_ref().is_some_and(|e| e.action.is_none()) {
-            if let Some(first) = self.actions.first().map(|(_, a)| a.id.clone()) {
-                self.pick_action(&first);
-            }
-        }
+        self.editor = Some(Editor { id: binding.id, query: String::new(), picking: action.is_none(), action, params, keys: binding.keys, bare_modifier: false, global: binding.global, copied: false });
         // Global keys let go where that's cheap, so pressing one records it instead of running it
         self.editing = true;
         if let Some(b) = self.backend.as_mut() {
@@ -797,8 +810,10 @@ impl ShortcutsPlugin {
 
     fn pick_action(&mut self, id: &str) {
         let Some((_, action)) = self.action(id).cloned() else { return };
-        let params = self.start_params(&action, &Map::new());
+        let query = self.editor.as_ref().map(|e| e.query.clone()).unwrap_or_default();
+        let params = self.start_params(&action, &searched_choice(&action, &query));
         if let Some(e) = self.editor.as_mut() {
+            e.picking = false;
             if e.action.as_deref() != Some(id) {
                 e.action = Some(id.into());
                 e.params = params;
@@ -806,29 +821,37 @@ impl ShortcutsPlugin {
         }
     }
 
+    /// What the editor still waits for, which is no mistake: Save's tooltip says it.
+    fn editor_missing(&self, e: &Editor) -> Option<String> {
+        if e.picking {
+            return Some(tr("Pick a control."));
+        }
+        let action = e.action.as_deref().and_then(|id| self.action(id)).map(|(_, a)| a);
+        let unset = |p: &&Value| p["kind"] != "number" && shown(p, &e.params) && picked_choice(p, &e.params).is_none();
+        if let Some(p) = action.and_then(|a| a.params.iter().find(unset)) {
+            return Some(tr("Choose a value for {setting}.").field("setting", p["label"].as_str().unwrap_or("")));
+        }
+        e.keys.is_empty().then(|| tr("Press a key, optionally with Ctrl, Alt, Shift or {meta}.").field("meta", keys::META_NAME))
+    }
+
     /// (problem, blocking) for the editor (_check).
-    fn editor_problem(&self, e: &Editor, listed: usize) -> (String, bool) {
+    fn editor_problem(&self, e: &Editor) -> (String, bool) {
         let meta = keys::META_NAME;
         // Saving a new one past the limit would drop it unseen
         if self.bindings.len() >= MAX_BINDINGS && !self.bindings.iter().any(|b| b.id == e.id) {
             return (tr("There can be at most {max} shortcuts. Remove a shortcut to add another.").field("max", MAX_BINDINGS), true);
         }
-        if e.action.is_none() || (listed == 0 && !e.query.is_empty() && !self.action_listed(e)) {
-            return (if listed == 0 { tr("No control matches that search.") } else { tr("Pick a control.") }, true);
-        }
-        let bare = || tr("A modifier can't be a shortcut alone. Add a key to it.");
-        if e.keys.is_empty() {
-            let text = if e.bare_modifier { bare() } else { tr("Press a key, optionally with Ctrl, Alt, Shift or {meta}.").field("meta", meta) };
-            return (text, true);
+        if e.picking {
+            return (String::new(), false);
         }
         if let Some(other) = self.bindings.iter().find(|b| b.keys == e.keys && b.id != e.id) {
             let text = tr("{keys} already does \"{action}\". Pick another key.")
                 .field("keys", keys::native_keys(&e.keys)).field("action", self.describe(other));
             return (text, true);
         }
-        // The key it had still stands, so it can be saved as it is
+        // A key it had still stands, so it can be saved as it is
         if e.bare_modifier {
-            return (bare(), false);
+            return (tr("A modifier can't be a shortcut alone. Add a key to it."), false);
         }
         if e.global && keys::edits_text(&e.keys) {
             let text = tr("Everywhere, {keys} could no longer be typed in other apps. Adding Ctrl, Alt or {meta} is safer.")
@@ -840,28 +863,17 @@ impl ShortcutsPlugin {
                 .field("keys", keys::native_keys(&e.keys)).field("meta", meta);
             return (text, false);
         }
-        (String::new(), true)
-    }
-
-    fn action_listed(&self, e: &Editor) -> bool {
-        e.action.as_deref().is_some_and(|id| self.shown_actions(&e.query).iter().any(|a| a.id == id))
+        (String::new(), false)
     }
 
     fn editor_props(&self) -> Value {
         let Some(e) = &self.editor else { return json!({"editor-open": false}) };
-        let listed = self.shown_actions(&e.query);
-        let rows = Self::control_rows(&listed);
-        let mut controls: Vec<String> = rows.iter().map(|(t, _)| t.clone()).collect();
-        let mut headings: Vec<bool> = rows.iter().map(|(_, a)| a.is_none()).collect();
-        let picked = e.action.as_deref().and_then(|id| listed.iter().position(|a| a.id == id));
-        let mut control = picked.and_then(|i| rows.iter().position(|(_, a)| *a == Some(i))).map_or(-1, |r| r as i64);
-        if let (Some(id), true, -1) = (e.action.as_deref(), e.query.is_empty(), control) {
-            // An action this version doesn't have: kept
-            controls.push(tr("Unknown ({action})").field("action", id));
-            headings.push(false);
-            control = controls.len() as i64 - 1;
-        }
-        let action = e.action.as_deref().and_then(|id| self.action(id)).map(|(_, a)| a);
+        let rows = if e.picking { Self::control_rows(&self.shown_actions(&e.query)) } else { Vec::new() };
+        let (controls, headings): (Vec<String>, Vec<bool>) = rows.into_iter().map(|(t, a)| (t, a.is_none())).unzip();
+        let action = e.action.as_deref().filter(|_| !e.picking).and_then(|id| self.action(id)).map(|(_, a)| a);
+        // An action this version doesn't have is kept
+        let unknown = || e.action.as_deref().filter(|_| !e.picking).map(|id| tr("Unknown ({action})").field("action", id));
+        let picked = action.map(|a| a.label.clone()).or_else(unknown).unwrap_or_default();
         let params: Vec<Value> = action.map(|a| a.params.iter().filter_map(|p| {
             let name = p["name"].as_str()?;
             let value = e.params.get(name).cloned().unwrap_or(Value::Null);
@@ -871,48 +883,60 @@ impl ShortcutsPlugin {
                     (Some(n), None) => fmt_number(n),
                     _ => String::new(),
                 };
-                return Some(json!({"label": p["label"], "tip": param_tip(p), "number": true, "items": [], "current": 0, "text": text, "shown": shown(p, &e.params)}));
+                let unit = p["suffix"].as_str().unwrap_or("").trim();
+                return Some(json!({"label": p["label"], "tip": param_tip(p), "number": true, "items": [], "current": 0, "text": text, "unit": unit, "shown": shown(p, &e.params)}));
             }
             let mut options = choices(p);
-            let v = match &value { Value::String(s) => s.clone(), Value::Null => String::new(), v => v.to_string() };
-            let mut current = options.iter().position(|(c, _)| *c == v);
-            if current.is_none() && !v.is_empty() {
+            let v = picked_choice(p, &e.params);
+            let mut current = v.as_ref().and_then(|v| options.iter().position(|(c, _)| c == v));
+            if let (None, Some(v)) = (current, v) {
                 // A preset that's gone, say: kept, so Save keeps it
                 options.push((v.clone(), tr("{value} (no longer available)").field("value", &v)));
                 current = Some(options.len() - 1);
             }
             let items: Vec<String> = options.into_iter().map(|(_, l)| l).collect();
-            Some(json!({"label": p["label"], "tip": param_tip(p), "number": false, "items": items, "current": current.unwrap_or(0), "text": "", "shown": shown(p, &e.params)}))
+            Some(json!({"label": p["label"], "tip": param_tip(p), "number": false, "items": items, "current": current.map_or(-1, |c| c as i64), "text": "", "unit": "", "shown": shown(p, &e.params)}))
         }).collect()).unwrap_or_default();
         // Hidden ones are left out rather than shrunk (a shrunk row still gets the form's spacing); `at` keeps each one's place
         let params: Vec<Value> = params.into_iter().enumerate().filter(|(_, p)| p["shown"] == true)
             .map(|(i, mut p)| { p["at"] = json!(i); p }).collect();
-        let (problem, blocking) = self.editor_problem(e, listed.len());
+        let (problem, blocking) = self.editor_problem(e);
+        let missing = self.editor_missing(e);
         let hold = e.params.get("mode").and_then(Value::as_str) == Some("hold");
         json!({
             "editor-open": true,
             "query": e.query,
+            "picked": picked,
             "controls": controls,
             "control-headings": headings,
-            "control": control,
             "params": params,
             "keys-text": keys::native_keys(&e.keys),
             "global": e.global,
             "problem": problem,
-            "save-enabled": problem.is_empty() || !blocking,
+            "save-enabled": missing.is_none() && !blocking,
+            "save-tip": missing.unwrap_or_default(),
             "copy-enabled": !hold,
-            "copy-text": if e.copied { tr("Copied") } else { tr("Copy command") },
+            "copied": e.copied,
             "copy-tip": if hold { tr("A command can't hold a key down. Pick another choice to copy its command.") }
                         else { tr("A command line that does the same, for your desktop's own keyboard settings") },
         })
     }
 
+    /// The list's rows in order: every shortcut, and the removed ones where they were.
+    fn rows(&self) -> Vec<(&Binding, bool)> {
+        let mut rows: Vec<_> = self.bindings.iter().map(|b| (b, false)).collect();
+        for (at, b) in &self.removed {
+            rows.insert(rows.len().min(*at), (b, true));
+        }
+        rows
+    }
+
     fn section_props(&self) -> Value {
-        let rows: Vec<Value> = self.bindings.iter().map(|b| {
-            let (where_text, ok) = self.where_works(b);
+        let rows: Vec<Value> = self.rows().into_iter().map(|(b, removed)| {
+            let (where_text, ok) = if removed { (tr("Removed"), true) } else { self.where_works(b) };
             let does = self.describe(b);
-            json!({"keys": keys::native_keys(&b.keys), "does": does, "where": where_text, "ok": ok,
-                   "copy-ok": b.params.get("mode").and_then(Value::as_str) != Some("hold"),
+            json!({"keys": keys::native_keys(&b.keys), "does": does, "where": where_text, "ok": ok, "removed": removed,
+                   "copy-ok": !removed && b.params.get("mode").and_then(Value::as_str) != Some("hold"),
                    "edit-label": tr("Edit {shortcut}").field("shortcut", &does),
                    "remove-label": tr("Remove {shortcut}").field("shortcut", &does)})
         }).collect();
@@ -1016,7 +1040,7 @@ impl ShortcutsPlugin {
         let int = |i: usize| args.get(i).and_then(Value::as_i64).unwrap_or(-1);
         let text = |i: usize| args.get(i).and_then(Value::as_str).unwrap_or("").to_string();
         let flag = |i: usize| args.get(i).and_then(Value::as_bool).unwrap_or(false);
-        let binding_at = |s: &Self, i: i64| usize::try_from(i).ok().and_then(|i| s.bindings.get(i)).cloned();
+        let binding_at = |s: &Self, i: i64| usize::try_from(i).ok().and_then(|i| s.rows().get(i).copied()).filter(|(_, removed)| !removed).map(|(b, _)| b.clone());
         match callback {
             "add" => {
                 let blank = Binding { id: new_binding_id(), keys: String::new(), action: String::new(), params: Map::new(), global: true };
@@ -1030,8 +1054,16 @@ impl ShortcutsPlugin {
             "remove" => {
                 if let Some(b) = binding_at(self, int(0)) {
                     let rest = self.bindings.iter().filter(|o| o.id != b.id).cloned().collect();
+                    self.removed.insert(int(0) as usize, b);
                     self.set_bindings(host, rest);
                 }
+            }
+            "undo-remove" if self.bindings.len() < MAX_BINDINGS => {
+                let row = int(0) as usize;
+                let Some(b) = self.removed.remove(&row) else { return };
+                let mut bindings = self.bindings.clone();
+                bindings.insert((row - self.removed.range(..row).count()).min(bindings.len()), b);
+                self.set_bindings(host, bindings);
             }
             "copy-line" => {
                 if let Some(b) = binding_at(self, int(0)).filter(|b| b.params.get("mode").and_then(Value::as_str) != Some("hold")) {
@@ -1050,17 +1082,9 @@ impl ShortcutsPlugin {
             }
             "reset-clicked" => self.reset(host),
             "search" => {
-                let query = text(0);
-                let first = self.shown_actions(&query).first().map(|a| a.id.clone());
                 let Some(e) = self.editor.as_mut() else { return };
-                e.query = query;
-                // A search that found nothing forgets no pick; one that hides the pick moves it to the first match
-                let keep = e.action.clone();
-                if !self.editor.as_ref().is_some_and(|e| self.action_listed(e)) || keep.is_none() {
-                    if let Some(first) = first {
-                        self.pick_action(&first);
-                    }
-                }
+                e.query = text(0);
+                e.picking = true;
                 self.refresh(host);
             }
             "control-picked" => {
@@ -1167,23 +1191,35 @@ impl ShortcutsPlugin {
             }
             "save" => {
                 let Some(e) = self.editor.as_ref() else { return };
-                let (problem, blocking) = self.editor_problem(e, self.shown_actions(&e.query).len());
                 let Some(action) = e.action.clone() else { return };
-                if !problem.is_empty() && blocking {
+                if self.editor_missing(e).is_some() || self.editor_problem(e).1 {
                     return;
                 }
                 let binding = Binding { id: e.id.clone(), keys: e.keys.clone(), action, params: e.params.clone(), global: e.global };
                 let mut bindings = self.bindings.clone();
-                match bindings.iter_mut().find(|b| b.id == binding.id) {
-                    Some(old) => *old = binding,
-                    None => bindings.push(binding),
-                }
+                let added = match bindings.iter_mut().find(|b| b.id == binding.id) {
+                    Some(old) => {
+                        *old = binding;
+                        None
+                    }
+                    None => {
+                        bindings.push(binding);
+                        bindings.last().map(|b| b.id.clone())
+                    }
+                };
                 self.close_editor(host);
                 self.set_bindings(host, bindings);
+                // It lands at the end of the list, which can be far below what's in sight
+                if let Some(row) = self.rows().iter().position(|(b, _)| Some(&b.id) == added.as_ref()) {
+                    host.set_ui_props(SECTION, &json!({"show-row": row}));
+                }
             }
             "cancel" => self.close_editor(host),
-            // Settings was closed with the editor open: the keys come back instead of staying held for a window that's gone
-            "hidden" if self.editing => self.close_editor(host),
+            // Settings was closed: what was removed is gone for good, and keys held for an open editor come back
+            "hidden" => {
+                self.removed.clear();
+                if self.editing { self.close_editor(host) } else { self.refresh(host) }
+            }
             _ => {}
         }
     }
@@ -1258,6 +1294,7 @@ impl Plugin for ShortcutsPlugin {
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), telescope_core::plugin::ConfigRejected> {
         self.bindings = clean_bindings(&cfg["bindings"]);
+        self.removed.clear();
         self.notify = cfg["notify"] == true;
         if self.started {
             self.held.clear();
@@ -1400,6 +1437,7 @@ mod tests {
         let mut plugin = ShortcutsPlugin::with_backend(RemoteActions::default(), factory);
         let mut host = FakeHost::default();
         host.actions = vec![("microphone".into(), mute()), ("camera_control".into(), torch()), ("transforms".into(), zoom())];
+        host.plugins = ["microphone", "camera_control", "transforms", "webcam"].map(String::from).to_vec();
         plugin.set_config(&json!({"bindings": bindings, "notify": notify})).unwrap();
         plugin.setup(&mut host);
         plugin.on_plugins_ready(&mut host);
@@ -1433,10 +1471,13 @@ mod tests {
         controls(plugin).into_iter().filter(|r| !r.starts_with("# ")).collect()
     }
 
-    /// The label of the control picked now, by what the list shows; None when it isn't listed.
-    fn picked(plugin: &ShortcutsPlugin) -> Option<String> {
-        let control = plugin.section_props()["control"].as_i64()?;
-        usize::try_from(control).ok().and_then(|i| controls(plugin).get(i).cloned())
+    /// Opens a new shortcut and picks this control from the list.
+    fn add_for(plugin: &mut ShortcutsPlugin, host: &mut FakeHost, group: &str, label: &str) {
+        plugin.settings_sections();
+        ui(plugin, host, "add", json!([]));
+        let row = row_of(plugin, group, label);
+        ui(plugin, host, "control-picked", json!([row]));
+        assert_eq!(plugin.section_props()["picked"], json!(label));
     }
 
     /// The labels of the settings shown for the picked control.
@@ -1459,7 +1500,7 @@ mod tests {
     /// The row of the action with this label under this group's heading.
     fn row_of(plugin: &ShortcutsPlugin, group: &str, label: &str) -> usize {
         let rows = controls(plugin);
-        let start = rows.iter().position(|r| *r == format!("# {}", group.to_uppercase())).unwrap();
+        let start = rows.iter().position(|r| *r == format!("# {group}")).unwrap();
         start + rows[start..].iter().position(|r| r == label).unwrap()
     }
 
@@ -1467,10 +1508,7 @@ mod tests {
     fn the_arrow_keys_step_a_number_in_the_editor() {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
         host.actions[2].1.current = Some(30.0);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        let zoom = row_of(&plugin, "Transforms", "Zoom");
-        ui(&mut plugin, &mut host, "control-picked", json!([zoom]));
+        add_for(&mut plugin, &mut host, "Transforms", "Zoom");
         choose(&mut plugin, &mut host, "Does", "Set to");
         let at = plugin.section_props()["params"][1]["at"].clone();
         // The box sends Down as +1, so Up raises the number
@@ -1496,10 +1534,7 @@ mod tests {
     fn editor_builds_a_binding() {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
         host.actions[2].1.current = Some(30.0);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        let zoom = row_of(&plugin, "Transforms", "Zoom");
-        ui(&mut plugin, &mut host, "control-picked", json!([zoom]));
+        add_for(&mut plugin, &mut host, "Transforms", "Zoom");
         assert_eq!(plugin.section_props()["save-enabled"], json!(false), "no key yet");
         assert_eq!(shown_params(&plugin), ["Does", "By"]);
         choose(&mut plugin, &mut host, "Does", "Set to");
@@ -1529,7 +1564,7 @@ mod tests {
         let (mut plugin, mut host, _) = make(json!(full), false, true);
         assert_eq!(plugin.bindings().len(), MAX_BINDINGS);
         plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
+        add_for(&mut plugin, &mut host, "Camera", "Torch");
         ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
         let props = plugin.section_props();
         assert_eq!(props["save-enabled"], json!(false));
@@ -1571,8 +1606,7 @@ mod tests {
         assert!(ran(&host).is_empty(), "{:?}", host.calls);
         assert!(plugin.on_key(&mut host, &key("v", true, false)), "outside a text box it is the shortcut");
         assert!(plugin.on_key(&mut host, &typing(key("t", true, false))), "a Ctrl key with no editing job still runs");
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
+        add_for(&mut plugin, &mut host, "Camera", "Torch");
         ui(&mut plugin, &mut host, "key-pressed", json!(["v", true, false, false, false]));
         let props = plugin.section_props();
         assert_eq!(props["save-enabled"], json!(false), "taken by Ctrl+V already");
@@ -1590,11 +1624,12 @@ mod tests {
             b("b", "Ctrl+Alt+G", "camera.anti_flicker", set, false),
             b("c", "Ctrl+Alt+H", "camera.from_the_future", json!({}), true),
             b("d", "Ctrl+Alt+I", "stream.phone_quality", json!({}), true),
+            b("e", "Ctrl+Alt+J", "webcam.gain", json!({}), true),
         ]), false, true);
         let handed = |seen: &Arc<Mutex<Seen>>| seen.lock().unwrap().applied.clone();
         let before = handed(&seen);
         let named: Vec<_> = before[0].iter().map(|h| (h.id.as_str(), h.description.as_str())).collect();
-        assert_eq!(named, [("a", "Anti-flicker")], "at the start, not the one of a plugin that's off or one nobody has");
+        assert_eq!(named, [("a", "Anti-flicker"), ("e", "Gain")], "at the start, not the one of a plugin that's off or one nobody has");
         assert_eq!(plugin.where_works(&plugin.bindings()[1]), ("In Telescope".into(), true));
         assert!(!plugin.on_key(&mut host, &key("g", true, true)), "without the phone the key does nothing");
         host.actions.push(("camera_control".into(), actions::choice_action("camera.anti_flicker", "Anti-flicker", "Camera", "", &[("50hz", "50 Hz".into())])));
@@ -1674,7 +1709,9 @@ mod tests {
         assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!("Ctrl+K"), json!("")));
         ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
         ui(&mut plugin, &mut host, "key-cleared", json!([]));
-        assert!(plugin.section_props()["problem"].as_str().unwrap().starts_with("Press a key"));
+        let props = plugin.section_props();
+        assert_eq!((props["problem"].clone(), props["save-enabled"].clone()), (json!(""), json!(false)), "an empty box is no mistake");
+        assert!(props["save-tip"].as_str().unwrap().starts_with("Press a key"));
     }
 
     #[test]
@@ -1685,10 +1722,12 @@ mod tests {
         assert_eq!(seen.lock().unwrap().suspended, [true], "global keys let go while one is being picked");
         let props = plugin.section_props();
         assert_eq!(props["editor-open"], json!(true));
+        assert_eq!((props["picked"].clone(), props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(""), json!("Pick a control.")), "nothing is picked and nothing is wrong yet");
         let mute = row_of(&plugin, "Microphone", "Mute");
         ui(&mut plugin, &mut host, "control-picked", json!([mute]));
         let meta = if cfg!(windows) { "Win" } else { "Meta" };
-        assert_eq!(plugin.section_props()["problem"], json!(format!("Press a key, optionally with Ctrl, Alt, Shift or {meta}.")));
+        let props = plugin.section_props();
+        assert_eq!((props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(format!("Press a key, optionally with Ctrl, Alt, Shift or {meta}."))));
         ui(&mut plugin, &mut host, "param-picked", json!([0, 3]));
         assert_eq!(plugin.section_props()["copy-enabled"], json!(false), "a command can't hold a key down");
         ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
@@ -1710,8 +1749,7 @@ mod tests {
     #[test]
     fn editor_refuses_a_key_another_shortcut_uses_and_warns_about_typing_keys() {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
+        add_for(&mut plugin, &mut host, "Camera", "Torch");
         ui(&mut plugin, &mut host, "key-pressed", json!(["t", true, false, false, false]));
         let props = plugin.section_props();
         assert_eq!(props["problem"], json!("Ctrl+T already does \"Torch: switch on or off\". Pick another key."));
@@ -1727,10 +1765,7 @@ mod tests {
     #[test]
     fn editor_warns_about_typing_keys_only() {
         let (mut plugin, mut host, _) = make(json!([]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        let torch = row_of(&plugin, "Camera", "Torch");
-        ui(&mut plugin, &mut host, "control-picked", json!([torch]));
+        add_for(&mut plugin, &mut host, "Camera", "Torch");
         choose(&mut plugin, &mut host, "Does", "Switch while held, back on release");
         ui(&mut plugin, &mut host, "key-pressed", json!(["\u{F708}", false, false, false, false]));
         let props = plugin.section_props();
@@ -1764,54 +1799,92 @@ mod tests {
     }
 
     #[test]
-    fn the_editors_control_list_marks_group_titles_so_they_look_different() {
+    fn a_preset_is_only_saved_once_one_is_picked() {
+        let preset = ActionSpec {
+            id: "presets.apply".into(), label: "Apply a preset".into(), group: "Presets".into(),
+            params: vec![json!({"name": "name", "label": "Preset", "kind": "choice", "default": "", "choices": [["Desk", "Desk"]], "dynamic": true})],
+            repeats: false, on_release: false, current: None, keywords: String::new(),
+        };
         let (mut plugin, mut host, _) = make(json!([]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        let rows = controls(&plugin);
-        let titles: Vec<&String> = rows.iter().filter(|r| r.starts_with("# ")).collect();
-        assert!(!titles.is_empty() && titles.iter().all(|t| *t == &t.to_uppercase()), "{rows:?}");
-        assert!(rows.iter().any(|r| !r.starts_with("# ")));
-        let before = picked(&plugin);
-        let title = rows.iter().rposition(|r| r.starts_with("# ")).unwrap();
-        ui(&mut plugin, &mut host, "control-picked", json!([title]));
-        assert_eq!(picked(&plugin), before, "a group's title can't be picked");
+        host.actions.push(("presets".into(), preset));
+        add_for(&mut plugin, &mut host, "Presets", "Apply a preset");
+        ui(&mut plugin, &mut host, "key-pressed", json!(["k", true, true, false, false]));
+        let props = plugin.section_props();
+        assert_eq!((props["params"][0]["current"].clone(), props["save-enabled"].clone()), (json!(-1), json!(false)), "the first one isn't shown as if it was picked");
+        assert_eq!(props["save-tip"], json!("Choose a value for Preset."));
+        choose(&mut plugin, &mut host, "Preset", "Desk");
+        ui(&mut plugin, &mut host, "save", json!([]));
+        assert_eq!(plugin.bindings()[0].params["name"], json!("Desk"));
     }
 
     #[test]
-    fn editor_search_narrows_the_controls() {
+    fn a_groups_name_in_the_control_list_cant_be_picked() {
         let (mut plugin, mut host, _) = make(json!([]), false, true);
         plugin.settings_sections();
         ui(&mut plugin, &mut host, "add", json!([]));
-        let all = plugin.actions.len();
-        assert_eq!(listed(&plugin).len(), all);
+        for (row, name) in controls(&plugin).iter().enumerate().filter(|(_, r)| r.starts_with("# ")) {
+            ui(&mut plugin, &mut host, "control-picked", json!([row]));
+            assert_eq!(plugin.section_props()["picked"], json!(""), "{name}");
+        }
+        ui(&mut plugin, &mut host, "control-picked", json!([-1]));
+        assert_eq!(plugin.section_props()["picked"], json!(""), "Enter with no row lit");
+    }
+
+    #[test]
+    fn looking_for_another_control_keeps_the_settings_until_one_is_picked() {
+        let (mut plugin, mut host, _) = make(json!([]), false, true);
+        add_for(&mut plugin, &mut host, "Camera", "Torch");
+        choose(&mut plugin, &mut host, "Does", "Turn off");
+        ui(&mut plugin, &mut host, "key-pressed", json!(["k", true, true, false, false]));
+        ui(&mut plugin, &mut host, "search", json!([""]));
+        assert_eq!(listed(&plugin).len(), plugin.actions.len());
         ui(&mut plugin, &mut host, "search", json!(["torch"]));
         assert_eq!(listed(&plugin), ["Torch"]);
-        assert_eq!(picked(&plugin).as_deref(), Some("Torch"), "the only match is picked");
-        assert_eq!(shown_params(&plugin), ["Does"]);
-        ui(&mut plugin, &mut host, "search", json!(["push talk"]));
-        assert!(listed(&plugin).is_empty(), "what a setting can do counts, and this one can't: {:?}", listed(&plugin));
-        ui(&mut plugin, &mut host, "search", json!(["held"]));
-        assert_eq!(listed(&plugin), ["Mute", "Torch"], "what a setting can do counts too");
-        assert_eq!(picked(&plugin).as_deref(), Some("Torch"), "still there, so still picked");
-        ui(&mut plugin, &mut host, "search", json!(["zzz"]));
         let props = plugin.section_props();
-        assert!(listed(&plugin).is_empty());
-        assert_eq!(props["problem"], json!("No control matches that search."));
-        assert_eq!(props["save-enabled"], json!(false));
-        ui(&mut plugin, &mut host, "search", json!([""]));
-        assert_eq!(listed(&plugin).len(), all);
+        assert_eq!((props["picked"].clone(), props["save-enabled"].clone()), (json!(""), json!(false)), "a match isn't a pick");
+        ui(&mut plugin, &mut host, "control-picked", json!([1]));
+        assert_eq!(plugin.section_props()["params"][0]["current"], json!(2), "the same one again changes nothing");
+        ui(&mut plugin, &mut host, "search", json!(["zzz"]));
+        assert_eq!((listed(&plugin).len(), plugin.section_props()["problem"].clone()), (0, json!("")));
+        ui(&mut plugin, &mut host, "save", json!([]));
+        assert!(plugin.bindings().is_empty(), "nothing is saved for a control that isn't shown");
     }
 
     #[test]
-    fn editor_search_uses_keywords() {
+    fn a_search_for_what_a_control_does_starts_on_that() {
         let (mut plugin, mut host, _) = make(json!([]), false, true);
+        host.actions[0].1 = actions::toggle_action("microphone.mute", "Mute", "Microphone", "", &[("hold", "Push to talk".into())]);
         host.actions[2].1.keywords = "crop framing".into();
         plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        ui(&mut plugin, &mut host, "search", json!(["crop"]));
-        assert_eq!(controls(&plugin), ["# TRANSFORMS", "Zoom"]);
-        assert_eq!(picked(&plugin).as_deref(), Some("Zoom"));
+        for (query, found, does) in [("push to talk", "Mute", 3), ("mute", "Mute", 0), ("crop", "Zoom", 0)] {
+            ui(&mut plugin, &mut host, "add", json!([]));
+            ui(&mut plugin, &mut host, "search", json!([query]));
+            assert_eq!(listed(&plugin), [found]);
+            ui(&mut plugin, &mut host, "control-picked", json!([1]));
+            assert_eq!(plugin.section_props()["params"][0]["current"], json!(does), "{query}");
+        }
+    }
+
+    #[test]
+    fn removed_shortcuts_come_back_where_they_were_until_settings_closes() {
+        let four: Vec<Value> = ["a", "b", "c", "d"].iter().enumerate().map(|(i, id)| b(id, &format!("F{}", i + 1), "camera.torch", json!({}), true)).collect();
+        let (mut plugin, mut host, _) = make(json!(four), false, true);
+        plugin.settings_sections();
+        let ids = |p: &ShortcutsPlugin| p.bindings().iter().map(|b| b.id.clone()).collect::<Vec<_>>();
+        let removed = |p: &ShortcutsPlugin| p.section_props()["rows"].as_array().unwrap().iter().map(|r| r["removed"] == true).collect::<Vec<_>>();
+        for row in [1, 0, 2] {
+            ui(&mut plugin, &mut host, "remove", json!([row]));
+        }
+        assert_eq!((ids(&plugin), removed(&plugin)), (vec!["d".to_string()], vec![true, true, true, false]), "every row keeps its place");
+        ui(&mut plugin, &mut host, "edit", json!([1]));
+        assert_eq!(plugin.section_props()["editor-open"], json!(false), "a removed one can't be edited");
+        for row in [2, 0, 1] {
+            ui(&mut plugin, &mut host, "undo-remove", json!([row]));
+        }
+        assert_eq!((ids(&plugin), removed(&plugin)), (vec!["a".into(), "b".into(), "c".into(), "d".into()], vec![false; 4]));
+        ui(&mut plugin, &mut host, "remove", json!([3]));
+        ui(&mut plugin, &mut host, "hidden", json!([]));
+        assert_eq!(removed(&plugin), [false; 3]);
     }
 
     #[test]
@@ -1820,10 +1893,13 @@ mod tests {
         seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: Meta+M".into()));
         let rows = plugin.section_props()["rows"].clone();
         assert_eq!((rows[0]["where"].clone(), rows[1]["where"].clone()), (json!("Everywhere: Meta+M"), json!("In Telescope")));
+        seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: CTRL+ALT+m".into()));
+        assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "the keys that were asked for are said once");
+        seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: Strg+Alt+M".into()));
+        assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "in the desktop's language too");
         ui(&mut plugin, &mut host, "remove", json!([1]));
         assert_eq!(plugin.bindings().iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["a"]);
         let rows = plugin.section_props()["rows"].clone();
-        assert_eq!(rows.as_array().unwrap().len(), 1);
         assert_eq!(rows[0]["remove-label"], json!("Remove Mute: switch on or off"));
     }
 
@@ -1839,7 +1915,7 @@ mod tests {
         assert!(props["note-text"].as_str().unwrap().starts_with("Global shortcuts aren't available on this desktop"));
         ui(&mut plugin, &mut host, "remove", json!([0]));
         assert_eq!(plugin.bindings().len(), 1);
-        ui(&mut plugin, &mut host, "copy-line", json!([0]));
+        ui(&mut plugin, &mut host, "copy-line", json!([1]));
         assert!(host.calls.iter().any(|c| c.starts_with("copy_text ") && c.ends_with("--action camera.torch")));
     }
 
@@ -2393,8 +2469,7 @@ mod tests {
         plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
         let props = plugin.section_props();
         assert_eq!(props["editor-open"], json!(true));
-        let control = props["control"].as_i64().unwrap() as usize;
-        assert_eq!(control, row_of(&plugin, "Camera", "Torch"));
+        assert_eq!(props["picked"], json!("Torch"));
         // A saved one opens as it is; an action that isn't there does nothing
         plugin.on_ui(&mut host, &event("edit", "a"));
         plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
@@ -2438,15 +2513,12 @@ mod tests {
     }
 
     #[test]
-    fn a_switch_binding_reads_on_from_the_label_unless_the_card_has_words_of_its_own() {
+    fn a_switch_binding_always_names_what_it_switches() {
         let torch = actions::toggle_action("t.torch", "Torch", "Camera", "", &[]);
         assert_eq!(says(&torch, json!({"mode": "on"})), "Torch: turn on");
         assert_eq!(says(&torch, json!({})), "Torch: switch on or off");
         assert_eq!(says(&torch, json!({"mode": "hold"})), "Torch: switch while held, back on release");
-        let mute = actions::toggle_action("m", "Mute", "Microphone", "", &[("on", "Mute".into()), ("off", "Unmute".into())]);
-        assert_eq!(says(&mute, json!({"mode": "on"})), "Mute");
-        assert_eq!(says(&mute, json!({"mode": "off"})), "Unmute");
-        assert_eq!(says(&mute, json!({"mode": "toggle"})), "Mute: switch on or off");
+        assert_eq!(says(&own_actions()[0], json!({})), "Streaming: start or stop");
     }
 
     #[test]

@@ -148,6 +148,7 @@ component KeyCap inherits Rectangle {
     preferred-width: max(Theme.u(8), cap.preferred-width + Theme.u(4));
     horizontal-stretch: 0;
     cap := Text {
+        accessible-role: none;
         width: parent.width;
         height: parent.height;
         text: root.text;
@@ -162,7 +163,7 @@ component KeyCap inherits Rectangle {
 
 // Kind "tip". What a tooltip draws: a name line (semibold, with the key caps of its shortcut on its right), then a detail line or two
 // (smaller, quieter), on a raised surface with the thin outline of a floating thing and a soft shadow. A dot in the card's colour
-// goes before the name when `hue` is set. Only `says` is needed, the rest only shows when it is set.
+// goes before the name when `hue` is set. A screen reader has all of it from the control's own description, so nothing here is in its tree. Only `says` is needed, the rest only shows when it is set.
 export component TipBody inherits Rectangle {
     in property <string> says;
     in property <string> detail;
@@ -200,7 +201,8 @@ export component TipBody inherits Rectangle {
                     background: root.hue;
                 }
             }
-            Text {
+            words := Text {
+                accessible-role: none;
                 text: root.says;
                 horizontal-stretch: 1;
                 max-width: root.measure;
@@ -223,7 +225,8 @@ export component TipBody inherits Rectangle {
                 }
             }
         }
-        if root.detail != "": Text {
+        if root.detail != "": more := Text {
+            accessible-role: none;
             text: root.detail;
             max-width: root.measure;
             wrap: word-wrap;
@@ -233,6 +236,7 @@ export component TipBody inherits Rectangle {
             color: Theme.ink2;
         }
         if root.hint != "": Text {
+            accessible-role: none;
             text: root.hint;
             max-width: root.measure;
             wrap: word-wrap;

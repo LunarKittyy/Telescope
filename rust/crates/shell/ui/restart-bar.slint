@@ -32,7 +32,7 @@ export component RestartBar inherits Rectangle {
         padding-top: Theme.u(5);
         padding-bottom: Theme.u(5);
         spacing: Theme.u(6);
-        words := Text { horizontal-stretch: 1; text: note; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.stage; vertical-alignment: center; }
+        words := Text { horizontal-stretch: 1; text: note; accessible-live-region: polite; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.stage; vertical-alignment: center; }
         Button {
             text: @tr("Revert");
             role: "outline";

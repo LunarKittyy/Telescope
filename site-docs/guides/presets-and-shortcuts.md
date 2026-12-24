@@ -20,6 +20,10 @@ Set up the picture the way you like it, click **Presets**{{ <button_icon name="b
 
 A preset stores the camera, output and transform settings and the effects that are on. Each phone has its own.
 
+{% <upcoming version="5.5.0"> %}
+Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
+{% </upcoming> %}
+
 {{ <shot src="steps/presets.webp" alt="The Presets menu with three saved presets and Save current as, Rename and Delete under them" /> }}
 
 ## Make a second one {#second .step}
@@ -36,7 +40,7 @@ Open Settings{{ <button_icon name="sliders" /> }} and go to **Keyboard shortcuts
 
 ## Push to talk {#push-to-talk .step}
 
-Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set it to work only while the key is held. With the mic muted, holding the key unmutes it.
+Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set **Does** to **Push to talk or push to mute**. With the mic muted, holding the key unmutes it.
 
 ## Set other controls {#more .step}
 

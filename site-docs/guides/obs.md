@@ -62,12 +62,16 @@ OBS can also take the picture as a video source. It can be see-through behind yo
 2. Start the stream and switch on **Share this stream** on the **Spout send** card.
 3. Add it in OBS.
 
+{% <upcoming version="5.5.0"> %}
+On Linux the plugin and its card are called **PipeWire output**. On Windows they're still **Spout send**.
+{% </upcoming> %}
+
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="linux" name="Linux"> %}
 In OBS, add a **Video Capture Device (PipeWire)** source (OBS marks it BETA). Under **Device**, pick **Telescope** with your phone's name after it. It's only listed while **Share this stream** is on.
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
-It's a Spout sender called **Telescope** followed by your phone's name. OBS needs a Spout plugin to receive it, which adds a Spout source.
+It's a Spout sender called **Telescope** followed by your phone's name. OBS needs a Spout plugin to receive it, which adds a Spout source. For a [see-through background](#see-through), set **Composite mode** in that source's properties to **Default**. It starts on **Opaque**.
 {% </tab> %}
 {% </tabs> %}
 
@@ -75,6 +79,16 @@ It's a Spout sender called **Telescope** followed by your phone's name. OBS need
 
 Turn on **Transparent background** on the same card. It uses the cut-out from Background or Chroma key and switches Background to Blur if neither is on. Whether it shows through depends on the program reading it.
 
+{% <upcoming version="5.5.0"> %}
+Press **Switch on** on the card if the Background plugin is off.
+{% </upcoming> %}
+
 ## The other direction {#from-obs}
 
 Telescope can also take a picture *from* OBS through [Spout capture](@/reference/sources.md#spout-capture). That needs OBS to share through Spout.
+
+{% <upcoming version="5.5.0"> %}
+On Windows this needs a Spout plugin in OBS. On Linux click **Start Virtual Camera** in OBS and pick **OBS Virtual Camera** in Telescope's source picker. It's listed while OBS is sending.
+
+Leave Telescope's camera out of the scene you send back, or the picture repeats inside itself.
+{% </upcoming> %}

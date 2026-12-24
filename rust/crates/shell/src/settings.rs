@@ -127,6 +127,8 @@ pub struct Settings {
     /// Where it may be, and the size its person wants
     place: Rc<crate::screen::Placement>,
     flash: slint::Timer,
+    /// What had the focus when a question came up over it (left, top, width, height), to give it back.
+    asked_from: std::cell::Cell<Option<(f32, f32, f32, f32)>>,
     /// Looks at the download and the update check while the window is up, and shows what they found.
     watch: slint::Timer,
     seen: RefCell<String>,
@@ -279,7 +281,18 @@ pub fn open(window: &Rc<Window>, tab: &str) {
     } else {
         crate::parent::raise(&settings.ui, &window.ui);
     }
-    let _ = settings.ui.invoke("focus-search", &[]);
+    // A question that is up keeps the focus
+    if !settings.modal() {
+        let _ = settings.ui.invoke("focus-search", &[]);
+    }
+}
+
+/// Opens the Plugins tab with this plugin switched on, as if its switch was pressed.
+pub fn switch_on(window: &Rc<Window>, name: &str) {
+    open(window, "plugins");
+    if let Some(settings) = current() {
+        settings.request(Request::Switch { name: name.into(), on: true });
+    }
 }
 
 /// Drops the settings window, so the next open builds it again (each scene has a window of its own).
@@ -431,6 +444,7 @@ pub fn build(window: &Rc<Window>) -> Result<Rc<Settings>, String> {
         fitted: Cell::new(false),
         place,
         flash: slint::Timer::default(),
+        asked_from: std::cell::Cell::new(None),
         watch: slint::Timer::default(),
         seen: RefCell::new(String::new()),
     });
@@ -581,7 +595,14 @@ impl Settings {
             let Some((s, w)) = weak.upgrade().and_then(|s| s.window.upgrade().map(|w| (s, w))) else { return SValue::Bool(false) };
             let (released, typing) = (args.get(1) == Some(&SValue::Bool(true)), args.get(2) == Some(&SValue::Bool(true)));
             let input = crate::keys::key_input(&args[0], released, typing, s.modal());
-            SValue::Bool(w.key(&input))
+            if w.key(&input) || crate::input::window_key(&s.ui, &input) {
+                return SValue::Bool(true);
+            }
+            let find = crate::input::is_find(&input);
+            if find {
+                let _ = s.ui.invoke("focus-search", &[]);
+            }
+            SValue::Bool(find)
         });
         // Closing the window while a section has something half done (the shortcut editor holds the keys) tells the sections
         let weak = Rc::downgrade(self);
@@ -602,9 +623,15 @@ impl Settings {
         cb(self, "tab-picked", |s, a| if let Some(SValue::Number(i)) = a.first() { s.on_row(*i as usize) });
         cb(self, "query-changed", |s, a| if let Some(SValue::String(t)) = a.first() { s.on_query(t) });
         cb(self, "step", |s, a| if let Some(SValue::Number(d)) = a.first() { s.step(*d as i32) });
+        cb(self, "leave", |s, _| {
+            if !s.modal() {
+                s.ui.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+            }
+        });
         cb(self, "open-result", |s, a| if let Some(SValue::Number(i)) = a.first() { s.open_hit(*i as usize) });
         cb(self, "open-current", |s, _| {
             let i = match s.ui.get_property("result") { Ok(SValue::Number(n)) => n.max(0.0) as usize, _ => 0 };
+            crate::input::focus_key(&s.ui);
             s.open_hit(i);
         });
         cb(self, "plugins-filter-changed", |s, _| s.show_panel());
@@ -831,9 +858,13 @@ impl Settings {
                 if label.trim().is_empty() {
                     continue;
                 }
-                let r = rect(e);
+                let mut r = rect(e);
                 let is_card = kind == "card";
                 let card = cards.iter().rfind(|c| !is_card && r.1 >= c.1.1 && r.1 < c.1.1 + c.1.3);
+                // An icon row is called by its icon's cell: the whole row is what was looked for
+                if let Some((_, c, _)) = card.filter(|(_, c, _)| r.2 < c.2 / 4.0) {
+                    r.2 = c.0 + c.2 - (r.0 - c.0) - r.0;
+                }
                 let section = sections.iter().find(|s| r.1 >= s.0 && r.1 < s.0 + s.1).map_or("", |s| s.2.as_str());
                 out.push(Entry {
                     card: card.map(|c| c.0.clone()).unwrap_or_default(),
@@ -898,20 +929,36 @@ impl Settings {
     pub fn go_to(self: &Rc<Self>, entry: &Entry) {
         self.show_tab(&entry.tab);
         if entry.tab_entry {
+            self.focus_soon((260.0, 53.0, f32::MAX, f32::MAX));
             return;
         }
         let Some(t) = self.tabs.iter().position(|(id, _)| *id == entry.tab) else { return };
         let (x, y, w, h) = entry.target;
-        let _ = self.ui.set_property(&format!("page{t}-offset"), SValue::Number((y - 40.0).max(0.0) as f64));
-        let scrolled = match self.ui.get_property(&format!("page{t}-offset")) { Ok(SValue::Number(n)) => n as f32, _ => 0.0 };
+        let most = match self.ui.get_property(&format!("page{t}-range")) { Ok(SValue::Number(n)) => n as f32, _ => 0.0 };
+        let scrolled = (y - 40.0).clamp(0.0, most.max(0.0));
+        let _ = self.ui.set_property(&format!("page{t}-offset"), SValue::Number(scrolled as f64));
         for (k, v) in [("flash-x", 260.0 + x), ("flash-y", 53.0 + y - scrolled), ("flash-w", w), ("flash-h", h)] {
             let _ = self.ui.set_property(k, SValue::Number(v as f64));
         }
         let _ = self.ui.set_property("flashing", SValue::Bool(true));
+        self.focus_soon((260.0 + x, 53.0 + y - scrolled, w, h));
         let weak = Rc::downgrade(self);
         self.flash.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(FLASH_MS), move || {
             if let Some(s) = weak.upgrade() {
                 let _ = s.ui.set_property("flashing", SValue::Bool(false));
+            }
+        });
+    }
+
+    /// After a search answered by key, the focus goes to what was found (left, top, width, height), once its page is there.
+    fn focus_soon(self: &Rc<Self>, (x, y, w, h): (f32, f32, f32, f32)) {
+        if self.ui.get_global_property("KeyFocus", "keyboard") != Ok(SValue::Bool(true)) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        slint::Timer::single_shot(std::time::Duration::from_millis(60), move || {
+            if let Some(s) = weak.upgrade() {
+                crate::input::focus_in(&s.ui, i_slint_core::lengths::LogicalRect::new((x, y).into(), (w, h).into()));
             }
         });
     }
@@ -942,7 +989,7 @@ impl Settings {
                 let (note_link, note_url) = link(&t.note_link);
                 let (byline_link, byline_url) = link(&t.byline_link);
                 SValue::Struct(Struct::from_iter([
-                    ("name".to_string(), s(&t.name)), ("title".to_string(), s(&t.title)), ("about".to_string(), s(&t.about)),
+                    ("name".to_string(), s(&t.name)), ("title".to_string(), s(&t.title)), ("about".to_string(), s(&t.about)), ("keywords".to_string(), s(&t.keywords)),
                     ("icon".to_string(), s(&t.icon)), ("hue".to_string(), SValue::Brush(slint::Brush::SolidColor(hue_of(&t.group)))),
                     ("on".to_string(), SValue::Bool(t.on)), ("locked".to_string(), SValue::Bool(t.locked)), ("enabled".to_string(), SValue::Bool(t.enabled)),
                     ("tooltip".to_string(), s(&t.tooltip)), ("note".to_string(), s(&t.note)), ("note-kind".to_string(), s(&t.note_kind)),
@@ -1009,6 +1056,7 @@ impl Settings {
         let _ = self.ui.set_property("ask-yes", s(&q.yes));
         let _ = self.ui.set_property("ask-danger", SValue::Bool(q.danger));
         let _ = self.ui.set_property("ask-info", SValue::Bool(false));
+        self.asked_from.set(crate::input::focused_box(&self.ui));
         let _ = self.ui.set_property("asking", SValue::Bool(true));
         *self.asking.borrow_mut() = Some(commit);
     }
@@ -1064,11 +1112,17 @@ impl Settings {
         let _ = self.ui.set_property("ask-yes", s(&tr("OK")));
         let _ = self.ui.set_property("ask-danger", SValue::Bool(n.kind == NoticeKind::Warning));
         let _ = self.ui.set_property("ask-info", SValue::Bool(true));
+        self.asked_from.set(crate::input::focused_box(&self.ui));
         let _ = self.ui.set_property("asking", SValue::Bool(true));
         self.telling.set(true);
     }
 
-    fn answered(&self, yes: bool) {
+    fn answered(self: &Rc<Self>, yes: bool) {
+        match self.asked_from.take() {
+            Some(from) if self.ui.get_global_property("KeyFocus", "keyboard") == Ok(SValue::Bool(true)) => self.focus_soon(from),
+            // Answered with the pointer: the focus would go with the question, and Escape and typing to search with it
+            _ => { let _ = self.ui.invoke("focus-home", &[]); }
+        }
         let _ = self.ui.set_property("asking", SValue::Bool(false));
         let commit = self.asking.borrow_mut().take();
         match commit {

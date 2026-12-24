@@ -39,7 +39,7 @@ pub struct Interface {
 }
 
 impl Interface {
-    fn holds(&self, other: Ipv4Addr) -> bool {
+    pub fn holds(&self, other: Ipv4Addr) -> bool {
         u32::from(self.address) & u32::from(self.netmask) == u32::from(other) & u32::from(self.netmask)
     }
 }
@@ -52,7 +52,7 @@ pub fn private_interfaces(adapters: impl IntoIterator<Item = (String, Ipv4Addr, 
         .collect()
 }
 
-fn system_interfaces() -> Vec<Interface> {
+pub fn system_interfaces() -> Vec<Interface> {
     let adapters = if_addrs::get_if_addrs().unwrap_or_default();
     private_interfaces(adapters.into_iter().filter_map(|i| match i.addr {
         if_addrs::IfAddr::V4(v4) => Some((i.name, v4.ip, v4.netmask)),

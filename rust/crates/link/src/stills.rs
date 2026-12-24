@@ -1039,8 +1039,7 @@ impl<'a> Photo<'a> {
             let new = last.as_ref() != Some(&now);
             last = Some(now);
             let whole = state == "done" || state == "failed";
-            let saved = shared.lock().files();
-            self.report(&status, saved); // before the downloads, which can take a while for a batch of RAW files
+            self.report(|| (status.clone(), shared.lock().files())); // before the downloads, which can take a while for a batch of RAW files
             if whole {
                 drop(turn.take()); // the next photo can be taken while this one comes over
             }
@@ -1070,8 +1069,10 @@ impl<'a> Photo<'a> {
         }
     }
 
-    fn report(&self, status: &Map<String, Value>, saved: Vec<String>) {
+    /// Tells how far it is. `now` is asked with the turn to tell taken, so of two files that land together the later count is told last.
+    fn report(&self, now: impl FnOnce() -> (Map<String, Value>, Vec<String>)) {
         if let Some(progress) = self.on_progress.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            let (status, saved) = now();
             let int = |key: &str| py_int(status.get(key)).unwrap_or(0);
             progress(StillProgress {
                 state: status.get("state").filter(|s| truthy(*s)).map(py_str).unwrap_or_default(), shots: int("shots").max(1), taken: int("taken"),
@@ -1127,16 +1128,18 @@ impl<'a> Photo<'a> {
                         if let Some(name) = name {
                             self.inner.notes.got(self.id, name);
                         }
-                        let (status, saved) = {
+                        {
                             let mut board = shared.lock();
                             board.bytes += std::fs::metadata(&path).map_or(0, |m| m.len());
                             board.saved.insert(n, path.to_string_lossy().into_owned());
                             board.failing = None;
                             board.moved = Some(Instant::now());
                             shared.news.notify_all();
+                        }
+                        self.report(|| {
+                            let board = shared.lock();
                             (board.status.clone(), board.files())
-                        };
-                        self.report(&status, saved);
+                        });
                         break;
                     }
                     Fetch::NotYet => early = false,
@@ -1767,7 +1770,7 @@ mod tests {
         let (server, state) = phone(Phone { early: true, ..Phone::default() });
         let hidden = Arc::new(AtomicBool::new(false));
         let (cover, covered, begun) = (hidden.clone(), hidden.clone(), AtomicBool::new(false));
-        // The second one comes over beside the first, so it's held back until the cover is there
+        // Both come over at once and either can be first, so the other is held back until the cover is there
         stills.set_before_fetch(Some(Arc::new(move || {
             let until = Instant::now() + Duration::from_secs(5);
             while begun.load(Ordering::SeqCst) && !covered.load(Ordering::SeqCst) && Instant::now() < until {
@@ -1776,7 +1779,7 @@ mod tests {
             begun.store(true, Ordering::SeqCst);
             true
         })));
-        // The first shot is saved; the cover lands while the phone is still on the second
+        // One is saved; the cover lands while the phone is still on the other
         let on_progress: Progress = Box::new(move |p| {
             if !p.saved.is_empty() {
                 cover.store(true, Ordering::SeqCst);
@@ -1784,10 +1787,9 @@ mod tests {
         });
         let r = take_guarded(&stills, &server, &dir, hidden, Some(on_progress));
         assert!(!r.ok && r.code == "hidden", "{r:?}");
-        assert_eq!(names(&r.files), ["IMG_1.jpg"]);
-        let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-        left.sort();
-        assert_eq!(left, ["IMG_1.jpg"], "the second shot was never saved");
+        let left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(left.len(), 1, "only the first to come was saved: {left:?}");
+        assert_eq!(names(&r.files), left);
         settled(&stills);
         assert_eq!(state.lock().unwrap().forgotten, ["abc"], "the phone lets go of the rest");
     }

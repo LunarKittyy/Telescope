@@ -14,6 +14,8 @@ use telescope_core::i18n::tr;
 
 pub const LINUX_TOOLS: &[&str] = &["pactl"];
 pub const VB_CABLE_PLAYBACK: &str = "CABLE Input";
+/// What Windows calls that end for the first seconds after VB-Cable's setup, when it already carries sound.
+pub const VB_CABLE_PLAYBACK_NEW: &str = "Speakers (VB-Audio Virtual Cable)";
 pub const VB_CABLE_RECORD: &str = "CABLE Output";
 
 /// A dev profile gets its own source, so setting it up doesn't unload the real app's.
@@ -140,21 +142,9 @@ pub fn fifo_path_in(runtime: Option<PathBuf>, temp: &Path) -> std::io::Result<Pa
 
 #[cfg(unix)]
 fn private_temp_dir(temp: &Path) -> std::io::Result<PathBuf> {
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
     // SAFETY: getuid has no failure mode
-    let uid = unsafe { libc::getuid() };
-    let path = temp.join(format!("telescope-{uid}"));
-    match std::fs::DirBuilder::new().mode(0o700).create(&path) {
-        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
-        _ => {}
-    }
-    // Someone else could have made it first in a shared temp folder: use it only if it's a real folder, ours, and closed
-    let st = std::fs::symlink_metadata(&path)?;
-    if !st.file_type().is_dir() || st.uid() != uid || st.mode() & 0o077 != 0 {
-        return Err(std::io::Error::other(format!(
-            "{} isn't a private folder of this user's, so the microphone won't use it", path.display())));
-    }
-    Ok(path)
+    let path = temp.join(format!("telescope-{}", unsafe { libc::getuid() }));
+    telescope_core::system::private_folder(&path).map(|()| path)
 }
 
 #[cfg(not(unix))]
@@ -274,7 +264,8 @@ pub fn linux_teardown(module_ids: &[u32], run: Run) {
 
 /// Index of VB-Cable's playback end among (name, output channels), or None.
 pub fn find_vb_cable(devices: &[(String, u32)]) -> Option<usize> {
-    devices.iter().position(|(name, outs)| name.to_lowercase().contains(&VB_CABLE_PLAYBACK.to_lowercase()) && *outs > 0)
+    let named = |wanted: &str| devices.iter().position(|(name, outs)| name.to_lowercase().contains(&wanted.to_lowercase()) && *outs > 0);
+    named(VB_CABLE_PLAYBACK).or_else(|| named(VB_CABLE_PLAYBACK_NEW))
 }
 
 /// VB-Cable's playback end out of one snapshot of the outputs (name, channels, handle), never another output.
@@ -486,6 +477,16 @@ mod tests {
                            ("CABLE Input (VB-Audio Virtual Cable)".to_string(), 2)];
         assert_eq!(find_vb_cable(&devices), Some(2));
         assert_eq!(find_vb_cable(&devices[..2]), None);
+    }
+
+    #[test]
+    fn a_cable_windows_hasnt_named_yet_is_found_and_other_speakers_arent() {
+        let mut devices = vec![("Speakers (High Definition Audio Device)".to_string(), 2), ("CABLE In 16 Ch (VB-Audio Virtual Cable)".to_string(), 16)];
+        assert_eq!(find_vb_cable(&devices), None);
+        devices.push(("Speakers (VB-Audio Virtual Cable)".to_string(), 2));
+        assert_eq!(find_vb_cable(&devices), Some(2));
+        devices.push(("CABLE Input (VB-Audio Virtual Cable)".to_string(), 2));
+        assert_eq!(find_vb_cable(&devices), Some(3), "its own name first");
     }
 
     #[test]
