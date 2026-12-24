@@ -29,6 +29,7 @@ pub struct Slot {
     asleep: RefCell<Option<Asleep>>,
     types: OnceCell<HashMap<SmolStr, LangType>>,
     waking: Cell<bool>,
+    wanted: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 /// What stays of a dropped tree.
@@ -108,7 +109,7 @@ fn key(global: &str, name: &str) -> Key {
 
 impl Slot {
     pub(crate) fn new(inner: ComponentInstanceInner) -> Rc<Slot> {
-        Rc::new(Slot { live: RefCell::new(Some(inner)), adapter: OnceCell::new(), callbacks: RefCell::default(), asleep: RefCell::default(), types: OnceCell::new(), waking: Cell::new(false) })
+        Rc::new(Slot { live: RefCell::new(Some(inner)), adapter: OnceCell::new(), callbacks: RefCell::default(), asleep: RefCell::default(), types: OnceCell::new(), waking: Cell::new(false), wanted: RefCell::default() })
     }
 
     /// The tree, None while asleep.
@@ -161,7 +162,7 @@ impl Slot {
 
     pub(crate) fn set_callback(self: &Rc<Self>, global: &str, name: &str, handler: Handler) -> Result<(), ()> {
         if let Some(l) = self.live() {
-            self.install(&l, global, name, handler.clone())?;
+            Self::install(&l, global, name, handler.clone())?;
         }
         let key = key(global, name);
         let mut callbacks = self.callbacks.borrow_mut();
@@ -172,19 +173,21 @@ impl Slot {
         Ok(())
     }
 
-    fn install(self: &Rc<Self>, live: &ComponentInstanceInner, global: &str, name: &str, handler: Handler) -> Result<(), ()> {
-        let slot = Rc::downgrade(self);
-        let said = format!("{global}.{name}");
-        let call = move |args: &[Value]| {
-            if slot.upgrade().is_some_and(|s| s.waking.get()) {
-                i_slint_core::debug_log!("Telescope: {} was called while its window was being built again", said);
-            }
-            handler(args)
-        };
+    fn install(live: &ComponentInstanceInner, global: &str, name: &str, handler: Handler) -> Result<(), ()> {
+        let call = move |args: &[Value]| handler(args);
         if global.is_empty() { live.set_callback(name, call) } else { live.set_global_callback(global, name, call) }
     }
 
+    /// What builds the tree again when a function of it is called while it's asleep.
+    pub(crate) fn when_wanted(&self, build: Rc<dyn Fn()>) {
+        *self.wanted.borrow_mut() = Some(build);
+    }
+
     pub(crate) fn invoke(&self, global: &str, name: &str, args: &[Value]) -> Option<Value> {
+        if self.is_asleep() && !self.waking.get() {
+            let build = self.wanted.borrow().clone();
+            build.iter().for_each(|build| build());
+        }
         match self.live() {
             Some(l) if global.is_empty() => l.invoke(name, args),
             Some(l) => l.invoke_global(global, name, args),
@@ -276,7 +279,7 @@ impl Slot {
         let live = definition.create_with_existing_window(adapter.clone());
         times.create = lap();
         for ((global, name), handler) in self.callbacks.borrow().iter() {
-            let _ = self.install(&live, global, name, handler.clone());
+            let _ = Self::install(&live, global, name, handler.clone());
         }
         times.callbacks = lap();
         live.0.attach_to_window();

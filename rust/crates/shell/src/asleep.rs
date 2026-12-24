@@ -1,6 +1,8 @@
 //! A window nobody can see is put away: its elements, its compiled document and, when nothing streams, the graphics card. A click reads it back.
 
 use crate::window::{app_hooks, Window};
+use i_slint_core::platform::Clipboard;
+use i_slint_core::window::WindowInner;
 use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
 use std::cell::{Cell, RefCell};
@@ -97,15 +99,48 @@ pub(crate) fn wake(window: &Rc<Window>) {
     WAITING.with(|t| t.stop());
     let started = Instant::now();
     SHOWN_AT.set(Some(started));
+    bring_back(window, started);
+}
+
+/// Before another window opens over a hidden one: that one works with this one's elements and card.
+pub(crate) fn ready(window: &Rc<Window>) {
+    if !window.ui.window().is_visible() && (window.ui.is_asleep() || CARD_GONE.get()) {
+        bring_back(window, Instant::now());
+        NOTED.take();
+        hidden(window);
+    }
+}
+
+/// A function of the window was called while it's put away (copying a text): it's built out of sight and goes again after the usual wait.
+pub(crate) fn wanted(window: &Rc<Window>) {
+    if window.state.try_borrow().is_ok() {
+        build(window);
+        hidden(window);
+    }
+}
+
+/// The clipboard without the text box a window that is there uses for it.
+pub(crate) fn clipboard(window: &Window) -> Option<String> {
+    let inner = WindowInner::from_pub(window.ui.window());
+    inner.context().platform().clipboard_text(Clipboard::DefaultClipboard).filter(|t| !t.is_empty())
+}
+
+pub(crate) fn copy(window: &Window, text: &str) {
+    WindowInner::from_pub(window.ui.window()).context().platform().set_clipboard_text(text, Clipboard::DefaultClipboard);
+}
+
+fn build(window: &Rc<Window>) {
+    match window.compile_again().and_then(|def| telescope_core::zone::with(|| window.ui.wake(Some(def)))) {
+        Ok(times) => log::debug!("Building the window again: {times:?}"),
+        Err(why) => log::error!("The window couldn't be built again: {why}"),
+    }
+}
+
+fn bring_back(window: &Rc<Window>, started: Instant) {
     let card_gone = CARD_GONE.replace(false);
     let early_card = card_gone.then(crate::preview::begin_wgpu_backend).flatten();
     if window.ui.is_asleep() {
-        let read = window.compile_again();
-        note("read", started);
-        match read.and_then(|def| telescope_core::zone::with(|| window.ui.wake(Some(def)))) {
-            Ok(times) => log::debug!("Building the window again: {times:?}"),
-            Err(why) => log::error!("The window couldn't be built again: {why}"),
-        }
+        build(window);
         note("built", started);
     }
     if card_gone {
@@ -200,5 +235,14 @@ mod tests {
         assert_eq!(*heard.borrow(), [text("ready"), text("streaming")], "its callbacks still arrive");
         ui.set_property("status", text("over")).unwrap();
         assert_eq!(ui.get_property("shown").unwrap(), text("over / light"), "and it still follows what it's told");
+
+        ui.sleep(false).unwrap();
+        ui.invoke("press", &[]).unwrap();
+        assert!(ui.is_asleep() && heard.borrow().len() == 2, "nobody said how to build it");
+        let weak = ui.as_weak();
+        ui.when_wanted(move || { weak.unwrap().wake(Some(def())).unwrap(); });
+        ui.invoke("press", &[]).unwrap();
+        assert!(!ui.is_asleep());
+        assert_eq!(heard.borrow().last(), Some(&text("over")), "a call builds it and arrives");
     }
 }

@@ -51,9 +51,9 @@ Reading and writing Slint's compiled document is in `vendor/slint-interpreter/sa
 
 `asleep.rs` runs ten seconds after the window went into the tray. It drops the window's elements, its compiled document and, once nothing streams, the graphics card. `State` holds no Slint types and plugins, streams and sound carry on without the window. A click reads the saved document and rebuilds the window with the same values, scrolling and typed text.
 
-- Values set while the window is away are stored and applied on the next click. `get_property` returns the latest one. Don't use `invoke` for work that has to happen in the tray, it does nothing during that time.
+- Values set while the window is away are stored and applied on the next click. `get_property` returns the latest one. An `invoke` rebuilds the window out of sight first, which takes about a tenth of a second and most of its memory for the next ten seconds. Don't use it for something that happens regularly in the tray.
 - The document and the elements are allocated in `core::zone`. In the normal heap their memory would stay in the process after the drop, held by small blocks between the freed ones.
-- The main window isn't dropped while a Settings window, pop-out or plugin window is open.
+- The main window isn't dropped while a dialog, a Settings window, a pop-out or a plugin window is open. Code that opens another window calls `asleep::ready` first, because that window reads the main one's values.
 - For testing, `TELESCOPE_PUT_AWAY` takes a wait in milliseconds, `off` or `keep-card` (everything but the graphics card is dropped). The log has a line for each drop and the time each click took.
 
 ## Drawing scenes

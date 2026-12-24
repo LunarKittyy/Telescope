@@ -1579,6 +1579,12 @@ impl ComponentInstance {
         self.inner.is_asleep()
     }
 
+    /// Telescope patch: `build` is called when a function or callback is invoked while the tree is dropped, and has to wake it.
+    #[doc(hidden)]
+    pub fn when_wanted(&self, build: impl Fn() + 'static) {
+        self.inner.when_wanted(Rc::new(build));
+    }
+
     /// Telescope patch: the declared type of a public property, callback or function, without building the list of all of them
     /// (`definition().properties_and_callbacks()` allocated a String and a Type for each, per call).
     #[doc(hidden)]

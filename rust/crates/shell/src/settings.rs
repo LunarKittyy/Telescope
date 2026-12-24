@@ -257,6 +257,7 @@ pub(crate) fn save_ahead(window: &Rc<Window>) {
 }
 
 pub fn open(window: &Rc<Window>, tab: &str) {
+    crate::asleep::ready(window);
     let first = SETTINGS.with(|s| s.borrow().is_none());
     let Some(settings) = ensure(window) else { return };
     if first {

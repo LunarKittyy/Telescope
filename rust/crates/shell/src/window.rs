@@ -626,6 +626,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         cameras: Default::default(),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
+    let weak = Rc::downgrade(&window);
+    window.ui.when_wanted(move || weak.upgrade().iter().for_each(crate::asleep::wanted));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
     window.streams.flow.borrow_mut().grid = window.state.borrow().grid.clone();
     window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
@@ -640,6 +642,9 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     let weak = Rc::downgrade(&window);
     window.state.borrow_mut().clipboard = Some(Box::new(move || {
         let window = weak.upgrade()?;
+        if window.ui.is_asleep() {
+            return crate::asleep::clipboard(&window);
+        }
         match window.ui.invoke("paste-text", &[]) {
             Ok(SValue::String(text)) if !text.is_empty() => Some(text.to_string()),
             _ => None,
@@ -1056,6 +1061,9 @@ impl Window {
     }
 
     pub(crate) fn copy_text(&self, text: &str) {
+        if self.ui.is_asleep() {
+            return crate::asleep::copy(self, text);
+        }
         let _ = self.ui.invoke("copy-text", &[SValue::String(text.into())]);
     }
 
@@ -1673,6 +1681,7 @@ impl Window {
     fn follow_popout(self: &Rc<Self>, open: bool, asks: i32) {
         let shown = self.popout.borrow().is_some();
         if open && !shown {
+            crate::asleep::ready(self);
             match crate::compile::compile("popout.slint", POPOUT, Vec::new(), "PreviewPopout").and_then(|d| d.create().map_err(|e| e.to_string())) {
                 Ok(p) => {
                     p.window().set_size(slint::LogicalSize::new(640.0, 360.0));
@@ -1839,6 +1848,7 @@ impl Window {
             self.sync_preview_visibility();
             return;
         }
+        crate::asleep::ready(self);
         let (file, text) = source_of(plugin, id, &spec.ui);
         let component = &spec.ui.component;
         // Its file goes through the loader as a card's does, so its texts are translated
