@@ -135,7 +135,7 @@ fn read_piece(feed: &mut NetFeed, round: u32, line: &Arc<Line>) -> FeedEnd {
             Ok(packet) => {
                 // One without a time is due with the one before it
                 let time = feed.picture_time.unwrap_or_else(|| line.queues().pictures.back().map_or(0, |p| p.time));
-                line.picture(Picture { round, time, key: feed.converter.config().standard().has_key(&packet.data), arrived: packet.time_ns, data: packet.data });
+                line.picture(Picture { round, time, key: feed.converter.can_start_at(&packet.data), arrived: packet.time_ns, data: packet.data });
             }
             Err(end) => return end,
         }
@@ -299,6 +299,8 @@ pub(super) struct Paced {
     shown: u64,
     rate: FrameRate,
     skipped: Arc<std::sync::atomic::AtomicU32>,
+    /// Whether decoding can start at the last picture handed on.
+    key: bool,
 }
 
 impl Paced {
@@ -324,7 +326,7 @@ impl Paced {
             // The pictures' thread would wait for a reader that never comes
             spawn("stream-sound", Box::new(move |line| read_sound(sound, line))).inspect_err(|_| Stop(control.clone(), line.clone()).stop())?;
         }
-        Ok((codec, Paced { line, control: control.clone(), player: Player::new(pace), shown: monotonic_ns(), rate, skipped: Arc::default() }))
+        Ok((codec, Paced { line, control: control.clone(), player: Player::new(pace), shown: monotonic_ns(), rate, skipped: Arc::default(), key: false }))
     }
 
     fn next(&mut self) -> Result<Packet, FeedEnd> {
@@ -352,6 +354,7 @@ impl Paced {
                         queues.held -= picture.data.len();
                         self.line.changed.notify_all();
                         self.shown = now;
+                        self.key = picture.key;
                         self.rate.frame(due);
                         return Ok(Packet { data: picture.data, time_ns: now });
                     }
@@ -406,8 +409,8 @@ impl VideoFeed for Paced {
         Some(self.rate.shared())
     }
 
-    fn is_keyframe(&self, data: &[u8]) -> bool {
-        Standard::H264.has_key(data)
+    fn is_keyframe(&self, _data: &[u8]) -> bool {
+        self.key
     }
 
     fn send_sound_to(&mut self, sink: Box<dyn SoundSink>) {

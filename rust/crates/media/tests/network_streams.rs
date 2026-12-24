@@ -1185,9 +1185,15 @@ fn a_stream_in_parts_that_changes_its_codec_plays_what_it_had_and_ends() {
     pace.set(Duration::from_secs(2));
     let (codec, mut feed) = downloaded(Container::MpegTs, parts, Some(pace)).ok().unwrap();
     assert_eq!(codec, Codec::H265);
-    let pictures = std::iter::from_fn(|| feed.read().ok()).count();
-    assert!((58..=60).contains(&pictures), "{pictures} pictures");
-    assert!(matches!(feed.read(), Err(FeedEnd::Error(why)) if why.contains("the video changed to H.264")));
+    let mut keys = Vec::new();
+    let end = loop {
+        match feed.read() {
+            Ok(packet) => keys.push(feed.is_keyframe(&packet.data)),
+            Err(end) => break end,
+        }
+    };
+    assert!((58..=60).contains(&keys.len()) && keys.iter().filter(|key| **key).count() == 4 && keys[0], "{keys:?}");
+    assert!(matches!(&end, FeedEnd::Error(why) if why.contains("the video changed to H.264")), "{end:?}");
 }
 
 #[test]
