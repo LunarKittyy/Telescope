@@ -179,6 +179,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] When the lens or the size is switched during a timer, or the camera is turned off during one, the photo fails or goes ahead cleanly and the next one works.
 - [ ] With the phone's Wi-Fi off during a burst, the missing photos arrive once it streams again. After cancelling one that way, none of it arrives.
 - [ ] With photos waiting on the phone, removing the computer there and pairing it again brings none of them back.
+- [ ] With photos waiting on the phone, scan the code again without removing anything. The phone still lists the computer once and the photos arrive with the next stream.
 - [ ] In the Photos card on a phone and on a DSLR in M mode, ISO, Shutter and How many change by dragging the dial, clicking a neighbouring value, the mouse wheel and Left and Right. Holding a key repeats and stops on release. The tiles wrap cleanly when the card is narrow and Timer and Save in remain on one line.
 
 ### Microphone

@@ -414,6 +414,10 @@ msgstr "Outro app pode estar usando a webcam. Feche a webcam nesse app e inicie 
 msgid "Another app on the phone is using the camera"
 msgstr "Outro app no celular está usando a câmera"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -808,6 +812,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "O acesso à câmera está desligado no Windows (Configurações > Privacidade e segurança > Câmera). Ligue-o e tente novamente"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -1561,9 +1569,6 @@ msgstr "Não foi possível impedir o Telescope de abrir ao fazer login: {error}"
 
 msgid "Couldn't take the photo"
 msgstr "Não foi possível tirar a foto"
-
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "Não foi possível descompactar o VB-Cable. Tente novamente ou obtenha-o pelo site deles."
 
 msgid "Couldn't unpack adb. Try again."
 msgstr "Não foi possível descompactar o adb. Tente novamente."
@@ -8763,9 +8768,6 @@ msgstr "VB-Audio Virtual Cable necessário. É um cabo de áudio virtual gratuit
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "O download da VB-Audio mudou desde esta versão do Telescope. Obtenha-o pelo site deles."
 
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "O download da VB-Audio não contém mais o arquivo de instalação. Obtenha-o diretamente no site deles."
-
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "O VB-Cable é baixado de vb-audio.com e o instalador é aberto, solicitando acesso de administrador. Reinicie o computador depois."
 
@@ -10458,6 +10460,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} está transmitindo para {computer}"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone} não está aceitando pedidos de pareamento. O Telescope está aberto?"
 
@@ -10488,6 +10494,14 @@ msgstr "Não encontramos {phone} na rede. Abra o LensLink no iPhone. Se você re
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "A bateria do {phone} está em {level} %"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -10936,6 +10950,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "Não foi possível configurar as bibliotecas do Python de que a versão {version} precisa. Isso requer internet e uma pasta com permissão de escrita ({folder}). Nada foi alterado."
+
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "Não foi possível descompactar o VB-Cable. Tente novamente ou obtenha-o pelo site deles."
 
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
@@ -12872,6 +12889,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "O download da VB-Audio não contém o instalador esperado. Obtenha-o pelo site deles."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "O download da VB-Audio não contém mais o arquivo de instalação. Obtenha-o diretamente no site deles."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "O site da VB-Audio não entregou o VB-Cable. Tente novamente mais tarde ou obtenha-o pelo site deles."

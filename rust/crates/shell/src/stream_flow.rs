@@ -57,6 +57,10 @@ pub trait FlowHost {
     }
     /// The phone picker's choice, and moving it.
     fn selected_device(&self) -> Option<String>;
+    /// The source shown only because the one picked last isn't there, while it's none of the grid's.
+    fn stands_in(&self) -> Option<String> {
+        None
+    }
     fn select_device(&mut self, source_id: Option<&str>);
     /// Connection's card shows source_id as the panels' stream.
     fn show_selected(&mut self, _source_id: Option<&str>) {}
@@ -134,6 +138,8 @@ pub struct StreamFlow {
     pub mic_only: Rc<RefCell<BTreeSet<String>>>,
     /// Source id: the banner action to tell once the panels show it, as it starts next to the others.
     befores: BTreeMap<String, (String, String)>,
+    /// A camera picked while another one starts: the panels go to it once that start is through.
+    show_later: Option<String>,
     /// What asked for the next stop, for the log. A stop nobody labelled is a restart.
     pub stop_reason: &'static str,
 }
@@ -143,6 +149,8 @@ struct StartAll {
     left: Vec<String>,
     /// The one the panels showed, which they go back to.
     shown: Option<String>,
+    /// What to start if none of them does: it's what the person sees.
+    stand_in: Option<String>,
     interactive: bool,
 }
 
@@ -209,7 +217,8 @@ impl StreamFlow {
         left.sort_by_key(|id| Some(id) != picked.as_ref());
         let shown = left.iter().find(|id| host.source_there(id)).cloned();
         host.clear_issue("start");
-        self.all = Some(StartAll { left, shown, interactive });
+        let stand_in = host.stands_in().filter(|id| interactive && host.source_there(id)); // a start by itself can come before the webcams are found
+        self.all = Some(StartAll { left, shown, stand_in, interactive });
         self.next_of_all(host);
     }
 
@@ -217,6 +226,11 @@ impl StreamFlow {
     fn next_of_all(&mut self, host: &mut dyn FlowHost) {
         while let Some(all) = self.all.as_mut() {
             if all.left.is_empty() {
+                if let Some(id) = all.stand_in.take().filter(|_| self.sessions.streams.is_empty()) {
+                    all.shown = Some(id.clone());
+                    let interactive = all.interactive;
+                    return self.start_first(host, &id, interactive);
+                }
                 let shown = self.all.take().and_then(|all| all.shown);
                 return self.show_after_all(host, shown.as_deref());
             }
@@ -519,6 +533,9 @@ impl StreamFlow {
             }
             if s.held_states.is_empty() && s.restart_later.is_empty() && s.start_later.is_empty() {
                 if self.all.is_none() {
+                    if let Some(source) = self.show_later.take().and_then(|id| self.sessions.find(Some(&id))) {
+                        self.move_focus(host, &source);
+                    }
                     return;
                 }
                 self.next_of_all(host);
@@ -582,9 +599,15 @@ impl StreamFlow {
             source = self.sessions.pending.clone().filter(|p| p.id.as_deref() == Some(source_id));
         }
         if let Some(source) = source {
-            if !self.sessions.waking {
-                self.move_focus(host, &source);
-            }
+            self.show(host, &source);
+        }
+    }
+
+    /// The panels move to a camera that's there already, or do so after the start under way, which needs them for its settings.
+    fn show(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
+        self.show_later = source.id.clone().filter(|_| self.sessions.waking);
+        if self.show_later.is_none() {
+            self.move_focus(host, source);
         }
     }
 
@@ -592,11 +615,10 @@ impl StreamFlow {
     /// running starts in its place there, and any other takes the place of the one they show (with one camera, Connection does that).
     pub fn pick_source(&mut self, host: &mut dyn FlowHost, source_id: Option<&str>) -> bool {
         if let Some(source) = self.sessions.find(source_id) {
-            if !self.sessions.waking {
-                self.move_focus(host, &source);
-            }
+            self.show(host, &source);
             return true;
         }
+        self.show_later = None;
         let s = &self.sessions;
         let Some(old) = (if s.waking { &s.wake_source } else { &s.focus }).clone() else { return false };
         let several = self.grid.borrow().len() > 1;
@@ -1360,6 +1382,7 @@ mod tests {
         failed: Vec<String>,
         /// Sources that aren't there now.
         unplugged: Vec<String>,
+        stand_in: Option<String>,
     }
 
     impl Host {
@@ -1408,6 +1431,9 @@ mod tests {
         }
         fn selected_device(&self) -> Option<String> {
             Some(self.selected.clone())
+        }
+        fn stands_in(&self) -> Option<String> {
+            self.stand_in.clone()
         }
         fn select_device(&mut self, source_id: Option<&str>) {
             self.selected = source_id.unwrap_or_default().into();
@@ -1494,7 +1520,7 @@ mod tests {
         }
         let host = Host { log, plugins: vec![("camera".into(), true), ("mic".into(), false)], sources, stands,
                           selected: "a".into(), problems: vec![], saved: vec![], applied: vec![], packet_makers: vec![], frozen: vec![],
-                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], no_camera: false, camera_asked: vec![], failed: vec![], unplugged: vec![] };
+                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], no_camera: false, camera_asked: vec![], failed: vec![], unplugged: vec![], stand_in: None };
         (StreamFlow::new(), host)
     }
 
@@ -1772,6 +1798,41 @@ mod tests {
     }
 
     #[test]
+    fn a_live_camera_picked_while_another_one_starts_is_shown_once_that_start_is_through() {
+        for (pick, came) in [(true, true), (true, false), (false, true)] {
+            let (mut flow, mut host) = setup();
+            two_streams(&mut flow, &mut host);
+            flow.add_stream(&mut host, "phone");
+            assert!(flow.sessions.is_waking(Some("phone")));
+            if pick {
+                assert!(flow.pick_source(&mut host, Some("b")));
+            } else {
+                flow.focus_stream(&mut host, "b"); // its tile
+            }
+            assert!(is(&flow.sessions.focus, "phone"), "it starts with the panels' settings");
+            let phone = host.sources["phone"].clone();
+            flow.wake_done(&mut host, &phone, came, "");
+            go_on(&mut flow, &mut host);
+            assert!(is(&flow.sessions.focus, "b"));
+            assert_eq!(flow.sessions.streams.len(), 2 + usize::from(came));
+            flow.focus_stream(&mut host, "a");
+            go_on(&mut flow, &mut host);
+            assert!(is(&flow.sessions.focus, "a"), "only that once");
+        }
+    }
+
+    #[test]
+    fn a_camera_picked_after_that_replaces_the_one_starting_and_stays_shown() {
+        let (mut flow, mut host) = setup();
+        flow.start(&mut host, true, None);
+        flow.add_stream(&mut host, "phone");
+        flow.focus_stream(&mut host, "a");
+        assert!(flow.pick_source(&mut host, Some("b")));
+        go_on(&mut flow, &mut host);
+        assert!(is(&flow.sessions.focus, "b"));
+    }
+
+    #[test]
     fn picking_another_camera_while_a_second_one_waits_to_join_leaves_the_first_streaming() {
         let (mut flow, mut host) = setup();
         flow.start(&mut host, true, None);
@@ -1983,6 +2044,30 @@ mod tests {
         assert_eq!(host.failed, ["phone", "a", "c"], "away, unplugged and with no virtual camera yet");
         assert!(host.slots_asked.is_empty(), "a start never asks for a password");
         assert!(is(&flow.sessions.focus, "b"));
+    }
+
+    #[test]
+    fn the_source_shown_in_place_of_the_picked_one_starts_only_when_none_of_the_grid_does() {
+        for away in [true, false] {
+            let (mut flow, mut host) = setup();
+            fill(&flow, &[("a", 1), ("phone", 0)]);
+            host.unplugged.push("a".into());
+            (host.selected, host.stand_in) = ("b".into(), Some("b".into()));
+            flow.start_all(&mut host, true);
+            assert!(flow.sessions.streams.is_empty(), "the phone has its turn first");
+            let phone = host.sources["phone"].clone();
+            flow.wake_done(&mut host, &phone, !away, "away");
+            go_on(&mut flow, &mut host);
+            assert_eq!(slots(&flow), [(if away { "b" } else { "phone" }, 0)]);
+            assert!(!flow.grid.borrow().holds("b"));
+        }
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 0), ("c", 1)]);
+        host.unplugged.extend(["a".into(), "c".into()]);
+        (host.selected, host.stand_in) = ("b".into(), Some("b".into()));
+        flow.start_all(&mut host, false);
+        go_on(&mut flow, &mut host);
+        assert!(flow.sessions.streams.is_empty(), "not when nobody pressed Start");
     }
 
     #[test]

@@ -202,6 +202,11 @@ fn packetize(unit: &[u8], timestamp: u32, sequence: &mut u16) -> Vec<Vec<u8>> {
     }).collect()
 }
 
+/// The number of an interleaved RTP packet.
+fn sequence_of(packet: &[u8]) -> u16 {
+    u16::from_be_bytes([packet[6], packet[7]])
+}
+
 /// A small RTSP server for one client: the clip's parameter sets in the SDP only, then a picture `every` so often over the control
 /// connection, counted in `sent`. It closes the connection when the clip is over.
 fn rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>, every: Duration, sent_so_far: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
@@ -284,8 +289,8 @@ fn rtsp_is_pulled_over_tcp_and_stops_cleanly() {
 }
 
 /// An RTSP server for a camera that only does UDP: it answers a SETUP asking for TCP with 461 and one asking for UDP with the clip's
-/// pictures sent to the client's port. It serves connections until `stop` is set and counts the SETUPs of each kind.
-fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>, tcp_setups: Arc<AtomicUsize>, udp_setups: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
+/// pictures sent to the client's port, but for the packets in `lost`. It serves connections until `stop` is set and counts the SETUPs of each kind.
+fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, lost: Vec<usize>, stop: Arc<AtomicBool>, tcp_setups: Arc<AtomicUsize>, udp_setups: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         use std::io::{Read, Write};
         listener.set_nonblocking(true).unwrap();
@@ -338,7 +343,7 @@ fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<At
                         }
                         "PLAY" => {
                             extra.push_str("Session: 4242\r\nRange: npt=0.000-\r\n");
-                            let (units, media, stop) = (units.clone(), media.try_clone().unwrap(), stop.clone());
+                            let (units, lost, media, stop) = (units.clone(), lost.clone(), media.try_clone().unwrap(), stop.clone());
                             senders.push(thread::spawn(move || {
                                 let mut sequence = 0u16;
                                 for (n, unit) in units.iter().enumerate() {
@@ -346,7 +351,9 @@ fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<At
                                         return;
                                     }
                                     for packet in packetize(unit, n as u32 * 3000, &mut sequence) {
-                                        let _ = media.send_to(&packet[4..], ("127.0.0.1", client_port));
+                                        if !lost.contains(&(sequence_of(&packet) as usize)) {
+                                            let _ = media.send_to(&packet[4..], ("127.0.0.1", client_port));
+                                        }
                                     }
                                     thread::sleep(FRAME);
                                 }
@@ -377,7 +384,7 @@ fn a_camera_that_refuses_tcp_is_read_over_udp_and_remembered() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let (stop, tcp, udp) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::default()), Arc::new(AtomicUsize::default()));
-    let server = udp_only_rtsp_server(listener, clip(encoder, 300), stop.clone(), tcp.clone(), udp.clone());
+    let server = udp_only_rtsp_server(listener, clip(encoder, 300), Vec::new(), stop.clone(), tcp.clone(), udp.clone());
     let notes = NetworkNotes::default();
     let stream = NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") };
     assert!(!notes.rtsp_udp());
@@ -855,6 +862,58 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
     // Picture 49 goes too, since FFmpeg hands it on together with the damaged one
     assert!((40..49).chain(60..=90).all(|n| shown.contains(&n)), "{shown:?}");
     assert!((50..60).all(|n| !shown.contains(&n)), "{shown:?}");
+}
+
+/// The numbers of the pictures an RTSP camera on UDP gets on the screen when the packets in `lost` never arrive, None for one that is shown wrong.
+fn shown_over_udp(units: &[Vec<u8>], pictures: &[Arc<Vec<u8>>], lost: Vec<usize>) -> Vec<Option<usize>> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("rtsp://127.0.0.1:{}/clip", listener.local_addr().unwrap().port());
+    let stop = Arc::new(AtomicBool::new(false));
+    let server = udp_only_rtsp_server(listener, units.to_vec(), lost, stop.clone(), Arc::default(), Arc::default());
+    let rx = open_in_thread(NetworkStream::Rtsp { url }, OpenStop::default());
+    let mut feed = opened(&rx, 20);
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let mut shown = Vec::new();
+    // Not to the end, where the last picture may come in part
+    while !shown.contains(&Some(units.len() - 10)) {
+        let read = feed.read().unwrap_or_else(|end| panic!("ended with {end:?} after {shown:?}"));
+        if let Some(picture) = decoder.decode(&read).newest {
+            shown.push(pictures.iter().position(|p| *p == picture.data));
+        }
+    }
+    stop.store(true, Ordering::Release);
+    drop(feed);
+    server.join().unwrap();
+    shown
+}
+
+/// One packet lost at the start, in the middle or at the end of a picture or of a keyframe: nothing wrong is shown, and the picture goes on at the next whole keyframe.
+#[test]
+fn a_packet_lost_on_the_way_from_an_rtsp_camera_never_smears_the_picture() {
+    let Some(encoder) = sender_ready("rtp") else { return };
+    let units = clip(encoder, 100); // a keyframe every 15 pictures
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let pictures: Vec<_> = units.iter().map(|unit| decoder.decode(&Packet { data: [unit, &ACCESS_UNIT_DELIMITER[..]].concat(), time_ns: 0 }).newest.expect("a picture for every unit").data).collect();
+    let mut sequence = 0;
+    let packets: Vec<Vec<usize>> = units.iter().map(|unit| packetize(unit, 0, &mut sequence).iter().map(|p| sequence_of(p) as usize).collect()).collect();
+    let cases: Vec<(&str, usize, usize)> = vec![
+        ("start", 50, packets[50][0]), ("middle", 50, packets[50][packets[50].len() / 2]), ("end", 50, *packets[50].last().unwrap()),
+        ("keyframe parameters", 45, packets[45][0]), ("keyframe middle", 45, packets[45][packets[45].len() / 2]), ("keyframe end", 45, *packets[45].last().unwrap()),
+        ("last before a keyframe", 44, *packets[44].last().unwrap()),
+    ];
+    let (units, pictures) = (&units, &pictures);
+    let runs: Vec<_> = thread::scope(|scope| {
+        let started: Vec<_> = cases.iter().map(|(name, at, lost)| (name, at, scope.spawn(move || shown_over_udp(units, pictures, vec![*lost])))).collect();
+        started.into_iter().map(|(name, at, run)| (name, *at, run.join().unwrap())).collect()
+    });
+    for (name, at, shown) in &runs {
+        let missing: Vec<usize> = (20..90).filter(|n| !shown.contains(&Some(*n))).collect();
+        eprintln!("{name} of {at}: {} shown wrong, missing {missing:?}", shown.iter().filter(|s| s.is_none()).count());
+    }
+    for (name, _, shown) in &runs {
+        assert!(shown.iter().all(Option::is_some), "{name}: a wrong picture is shown: {shown:?}");
+        assert!((20..43).chain(61..=90).all(|n| shown.contains(&Some(n))), "{name}: {shown:?}");
+    }
 }
 
 /// Connects to the RTMP listener at `port` from this address and starts publishing `flv` at its speed, with no answer looked at.

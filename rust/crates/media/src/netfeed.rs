@@ -6,8 +6,9 @@ use crate::ffmpeg::err_text;
 use crate::rtmp;
 use crate::sound::{self, Sound};
 use ffmpeg_sys_next as ff;
+use std::cell::Cell;
 use std::collections::VecDeque;
-use std::ffi::{c_int, c_void, CStr, CString};
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::net::TcpListener;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -125,6 +126,56 @@ unsafe extern "C" fn interrupt(opaque: *mut c_void) -> c_int {
         return 1;
     }
     0
+}
+
+/// FFmpeg's name for the demuxer that reads RTSP.
+const RTSP: &CStr = c"rtsp";
+
+thread_local! {
+    /// How many times FFmpeg found RTP packets missing on this thread since `losses` was last asked.
+    static LOSSES: Cell<u32> = const { Cell::new(0) };
+}
+
+/// FFmpeg gives a picture with a piece missing like any other and only says so in its log, from inside the read.
+unsafe extern "C" fn hear_loss<V>(from: *mut c_void, level: c_int, format: *const c_char, values: V) {
+    if !format.is_null() && CStr::from_ptr(format).to_bytes().starts_with(b"RTP: missed ") {
+        LOSSES.set(LOSSES.get().saturating_add(1));
+    }
+    // SAFETY: the same function with its last argument, a va_list, named by the type the bindings have for it on this system
+    let print: unsafe extern "C" fn(*mut c_void, c_int, *const c_char, V) = std::mem::transmute(ff::av_log_default_callback as *const ());
+    print(from, level, format, values);
+}
+
+fn losses() -> u32 {
+    LOSSES.take()
+}
+
+/// Which pictures a lost packet broke. FFmpeg reads one packet at a time, so it's the picture the read gave, or the one after it.
+#[derive(Default)]
+struct Broken {
+    /// Packets were lost and no picture came since.
+    here: bool,
+    /// The picture before this one was the broken one, unless the beginning of this one is what's missing.
+    next: bool,
+    /// When the last sound was recorded and how long after the one before it.
+    sound: Option<(i64, i64)>,
+}
+
+impl Broken {
+    /// Sound recorded at `time` came, with `losses` on the way to it. Its own loss is no business of the picture.
+    fn sound(&mut self, time: i64, losses: u32) {
+        let step = self.sound.map_or(0, |(last, _)| time.saturating_sub(last));
+        let gap = self.sound.is_some_and(|(_, usual)| usual > 0 && step > usual + usual / 2);
+        self.here |= losses > u32::from(gap);
+        self.sound = Some((time, if gap { self.sound.map_or(0, |(_, usual)| usual) } else { step }));
+    }
+
+    /// Whether the picture that came, with `losses` on the way to it, is one to leave out.
+    fn picture(&mut self, data: &[u8], losses: u32) -> bool {
+        let (here, next) = (std::mem::take(&mut self.here) || losses > 0, std::mem::take(&mut self.next));
+        self.next = here;
+        here || next && !h264::has_first_slice(data)
+    }
 }
 
 struct Stopper(Arc<Control>);
@@ -425,6 +476,8 @@ pub struct NetFeed {
     rate: FrameRate,
     stated: Option<f64>,
     sound: Option<Track>,
+    /// Only for RTSP, the one stream here that FFmpeg puts together from RTP packets.
+    broken: Option<Broken>,
 }
 
 /// The sound of a stream on its way to who listens.
@@ -791,8 +844,8 @@ unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes) -
 }
 
 /// Opens the stream. An RTSP camera is read over TCP, or over UDP when it refused TCP before (remembered in `notes`). One that refuses
-/// the transport asked for (and, where it may have only hung up, does so twice) is asked with the other, then without its sound, and the transport that worked is remembered for
-/// the next open.
+/// the transport asked for (and, where it may have only hung up, does so twice) is asked with the other, then without its sound (where it
+/// may have hung up, only after one more try with it), and the transport that worked is remembered for the next open.
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
     let mut setup_code = None;
@@ -801,12 +854,12 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
         Err(error) if matches!(stream, NetworkStream::Rtsp { .. }) => error,
         done => return done,
     };
-    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and three more tries would only take longer
+    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and more tries would only take longer
     let (stopped, timed_out) = (control.stopped(), control.timed_out.load(Ordering::Acquire) || asked.elapsed() >= RTSP_QUIET);
     let ways: &[(Transport, bool)] = match setup_code {
         // FFmpeg says the same of a camera that hung up in the middle of the questions, which one more try the same way tells apart
         Some(ff::AVERROR_INVALIDDATA) if refuses_transport(ff::AVERROR_INVALIDDATA, stopped, timed_out) =>
-            &[(first, true), (first.other(), true), (first, false), (first.other(), false)],
+            &[(first, true), (first.other(), true), (first, true), (first, false), (first.other(), false)],
         Some(code) if refuses_transport(code, stopped, timed_out) => &[(first.other(), true), (first, false), (first.other(), false)],
         Some(code) if may_refuse_sound(code) && !stopped => &[(first, false)],
         _ => &[],
@@ -859,6 +912,10 @@ fn open_input(input: &mut Input, url: &CStr, format: &'static str, options: &[(&
     // SAFETY: FFmpeg's C API; the context made here is the Input's, which frees it
     unsafe {
         ff::av_max_alloc(MAX_ALLOC);
+        if format_name.as_c_str() == RTSP {
+            ff::av_log_set_callback(Some(hear_loss));
+            losses();
+        }
         let iformat = ff::av_find_input_format(format_name.as_ptr());
         if iformat.is_null() {
             return Err(other(format!("this FFmpeg has no {format} demuxer")));
@@ -918,7 +975,8 @@ fn describe(input: Input, notes: &NetworkNotes, patience: Duration) -> Result<Ne
             rate.stated(said);
         }
         let first_keyframe_by = now + FIRST_KEYFRAME_TIME.max(patience).as_nanos() as u64;
-        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by, last_picture: now, picture_time: None, patience, end: None, rate, stated, sound: None })
+        let broken = (CStr::from_ptr((*(*ctx).iformat).name) == RTSP).then(|| Broken { here: losses() > 0, ..Broken::default() });
+        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by, last_picture: now, picture_time: None, patience, end: None, rate, stated, sound: None, broken })
     }
 }
 
@@ -1009,7 +1067,15 @@ impl NetFeed {
                     let pkt = &*self.packet;
                     let ours = pkt.stream_index == self.video;
                     let size = pkt.size.max(0) as usize;
-                    let mut read = Read { ours, corrupt: ours && pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0, size, data: None, extradata: None, extradata_size: 0 };
+                    let broken = match &mut self.broken {
+                        Some(broken) if ours => !pkt.data.is_null() && broken.picture(std::slice::from_raw_parts(pkt.data, size), losses()),
+                        Some(broken) => {
+                            broken.sound(pkt.pts, losses());
+                            false
+                        }
+                        None => false,
+                    };
+                    let mut read = Read { ours, corrupt: ours && (broken || pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0), size, data: None, extradata: None, extradata_size: 0 };
                     if ours {
                         let mut side_size = 0usize;
                         let side = ff::av_packet_get_side_data(self.packet, ff::AVPacketSideDataType::AV_PKT_DATA_NEW_EXTRADATA, &mut side_size);
@@ -1280,6 +1346,22 @@ mod tests {
     fn other_listening_failures_stay_as_they_were() {
         assert!(matches!(listen_failed(1935, -13, Some(ErrorKind::PermissionDenied)), NetworkError::Failed(why) if why.contains("couldn't listen")));
         assert!(matches!(listen_failed(1935, -5, None), NetworkError::Failed(_)));
+    }
+
+    #[test]
+    fn a_lost_packet_of_sound_leaves_the_picture_alone() {
+        const WHOLE: &[u8] = &[0, 0, 0, 1, 0x65, 0x88];
+        const CUT: &[u8] = &[0, 0, 0, 1, 0x65, 0x44];
+        let mut broken = Broken::default();
+        for n in 0..5 {
+            broken.sound(n * 1024, 0);
+        }
+        broken.sound(6 * 1024, 1);
+        assert!(!broken.picture(WHOLE, 0), "the sound's own loss");
+        broken.sound(7 * 1024, 1);
+        assert!(broken.picture(WHOLE, 0), "sound came between the loss and its picture");
+        assert!(!broken.picture(WHOLE, 0), "the next one is whole");
+        assert!(broken.picture(WHOLE, 1) && broken.picture(CUT, 0) && !broken.picture(CUT, 0), "the next one lost its beginning");
     }
 
     #[test]

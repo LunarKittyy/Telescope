@@ -51,7 +51,7 @@ Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
 
 Needs
-: At least two of its streams running. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
+: At least two of its streams running, or one with **Cut out** on. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
 
 Pauses
 : While nothing goes to **Telescope** or that camera is off.

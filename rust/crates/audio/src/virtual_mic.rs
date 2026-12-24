@@ -142,21 +142,9 @@ pub fn fifo_path_in(runtime: Option<PathBuf>, temp: &Path) -> std::io::Result<Pa
 
 #[cfg(unix)]
 fn private_temp_dir(temp: &Path) -> std::io::Result<PathBuf> {
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
     // SAFETY: getuid has no failure mode
-    let uid = unsafe { libc::getuid() };
-    let path = temp.join(format!("telescope-{uid}"));
-    match std::fs::DirBuilder::new().mode(0o700).create(&path) {
-        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
-        _ => {}
-    }
-    // Someone else could have made it first in a shared temp folder: use it only if it's a real folder, ours, and closed
-    let st = std::fs::symlink_metadata(&path)?;
-    if !st.file_type().is_dir() || st.uid() != uid || st.mode() & 0o077 != 0 {
-        return Err(std::io::Error::other(format!(
-            "{} isn't a private folder of this user's, so the microphone won't use it", path.display())));
-    }
-    Ok(path)
+    let path = temp.join(format!("telescope-{}", unsafe { libc::getuid() }));
+    telescope_core::system::private_folder(&path).map(|()| path)
 }
 
 #[cfg(not(unix))]

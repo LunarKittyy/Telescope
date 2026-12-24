@@ -1274,7 +1274,12 @@ fn phone_step(step: PhoneStep, small: bool) -> Setup {
 
 /// Add a source on its cable step.
 fn cable_step(scene: CableScene, small: bool) -> Setup {
-    let mut setup = add_phone(false, true);
+    // The very first phone closes the dialog, so the one that pairs here is the second
+    let mut setup = add_phone_pairing(false, true, scene == CableScene::Done);
+    if scene == CableScene::Done {
+        setup.config["plugin_configs"]["connection"]["phones"][0]["id"] = json!("phone-2");
+        setup.config["plugin_configs"]["connection"]["selected_phone"] = json!("phone-2");
+    }
     let link = SceneLink { aoa: Some(scene), ..phone_link(false, true, false) };
     setup.services = Some(services_with(link, Changes { rule_asks: scene == CableScene::SetUpAsking, ..Changes::default() }));
     if small {

@@ -127,9 +127,12 @@ export component DialogFrame inherits Rectangle {
         width: parent.width;
         height: parent.height;
         capture-key-pressed(e) => { if (root.leaving) { accept } else { reject } }
-        // Escape is the press beside it: whatever Cancel does
+        // Escape is the press beside it: whatever Cancel does. One that can't be dismissed keeps it from the window behind
         key-pressed(e) => {
-            if (e.text == Key.Escape && root.dismissable) { root.dismiss(); return accept; }
+            if (e.text == Key.Escape) {
+                if (root.dismissable) { root.dismiss(); }
+                return accept;
+            }
             reject
         }
         capture-key-released(e) => { if (root.leaving) { accept } else { reject } }

@@ -2,10 +2,12 @@
 
 pub mod accessory;
 pub mod actions;
+pub mod admin_start;
 pub mod adb;
 pub mod audio;
 pub mod bar;
 pub mod bus;
+pub mod busy;
 pub mod canvas;
 pub mod clock;
 pub mod balance;
@@ -32,6 +34,7 @@ pub mod host;
 pub mod i18n;
 pub mod image;
 pub mod json;
+pub mod lan;
 pub mod launch;
 pub mod lens;
 pub mod machine;

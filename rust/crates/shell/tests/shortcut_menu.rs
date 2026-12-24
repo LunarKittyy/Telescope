@@ -227,6 +227,45 @@ fn a_card_header_switch_offers_a_shortcut() {
 }
 
 #[test]
+fn a_tiles_small_switch_offers_the_tiles_shortcut() {
+    telescope_shell::offscreen::install();
+    let source = r#"import { SwitchTile, Shortcuts } from "@ui-kit/ui-kit.slint";
+export { Shortcuts }
+export component W inherits Window {
+    width: 400px;
+    height: 200px;
+    in-out property <int> flips;
+    SwitchTile { x: 20px; y: 20px; width: 200px; text: "Auto level"; shortcut: "microphone.auto"; toggled(on) => { root.flips += 1; } }
+}"#;
+    let w = telescope_shell::compile::compile("tile.slint", source, vec![], "W").expect("the document compiles").create().unwrap();
+    let seen = Rc::new(RefCell::new(Vec::<String>::new()));
+    let s = seen.clone();
+    w.set_global_callback("Shortcuts", "add", move |args| {
+        if let Some(Value::String(a)) = args.first() {
+            s.borrow_mut().push(a.to_string());
+        }
+        Value::Void
+    }).unwrap();
+    w.set_global_callback("Shortcuts", "bindings-for", |_| {
+        Value::Model(slint::ModelRc::new(slint::VecModel::from(Vec::<Value>::new())))
+    }).unwrap();
+    w.set_global_property("Shortcuts", "available", Value::Bool(true)).unwrap();
+    w.show().unwrap();
+    telescope_shell::offscreen::draw(w.window(), 400.0, 200.0, 1.0);
+    // Down the tile's right end, where the switch is
+    let tile = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w, "Auto level").next().expect("the tile");
+    let (p, s) = (tile.absolute_position(), tile.size());
+    let switch = (p.x + s.width - 24.0, p.y + s.height / 2.0);
+    click(w.window(), switch.0, switch.1, PointerEventButton::Left);
+    assert_eq!(w.get_property("flips").unwrap(), Value::Number(1.0), "a left click still flips it");
+    click(w.window(), switch.0, switch.1, PointerEventButton::Right);
+    telescope_shell::offscreen::draw(w.window(), 400.0, 200.0, 1.0);
+    pick_item(w.window(), 0);
+    assert_eq!(*seen.borrow(), ["microphone.auto"]);
+    assert_eq!(w.get_property("flips").unwrap(), Value::Number(1.0));
+}
+
+#[test]
 fn controls_that_come_later_still_get_the_menu() {
     telescope_shell::offscreen::install();
     let w = telescope_shell::compile::compile("later.slint", LATER, vec![], "W").expect("the document compiles").create().unwrap();
