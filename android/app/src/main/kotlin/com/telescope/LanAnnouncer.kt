@@ -23,7 +23,7 @@ class LanAnnouncer(private val context: Context) {
             setAttribute("id", PairedComputers.phoneId(context))
         }
         val l = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(info: NsdServiceInfo) {}
+            override fun onServiceRegistered(info: NsdServiceInfo) { announced = true }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) {
                 android.util.Log.w(TAG, "NSD registration failed: $code")
                 forget(this)  // so the next start() tries again instead of thinking it's announced
@@ -39,15 +39,20 @@ class LanAnnouncer(private val context: Context) {
         }
     }
 
+    // Announced, or meant not to be
+    val settled: Boolean get() = announced || StreamPrefs.localOnly(context)
+    @Volatile private var announced = false
+
     @Synchronized
     private fun forget(l: NsdManager.RegistrationListener) {
-        if (listener === l) listener = null
+        if (listener === l) { listener = null; announced = false }
     }
 
     @Synchronized
     fun stop() {
         val l = listener ?: return
         listener = null
+        announced = false
         val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
         try { nsd.unregisterService(l) } catch (_: Exception) {}
     }

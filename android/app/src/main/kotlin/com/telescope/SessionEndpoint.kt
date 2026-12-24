@@ -114,7 +114,8 @@ object SessionEndpoint {
 
     private const val STOPPED_HOLD_MS = 6_000L  // the computer asks within a second or two of its stream ending
 
-    private const val REBIND_MS = 3_000L  // while held, a server that isn't listening (port busy, say) is retried this often
+    private const val RETRY_MS = 3_000L  // while held, what isn't right (port busy, storage full, no announcement) is tried again this often
+    private const val CHECK_MS = 60_000L  // and with all of it right, only a look whether the server still listens
 
     private val owners = mutableSetOf<String>()
     private var server: SessionServer? = null
@@ -146,16 +147,28 @@ object SessionEndpoint {
         presence?.hint()
         bindSoon(app)
         if (watchdog == null) {
-            watchdog = java.util.Timer("session-rebind", true).apply {
-                schedule(object : java.util.TimerTask() {
-                    override fun run() {
-                        storageFull = !PhoneTls.save(app) or !PairedComputers.save(app)
-                        rebind(app)
-                    }
-                }, REBIND_MS, REBIND_MS)
-            }
+            watchdog = java.util.Timer("session-rebind", true)
+            checkIn(app, RETRY_MS)
+            // On the worker: whoever changes the pairings holds their lock, which the ones holding this lock ask for
+            pairingsChanged = { binder.value.execute { synchronized(this) { checkIn(app, RETRY_MS) } } }.also(PairedComputers::addListener)
         }
     }
+
+    private var nextCheck: java.util.TimerTask? = null
+    private var pairingsChanged: (() -> Unit)? = null  // they may not have fitted in the storage
+
+    private fun checkIn(app: Context, ms: Long) {
+        nextCheck?.cancel()
+        nextCheck = object : java.util.TimerTask() {
+            override fun run() {
+                storageFull = !PhoneTls.save(app) or !PairedComputers.save(app)
+                rebind(app)
+                synchronized(this@SessionEndpoint) { if (nextCheck === this) checkIn(app, if (storageFull || !settled) RETRY_MS else CHECK_MS) }
+            }
+        }.also { watchdog?.schedule(it, ms) }
+    }
+
+    private val settled: Boolean get() = server?.listening == true && !oldPortMissing && announcer?.settled == true
 
     // A stream just stopped: keep answering /v1/ping for a bit even if the app leaves the screen right away.
     @Synchronized
@@ -264,6 +277,9 @@ object SessionEndpoint {
         presenceDegraded = false
         watchdog?.cancel()
         watchdog = null
+        nextCheck = null
+        pairingsChanged?.let(PairedComputers::removeListener)
+        pairingsChanged = null
         server?.stop()
         server = null
         portBusy = false
