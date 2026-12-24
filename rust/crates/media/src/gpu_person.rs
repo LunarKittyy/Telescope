@@ -18,9 +18,9 @@ const ROOM: u64 = (4 + 4 * PIXELS as u64) * 16;
 /// The size of person.wgsl's Frame.
 const SETTINGS: u64 = 128;
 /// Pictures' worth of room the shader works in after the layers' own.
-const WORK: usize = 10;
-/// The layers of what the composite reads, as person.wgsl's lines_down, carry and hairs fill them.
-const LAYERS: u32 = 5;
+const WORK: usize = 8;
+/// The layers of what the composite reads, as person.wgsl's lines_down and carry fill them.
+const LAYERS: u32 = 4;
 const NONE: u32 = u32::MAX;
 /// A card that takes longer than this for one mask leaves the finding to the processor.
 const SLOWEST: std::time::Duration = std::time::Duration::from_millis(10);
@@ -312,7 +312,7 @@ impl PersonKit {
         after.push((make("mend"), back));
         after.extend(fitted.iter().cloned().chain([make("lines_down")]).map(|pipeline| (pipeline, back)));
         after.insert(after.len() - 4, (make("pull_in"), there));
-        after.extend(["beside", "blocks", "blocks_around", "carry", "uneven", "blocks", "blocks_around", "hairs"].map(|entry| (make(entry), back)));
+        after.extend(["beside", "blocks", "blocks_around", "carry"].map(|entry| (make(entry), back)));
         Ok(PersonKit { layers, before: ["shrink", "recall"].map(make), answer: make("answer"), learn: [("free", Over::View), ("look_round", Over::Room), ("light", Over::Once), ("learn", Over::Room)].map(|(entry, over)| (make(entry), over)), certain: make("certain"), after, whole_room: make("whole_room"), net_group, picture_layout, data, took: std::time::Duration::ZERO })
     }
 

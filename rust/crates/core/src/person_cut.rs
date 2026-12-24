@@ -38,7 +38,7 @@ const COLOUR: f32 = 2.0;
 /// The model's word up to the first is room and from the second on a person: half sure is what lets a room shine through.
 const DECIDED: (f32, f32) = (0.3, 0.7);
 /// An answer this certain is of a picture the right way up.
-const FINE: f32 = 0.9;
+const FINE: f32 = 0.8;
 /// How much more certain another way up has to be. Going back to upright takes none.
 const LEAD: f32 = 0.1;
 /// How long the ways up are left alone after none of the others was better.

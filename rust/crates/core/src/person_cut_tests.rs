@@ -226,7 +226,7 @@ fn someone_lying_down_is_stood_up_within_a_few_pictures_and_stays_so() {
 #[test]
 fn ways_up_that_are_no_better_are_only_tried_once_a_second() {
     let mut up = WayUp::default();
-    let taken = ways_taken(&mut up, [0.8, 0.85, 0.85, 0.85], 0, 100);
+    let taken = ways_taken(&mut up, [0.7, 0.75, 0.75, 0.75], 0, 100);
     assert_eq!(up.way(), 0, "a little better isn't enough");
     let looks = taken.iter().filter(|way| **way != 0).count();
     assert!((12..=24).contains(&looks), "{looks} looks in ten seconds");
@@ -414,11 +414,20 @@ fn the_wall_does_not_come_along_in_a_half_covered_pixel() {
 }
 
 #[test]
-fn a_highlight_in_the_walls_colour_makes_no_hole() {
-    // Three pixels of the mask inside the figure, under a dark rim, something is as bright as the wall
-    let frame = drawn(|x, y| if x < 640 || ((655..675).contains(&x) && (340..380).contains(&y)) { 190 } else { 60 });
-    let share = share(&fitted(&frame, from_column(128), &PersonCut::default()), &frame);
-    assert!((340..380).all(|y| share[y * 1280 + 650..][..100].iter().all(|v| *v > 240)));
+fn only_a_small_hole_with_person_all_around_it_is_filled_again() {
+    const W: usize = 32;
+    let first: Vec<f32> = (0..W * 24).map(|i| if i % W < 28 { 0.9 } else { 0.1 }).collect();
+    // A highlight's hole, one that is too big for a highlight, and a bay that is open to the room
+    let taken = [(4..8, 4..7), (4..18, 11..22), (22..28, 4..7)];
+    let mut mask = first.clone();
+    for (across, down) in taken.clone() {
+        down.for_each(|y| mask[y * W..][across.clone()].fill(0.0));
+    }
+    let left = mask.clone();
+    mended(&mut mask, &first, W);
+    assert!((4..7).all(|y| mask[y * W + 4..y * W + 8].iter().all(|v| *v == 0.9)));
+    assert!(mask[16 * W + 11] == 0.0 && (4..7).all(|y| mask[y * W + 22..y * W + 28].iter().all(|v| *v < 0.2)));
+    assert!((0..W * 24).all(|i| mask[i] >= left[i] && (first[i] > 0.5 || mask[i] == first[i])), "nothing is taken and no room comes in");
 }
 
 #[test]
