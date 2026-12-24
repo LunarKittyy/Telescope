@@ -3182,6 +3182,9 @@ msgstr "Lukisan cahaya"
 msgid "Lighter"
 msgstr "Lebih terang"
 
+msgid "Lighter cameras"
+msgstr ""
+
 msgid "Lighter effects"
 msgstr "Efek lebih ringan"
 
@@ -8852,6 +8855,9 @@ msgstr "Saat tidak ada aplikasi yang menggunakan kamera (meskipun saya yang memu
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Saat tidak ada aplikasi yang menggunakan kamera (hanya jika Telescope yang memulai stream)"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "Saat perangkat siap"
 
@@ -10172,6 +10178,11 @@ msgstr[0] "{n} frame"
 #, python-brace-format
 msgid "{n} in all"
 msgstr "{n} total"
+
+#, python-brace-format
+msgid "{n} is smaller to keep the main one smooth"
+msgid_plural "{n} are smaller to keep the main one smooth"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} min"

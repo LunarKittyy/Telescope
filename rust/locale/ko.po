@@ -3182,6 +3182,9 @@ msgstr "라이트 페인팅"
 msgid "Lighter"
 msgstr "밝게"
 
+msgid "Lighter cameras"
+msgstr ""
+
 msgid "Lighter effects"
 msgstr "가벼운 효과"
 
@@ -8852,6 +8855,9 @@ msgstr "카메라를 사용하는 앱이 없을 때(직접 스트림을 시작�
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "카메라를 사용하는 앱이 없을 때(Telescope에서 스트림을 시작한 경우에만)"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "기기가 준비될 때"
 
@@ -10172,6 +10178,11 @@ msgstr[0] "{n} 프레임"
 #, python-brace-format
 msgid "{n} in all"
 msgstr "총 {n}개"
+
+#, python-brace-format
+msgid "{n} is smaller to keep the main one smooth"
+msgid_plural "{n} are smaller to keep the main one smooth"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} min"

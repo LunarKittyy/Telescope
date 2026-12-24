@@ -3188,6 +3188,9 @@ msgstr "Işıkla boyama"
 msgid "Lighter"
 msgstr "Daha açık"
 
+msgid "Lighter cameras"
+msgstr ""
+
 msgid "Lighter effects"
 msgstr "Daha hafif efektler"
 
@@ -8870,6 +8873,9 @@ msgstr "Kamerayı hiçbir uygulama kullanmadığında (yayını ben başlatmış
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Kamerayı hiçbir uygulama kullanmadığında (sadece yayını Telescope başlattıysa)"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "Cihaz hazır olduğunda"
 
@@ -10194,6 +10200,12 @@ msgstr[1] "{n} kare"
 #, python-brace-format
 msgid "{n} in all"
 msgstr "toplam {n}"
+
+#, python-brace-format
+msgid "{n} is smaller to keep the main one smooth"
+msgid_plural "{n} are smaller to keep the main one smooth"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} min"

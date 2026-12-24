@@ -3182,6 +3182,9 @@ msgstr "ライトペインティング"
 msgid "Lighter"
 msgstr "明るめ"
 
+msgid "Lighter cameras"
+msgstr ""
+
 msgid "Lighter effects"
 msgstr "軽い効果"
 
@@ -8852,6 +8855,9 @@ msgstr "どのアプリもカメラを使用していないとき（手動でス
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "どのアプリもカメラを使用していないとき（Telescopeがストリームを開始した場合のみ）"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "デバイスの準備完了時"
 
@@ -10172,6 +10178,11 @@ msgstr[0] "{n}フレーム"
 #, python-brace-format
 msgid "{n} in all"
 msgstr "計{n}"
+
+#, python-brace-format
+msgid "{n} is smaller to keep the main one smooth"
+msgid_plural "{n} are smaller to keep the main one smooth"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} min"

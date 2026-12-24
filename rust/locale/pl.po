@@ -3194,6 +3194,9 @@ msgstr "Malowanie światłem"
 msgid "Lighter"
 msgstr "Jaśniejsze"
 
+msgid "Lighter cameras"
+msgstr ""
+
 msgid "Lighter effects"
 msgstr "Lżejsze efekty"
 
@@ -8888,6 +8891,9 @@ msgstr "Gdy żadna aplikacja nie używa kamery (nawet jeśli to ja uruchomiłem 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Gdy żadna aplikacja nie używa kamery (tylko jeśli Telescope uruchomił strumień)"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "Gdy urządzenie jest gotowe"
 
@@ -10216,6 +10222,13 @@ msgstr[2] "{n} klatek"
 #, python-brace-format
 msgid "{n} in all"
 msgstr "łącznie {n}"
+
+#, python-brace-format
+msgid "{n} is smaller to keep the main one smooth"
+msgid_plural "{n} are smaller to keep the main one smooth"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 #, python-brace-format
 msgid "{n} min"

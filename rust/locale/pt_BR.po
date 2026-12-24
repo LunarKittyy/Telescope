@@ -3188,6 +3188,9 @@ msgstr "Pintura com luz"
 msgid "Lighter"
 msgstr "Mais claro"
 
+msgid "Lighter cameras"
+msgstr ""
+
 msgid "Lighter effects"
 msgstr "Efeitos mais leves"
 
@@ -8870,6 +8873,9 @@ msgstr "Quando nenhum app usar a câmera (mesmo que eu tenha iniciado a transmis
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Quando nenhum app usar a câmera (apenas se o Telescope iniciou a transmissão)"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "Quando o dispositivo estiver pronto"
 
@@ -10194,6 +10200,12 @@ msgstr[1] "{n} quadros"
 #, python-brace-format
 msgid "{n} in all"
 msgstr "{n} no total"
+
+#, python-brace-format
+msgid "{n} is smaller to keep the main one smooth"
+msgid_plural "{n} are smaller to keep the main one smooth"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} min"
