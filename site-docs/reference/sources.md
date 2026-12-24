@@ -103,6 +103,10 @@ Microphone
 Not listed
 : Telescope's own virtual cameras and others like OBS Virtual Camera. You can hide a camera you don't use with the eye button{{ <button_icon name="eye" /> }} in the **Sources**{{ <button_icon name="devices" /> }} tab. To hide them all, switch off **Webcams** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
+{% <upcoming version="5.5.0"> %}
+On Linux **OBS Virtual Camera** is listed while OBS sends to it.
+{% </upcoming> %}
+
 {% <pictures> %}
 {{ <picture src="steps/sources-eye-off.webp" alt="The Sources page in settings with the crossed-out eye next to a hidden webcam outlined" /> }}
 {% </pictures> %}
@@ -150,7 +154,7 @@ On Linux this is called **PipeWire input**. It takes the picture of any program 
 
 Another app's screen share, a picture meant for one particular program and Telescope's own cameras aren't listed. Webcams are in the source picker without this.
 
-A program has to offer an ordinary 8-bit RGB picture. One that only has compressed or YUV video isn't listed. OBS can only send its picture here on Windows, with a Spout plugin. On Linux it reads from PipeWire but doesn't share anything there.
+A program has to offer an ordinary 8-bit RGB picture. One that only has compressed or YUV video isn't listed. OBS can only send its picture here on Windows, with a Spout plugin. On Linux use [its virtual camera](@/guides/obs.md#from-obs).
 {% </upcoming> %}
 
 ## iPhone with LensLink {#lenslink}

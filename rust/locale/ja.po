@@ -4062,6 +4062,12 @@ msgstr "連写する写真の枚数です。"
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "露出ブラケットの枚数です。映像の露出を中心に、均等に広げて撮影します。"
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "OK"
 
@@ -6306,6 +6312,12 @@ msgstr "LensLinkでカメラを開始"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "自動調整で確認する映像を取得するため、先にストリームを開始してください。"
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
 
 msgid "Start this camera next to the ones that stream."
 msgstr ""

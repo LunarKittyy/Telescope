@@ -4071,6 +4071,12 @@ msgstr "बर्स्ट में फ़ोटो की संख्या."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "एक्सपोज़र ब्रैकेट में कितनी फ़ोटो हों, जो वीडियो के एक्सपोज़र के आसपास बराबर बाँटी जाएँ."
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "ठीक है"
 
@@ -6320,6 +6326,12 @@ msgstr "LensLink में कैमरा शुरू करें"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "पहले स्ट्रीम शुरू करें ताकि ऑटो के पास देखने के लिए कोई तस्वीर हो."
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
 
 msgid "Start this camera next to the ones that stream."
 msgstr ""

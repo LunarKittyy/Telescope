@@ -4062,6 +4062,12 @@ msgstr "Jumlah foto dalam bidikan beruntun."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Jumlah foto dalam bracket eksposur, dibagi merata di sekitar eksposur video."
 
+msgid "OBS isn't sending a picture"
+msgstr ""
+
+msgid "OBS isn't sending a picture. Start its virtual camera to continue."
+msgstr ""
+
 msgid "OK"
 msgstr "Oke"
 
@@ -6306,6 +6312,12 @@ msgstr "Mulai kamera di LensLink"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Mulai streaming terlebih dahulu agar Otomatis memiliki gambar untuk dilihat."
+
+msgid "Start the virtual camera in OBS or pick another camera."
+msgstr ""
+
+msgid "Start the virtual camera in OBS."
+msgstr ""
 
 msgid "Start this camera next to the ones that stream."
 msgstr ""
