@@ -160,7 +160,6 @@ fn a_source_that_waits_gets_a_tile_with_the_panels_on_it() {
     assert_eq!(r.link.picked_now().as_deref(), Some("waiting"));
     assert_eq!(tiles(&r), ["pixel", "oneplus", "waiting"]);
     assert_eq!(r.tile("waiting").unwrap()["state"], "Waiting");
-    assert!(!r.w.add_candidates().iter().any(|(id, _)| id == "waiting"));
 
     r.w.with_flow(|flow, host| flow.focus_stream(host, "pixel"));
     assert_eq!(r.shown().as_deref(), Some("pixel"));

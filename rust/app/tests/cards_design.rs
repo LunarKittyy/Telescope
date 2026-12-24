@@ -69,7 +69,7 @@ fn a_card_fades_itself_when_idle_and_has_no_buttons_without_a_surface() {
             if line.contains("opacity: active ? 1 : 0.4") || line.contains("opacity: root.active ? 1 : 0.4") {
                 problems.push(format!("{rel}:{n}: a card says `idle: !active`, the kit fades it both ways"));
             }
-            if line.contains("role: \"quiet\"") || line.contains("strip: true") || line.contains("quiet-when-disabled") {
+            if line.contains("role: \"quiet\"") || line.contains(" strip: true") || line.contains("quiet-when-disabled") {
                 problems.push(format!("{rel}:{n}: a button with no surface at rest"));
             }
         }

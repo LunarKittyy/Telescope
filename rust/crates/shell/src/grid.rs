@@ -1,0 +1,243 @@
+//! The cameras picked in the Cameras window: what Start starts, and which virtual camera each goes to. What streams right now is
+//! Sessions' to know.
+//!
+//! One camera alone is always the source the picker shows, so with one camera nobody has to think about the grid.
+
+use telescope_core::config::GridCamera;
+use crate::stream_flow::MAX_SLOTS;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Grid {
+    cameras: Vec<GridCamera>,
+}
+
+impl Grid {
+    /// The saved cameras, or just the picked source on the first virtual camera when there are none (settings from before 5.6).
+    pub fn load(saved: &[GridCamera], picked: Option<&str>) -> Grid {
+        let mut grid = Grid::default();
+        for camera in saved.iter().filter(|c| !c.source.is_empty()) {
+            if grid.holds(&camera.source) {
+                continue;
+            }
+            let output = camera.output.filter(|&n| n < MAX_SLOTS && grid.at(n).is_none()).or_else(|| grid.free());
+            if output.is_some() {
+                grid.cameras.push(GridCamera { output, ..camera.clone() });
+            }
+        }
+        if grid.cameras.len() < 2 {
+            grid.show(None, picked);
+        }
+        grid
+    }
+
+    /// What to save: nothing while it's one camera on the first virtual camera, as the picked source says that already.
+    pub fn saved(&self) -> Vec<GridCamera> {
+        match self.cameras.as_slice() {
+            [only] if only.output == Some(0) => Vec::new(),
+            cameras => cameras.to_vec(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.cameras.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.cameras.is_empty()
+    }
+
+    pub fn holds(&self, source: &str) -> bool {
+        self.cameras.iter().any(|c| c.source == source)
+    }
+
+    /// The camera that goes to this virtual camera.
+    pub fn at(&self, output: u32) -> Option<&GridCamera> {
+        self.cameras.iter().find(|c| c.output == Some(output))
+    }
+
+    pub fn output_of(&self, source: &str) -> Option<u32> {
+        self.cameras.iter().find(|c| c.source == source)?.output
+    }
+
+    /// The virtual camera of the only one there is, whatever it streams from.
+    pub fn only_output(&self) -> Option<u32> {
+        match self.cameras.as_slice() {
+            [only] => only.output,
+            _ => None,
+        }
+    }
+
+    pub fn takes(&self, output: u32) -> bool {
+        self.at(output).is_some()
+    }
+
+    /// Every source in it, by virtual camera.
+    pub fn sources(&self) -> Vec<String> {
+        let mut cameras: Vec<&GridCamera> = self.cameras.iter().collect();
+        cameras.sort_by_key(|c| c.output.unwrap_or(u32::MAX));
+        cameras.into_iter().map(|c| c.source.clone()).collect()
+    }
+
+    /// The lowest virtual camera nothing goes to.
+    pub fn free(&self) -> Option<u32> {
+        (0..MAX_SLOTS).find(|&n| self.at(n).is_none())
+    }
+
+    /// This source goes to this virtual camera, in place of the one there. True if that changed anything.
+    pub fn put(&mut self, source: &str, output: u32) -> bool {
+        if source.is_empty() || output >= MAX_SLOTS || self.output_of(source) == Some(output) {
+            return false;
+        }
+        self.cameras.retain(|c| c.source != source && c.output != Some(output));
+        self.cameras.push(GridCamera { source: source.into(), output: Some(output), name: String::new() });
+        true
+    }
+
+    /// Another camera, on the first free virtual camera. None when they're all taken.
+    pub fn add(&mut self, source: &str) -> Option<u32> {
+        if let Some(output) = self.output_of(source) {
+            return Some(output);
+        }
+        let output = self.free()?;
+        self.put(source, output).then_some(output)
+    }
+
+    /// The picker moved from prev to new: one that's in here is only shown, any other takes prev's place.
+    pub fn show(&mut self, prev: Option<&str>, new: Option<&str>) {
+        let Some(new) = new.filter(|id| !id.is_empty() && !self.holds(id)) else { return };
+        let place = self.only_output().or_else(|| prev.and_then(|id| self.output_of(id))).or_else(|| self.free());
+        if let Some(output) = place {
+            self.put(new, output);
+        }
+    }
+
+    pub fn remove(&mut self, source: &str) -> bool {
+        let before = self.cameras.len();
+        self.cameras.retain(|c| c.source != source);
+        self.cameras.len() != before
+    }
+
+    /// The two virtual cameras' sources change places; one of them may have none.
+    pub fn swap(&mut self, a: u32, b: u32) {
+        for camera in &mut self.cameras {
+            camera.output = match camera.output {
+                Some(n) if n == a => Some(b),
+                Some(n) if n == b => Some(a),
+                other => other,
+            };
+        }
+    }
+
+    /// The same phone is back under a new id.
+    pub fn follow(&mut self, old: &str, new: &str) {
+        if self.remove_twin(old, new) {
+            return;
+        }
+        for camera in self.cameras.iter_mut().filter(|c| c.source == old) {
+            camera.source = new.into();
+        }
+    }
+
+    /// With both in here already, the old one's place is the new one's.
+    fn remove_twin(&mut self, old: &str, new: &str) -> bool {
+        let (Some(place), true) = (self.output_of(old), self.holds(new)) else { return false };
+        self.remove(old);
+        self.put(new, place);
+        true
+    }
+
+    pub fn name_of(&self, source: &str) -> Option<String> {
+        self.cameras.iter().find(|c| c.source == source).map(|c| c.name.clone())
+    }
+
+    /// What the source is called now. True if that's news.
+    pub fn name(&mut self, source: &str, name: &str) -> bool {
+        let camera = self.cameras.iter_mut().find(|c| c.source == source && c.name != name);
+        camera.map(|c| c.name = name.into()).is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn camera(source: &str, output: u32) -> GridCamera {
+        GridCamera { source: source.into(), output: Some(output), name: String::new() }
+    }
+
+    fn grid(cameras: &[(&str, u32)]) -> Grid {
+        Grid { cameras: cameras.iter().map(|(s, n)| camera(s, *n)).collect() }
+    }
+
+    fn places(grid: &Grid) -> Vec<(u32, String)> {
+        (0..MAX_SLOTS).filter_map(|n| Some((n, grid.at(n)?.source.clone()))).collect()
+    }
+
+    #[test]
+    fn settings_without_cameras_are_the_picked_source_on_the_first_one_and_save_nothing() {
+        let grid = Grid::load(&[], Some("phone"));
+        assert_eq!(places(&grid), [(0, "phone".into())]);
+        assert!(grid.saved().is_empty());
+        assert!(Grid::load(&[], None).is_empty());
+    }
+
+    #[test]
+    fn a_saved_grid_comes_back_as_it_was() {
+        let saved = [camera("a", 2), camera("b", 0)];
+        assert_eq!(Grid::load(&saved, Some("c")).saved(), saved, "a pick that isn't in it changes nothing at start");
+        assert_eq!(Grid::load(&[camera("a", 2)], Some("a")).saved(), [camera("a", 2)], "one that was moved stays there");
+        assert_eq!(places(&Grid::load(&[camera("a", 2)], Some("b"))), [(2, "b".into())], "one alone is whatever is picked");
+    }
+
+    #[test]
+    fn a_damaged_grid_keeps_each_source_once_and_each_on_its_own() {
+        let none = GridCamera { source: "d".into(), output: None, name: String::new() };
+        let saved = [camera("a", 1), camera("a", 2), camera("b", 1), camera("", 3), camera("c", 40), none, camera("e", 0)];
+        assert_eq!(places(&Grid::load(&saved, None)), [(0, "b".into()), (1, "a".into()), (2, "c".into()), (3, "d".into())]);
+    }
+
+    #[test]
+    fn picking_a_source_takes_the_shown_ones_place_unless_its_in_already() {
+        let mut one = grid(&[("a", 0)]);
+        one.show(Some("a"), Some("b"));
+        assert_eq!(places(&one), [(0, "b".into())]);
+        let mut several = grid(&[("a", 0), ("b", 2)]);
+        several.show(Some("a"), Some("b"));
+        assert_eq!(places(&several), [(0, "a".into()), (2, "b".into())], "only shown");
+        several.show(Some("b"), Some("c"));
+        assert_eq!(places(&several), [(0, "a".into()), (2, "c".into())]);
+        several.show(Some("gone"), Some("d"));
+        assert_eq!(places(&several), [(0, "a".into()), (1, "d".into()), (2, "c".into())], "nothing to replace: next to them");
+        several.show(Some("a"), None);
+        assert_eq!(several.len(), 3);
+    }
+
+    #[test]
+    fn a_source_is_only_ever_on_one_virtual_camera() {
+        let mut g = grid(&[("a", 0), ("b", 1)]);
+        assert!(g.put("a", 1));
+        assert_eq!(places(&g), [(1, "a".into())]);
+        assert!(!g.put("a", 1) && !g.put("", 0) && !g.put("c", MAX_SLOTS));
+        assert_eq!((g.add("a"), g.add("c"), g.add("d"), g.add("e"), g.add("f")), (Some(1), Some(0), Some(2), Some(3), None));
+    }
+
+    #[test]
+    fn swapping_moves_one_to_an_empty_place_too() {
+        let mut g = grid(&[("a", 0), ("b", 1)]);
+        g.swap(0, 1);
+        assert_eq!(places(&g), [(0, "b".into()), (1, "a".into())]);
+        g.swap(1, 3);
+        assert_eq!(places(&g), [(0, "b".into()), (3, "a".into())]);
+        assert_eq!(g.sources(), ["b", "a"]);
+    }
+
+    #[test]
+    fn a_phone_back_under_a_new_id_keeps_its_place() {
+        let mut g = grid(&[("old", 1), ("b", 0)]);
+        g.follow("old", "new");
+        assert_eq!(places(&g), [(0, "b".into()), (1, "new".into())]);
+        g.put("old", 3);
+        g.follow("old", "new");
+        assert_eq!(places(&g), [(0, "b".into()), (3, "new".into())]);
+    }
+}

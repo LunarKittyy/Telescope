@@ -188,9 +188,6 @@ msgstr "オールドレンズや拡散フィルターのように、明るい部
 msgid "Add a source"
 msgstr "ソースを追加"
 
-msgid "Add camera"
-msgstr "カメラを追加"
-
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "中域のディテールにコントラストを加えて平板な映像にメリハリを付けます。0未満にすると柔らかい印象になります。"
 
@@ -218,6 +215,9 @@ msgstr "分身、透明マント、ライトペインティング、レトロ風
 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "ソースを追加して1つ選び、Wi-FiまたはUSBでスマートフォンに接続します。"
+
+msgid "Add the virtual cameras this one needs."
+msgstr ""
 
 #, python-brace-format
 msgid "Add {name}"
@@ -833,6 +833,9 @@ msgstr "カメラ {id}（背面）"
 msgid "Camera {id} (front)"
 msgstr "カメラ {id}（前面）"
 
+msgid "Cameras"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr "カメラとUSB接続"
 
@@ -906,6 +909,9 @@ msgstr "カードの順序"
 msgid "Centre cross"
 msgstr "中央クロス"
 
+msgid "Change"
+msgstr ""
+
 msgid "Change address"
 msgstr ""
 
@@ -939,6 +945,10 @@ msgstr "このショートカットのキーを変更します。"
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "カラー ホイール、カーブ、LUTファイルを使って映像の見た目を変更します。"
+
+#, python-brace-format
+msgid "Change what goes to {camera}"
+msgstr ""
 
 msgid "Channel"
 msgstr "チャンネル"
@@ -1023,6 +1033,9 @@ msgstr "選択"
 msgid "Choose APK"
 msgstr "APKを選択"
 
+msgid "Choose a phone, a webcam or another source."
+msgstr ""
+
 msgid "Choose a picture"
 msgstr "画像を選択"
 
@@ -1032,6 +1045,9 @@ msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "待機画面を選択"
+
+msgid "Choose another source for this camera."
+msgstr ""
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
 msgstr "アプリの動きの量を選びます。「システムと同じ」は、お使いのデスクトップのアニメーション設定に従います。"
@@ -1044,6 +1060,9 @@ msgstr "画像を選択"
 
 msgid "Choose the picture apps see on the virtual camera while nothing is streaming."
 msgstr "何もストリーミングしていない間に、アプリが仮想カメラで認識する画像を選択します。"
+
+msgid "Choose what goes to each virtual camera and stream several at the same time."
+msgstr ""
 
 msgid "Choose what turns the sign on."
 msgstr "サインを点灯させる条件を選択します。"
@@ -1138,6 +1157,9 @@ msgstr "分身パーティー"
 
 msgid "Close"
 msgstr "閉じる"
+
+msgid "Close the list"
+msgstr ""
 
 msgid "Close the setup guide"
 msgstr "セットアップ ガイドを閉じる"
@@ -1495,6 +1517,10 @@ msgid "Couldn't start the phone's camera"
 msgstr "スマートフォンのカメラを開始できませんでした"
 
 #, python-brace-format
+msgid "Couldn't start {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start {n} plugin"
 msgid_plural "Couldn't start {n} plugins"
 msgstr[0] "{n}個のプラグインを開始できませんでした"
@@ -1839,6 +1865,9 @@ msgstr "画像をドラッグして領域を指定してください。Escでキ
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "プレビュー上をドラッグして監視場所を指定します。最大4か所まで指定できます。"
+
+msgid "Drag it onto another camera to swap them."
+msgstr ""
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "四隅をドラッグして位置を合わせ、Enterキーを押してください。Escでキャンセルします。"
@@ -2429,9 +2458,6 @@ msgstr "1行戻ります。"
 msgid "Go back to metering the exposure on your face."
 msgstr "顔の露出測光に戻ります。"
 
-msgid "Go back to one camera. Use Add camera to set up the others again."
-msgstr "カメラを1台に戻します。他のカメラを再度設定するには「カメラを追加」を使用してください。"
-
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamストリームを開始してください（mobcam://localhost:7790）"
 
@@ -2922,6 +2948,12 @@ msgstr "アイリス"
 msgid "Is this {name} again?"
 msgstr "これは再び「{name}」ですか？"
 
+msgid "It couldn't start."
+msgstr ""
+
+msgid "It isn't connected."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
@@ -3046,6 +3078,9 @@ msgstr "肌や壁を滑らかに保つため、この値より細かいディテ
 
 msgid "Leave the layout"
 msgstr "レイアウトを維持"
+
+msgid "Leave this camera empty. The source stays in your sources."
+msgstr ""
 
 msgid "Left"
 msgstr "左"
@@ -3968,6 +4003,9 @@ msgstr "「{text}」に一致するものはありません。単語数を減ら
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "変更の必要はありません。「自動」による以前の変更は元に戻されました。"
 
+msgid "Nothing picked"
+msgstr ""
+
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr "何も表示されませんか？別のケーブルを試してください。充電専用のケーブルもあります。スマートフォンでUSBの通知をタップし、「ファイル転送」を選ぶと、コンピューターから認識できるようになります。その後は、Telescopeがこのケーブルで接続します。"
 
@@ -4504,6 +4542,9 @@ msgstr "アプリでTelescopeを選んでください"
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "グレードの上に適用する.cube LUTファイルを選択します。"
 
+msgid "Pick a camera"
+msgstr ""
+
 msgid "Pick a control and the key for it"
 msgstr "コントロールと対応するキーを選択します"
 
@@ -5012,6 +5053,9 @@ msgstr "このコンピューターのUSBルールではアクセスできない
 
 msgid "Remove the download?"
 msgstr "ダウンロードを削除しますか？"
+
+msgid "Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."
+msgstr ""
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "輪郭や肌から背景色の映り込みを除去します。"
@@ -5666,6 +5710,10 @@ msgstr "仮想カメラ、そのサイズ、追加のカメラ、映像とマイ
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "仮想カメラ、スマートフォン版アプリ、ペアリングを順を追って設定します。"
 
+#, python-brace-format
+msgid "Set up {camera}"
+msgstr ""
+
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AIアプリに許可される操作をデフォルトに戻します。アクティビティ ログと取り消し履歴はリセットされません。"
 
@@ -5875,6 +5923,9 @@ msgstr "別のデバイスの画面やスマートホームの照明を使って
 
 msgid "Show the people around you that your camera or microphone is in use."
 msgstr "カメラやマイクが使用中であることを周囲の人に知らせます。"
+
+msgid "Show the running cameras together on Telescope."
+msgstr ""
 
 msgid "Show the sign on a web page"
 msgstr "ウェブページにサインを表示"
@@ -6226,8 +6277,15 @@ msgstr "LensLinkでカメラを開始"
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "自動調整で確認する映像を取得するため、先にストリームを開始してください。"
 
+msgid "Start this camera next to the ones that stream."
+msgstr ""
+
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "スマートフォンのカメラをオフにした状態で開始し、マイクのみをストリーミングします。"
+
+#, python-brace-format
+msgid "Start {name}"
+msgstr ""
 
 msgid "Starting"
 msgstr "開始中"
@@ -6406,9 +6464,6 @@ msgstr "指定した用紙をまっすぐに補正します。"
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Telescopeアプリを入れずに、Android 12以降のスマートフォンのカメラをadb経由でストリーミングします。"
 
-msgid "Stream another camera at the same time on a separate virtual camera."
-msgstr "別の仮想カメラで、もう1台のカメラを同時にストリーミングします。"
-
 msgid "Stream dropped - reconnecting"
 msgstr "ストリームが切断されました - 再接続中"
 
@@ -6544,6 +6599,9 @@ msgstr "選んだストリームと位置とサイズを入れ替えます。"
 msgid "Switch every automatic adjustment back on."
 msgstr "自動調整をすべてオンに戻します。"
 
+msgid "Switch it on in Plugins and restart Telescope to use it."
+msgstr ""
+
 msgid "Switch off"
 msgstr "オフにする"
 
@@ -6645,6 +6703,9 @@ msgstr "スマートフォンや一眼レフで高画質な写真を撮影しま
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "1枚の写真、連写、または異なる露出やフォーカス距離での複数枚撮影をします。"
 
+msgid "Take out"
+msgstr ""
+
 msgid "Take photo"
 msgstr "写真を撮影"
 
@@ -6676,6 +6737,10 @@ msgid "Take this stream out of the picture."
 msgstr "このストリームを映像の外に出します。"
 
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
+
+#, python-brace-format
+msgid "Take {name} out"
 msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
@@ -7371,6 +7436,9 @@ msgstr "インストーラーの処理に時間がかかりすぎました。こ
 msgid "The language of every text in the app"
 msgstr "アプリ内のすべてのテキストの言語"
 
+msgid "The last camera can only be changed."
+msgstr ""
+
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
 msgstr "前回の起動時、グラフィックス カードを探している最中にTelescopeが終了しました。以後は、アップデートされるまでプロセッサーで描画し、再び探しません。"
 
@@ -7791,6 +7859,10 @@ msgstr "仮想カメラがオフになっています"
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
 msgstr "仮想カメラ{device}は{format}に設定されており、Telescopeが書き込めません。使用中のアプリを閉じるか、keep_formatを外してv4l2loopbackを再読み込みしてください。"
 
+#, python-brace-format
+msgid "The virtual camera {name} isn't set up yet."
+msgstr ""
+
 msgid "The virtual microphone stopped taking audio."
 msgstr "仮想マイクへの音声の取り込みが停止しました。"
 
@@ -8115,6 +8187,9 @@ msgstr "現在のバージョン"
 #, python-brace-format
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
 msgstr "このバージョンのTelescopeは{phone}との接続を暗号化します。そのため、ペアリングをやり直す必要があります。「ソースを追加」を押して、コードをもう一度スキャンしてください。"
+
+msgid "This virtual camera isn't set up yet."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "四隅のポイントが密集しているか一直線上に並んでいたため使用されませんでした。用紙の各角に1つずつポイントを指定し直してください。"
@@ -9748,6 +9823,9 @@ msgstr "文字サイズ フォント 大きく 小さく 大 小 ズーム 読�
 msgid "the ISO"
 msgstr "ISO"
 
+msgid "the camera"
+msgstr ""
+
 msgid "the card was clear for a while"
 msgstr "カードの負荷がしばらく低下"
 
@@ -9966,6 +10044,10 @@ msgstr "{file}またはplatform-toolsのzip（{file} *.zip）"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first}から{last}"
+
+#, python-brace-format
+msgid "{fps} fps"
+msgstr ""
 
 #. the end of a list, as in "Camera, Microphone and Preview"
 #, python-brace-format
@@ -10399,6 +10481,9 @@ msgstr "∞"
 
 #~ msgid "Add another device"
 #~ msgstr "別のデバイスを追加"
+
+#~ msgid "Add camera"
+#~ msgstr "カメラを追加"
 
 #~ msgid "Add device"
 #~ msgstr "デバイスを追加"
@@ -10840,6 +10925,9 @@ msgstr "∞"
 
 #~ msgid "Go back to metering on your face"
 #~ msgstr "顔に合わせた測光に戻す"
+
+#~ msgid "Go back to one camera. Use Add camera to set up the others again."
+#~ msgstr "カメラを1台に戻します。他のカメラを再度設定するには「カメラを追加」を使用してください。"
 
 #~ msgid "Go back to the Python version"
 #~ msgstr "Python版に戻す"
@@ -12005,6 +12093,9 @@ msgstr "∞"
 
 #~ msgid "Stream"
 #~ msgstr "ストリーム"
+
+#~ msgid "Stream another camera at the same time on a separate virtual camera."
+#~ msgstr "別の仮想カメラで、もう1台のカメラを同時にストリーミングします。"
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "別のカメラを同時にストリーミングし、専用の仮想カメラに出力します"
