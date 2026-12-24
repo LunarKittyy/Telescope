@@ -1244,7 +1244,7 @@ impl Plugin for WebcamPlugin {
 
     fn get_config(&self) -> Value {
         let s = self.shared.settings.lock().unwrap();
-        let mut keys: Vec<&String> = s.iter().filter(|(_, cfg)| **cfg != CamCfg::default()).map(|(k, _)| k).collect();
+        let mut keys: Vec<&String> = s.keys().collect();
         keys.sort();
         json!({"cameras": keys.into_iter().map(|k| (k.clone(), s[k].to_json())).collect::<Map<String, Value>>()})
     }

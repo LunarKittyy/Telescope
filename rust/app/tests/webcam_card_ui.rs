@@ -84,6 +84,45 @@ fn the_webcam_card_shows_and_draws_a_row_of_every_kind() {
     ui.hide().unwrap();
 }
 
+#[test]
+fn a_right_click_on_a_webcams_setting_offers_a_shortcut_for_that_setting() {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    offscreen::install();
+    let (mut plugin, props) = props_with_controls();
+    let card = plugin.card().expect("a card").ui;
+    let SlintSource::Text(source) = card.source else { panic!("source text") };
+    let source = format!("{source}\nimport {{ Shortcuts }} from \"@ui-kit/ui-kit.slint\";\nexport {{ Shortcuts }}\n");
+    let ui = telescope_shell::compile::compile("webcam.slint", &source, vec![], &card.component).expect("the card compiles").create().unwrap();
+    for (name, value) in props.as_object().unwrap().iter().filter(|(k, _)| *k != "visible") {
+        ui.set_property(name, to_property(&ui, name, value)).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    }
+    let added = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let heard = added.clone();
+    ui.set_global_callback("Shortcuts", "add", move |args| {
+        heard.borrow_mut().push(args[0].clone());
+        Value::Void
+    }).unwrap();
+    ui.set_global_callback("Shortcuts", "bindings-for", |_| Value::Model(slint::ModelRc::new(slint::VecModel::from(Vec::<Value>::new())))).unwrap();
+    ui.set_global_property("Shortcuts", "available", Value::Bool(true)).unwrap();
+    ui.show().unwrap();
+    offscreen::draw(ui.window(), 460.0, 900.0, 1.0);
+    // The Auto and Manual row is the first kind a row builds, so the first match is the one on screen
+    let row = ElementHandle::find_by_accessible_label(&ui, "Exposure").find(|e| e.size().height > 0.0 && e.accessible_role() != Some(i_slint_backend_testing::AccessibleRole::Text)).expect("the row");
+    let position = slint::LogicalPosition::new(row.absolute_position().x + row.size().width / 4.0, row.absolute_position().y + row.size().height / 2.0);
+    let button = PointerEventButton::Right;
+    for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button }, WindowEvent::PointerReleased { position, button }] {
+        ui.window().dispatch_event(event);
+    }
+    offscreen::draw(ui.window(), 460.0, 900.0, 1.0);
+    for text in ["\u{F701}", "\n"] {
+        ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.into() });
+        ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.into() });
+    }
+    offscreen::pump();
+    assert_eq!(*added.borrow(), [Value::String("webcam.exposure_auto".into())]);
+    ui.hide().unwrap();
+}
+
 /// A DSLR's settings: focus buttons and menus the camera words itself, two of which run in order.
 struct Dslr;
 

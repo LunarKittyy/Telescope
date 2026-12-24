@@ -1523,7 +1523,7 @@ fn what_the_webcam_refuses_is_neither_claimed_nor_saved() {
     pick(&mut env, Some("cam"));
     assert_eq!(run(&mut env, "gain", json!({"op": "up", "amount": 5.0})), None);
     assert_eq!(why(&mut env, "gain").as_deref(), Some("The camera can't use this right now."));
-    assert_eq!(env.plugin.get_config(), json!({"cameras": {}}));
+    assert_eq!(env.plugin.get_config(), json!({"cameras": {"cam": {}}}));
 }
 
 #[test]
@@ -1563,5 +1563,5 @@ fn a_null_in_a_preset_forgets_a_setting_and_puts_the_cameras_default_back() {
     let (mut env, backend) = card();
     run(&mut env, "gain", json!({"op": "set", "value": 40.0}));
     env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"controls": {"gain": null}}}})).unwrap();
-    assert_eq!((backend.v("gain"), env.plugin.get_config()), (0, json!({"cameras": {}})));
+    assert_eq!((backend.v("gain"), env.plugin.get_config()), (0, json!({"cameras": {"cam": {}}})));
 }

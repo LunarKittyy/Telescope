@@ -277,5 +277,5 @@ fn an_ai_app_moves_a_webcams_setting_and_takes_it_back() {
     assert!(failed && why.contains("This camera doesn't have this control"), "{why}");
     let (failed, back) = mcp.tool(Some(&w), 5, "revert", json!({}));
     assert!(!failed, "{back}");
-    assert_eq!((*gain.0.lock().unwrap(), w.state.borrow().plugin_config("webcam").unwrap()), (0, json!({"cameras": {}})), "{back}");
+    assert_eq!((*gain.0.lock().unwrap(), w.state.borrow().plugin_config("webcam").unwrap()), (0, json!({"cameras": {"usb-1.2": {}}})), "{back}");
 }
