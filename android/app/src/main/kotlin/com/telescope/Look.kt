@@ -78,6 +78,9 @@ abstract class LookActivity : AppCompatActivity() {
     }
 }
 
+// Setting a text draws the screen again even when it says the same, and some are set every second
+fun android.widget.TextView.show(said: String) { if (text.toString() != said) text = said }
+
 // A theme colour or size for code that draws by hand
 @ColorInt
 fun Context.attrColor(@AttrRes attr: Int): Int {

@@ -178,7 +178,6 @@ export component SwitchTile inherits Rectangle {
         scroll-event(e) => { usage.wheel(); reject }
         clicked => { sw.flip(); }
     }
-    if root.shortcut != "": ShortcutMenu { action: root.shortcut; }
     HorizontalLayout {
         spacing: Theme.u(4);
         Icon {
@@ -214,6 +213,8 @@ export component SwitchTile inherits Rectangle {
             }
         }
     }
+    // Over the switch too, which would take the right-click itself
+    if root.shortcut != "": ShortcutMenu { action: root.shortcut; }
 }
 
 // Kind "toggle", the tile that is its own switch: an icon and a name, the thick border in the card's colour is the state, and with no text it is an icon tile named by `name`.
@@ -266,9 +267,7 @@ export component ToggleTile inherits Rectangle {
     // Got here by Tab, so it shows the ring; a click gives it the focus without one
     property <bool> keyed;
     property <bool> held: enabled && touch.pressed;
-    // The tile is as wide as its icon and its whole word and never narrower, instead of an equal share of the row (one tile with a label among icon-only ones, where
-    // the label is there to be found). The row it sits in gives way elsewhere, not here.
-    in property <bool> natural;
+    // The width its icon and whole word take
     property <length> natural-w: 2 * Theme.u(6) + (icon.width > 0 ? Theme.icon + Theme.u(4) : 0px) + word.preferred-width;
     word := Text {
         visible: false;
@@ -279,9 +278,9 @@ export component ToggleTile inherits Rectangle {
         accessible-role: none;
     }
     height: Theme.tile;
-    horizontal-stretch: natural ? 0 : 1;
-    min-width: natural ? natural-w : 0px;
-    preferred-width: natural ? natural-w : 0px;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
     border-radius: Theme.r-ctl;
     // The outline and the muted inside fade in and out together (a multi-select tile has no worm: nothing travels between the tiles)
     fade := Tone { on: shown && enabled; snap: quick; rise: Motion.tile-in; fall: Motion.tile-out; }

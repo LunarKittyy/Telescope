@@ -934,6 +934,14 @@ impl crate::CommandEncoder for super::CommandEncoder {
             self.device
                 .raw
                 .cmd_set_scissor(self.active, 0, &[render_area]);
+            // Telescope patch: dynamic in every pipeline, and wgpu only sets it for one that compares with it (see PATCH.txt)
+            if desc.depth_stencil_attachment.is_some() {
+                self.device.raw.cmd_set_stencil_reference(
+                    self.active,
+                    vk::StencilFaceFlags::FRONT_AND_BACK,
+                    0,
+                );
+            }
             self.device.raw.cmd_begin_render_pass(
                 self.active,
                 &vk_info,

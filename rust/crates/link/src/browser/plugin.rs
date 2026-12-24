@@ -374,7 +374,7 @@ impl ControlClient for BrowserControl {
 
 /// What a browser camera says it is.
 fn about() -> SourceAbout {
-    SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true }
+    SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true, system: "browser".into() }
 }
 
 /// What a camera is called before a device has opened its link: the first plain, later ones numbered, one made from a remembered browser by that browser.

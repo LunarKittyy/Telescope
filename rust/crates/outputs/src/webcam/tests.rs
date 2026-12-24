@@ -143,7 +143,7 @@ fn an_obs_camera_that_stops_sending_says_what_to_do_in_obs() {
     let obs = Device { key: webcams::OBS_KEY.into(), name: "OBS Virtual Camera".into(), location: "/dev/video10".into(), modes: modes() };
     let mut env = cams_with(vec![c920(), obs], Box::new(|_| panic!("nothing to set on it")));
     let src = env.plugin.sources[webcams::OBS_KEY].clone();
-    assert_eq!(src.about().description, "Another program");
+    assert_eq!((src.about().description.as_str(), src.about().system.as_str()), ("Another program", "program"));
     stream(&mut env, webcams::OBS_KEY);
     pick(&mut env, Some(webcams::OBS_KEY));
     report(&mut env, webcams::OBS_KEY, "ok", "1920×1080, YUYV, 60 fps");
@@ -1457,6 +1457,43 @@ fn a_manual_value_in_a_preset_is_not_sent_while_its_auto_setting_is_on() {
     env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"controls": {"exposure_auto": 1, "exposure_time": 100}}}})).unwrap();
     assert_eq!(backend.v("exposure_auto"), 1);
     assert!(!backend.sets.lock().unwrap().iter().any(|(n, _)| n == "exposure_time"));
+}
+
+#[test]
+fn a_preset_counts_as_changed_by_what_a_person_sets_and_not_by_what_auto_does() {
+    let (mut env, backend) = card();
+    set(&mut env, "gain", 40);
+    set(&mut env, "exposure_auto", 1);
+    let saved = env.plugin.preset_config();
+    let changed = |env: &Env| {
+        let (mut saved, mut now) = (saved.clone(), env.plugin.preset_config());
+        env.plugin.preset_compare(&mut saved, &mut now);
+        telescope_core::settings::moved_away(&saved, &now, &json!({"cameras": {}}))
+    };
+    // The camera turns its exposure by itself, and the card shows it
+    backend.values.lock().unwrap().insert("exposure_time".into(), 700);
+    env.plugin.read_controls("cam");
+    env.plugin.render(&mut env.host);
+    assert!(!changed(&env));
+    // A manual value left behind when auto went back on does nothing
+    set(&mut env, "exposure_auto", 0);
+    assert!(changed(&env));
+    set(&mut env, "exposure_time", 90);
+    set(&mut env, "exposure_auto", 1);
+    let left = json!({"cameras": {"cam": {"controls": {"gain": 40, "exposure_auto": 1, "exposure_time": 50}}}});
+    let (mut was, mut now) = (left, env.plugin.preset_config());
+    env.plugin.preset_compare(&mut was, &mut now);
+    assert_eq!(was, now);
+    // One the preset has nothing about counts too
+    let mut env = card().0;
+    set(&mut env, "gain", 40);
+    set(&mut env, "exposure_auto", 1);
+    set(&mut env, "anti_flicker", 0);
+    assert!(changed(&env));
+    // Another camera's settings don't, and a preset without this camera has nothing to compare
+    let (mut was, mut now) = (json!({"cameras": {"usb-brio": {"fps": 60}}}), env.plugin.preset_config());
+    env.plugin.preset_compare(&mut was, &mut now);
+    assert_eq!(was, now);
 }
 
 #[test]

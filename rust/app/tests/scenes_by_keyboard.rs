@@ -33,6 +33,18 @@ fn check(part: usize) {
     assert!(done.status.success(), "{}\n{}", troubles.join("\n"), String::from_utf8_lossy(&done.stderr).lines().last().unwrap_or_default());
 }
 
+#[test]
+fn these_scenes_draw_what_they_are_called() {
+    let out = telescope_core::testing::scratch_dir("scenes-that-drew-nothing");
+    let ids = ["cable-done", "menu-control-pan"];
+    let done = scenes(&[out.to_str().unwrap(), ids[0], ids[1], "--scale", "1"]);
+    let said = String::from_utf8_lossy(&done.stderr);
+    let why: Vec<&str> = said.lines().filter(|l| l.starts_with("couldn't")).collect();
+    for id in ids {
+        assert!(out.join(format!("1x/{id}.png")).exists(), "{id}: {why:?}");
+    }
+}
+
 macro_rules! parts {
     ($($name:ident $part:literal)*) => { $(#[test] fn $name() { check($part); })* };
 }

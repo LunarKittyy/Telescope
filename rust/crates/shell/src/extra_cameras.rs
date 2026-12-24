@@ -43,6 +43,8 @@ pub(crate) struct SlotSetup {
     /// The person said no, so a camera picked while nothing streams doesn't ask again: its place has a Set up button.
     refused: Cell<bool>,
     question: RefCell<Option<ComponentInstance>>,
+    /// While the extra cameras are being removed nothing starts on one: the ids that asked for one meanwhile.
+    removing: RefCell<Option<Vec<String>>>,
 }
 
 impl SlotSetup {
@@ -67,8 +69,10 @@ impl SlotSetup {
 
     /// source_id is gone, so it isn't started once the cameras are ready.
     pub(crate) fn forget(&self, source_id: &str) {
-        if let Some(ids) = self.waiting.borrow_mut().as_mut() {
-            ids.retain(|id| id != source_id);
+        for queue in [&self.waiting, &self.removing] {
+            if let Some(ids) = queue.borrow_mut().as_mut() {
+                ids.retain(|id| id != source_id);
+            }
         }
     }
 
@@ -80,9 +84,26 @@ impl SlotSetup {
 impl Window {
     /// Sets up the extra cameras (asking first), and starts source_id after if there is one. Already under way: it goes after the others.
     pub(crate) fn set_up_slots(self: &Rc<Self>, source_id: Option<&str>) {
+        if let Some(after) = self.streams.slots.removing.borrow_mut().as_mut() {
+            return after.extend(source_id.map(String::from));
+        }
         if self.streams.slots.want(source_id) {
             self.ask_slots();
         }
+    }
+
+    /// The extra cameras are about to be removed, off this thread; `extras_removed` ends it.
+    pub(crate) fn removing_extras(&self) {
+        self.streams.slots.removing.borrow_mut().get_or_insert_default();
+    }
+
+    /// They are gone, or weren't removed after all: what asked for one meanwhile starts, or asks for them again.
+    pub(crate) fn extras_removed(self: &Rc<Self>) {
+        let after = self.streams.slots.removing.borrow_mut().take().unwrap_or_default();
+        self.with_flow(move |flow, host| {
+            flow.announce_idle_outputs(host, &[]);
+            after.iter().for_each(|id| flow.start_next_to(host, id));
+        });
     }
 
     /// The same for a camera that was only picked: asked for once.
@@ -94,7 +115,9 @@ impl Window {
 
     /// Whether this virtual camera is set up to stream to.
     pub(crate) fn slot_is_ready(&self, slot: u32) -> bool {
-        slot == 0 || self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
+        // One that's going away isn't ready, and a stream only for the joined picture needs none
+        slot == 0 || telescope_core::output::goes_nowhere(slot)
+            || self.streams.slots.removing.borrow().is_none() && self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
     }
 
     /// The question about more virtual cameras, while it's open.

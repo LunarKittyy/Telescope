@@ -74,7 +74,7 @@ slint = { version = "1.18", default-features = false, features = ["std", "compat
 mlua = { version = "0.12", features = ["lua54", "vendored", "send", "serialize"] }
 # lzma: the vision and matting packs are LZMA zips (tools/build_vision_pack.py), and older packs are deflate, so both are read
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "lzma"] }
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
 # Unpacking the Linux update's .tar.gz, on the same zlib as zip
 tar = { version = "0.4", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
@@ -112,6 +112,8 @@ i-slint-core = { path = "vendor/i-slint-core" }
 accesskit_unix = { path = "vendor/accesskit_unix" }
 # Linux screen readers get no value from a slider with a unit in it, nor from a list: see vendor/accesskit_atspi_common/PATCH.txt
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
+# The search for phones finds nothing new after a busy moment on the network: see vendor/mdns-sd/PATCH.txt
+mdns-sd = { path = "vendor/mdns-sd" }
 
 [profile.release]
 opt-level = 3

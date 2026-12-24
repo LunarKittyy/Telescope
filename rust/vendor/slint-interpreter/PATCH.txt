@@ -155,3 +155,8 @@ Every borrow of a MutExpression in this crate was gone through on 23 Dec 2026: n
 Twelfth change, in eval.rs and lib.rs (search for evaluations): a count of the bindings, geometries and handlers a thread has worked out.
 
 Why: app/tests/smooth_motion.rs counts what a step of an animation costs, because times are too noisy on CI. Drop it with that test.
+
+Thirteenth change, in eval.rs (search for REGISTERED_FONTS): a font file a .slint file imports is only registered by the first window of a thread.
+
+Why: every window reads the file and adds it to the font list all windows share, which never lets go of one. The kit's four fonts are 0.8 MB, and that much stayed behind each time the pop-out or a plugin's window was opened.
+Drop it when Slint registers a font file only once. app/tests/plugin_window.rs fails when it's lost.

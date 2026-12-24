@@ -334,7 +334,11 @@ pub struct Sessions {
 
 /// The virtual camera's name in the log.
 pub fn output_label(slot: u32) -> String {
-    if slot == 0 { "Telescope".into() } else { format!("Telescope #{}", slot + 1) }
+    match slot {
+        0 => "Telescope".into(),
+        n if telescope_core::output::goes_nowhere(n) => "One picture".into(),
+        n => format!("Telescope #{}", n + 1),
+    }
 }
 
 /// A stream as the log names it: "vivo -> Telescope #2".

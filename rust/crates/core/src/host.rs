@@ -353,7 +353,7 @@ pub enum MotionChoice {
 /// The longest wait before a tooltip, in milliseconds (the slider's far end).
 pub const TIP_DELAY_MAX_MS: u32 = 1500;
 
-/// The options of Appearance that scale or swap a design token, each in a few fixed steps, and what the bottom bar shows. The window sets its globals from this;
+/// The options of Appearance that scale or swap a design token, each in a few fixed steps. The window sets its globals from this;
 /// the look and the card colours have their own calls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {
@@ -367,13 +367,11 @@ pub struct Appearance {
     pub tip_delay_ms: u32,
     /// The next tooltip shows at once while one is up or just went down
     pub tip_warm: bool,
-    /// The bottom bar shows what is on
-    pub active_cards: bool,
 }
 
 impl Default for Appearance {
     fn default() -> Appearance {
-        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: false, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true, active_cards: true }
+        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: false, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true }
     }
 }
 
@@ -421,7 +419,6 @@ impl Appearance {
         put("motion", self.motion != was.motion, Value::from(match self.motion { MotionChoice::System => "system", MotionChoice::Full => "full", MotionChoice::Reduced => "reduced", MotionChoice::Off => "off" }));
         put("tip_delay_ms", self.tip_delay_ms != was.tip_delay_ms, Value::from(self.tip_delay_ms));
         put("tip_warm", self.tip_warm != was.tip_warm, Value::from(self.tip_warm));
-        put("active_cards", self.active_cards != was.active_cards, Value::from(self.active_cards));
         (!out.is_empty()).then_some(Value::Object(out))
     }
 
@@ -437,7 +434,6 @@ impl Appearance {
             motion: match word("motion") { "full" => MotionChoice::Full, "reduced" => MotionChoice::Reduced, "off" => MotionChoice::Off, _ => MotionChoice::System },
             tip_delay_ms: get("tip_delay_ms").and_then(Value::as_u64).map_or(500, |ms| ms.min(u64::from(TIP_DELAY_MAX_MS)) as u32),
             tip_warm: get("tip_warm") != Some(&Value::Bool(false)),
-            active_cards: get("active_cards") != Some(&Value::Bool(false)),
         }
     }
 }
@@ -454,16 +450,24 @@ pub trait HostSettings {
     fn plugin_preset_config(&self, name: &str) -> Option<Value> {
         self.plugin_config(name)
     }
-    /// The questions a plugin adds to the Save preset dialog (Plugin::preset_options).
-    fn plugin_preset_options(&self, _name: &str) -> Vec<crate::plugin::PresetOption> {
-        Vec::new()
-    }
-    /// What a preset saves of a plugin given the answers to its options (Plugin::preset_config_with).
-    fn plugin_preset_config_with(&self, name: &str, _picks: &[(String, String)]) -> Option<Value> {
+    /// What Update puts in a preset that has `saved` of a plugin (Plugin::preset_update).
+    fn preset_update(&self, name: &str, _saved: &Value) -> Option<Value> {
         self.plugin_preset_config(name)
+    }
+    /// What a preset's part for a plugin says in a few words (Plugin::preset_words).
+    fn preset_words(&self, _name: &str, _saved: &Value) -> String {
+        String::new()
+    }
+    /// Whether a plugin's settings were changed away from its part of a preset. What moves by itself doesn't count (Plugin::preset_compare).
+    fn preset_changed(&self, _name: &str, _saved: &Value) -> bool {
+        false
     }
     /// Hand a saved config to another plugin's apply_preset(); unknown names are ignored.
     fn apply_preset(&mut self, name: &str, cfg: &Value);
+    /// Hand another plugin back everything it had, through its put_back(): an undo, which also moves what a preset leaves alone.
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.apply_preset(name, cfg);
+    }
     /// Whether the person asked for less motion: (reduced, off). Motion in the picture follows it as the windows do.
     fn reduced_motion(&self) -> (bool, bool) {
         (false, false)
@@ -478,6 +482,16 @@ pub trait HostSettings {
         Vec::new()
     }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>);
+    /// name is only shown until the source picked last is there: its settings are applied, but it isn't one of the cameras somebody picked.
+    fn stand_in(&mut self, name: Option<&str>) {
+        self.switch_device(None, name);
+    }
+    /// The source that stood in was picked by hand after all.
+    fn pick_shown(&mut self) {}
+    /// Whether the source picked last is shown now that it's there. Not while somebody streams what stood in for it.
+    fn takes_back(&self) -> bool {
+        true
+    }
     fn forget_device_settings(&mut self, name: &str);
     /// Store a device's settings (presets included) and its virtual camera under a new id too, and show them if the panels are on the new id.
     /// The old id's stay until forget_device_settings.
@@ -527,6 +541,10 @@ pub struct PluginLook {
     pub name: String,
     pub title: String,
     pub icon: String,
+    /// The group its card is coloured by (PluginInfo::card_group).
+    pub group: String,
+    /// PluginInfo::presets_for_all.
+    pub presets_for_all: bool,
 }
 
 /// A running plugin's declared settings.
@@ -583,6 +601,10 @@ pub trait HostStreams {
     fn background_streams(&self) -> Vec<BackgroundStream>;
     /// The phone picker moved to source_id; true if the host handled it.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool;
+    /// Add a source was opened for a place in the Cameras window, where pick_source puts what gets added.
+    fn adding_to_place(&self) -> bool {
+        false
+    }
     /// (id, name) of the stream plugins that don't follow the panels are on.
     fn main_stream(&self) -> Option<(String, String)>;
     fn make_main(&mut self, source_id: &str) -> bool;
@@ -619,6 +641,13 @@ pub trait HostSources {
     fn add_stream_source(&mut self, source: Arc<dyn StreamSource>);
     fn remove_stream_source(&mut self, source_id: &str);
     fn stream_source(&mut self, source_id: &str);
+    /// Every source there is, those the person uses first (Event::Custom CAMERAS_CHANGED says when this is another list).
+    fn cameras(&self) -> Vec<crate::joined::CameraInfo> {
+        Vec::new()
+    }
+    /// A camera runs for the joined picture from now on, without a virtual camera of its own, or isn't wanted there any more. None: the
+    /// person adds a source first, which then is that camera.
+    fn use_in_picture(&mut self, _source_id: Option<&str>, _on: bool) {}
 }
 
 /// The window around the plugins: banners, notifications, the tray and quitting.
@@ -678,7 +707,7 @@ pub trait HostShell {
     fn set_plugin_hues(&mut self, _on: bool) {}
     /// Which look the window draws (Appearance in Settings). A host without a window ignores it.
     fn set_look(&mut self, _look: Look) {}
-    /// The other Appearance options: corners, text size, density, contrast, motion, tooltip timing and the active cards. A host without a window ignores it.
+    /// The other Appearance options: corners, text size, density, contrast, motion and tooltip timing. A host without a window ignores it.
     fn set_appearance(&mut self, _appearance: Appearance) {}
     /// Asks the person for a file or folder. Event::RequestDone says how it went: ok with data {"path", "filter"} for
     /// the pick, not ok with an empty message when it was cancelled. None on a host that can't show a dialog.
@@ -706,6 +735,10 @@ pub trait HostUi {
     fn open_window(&mut self, _id: &str, _window: &crate::ui::WindowSpec) {}
     /// Closes this plugin's window with this id, if it's open ("closed" still comes).
     fn close_window(&mut self, _id: &str) {}
+    /// What this plugin's joined picture is like now (Plugin::joined_picture).
+    fn show_picture(&mut self, _now: &crate::joined::PictureNow) {}
+    /// Opens the Cameras window on this plugin's picture editor.
+    fn open_picture(&mut self) {}
     /// The readouts this plugin can put in the bottom bar, as they read now; each call replaces the last. A pinned one shows its value
     /// and one with an empty value takes no room. Offer nothing (or switch the plugin off) and its pins vanish quietly, to come back
     /// with the plugin. The ids are kept in the settings, so they stay the same from run to run.

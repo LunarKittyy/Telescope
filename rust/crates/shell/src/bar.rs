@@ -25,7 +25,7 @@ pub struct Metrics {
     pub gap: f32,
     /// How wide the "+N" chip is.
     pub chip: f32,
-    /// What the pins leave free between the two sides: the button of the list of what's on, or 0.
+    /// What the pins leave free between the two sides: the status text and the active cards' button, or 0.
     pub free: f32,
 }
 

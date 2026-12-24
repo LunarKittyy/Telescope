@@ -192,7 +192,7 @@ fn choose(w: &Rc<Window>, a: Appearance) {
     control(&settings.ui, &chip("Corners", corners[a.corners as usize])).invoke_accessible_default_action();
     control(&settings.ui, &chip("Text size", text[a.text as usize])).invoke_accessible_default_action();
     control(&settings.ui, &chip("Density", density[a.density as usize])).invoke_accessible_default_action();
-    for (name, on) in [("Higher contrast", a.contrast), ("Show the next tooltip sooner", a.tip_warm), ("Active cards", a.active_cards)] {
+    for (name, on) in [("Higher contrast", a.contrast), ("Show the next tooltip sooner", a.tip_warm)] {
         let flip = switch(&settings.ui, &tr(name));
         if flip.accessible_checked() != Some(on) {
             flip.invoke_accessible_default_action();
@@ -238,7 +238,6 @@ fn applied(w: &Rc<Window>, a: &Appearance) {
     assert_eq!(prop("density-current"), Some(Value::Number(a.density as usize as f64)), "the Density chip");
     assert_eq!(prop("contrast-checked"), Some(Value::Bool(a.contrast)), "the Higher contrast switch");
     assert_eq!(prop("tip-warm-checked"), Some(Value::Bool(a.tip_warm)), "the next tooltip switch");
-    assert_eq!(prop("active-cards-checked"), Some(Value::Bool(a.active_cards)), "the Active cards switch");
     // And the controls as drawn: the chips and switches say the same through their accessibility
     let (corners, text, density) = (["Sharp", "Default", "Round"], ["Small", "Default", "Large"], ["Compact", "Default", "Comfortable"]);
     for (row, items, at) in [("Corners", corners, a.corners as usize), ("Text size", text, a.text as usize), ("Density", density, a.density as usize)] {
@@ -712,7 +711,7 @@ fn the_motion_choice_overrides_the_system_and_reaches_every_window() {
 /// A Settings window made after the pick, or after a restart with the pick saved, wears it and its Look card shows it.
 #[test]
 fn a_settings_window_made_after_the_pick_wears_it() {
-    let big = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: true, tip_delay_ms: 900, tip_warm: false, motion: MotionChoice::Reduced, active_cards: false };
+    let big = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: true, tip_delay_ms: 900, tip_warm: false, motion: MotionChoice::Reduced };
     // The effect alone (nobody used the card) dresses the open Settings window and the main window, and leaves the card's own state behind
     let w = build("appearance-effect");
     look_card(&w);

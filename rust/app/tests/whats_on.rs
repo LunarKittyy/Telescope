@@ -421,9 +421,16 @@ fn hidden_in_settings_they_leave_the_bar_to_the_pins() {
     everything_on(&r);
     settle(&r);
     assert!(bar_free(&r) > 0.0 && stops(&r).len() == 2, "{:?}", stops(&r));
+    // The switch in Settings, under Layout
+    telescope_shell::settings::open(&r.w, "general");
+    let settings = telescope_shell::settings::current().expect("the settings window");
+    settings.ui.window().set_size(slint::LogicalSize::new(940.0, 9000.0));
+    settle(&r);
+    let switch = || ElementHandle::find_by_accessible_label(&settings.ui, "Active cards").find(|e| e.accessible_checkable() == Some(true)).expect("its switch");
     let show = |on: bool| {
-        r.w.state.borrow_mut().ui_event("setup", telescope_core::ui::UiEvent { ui: "look".into(), callback: "active-cards-toggled".into(), args: vec![json!(on)] });
-        r.w.process();
+        assert_eq!(switch().accessible_checked(), Some(!on));
+        switch().invoke_accessible_default_action();
+        assert_eq!(switch().accessible_checked(), Some(on));
     };
     let on = chips(&r);
     // Even with the list open
@@ -445,15 +452,86 @@ fn hidden_in_settings_they_leave_the_bar_to_the_pins() {
     assert_eq!(chips(&r), on.into_iter().filter(|c| c != "name_tag").collect::<Vec<_>>(), "back at once, as things are now");
     settle(&r);
     assert!(bar_free(&r) > 0.0);
+    // Hidden from the bar, the switch goes with it
+    r.w.show_active_cards(false);
+    assert_eq!(switch().accessible_checked(), Some(false));
+    telescope_shell::settings::forget();
+}
+
+/// The status text stays whole while there is a pin left to fold.
+#[test]
+fn a_warning_stays_readable_in_a_narrow_window() {
+    use telescope_core::bar::BarStat;
+    let r = window("whats-on-warning", &["pixel"]);
+    everything_on(&r);
+    let stats: Vec<BarStat> = (0..9).map(|i| BarStat::new(&format!("probe.{i}"), &format!("Number {i}"), "gauge", "29.4 fps")).collect();
+    {
+        let mut st = r.w.state.borrow_mut();
+        st.bar.offer("probe", &stats);
+        for (i, stat) in stats.iter().enumerate() {
+            st.bar.pin(&stat.id, true);
+            if i % 3 == 0 {
+                st.bar.drag_start(&stat.id);
+                st.bar.drag_to(&stat.id, 1.0);
+                st.bar.drag_end(&stat.id);
+            }
+        }
+    }
+    for (width, text) in [(760.0, "The phone is getting too hot"), (760.0, "Lost the connection to the phone"), (560.0, "No picture from the phone yet"), (1380.0, "The phone is getting too hot")] {
+        r.w.ui.window().set_size(slint::LogicalSize::new(width, 800.0));
+        // It stands in the camera's place
+        r.last_worker().says("warn", text);
+        r.pump();
+        settle(&r);
+        assert!(r.flag("bar-status-shown") && r.text("status") == text, "{:?}", (r.text("status"), r.text("status-camera")));
+        let count = |state: &str| r.rows("bar-pins").iter().filter(|p| p["state"] == state).count();
+        let (shown, folded) = (count("0"), count("1"));
+        assert!(!r.flag("bar-word-cut"), "{text} is cut at {width} with {shown} pins beside it");
+        let word = ElementHandle::find_by_accessible_label(&r.w.ui, text).next().unwrap_or_else(|| panic!("no {text}"));
+        let end = word.absolute_position().x + word.size().width;
+        let button = format!("{} on", chips(&r).len());
+        let next = telescope_shell::controls::of(r.w.ui.window()).into_iter().rfind(|c| c.text == button).unwrap();
+        assert!(end <= next.x + 0.5, "{text} ends at {end}, the button starts at {}", next.x);
+        assert!(shown + folded >= stats.len() && (width > 1000.0 || folded > 3) && (width < 1000.0 || shown > 5), "{shown} pins shown and {folded} folded at {width}");
+    }
+}
+
+/// The One picture tile beside the bar: the active cards are still those of the camera the cards show.
+#[test]
+fn one_picture_leaves_the_active_cards_to_the_shown_camera() {
+    let r = window("whats-on-picture", &["pixel", "oneplus"]);
+    r.add("oneplus");
+    r.last_worker().says("ok", "Streaming");
+    settle(&r);
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "oneplus"));
+    r.w.switch_from_bar("name_tag", true);
+    let tile = |id: &str, x: f64| json!({"source_id": id, "name": id, "x": x, "y": 0.0, "w": 0.5, "h": 1.0});
+    set(&r, "composite", &json!({"on": true, "layout": {"name": "Both", "tiles": [tile("pixel", 0.0), tile("oneplus", 0.5)]}}));
+    r.pump();
+    settle(&r);
+    assert!(r.w.state.borrow().picture.on && r.rows("tiles").iter().any(|t| t["joined"] == "true"), "its tile is there: {:?}", r.rows("tiles"));
+    assert_eq!(chips(&r), ["name_tag"], "no chip for the picture itself");
+    let heading = r.text("on-camera");
+    assert!(!heading.is_empty());
+    // Its tile opens the picture's editor over the window, and the cards stay with their camera
+    let _ = r.w.ui.invoke("tile-focus", &[slint_interpreter::Value::String("\u{1}picture".into())]);
+    settle(&r);
+    assert_eq!((r.shown().as_deref(), chips(&r), r.text("on-camera")), (Some("oneplus"), vec!["name_tag".to_string()], heading));
+    r.w.switch_from_bar("name_tag", false);
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "pixel"));
+    settle(&r);
+    assert!(chips(&r).is_empty() && rows(&r).is_empty());
 }
 
 #[test]
 fn a_right_click_or_the_menu_key_hides_them_for_good() {
     let r = window("whats-on-menu", &["pixel"]);
-    let setting = |r: &Rig| saved(r, "setup")["appearance"]["active_cards"].clone();
+    let setting = |r: &Rig| {
+        r.skip(5000);
+        r.w.state.borrow().file.load()["active_cards"].clone()
+    };
     let show = || {
-        r.w.state.borrow_mut().ui_event("setup", telescope_core::ui::UiEvent { ui: "look".into(), callback: "reset-clicked".into(), args: vec![] });
-        r.w.process();
+        r.w.show_active_cards(true);
         settle(&r);
     };
     r.w.switch_from_bar("name_tag", true);
@@ -465,7 +543,7 @@ fn a_right_click_or_the_menu_key_hides_them_for_good() {
         click_first(&r, "Hide active cards", slint::platform::PointerEventButton::Left);
         assert_eq!((chips(&r), setting(&r)), (vec![], json!(false)), "{label}");
         show();
-        assert_eq!((chips(&r).len(), setting(&r)), (2, Value::Null), "Look's Reset brings them back");
+        assert_eq!((chips(&r).len(), setting(&r)), (2, Value::Null), "and back");
     }
     // The Menu key, on the button and on the cards
     for stop in 0..2 {
@@ -488,13 +566,11 @@ fn a_right_click_or_the_menu_key_hides_them_for_good() {
     click_first(&r, "2 on", slint::platform::PointerEventButton::Right);
     click_first(&r, "Hide active cards", slint::platform::PointerEventButton::Left);
     assert_eq!(setting(&r), false);
-    telescope_shell::appearance::store(Default::default());
+    r.w.state.borrow_mut().hides_active_cards = false;
     r.w.state.borrow_mut().apply_saved_config();
     r.w.switch_from_bar("qr_reader", true);
-    r.w.state.borrow_mut().ui_event("setup", telescope_core::ui::UiEvent { ui: "look".into(), callback: "shown".into(), args: vec![] });
-    r.w.process();
     settle(&r);
-    assert!(chips(&r).is_empty());
+    assert!(r.w.state.borrow().hides_active_cards && chips(&r).is_empty());
 }
 
 #[test]

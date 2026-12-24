@@ -14,24 +14,26 @@ import androidx.core.view.ViewCompat
 class CardHeader @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
 
     val title: TextView
+    val icon: ImageView
 
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         val a = context.obtainStyledAttributes(attrs, R.styleable.CardHeader)
         val hue = a.getColor(R.styleable.CardHeader_headerHue, context.attrColor(R.attr.tsAccent))
-        val icon = a.getResourceId(R.styleable.CardHeader_headerIcon, 0)
+        val image = a.getResourceId(R.styleable.CardHeader_headerIcon, 0)
         val text = a.getString(R.styleable.CardHeader_headerTitle)
         a.recycle()
 
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         minimumHeight = dp(44)
-        addView(ImageView(context).apply {
-            if (icon != 0) setImageResource(icon)
+        icon = ImageView(context).apply {
+            if (image != 0) setImageResource(image)
             imageTintList = ColorStateList.valueOf(hue)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LayoutParams(dp(20), dp(20)))
+        }
+        addView(icon, LayoutParams(dp(20), dp(20)))
 
         title = TextView(context).apply {
             this.text = text

@@ -842,6 +842,11 @@ fn main() {
     if let Some(tidying) = tidying {
         let _ = tidying.join();
     }
+    // A camera's photo is only in memory until it's saved. The longest is a 30 s exposure with the camera's own noise reduction after it
+    telescope_outputs::webcam_capture::gphoto_stills::finish_photos(std::time::Duration::from_secs(75));
+    if !telescope_core::busy::CARD.wait(std::time::Duration::from_secs(3)) {
+        log::warn!("Something is still using the graphics card; ending without waiting for it any longer");
+    }
     // A phone that was switching to the cable link as the window closed is sent back before the process ends
     let link = LINK.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(link) = link {
@@ -887,6 +892,11 @@ fn leave(code: i32) {
     use std::io::Write;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
+    #[cfg(target_os = "linux")]
+    if telescope_media::driver_stopped() {
+        // SAFETY: _exit only ends the process, and a normal exit would wait for a thread that never ends
+        unsafe { libc::_exit(code) }
+    }
     #[cfg(all(unix, debug_assertions))]
     // SAFETY: _exit only ends the process, and everything that needs saving has been by now
     unsafe {

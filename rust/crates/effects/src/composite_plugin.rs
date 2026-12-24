@@ -23,10 +23,10 @@ use telescope_core::event::Event;
 use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{FrameStore, Host, NoFrames};
 use telescope_core::i18n::{n_, tr};
+use telescope_core::joined::{CameraInfo, PictureNow, PictureSpec, CAMERAS_CHANGED};
 use telescope_core::media::PipelineFrame;
 use telescope_core::output::Outputs;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, PresetOption, StreamInfo};
-use telescope_core::settings::{off_default, reset_config};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
@@ -37,10 +37,15 @@ pub const FALLBACK_FPS: u64 = 30;
 /// What the Telescope camera opens at before any stream has said how big it is (vcam.DEFAULT_SIZE).
 pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 const STALE_NS: u64 = (STALE_S * 1e9) as u64;
-const SWITCH_TIP: &str = n_("Combine the running streams into one picture.");
-const DIRECTOR_NAME: &str = n_("Auto director");
+/// How long the picture's cameras may take to start before the one it was put on over goes away without them.
+const KEEP_NS: u64 = 10_000_000_000;
 const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave.");
-const LAYOUT_TIP: &str = n_("A layout you saved in the editor.");
+
+/// A layout deleted in the editor and the place it had in the list, or changes that weren't saved (no place).
+struct Lost {
+    layout: Layout,
+    from: Option<usize>,
+}
 
 /// What the card calls a kind of transition.
 fn kind_name(kind: TransitionKind) -> String {
@@ -85,12 +90,18 @@ pub(crate) struct Hub {
     /// What the step last handed on in the target stream, laid out or not.
     pub(crate) handed: Option<PipelineFrame>,
     pub(crate) last_picture_at: Option<u64>,
+    /// Until when the target stream's own picture stays out though the layout doesn't have it: it was there when the picture was put on.
+    keep_until: Option<u64>,
     /// The frames the clock last drew from, so it doesn't draw the same picture again.
     fallback_key: Option<BTreeSet<(String, Option<u64>)>>,
     pub(crate) compositor: Compositor,
     shut: bool,
     /// How often the clock woke to draw, for the tests.
     pub(crate) ticks: u64,
+}
+
+fn has_tile(layout: &Layout, source_id: &str) -> bool {
+    layout.tiles.iter().any(|tile| tile.source_id == source_id)
 }
 
 pub(crate) struct Shared {
@@ -188,6 +199,16 @@ impl Shared {
         out
     }
 
+    /// Whether the layout goes out in place of the target stream's own picture: with two of its streams there. A target that isn't one of
+    /// them only carries the picture and isn't shown for want of the others, unless it already was when the picture was put on.
+    fn draws<T>(hub: &Hub, frames: &std::collections::BTreeMap<String, T>, now: u64) -> bool {
+        let live = hub.compositor.live_tiles(frames);
+        let layout = hub.target.as_ref().and_then(|t| hub.compositor.layout().filter(|l| !has_tile(l, t)));
+        // One that never had a tile is no layout yet
+        let starts = |l: &Layout| !l.tiles.is_empty() && hub.keep_until.is_none_or(|until| now >= until);
+        live >= 2 || layout.is_some_and(|l| live == 1 || hub.last_picture_at.is_some() || starts(l))
+    }
+
     /// frames() for the card to draw from: every other stream's newest picture where it is, with the target stream's own size and stamps.
     fn pictures(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> (Frames, Vec<(String, PipelineFrame)>) {
         let others: Vec<(String, PipelineFrame)> = self.store().stream_pictures().into_iter().filter(|(id, p)| Some(id) != hub.target.as_ref() && p.age(now) < STALE_NS).collect();
@@ -210,7 +231,7 @@ impl Shared {
         // Asked before the pictures are taken, as in frames()
         let owing = self.store().streams_owing_hiding();
         let (sizes, others) = self.pictures(&hub, Some(frame), now);
-        if hub.compositor.live_tiles(&sizes) < 2 {
+        if !Self::draws(&hub, &sizes, now) {
             return Composition::Leave;
         }
         // One still from before a hiding is blurred by the processor, never drawn from the card as it is
@@ -249,7 +270,7 @@ impl Shared {
         let now = monotonic_ns();
         (hub.main_frame, hub.main_entered) = (Some((frame.clone().into(), now)), entered);
         let frames = self.frames(&hub, Some(frame), now);
-        let out = if hub.compositor.live_tiles(&frames) >= 2 { hub.compositor.render(&frames, frame.format) } else { None };
+        let out = if Self::draws(&hub, &frames, now) { hub.compositor.render(&frames, frame.format) } else { None };
         let Some(mut out) = out else {
             hub.handed = Some(frame.clone().into());
             return;
@@ -433,6 +454,16 @@ pub struct CompositePlugin {
     director: director::Director,
     /// The picture as it was when the director left its home layout, with edits that aren't in the saved one.
     left: Option<Layout>,
+    /// The layout the editor has while the picture shows another: nobody sees it until "put-on".
+    draft: Option<Layout>,
+    /// Whether a layout clicked in the editor goes out right away.
+    pick_shows: bool,
+    /// The small pictures of the saved layouts in the editor.
+    thumbs: std::cell::RefCell<crate::layout_thumbs::Thumbs>,
+    /// What clicking around in the editor took away since it was opened, the last one at the end, for Undo.
+    lost: Vec<Lost>,
+    /// Every source there is, as the window knows them (Host::cameras).
+    cameras: Vec<CameraInfo>,
 }
 
 impl Default for CompositePlugin {
@@ -450,7 +481,7 @@ impl CompositePlugin {
     pub fn with(reader: PictureReader, outputs: Option<Arc<dyn Outputs>>) -> CompositePlugin {
         let camera_label = outputs.map_or_else(|| "Telescope".to_string(), |o| o.slot_label(0));
         let hub = Hub {
-            on: false, target: None, main_frame: None, main_entered: None, composing: None, handed: None, last_picture_at: None, fallback_key: None,
+            on: false, target: None, main_frame: None, main_entered: None, composing: None, handed: None, last_picture_at: None, keep_until: None, fallback_key: None,
             compositor: Compositor::new(reader.clone()), shut: false, ticks: 0,
         };
         let shared = Arc::new(Shared { hub: Mutex::new(hub), gate: RwLock::new((false, None)), fed_at: AtomicU64::new(0), wake: Condvar::new(), store: Mutex::new(Arc::new(NoFrames)) });
@@ -458,7 +489,7 @@ impl CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
             clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
             max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
-            director: director::Director::new(), left: None,
+            director: director::Director::new(), left: None, draft: None, pick_shows: false, thumbs: Default::default(), lost: Vec::new(), cameras: Vec::new(),
         };
         plugin.prepare();
         plugin
@@ -479,9 +510,14 @@ impl CompositePlugin {
         Tile { zoom: tile.zoom.min(self.max_zoom), ..tile.clone() }
     }
 
-    /// The layout as it is drawn.
+    /// A layout as it is drawn.
+    fn as_drawn(&self, layout: &Layout) -> Layout {
+        Layout { tiles: layout.tiles.iter().map(|t| self.capped(t)).collect(), ..layout.clone() }
+    }
+
+    /// The layout that goes out as it is drawn.
     pub(crate) fn shown_layout(&self) -> Layout {
-        Layout { tiles: self.layout.tiles.iter().map(|t| self.capped(t)).collect(), ..self.layout.clone() }
+        self.as_drawn(&self.layout)
     }
 
     fn prepare(&mut self) {
@@ -496,6 +532,7 @@ impl CompositePlugin {
         // A new background picture is read before the lock, which every frame going out waits for
         let wanted = if on { self.shared.hub().compositor.background_wanted(&shown, size) } else { None };
         let made = wanted.map(|kept| make_background(&self.reader, kept, &shown, size));
+        let own_is_out = self.target.is_some() && self.shared.newest(self.target.as_deref()).is_some();
         let mut hub = self.shared.hub();
         if let Some(made) = made {
             hub.compositor.take_background(made);
@@ -508,8 +545,12 @@ impl CompositePlugin {
             }
             // a held fallback picture was drawn with the old layout, and the clock can't cache one from it before this plan is in
             hub.fallback_key = None;
+            if !hub.on && own_is_out && self.target.as_ref().is_some_and(|t| !has_tile(&shown, t)) {
+                hub.keep_until = Some(monotonic_ns() + KEEP_NS);
+            }
         } else {
             hub.compositor = Compositor::new(self.reader.clone());
+            (hub.last_picture_at, hub.keep_until) = (None, None);
         }
         hub.on = on;
         self.shared.set_gate(Some(on), None);
@@ -524,7 +565,7 @@ impl CompositePlugin {
             hub.target = target.clone();
             self.shared.set_gate(None, Some(target.clone()));
             // another stream's frame isn't this one's
-            (hub.main_frame, hub.handed, hub.fallback_key) = (None, None, None);
+            (hub.main_frame, hub.handed, hub.fallback_key, hub.keep_until) = (None, None, None, None);
             // and neither is its stamp, which would hold back the new target's first stall redraw
             self.shared.fed_at.store(0, Ordering::Relaxed);
             drop(hub);
@@ -572,7 +613,9 @@ impl CompositePlugin {
     /// transition says, where an edit in the editor takes effect at once.
     pub fn switch_layout(&mut self, host: &mut dyn Host, layout: Layout) {
         self.layout = layout;
-        self.let_go_of_tile();
+        if self.draft.is_none() {
+            self.let_go_of_tile();
+        }
         self.canvas = host.canvas_size();
         let (reduced, off) = host.reduced_motion();
         self.prepare_with(Some(self.transition.for_motion(reduced, off)));
@@ -651,8 +694,8 @@ impl CompositePlugin {
 
     /// One look at what the streams show, at now (seconds): switches to a layout when the director says it's time.
     pub(crate) fn direct(&mut self, host: &mut dyn Host, now: f64) {
-        // someone editing the picture is in charge of it
-        if !self.directing() || self.editor.is_some() {
+        // someone editing the picture that goes out is in charge of it
+        if !self.directing() || (self.editor.is_some() && self.draft.is_none()) {
             return;
         }
         let fresh = self.fresh_streams();
@@ -702,7 +745,8 @@ impl CompositePlugin {
         if name.is_empty() {
             return name;
         }
-        let layout = Layout { name: name.clone(), ..self.layout.clone() };
+        let layout = Layout { name: name.clone(), ..self.edited().clone() };
+        self.lost.retain(|l| l.layout.name != name);
         if let Some(at) = self.layouts.iter().position(|l| l.name == name) {
             self.layouts[at] = layout.clone();
             self.left.take_if(|l| l.name == name);
@@ -711,7 +755,7 @@ impl CompositePlugin {
         } else {
             return String::new();
         }
-        self.set_layout(host, layout);
+        self.edit(host, layout);
         host.refresh_actions();
         name
     }
@@ -722,13 +766,9 @@ impl CompositePlugin {
             return;
         }
         self.layouts.retain(|l| l.name != new);
-        for l in self.layouts.iter_mut().chain(&mut self.left) {
-            if l.name == old {
-                l.name = new.clone();
-            }
-        }
-        if self.layout.name == old {
-            self.layout.name = new.clone();
+        self.lost.retain(|l| l.layout.name != new);
+        for l in self.layouts.iter_mut().chain(self.lost.iter_mut().map(|l| &mut l.layout)).chain(&mut self.left).chain(&mut self.draft).chain([&mut self.layout]).filter(|l| l.name == old) {
+            l.name = new.clone();
         }
         self.director.rename_home(old, &new);
         self.show(host);
@@ -740,7 +780,7 @@ impl CompositePlugin {
 
     /// A phone paired again under a new id keeps its tiles, in the picture and in every saved layout.
     fn follow_source(&mut self, host: &mut dyn Host, old: &str, new: &str) {
-        for layout in self.layouts.iter_mut().chain(&mut self.left).chain([&mut self.layout]) {
+        for layout in self.layouts.iter_mut().chain(&mut self.left).chain(&mut self.draft).chain(self.lost.iter_mut().map(|l| &mut l.layout)).chain([&mut self.layout]) {
             // One layout can have the new entry in it already, and a stream is in a picture once
             if !layout.tiles.iter().any(|t| t.source_id == new) {
                 layout.tiles.iter_mut().filter(|t| t.source_id == old).for_each(|t| t.source_id = new.to_string());
@@ -752,7 +792,9 @@ impl CompositePlugin {
     }
 
     pub fn delete_layout(&mut self, host: &mut dyn Host, name: &str) {
-        self.layouts.retain(|l| l.name != name);
+        let Some(at) = self.layouts.iter().position(|l| l.name == name) else { return };
+        let layout = self.layouts.remove(at);
+        self.lost.push(Lost { layout, from: Some(at) });
         // the home layout is gone: the next one picked, or the one shown when it's looked at again, is home
         if self.director.home() == name {
             self.director.reset();
@@ -763,67 +805,215 @@ impl CompositePlugin {
         host.schedule_save();
     }
 
+    /// Undo in the list of layouts: the deleted one is back where it was, or the editor has the changes again.
+    fn bring_back(&mut self, host: &mut dyn Host) {
+        let Some(Lost { layout, from }) = self.lost.pop() else { return };
+        if let Some(at) = from {
+            if self.layouts.len() < MAX_LAYOUTS {
+                self.layouts.insert(at.min(self.layouts.len()), layout);
+            }
+            return self.layouts_changed(host);
+        }
+        self.let_go_of_tile();
+        let goes_out = !self.drafts() || self.layout.name == layout.name;
+        if goes_out || self.draft.is_some() {
+            self.lose_changes();
+        }
+        if goes_out {
+            self.draft = None;
+            return self.switch_layout(host, layout);
+        }
+        self.draft = Some(layout);
+        self.show(host);
+        host.schedule_save();
+    }
+
+    /// The editor is about to have something else: what isn't saved in it can be brought back.
+    fn lose_changes(&mut self) {
+        let layout = self.edited();
+        let unsaved = if layout.name.is_empty() { !layout.tiles.is_empty() } else { self.names().contains(&layout.name) && self.saved_as(layout).is_empty() };
+        if unsaved {
+            let layout = layout.clone();
+            self.lost.push(Lost { layout, from: None });
+        }
+    }
+
+    /// Saves the layout in the editor once more under the next free name, and opens that one.
+    fn copy_layout(&mut self, host: &mut dyn Host, name: &str) {
+        let Some(at) = self.layouts.iter().position(|l| l.name == name) else { return };
+        let names = self.names();
+        let stem: String = name.chars().take(crate::composite::MAX_NAME - 3).collect();
+        let Some(copy) = (2..100).map(|n| format!("{} {n}", stem.trim_end())).find(|n| !names.contains(n)) else { return };
+        if !self.save_layout(host, &copy).is_empty() {
+            self.move_layout(host, self.layouts.len() - 1, at + 1);
+        }
+    }
+
+    /// Another place in the list for a layout, which the next and previous shortcuts go by.
+    fn move_layout(&mut self, host: &mut dyn Host, from: usize, to: usize) {
+        if from.max(to) < self.layouts.len() && from != to {
+            let layout = self.layouts.remove(from);
+            self.layouts.insert(to, layout);
+            self.layouts_changed(host);
+        }
+    }
+
+    fn layouts_changed(&mut self, host: &mut dyn Host) {
+        self.show(host);
+        host.refresh_actions();
+        host.schedule_save();
+    }
+
     /// The name of the saved layout the picture is now, or "" when it's been changed since.
     pub fn saved_match(&self) -> String {
-        self.layouts.iter().find(|l| l.name == self.layout.name && same_arrangement(l, &self.layout)).map_or_else(String::new, |l| l.name.clone())
+        self.saved_as(&self.layout)
+    }
+
+    fn saved_as(&self, layout: &Layout) -> String {
+        self.layouts.iter().find(|l| l.name == layout.name && same_arrangement(l, layout)).map_or_else(String::new, |l| l.name.clone())
+    }
+
+    // ── What the editor has and what goes out ─────────────────────────
+
+    /// The layout in the editor: the one that goes out, unless a draft is.
+    pub(crate) fn edited(&self) -> &Layout {
+        self.draft.as_ref().unwrap_or(&self.layout)
+    }
+
+    /// The layout in the editor is this now. People see it at once, unless it's a draft.
+    fn edit(&mut self, host: &mut dyn Host, layout: Layout) {
+        if self.draft.is_none() {
+            return self.set_layout(host, layout);
+        }
+        self.draft = Some(layout);
+        self.show(host);
+        host.schedule_save();
+    }
+
+    /// Whether the picture in the editor isn't the one people see.
+    fn unseen(&self) -> bool {
+        !self.on || self.draft.is_some()
+    }
+
+    /// Whether another layout opened in the editor stays there until it's put on.
+    fn drafts(&self) -> bool {
+        self.on && !self.pick_shows
+    }
+
+    /// A saved layout clicked in the editor.
+    fn open_layout(&mut self, host: &mut dyn Host, name: &str) {
+        self.let_go_of_tile();
+        let changed = self.edited().name == name;
+        // The one that goes out is only left, with its changes, unless it's the one clicked
+        if self.draft.is_some() || !self.drafts() || self.layout.name == name {
+            self.lose_changes();
+        }
+        if self.drafts() {
+            // The one that goes out is edited as it is, and clicked again it's the saved one once more
+            if self.layout.name != name {
+                self.draft = self.layouts.iter().find(|l| l.name == name).cloned();
+            } else if self.draft.take().is_none() && changed {
+                self.pick(host, name);
+            }
+            self.show(host);
+            host.schedule_save();
+        } else {
+            self.draft = None;
+            self.pick(host, name);
+        }
+    }
+
+    /// The layout in the editor goes out on the Telescope camera, with its cameras.
+    fn put_on(&mut self, host: &mut dyn Host) {
+        if self.edited().tiles.len() < 2 {
+            return;
+        }
+        if let Some(layout) = self.draft.take() {
+            let name = self.saved_as(&layout);
+            if self.on {
+                self.switch_layout(host, layout);
+            } else {
+                self.layout = layout;
+            }
+            self.left = None;
+            if !name.is_empty() {
+                self.director.picked(monotonic_ns() as f64 / 1e9, &name);
+            }
+        }
+        if !self.on {
+            self.set_on(host, true);
+        }
+        let unused: Vec<String> = self.layout.tiles.iter().filter(|t| self.cameras.iter().any(|c| c.id == t.source_id && !c.used)).map(|t| t.source_id.clone()).collect();
+        for id in unused {
+            host.use_in_picture(Some(&id), true);
+        }
+    }
+
+    /// The picture was picked for the Telescope camera. The first time it starts from the camera that's there.
+    fn picked_for_camera(&mut self, host: &mut dyn Host) {
+        if self.edited().tiles.is_empty() {
+            let first = self.target.clone().or_else(|| self.cameras.iter().find(|c| c.used).map(|c| c.id.clone()));
+            if let Some(id) = first {
+                let name = self.name_of(&id);
+                let layout = Layout { tiles: vec![Tile::boxed(&id, &name, 0.0, 0.0, 1.0, 1.0)], ..self.edited().clone() };
+                self.edit(host, layout);
+            }
+        }
+        if self.pick_shows && !self.on {
+            self.put_on(host);
+        }
+    }
+
+    /// A source's name as the window has it, "" for one it doesn't know.
+    fn name_of(&self, source_id: &str) -> String {
+        self.cameras.iter().find(|c| c.id == source_id).map_or_else(String::new, |c| c.name.clone())
+    }
+
+    /// What the Cameras window and the main window hear about the picture.
+    fn picture_now(&self) -> PictureNow {
+        PictureNow {
+            on: self.on, cameras: self.layout.tiles.iter().map(|t| (t.source_id.clone(), t.name.clone())).collect(), layouts: self.names(),
+            layout: self.saved_match(), unseen: self.unseen(), can_show: self.edited().tiles.len() >= 2,
+        }
     }
 
     // ── Card ──────────────────────────────────────────────────────────
 
-    fn fixed_props() -> Value {
-        json!({"switch-name": tr("One picture"), "switch-help": tr(SWITCH_TIP), "layout-tip": tr(LAYOUT_TIP), "edit-shown": true,
-            "director-name": tr(DIRECTOR_NAME), "director-detail": tr(DIRECTOR_TIP)})
-    }
-
     fn card_props(&self) -> Value {
-        let names = self.names();
-        let current = names.iter().position(|n| *n == self.saved_match()).map_or(-1, |i| i as i64);
-        let mut props = Self::fixed_props();
-        if let Value::Object(o) = &mut props {
-            o.extend([
-                ("cut-out-text".to_string(), json!(self.cut_out_note.as_deref().unwrap_or_default())),
-                ("on".to_string(), json!(self.on)),
-                ("layout-items".to_string(), json!(names)),
-                ("layout-current".to_string(), json!(current)),
-                ("layout-enabled".to_string(), json!(!names.is_empty())),
-                ("director".to_string(), json!(self.director_on)),
-                ("director-enabled".to_string(), json!(names.len() >= 2 || self.director_on)),
-                ("status".to_string(), json!(self.note_short)),
-                ("status-kind".to_string(), json!(self.note_kind)),
-                ("status-detail".to_string(), json!(self.note)),
-                ("reset-shown".to_string(), json!(self.reset_shown())),
-                ("transition-items".to_string(), json!(TransitionKind::ALL.iter().map(|k| kind_name(*k)).collect::<Vec<_>>())),
-                ("transition-current".to_string(), json!(TransitionKind::ALL.iter().position(|k| *k == self.transition.kind).unwrap_or(0))),
-                ("ease-items".to_string(), json!(Ease::ALL.iter().map(|e| ease_name(*e)).collect::<Vec<_>>())),
-                ("ease-current".to_string(), json!(Ease::ALL.iter().position(|e| *e == self.transition.ease).unwrap_or(0))),
-                ("transition-ms".to_string(), json!(self.transition.ms)),
-                ("transition-ms-text".to_string(), json!(format!("{} ms", self.transition.ms))),
-                ("transition-shown".to_string(), json!(self.transition.kind != TransitionKind::Cut)),
-            ]);
-        }
-        props
+        json!({
+            "cut-out-text": self.cut_out_note.as_deref().unwrap_or_default(),
+            "status": self.note_short,
+            "status-kind": self.note_kind,
+            "status-detail": self.note,
+        })
     }
 
-    /// What a Reset leaves alone: the switch and the saved layouts.
-    const RESET_KEPT: &'static [&'static str] = &["on", "layouts", "director"];
-
-    fn reset_shown(&self) -> bool {
-        off_default(&self.get_config(), &CompositePlugin::new().get_config(), Self::RESET_KEPT)
+    /// The editor's Switching layouts card.
+    fn switching_props(&self) -> Value {
+        json!({
+            "director": self.director_on,
+            "director-enabled": self.layouts.len() >= 2 || self.director_on,
+            "director-detail": tr(DIRECTOR_TIP),
+            "pick-shows": self.pick_shows,
+            "transition-items": TransitionKind::ALL.iter().map(|k| kind_name(*k)).collect::<Vec<_>>(),
+            "transition-current": TransitionKind::ALL.iter().position(|k| *k == self.transition.kind).unwrap_or(0),
+            "ease-items": Ease::ALL.iter().map(|e| ease_name(*e)).collect::<Vec<_>>(),
+            "ease-current": Ease::ALL.iter().position(|e| *e == self.transition.ease).unwrap_or(0),
+            "transition-ms": self.transition.ms,
+            "transition-ms-text": format!("{} ms", self.transition.ms),
+            "transition-shown": self.transition.kind != TransitionKind::Cut,
+        })
     }
 
-    fn reset(&mut self, host: &mut dyn Host) {
-        let cfg = reset_config(&self.get_config(), &CompositePlugin::new().get_config(), Self::RESET_KEPT);
-        if self.apply_preset(host, &cfg).is_ok() {
-            host.schedule_save();
-        }
+    /// The tiles with Cut out on that anybody sees: those that go out, and those in the open editor.
+    fn cut_out_tiles(&self) -> Vec<&Tile> {
+        let out = self.on.then_some(&self.layout);
+        let edited = self.editor.is_some().then(|| self.edited());
+        out.into_iter().chain(edited).flat_map(|l| &l.tiles).filter(|t| t.cut_out).collect()
     }
 
-    /// The streams whose tile has Cut out on while the picture is on.
     fn cut_outs(&self) -> BTreeSet<String> {
-        if !self.on {
-            return BTreeSet::new();
-        }
-        self.layout.tiles.iter().filter(|t| t.cut_out).map(|t| t.source_id.clone()).collect()
+        self.cut_out_tiles().into_iter().map(|t| t.source_id.clone()).collect()
     }
 
     const CUT_OUT_TIMER: &'static str = "cut-outs";
@@ -867,7 +1057,7 @@ impl CompositePlugin {
 
     /// Looks once a second whether a cut-out tile stays empty, while there is one: nothing else says when a stream's frames start or stop having a cut-out.
     fn watch_cut_outs(&mut self, host: &mut dyn Host) {
-        if !self.on || !self.layout.tiles.iter().any(|t| t.cut_out && host.is_streaming_from(Some(&t.source_id))) {
+        if !self.cut_out_tiles().iter().any(|t| host.is_streaming_from(Some(&t.source_id))) {
             if self.cut_out_note.take().is_some() {
                 host.cancel_schedule(Self::CUT_OUT_NOTE_TIMER);
             }
@@ -881,7 +1071,7 @@ impl CompositePlugin {
     fn note_cut_outs(&mut self, host: &mut dyn Host) {
         let Some(before) = self.cut_out_note.clone() else { return };
         host.schedule(Self::CUT_OUT_NOTE_MS, Self::CUT_OUT_NOTE_TIMER);
-        let cut_out = self.layout.tiles.iter().filter(|t| t.cut_out && host.is_streaming_from(Some(&t.source_id)));
+        let cut_out = self.cut_out_tiles().into_iter().filter(|t| host.is_streaming_from(Some(&t.source_id)));
         let frames = {
             let hub = self.shared.hub();
             let main = hub.main_frame.as_ref().map(|(picture, _)| picture.metadata().clone());
@@ -891,6 +1081,7 @@ impl CompositePlugin {
         if note != before {
             self.cut_out_note = Some(note);
             host.set_ui_props("card", &self.card_props());
+            self.show_editor(host);
         }
     }
 
@@ -899,7 +1090,8 @@ impl CompositePlugin {
         self.watch_cut_outs(host);
         let live = self.layout.tiles.iter().filter(|t| host.is_streaming_from(Some(&t.source_id))).map(Tile::counts).sum::<usize>();
         // the stream it draws on sends the picture of several, not one camera's view
-        host.preview_composited(NAME, self.target.as_deref().filter(|_| self.on && live >= 2));
+        let laid_out = |t: &&str| live >= 2 || (!self.layout.tiles.is_empty() && !has_tile(&self.layout, t));
+        host.preview_composited(NAME, self.target.as_deref().filter(|_| self.on).filter(laid_out));
         let camera = self.camera_label.as_str();
         self.note = if !self.on {
             String::new()
@@ -926,6 +1118,7 @@ impl CompositePlugin {
             (tr("Going out"), "status_ok")
         };
         host.set_ui_props("card", &self.card_props());
+        host.show_picture(&self.picture_now());
         self.sync_director(host);
         self.show_editor(host);
     }
@@ -992,16 +1185,17 @@ impl Plugin for CompositePlugin {
             name: NAME.into(),
             title: n_("Several cameras in one picture").into(),
             about: n_("Put the streams you run side by side or inside each other on one virtual camera.").into(),
-            when_off: n_("Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera.").into(),
+            when_off: n_("Without the Several cameras in one picture plugin each camera only goes to a virtual camera of its own.").into(),
             category: "streaming".into(),
             icon: "layout".into(),
             frame_stage: FrameStage::Combine,
             optional: true,
             // a preset can be a scene: "face big, desk small" for talking, side by side for a demo
             in_presets: true,
+            presets_for_all: true,
             // it's about the Telescope camera's stream, whichever one the panels show
             follows_focus: false,
-            all_cameras: n_("Made from all the cameras in the layout and sent out on Telescope. The others also go to their own virtual cameras.").into(),
+            all_cameras: n_("Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing.").into(),
             ..Default::default()
         }
     }
@@ -1009,6 +1203,7 @@ impl Plugin for CompositePlugin {
     fn setup(&mut self, host: &mut dyn Host) {
         *self.shared.store.lock().unwrap_or_else(|e| e.into_inner()) = host.frames();
         self.canvas = host.canvas_size();
+        self.cameras = host.cameras();
         self.prepare();
         self.show(host);
     }
@@ -1058,6 +1253,10 @@ impl Plugin for CompositePlugin {
                     self.follow_source(host, old, new);
                 }
             }
+            Event::Custom { name, .. } if name == CAMERAS_CHANGED => {
+                self.cameras = host.cameras();
+                self.show_editor(host);
+            }
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
             Event::CameraOpened { slot: 0, .. } => self.follow_camera(host),
             Event::TimerFired { owner, token } if owner == NAME && token == Self::EDITOR_TIMER => self.editor_timer(host),
@@ -1066,6 +1265,12 @@ impl Plugin for CompositePlugin {
             }
             _ => {}
         }
+    }
+
+    /// The stream that is about to take the Telescope camera is known before its first picture goes there.
+    fn on_stream_starting(&mut self, host: &mut dyn Host) {
+        self.catch_up(host);
+        self.follow_camera(host);
     }
 
     fn on_stream_start(&mut self, host: &mut dyn Host, _stream: &StreamInfo) {
@@ -1082,51 +1287,20 @@ impl Plugin for CompositePlugin {
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "CompositeCard".into(), props: self.card_props() }, region: "left".into() })
     }
 
+    fn joined_picture(&mut self) -> Option<PictureSpec> {
+        let shared = self.shared.clone();
+        Some(PictureSpec {
+            id: editor::WINDOW.into(), ui: self.editor_spec(), short: tr("One picture"), icon: "layout".into(),
+            own: Arc::new(move || shared.hub().main_frame.as_ref().map(|(picture, _)| picture.clone())),
+        })
+    }
+
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
-        if event.ui == editor::WINDOW {
-            return self.editor_ui(host, event);
-        }
-        if event.ui != "card" {
-            return;
-        }
         self.catch_up(host);
-        match event.callback.as_str() {
-            "edit-clicked" => self.open_editor(host),
-            "director-toggled" => {
-                let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
-                self.set_director(host, on);
-            }
-            "reset-clicked" => self.reset(host),
-            "switch-toggled-by-hand" => {
-                let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
-                self.set_on(host, on);
-            }
-            "transition-picked" | "ease-picked" | "transition-length-moved" => {
-                let n = event.args.first().and_then(Value::as_f64).unwrap_or(-1.0);
-                match event.callback.as_str() {
-                    "transition-picked" => {
-                        if let Some(k) = (n >= 0.0).then(|| TransitionKind::ALL.get(n as usize)).flatten() {
-                            self.transition.kind = *k;
-                        }
-                    }
-                    "ease-picked" => {
-                        if let Some(e) = (n >= 0.0).then(|| Ease::ALL.get(n as usize)).flatten() {
-                            self.transition.ease = *e;
-                        }
-                    }
-                    _ if n.is_finite() => self.transition.ms = (n.round() as i64).clamp(i64::from(crate::transition::MIN_MS), i64::from(crate::transition::MAX_MS)) as u32,
-                    _ => {}
-                }
-                self.show(host);
-                host.schedule_save();
-            }
-            "layout-picked" => {
-                let i = event.args.first().and_then(Value::as_f64).unwrap_or(-1.0);
-                if let Some(name) = (i >= 0.0).then(|| self.names().get(i as usize).cloned()).flatten() {
-                    self.pick(host, &name);
-                }
-            }
-            _ => {}
+        if event.ui == editor::WINDOW {
+            self.editor_ui(host, event);
+        } else if event.ui == "card" && event.callback == "edit-clicked" {
+            host.open_picture();
         }
     }
 
@@ -1197,59 +1371,68 @@ impl Plugin for CompositePlugin {
             SettingSpec::choice("transition.kind", "How the picture goes to another layout: cut, crossfade, slide, push, zoom, wipe, iris, blinds, curtain, pixelate, dissolve, or glide, shuffle and bounce (tiles travel to their new places)", &kinds, d.kind.id()),
             SettingSpec::number("transition.ms", "How long that takes", f64::from(crate::transition::MIN_MS), f64::from(crate::transition::MAX_MS), 0, f64::from(d.ms)).unit("ms"),
             SettingSpec::choice("transition.ease", "How it eases: springy, smooth, bouncy or even", &eases, d.ease.id()),
+            SettingSpec::switch("pick_shows", "Whether a layout clicked in the editor goes out right away", false),
         ]
     }
 
     fn get_config(&self) -> Value {
         // a layout the director cut to isn't what's saved: the one picked by hand is
         let manual = self.home_layout().filter(|_| self.director.is_away()).unwrap_or(&self.layout);
-        let mut cfg = json!({"on": self.on, "layout": layout_dict(manual), "layouts": self.layouts.iter().map(layout_dict).collect::<Vec<_>>(), "transition": self.transition.dict()});
+        let mut cfg = json!({"on": self.on, "layout": layout_dict(manual), "layouts": self.layouts.iter().map(layout_dict).collect::<Vec<_>>(), "transition": self.transition.dict(), "pick_shows": self.pick_shows});
         // only written while it's on, so settings that never used it read as they always did
         if self.director_on {
             cfg["director"] = json!(true);
+        }
+        if let Some(draft) = &self.draft {
+            cfg["draft"] = layout_dict(draft);
         }
         cfg
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         self.layouts = clean_layouts(cfg.get("layouts").unwrap_or(&Value::Null));
+        self.pick_shows = cfg.get("pick_shows") == Some(&Value::Bool(true));
+        self.draft = cfg.get("draft").and_then(clean_layout);
+        self.lost.clear();
         self.apply(cfg);
         self.pending = true;
         Ok(())
     }
 
-    /// A preset saves whether the picture is on and how it looks, not the saved layouts (which it never brings back, and a copy of them would only go out of date).
+    /// A preset saves whether the picture is on and how it looks, not the saved layouts (which it never brings back, and a copy of them would only go out of date)
+    /// nor what's about the editor.
     fn preset_config(&self) -> Value {
         let mut cfg = self.get_config();
         if let Value::Object(map) = &mut cfg {
-            map.remove("layouts");
+            map.retain(|k, _| !["layouts", "draft", "pick_shows"].contains(&k.as_str()));
         }
         cfg
     }
 
-    fn preset_options(&self) -> Vec<PresetOption> {
-        vec![PresetOption {
-            id: "layout".into(),
-            label: tr("One picture layout"),
-            items: vec![("layout".into(), tr("Bring this layout")), ("keep".into(), tr("Leave the layout"))],
-        }]
-    }
-
-    /// "Leave the layout" saves no layout, so applying it leaves whatever the picture shows when it's applied.
-    fn preset_config_with(&self, picks: &[(String, String)]) -> Value {
+    /// A preset that leaves the layout alone goes on doing so.
+    fn preset_update(&self, saved: &Value) -> Value {
         let mut cfg = self.preset_config();
-        if picks.iter().any(|(id, v)| id == "layout" && v == "keep") {
-            if let Value::Object(map) = &mut cfg {
-                map.remove("layout");
-            }
+        if let (None, Some(map)) = (saved.get("layout"), cfg.as_object_mut()) {
+            map.shift_remove("layout");
         }
         cfg
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        let state = telescope_core::settings::on_words(saved);
+        match saved["layout"]["name"].as_str().filter(|name| saved["on"] == true && !name.is_empty()) {
+            Some(name) => format!("{state}, {name}"),
+            None => state,
+        }
     }
 
     /// A preset brings back whether the picture is on and how it looks, and leaves the saved layouts alone. One saved without a layout leaves the current one.
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         self.catch_up(host);
         self.canvas = host.canvas_size();
+        if let Some(shows) = cfg.get("pick_shows").and_then(Value::as_bool) {
+            self.pick_shows = shows;
+        }
         // Home stays the same too, or the director would never leave a layout it had cut to
         let current = cfg.get("layout").is_none().then(|| (self.layout.clone(), std::mem::take(&mut self.director), self.left.take()));
         self.take(cfg, true);
@@ -1258,7 +1441,9 @@ impl Plugin for CompositePlugin {
             self.prepare();
         } else {
             // a preset that brings another layout goes there the way a switch does
-            self.let_go_of_tile();
+            if self.draft.is_none() {
+                self.let_go_of_tile();
+            }
             let (reduced, off) = host.reduced_motion();
             self.prepare_with(Some(self.transition.for_motion(reduced, off)));
         }

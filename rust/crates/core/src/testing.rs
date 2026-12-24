@@ -160,8 +160,6 @@ pub struct FakeHost {
     pub plugins: Vec<String>,
     /// What share() put in, for shared() to read.
     pub registry: crate::host::Registry,
-    /// What plugin_looks() lists.
-    pub looks: Vec<crate::host::PluginLook>,
     /// What plugin_settings() lists.
     pub settings: Vec<PluginSettings>,
     pub streaming: bool,
@@ -242,8 +240,10 @@ pub struct FakeHost {
     pub preset_plugins: Vec<String>,
     /// What reduced_motion() says: (reduced, off).
     pub reduced_motion: (bool, bool),
-    /// The Save preset questions for a plugin; saving adds the answers to its config as "picks".
-    pub preset_options: Vec<(String, crate::plugin::PresetOption)>,
+    /// The words preset_words() gives for a plugin; its saved settings as text without any.
+    pub preset_words: std::collections::BTreeMap<String, String>,
+    /// What plugin_looks() lists.
+    pub looks: Vec<crate::host::PluginLook>,
     /// What's on the clipboard: copy_text puts text there unless the clipboard is deaf (Wayland ignores a copy from a window
     /// in the background).
     pub clipboard: Option<String>,
@@ -278,6 +278,10 @@ pub struct FakeHost {
     pub hidden_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// What stream_on_camera() answers, as (slot, source id, width, height).
     pub cameras: Vec<(u32, String, Option<u32>, Option<u32>)>,
+    /// What cameras() answers: every source there is.
+    pub all_cameras: Vec<crate::joined::CameraInfo>,
+    /// What show_picture() last said.
+    pub picture: Option<crate::joined::PictureNow>,
     /// Streams is_streaming_from() says run, besides the focused one while streaming.
     pub live: Vec<String>,
     /// What frames() hands out in place of stream_frames, for a test that changes the frames as it goes.
@@ -382,17 +386,11 @@ impl HostSettings for FakeHost {
     fn preset_plugins(&self) -> Vec<String> {
         self.preset_plugins.clone()
     }
-    fn plugin_preset_options(&self, name: &str) -> Vec<crate::plugin::PresetOption> {
-        self.preset_options.iter().filter(|(p, _)| p == name).map(|(_, o)| o.clone()).collect()
+    fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.preset_words.get(name).cloned().unwrap_or_else(|| crate::settings::on_words(saved))
     }
-    fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        let mut cfg = self.plugin_configs.get(name).cloned()?;
-        if let Value::Object(map) = &mut cfg {
-            if !picks.is_empty() {
-                map.insert("picks".into(), json!(picks));
-            }
-        }
-        Some(cfg)
+    fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        self.plugin_configs.get(name).is_some_and(|now| crate::settings::moved_away(saved, now, &json!({})))
     }
     fn plugin_settings(&self) -> Vec<PluginSettings> {
         self.settings.clone()
@@ -538,6 +536,12 @@ impl HostSources for FakeHost {
     fn stream_source(&mut self, source_id: &str) {
         self.note(format!("stream_source {source_id}"));
     }
+    fn cameras(&self) -> Vec<crate::joined::CameraInfo> {
+        self.all_cameras.clone()
+    }
+    fn use_in_picture(&mut self, source_id: Option<&str>, on: bool) {
+        self.note(format!("use_in_picture {} {on}", source_id.unwrap_or("a new source")));
+    }
 }
 
 impl HostShell for FakeHost {
@@ -664,6 +668,12 @@ impl HostUi for FakeHost {
     }
     fn open_window(&mut self, id: &str, window: &crate::ui::WindowSpec) {
         self.note(format!("open_window {id} {}", window.ui.component));
+    }
+    fn show_picture(&mut self, now: &crate::joined::PictureNow) {
+        self.picture = Some(now.clone());
+    }
+    fn open_picture(&mut self) {
+        self.note("open_picture");
     }
     fn offer_bar_stats(&mut self, stats: &[crate::bar::BarStat]) {
         self.bar_offers = stats.to_vec();

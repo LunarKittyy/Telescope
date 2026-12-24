@@ -1424,6 +1424,14 @@ impl Plugin for MicrophonePlugin {
         ]
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        let state = telescope_core::settings::on_words(saved);
+        match saved["gain_db"].as_i64().unwrap_or(0) as i32 {
+            0 => state,
+            gain => format!("{state}, {} dB", signed_db(gain)),
+        }
+    }
+
     fn get_config(&self) -> Value {
         let mut cfg = json!({"enabled": self.pending.unwrap_or(self.enabled), "gain_db": self.gain_db, "auto_level": self.auto_level,
                              "noise_reduction": self.noise_reduction});
@@ -1472,6 +1480,19 @@ impl Plugin for MicrophonePlugin {
         }
         self.set_config(&merged)?;
         self.render(&mut Hosted(host));
+        Ok(())
+    }
+
+    /// An undo switches the microphone back as well, unless it's on another camera's stream by now.
+    fn put_back(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.apply_preset(host, cfg)?;
+        let theirs = matches!((&self.stream, host.focused_source_id()), (Some(on), Some(focused)) if *on != focused);
+        if let Some(on) = cfg.get("enabled").and_then(Value::as_bool).filter(|_| !theirs) {
+            let mut h = Hosted(host);
+            self.pending = None;
+            self.set_enabled(&mut h, on);
+            self.show_toggle(&mut h);
+        }
         Ok(())
     }
 

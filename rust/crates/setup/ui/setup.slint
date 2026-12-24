@@ -607,7 +607,6 @@ export component LookSettings inherits Card {
     in property <float> tip-delay;
     in property <string> tip-delay-text;
     in-out property <bool> tip-warm-checked;
-    in-out property <bool> active-cards-checked;
     in property <[string]> lang-items;
     in-out property <int> lang-current;
     in property <bool> lang-restart;
@@ -621,7 +620,6 @@ export component LookSettings inherits Card {
     callback motion-picked(int);
     callback tip-delay-moved(float);
     callback tip-warm-toggled(bool);
-    callback active-cards-toggled(bool);
     callback lang-picked(int);
     callback restart-clicked;
     callback translate-clicked;
@@ -631,7 +629,7 @@ export component LookSettings inherits Card {
     has-reset: true;
     reset-lit: reset-shown;
     reset-label: @tr("Reset");
-    reset-detail: @tr("Set the theme, colours, sizes, active cards, motion, tooltips and language back to default.");
+    reset-detail: @tr("Set the theme, colours, sizes, motion, tooltips and language back to default.");
     reset => { root.reset-clicked(); }
     keywords: @tr("search" => "appearance theme colors colours interface");
     icon: Icons.sliders;
@@ -736,16 +734,6 @@ export component LookSettings inherits Card {
             current <=> root.density-current;
             picked(i) => { root.density-current = i; root.density-picked(i); }
         }
-    }
-    SwitchRow {
-        icon: Icons.layers;
-        label: @tr("Active cards");
-        tip: @tr("Active cards");
-        tip-detail: @tr("The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room.");
-        keywords: @tr("search" => "bottom bar footer list effects running switched on hide show");
-        hue: root.hue;
-        checked <=> root.active-cards-checked;
-        toggled(on) => { root.active-cards-checked = on; root.active-cards-toggled(on); }
     }
     RailRow {
         icon: Icons.trails;

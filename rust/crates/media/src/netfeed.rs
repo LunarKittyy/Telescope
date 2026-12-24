@@ -1,4 +1,4 @@
-//! Network streams (RTSP, SRT, RTMP) read through libavformat as H.264 access units in Annex B, with the first sound track that
+//! Network streams (RTSP, SRT, RTMP and what the streams crate downloads over HTTP) read through libavformat as H.264 access units in Annex B, with the first sound track that
 //! can be played going to a `SoundSink`. The other tracks are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
@@ -6,18 +6,21 @@ use crate::ffmpeg::err_text;
 use crate::rtmp;
 use crate::sound::{self, Sound};
 use ffmpeg_sys_next as ff;
+use std::cell::Cell;
 use std::collections::VecDeque;
-use std::ffi::{c_int, c_void, CStr, CString};
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::net::TcpListener;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use telescope_core::audio::SoundSink;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264::{self, Config, Converter, Refusal};
-use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
+use telescope_core::media::{ByteStream, Container, FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, StreamBytes, VideoFeed};
 use telescope_core::time::monotonic_ns;
+
+mod paced;
 
 /// Connecting to a camera and asking it for its stream (RTSP).
 const CONNECT_TIME: Duration = Duration::from_secs(10);
@@ -44,6 +47,8 @@ const PROBE_FRAMES: &str = "5";
 const PROBE_PACKETS: &str = "500";
 /// How long FFmpeg may hold packets to put them in order, in microseconds.
 const MAX_DELAY_MICROS: &str = "500000";
+/// What FFmpeg asks for at a time of a stream somebody else downloads.
+const READ_BUFFER: usize = 32 * 1024;
 /// Tracks a sender may announce.
 const MAX_STREAMS: &str = "16";
 /// A new configuration (RTMP sequence header sent again) is a few hundred bytes; this is far more.
@@ -71,15 +76,20 @@ const LATE_WINDOW: usize = 90;
 /// accept, read) on the thread that made them.
 #[derive(Default)]
 struct Control {
-    stopped: AtomicBool,
+    stopped: Arc<AtomicBool>,
     timed_out: AtomicBool,
     /// Monotonic nanoseconds after which a blocking call gives up; 0 for never.
     deadline_ns: AtomicU64,
+    /// Ends the download of a stream that comes from outside FFmpeg.
+    download: OnceLock<Arc<dyn FeedStopper>>,
 }
 
 impl Control {
     fn stop(&self) {
         self.stopped.store(true, Ordering::Release);
+        if let Some(download) = self.download.get() {
+            download.stop();
+        }
     }
 
     fn stopped(&self) -> bool {
@@ -92,6 +102,11 @@ impl Control {
 
     fn wait_for_ever(&self) {
         self.deadline_ns.store(0, Ordering::Release);
+    }
+
+    /// One with time limits of its own that stops along with this one.
+    fn beside(&self) -> Arc<Control> {
+        Arc::new(Control { stopped: self.stopped.clone(), ..Control::default() })
     }
 
     fn callback(self: &Arc<Self>) -> ff::AVIOInterruptCB {
@@ -113,6 +128,56 @@ unsafe extern "C" fn interrupt(opaque: *mut c_void) -> c_int {
     0
 }
 
+/// FFmpeg's name for the demuxer that reads RTSP.
+const RTSP: &CStr = c"rtsp";
+
+thread_local! {
+    /// How many times FFmpeg found RTP packets missing on this thread since `losses` was last asked.
+    static LOSSES: Cell<u32> = const { Cell::new(0) };
+}
+
+/// FFmpeg gives a picture with a piece missing like any other and only says so in its log, from inside the read.
+unsafe extern "C" fn hear_loss<V>(from: *mut c_void, level: c_int, format: *const c_char, values: V) {
+    if !format.is_null() && CStr::from_ptr(format).to_bytes().starts_with(b"RTP: missed ") {
+        LOSSES.set(LOSSES.get().saturating_add(1));
+    }
+    // SAFETY: the same function with its last argument, a va_list, named by the type the bindings have for it on this system
+    let print: unsafe extern "C" fn(*mut c_void, c_int, *const c_char, V) = std::mem::transmute(ff::av_log_default_callback as *const ());
+    print(from, level, format, values);
+}
+
+fn losses() -> u32 {
+    LOSSES.take()
+}
+
+/// Which pictures a lost packet broke. FFmpeg reads one packet at a time, so it's the picture the read gave, or the one after it.
+#[derive(Default)]
+struct Broken {
+    /// Packets were lost and no picture came since.
+    here: bool,
+    /// The picture before this one was the broken one, unless the beginning of this one is what's missing.
+    next: bool,
+    /// When the last sound was recorded and how long after the one before it.
+    sound: Option<(i64, i64)>,
+}
+
+impl Broken {
+    /// Sound recorded at `time` came, with `losses` on the way to it. Its own loss is no business of the picture.
+    fn sound(&mut self, time: i64, losses: u32) {
+        let step = self.sound.map_or(0, |(last, _)| time.saturating_sub(last));
+        let gap = self.sound.is_some_and(|(_, usual)| usual > 0 && step > usual + usual / 2);
+        self.here |= losses > u32::from(gap);
+        self.sound = Some((time, if gap { self.sound.map_or(0, |(_, usual)| usual) } else { step }));
+    }
+
+    /// Whether the picture that came, with `losses` on the way to it, is one to leave out.
+    fn picture(&mut self, data: &[u8], losses: u32) -> bool {
+        let (here, next) = (std::mem::take(&mut self.here) || losses > 0, std::mem::take(&mut self.next));
+        self.next = here;
+        here || next && !h264::has_first_slice(data)
+    }
+}
+
 struct Stopper(Arc<Control>);
 
 impl FeedStopper for Stopper {
@@ -126,20 +191,130 @@ struct Input {
     ctx: *mut ff::AVFormatContext,
     /// The connection a listening stream is opened on first. Waiting for the sender has no time limit and probing has.
     io: *mut ff::AVIOContext,
+    /// Where `io` gets its bytes, when that isn't a connection of FFmpeg's.
+    download: Option<Box<Download>>,
     control: Arc<Control>,
 }
 
-impl Drop for Input {
-    fn drop(&mut self) {
+impl Input {
+    fn close(&mut self) {
         // A camera is told goodbye but never for long
         self.control.wait_at_most(CLOSE_TIME);
         // SAFETY: both pointers are ours and the callback's Control is alive in self.control
         unsafe {
             ff::avformat_close_input(&mut self.ctx);
-            if !self.io.is_null() {
+            if self.io.is_null() {
+                return;
+            }
+            if self.download.is_some() {
+                ff::av_freep(&mut (*self.io).buffer as *mut *mut u8 as *mut c_void);
+                ff::avio_context_free(&mut self.io);
+            } else {
                 ff::avio_closep(&mut self.io);
             }
         }
+    }
+}
+
+impl Drop for Input {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+impl Input {
+    /// Reads the next packet. FFmpeg remembers every fragment of an MP4 stream until it's told that one is where the stream begins.
+    unsafe fn read(&mut self, packet: *mut ff::AVPacket) -> c_int {
+        if self.download.as_ref().and_then(|d| d.boxes.as_ref()).is_some_and(Boxes::between_fragments) && (*self.io).buf_ptr >= (*self.io).buf_end {
+            (*self.io).pos = 0;
+        }
+        ff::av_read_frame(self.ctx, packet)
+    }
+
+    /// What a failed call is reported as: the download's own words where it was at fault.
+    fn failed(&self, what: &str, code: c_int) -> NetworkError {
+        match self.download.as_ref().and_then(|d| d.error.as_ref()) {
+            Some(why) => NetworkError::Failed(why.clone()),
+            None => failed(what, code),
+        }
+    }
+}
+
+/// Bytes the streams crate downloads, on their way into FFmpeg.
+struct Download {
+    bytes: Box<dyn StreamBytes>,
+    control: Arc<Control>,
+    /// Why the last read failed, which FFmpeg's codes can't say.
+    error: Option<String>,
+    /// Where an MP4 stream is among its boxes; None for the others.
+    boxes: Option<Boxes>,
+}
+
+/// How far into an MP4 stream's outermost boxes it has been read.
+#[derive(Default)]
+struct Boxes {
+    /// Bytes until the box being read ends.
+    left: u64,
+    /// Fragments whose pictures and sound haven't been read yet.
+    open: i64,
+}
+
+impl Boxes {
+    /// Reads no further than the end of the box, so nothing of the next one waits in FFmpeg's buffer.
+    fn read(&mut self, from: &mut dyn std::io::Read, into: &mut [u8]) -> std::io::Result<usize> {
+        if self.left > 0 {
+            let most = into.len().min(usize::try_from(self.left).unwrap_or(usize::MAX));
+            let got = from.read(&mut into[..most])?;
+            self.left -= got as u64;
+            return Ok(got);
+        }
+        use std::io::Read as _;
+        let mut header = Vec::new();
+        (&mut *from).take(8).read_to_end(&mut header)?;
+        if header.starts_with(&[0, 0, 0, 1]) {
+            (&mut *from).take(8).read_to_end(&mut header)?;
+        }
+        let size = match header[..] {
+            [a, b, c, d, _, _, _, _] => u64::from(u32::from_be_bytes([a, b, c, d])),
+            [_, _, _, _, _, _, _, _, ref long @ ..] => long.try_into().map_or(0, u64::from_be_bytes),
+            _ => 0,
+        };
+        // One without a size, or with one that makes no sense, goes on to the end
+        self.left = size.checked_sub(header.len() as u64).unwrap_or(u64::MAX);
+        self.open += match header.get(4..8) {
+            Some(b"moof") => 1,
+            Some(b"mdat") => -1,
+            _ => 0,
+        };
+        into[..header.len()].copy_from_slice(&header);
+        Ok(header.len())
+    }
+
+    /// Whether everything FFmpeg knows of has been read, so it could as well start over here.
+    fn between_fragments(&self) -> bool {
+        self.left == 0 && self.open <= 0
+    }
+}
+
+unsafe extern "C" fn read_download(opaque: *mut c_void, buf: *mut u8, size: c_int) -> c_int {
+    // SAFETY: opaque is the Download the input keeps alive for as long as FFmpeg can call this, on the one thread that reads it
+    let download = &mut *(opaque as *mut Download);
+    if interrupt(Arc::as_ptr(&download.control) as *mut c_void) != 0 {
+        return ff::AVERROR_EXIT;
+    }
+    let into = std::slice::from_raw_parts_mut(buf, size.max(0) as usize);
+    // A panic can't cross into C
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &mut download.boxes {
+        Some(boxes) => boxes.read(&mut download.bytes, into),
+        None => download.bytes.read(into),
+    })) {
+        Ok(Ok(0)) => ff::AVERROR_EOF,
+        Ok(Ok(got)) => got as c_int,
+        Ok(Err(why)) => {
+            download.error = Some(why.to_string());
+            ff::AVERROR_EXTERNAL
+        }
+        Err(_) => ff::AVERROR_BUG,
     }
 }
 
@@ -238,10 +413,15 @@ fn may_refuse_sound(code: c_int) -> bool {
     [ff::AVERROR_HTTP_BAD_REQUEST, ff::AVERROR_HTTP_NOT_FOUND, ff::AVERROR_HTTP_OTHER_4XX, ff::AVERROR_HTTP_SERVER_ERROR].contains(&code)
 }
 
-fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
+/// What every stream is opened with.
+fn limits() -> Vec<(&'static str, String)> {
     // Without discardcorrupt, which would drop a damaged picture before `next` can hold the last good one until a keyframe
-    let mut options: Vec<(&'static str, String)> = [("fflags", "+nobuffer"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("fpsprobesize", PROBE_FRAMES), ("max_probe_packets", PROBE_PACKETS), ("max_delay", MAX_DELAY_MICROS), ("max_streams", MAX_STREAMS)]
-        .iter().map(|(k, v)| (*k, v.to_string())).collect();
+    [("fflags", "+nobuffer"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("fpsprobesize", PROBE_FRAMES), ("max_probe_packets", PROBE_PACKETS), ("max_delay", MAX_DELAY_MICROS), ("max_streams", MAX_STREAMS)]
+        .iter().map(|(k, v)| (*k, v.to_string())).collect()
+}
+
+fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
+    let mut options = limits();
     match stream {
         NetworkStream::Rtsp { url } => {
             // Media goes over the control connection unless the camera refuses that, and it has no business with other kinds of address
@@ -258,7 +438,7 @@ fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
             options.push(("format_whitelist", "mpegts".into()));
             Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection::Srt { port: *port }), options }
         }
-        // Read without FFmpeg by the streams crate
+        // Downloaded by the streams crate, which opens it with open_bytes
         NetworkStream::Http { .. } => Target { url: String::new(), format: "mjpeg", connection: None, options: Vec::new() },
         NetworkStream::RtmpListen { port } => {
             options.push(("format_whitelist", "flv".into()));
@@ -287,10 +467,17 @@ pub struct NetFeed {
     notes: NetworkNotes,
     first_keyframe_by: u64,
     last_picture: u64,
+    /// When that picture is due on the stream's own clock, in nanoseconds.
+    picture_time: Option<i64>,
+    /// How long it may go without a picture.
+    patience: Duration,
     end: Option<FeedEnd>,
     /// The sender's rate, as it says and as its pictures show.
     rate: FrameRate,
+    stated: Option<f64>,
     sound: Option<Track>,
+    /// Only for RTSP, the one stream here that FFmpeg puts together from RTP packets.
+    broken: Option<Broken>,
 }
 
 /// The sound of a stream on its way to who listens.
@@ -302,7 +489,15 @@ struct Track {
     decoder: Option<Option<Sound>>,
     /// A track that can't be played was noted in the log.
     said: bool,
-    waiting: Waiting,
+    to: To,
+}
+
+/// Where a track's decoded sound goes.
+enum To {
+    /// To who listens, once its picture is there.
+    Waiting(Waiting),
+    /// To the queue of a stream that is played at its own speed, under this round.
+    Line(Arc<paced::Line>, u32),
 }
 
 /// Decoded sound waiting for the picture it was recorded with, since many senders send sound sooner than the encoder gives its picture.
@@ -384,13 +579,17 @@ impl Track {
             return;
         }
         if !sound::plays((*par).codec_id) {
-            self.note(&format!("Telescope can't play its sound ({})", codec_name((*par).codec_id)));
+            let codec = codec_name((*par).codec_id);
+            self.note(&format!("Telescope can't play its sound ({codec})"));
+            self.sink.cannot_play(&codec);
             return;
         }
         self.index = Some(index);
         if !self.sink.wanted() {
             self.decoder = None;
-            self.waiting.clear();
+            if let To::Waiting(waiting) = &mut self.to {
+                waiting.clear();
+            }
             return;
         }
         if self.decoder.is_none() {
@@ -404,7 +603,11 @@ impl Track {
         let Some(Some(decoder)) = &mut self.decoder else { return };
         let pcm = decoder.decode_packet(packet);
         if !pcm.is_empty() {
-            self.waiting.arrived(nanoseconds((*packet).pts, (*st).time_base), monotonic_ns(), pcm);
+            let time = nanoseconds((*packet).pts, (*st).time_base);
+            match &mut self.to {
+                To::Waiting(waiting) => waiting.arrived(time, monotonic_ns(), pcm),
+                To::Line(line, round) => line.sound(*round, time, pcm),
+            }
         }
     }
 
@@ -414,9 +617,16 @@ impl Track {
         }
     }
 
+    fn picture(&mut self, time: Option<i64>) {
+        if let To::Waiting(waiting) = &mut self.to {
+            waiting.picture(time);
+        }
+    }
+
     fn hand_on(&mut self) {
+        let To::Waiting(waiting) = &mut self.to else { return };
         let now = monotonic_ns();
-        while let Some(pcm) = self.waiting.next(now) {
+        while let Some(pcm) = waiting.next(now) {
             self.sink.push(&pcm);
         }
     }
@@ -499,6 +709,63 @@ pub fn open(stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Re
     result.map_err(|error| if control.stopped() { NetworkError::Stopped } else { error })
 }
 
+/// Opens video the streams crate downloads.
+pub fn open_bytes(stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    let control = Arc::new(Control::default());
+    let _ = control.download.set(stream.stop);
+    let abort = control.clone();
+    open.watch(move || abort.stop());
+    let download = |bytes| Box::new(Download { bytes, control: control.beside(), error: None, boxes: None });
+    let result = match stream.pace {
+        None => open_piece(Box::new(Download { bytes: stream.video, control: control.clone(), error: None, boxes: None }), notes, STALL_TIME).map(|(feed, _)| Box::new(feed) as Box<dyn VideoFeed>),
+        Some(pace) => paced::Paced::open(download(stream.video), stream.sound.map(download), pace, &control, notes).map(|feed| Box::new(feed) as Box<dyn VideoFeed>),
+    };
+    result.map_err(|error| if control.stopped() { NetworkError::Stopped } else { error })
+}
+
+/// FFmpeg's names of the demuxers for downloaded video.
+fn demuxer(container: Container) -> &'static str {
+    match container {
+        Container::MpegTs => "mpegts",
+        Container::Flv => "flv",
+        Container::Mp4 => "mov",
+        Container::Matroska => "matroska",
+        Container::H264 => "h264",
+    }
+}
+
+/// Opens the next piece of a download without looking for its picture; the round it belongs to comes along.
+fn open_download(mut download: Box<Download>) -> Result<(Input, u32), NetworkError> {
+    let Some(piece) = download.bytes.next_piece() else { return Err(NetworkError::Failed("the stream has no more to give".into())) };
+    let format = demuxer(piece.container);
+    download.boxes = (piece.container == Container::Mp4).then(Boxes::default);
+    let mut options = limits();
+    // What was read to know the stream is played too, or an HLS part with one keyframe would be lost
+    options.retain(|(name, _)| *name != "fflags");
+    // A file can name others to open in it
+    options.extend([("format_whitelist", format.into()), ("protocol_whitelist", "none".into())]);
+    let control = download.control.clone();
+    let mut input = Input { ctx: ptr::null_mut(), io: ptr::null_mut(), download: Some(download), control };
+    // SAFETY: the buffer goes to the context, which Input frees with it, and the Download stays where it is in its Box
+    unsafe {
+        let buffer = ff::av_malloc(READ_BUFFER) as *mut u8;
+        let opaque = input.download.as_deref_mut().map_or(ptr::null_mut(), |d| d as *mut Download as *mut c_void);
+        input.io = ff::avio_alloc_context(buffer, READ_BUFFER as c_int, 0, opaque, Some(read_download), None, None);
+        if input.io.is_null() {
+            ff::av_free(buffer as *mut c_void);
+            return Err(NetworkError::Failed("out of memory".into()));
+        }
+    }
+    open_input(&mut input, c"", format, &options, PROBE_TIME)?;
+    Ok((input, piece.round))
+}
+
+/// Opens the next piece of a download with a picture in it.
+fn open_piece(download: Box<Download>, notes: &NetworkNotes, patience: Duration) -> Result<(NetFeed, u32), NetworkError> {
+    let (input, round) = open_download(download)?;
+    Ok((describe(input, notes, patience)?, round))
+}
+
 fn failed(what: &str, code: c_int) -> NetworkError {
     if code == ff::AVERROR_HTTP_UNAUTHORIZED || code == ff::AVERROR_HTTP_FORBIDDEN {
         return NetworkError::WrongLogin;
@@ -577,8 +844,8 @@ unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes) -
 }
 
 /// Opens the stream. An RTSP camera is read over TCP, or over UDP when it refused TCP before (remembered in `notes`). One that refuses
-/// the transport asked for (and, where it may have only hung up, does so twice) is asked with the other, then without its sound, and the transport that worked is remembered for
-/// the next open.
+/// the transport asked for (and, where it may have only hung up, does so twice) is asked with the other, then without its sound (where it
+/// may have hung up, only after one more try with it), and the transport that worked is remembered for the next open.
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
     let mut setup_code = None;
@@ -587,12 +854,12 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
         Err(error) if matches!(stream, NetworkStream::Rtsp { .. }) => error,
         done => return done,
     };
-    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and three more tries would only take longer
+    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and more tries would only take longer
     let (stopped, timed_out) = (control.stopped(), control.timed_out.load(Ordering::Acquire) || asked.elapsed() >= RTSP_QUIET);
     let ways: &[(Transport, bool)] = match setup_code {
         // FFmpeg says the same of a camera that hung up in the middle of the questions, which one more try the same way tells apart
         Some(ff::AVERROR_INVALIDDATA) if refuses_transport(ff::AVERROR_INVALIDDATA, stopped, timed_out) =>
-            &[(first, true), (first.other(), true), (first, false), (first.other(), false)],
+            &[(first, true), (first.other(), true), (first, true), (first, false), (first.other(), false)],
         Some(code) if refuses_transport(code, stopped, timed_out) => &[(first.other(), true), (first, false), (first.other(), false)],
         Some(code) if may_refuse_sound(code) && !stopped => &[(first, false)],
         _ => &[],
@@ -615,53 +882,84 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
 fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control: &Arc<Control>, notes: &NetworkNotes, setup_code: &mut Option<c_int>) -> Result<NetFeed, NetworkError> {
     let target = target(stream, transport, sound);
     let url = CString::new(target.url.as_str()).map_err(|_| NetworkError::Failed("the address has a null byte".into()))?;
-    let format_name = CString::new(target.format).unwrap();
-    // SAFETY: FFmpeg's C API; every pointer made here is freed or handed to the Input that frees it
+    let mut input = Input { ctx: ptr::null_mut(), io: ptr::null_mut(), download: None, control: control.clone() };
+    let mut time = CONNECT_TIME;
+    if let Some(connection) = &target.connection {
+        // SAFETY: the connection made is the Input's to close
+        input.io = unsafe { listen(connection, &url, control, notes)? };
+        time = PROBE_TIME;
+    }
+    if let Err(error) = open_input(&mut input, &url, target.format, &target.options, time) {
+        *setup_code = error.1;
+        return Err(error.0);
+    }
+    describe(input, notes, STALL_TIME)
+}
+
+/// Why an input didn't open, with FFmpeg's code where it gave one.
+struct NotOpened(NetworkError, Option<c_int>);
+
+impl From<NotOpened> for NetworkError {
+    fn from(error: NotOpened) -> Self {
+        error.0
+    }
+}
+
+/// Opens `input` with the demuxer named, on its own connection where it has one, within `time`.
+fn open_input(input: &mut Input, url: &CStr, format: &'static str, options: &[(&str, String)], time: Duration) -> Result<(), NotOpened> {
+    let other = |why: String| NotOpened(NetworkError::Failed(why), None);
+    let format_name = CString::new(format).unwrap();
+    // SAFETY: FFmpeg's C API; the context made here is the Input's, which frees it
     unsafe {
         ff::av_max_alloc(MAX_ALLOC);
+        if format_name.as_c_str() == RTSP {
+            ff::av_log_set_callback(Some(hear_loss));
+            losses();
+        }
         let iformat = ff::av_find_input_format(format_name.as_ptr());
         if iformat.is_null() {
-            return Err(NetworkError::Failed(format!("this FFmpeg has no {} demuxer", target.format)));
+            return Err(other(format!("this FFmpeg has no {format} demuxer")));
         }
-        let mut input = Input { ctx: ptr::null_mut(), io: ptr::null_mut(), control: control.clone() };
-        let mut options = Dict::new(&target.options);
-        let callback = control.callback();
+        let mut options = Dict::new(options);
         input.ctx = ff::avformat_alloc_context();
         if input.ctx.is_null() {
-            return Err(NetworkError::Failed("out of memory".into()));
+            return Err(other("out of memory".into()));
         }
-        (*input.ctx).interrupt_callback = callback;
-        if let Some(connection) = &target.connection {
-            input.io = listen(connection, &url, control, notes)?;
+        (*input.ctx).interrupt_callback = input.control.callback();
+        if !input.io.is_null() {
             (*input.ctx).pb = input.io;
             (*input.ctx).flags |= ff::AVFMT_FLAG_CUSTOM_IO as c_int;
-            control.wait_at_most(PROBE_TIME);
-        } else {
-            control.wait_at_most(CONNECT_TIME);
         }
-        let mut ctx = input.ctx;
-        let code = ff::avformat_open_input(&mut ctx, url.as_ptr(), iformat, &mut options.0);
+        input.control.wait_at_most(time);
+        // avformat_open_input frees the context itself when it fails
+        let code = ff::avformat_open_input(&mut input.ctx, url.as_ptr(), iformat, &mut options.0);
         if code < 0 {
-            // avformat_open_input freed the context itself
             input.ctx = ptr::null_mut();
-            *setup_code = Some(code);
-            return Err(failed("couldn't open the stream", code));
+            return Err(NotOpened(input.failed("couldn't open the stream", code), Some(code)));
         }
-        input.ctx = ctx;
-        // A sender is here: whatever was said about the last one no longer holds
-        notes.clear();
         let unknown = options.left_over();
         if !unknown.is_empty() {
             telescope_core::diagnostics::events().add("INFO", &format!("Network stream: this FFmpeg ignored the options {}", unknown.join(", ")));
         }
-        control.wait_at_most(PROBE_TIME);
+    }
+    Ok(())
+}
+
+/// Finds out what an opened input carries and gives its picture's feed.
+fn describe(input: Input, notes: &NetworkNotes, patience: Duration) -> Result<NetFeed, NetworkError> {
+    let ctx = input.ctx;
+    // A sender is here: whatever was said about the last one no longer holds
+    notes.clear();
+    input.control.wait_at_most(PROBE_TIME);
+    // SAFETY: FFmpeg's C API on the context `input` keeps
+    unsafe {
         let hidden = Hidden::all(ctx);
         let code = ff::avformat_find_stream_info(ctx, ptr::null_mut());
         hidden.put_back(ctx);
         // A track whose first packet only comes now would get a parser, which writes the hidden codec over the one put back. The picture has its parser
         (*ctx).flags |= ff::AVFMT_FLAG_NOPARSE as c_int;
         if code < 0 {
-            return Err(failed("couldn't read the stream's description", code));
+            return Err(input.failed("couldn't read the stream's description", code));
         }
         let (video, converter) = pick_video(ctx, notes)?;
         let title = said((*ctx).metadata, c"title").or_else(|| (0..(*ctx).nb_programs as usize).find_map(|i| said((**(*ctx).programs.add(i)).metadata, c"service_name")));
@@ -672,10 +970,13 @@ fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control:
         }
         let now = monotonic_ns();
         let mut rate = FrameRate::default();
-        if let Some(said) = stated_rate(*(*ctx).streams.add(video as usize)) {
+        let stated = stated_rate(*(*ctx).streams.add(video as usize));
+        if let Some(said) = stated {
             rate.stated(said);
         }
-        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by: now + FIRST_KEYFRAME_TIME.as_nanos() as u64, last_picture: now, end: None, rate, sound: None })
+        let first_keyframe_by = now + FIRST_KEYFRAME_TIME.max(patience).as_nanos() as u64;
+        let broken = (CStr::from_ptr((*(*ctx).iformat).name) == RTSP).then(|| Broken { here: losses() > 0, ..Broken::default() });
+        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by, last_picture: now, picture_time: None, patience, end: None, rate, stated, sound: None, broken })
     }
 }
 
@@ -709,7 +1010,7 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
         }
     }
     let Some((index, par)) = found else {
-        return Err(NetworkError::Failed("the stream has no video".into()));
+        return Err(NetworkError::NoVideo);
     };
     if (*par).codec_id != ff::AVCodecID::AV_CODEC_ID_H264 {
         return Err(NetworkError::Unsupported(codec_name((*par).codec_id)));
@@ -755,18 +1056,26 @@ impl NetFeed {
         let control = self.input.control.clone();
         loop {
             // A stream that only sends audio or half pictures is as lost as a silent one
-            let limit = if self.converter.synced() { self.last_picture + STALL_TIME.as_nanos() as u64 } else { self.first_keyframe_by };
+            let limit = if self.converter.synced() { self.last_picture + self.patience.as_nanos() as u64 } else { self.first_keyframe_by };
             control.deadline_ns.store(limit, Ordering::Release);
             // SAFETY: packet and ctx are ours and the data is copied out before the packet is released
             let read = unsafe {
-                let code = ff::av_read_frame(self.input.ctx, self.packet);
+                let code = self.input.read(self.packet);
                 if code < 0 {
                     Err(code)
                 } else {
                     let pkt = &*self.packet;
                     let ours = pkt.stream_index == self.video;
                     let size = pkt.size.max(0) as usize;
-                    let mut read = Read { ours, corrupt: ours && pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0, size, data: None, extradata: None, extradata_size: 0 };
+                    let broken = match &mut self.broken {
+                        Some(broken) if ours => !pkt.data.is_null() && broken.picture(std::slice::from_raw_parts(pkt.data, size), losses()),
+                        Some(broken) => {
+                            broken.sound(pkt.pts, losses());
+                            false
+                        }
+                        None => false,
+                    };
+                    let mut read = Read { ours, corrupt: ours && (broken || pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0), size, data: None, extradata: None, extradata_size: 0 };
                     if ours {
                         let mut side_size = 0usize;
                         let side = ff::av_packet_get_side_data(self.packet, ff::AVPacketSideDataType::AV_PKT_DATA_NEW_EXTRADATA, &mut side_size);
@@ -778,12 +1087,15 @@ impl NetFeed {
                             read.data = Some(std::slice::from_raw_parts(pkt.data, size).to_vec());
                         }
                     }
+                    if ours {
+                        let st = *(*self.input.ctx).streams.add(self.video as usize);
+                        // In decoding order, which is when a picture comes out even where some are sent ahead of their turn
+                        let time = if pkt.dts == ff::AV_NOPTS_VALUE { pkt.pts } else { pkt.dts };
+                        self.picture_time = nanoseconds(time, (*st).time_base);
+                    }
                     if let Some(sound) = &mut self.sound {
                         if ours {
-                            let st = *(*self.input.ctx).streams.add(self.video as usize);
-                            // In decoding order, which is when a picture comes out even where some are sent ahead of their turn
-                            let time = if pkt.dts == ff::AV_NOPTS_VALUE { pkt.pts } else { pkt.dts };
-                            sound.waiting.picture(nanoseconds(time, (*st).time_base));
+                            sound.picture(self.picture_time);
                         } else {
                             sound.take(self.input.ctx, self.packet);
                         }
@@ -835,8 +1147,10 @@ impl NetFeed {
         if control.stopped() {
             FeedEnd::Stopped
         } else if control.timed_out.load(Ordering::Acquire) {
-            let what = if self.converter.synced() { "no picture for 5 seconds" } else { "no keyframe from the stream" };
+            let what = if self.converter.synced() { "no picture for too long" } else { "no keyframe from the stream" };
             FeedEnd::Error(format!("network stream: {what}"))
+        } else if let Some(why) = self.input.download.as_ref().and_then(|d| d.error.as_ref()) {
+            FeedEnd::Error(format!("network stream: {why}"))
         } else if code == ff::AVERROR_EOF {
             FeedEnd::Closed
         } else {
@@ -876,12 +1190,12 @@ impl VideoFeed for NetFeed {
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {
-        let hold = self.sound.as_ref().map_or(0, |sound| sound.waiting.hold);
+        let hold = self.sound.as_ref().map_or(0, |sound| if let To::Waiting(waiting) = &sound.to { waiting.hold } else { 0 });
         (hold > 0).then(|| self.last_picture + hold as u64)
     }
 
     fn send_sound_to(&mut self, sink: Box<dyn SoundSink>) {
-        self.sound = Some(Track { sink, index: None, decoder: None, said: false, waiting: Waiting::default() });
+        self.sound = Some(Track { sink, index: None, decoder: None, said: false, to: To::Waiting(Waiting::default()) });
     }
 }
 
@@ -889,6 +1203,27 @@ impl VideoFeed for NetFeed {
 mod tests {
     use super::*;
     use std::io::ErrorKind;
+
+    #[test]
+    fn an_mp4_stream_is_read_box_by_box() {
+        let short = |name: &[u8], body: &[u8]| [&(body.len() as u32 + 8).to_be_bytes()[..], name, body].concat();
+        let long = [&1u32.to_be_bytes()[..], b"mdat", &20u64.to_be_bytes(), b"abcd"].concat();
+        let stream = [short(b"moov", &[0; 40]), short(b"moof", &[0; 9]), long, short(b"styp", b""), short(b"moof", b"x"), 0u32.to_be_bytes().to_vec(), b"mdat rest".to_vec()].concat();
+        let (mut boxes, mut from, mut read, mut starts) = (Boxes::default(), &stream[..], Vec::<u8>::new(), Vec::new());
+        let mut into = [0; 32];
+        loop {
+            if boxes.between_fragments() {
+                starts.push(read.len());
+            }
+            match boxes.read(&mut from, &mut into).unwrap() {
+                0 => break,
+                got => read.extend(&into[..got]),
+            }
+        }
+        assert_eq!(read, stream);
+        // The beginning, after the header box, after the first fragment's pictures and after the box that follows
+        assert_eq!(starts, [0, 48, 85, 93]);
+    }
 
     #[test]
     fn only_a_transport_the_camera_wont_take_asks_for_the_other() {
@@ -1011,6 +1346,22 @@ mod tests {
     fn other_listening_failures_stay_as_they_were() {
         assert!(matches!(listen_failed(1935, -13, Some(ErrorKind::PermissionDenied)), NetworkError::Failed(why) if why.contains("couldn't listen")));
         assert!(matches!(listen_failed(1935, -5, None), NetworkError::Failed(_)));
+    }
+
+    #[test]
+    fn a_lost_packet_of_sound_leaves_the_picture_alone() {
+        const WHOLE: &[u8] = &[0, 0, 0, 1, 0x65, 0x88];
+        const CUT: &[u8] = &[0, 0, 0, 1, 0x65, 0x44];
+        let mut broken = Broken::default();
+        for n in 0..5 {
+            broken.sound(n * 1024, 0);
+        }
+        broken.sound(6 * 1024, 1);
+        assert!(!broken.picture(WHOLE, 0), "the sound's own loss");
+        broken.sound(7 * 1024, 1);
+        assert!(broken.picture(WHOLE, 0), "sound came between the loss and its picture");
+        assert!(!broken.picture(WHOLE, 0), "the next one is whole");
+        assert!(broken.picture(WHOLE, 1) && broken.picture(CUT, 0) && !broken.picture(CUT, 0), "the next one lost its beginning");
     }
 
     #[test]

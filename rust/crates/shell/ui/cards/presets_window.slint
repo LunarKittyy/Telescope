@@ -1,0 +1,325 @@
+// The Presets window: the presets of the picked camera on the left and what is in the picked one on the right, a switch per card. The plugin keeps
+// everything it shows. In a narrow window the list goes over the rest.
+
+import { Theme, Icons, Icon, Button, IconButton, Switch, Tag, Tip, TextField, DialogFrame, DialogButtons, WindowBox, Status, Shortcuts, PickRow, PickList, FlickBar, FlickWheel, Reveal } from "@ui-kit/ui-kit.slint";
+
+// One card's part of a preset. `words` say what it saved.
+export struct PresetPart {
+    plugin: string,
+    title: string,
+    icon: string,
+    group: string,
+    words: string,
+    on: bool,
+}
+
+component PartRow inherits Rectangle {
+    in property <PresetPart> part;
+    in property <bool> enabled;
+    in property <length> label-w;
+    // Its settings are the same for every camera
+    in property <bool> for-all;
+    callback toggled(bool);
+    height: Theme.u(17);
+    Icon {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: Theme.icon;
+        height: Theme.icon;
+        source: Icons.named(part.icon);
+        tint: !root.enabled ? Theme.dis : part.on ? Theme.plugin-hue(part.group) : Theme.ink2;
+    }
+    title := Text {
+        x: Theme.icon + Theme.u(5);
+        y: -1phx;
+        width: root.label-w - self.x - Theme.u(4);
+        height: parent.height;
+        text: part.title;
+        font-family: Theme.font;
+        font-size: Theme.body;
+        font-weight: Theme.w-label;
+        color: root.enabled ? Theme.ink : Theme.dis;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+        if title.preferred-width > title.width + 0.5px: Tip { says: part.title; inert: true; }
+    }
+    words := Text {
+        x: root.label-w;
+        y: -1phx;
+        width: max(0px, switch.x - self.x - Theme.u(4));
+        height: parent.height;
+        text: part.on ? part.words : @tr("Left as it is");
+        font-family: Theme.font;
+        font-size: Theme.body;
+        font-weight: part.on ? Theme.w-value : Theme.w-label;
+        color: !root.enabled ? Theme.dis : part.on ? Theme.ink : Theme.ink2;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+        if words.preferred-width > words.width + 0.5px: Tip { says: words.text; inert: true; }
+    }
+    switch := Switch {
+        x: parent.width - self.width;
+        y: (parent.height - self.height) / 2;
+        label: part.title + ": " + words.text;
+        tip: part.title;
+        tip-detail: root.for-all ? @tr("Switched on, picking the preset changes this for every camera. Switched off, it stays as it is.") : @tr("Switched off, it stays as it is when you pick the preset.");
+        hue: Theme.plugin-hue(part.group);
+        enabled: root.enabled;
+        checked: part.on;
+        toggled(on) => { root.toggled(on); }
+    }
+}
+
+export component PresetsWindow inherits Rectangle {
+    in property <bool> open;
+    in property <[PickRow]> rows;
+    in property <[int]> places;
+    in property <[int]> order;
+    in property <int> picked;
+    in property <string> name;
+    in property <bool> gone;
+    in property <bool> can-update;
+    in property <bool> can-undo;
+    in property <[PresetPart]> parts;
+    // How many of the last parts are about every camera
+    in property <int> for-all;
+    in property <bool> renaming;
+    in property <string> problem;
+    in property <string> says;
+    callback picked-row(int);
+    callback moved-row(int, int);
+    callback remove-row(int);
+    callback undo-clicked;
+    callback copy-clicked;
+    callback update-clicked;
+    callback undo-update;
+    callback new-clicked;
+    callback rename-clicked;
+    callback name-typed(string);
+    callback renamed(string);
+    callback rename-cancelled;
+    callback part-toggled(string, bool);
+    callback left;
+    width: frame.width;
+    height: frame.height;
+    property <string> typed;
+    property <bool> tools: !gone && !renaming;
+    // Enter, Escape and the box's own buttons give the keys back to the list; anything else that ended it has them already
+    property <bool> back;
+    changed renaming => {
+        if (!self.renaming && self.back) { list.focus(); }
+        self.back = false;
+    }
+    // Update and Undo update share a button, and a double click or a held key means only the first
+    property <duration> pressed-at: -10s;
+    function update-or-undo() {
+        let again = animation-tick() - pressed-at < 500ms;
+        pressed-at = animation-tick();
+        if (again) { return; }
+        if (can-undo) { undo-update(); } else { update-clicked(); }
+    }
+    changed open => { if (!self.open) { frame.leave(); } }
+
+    property <bool> two: frame.width >= Theme.u(330);
+    property <int> own: parts.length - for-all;
+    property <length> parts-h: parts.length * Theme.u(17) + (for-all > 0 ? Theme.u(18) : 0px);
+    property <length> tools-h: 2 * Theme.row + 2 * Theme.u(5);
+    // The same for every preset of a camera, so picking another moves nothing
+    property <length> inside: clamp(two ? tools-h + parts-h : Theme.u(100) + tools-h + parts-h, Theme.u(110), max(Theme.u(110), frame.room - Theme.row - Theme.u(9)));
+    property <length> list-w: two ? min(Theme.u(186), (frame.width - 2 * Theme.u(10)) * 0.45) : frame.width - 2 * Theme.u(10);
+    property <length> list-h: two ? inside : Theme.u(96);
+
+    frame := DialogFrame {
+        x: WindowBox.left(self.width);
+        y: WindowBox.top(self.height);
+        width: WindowBox.width > 0px ? min(Theme.u(440), WindowBox.width - Theme.u(16)) : Theme.u(440);
+        height: self.preferred-height;
+        title: @tr("Presets");
+        says: root.says;
+        takes-focus: false;
+        dismissable: true;
+        left => { root.left(); }
+        Rectangle {
+            height: root.inside;
+            list := PickList {
+                x: 0px;
+                y: 0px;
+                width: root.list-w;
+                height: min(self.content, root.list-h - Theme.row - Theme.u(3));
+                init => { self.focus(); self.reveal(); }
+                label: @tr("Presets");
+                rows: root.rows;
+                places: root.places;
+                order: root.order;
+                picked: root.picked;
+                shortcut: "presets.apply";
+                pick(i) => { root.picked-row(i); }
+                moved(i, to) => { root.moved-row(i, to); }
+                remove(i) => { root.remove-row(i); }
+                rename(i) => { root.rename-clicked(); }
+            }
+            Button {
+                x: Theme.stroke;
+                y: list.height + (root.rows.length > 0 ? Theme.u(3) : 0px);
+                width: root.list-w - 2 * Theme.stroke;
+                text: @tr("Save as new");
+                has-icon: true;
+                icon: Icons.plus;
+                tip-detail: @tr("A preset of how everything is set now.");
+                clicked => { root.new-clicked(); }
+            }
+            if root.picked >= 0: detail := Rectangle {
+                x: root.two ? root.list-w + Theme.u(8) : 0px;
+                y: root.two ? 0px : root.list-h + Theme.u(4);
+                width: parent.width - self.x;
+                height: parent.height - self.y;
+                if !root.renaming: name-text := Text {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: Theme.row;
+                    text: root.name;
+                    font-family: Theme.font;
+                    font-size: Theme.card-title;
+                    font-weight: Theme.w-value;
+                    color: root.gone ? Theme.dis : Theme.ink;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    if name-text.preferred-width > name-text.width + 0.5px: Tip { says: root.name; inert: true; }
+                }
+                if root.renaming: TextField {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    label: @tr("Name");
+                    text <=> root.typed;
+                    escape-clears: false;
+                    init => { root.typed = root.name; self.focus-all(); }
+                    // Save as new during a rename goes straight on to the next name
+                    property <string> of: root.name;
+                    changed of => { root.typed = root.name; self.focus-all(); }
+                    edited(text) => { root.back = false; root.name-typed(text); }
+                    accepted => { root.back = true; root.renamed(root.typed); }
+                    escaped => { root.back = true; root.rename-cancelled(); }
+                }
+                tools := HorizontalLayout {
+                    x: 0px;
+                    y: Theme.row + Theme.u(5);
+                    width: parent.width;
+                    height: Theme.row;
+                    spacing: Theme.gap;
+                    if root.gone: Button {
+                        horizontal-stretch: 1;
+                        text: @tr("Undo delete");
+                        clicked => { root.undo-clicked(); }
+                    }
+                    if root.renaming: Status {
+                        text: root.problem;
+                        kind: "err";
+                    }
+                    if root.renaming: Button { text: @tr("Cancel"); clicked => { root.back = true; root.rename-cancelled(); } }
+                    if root.renaming: Button { text: @tr("Rename"); clicked => { root.back = true; root.renamed(root.typed); } }
+                    if root.tools: Button {
+                        horizontal-stretch: 1;
+                        shrinks: true;
+                        text: root.can-undo ? @tr("Undo update") : @tr("Update");
+                        enabled: root.can-update || root.can-undo;
+                        tip: self.text;
+                        tip-detail: root.can-undo ? @tr("Gives the preset its settings from before the update.") : root.can-update ? @tr("Save how everything is set now in this preset, for the cards that are on.") : @tr("Nothing has changed since it was saved.");
+                        clicked => { root.update-or-undo(); }
+                    }
+                    if root.tools: IconButton {
+                        icon: Icons.pencil;
+                        label: @tr("Rename");
+                        tip: @tr("Rename");
+                        tip-detail: @tr("Its keyboard shortcuts keep working.");
+                        tip-keys: ["F2"];
+                        clicked => { root.rename-clicked(); }
+                    }
+                    if root.tools && Shortcuts.available: IconButton {
+                        icon: Icons.keyboard;
+                        label: @tr("Keyboard shortcut");
+                        tip: @tr("Keyboard shortcut");
+                        tip-detail: @tr("Opens it in Settings.");
+                        tip-keys: Shortcuts.choice-chips("presets.apply", root.name, Shortcuts.version);
+                        clicked => { Shortcuts.open-for("presets.apply", root.name); }
+                    }
+                    if root.tools: IconButton {
+                        icon: Icons.copy;
+                        label: @tr("Copy");
+                        tip: @tr("Copy");
+                        tip-detail: @tr("Makes a second preset with the same settings.");
+                        clicked => { root.copy-clicked(); }
+                    }
+                    if root.tools: IconButton {
+                        icon: Icons.trash;
+                        label: @tr("Delete");
+                        tip: @tr("Delete");
+                        tip-detail: @tr("You can undo it until you close this window.");
+                        tip-keys: ["Del"];
+                        clicked => { root.remove-row(root.picked); list.focus(); }
+                    }
+                }
+                page := Rectangle {
+                    x: 0px;
+                    y: root.tools-h;
+                    width: parent.width;
+                    height: max(0px, parent.height - self.y);
+                    clip: true;
+                    property <bool> scrolls: root.parts-h > self.height + 0.5px;
+                    property <length> row-w: self.width - (self.scrolls ? Theme.u(7) : 0px);
+                    // The names' column, narrower where there is less room
+                    property <length> label-w: min(Theme.u(102), self.row-w * 0.45);
+                    // Tab got to a switch that is scrolled out of sight
+                    property <int> reveals: Reveal.count;
+                    changed reveals => {
+                        let top = Reveal.y - self.absolute-position.y;
+                        if (Reveal.y < self.absolute-position.y) { flick.viewport-y = min(0px, flick.viewport-y - top); }
+                        else if (top + Reveal.height > self.height && top < root.parts-h + Theme.row) { flick.viewport-y = max(min(0px, self.height - root.parts-h), flick.viewport-y - (top + Reveal.height - self.height)); }
+                    }
+                    changed height => { flick.viewport-y = clamp(flick.viewport-y, min(0px, self.height - root.parts-h), 0px); }
+                    flick := Flickable {
+                        width: parent.width;
+                        height: parent.height;
+                        interactive: false;
+                        viewport-width: self.width;
+                        viewport-height: max(self.height, root.parts-h);
+                        FlickWheel { width: parent.width; height: max(page.height, root.parts-h); content: root.parts-h; viewport: page.height; position <=> flick.viewport-y; }
+                        for part[i] in root.parts: PartRow {
+                            x: 0px;
+                            y: i * Theme.u(17) + (i >= root.own ? Theme.u(18) : 0px);
+                            width: page.row-w;
+                            part: part;
+                            enabled: !root.gone;
+                            label-w: page.label-w;
+                            for-all: i >= root.own;
+                            toggled(on) => { root.part-toggled(part.plugin, on); }
+                        }
+                        if root.for-all > 0: Tag {
+                            x: 0px;
+                            y: root.own * Theme.u(17) + Theme.u(6);
+                            text: @tr("All cameras");
+                            tint: Theme.ink2;
+                        }
+                    }
+                    if self.scrolls: FlickBar {
+                        x: parent.width - self.width;
+                        width: Theme.u(3);
+                        height: parent.height;
+                        content: root.parts-h;
+                        viewport: page.height;
+                        position <=> flick.viewport-y;
+                        least-thumb: Theme.u(12);
+                        thumb-radius: Theme.u(1.5);
+                        pages: false;
+                    }
+                }
+            }
+        }
+        DialogButtons {
+            Button { text: @tr("Done"); dialog: true; role: "primary"; clicked => { frame.leave(); } }
+        }
+    }
+}

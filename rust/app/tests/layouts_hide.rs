@@ -239,7 +239,7 @@ impl Rig {
         store.set_streams(["a", "b"].iter().zip(&workers).map(|(id, w)| (id.to_string(), id.to_string(), w.slot())).collect());
         plugin.on_stream_start(&mut host, &StreamInfo { source_id: "a".into(), url: "u".into(), session: 0 });
         plugin.set_layout(&mut host, beside());
-        plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(true)] });
+        plugin.on_ui(&mut host, &UiEvent { ui: "editor".into(), callback: "put-on".into(), args: Vec::new() });
         let rig = Rig { plugin, host, store, workers, cameras, cues, stalls };
         wait_for("the layout", || rig.cameras[0].shows(0) && rig.cameras[0].shows(1));
         Some(rig)

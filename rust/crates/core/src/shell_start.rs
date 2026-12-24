@@ -1,13 +1,17 @@
-//! Starting a program through the Windows shell, which can ask for admin permission.
+//! Starting a program as admin through the Windows shell, which asks for permission.
 
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
-use windows::core::PCWSTR;
+use std::time::Duration;
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_TIMEOUT};
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
-use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL};
+use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
+const ERROR_INVALID_HANDLE: i32 = 6;
 const ERROR_INVALID_PARAMETER: i32 = 87;
 
 /// NUL-terminated UTF-16; a NUL inside would cut the text short.
@@ -20,30 +24,59 @@ fn wide(text: &OsStr) -> Result<Vec<u16>, i32> {
     Ok(units)
 }
 
-/// ShellExecuteW; the error is the last error (ERROR_CANCELLED for a No at the prompt), or else the shell's own SE_ERR_* code.
-pub fn shell_start(verb: &str, program: &Path, args: Option<&str>, folder: Option<&Path>, visible: bool) -> Result<(), i32> {
-    let (verb, program) = (wide(verb.as_ref())?, wide(program.as_os_str())?);
-    let args = args.map(|a| wide(a.as_ref())).transpose()?;
-    let folder = folder.map(|f| wide(f.as_os_str())).transpose()?;
-    let pointer = |text: &Option<Vec<u16>>| text.as_ref().map_or(PCWSTR::null(), |t| PCWSTR(t.as_ptr()));
-    let show = if visible { SW_SHOWNORMAL } else { SW_HIDE };
+/// A program started as admin.
+pub struct Admin(HANDLE);
+
+impl Admin {
+    /// Its exit code once it has ended, None while it still runs after limit.
+    pub fn ended_within(&self, limit: Duration) -> Result<Option<i32>, i32> {
+        // SAFETY: the process handle is open until this is dropped
+        let waited = unsafe { WaitForSingleObject(self.0, limit.as_millis() as u32) };
+        if waited == WAIT_TIMEOUT {
+            return Ok(None);
+        }
+        let mut code = 0;
+        // SAFETY: the same handle and a number that outlives the call
+        unsafe { GetExitCodeProcess(self.0, &mut code) }.map_err(|e| code_of(&e))?;
+        Ok(Some(code as i32))
+    }
+}
+
+impl Drop for Admin {
+    fn drop(&mut self) {
+        // SAFETY: opened by ShellExecuteExW for this one owner
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Windows' error code out of an HRESULT that wraps one.
+fn code_of(e: &windows::core::Error) -> i32 {
+    e.code().0 & 0xffff
+}
+
+/// Asks for admin permission and starts program with no window. The error is Windows' own, ERROR_CANCELLED for a No at the prompt.
+pub fn run_as_admin(program: &Path, args: &str) -> Result<Admin, i32> {
+    let (program, args) = (wide(program.as_os_str())?, wide(args.as_ref())?);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(program.as_ptr()),
+        lpParameters: PCWSTR(args.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
     // Shell extensions can need a single-threaded apartment; a thread that already has another kind keeps it
     // SAFETY: no reserved pointer; a success is matched by CoUninitialize below, on this thread
     let initialised = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }.is_ok();
-    // SAFETY: each pointer is null where allowed, or NUL-terminated UTF-16 that outlives the call
-    let result = unsafe { ShellExecuteW(None, PCWSTR(verb.as_ptr()), PCWSTR(program.as_ptr()), pointer(&args), pointer(&folder), show) };
-    let result = result.0 as isize;
-    // Read before anything else can replace it
-    let last = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
+    // SAFETY: the size is the struct's own and its texts are NUL-terminated UTF-16 that outlives the call
+    let started = unsafe { ShellExecuteExW(&mut info) }.map_err(|e| code_of(&e));
     if initialised {
         // SAFETY: matches the CoInitializeEx above
         unsafe { CoUninitialize() };
     }
-    match result {
-        33.. => Ok(()),
-        _ if last != 0 => Err(last),
-        code => Err(code as i32),
-    }
+    started?;
+    if info.hProcess.is_invalid() { Err(ERROR_INVALID_HANDLE) } else { Ok(Admin(info.hProcess)) }
 }
 
 #[cfg(test)]
@@ -52,7 +85,6 @@ mod tests {
 
     #[test]
     fn a_nul_inside_an_argument_is_refused() {
-        let result = shell_start("open", Path::new("nothing.exe"), Some("a\0b"), None, false);
-        assert_eq!(result, Err(ERROR_INVALID_PARAMETER));
+        assert_eq!(run_as_admin(Path::new("nothing.exe"), "a\0b").err(), Some(ERROR_INVALID_PARAMETER));
     }
 }

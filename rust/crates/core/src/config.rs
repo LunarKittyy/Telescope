@@ -650,6 +650,8 @@ pub struct WindowState {
     /// The readouts pinned to the bottom bar, as (left side, right side) in the order they are drawn. None is the default pins, which
     /// a settings file doesn't spell out (so one written by the Python app, or by a version before the pins, stays as it was).
     pub bar_pins: Option<(Vec<String>, Vec<String>)>,
+    /// The bottom bar leaves out what is on. Written only when it does.
+    pub hides_active_cards: bool,
     /// The custom card order. None is the default order, which a settings file doesn't spell out.
     pub card_layout: Option<CardLayout>,
     /// The cameras Start starts. Empty is the selected source alone on the first virtual camera, which a settings file doesn't spell out.
@@ -673,6 +675,7 @@ impl WindowState {
             collapsed,
             output_slots,
             bar_pins: bar_pins_from(cfg.get("bar_pins")),
+            hides_active_cards: cfg.get("active_cards") == Some(&Value::Bool(false)),
             card_layout: cfg.get("card_layout").and_then(|v| serde_json::from_value(v.clone()).ok()),
             cameras: cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().filter_map(|c| serde_json::from_value(c.clone()).ok()).collect(),
         }
@@ -740,6 +743,11 @@ pub fn merge_for_save(cfg: &mut Value, window: &WindowState, sections: &[PluginS
         _ => {
             map.shift_remove("bar_pins");
         }
+    }
+    if window.hides_active_cards {
+        map.insert("active_cards".into(), json!(false));
+    } else {
+        map.shift_remove("active_cards");
     }
     match &window.card_layout {
         Some(layout) => {

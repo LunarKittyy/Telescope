@@ -43,9 +43,13 @@ When Start can't go ahead
 Preview
 : Stops drawing while the window is minimised, in the tray or (on Windows) fully hidden behind another window, such as a game. Apps reading the camera still get every frame.
 
+  {% <upcoming version="5.5.0"> %}
+  Shows every frame. While the computer falls behind it shows every second one, and only if that isn't enough do the effects get lighter.
+  {% </upcoming> %}
+
 {% <upcoming version="5.5.0"> %}
 Active cards
-: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Look** in Settings shows them again.
+: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Layout** in Settings shows them again.
 {% </upcoming> %}
 
 ## Resetting {#reset}
@@ -114,7 +118,7 @@ Every control in the window works from the keyboard. A screen reader reads its n
 | Delete | Set a slider back to its default |
 | Shift+F10 or the Menu key | The right-click menu |
 | Ctrl+F | Search the settings. Enter goes to the setting it found |
-| Escape | Close a dialog, list or menu |
+| Escape | Close a dialog, list or menu, or the Settings window |
 
 To pair a phone without scanning the QR code, use **Telescope app over USB** or a phone found on your network.
 
