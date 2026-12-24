@@ -23,7 +23,9 @@ use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Decoder, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, SourceAbout, SourceStills, StreamSource};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
+use telescope_core::ui::{ActionSpec, CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
+
+mod actions;
 
 pub const NAME: &str = "webcam";
 pub const SOURCE_PREFIX: &str = "webcam:";
@@ -113,6 +115,15 @@ fn flicker_label(v: i64) -> Option<String> {
         3 => tr("Auto"),
         _ => return None,
     })
+}
+
+/// A menu's entry as the card shows it.
+fn menu_text(c: &Control, entry: i64) -> String {
+    if c.name == "anti_flicker" && c.labels.is_empty() { flicker_label(entry).unwrap_or(entry.to_string()) } else { choice_text(c, entry as usize) }
+}
+
+fn is_switch(c: &Control) -> bool {
+    c.kind == "bool" || (c.kind == "int" && (c.minimum, c.maximum) == (0, 1))
 }
 
 /// One camera's saved settings: its size (None for Auto), fps and picture settings.
@@ -390,6 +401,12 @@ pub struct WebcamPlugin {
     held: Option<Hold>,
     /// The focus jog's handle while it's held out, if it is
     jogged: Option<JogHold>,
+    /// Where each switch was when a held key began.
+    switched: HashMap<String, Option<bool>>,
+    /// The last action got as far as the camera, which didn't take it.
+    refused: bool,
+    /// What the shortcut actions were made from.
+    actions_made_from: String,
     /// Where the DSLR look's thread reaches this plugin from, once there is a poster.
     dslr_poster: Arc<Mutex<Option<Arc<dyn Poster>>>>,
 }
@@ -413,7 +430,8 @@ impl WebcamPlugin {
     pub fn new(scan: Scanner, controls_for: ControlsFor, system: System) -> WebcamPlugin {
         WebcamPlugin {
             scan, controls_for, system, shared: Arc::default(), poster: None, controls: HashMap::new(), backends: HashMap::new(),
-            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None, dslr_poster: Arc::default(),
+            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
+            switched: HashMap::new(), refused: false, actions_made_from: String::new(), dslr_poster: Arc::default(),
         }
     }
 
@@ -794,7 +812,31 @@ impl WebcamPlugin {
         self.shown_rows = Some(rows);
         self.shown_tiles = Some(tiles);
         host.set_ui_props("card", &props);
+        self.follow_actions(host);
         new_rows || new_tiles
+    }
+
+    /// These picture settings back to the camera's defaults, as last read.
+    fn reset_some(&mut self, key: &str, names: &[String]) {
+        let have = self.controls(key);
+        for name in apply_order(names) {
+            let Some(control) = have.get(&name) else { continue };
+            if control.transient {
+                continue;
+            }
+            if auto_of(&name).and_then(|a| have.get(a)).is_some_and(|a| if names.contains(&a.name) { a.default != 0 } else { a.value != 0 }) {
+                continue; // auto: the manual value can't be set and doesn't matter
+            }
+            if control.value != default_of(control) {
+                let d = default_of(control);
+                if let Some(b) = self.backend(key) {
+                    b.set(&name, d);
+                }
+            }
+        }
+        if !names.is_empty() {
+            self.read_controls(key);
+        }
     }
 
     /// Every picture setting back to the camera's default (anti-flicker to the local mains).
@@ -803,28 +845,12 @@ impl WebcamPlugin {
         if self.backend(&key).is_none() {
             return;
         }
-        let have = self.read_controls(&key);
-        let names: Vec<String> = have.keys().cloned().collect();
-        for name in apply_order(&names) {
-            let control = &have[&name];
-            if control.transient {
-                continue;
-            }
-            if auto_of(&name).and_then(|a| have.get(a)).is_some_and(|a| a.default != 0) {
-                continue; // auto by default: the manual value can't be set and doesn't matter
-            }
-            if control.value != default_of(control) {
-                let d = default_of(control);
-                if let Some(b) = self.backend(&key) {
-                    b.set(&name, d);
-                }
-            }
-        }
+        let names: Vec<String> = self.read_controls(&key).into_keys().collect();
+        self.reset_some(&key, &names);
         let removed = self.shared.settings.lock().unwrap().get_mut(&key).and_then(|c| c.controls.take()).is_some();
         if removed {
             host.schedule_save();
         }
-        self.read_controls(&key);
     }
 
     // ── The card ──────────────────────────────────────────────────────────
@@ -921,22 +947,13 @@ impl WebcamPlugin {
                 } else if c.kind == "buttons" {
                     row["kind"] = json!("jog");
                     row["options"] = json!([tr("Near"), tr("Focus"), tr("Far")]);
-                } else if c.kind == "bool" || (c.kind == "int" && (c.minimum, c.maximum) == (0, 1)) {
+                } else if is_switch(c) {
                     row["kind"] = json!("switch");
                     row["checked"] = json!(c.value != 0);
                     row["icon"] = json!(if *name == "frame_rate_drop" { "moon" } else { "sun" });
                 } else if c.kind == "menu" {
                     row["kind"] = json!("menu");
-                    let options: Vec<String> = c.menu.iter().map(|v| {
-                        if c.labels.get(*v as usize).is_some() {
-                            choice_text(c, *v as usize)
-                        } else if *name == "anti_flicker" {
-                            flicker_label(*v).unwrap_or(v.to_string())
-                        } else {
-                            v.to_string()
-                        }
-                    }).collect();
-                    row["options"] = json!(options);
+                    row["options"] = json!(c.menu.iter().map(|v| menu_text(c, *v)).collect::<Vec<_>>());
                     row["index"] = json!(c.menu.iter().position(|v| *v == c.value).unwrap_or(0));
                 } else {
                     row["kind"] = json!("slider");
@@ -1038,6 +1055,7 @@ impl WebcamPlugin {
             self.shown_tiles = Some(tiles);
         }
         host.set_ui_props("card", &props);
+        self.follow_actions(host);
     }
 }
 
@@ -1117,6 +1135,7 @@ impl Plugin for WebcamPlugin {
                 let key = source_id.strip_prefix(SOURCE_PREFIX).unwrap_or("").to_string();
                 if key != self.selected_key {
                     self.release_hold(host);
+                    self.release_switches(host);
                     self.selected_key = key.clone();
                     if self.shared.device(&key).is_some() {
                         self.read_controls(&key);
@@ -1194,6 +1213,26 @@ impl Plugin for WebcamPlugin {
         self.render(host);
     }
 
+    fn actions(&mut self) -> Vec<ActionSpec> {
+        self.action_list()
+    }
+
+    fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        self.act(host, id.strip_prefix("webcam.")?, params)
+    }
+
+    fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {
+        let Some(name) = id.strip_prefix("webcam.") else { return };
+        if let Some(back) = self.switched.get_mut(name).and_then(|held| telescope_core::actions::hold_released(params, held)) {
+            self.set_control(host, name, i64::from(back));
+            self.render(host);
+        }
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        self.why(id.strip_prefix("webcam.")?)
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         let devices = self.shared.devices.lock().unwrap();
         let found: Vec<String> = devices.values().map(|d| format!("{} ({} modes)", d.name, d.modes.len())).collect();
@@ -1237,11 +1276,13 @@ impl Plugin for WebcamPlugin {
     /// A preset brings back the size, rate and picture settings of the webcam picked now, from the entry the preset holds for it. Only what the
     /// entry says is changed: the other cameras, and what it leaves out, keep what they have. The settings are kept even when the camera isn't
     /// there, and go onto it when it opens. A key that is null puts the size or rate back to Auto or the default; a key that is missing
-    /// (which is how Auto and the default are saved) leaves it as it is.
+    /// (which is how Auto and the default are saved) leaves it as it is. A picture setting that is null goes back to the camera's default.
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         let key = self.selected_key.clone();
         let Some(entry) = cfg.get("cameras").and_then(|c| c.get(&key)).and_then(Value::as_object) else { return Ok(()) };
         let wanted = CamCfg::from_json(entry);
+        let forgotten: Vec<String> = entry.get("controls").and_then(Value::as_object).into_iter().flatten()
+            .filter(|(_, v)| v.is_null()).map(|(n, _)| n.clone()).collect();
         let changed = {
             let mut s = self.shared.settings.lock().unwrap();
             let have = s.entry(key.clone()).or_default();
@@ -1252,6 +1293,7 @@ impl Plugin for WebcamPlugin {
             if entry.contains_key("fps") {
                 have.fps = wanted.fps;
             }
+            have.controls = have.controls.take().map(|list| list.into_iter().filter(|(n, _)| !forgotten.contains(n)).collect::<Vec<_>>()).filter(|l| !l.is_empty());
             // Kept now, whether or not the camera can take them at the moment
             for (name, value) in wanted.controls.iter().flatten() {
                 let list = have.controls.get_or_insert_with(Vec::new);
@@ -1262,6 +1304,7 @@ impl Plugin for WebcamPlugin {
             }
             before != (have.size, have.fps)
         };
+        self.reset_some(&key, &forgotten);
         if let Some(controls) = &wanted.controls {
             let names: Vec<String> = controls.iter().map(|(n, _)| n.clone()).collect();
             for name in apply_order(&names) {

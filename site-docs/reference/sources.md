@@ -84,6 +84,10 @@ Picture settings
   Telescope guesses your mains frequency (50 or 60 Hz) from your time zone to stop lights flickering. Anti-flicker is only there on Linux for now. On Windows some cameras don't offer the frame rate setting either.
   {% </fold> %}
 
+  {% <upcoming version="5.5.0"> %}
+  Each of these also works from a [keyboard shortcut or a Stream Deck](@/guides/presets-and-shortcuts.md) and the [MCP server](@/reference/mcp.md). On Windows, cameras that let Telescope set anti-flicker have it too.
+  {% </upcoming> %}
+
 Big sizes
 : Larger sizes often arrive compressed (MJPEG), because a USB 2 webcam can't usually fit raw 1080p at 30 fps through the cable.
 

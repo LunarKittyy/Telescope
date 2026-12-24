@@ -4541,6 +4541,9 @@ msgstr "किसी प्लगइन की .zip फ़ाइल चुने
 msgid "Pick a source"
 msgstr "स्रोत चुनें"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "पहले से मौजूद adb या platform-tools की ज़िप चुनें."
 
@@ -7235,6 +7238,9 @@ msgstr "कैमरा अकेले JPEG नहीं ले सकता �
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "कैमरा JPEG नहीं ले सकता क्योंकि इसकी इमेज क्वालिटी RAW पर लॉक है."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "कैमरा फ़ोटो नहीं ले सका."

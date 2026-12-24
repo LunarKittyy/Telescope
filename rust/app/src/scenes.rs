@@ -1581,6 +1581,20 @@ pub fn all() -> Vec<Scene> {
             }
         }));
     }
+    // The shortcut editor with what the picked webcam offers
+    scenes.push(Scene::new("dialog-shortcut-webcam", || Setup {
+        page: Page::SettingsDialog {
+            tab: "shortcuts".into(),
+            call: ("shortcuts".into(), "shortcuts".into(), "add".into()),
+            then: vec![("search".into(), vec![json!("Webcam")])],
+            frame: "DialogFrame".into(),
+        },
+        then: Some(Box::new(|w| {
+            w.state.borrow_mut().bus.emit(telescope_core::Event::SourceSelected { source_id: format!("webcam:{}", Webcam::Usb.key()) });
+            w.process();
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes { webcam: Some(Webcam::Usb), ..Changes::default() })), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+    }));
     // The Camera card for Android through scrcpy: a back camera with a torch and zoom, and a front one with zoom alone
     for (id, torch) in [("camera-scrcpy", Some(false)), ("camera-scrcpy-front", None)] {
         scenes.push(Scene::new(id, move || {

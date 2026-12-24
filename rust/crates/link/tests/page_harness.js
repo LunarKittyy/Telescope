@@ -26,7 +26,7 @@ function makePage() {
     id, hidden: false, disabled: false, textContent: "", className: "", srcObject: null, videoWidth: 0, videoHeight: 0,
     listeners: {}, classes: new Set(), play: async () => {},
     get classList() { const c = this.classes; return { toggle: (name, on) => (on ?? !c.has(name)) ? c.add(name) : c.delete(name) }; },
-    addEventListener(type, fn) { this.listeners[type] = fn; },
+    addEventListener(type, fn) { this.listeners[type] = fn; }, setAttribute() {},
   });
   element("screen-light").hidden = true;  // hidden in index.html
   const track = (kind, settings) => ({
@@ -537,6 +537,48 @@ const scenarios = {
     await page.flush();
     assert.strictEqual(page.element("screen-light").hidden, true, "the screen stayed white for the back camera");
     assert.strictEqual(page.element("light").hidden, true);
+  },
+
+  // The zoom shows where the camera has one, keeps the flash and survives a new size
+  async a_camera_that_zooms_gets_a_slider() {
+    const plain = await connectedPage();
+    assert.strictEqual(plain.element("zoom-row").hidden, true);
+    const page = await connectedPage((w) => {
+      w.capabilities = { torch: true, zoom: { min: 1, max: 4, step: 0.1 } };
+      w.cameraSettings = { width: 1280, height: 720, frameRate: 30, facingMode: "user", zoom: 1 };
+    });
+    assert.strictEqual(page.world.gum[0].video.zoom, true);
+    assert.strictEqual(page.element("zoom-row").hidden, false);
+    await page.click("light");
+    page.element("zoom").value = 50;
+    page.element("zoom").listeners.input();
+    await page.flush();
+    assert.deepStrictEqual({ ...page.world.applied.advanced[0] }, { torch: true, zoom: 2 });
+    assert.strictEqual(page.element("zoom-text").textContent, "2.0×");
+    page.socket().message({ type: "config", width: 854, height: 480, fps: 30, audio: false, max_kbps: 1800 });
+    await page.flush();
+    assert.strictEqual(page.world.applied.advanced[0].zoom, 2, "a new size lost the zoom");
+    await page.click("flip");
+    assert.strictEqual(page.value("zoomAt"), null, "the other camera got this one's zoom");
+  },
+
+  // Asking for the zoom made the browser take the other camera, or it said no: opened again without asking
+  async asking_for_the_zoom_never_costs_the_camera() {
+    const page = await connectedPage((w) => { w.cameraSettings = { ...w.cameraSettings, facingMode: "environment" }; });
+    assert.deepStrictEqual(page.world.gum.map((c) => c.video.zoom), [true, undefined]);
+    assert.strictEqual(page.value("camera.readyState"), "live");
+    for (const [state, zoom] of [["denied", undefined], ["granted", true]]) {
+      const refused = makePage();
+      const media = refused.value("navigator.mediaDevices"), open = media.getUserMedia;
+      refused.value("navigator").permissions = { query: async () => ({ state }) };
+      media.getUserMedia = async (c) => {
+        media.getUserMedia = open;
+        throw Object.assign(new Error("no"), { name: "NotAllowedError" });
+      };
+      await refused.click("start");
+      assert.strictEqual(refused.world.gum[0].video.zoom, zoom, `with the zoom ${state}`);
+      assert.strictEqual(refused.value("running"), true);
+    }
   },
 
   // A camera with a flash turns it on, keeping the size it was asked for, and keeps it on through a new size
