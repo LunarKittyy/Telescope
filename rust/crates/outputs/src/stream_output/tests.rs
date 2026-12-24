@@ -1078,6 +1078,54 @@ fn a_fixed_bitrate_request_leaves_a_phone_on_its_own_bitrate_alone() {
     }
 }
 
+#[test]
+fn a_pick_held_for_one_camera_is_about_that_one_shown_or_not() {
+    let (mut p, mut host) = phone_a();
+    host.background = vec![telescope_core::host::BackgroundStream { source_id: "phone-b".into(), name: "B".into(), session: 1 }];
+    host.device_configs.insert(("phone-b".into(), NAME.into()), json!({"bitrate_mbps": -1}));
+    start(&mut p, &mut host, "https://192.168.1.5:8443/v1/video.h264");
+    p.bitrate = DYNAMIC_POS;
+    let mut sent = |p: &mut StreamOutputPlugin, event: Event| {
+        host.calls.clear();
+        p.on_event(&mut host, &event);
+        host.calls.iter().filter(|c| c.starts_with("phone_control")).cloned().collect::<Vec<_>>()
+    };
+    let hold = |id: &str, on: bool| Event::CameraPickHeld { source_id: id.into(), pick: PICK_BITRATE.into(), on };
+    let behind = sent(&mut p, hold("phone-b", true));
+    assert!(behind.len() == 1 && behind[0].contains("phone-b") && behind[0].contains("\"value\":0"), "{behind:?}");
+    assert_eq!(p.bitrate_bps(), DYNAMIC, "the shown one still follows the connection");
+    assert!(sent(&mut p, hold("phone-b", true)).is_empty(), "asked again it says nothing");
+    // The switch in Settings going off and on again leaves the held one where it was
+    sent(&mut p, Event::FixedBitrateRequested { on: true });
+    let back = sent(&mut p, Event::FixedBitrateRequested { on: false });
+    assert!(back.iter().any(|c| c.contains("phone-a") && c.contains("\"value\":-1")) && back.iter().any(|c| c.contains("phone-b") && c.contains("\"value\":0")), "{back:?}");
+    let shown = sent(&mut p, hold("phone-a", true));
+    assert!(shown.len() == 1 && shown[0].contains("phone-a"), "{shown:?}");
+    assert_eq!(p.bitrate_bps(), 0);
+    sent(&mut p, hold("phone-a", false));
+    assert_eq!(p.bitrate_bps(), DYNAMIC);
+}
+
+#[test]
+fn a_size_held_for_one_camera_leaves_the_others_adjusted() {
+    let hold = |id: &str| Event::CameraPickHeld { source_id: id.into(), pick: PICK_SIZE.into(), on: true };
+    let (mut p, mut host) = at_4k(true, (1920, 1080));
+    let told = |host: &FakeHost, slot: bool| host.events.iter().rev().find_map(|e| match e { Event::CameraSizeTrimmed { source_id, trimmed, .. } => Some((source_id.clone(), *trimmed)), _ => None }) == Some(("phone-a".into(), slot));
+    assert!(told(&host, true), "the event names the camera: {:?}", host.events);
+    p.on_event(&mut host, &hold("phone-b"));
+    assert_eq!(resolutions(&host).len(), 1, "another camera's pick");
+    p.on_event(&mut host, &hold("phone-a"));
+    assert_eq!(resolutions(&host).last(), Some(&json!({"action": "resolution", "width": 3840, "height": 2160})));
+    assert!(told(&host, false));
+}
+
+#[test]
+fn a_stop_says_the_camera_is_no_longer_sent_smaller() {
+    let (mut p, mut host) = at_4k(true, (1920, 1080));
+    p.on_stream_stop(&mut host);
+    assert!(matches!(host.events.last(), Some(Event::CameraSizeTrimmed { source_id, trimmed: false, .. }) if source_id == "phone-a"), "{:?}", host.events);
+}
+
 // ── Sending less than was picked ──────────────────────────────────────────
 
 const FOUR_SIZES: [(u32, u32); 3] = [(3840, 2160), (1920, 1080), (1280, 720)];

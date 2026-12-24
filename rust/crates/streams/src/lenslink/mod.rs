@@ -561,7 +561,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("video", tr("iPhone with LensLink"))
+        SourceAbout::found("video", tr("iPhone with LensLink")).from_system("ios")
     }
 
     fn url(&self) -> String {

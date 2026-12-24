@@ -107,4 +107,8 @@ tasks.withType(Test).configureEach {
     environment 'UPDATE_STATE_EXAMPLE', System.getenv('UPDATE_STATE_EXAMPLE') ?: ''
     // LensResetTest reads it
     inputs.file(rootProject.file('../docs/lens-reset.json')).withPropertyName('lensReset')
+    // LookTokensTest and AccessorySessionTest read these
+    inputs.file(rootProject.file('../rust/crates/ui-kit/ui/theme.slint')).withPropertyName('desktopTheme')
+    inputs.file(rootProject.file('tools/gen_look.py')).withPropertyName('lookScript')
+    inputs.file(rootProject.file('../rust/crates/link/src/aoa/mod.rs')).withPropertyName('desktopUsbLink')
 }

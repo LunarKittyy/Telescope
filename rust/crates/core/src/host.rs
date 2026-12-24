@@ -576,6 +576,21 @@ pub struct BackgroundStream {
     pub session: u64,
 }
 
+/// A camera that streams now, as a list of several shows it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RunningCamera {
+    pub source_id: String,
+    pub name: String,
+    /// Its icon's name (Icons.named).
+    pub icon: String,
+    /// What it comes from, whose colour its icon has (SourceAbout::system), "" for none.
+    #[serde(default)]
+    pub system: String,
+    /// The colour a person gave it in place of that (one of source::SOURCE_COLOURS), "" for none.
+    #[serde(default)]
+    pub colour: String,
+}
+
 /// Starting, stopping and following streams, the one the panels show and those behind it.
 pub trait HostStreams {
     fn is_streaming(&self) -> bool;
@@ -599,6 +614,10 @@ pub trait HostStreams {
     fn hand_over_stream(&mut self, route: &RouteSpec, source_id: Option<&str>) -> bool;
     fn focused_source_id(&self) -> Option<String>;
     fn background_streams(&self) -> Vec<BackgroundStream>;
+    /// Every camera that streams now, the shown one first.
+    fn running_cameras(&self) -> Vec<RunningCamera> {
+        Vec::new()
+    }
     /// The phone picker moved to source_id; true if the host handled it.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool;
     /// Add a source was opened for a place in the Cameras window, where pick_source puts what gets added.
@@ -641,6 +660,13 @@ pub trait HostSources {
     fn add_stream_source(&mut self, source: Arc<dyn StreamSource>);
     fn remove_stream_source(&mut self, source_id: &str);
     fn stream_source(&mut self, source_id: &str);
+    /// Every source there is, those the person uses first (Event::Custom CAMERAS_CHANGED says when this is another list).
+    fn cameras(&self) -> Vec<crate::joined::CameraInfo> {
+        Vec::new()
+    }
+    /// A camera runs for the joined picture from now on, without a virtual camera of its own, or isn't wanted there any more. None: the
+    /// person adds a source first, which then is that camera.
+    fn use_in_picture(&mut self, _source_id: Option<&str>, _on: bool) {}
 }
 
 /// The window around the plugins: banners, notifications, the tray and quitting.
@@ -728,6 +754,10 @@ pub trait HostUi {
     fn open_window(&mut self, _id: &str, _window: &crate::ui::WindowSpec) {}
     /// Closes this plugin's window with this id, if it's open ("closed" still comes).
     fn close_window(&mut self, _id: &str) {}
+    /// What this plugin's joined picture is like now (Plugin::joined_picture).
+    fn show_picture(&mut self, _now: &crate::joined::PictureNow) {}
+    /// Opens the Cameras window on this plugin's picture editor.
+    fn open_picture(&mut self) {}
     /// The readouts this plugin can put in the bottom bar, as they read now; each call replaces the last. A pinned one shows its value
     /// and one with an empty value takes no room. Offer nothing (or switch the plugin off) and its pins vanish quietly, to come back
     /// with the plugin. The ids are kept in the settings, so they stay the same from run to run.

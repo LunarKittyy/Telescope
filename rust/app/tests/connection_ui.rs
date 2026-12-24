@@ -25,6 +25,7 @@ fn window(doc: &str) -> ComponentInstance {
     offscreen::install();
     let mut compiler = Compiler::default();
     compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
+    compiler.set_include_paths(vec![telescope_ui_kit::library_path().join("menus")]); // the kit's menus, as the app has them
     compiler.set_file_loader(|path: &Path| {
         let found = path.ends_with("plugin/connection.slint").then(|| Ok(include_str!("../../crates/link/ui/connection.slint").to_string()));
         Box::pin(async move { found })
@@ -49,7 +50,7 @@ fn rows(n: usize) -> Value {
     from_json(&json!((0..n).map(|i| json!({
         "id": format!("id-{i}"), "name": format!("Phone {i}"), "sub": "Phone with Telescope", "icon": "phone", "status": "", "status-kind": "",
         "editable": true, "removable": true, "hideable": true, "hidden": false,
-        "edit-label": format!("Edit Phone {i}"), "remove-label": format!("Remove Phone {i}"), "eye-label": format!("Hide Phone {i} from the picker"),
+        "system": "android", "colour": "", "more-label": format!("More for Phone {i}"), "eye-label": format!("Hide Phone {i} from the picker"),
         "confirm-title": "Remove source", "confirm": format!("Remove Phone {i}?"),
     })).collect::<Vec<_>>()))
 }
@@ -102,11 +103,11 @@ export component W inherits Window {
     assert!(length(&w, "shown") < twenty);
 }
 
-/// How far down the page something other than the window's red shows at x, in pixels.
+/// How far down the page a dialog's own surface (Theme.card) shows at x, in pixels.
 fn bottom(picture: &offscreen::Picture, x: u32) -> u32 {
     (0..picture.height).rev().find(|y| {
         let at = ((y * picture.width + x) * 4) as usize;
-        picture.rgba[at..at + 3] != [255, 0, 0]
+        picture.rgba[at..at + 3] == [0x24; 3]
     }).unwrap_or(0)
 }
 
@@ -122,7 +123,7 @@ export component W inherits Window {
 }"#);
     offscreen::draw(w.window(), 600.0, 700.0, 1.0);
     w.set_property("open", Value::Bool(true)).unwrap();
-    offscreen::pump();
+    wait(&w);
     let before = bottom(&offscreen::draw(w.window(), 600.0, 700.0, 1.0).unwrap(), 300);
     assert!(before > 20);
     let picks = from_json(&json!([{"serial": "s1", "label": "Pair Pixel 7", "enabled": true}]));
@@ -173,6 +174,34 @@ fn press(w: &ComponentInstance, label: &str) {
     click(w, at.x + size.width / 2.0, at.y + size.height / 2.0);
 }
 
+/// Waits as long as a menu or a bubble takes to come or go.
+fn wait(w: &ComponentInstance) {
+    for _ in 0..2 {
+        offscreen::skip(std::time::Duration::from_millis(300));
+        settle(w);
+    }
+}
+
+/// What does something under this name, not a text with the same words.
+fn control(w: &ComponentInstance, label: &str) -> Option<ElementHandle> {
+    use i_slint_backend_testing::AccessibleRole::Text;
+    ElementHandle::find_by_accessible_label(w, label).find(|e| e.accessible_role().is_some_and(|role| role != Text))
+}
+
+/// Picks what's called this in a menu or a bubble, where a place in the window isn't known.
+fn pick(w: &ComponentInstance, label: &str) {
+    control(w, label).unwrap_or_else(|| panic!("nothing called {label} to pick")).invoke_accessible_default_action();
+    settle(w);
+}
+
+/// Picks something in the menu of a source's row.
+fn from_menu(w: &ComponentInstance, source: &str, what: &str) {
+    press(w, &format!("More for {source}"));
+    wait(w);
+    pick(w, what);
+    wait(w);
+}
+
 fn click(w: &ComponentInstance, x: f32, y: f32) {
     let position = slint::LogicalPosition::new(x, y);
     let button = slint::platform::PointerEventButton::Left;
@@ -201,6 +230,7 @@ export component W inherits Window {
         rename(id, name) => { root.said(id, name); }
         rename-computer(name) => { root.said("computer", name); }
         remove(id) => { root.said("remove", id); }
+        colour-picked(id, colour) => { root.said(id, colour); }
         visible-changed(id, show) => { root.said(show ? "show" : "hide", id); }
     }
 }"#;
@@ -221,21 +251,112 @@ fn your_sources_ask_before_they_rename_or_remove() {
     let said = said_by(&w);
     w.set_property("rows", rows(2)).unwrap();
     settle(&w);
-    press(&w, "Edit Phone 0");
+    from_menu(&w, "Phone 0", "Rename");
     press(&w, "OK");
+    wait(&w); // for the dialog to go
     assert!(said.borrow().is_empty(), "a name nobody touched isn't a typed one");
-    press(&w, "Edit Phone 0");
+    from_menu(&w, "Phone 0", "Rename");
     press_key(&w, "x");
     press(&w, "OK");
+    wait(&w);
     assert_eq!(*said.borrow(), ["id-0 x"]);
-    press(&w, "Remove Phone 1");
-    press(&w, "No");
+    from_menu(&w, "Phone 1", "Remove");
+    press(&w, "Cancel");
+    wait(&w);
     assert_eq!(said.borrow().len(), 1);
-    press(&w, "Remove Phone 1");
-    press(&w, "Yes");
+    from_menu(&w, "Phone 1", "Remove");
+    press(&w, "Remove");
+    wait(&w);
     assert_eq!(said.borrow()[1], "remove id-1");
     press(&w, "Hide Phone 0 from the picker");
     assert_eq!(said.borrow()[2], "hide id-0", "a source that isn't hidden is hidden by a press");
+}
+
+fn a_colour_is_picked_from_a_rows_menu_with_the_keys_and_the_focus_comes_back() {
+    let w = window(SOURCES);
+    let said = said_by(&w);
+    w.set_property("rows", rows(3)).unwrap();
+    settle(&w);
+    let key = |k: slint::platform::Key| { press_key(&w, &slint::SharedString::from(k)); settle(&w); };
+    // Tab as far as the last row's eye, which says when Enter presses it; its three dots are next
+    for _ in 0..20 {
+        key(slint::platform::Key::Tab);
+        press_key(&w, "\n");
+        if said.borrow().last().is_some_and(|s| s == "hide id-2") {
+            break;
+        }
+        if control(&w, "Rename").is_some() {
+            wait(&w);
+            key(slint::platform::Key::Escape);
+            wait(&w);
+        }
+    }
+    assert_eq!(said.borrow().last().unwrap(), "hide id-2");
+    said.borrow_mut().clear();
+    key(slint::platform::Key::Tab);
+    press_key(&w, "\n");
+    wait(&w);
+    key(slint::platform::Key::DownArrow);
+    key(slint::platform::Key::DownArrow);
+    press_key(&w, "\n");
+    wait(&w);
+    let picked = |name: &str| ElementHandle::find_by_accessible_label(&w, &format!("Colour: {name}")).next().unwrap_or_else(|| panic!("no {name}")).accessible_checked();
+    assert_eq!(picked("Default"), Some(true));
+    key(slint::platform::Key::RightArrow);
+    key(slint::platform::Key::DownArrow);
+    assert_eq!(*said.borrow(), ["id-2 rose", "id-2 green"], "the arrows pick as they move");
+    for (name, colour) in telescope_core::source::SOURCE_COLOURS.map(|c| (format!("{}{}", c[..1].to_uppercase(), &c[1..]), c)) {
+        pick(&w, &format!("Colour: {name}"));
+        assert_eq!(said.borrow().last().unwrap(), &format!("id-2 {colour}"));
+    }
+    pick(&w, "Colour: Default");
+    assert_eq!(said.borrow().last().unwrap(), "id-2 ", "one click goes back to its kind's");
+    key(slint::platform::Key::Escape);
+    wait(&w);
+    assert!(control(&w, "Colour: Default").is_none());
+    // Back on the row's button: Enter opens its menu again
+    press_key(&w, "\n");
+    wait(&w);
+    assert!(control(&w, "Rename").is_some());
+}
+
+fn a_right_click_on_a_row_opens_its_menu() {
+    let w = window(SOURCES);
+    w.set_property("rows", rows(2)).unwrap();
+    settle(&w);
+    assert!(control(&w, "Remove").is_none());
+    let name = place(&w, "Phone 1");
+    let position = slint::LogicalPosition::new(name[0] + 20.0, (name[1] + name[3]) / 2.0);
+    let button = slint::platform::PointerEventButton::Right;
+    w.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+    w.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+    w.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+    wait(&w);
+    assert!(control(&w, "Rename").is_some() && control(&w, "Colour").is_some() && control(&w, "Remove").is_some());
+}
+
+fn a_rows_menu_opens_upwards_near_the_bottom_of_the_window() {
+    let w = window(&SOURCES.replace("export { TextCap }", "import { WindowBox } from \"@ui-kit/ui-kit.slint\";\nexport { TextCap, WindowBox }"));
+    w.set_global_property("WindowBox", "height", Value::Number(620.0)).unwrap();
+    w.set_property("rows", rows(100)).unwrap();
+    settle(&w);
+    for (row, up) in [(0, false), (8, true)] {
+        let button = place(&w, &format!("More for Phone {row}"));
+        if up {
+            w.set_global_property("WindowBox", "height", Value::Number(f64::from(button[3]) + 40.0)).unwrap();
+        }
+        press(&w, &format!("More for Phone {row}"));
+        wait(&w);
+        assert!(control(&w, "Remove").is_some());
+        // Only the menu reaches this far right of the button, in a colour nothing else there has (Theme.menu)
+        let after = offscreen::draw(w.window(), 600.0, 620.0, 1.0).unwrap();
+        let x = button[2] as u32 + 40;
+        let drawn: Vec<u32> = (0..after.height).filter(|y| { let at = ((y * after.width + x) * 4) as usize; after.rgba[at..at + 3] == [0x3a; 3] }).collect();
+        let (first, last) = (drawn[0] as f32, drawn[drawn.len() - 1] as f32);
+        assert!(if up { last <= button[3] && first < button[1] - 60.0 } else { first >= button[1] && last > button[3] + 60.0 }, "row {row}: {first} to {last} at {button:?}");
+        press_key(&w, &slint::SharedString::from(slint::platform::Key::Escape));
+        wait(&w);
+    }
 }
 
 // Python's parent() checks: the picker and the button come with the header widget and nothing else brings them
@@ -253,7 +374,7 @@ export component W inherits Window {
     w.set_callback("managed", move |_| { *m.borrow_mut() += 1; Value::Void }).unwrap();
     offscreen::draw(w.window(), 600.0, 100.0, 1.0);
     assert_eq!(ElementHandle::find_by_accessible_label(&w, "Source").count(), 1);
-    ElementHandle::find_by_accessible_label(&w, "Your sources").next().expect("the manage button").invoke_accessible_default_action();
+    ElementHandle::find_by_accessible_label(&w, "Sources").next().expect("the manage button").invoke_accessible_default_action();
     assert_eq!(*managed.borrow(), 1);
 }
 
@@ -305,7 +426,7 @@ fn rename_dialog_line_edit_has_a_length_cap() {
     let said = said_by(&w);
     w.set_property("rows", rows(2)).unwrap();
     settle(&w);
-    press(&w, "Edit Phone 0");
+    from_menu(&w, "Phone 0", "Rename");
     for _ in 0..70 {
         press_key(&w, "x");
     }
@@ -349,7 +470,7 @@ fn a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it() {
     w.set_property("rows", rows(2)).unwrap();
     settle(&w);
     w.invoke("copy-long-text", &[]).unwrap();
-    press(&w, "Edit Phone 0");
+    from_menu(&w, "Phone 0", "Rename");
     press_key(&w, "a");
     press_key(&w, "b");
     let control: slint::SharedString = slint::platform::Key::Control.into();
@@ -362,18 +483,21 @@ fn a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it() {
     assert_eq!(*said.borrow(), [format!("id-0 ab{}", "y".repeat(62))]);
 }
 
-fn a_remembered_browser_has_a_bin_but_no_pencil_or_eye() {
+fn a_remembered_browser_can_be_removed_but_not_renamed_or_hidden() {
     let w = window(SOURCES);
     let browser = from_json(&json!([{
         "id": "browser:1", "name": "Chrome", "sub": "Browser", "icon": "wifi", "status": "", "status-kind": "",
         "editable": false, "removable": true, "hideable": false, "hidden": false,
-        "edit-label": "Edit Chrome", "remove-label": "Remove Chrome", "eye-label": "Hide Chrome from the picker",
+        "system": "browser", "colour": "", "more-label": "More for Chrome", "eye-label": "Hide Chrome from the picker",
         "confirm-title": "Remove browser", "confirm": "Remove Chrome?",
     }]));
     w.set_property("rows", browser).unwrap();
     settle(&w);
-    let count = |label: &str| ElementHandle::find_by_accessible_label(&w, label).count();
-    assert_eq!((count("Edit Chrome"), count("Remove Chrome"), count("Hide Chrome from the picker")), (0, 1, 0));
+    let there = |label: &str| control(&w, label).is_some();
+    assert!(!there("Hide Chrome from the picker"));
+    press(&w, "More for Chrome");
+    wait(&w);
+    assert_eq!((there("Rename"), there("Colour"), there("Remove")), (false, true, true));
 }
 
 fn the_virtual_camera_question_comes_with_the_startup_choice() {
@@ -501,6 +625,9 @@ fn connection_dialogs() {
     long_rows_in_add_a_source_grow_and_the_keys_stay_in_the_dialog_as_its_pages_turn();
     the_choice_field_says_when_its_list_opens_and_closes();
     your_sources_ask_before_they_rename_or_remove();
+    a_colour_is_picked_from_a_rows_menu_with_the_keys_and_the_focus_comes_back();
+    a_right_click_on_a_row_opens_its_menu();
+    a_rows_menu_opens_upwards_near_the_bottom_of_the_window();
     the_virtual_camera_question_comes_with_the_startup_choice();
     header_holds_the_source_picker_and_manage_button();
     the_source_picker_shows_a_placeholder_while_no_source_is_picked();
@@ -508,5 +635,5 @@ fn connection_dialogs() {
     rename_dialog_line_edit_has_a_length_cap();
     the_computers_name_field_goes_back_to_the_name_it_kept();
     a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it();
-    a_remembered_browser_has_a_bin_but_no_pencil_or_eye();
+    a_remembered_browser_can_be_removed_but_not_renamed_or_hidden();
 }

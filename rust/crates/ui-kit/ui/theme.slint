@@ -46,6 +46,10 @@ export global Theme {
     // A bubble's surface: a touch above the card, so a control at rest in it still shows
     out property <color> bubble: pick(#282828, #191e25, #000000, #f7f7f7);
 
+    // A menu's and a dropdown list's surface, a step further from the card than a control, and its row under the pointer or the keys
+    out property <color> menu: pick(#3a3a3a, #242a33, #000000, #ffffff);
+    out property <color> menu-hover: pick(#464646, #2f3744, #121212, #ebebeb);
+
     // Lines: only where one splits meaning, never a box round everything
     out property <color> line: lift(pick(#333333, #232932, #404040, #d4d4d4), 0.45);
     out property <color> line-strong: lift(pick(#4a4a4a, #2f3641, #5c5c5c, #bdbdbd), 0.6);
@@ -69,17 +73,18 @@ export global Theme {
     public pure function ctl-outline(over: bool, held: bool) -> color { held ? outline-press : over ? outline-hover : outline }
     public pure function ctl-outline-w(over: bool, held: bool) -> length { over || held ? outline-w-over : outline-w }
 
-    // Shadows and the dimming behind a dialog: lighter on Light, where the dark would be heavy
+    // Shadows and the dimming behind a dialog: lighter on Light, where the dark would be heavy. A menu's and a dialog's shadow is a picture (widgets/shadow.slint)
     out property <color> shadow: pick(#00000080, #00000080, #00000080, #00000033);
-    out property <color> shadow-strong: pick(#000000a0, #000000a0, #000000a0, #00000040);
     out property <color> scrim: #000000;
-    out property <float> scrim-a: look == 3 ? 0.3 : 0.5;
+    out property <float> scrim-a: look == 3 ? 0.42 : 0.62;
 
     // Ink
     out property <color> ink: lift(pick(#eeeeee, #e7eaef, #eeeeee, #161616), 0.9);
     out property <color> ink2: lift(pick(#d9d9d9, #a1abb8, #d9d9d9, #333333), 0.85);
     out property <color> faint: lift(pick(#c8c8c8, #7f8996, #c8c8c8, #404040), 0.8);
     out property <color> dis: lift(pick(#6f6f6f, #525b67, #6f6f6f, #9a9a9a), 0.3);
+    // Disabled on a menu
+    out property <color> menu-dis: lift(pick(#7a7a7a, #5b6571, #6f6f6f, #9a9a9a), 0.3);
     out property <color> hot: lift(pick(#ffffff, #74777a, #ffffff, #000000), 1);
     out property <color> dim: lift(pick(#b8b8b8, #8792a0, #b8b8b8, #4d4d4d), 0.8);
 
@@ -126,6 +131,9 @@ export global Theme {
     out property <color> update-ink: pick(#ffffff, #101010, #ffffff, #ffffff);
     out property <color> warn: pick(#ef8a4e, #f0b65c, #ef8a4e, #aa4d00);
     out property <color> err: pick(#ec6b69, #ef6f6b, #ec6b69, #b63a3d);
+    // The same red as text on a menu, whose surface is lighter than err reads on, and on its lit row
+    out property <color> err-menu: pick(#ff827f, #ef6f6b, #ec6b69, #b63a3d);
+    out property <color> err-menu-lit: pick(#ff9a97, #f4807c, #ec6b69, #b63a3d);
 
     // Old names for the tokens above, so a card not yet moved over still draws in the right look
     out property <color> bg: ground;
@@ -163,15 +171,26 @@ export global Theme {
             : group == "extras" ? pick(#a3abbd, #b9bdcc, #a3abbd, #646c7c) : accent
     }
 
-    // What a source comes from in Add a source, one colour each; any other has none
-    public pure function system-hue(system: string) -> color {
-        system == "android" ? (own-hues ? lift(pick(#a3c058, #b8d779, #a3c058, #61780f), 0.2) : accent)
-            : system == "ios" ? (own-hues ? lift(pick(#7ab0ef, #91c2fa, #7ab0ef, #336eaf), 0.2) : accent)
-            : system == "browser" ? (own-hues ? lift(pick(#aa9cf5, #b8acfe, #aa9cf5, #6a5bb6), 0.2) : accent)
-            : system == "network" ? (own-hues ? lift(pick(#e39a5e, #f2b48c, #e39a5e, #9c5916), 0.2) : accent)
-            : system == "program" ? (own-hues ? lift(pick(#cf8fd0, #e6a6e0, #cf8fd0, #8f5195), 0.2) : accent) : ink
+    // The colours a source's icon can have, by name (core's SOURCE_COLOURS): the kinds' own and rose and yellow
+    public pure function source-colour(name: string) -> color {
+        name == "rose" ? lift(pick(#df82a3, #f6a1ba, #df82a3, #a14a6e), 0.2)
+            : name == "orange" ? lift(pick(#e39a5e, #f2b48c, #e39a5e, #9c5916), 0.2)
+            : name == "yellow" ? lift(pick(#cdb262, #e8d08a, #cdb262, #826c28), 0.2)
+            : name == "green" ? lift(pick(#a3c058, #b8d779, #a3c058, #61780f), 0.2)
+            : name == "aqua" ? lift(pick(#7ddfe3, #8de9ec, #7ddfe3, #005f66), 0.2)
+            : name == "blue" ? lift(pick(#7ab0ef, #91c2fa, #7ab0ef, #336eaf), 0.2)
+            : name == "violet" ? lift(pick(#aa9cf5, #b8acfe, #aa9cf5, #6a5bb6), 0.2)
+            : name == "pink" ? lift(pick(#cf8fd0, #e6a6e0, #cf8fd0, #8f5195), 0.2) : ink
     }
-    // The soft tile behind such an icon, on a raised row
+    // What a source comes from, one colour each; any other has none
+    public pure function system-hue(system: string) -> color {
+        let name = system == "android" ? "green" : system == "ios" ? "blue" : system == "browser" ? "violet" : system == "network" ? "orange"
+            : system == "program" ? "pink" : system == "webcam" ? "aqua" : "";
+        name == "" || own-hues ? source-colour(name) : accent
+    }
+    // One source's icon: the colour a person gave it, else its system's
+    public pure function source-hue(system: string, own: string) -> color { own != "" ? source-colour(own) : system-hue(system) }
+    // The soft tile behind a kind of source's icon, on a raised row. It means a kind: one source's icon has no tile
     public pure function system-tile(hue: color) -> color { hue.mix(raise, 0.2) }
 
     // The colour a control takes while it rests: the card's colour, quietened

@@ -8,19 +8,19 @@ use std::cell::RefCell;
 /// A function whose plain row loops are built three times, for AVX2, for SSE4.1 and as they are, and picked by what the processor has.
 #[macro_export]
 macro_rules! avx2_too {
-    ($(#[$doc:meta])* $vis:vis fn $name:ident($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)? $body:block) => {
+    ($(#[$doc:meta])* $vis:vis fn $name:ident $(<const $n:ident: usize>)? ($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)? $body:block) => {
         $(#[$doc])*
-        $vis fn $name($($arg: $ty),*) $(-> $ret)? {
+        $vis fn $name $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
             #[inline(always)]
-            fn plain($($arg: $ty),*) $(-> $ret)? $body
+            fn plain $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? $body
             #[cfg(target_arch = "x86_64")]
             #[target_feature(enable = "avx2")]
-            fn wide($($arg: $ty),*) $(-> $ret)? {
+            fn wide $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
                 plain($($arg),*)
             }
             #[cfg(target_arch = "x86_64")]
             #[target_feature(enable = "sse4.1")]
-            fn mid($($arg: $ty),*) $(-> $ret)? {
+            fn mid $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
                 plain($($arg),*)
             }
             #[cfg(target_arch = "x86_64")]

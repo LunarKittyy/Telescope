@@ -124,6 +124,10 @@ Two phones become one 3D picture, for red/cyan glasses or a headset. It's a Lab 
 2. Start one phone, then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and add the second.
 3. Turn on the switch on the **3D** card and pick a **Look**. **Swap eyes** fixes a picture that looks inside out.
 
+{% <upcoming version="5.6.0"> %}
+**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place in it to add the second phone.
+{% </upcoming> %}
+
 The controls for lining the phones up are in [3D from two phones](@/reference/layouts.md#3d-from-two-phones).
 
 ## Calls {#calls}
@@ -156,6 +160,10 @@ Nothing to install on their phone. Click the plus button{{ <button_icon name="pl
 A second device that scans the same code takes over that camera. For another friend, pick **Browser camera** under the plus button again to get them a separate one. Press **New link** on the card when the evening's over, as their link works until then.
 {% </upcoming> %}
 
+{% <upcoming version="5.6.0"> %}
+**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place there and pick **Browser camera** for each friend.
+{% </upcoming> %}
+
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 
 With the MCP server, an AI app can look at Telescope and change its settings. Describe the look you want and it sets it up.
@@ -163,6 +171,10 @@ With the MCP server, an AI app can look at Telescope and change its settings. De
 1. Switch on **MCP server** under **Extras** and click **Restart now**.
 2. Add Telescope to the AI app's MCP settings, as shown in [MCP server](@/reference/mcp.md).
 3. Describe what you want. The right half of the **MCP**{{ <button_icon name="plug" /> }} button at the top undoes the AI's changes.
+
+{% <upcoming version="5.5.0"> %}
+The **MCP** button and its tab show a robot{{ <button_icon name="robot" /> }} instead of the plug.
+{% </upcoming> %}
 
 To let it look but not touch, set **Access** to **Read only** on the **MCP**{{ <button_icon name="plug" /> }} tab in settings.
 

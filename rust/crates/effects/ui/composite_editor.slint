@@ -1,4 +1,4 @@
-// The One picture editor's window. Joined after parts.slint, which has the imports.
+// The One picture editor, which the Cameras window shows in place of its cameras. Joined after parts.slint, which has the imports.
 
 export struct TileBox {
     x: float,
@@ -11,7 +11,7 @@ export struct TileBox {
     hover: bool,
 }
 
-export struct Grip {
+export struct TileGrip {
     x: float,
     y: float,
     corner: bool,
@@ -19,18 +19,35 @@ export struct Grip {
     hot: bool,
 }
 
+// One stream of the Streams list
 export struct StreamRow {
     text: string,
-    // Streaming or not, as words for the icon's tip and the screen reader
+    icon: string,
+    system: string,
+    colour: string,
+    // Which virtual camera it has besides, or what else is to say, and a line more about it
+    word: string,
+    about: string,
+    // Streaming or not, as words for the screen reader
     status: string,
     streaming: bool,
-    dim: bool,
-    // The stream is in the picture (the eye is open)
+    // The stream is in the picture (the eye is open): it can be picked, locked and dragged to another layer
     on: bool,
-    // It has a tile in the layout: it can be picked, locked and dragged to another layer
-    layer: bool,
     locked: bool,
     picked: bool,
+    // It can be taken out of here altogether
+    leaves: bool,
+}
+
+export struct LayoutRow {
+    name: string,
+    // It's the one in the editor, and that isn't as it was saved
+    picked: bool,
+    changed: bool,
+    // People see it
+    on-now: bool,
+    // Where its small picture begins in the one with all of them
+    thumb-y: int,
 }
 
 // _paint_chip: a small dark pill with text, for the drag's mode and the picked stream's name
@@ -76,7 +93,7 @@ component PictureView inherits Rectangle {
     in property <[TileBox]> tiles;
     in property <int> selected: -1;
     in property <TileBox> selected-tile;
-    in property <[Grip]> grips;
+    in property <[TileGrip]> grips;
     in property <[float]> guide-xs;
     in property <[float]> guide-ys;
     in property <string> mode;
@@ -84,17 +101,13 @@ component PictureView inherits Rectangle {
     callback pointer(string, length, length, length, length, bool, bool, bool, bool);
     callback wheel(length, length, length, length, float);
     callback key(string, bool);
-    property <length> pad: Theme.u(7);
-    property <length> room-w: root.width - 2 * pad;
-    property <length> room-h: root.height - 2 * pad;
-    out property <length> area-w: round(min(room-w, room-h * aspect) / 1px) * 1px;
-    out property <length> area-h: round(area-w / aspect / 1px) * 1px;
-    property <length> area-x: round((root.width - area-w) / 2 / 1px) * 1px;
-    property <length> area-y: round((root.height - area-h) / 2 / 1px) * 1px;
-    min-width: Theme.u(260);
-    min-height: Theme.u(160);
-    border-radius: Theme.r-card;
-    background: Theme.stage;
+    // The picture on whole pixels of the screen, which a scale like 125 % puts between the window's own
+    out property <length> area-w: round(min(root.width, root.height * aspect) / 1phx) * 1phx;
+    out property <length> area-h: round(area-w / aspect / 1phx) * 1phx;
+    property <length> area-x: round((root.absolute-position.x + (root.width - area-w) / 2) / 1phx) * 1phx - root.absolute-position.x;
+    property <length> area-y: round(root.absolute-position.y / 1phx) * 1phx - root.absolute-position.y;
+    min-width: Theme.u(120);
+    min-height: Theme.u(96);
     accessible-role: slider;
     accessible-label: @tr("Picture preview");
     accessible-value: selected < 0 ? @tr("no picture picked") : @tr("picked") + " " + selected-tile.name + ", " + Spoken.percent(selected-tile.x) + "% " + @tr("from the left") + ", " + Spoken.percent(selected-tile.y) + "% " + @tr("from the top");
@@ -105,6 +118,7 @@ component PictureView inherits Rectangle {
         width: area-w;
         height: area-h;
         clip: true;
+        background: Theme.stage;
         Image { width: parent.width; height: parent.height; source: picture; image-fit: fill; accessible-role: none; }
         for t in tiles: Rectangle {
             x: t.x * parent.width;
@@ -131,14 +145,6 @@ component PictureView inherits Rectangle {
         }
         for x in guide-xs: Dashes { x: x * parent.width; y: 0; width: 1px; height: parent.height; colour: Theme.accent-soft; }
         for y in guide-ys: Dashes { x: 0; y: y * parent.height; height: 1px; width: parent.width; across: true; colour: Theme.accent-soft; }
-    }
-    Rectangle {
-        x: area-x - 1px;
-        y: area-y - 1px;
-        width: area-w + Theme.u(1);
-        height: area-h + Theme.u(1);
-        border-width: 1px;
-        border-color: Theme.line-strong;
     }
     if selected >= 0: Rectangle {
         x: area-x + selected-tile.x * area-w;
@@ -215,6 +221,7 @@ component SideCard inherits Card {
 // _swatch_row: a swatch showing a colour, which opens the sliders under it, and its code
 component SwatchRow inherits HorizontalLayout {
     in property <string> label;
+    in property <string> tip-detail;
     in property <string> code;
     in property <color> colour;
     callback clicked;
@@ -240,7 +247,7 @@ component SwatchRow inherits HorizontalLayout {
         }
         FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
         touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-        Tip { says: root.label; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+        Tip { says: root.label; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     }
     Text {
         text: code;
@@ -294,54 +301,50 @@ component LayerToggle inherits Rectangle {
     Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
 }
 
-// One row of the Streams list. A stream in the layout is held and dragged up and down to another layer (the front one is on top), as in the Card order
-// dialog: the held row follows the pointer and the others make room, and let go it glides into its place. With the keyboard Enter picks it and
-// Up and Down move it.
-component LayerRow inherits Rectangle {
-    in property <string> title;
-    in property <string> status;
-    in property <bool> streaming;
-    in property <bool> on;
-    in property <bool> dim;
-    in property <bool> layer;
-    in property <bool> locked;
+// A row of a list that is put in order by hand: held anywhere it follows the pointer and the others make room, and let go it glides into
+// its place. With the keyboard Enter picks it and Up and Down move it.
+component HeldRow inherits Rectangle {
+    in property <string> label;
+    in property <string> explains;
+    // It can be picked and moved
+    in property <bool> live: true;
     in property <bool> picked;
     in property <length> to;
     in property <bool> held;
     in property <length> held-y;
     in property <bool> any-held;
-    // The row's inset and the drag handle at its right end, which a click picks nothing on
-    property <length> inset: Theme.u(2);
-    property <length> grip-w: Theme.u(8);
-    callback eye-clicked(bool);
-    callback lock-clicked(bool);
+    in property <string> tip;
+    in property <string> tip-detail;
+    in property <[string]> tip-keys;
+    out property <length> grip-w: Theme.u(8);
     callback pick-clicked;
     callback drag-started(length);
-    callback drag-moved(length, length);
+    callback drag-moved(length);
     callback drag-ended;
-    // One layer up (-1) or down (1)
+    // One place up (-1) or down (1)
     callback nudge(int);
     place := Settle { to: (root.held ? root.held-y : root.to) / 1px; snap: root.held; }
     y: round(place.value * 1px / 1phx) * 1phx;
     z: root.held ? 10 : 0;
-    tone := Tone { on: (touch.has-hover && !root.any-held && root.layer) || root.held; }
+    tone := Tone { on: (touch.has-hover && !root.any-held && root.live) || root.held; }
     background: root.picked ? Theme.plugin-hue("streaming").with-alpha(0.16) : Theme.raise.mix(Theme.hover, tone.value);
     border-radius: Theme.r-ctl;
-    // The picked row has the outline the picked box has in the preview
+    // The picked row has the outline the picked box has in the picture
     border-width: root.held ? Theme.ctl-outline-w(false, true) : root.picked ? Theme.u(0.75) : 0px;
     border-color: root.held ? Theme.ctl-outline(false, true) : Theme.plugin-hue("streaming");
     drop-shadow-blur: root.held ? Theme.u(4) : 0px;
     drop-shadow-offset-y: root.held ? Theme.u(1) : 0px;
     drop-shadow-color: root.held ? Theme.shadow : transparent;
     accessible-role: list-item;
-    accessible-label: root.title + " (" + root.status + ")";
-    accessible-item-selectable: true;
+    accessible-label: root.label;
+    accessible-item-selectable: root.live;
     accessible-item-selected: root.picked;
-    accessible-description: root.layer ? @tr("Enter picks this stream. Up and down arrows move it to another layer.") : "";
-    accessible-action-default => { if (root.layer) { root.pick-clicked(); } }
+    accessible-description: root.explains;
+    accessible-action-default => { if (root.live) { root.pick-clicked(); } }
     forward-focus: focus;
     focus := FocusScope {
-        enabled: root.layer;
+        enabled: root.live;
+        focus-gained(reason) => { if (reason == FocusReason.tab-navigation) { Reveal.show(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
         key-pressed(e) => {
             if (e.text == " " || e.text == "\n") { root.pick-clicked(); return accept; }
             if (e.text == Key.UpArrow) { root.nudge(-1); return accept; }
@@ -355,9 +358,9 @@ component LayerRow inherits Rectangle {
         property <bool> down;
         property <bool> dragging;
         property <bool> was-dragged;
-        mouse-cursor: root.layer ? MouseCursor.grab : MouseCursor.default;
+        mouse-cursor: !root.live ? MouseCursor.default : self.mouse-x < root.grip-w || dragging ? MouseCursor.grab : MouseCursor.pointer;
         pointer-event(e) => {
-            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && root.layer) {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && root.live) {
                 down = true;
                 was-dragged = false;
                 grab = self.mouse-y;
@@ -376,92 +379,178 @@ component LayerRow inherits Rectangle {
                 root.drag-started(root.y);
             }
             if (dragging) {
-                root.drag-moved(root.y + self.mouse-y - grab, grab);
+                root.drag-moved(root.y + self.mouse-y - grab);
             }
         }
-        // The grip at the right edge is for dragging: a click on it picks nothing
-        clicked => { if (root.layer && !was-dragged && self.mouse-x < root.width - root.grip-w - root.inset) { root.pick-clicked(); } }
+        // The grip is for dragging: a click on it picks nothing
+        clicked => { if (root.live && !was-dragged && self.mouse-x >= root.grip-w) { root.pick-clicked(); } }
     }
-    Tip { says: root.status; hover: touch.has-hover && touch.mouse-x < Theme.u(18) && !root.any-held; }
-    Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? root.title : ""; hover: touch.has-hover && touch.mouse-x >= Theme.u(18) && !root.any-held; }
+    Tip { says: root.tip; detail: root.tip-detail; keys: root.tip-keys; hover: touch.has-hover && !root.any-held; focused: focus.has-focus && KeyFocus.keyboard; }
+    // The grip: two columns of three dots
+    if root.live: Rectangle {
+        x: 0px;
+        width: root.grip-w;
+        accessible-role: none;
+        for i in 6: Rectangle {
+            x: Theme.u(2.5) + Math.mod(i, 2) * Theme.u(2.5);
+            y: (parent.height - Theme.u(6.5)) / 2 + Math.floor(i / 2) * Theme.u(2.5);
+            width: Theme.u(1.5);
+            height: Theme.u(1.5);
+            border-radius: self.width / 2;
+            background: Theme.faint;
+        }
+    }
+    @children
+}
+
+// Which row of a list is held and where the others sit meanwhile
+component HeldList inherits Rectangle {
+    in property <length> row-h;
+    in property <length> gap: Theme.u(2);
+    // The rows that take part, the first ones
+    in property <int> count;
+    out property <length> pitch: row-h + gap;
+    out property <int> held: -1;
+    out property <length> held-y;
+    property <int> drop: -1;
+    callback moved(int, int);
+    public pure function slot-y(i: int) -> length {
+        let shift = held < 0 || i >= count ? 0 : (held < drop && i > held && i <= drop) ? -1 : (held > drop && i >= drop && i < held) ? 1 : 0;
+        return (i + shift) * pitch;
+    }
+    public function begin(i: int, top: length) { held = i; drop = i; held-y = top; }
+    public function follow(top: length) {
+        // Two clamps here make Slint 1.18.1 panic once every plugin is on
+        held-y = max(0px, min(top, (count - 1) * pitch));
+        drop = round(held-y / pitch);
+    }
+    public function end() {
+        let from = held;
+        let target = drop;
+        held = -1;
+        if (from != target) { moved(from, target); }
+    }
+    public function nudge(i: int, by: int) { if (i + by >= 0 && i + by < count) { moved(i, i + by); } }
+}
+
+// A saved layout: a small drawing of it, its name, its shortcut and whether people see it
+component LayoutLine inherits HeldRow {
+    in property <LayoutRow> layout;
+    // Every layout's small picture, one under another, and how many pixels of the screen each has
+    in property <image> thumbs;
+    in property <int> thumb-w;
+    in property <int> thumb-h;
+    in property <int> room-w;
+    in property <int> room-h;
+    property <string> action: "composite.layout=" + layout.name;
+    property <[string]> caps: Shortcuts.key-chips(action, Shortcuts.version);
+    label: layout.on-now ? layout.name + ", " + @tr("On now") : layout.name;
+    explains: @tr("Enter opens this layout. Up and down arrows move it in the list.");
+    picked: layout.picked;
     HorizontalLayout {
-        // one rhythm: the same inset from the row's edge on the left, top and bottom, and the same gap between the parts
-        padding-left: root.inset;
-        padding-right: root.inset;
-        spacing: Theme.u(2);
-        Rectangle {
-            width: Theme.u(14);
-            height: Theme.u(14);
-            y: (parent.height - self.height) / 2;
-            border-radius: Theme.r-ctl;
-            background: Theme.card;
-            accessible-role: none;
-            Icon {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                source: root.streaming ? Icons.camera : Icons.camera-off;
-                tint: root.streaming ? Theme.ink2 : Theme.faint;
-                width: Theme.icon;
-                height: Theme.icon;
+        padding-left: root.grip-w + Theme.u(3);
+        padding-right: Theme.u(5);
+        spacing: Theme.u(5);
+        thumb := Rectangle {
+            width: Theme.u(30);
+            Image {
+                // Pixel for pixel, or its edges would be soft. As big as its room for the moment it's still drawn for another scale
+                property <float> grown: root.thumb-w > 0 && root.thumb-h > 0 ? min(root.room-w / root.thumb-w, root.room-h / root.thumb-h) : 1;
+                x: round((parent.absolute-position.x + (parent.width - self.width) / 2) / 1phx) * 1phx - parent.absolute-position.x;
+                y: round((parent.absolute-position.y + (parent.height - self.height) / 2) / 1phx) * 1phx - parent.absolute-position.y;
+                width: round(root.thumb-w * self.grown) * 1phx;
+                height: round(root.thumb-h * self.grown) * 1phx;
+                source: root.thumbs;
+                source-clip-y: root.layout.thumb-y;
+                source-clip-width: root.thumb-w;
+                source-clip-height: root.thumb-h;
+                image-fit: fill;
                 accessible-role: none;
             }
         }
-        title-text := Text {
-            text: root.title;
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: layout.changed ? layout.name + " *" : layout.name;
+            font-family: Theme.font;
+            font-size: Theme.body;
+            font-weight: Theme.w-label;
+            color: Theme.ink;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if caps.length > 0: VerticalLayout { alignment: center; KeyCaps { keys: root.caps; } }
+        if layout.on-now: Text { text: @tr("On now"); font-family: Theme.font; font-size: Theme.small; font-weight: Theme.w-value; color: Theme.ok; vertical-alignment: center; accessible-role: none; }
+    }
+}
+
+// A stream of the Streams list: the front layer is on top, those that aren't in the picture come last
+component StreamLine inherits HeldRow {
+    in property <StreamRow> stream;
+    callback eye-clicked(bool);
+    callback lock-clicked(bool);
+    callback leave-clicked;
+    label: stream.text + " (" + stream.status + ")" + (stream.word != "" ? ", " + stream.word : "");
+    explains: stream.on ? @tr("Enter picks this stream. Up and down arrows move it to another layer.") : "";
+    live: stream.on;
+    picked: stream.picked;
+    tip: stream.text;
+    tip-detail: stream.about != "" ? stream.about : stream.on ? @tr("The top one in this list is in front. Drag it to another layer.") : "";
+    HorizontalLayout {
+        padding-left: stream.on ? root.grip-w + Theme.u(3) : Theme.u(3);
+        padding-right: Theme.u(1);
+        spacing: Theme.u(4);
+        SourceIcon { y: (parent.height - self.height) / 2; named: stream.icon; system: stream.system; colour: stream.colour; off: !stream.streaming; width: Theme.icon-small; height: Theme.icon-small; }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: stream.text;
             font-family: Theme.font;
             font-size: Theme.body;
             font-weight: root.picked ? 600 : 400;
-            color: root.dim || !root.on ? Theme.ink2 : Theme.ink;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
+            color: stream.streaming && stream.on ? Theme.ink : Theme.ink2;
             overflow: elide;
+            vertical-alignment: center;
             accessible-role: none;
         }
-        // the eye and the lock as one tile with a thin divider
-        Rectangle {
-            width: root.layer ? Theme.u(28) : Theme.u(14);
-            height: Theme.u(14);
-            y: (parent.height - self.height) / 2;
-            border-radius: Theme.r-ctl;
-            background: Theme.card;
-            clip: true;
-            HorizontalLayout {
+        Text { text: stream.word; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; vertical-alignment: center; accessible-role: none; }
+        HorizontalLayout {
+            spacing: 0px;
+            if stream.on: VerticalLayout {
+                alignment: center;
                 LayerToggle {
-                    width: root.layer ? Theme.u(14) : parent.width;
-                    height: parent.height;
-                    border-radius: 0px;
-                    icon: root.on ? Icons.eye : Icons.eye-off;
-                    active: root.on;
-                    label: @tr("In the picture");
-                    tip: root.on ? @tr("In the picture") : @tr("Not in the picture");
-                    tip-detail: root.on ? @tr("Take this stream out of the picture.") : @tr("Put this stream in the picture.");
-                    clicked => { root.eye-clicked(!root.on); }
-                }
-                if root.layer: Rectangle { width: Theme.u(0.5); background: Theme.line; }
-                if root.layer: LayerToggle {
-                    width: Theme.u(13.5);
-                    height: parent.height;
-                    border-radius: 0px;
                     icon: Icons.lock;
-                    active: root.locked;
+                    active: stream.locked;
                     label: @tr("Lock");
-                    tip: root.locked ? @tr("Locked") : @tr("Unlocked");
-                    tip-detail: root.locked ? @tr("Let this stream be moved and changed again.") : @tr("Pin this stream so it can't be moved or changed until it is unlocked.");
-                    clicked => { root.lock-clicked(!root.locked); }
+                    tip: stream.locked ? @tr("Locked") : @tr("Unlocked");
+                    tip-detail: stream.locked ? @tr("Let this stream be moved and changed again.") : @tr("Pin this stream so it can't be moved or changed until it is unlocked.");
+                    clicked => { root.lock-clicked(!stream.locked); }
                 }
             }
-        }
-        // the grip: two columns of three dots
-        if root.layer: Rectangle {
-            width: root.grip-w;
-            accessible-role: none;
-            for i in 6: Rectangle {
-                x: (parent.width - Theme.u(4.5)) / 2 + Math.mod(i, 2) * Theme.u(3);
-                y: (parent.height - Theme.u(7)) / 2 + Math.floor(i / 2) * Theme.u(3);
-                width: Theme.u(1.5);
-                height: Theme.u(1.5);
-                border-radius: self.width / 2;
-                background: Theme.faint;
+            if !stream.on && stream.leaves: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    width: Theme.u(14);
+                    height: Theme.u(14);
+                    bare: true;
+                    icon: Icons.trash;
+                    label: @tr("Take out");
+                    tip: @tr("Take out");
+                    tip-detail: @tr("Stop this camera. You can start it again from Add a camera.");
+                    clicked => { root.leave-clicked(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                LayerToggle {
+                    icon: stream.on ? Icons.eye : Icons.eye-off;
+                    active: stream.on;
+                    label: @tr("In the picture");
+                    tip: stream.on ? @tr("In the picture") : @tr("Not in the picture");
+                    tip-detail: stream.on ? @tr("Take this stream out of the picture.") : @tr("Put this stream in the picture.");
+                    clicked => { root.eye-clicked(!stream.on); }
+                }
             }
         }
     }
@@ -500,39 +589,59 @@ component PlaceField inherits Rectangle {
     }
 }
 
-export component CompositeEditor inherits Window {
-    title: @tr("Edit picture");
-    // The window's size, for a tooltip to stay inside it
-    init => {
-        WindowBox.width = self.width;
-        WindowBox.height = self.height;
-    }
-    changed width => { WindowBox.width = self.width; }
-    // A question that has gone gives the focus back to the row it was asked from
-    property <bool> asks: asking-name || confirming;
-    changed asks => { if (!asks) { layout-field.focus(); } }
-    changed height => { WindowBox.height = self.height; }
-    background: Theme.ground;
-    min-width: Theme.u(480);
-    min-height: Theme.u(300);
+export component CompositeEditor inherits Rectangle {
+    // The saved layouts, and whether the one in the editor is one of them and as it was saved
+    in property <[LayoutRow]> layouts;
+    in property <image> thumbs;
+    in property <int> thumb-w;
+    in property <int> thumb-h;
+    // The plugin has to know how many pixels there are for one. That's said once it's all there, and again for a window on another screen
+    property <int> thumb-room-w: round(Theme.u(30) / 1phx);
+    property <int> thumb-room-h: round(Theme.u(17) / 1phx);
+    property <bool> room-told;
+    Timer { interval: 1ms; running: !root.room-told; triggered => { root.room-told = true; root.thumb-room(root.thumb-room-w, root.thumb-room-h); } }
+    changed thumb-room-h => { root.thumb-room(root.thumb-room-w, root.thumb-room-h); }
+    in property <bool> saved;
+    in property <bool> changed;
+    // The layout deleted last, or whose changes were left behind last, and which row it has, for Undo
+    in property <bool> lost-shown;
+    in property <bool> lost-deleted;
+    in property <string> lost-name;
+    in property <int> lost-at;
+    // The sources that aren't used yet, then Add a source
+    in property <[string]> add-items;
+    in property <[string]> add-icons;
+    in property <[string]> add-systems;
+    in property <[string]> add-colours;
+    in property <bool> add-enabled;
+    // The name of the layout in the editor
+    in property <string> picked-name;
+    in property <bool> director;
+    in property <bool> director-enabled;
+    in property <string> director-detail;
+    in property <bool> pick-shows;
+    in property <[string]> transition-items;
+    in property <int> transition-current;
+    in property <[string]> ease-items;
+    in property <int> ease-current;
+    in property <float> transition-ms;
+    in property <string> transition-ms-text;
+    in property <bool> transition-shown;
+    // Why a tile with Cut out on shows nothing
+    in property <string> cut-out-text;
     in property <image> picture;
     in property <int> canvas-width: 1920;
     in property <int> canvas-height: 1080;
-    in property <[string]> layout-items;
-    in property <int> layout-current: -1;
-    in property <bool> layout-enabled;
-    in property <bool> saved;
     in property <bool> starts-enabled;
     in property <[TileBox]> tiles;
     in property <int> selected: -1;
     in property <TileBox> selected-tile;
-    in property <[Grip]> handles;
+    in property <[TileGrip]> handles;
     in property <[float]> guide-xs;
     in property <[float]> guide-ys;
     in property <string> mode;
     in property <string> cursor;
     in property <[StreamRow]> streams;
-    in property <bool> few-streams;
     in property <bool> tile-shown;
     in property <float> zoom: 100;
     in property <float> zoom-max: 400;
@@ -579,7 +688,6 @@ export component CompositeEditor inherits Window {
     callback wheel(length, length, length, length, float);
     callback key(string, bool);
     callback start-from(int);
-    callback layout-picked(int);
     callback save-clicked;
     callback rename-clicked;
     callback delete-clicked;
@@ -606,453 +714,601 @@ export component CompositeEditor inherits Window {
     callback channel-moved(int, float);
     callback picture-clicked;
     callback no-picture;
-    callback close-clicked;
+    callback thumb-room(int, int);
+    callback layout-clicked(int);
+    callback layout-moved(int, int);
+    callback update-clicked;
+    callback copy-clicked;
+    callback undo-clicked;
+    callback director-toggled(bool);
+    callback pick-shows-toggled(bool);
+    callback transition-picked(int);
+    callback ease-picked(int);
+    callback transition-length-moved(float);
+    callback add-camera(int);
+    callback take-out(int);
+    // What the Cameras window tells the plugin itself
+    callback shown;
+    callback closed;
+    callback picked;
+    callback put-on;
+    callback take-off;
+    callback layout-picked(string);
+    callback camera-added(string);
 
-    VerticalLayout {
-        padding-left: Theme.u(10);
-        padding-right: Theme.u(10);
-        padding-top: Theme.u(9);
-        padding-bottom: Theme.u(9);
-        spacing: Theme.u(7);
-        VerticalLayout {
-            spacing: Theme.u(1);
-            Text { text: @tr("Edit picture"); font-family: Theme.font; font-size: Theme.heading; font-weight: 600; color: Theme.ink; }
-        }
-        HorizontalLayout {
-            spacing: Theme.u(6);
-            vertical-stretch: 1;
-            Rectangle {
-                horizontal-stretch: 1;
-                Card {
-                    title: @tr("Picture");
-                    tip: @tr("Drag a stream to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten.");
-                    icon: Icons.layout;
-                    hue: Theme.plugin-hue("streaming");
-                    PictureView {
-                        vertical-stretch: 1;
-                        picture: root.picture;
-                        aspect: canvas-width / max(1, canvas-height);
-                        tiles: root.tiles;
-                        selected: root.selected;
-                        selected-tile: root.selected-tile;
-                        grips: root.handles;
-                        guide-xs: root.guide-xs;
-                        guide-ys: root.guide-ys;
-                        mode: root.mode;
-                        cursor: root.cursor;
-                        pointer(k, x, y, w, h, r, c, s, a) => { root.pointer(k, x, y, w, h, r, c, s, a); }
-                        wheel(x, y, w, h, d) => { root.wheel(x, y, w, h, d); }
-                        key(k, s) => { root.key(k, s); }
+    // One column when there's no room for two
+    property <bool> narrow: self.width < Theme.u(380);
+    property <length> gap: Theme.u(6);
+    property <length> bar-w: Theme.u(5);
+    property <length> side-w: narrow ? root.width - bar-w : min(Theme.u(193), root.width * 0.36);
+    property <length> main-w: narrow ? root.width - bar-w : root.width - side-w - gap;
+    property <bool> asks: asking-name || confirming;
+    // The buttons come back after a name was asked for, and one of them takes the focus
+    property <bool> asked;
+    changed asks => { if (asks) { asked = true; } }
+
+    page := Flickable {
+        // Placed by hand: its size is the window's to say, so nothing in it asks for more
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        // The picture gives way to its settings, but not below a size it can be worked in
+        property <length> least: main.preferred-height - view.preferred-height + min(view.preferred-height, Theme.u(100));
+        property <length> whole: root.narrow ? main.preferred-height + root.gap + column.preferred-height : max(root.height, least);
+        property <bool> scrolls: whole > root.height + 0.5px;
+        interactive: false;
+        viewport-height: whole;
+        FlickWheel { width: parent.width; height: page.whole; content: page.whole; viewport: root.height; position <=> page.viewport-y; }
+        main := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: root.main-w;
+            height: root.narrow ? self.preferred-height : page.whole;
+            // A tall window leaves its room at the end: the picture has its own shape
+            alignment: start;
+            spacing: Theme.u(5);
+            HorizontalLayout {
+                spacing: Theme.u(3);
+                height: Theme.u(16);
+                Text { text: @tr("Start from"); font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
+                for label[i] in [@tr("Side by side"), @tr("Big and small"), @tr("Grid")]: Button {
+                    text: label;
+                    enabled: starts-enabled;
+                    tip: label;
+                    tip-detail: @tr("Start a new layout with the running streams arranged like this.");
+                    clicked => { root.start-from(i); }
+                }
+                Rectangle { }
+            }
+            view := PictureView {
+                vertical-stretch: 1;
+                min-height: 0px;
+                preferred-height: root.main-w / self.aspect;
+                picture: root.picture;
+                aspect: canvas-width > 0 && canvas-height > 0 ? canvas-width / canvas-height : 16 / 9;
+                tiles: root.tiles;
+                selected: root.selected;
+                selected-tile: root.selected-tile;
+                grips: root.handles;
+                guide-xs: root.guide-xs;
+                guide-ys: root.guide-ys;
+                mode: root.mode;
+                cursor: root.cursor;
+                pointer(k, x, y, w, h, r, c, s, a) => { root.pointer(k, x, y, w, h, r, c, s, a); }
+                wheel(x, y, w, h, d) => { root.wheel(x, y, w, h, d); }
+                key(k, s) => { root.key(k, s); }
+            }
+            SideCard {
+                title: @tr("Switching layouts");
+                tip: @tr("What people see while the picture goes from one layout to another.");
+                icon: Icons.swap;
+                switching := Rectangle {
+                    property <bool> two: root.main-w > Theme.u(240);
+                    property <length> half: two ? (root.main-w - 2 * Theme.pad - Theme.u(8)) / 2 : root.main-w - 2 * Theme.pad;
+                    height: two ? max(first.preferred-height, second.preferred-height) : first.preferred-height + Theme.gap + second.preferred-height;
+                    first := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
+                        width: switching.half;
+                        spacing: Theme.gap;
+                        RailRow {
+                            icon: Icons.swap;
+                            label: @tr("Transition");
+                            hue: Theme.plugin-hue("streaming");
+                            ChoiceField {
+                                horizontal-stretch: 1;
+                                compact: true;
+                                caption: @tr("Transition");
+                                items: transition-items;
+                                current: transition-current;
+                                tip: @tr("Transition");
+                                tip-detail: @tr("How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures.");
+                                picked(i) => { root.transition-picked(i); }
+                            }
+                        }
+                        RailRow {
+                            icon: Icons.curve;
+                            label: @tr("Easing");
+                            hue: Theme.plugin-hue("streaming");
+                            enabled: transition-shown;
+                            ChoiceField {
+                                horizontal-stretch: 1;
+                                compact: true;
+                                caption: @tr("Easing");
+                                enabled: transition-shown;
+                                items: ease-items;
+                                current: ease-current;
+                                tip: @tr("Easing");
+                                tip-detail: @tr("Springy and Bouncy overshoot a little and settle, Smooth glides without overshooting and Even goes at one speed.");
+                                picked(i) => { root.ease-picked(i); }
+                            }
+                        }
+                    }
+                    second := VerticalLayout {
+                        x: switching.two ? switching.half + Theme.u(8) : 0px;
+                        y: switching.two ? 0px : first.preferred-height + Theme.gap;
+                        width: switching.half;
+                        spacing: Theme.gap;
+                        RailSlider {
+                            icon: Icons.timer;
+                            hue: Theme.plugin-hue("streaming");
+                            label: @tr("Length");
+                            enabled: transition-shown;
+                            minimum: 100;
+                            maximum: 3000;
+                            value: transition-ms;
+                            readout: transition-ms-text;
+                            tip-detail: @tr("How long a transition takes.");
+                            has-default: true;
+                            default-value: 600;
+                            moved(v) => { root.transition-length-moved(v); }
+                        }
+                        SwitchRow {
+                            icon: Icons.layout;
+                            label: @tr("Auto director");
+                            tip: @tr("Auto director");
+                            tip-detail: director-detail;
+                            hue: Theme.plugin-hue("streaming");
+                            enabled: director-enabled;
+                            changed: director;
+                            checked: root.director;
+                            toggled(v) => { root.director-toggled(v); }
+                        }
                     }
                 }
-                // The card's header widget in Qt, right of the title
-                starts := HorizontalLayout {
-                    x: parent.width - self.width - Theme.u(8.5);
-                    y: Theme.u(7.5);
-                    width: self.preferred-width;
-                    height: Theme.u(16);
-                    spacing: Theme.u(3);
-                    Text { text: @tr("Start from"); font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
-                    for label[i] in [@tr("Side by side"), @tr("Big and small"), @tr("Grid")]: Button {
-                        text: label;
-                        enabled: starts-enabled;
-                        tip: label;
-                        tip-detail: @tr("Start a new layout with the running streams arranged like this.");
-                        clicked => { root.start-from(i); }
-                    }
+                SwitchRow {
+                    icon: Icons.eye;
+                    label: @tr("Show a layout as soon as it's clicked");
+                    tip: @tr("Show a layout as soon as it's clicked");
+                    tip-detail: @tr("People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away.");
+                    hue: Theme.plugin-hue("streaming");
+                    changed: pick-shows;
+                    checked: root.pick-shows;
+                    toggled(v) => { root.pick-shows-toggled(v); }
                 }
             }
             Rectangle {
-                width: Theme.u(192);
-                property <length> side-y;
-                property <bool> overflows: column.preferred-height > self.height;
-                side := Flickable {
-                    viewport-height: column.preferred-height;
-                    viewport-y <=> side-y;
-                column := VerticalLayout {
-                    x: 0;
-                    width: Theme.u(187); // Qt narrows it for the bar: here the width would hang on the height it gives
-                    spacing: Theme.u(6);
-                    alignment: start;
-                    SideCard {
-                        title: @tr("Layout");
-                        icon: Icons.bookmark;
-                        has-action: true;
-                        action-icon: Icons.bookmark;
-                        action-text: @tr("Save as");
-                        action-tip-detail: @tr("Save this layout under a new name.");
-                        action => { root.save-clicked(); }
+                SideCard {
+                    title: @tr("Background");
+                    tip: @tr("What is seen where no stream covers the picture. Each layout has its own.");
+                    icon: Icons.image;
+                    if colour-target == "background": VerticalLayout {
+                        for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
+                            label-width: Theme.u(36);
+                            hue: Theme.plugin-hue("streaming");
+                            label: name;
+                            minimum: 0;
+                            maximum: 255;
+                            value: channels[i];
+                            readout: channels[i];
+                            moved(v) => { root.channel-moved(i, v); }
+                        }
+                    }
+                    if picture-problem != "": Status { text: picture-problem; kind: "err"; }
+                }
+                // In the card's header, right of the title
+                HorizontalLayout {
+                    x: parent.width - self.width - Theme.pad;
+                    y: Theme.u(6);
+                    width: min(self.preferred-width, parent.width * 0.66);
+                    height: Theme.row;
+                    spacing: Theme.u(4);
+                    SwatchRow {
+                        label: @tr("Background colour");
+                        tip-detail: has-picture ? @tr("Hidden by the picture for now.") : "";
+                        code: background-code;
+                        colour: background-swatch;
+                        clicked => { root.colour-clicked("background"); }
+                    }
+                    if has-picture: shown-picture-name := Text { text: picture-name; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; Tip { says: shown-picture-name.text; enabled: shown-picture-name.preferred-width > shown-picture-name.width; inert: true; } }
+                    Button { text: @tr("Picture"); accessible-label: @tr("Choose picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture from this computer behind the streams."); clicked => { root.picture-clicked(); } }
+                    if has-picture: IconButton { raised: true; icon: Icons.x; label: @tr("No picture"); tip: @tr("No picture"); tip-detail: @tr("Show the plain colour behind the streams. The file isn't deleted."); clicked => { root.no-picture(); } }
+                }
+            }
+        }
+        side := Flickable {
+            property <bool> scrolls: !root.narrow && column.preferred-height > self.height + 0.5px;
+            x: root.narrow ? 0px : root.main-w + root.gap;
+            y: root.narrow ? main.height + root.gap : -page.viewport-y;
+            width: root.side-w;
+            height: root.narrow ? column.preferred-height : root.height;
+            interactive: false;
+            viewport-height: column.preferred-height;
+            if side.scrolls: FlickWheel { width: parent.width; height: column.preferred-height; content: column.preferred-height; viewport: side.height; position <=> side.viewport-y; }
+            column := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: root.side-w - (root.narrow ? 0px : root.bar-w);
+                spacing: Theme.u(5);
+                alignment: start;
+                SideCard {
+                    title: @tr("Layouts");
+                    icon: Icons.bookmark;
+                    has-action: true;
+                    action-icon: Icons.plus;
+                    action-text: @tr("Save as new");
+                    action-tip-detail: @tr("Save what you see here under a new name.");
+                    action-enabled: root.tiles.length > 0;
+                    action => { root.save-clicked(); }
+                    if layouts.length > 0 || lost-shown: layout-list := HeldList {
+                        row-h: Theme.u(21);
+                        gap: Theme.u(2.5);
+                        count: layouts.length;
+                        // Undo has a row too, where the deleted one was or under the one that was changed
+                        property <int> gone-at: lost-shown ? min(lost-at, layouts.length) : 10000;
+                        height: (layouts.length + (lost-shown ? 1 : 0)) * self.pitch - self.gap;
+                        accessible-role: list;
+                        accessible-label: @tr("Layouts");
+                        moved(from, to) => { root.layout-moved(from, to); }
+                        for row[i] in layouts: LayoutLine {
+                            x: 0px;
+                            width: parent.width;
+                            height: layout-list.row-h;
+                            layout: row;
+                            thumbs: root.thumbs;
+                            thumb-w: root.thumb-w;
+                            thumb-h: root.thumb-h;
+                            room-w: root.thumb-room-w;
+                            room-h: root.thumb-room-h;
+                            tip: row.name;
+                            tip-detail: row.changed ? @tr("Changed since it was saved. Click it to undo those changes.") : row.picked ? "" : root.pick-shows ? @tr("People see it as soon as you click it.") : @tr("Open it here. People see it once you show it.");
+                            to: layout-list.slot-y(i) + (i >= layout-list.gone-at ? layout-list.pitch : 0px);
+                            held: layout-list.held == i;
+                            held-y: layout-list.held-y;
+                            any-held: layout-list.held >= 0;
+                            pick-clicked => { root.layout-clicked(i); }
+                            nudge(by) => { layout-list.nudge(i, by); }
+                            drag-started(top) => { layout-list.begin(i, top); }
+                            drag-moved(top) => { layout-list.follow(top); }
+                            drag-ended => { layout-list.end(); }
+                        }
+                        if lost-shown: Rectangle {
+                            x: 0px;
+                            y: layout-list.gone-at * layout-list.pitch;
+                            width: parent.width;
+                            height: layout-list.row-h;
+                            HorizontalLayout {
+                                padding-left: Theme.u(5);
+                                spacing: Theme.u(5);
+                                Text { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Button { text: @tr("Undo"); accessible-label: lost-name != "" ? @tr("Undo") + ": " + lost-name : @tr("Undo"); tip: @tr("Undo"); tip-detail: lost-deleted ? @tr("Bring the deleted layout back. That works until this window is closed.") : @tr("Bring the changes back. That works until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }
+                                }
+                            }
+                        }
+                    }
+                    if !root.asks: HorizontalLayout {
+                        spacing: Theme.u(3);
+                        Button { horizontal-stretch: 1; text: @tr("Update"); has-icon: true; icon: Icons.bookmark; enabled: changed; tip: @tr("Update"); tip-detail: changed ? @tr("Save your changes under the same name.") : saved ? @tr("There's nothing new to save in this layout.") : @tr("This one isn't saved yet. Use Save as new."); clicked => { root.update-clicked(); } }
+                        IconButton { init => { if (root.asked) { root.asked = false; self.focus(); } } raised: true; icon: Icons.pencil; enabled: saved; label: @tr("Rename"); tip: @tr("Rename"); tip-detail: @tr("Its shortcuts move to the new name."); clicked => { root.rename-clicked(); } }
+                        IconButton {
+                            property <string> action: "composite.layout=" + root.picked-name;
+                            property <[ShortcutEntry]> has: Shortcuts.bindings-for(action, Shortcuts.version);
+                            raised: true;
+                            icon: Icons.keyboard;
+                            enabled: saved && Shortcuts.available;
+                            label: @tr("Shortcut");
+                            tip: @tr("Shortcut");
+                            tip-detail: has.length > 0 ? @tr("Change the keys that show this layout.") : @tr("Pick keys that show this layout. They work while another app is in front.");
+                            clicked => { if (has.length > 0) { Shortcuts.edit(has[0].id); } else { Shortcuts.add(action); } }
+                        }
+                        IconButton { raised: true; icon: Icons.copy; enabled: saved; label: @tr("Copy"); tip: @tr("Copy"); tip-detail: @tr("Save it once more and go on with the copy, to try something without losing this one."); clicked => { root.copy-clicked(); } }
+                        IconButton { raised: true; icon: Icons.trash; enabled: saved; label: @tr("Delete"); tip: @tr("Delete"); tip-detail: @tr("You can undo it until this window is closed."); clicked => { root.delete-clicked(); } }
+                    }
+                    // The name is asked for in the list's own card
+                    if asking-name: VerticalLayout {
+                        spacing: Theme.u(3);
+                        name := TextField {
+                            label: ask-title;
+                            tip: ask-title;
+                            tip-detail: @tr("Enter saves it and Escape leaves it.");
+                            escape-clears: false;
+                            accepted => { root.name-entered(self.text); }
+                            escaped => { root.name-cancelled(); }
+                            // Set once, not bound: the plugin clears ask-start as it answers, while the box is still being taken down
+                            init => { self.text = root.ask-start; self.focus-all(); }
+                        }
+                        if ask-problem != "": Note { text: ask-problem; kind: "status_err"; }
                         HorizontalLayout {
                             spacing: Theme.u(3);
-                            layout-field := ChoiceField {
-                                compact: true;
-                                y: (parent.height - self.height) / 2;
-                                caption: @tr("Layout");
-                                placeholder: @tr("Not saved");
-                                items: layout-items;
-                                current: layout-current;
-                                enabled: layout-enabled;
-                                picked(i) => { root.layout-picked(i); }
-                            }
-                            IconButton { raised: true; icon: Icons.pencil; label: @tr("Rename"); tip: @tr("Rename"); tip-detail: @tr("Rename this layout."); clicked => { if (saved) { root.rename-clicked(); } } }
-                            IconButton { raised: true; icon: Icons.trash; label: @tr("Delete"); tip: @tr("Delete"); tip-detail: @tr("Delete this layout."); clicked => { if (saved) { root.delete-clicked(); } } }
+                            Button { horizontal-stretch: 1; text: @tr("Cancel"); tip: @tr("Cancel"); tip-detail: @tr("Leave the names as they are."); clicked => { root.name-cancelled(); } }
+                            Button { horizontal-stretch: 1; text: @tr("Save"); tip: @tr("Save"); tip-detail: ask-title; role: "primary"; hue: Theme.plugin-hue("streaming"); clicked => { root.name-entered(name.text); } }
                         }
                     }
-                    SideCard {
-                        title: @tr("Streams");
-                        icon: Icons.video;
-                        list := Rectangle {
-                            property <length> row-h: Theme.row + Theme.u(2);
-                            property <length> pitch: row-h + Theme.u(2);
-                            // The row held, where it is held, and the row it would take the place of
-                            property <int> held: -1;
-                            property <length> held-y;
-                            property <int> drop: -1;
-                            height: max(0px, streams.length * pitch - Theme.u(2));
-                            // Where row i sits, with the held one's place made for it
-                            function slot-y(i: int) -> length {
-                                let shift = held < 0 ? 0 : (held < drop && i > held && i <= drop) ? -1 : (held > drop && i >= drop && i < held) ? 1 : 0;
-                                return (i + shift) * pitch;
-                            }
-                            for row[i] in streams: LayerRow {
-                                x: 0px;
-                                width: parent.width;
-                                height: list.row-h;
-                                title: row.text;
-                                status: row.status;
-                                streaming: row.streaming;
-                                on: row.on;
-                                dim: row.dim;
-                                layer: row.layer;
-                                locked: row.locked;
-                                picked: row.picked;
-                                to: row.layer ? list.slot-y(i) : i * list.pitch;
-                                held: list.held == i;
-                                held-y: list.held-y;
-                                any-held: list.held >= 0;
-                                eye-clicked(on) => { root.stream-toggled(i, on); }
-                                lock-clicked(locked) => { root.stream-locked(i, locked); }
-                                pick-clicked => { root.stream-picked(i); }
-                                nudge(by) => { if (i + by >= 0 && i + by < layer-count) { root.stream-moved(i, i + by); } }
-                                drag-started(top) => {
-                                    list.held = i;
-                                    list.drop = i;
-                                    list.held-y = top;
-                                }
-                                drag-moved(top, grab) => {
-                                    list.held-y = max(0px, min((layer-count - 1) * list.pitch, top));
-                                    list.drop = max(0, min(layer-count - 1, round(list.held-y / list.pitch)));
-                                }
-                                drag-ended => {
-                                    let from = list.held;
-                                    let target = list.drop;
-                                    list.held = -1;
-                                    if (from != target) { root.stream-moved(from, target); }
-                                }
-                            }
-                        }
-                        if few-streams: Note { text: @tr("Two streams required"); kind: "status_dim"; }
-                    }
-                    SideCard {
-                        title: @tr("Picked stream");
-                        icon: Icons.crop;
-                        has-action: tile-shown;
-                        action-icon: Icons.aspect;
-                        action-text: @tr("Fit its shape");
-                        action-tip-detail: @tr("Give the box the stream's original shape again, without cropping or stretching.");
-                        action-enabled: fit-enabled;
-                        action => { root.fit-clicked(); }
-                        if tile-shown: VerticalLayout {
-                            spacing: Theme.u(2);
-                            if tile-locked: Note { text: @tr("Locked. Unlock it in the Streams list to change it."); kind: "status_dim"; }
-                            shown-tile-name := Text {
-                                text: selected-tile.name;
-                                font-family: Theme.font;
-                                font-size: Theme.body;
-                                font-weight: 600;
-                                color: Theme.ink;
-                                overflow: elide;
-                                height: Theme.u(14);
-                                vertical-alignment: center;
-                                Tip { says: shown-tile-name.text; enabled: shown-tile-name.preferred-width > shown-tile-name.width; inert: true; }
-                            }
-                            SectionHeading { text: @tr("Place"); }
-                            HorizontalLayout {
-                                spacing: Theme.gap;
-                                PlaceField {
-                                    short: @tr("X");
-                                    name: @tr("Left");
-                                    detail: @tr("How far the left edge of the stream is from the left edge of the picture, in pixels.");
-                                    value: pos-x-text;
-                                    committed(t) => { root.box-committed("x", t); }
-                                    step(d) => { root.box-step("x", -d); }
-                                }
-                                PlaceField {
-                                    short: @tr("Y");
-                                    name: @tr("Top");
-                                    detail: @tr("How far the top edge of the stream is from the top of the picture, in pixels.");
-                                    value: pos-y-text;
-                                    committed(t) => { root.box-committed("y", t); }
-                                    step(d) => { root.box-step("y", -d); }
-                                }
-                            }
-                            HorizontalLayout {
-                                spacing: Theme.gap;
-                                PlaceField {
-                                    short: @tr("W");
-                                    name: @tr("Width");
-                                    detail: @tr("The width of the stream's box in pixels.");
-                                    value: size-w-text;
-                                    committed(t) => { root.box-committed("w", t); }
-                                    step(d) => { root.box-step("w", -d); }
-                                }
-                                PlaceField {
-                                    short: @tr("H");
-                                    name: @tr("Height");
-                                    detail: @tr("The height of the stream's box in pixels.");
-                                    value: size-h-text;
-                                    committed(t) => { root.box-committed("h", t); }
-                                    step(d) => { root.box-step("h", -d); }
-                                }
-                            }
-                            ChoiceField {
-                                compact: true;
-                                name: @tr("Trade places with");
-                                placeholder: @tr("Trade places with");
-                                items: swap-items;
-                                current: -1;
-                                follows: true;
-                                enabled: swap-enabled;
-                                tip: @tr("Trade places with");
-                                tip-detail: @tr("Swaps position and size with the stream you pick.");
-                                picked(i) => { root.swap-picked(i); }
-                            }
-                            HorizontalLayout {
-                                spacing: Theme.gap;
-                                Button { horizontal-stretch: 1; text: @tr("Send back"); enabled: back-enabled; clicked => { root.restack(-1); } }
-                                Button { horizontal-stretch: 1; text: @tr("Bring forward"); enabled: front-enabled; clicked => { root.restack(1); } }
-                            }
-                            SectionHeading { text: @tr("Crop in %"); }
-                            HorizontalLayout {
-                                spacing: Theme.gap;
-                                PlaceField {
-                                    short: @tr("L");
-                                    name: @tr("Crop left");
-                                    detail: @tr("How much of the stream is cut off at its left side, in percent of its width.");
-                                    value: crop-l-text;
-                                    committed(t) => { root.crop-committed("l", t); }
-                                    step(d) => { root.crop-step("l", -d); }
-                                }
-                                PlaceField {
-                                    short: @tr("T");
-                                    name: @tr("Crop top");
-                                    detail: @tr("How much of the stream is cut off at its top, in percent of its height.");
-                                    value: crop-t-text;
-                                    committed(t) => { root.crop-committed("t", t); }
-                                    step(d) => { root.crop-step("t", -d); }
-                                }
-                            }
-                            HorizontalLayout {
-                                spacing: Theme.gap;
-                                PlaceField {
-                                    short: @tr("R");
-                                    name: @tr("Crop right");
-                                    detail: @tr("How much of the stream is cut off at its right side, in percent of its width.");
-                                    value: crop-r-text;
-                                    committed(t) => { root.crop-committed("r", t); }
-                                    step(d) => { root.crop-step("r", -d); }
-                                }
-                                PlaceField {
-                                    short: @tr("B");
-                                    name: @tr("Crop bottom");
-                                    detail: @tr("How much of the stream is cut off at its bottom, in percent of its height.");
-                                    value: crop-b-text;
-                                    committed(t) => { root.crop-committed("b", t); }
-                                    step(d) => { root.crop-step("b", -d); }
-                                }
-                            }
-                            Button { text: @tr("Reset crop"); enabled: crop-any; clicked => { root.crop-reset(); } }
-                            SectionHeading { text: @tr("Look"); }
-                            SliderRow {
-                                label-width: Theme.u(36);
-                                hue: Theme.plugin-hue("streaming");
-                                label: @tr("Zoom");
-                                tip-hint: @tr("Scroll to zoom and drag with the right mouse button to move. Double-click to reset.");
-                                minimum: 100;
-                                maximum: zoom-max;
-                                value: zoom;
-                                readout: zoom-text;
-                                has-default: true;
-                                default-value: 100;
-                                moved(v) => { root.zoom-moved(v); }
-                            }
-                            SliderRow {
-                                label-width: Theme.u(36);
-                                hue: Theme.plugin-hue("streaming");
-                                label: @tr("Corners");
-                                maximum: radius-max;
-                                value: radius;
-                                readout: radius-text;
-                                tip-detail: @tr("How round the corners are.");
-                                has-default: true;
-                                default-value: 0;
-                                moved(v) => { root.radius-moved(v); }
-                            }
-                            SliderRow {
-                                label-width: Theme.u(36);
-                                hue: Theme.plugin-hue("streaming");
-                                label: @tr("Border");
-                                maximum: border-max;
-                                value: border;
-                                readout: border-text;
-                                tip-detail: @tr("How thick the border is.");
-                                has-default: true;
-                                default-value: 0;
-                                moved(v) => { root.border-moved(v); }
-                            }
-                            LabelRow {
-                                label-width: Theme.u(36);
-                                label: @tr("Colour");
-                                SwatchRow {
-                                    label: @tr("Border colour");
-                                    code: border-colour;
-                                    colour: border-swatch;
-                                    clicked => { root.colour-clicked("border"); }
-                                }
-                            }
-                            Unfolding {
-                                open: colour-target == "border";
-                                lead: Theme.u(1);
-                                VerticalLayout {
-                                    for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
-                                        label-width: Theme.u(36);
-                                        hue: Theme.plugin-hue("streaming");
-                                        label: name;
-                                        minimum: 0;
-                                        maximum: 255;
-                                        value: channels[i];
-                                        readout: channels[i];
-                                        moved(v) => { root.channel-moved(i, v); }
-                                    }
-                                }
-                            }
-                            LabelRow {
-                                label-width: Theme.u(36);
-                                label: @tr("Cut out");
-                                HorizontalLayout {
-                                    alignment: start;
-                                    Switch {
-                                        label: @tr("Cut out");
-                                        tip: @tr("Show only the person, using this stream's Background or Chroma key");
-                                        hue: Theme.plugin-hue("streaming");
-                                        checked: tile-cut-out;
-                                        toggled(v) => { root.cut-out-toggled(v); }
-                                    }
-                                }
-                            }
+                    if confirming: VerticalLayout {
+                        spacing: Theme.u(3);
+                        Note { text: confirm-text; kind: ""; }
+                        HorizontalLayout {
+                            spacing: Theme.u(3);
+                            no := Button { horizontal-stretch: 1; text: @tr("Cancel"); tip: @tr("Cancel"); tip-detail: @tr("Leave the names as they are."); clicked => { root.replace-answered(false); } init => { self.focus(); } }
+                            Button { horizontal-stretch: 1; text: @tr("Replace"); tip: @tr("Replace"); tip-detail: @tr("The older layout of that name is gone after this."); role: "primary"; hue: Theme.plugin-hue("streaming"); clicked => { root.replace-answered(true); } }
                         }
                     }
-                    SideCard {
-                        title: @tr("Background");
-                        icon: Icons.image;
+                }
+                SideCard {
+                    title: @tr("Streams");
+                    icon: Icons.video;
+                    if streams.length > 0: stream-list := HeldList {
+                        row-h: Theme.row + Theme.u(1);
+                        gap: Theme.u(2);
+                        count: layer-count;
+                        height: streams.length * self.pitch - self.gap;
+                        accessible-role: list;
+                        accessible-label: @tr("Streams");
+                        moved(from, to) => { root.stream-moved(from, to); }
+                        for row[i] in streams: StreamLine {
+                            x: 0px;
+                            width: parent.width;
+                            height: stream-list.row-h;
+                            stream: row;
+                            to: stream-list.slot-y(i);
+                            held: stream-list.held == i;
+                            held-y: stream-list.held-y;
+                            any-held: stream-list.held >= 0;
+                            eye-clicked(on) => { root.stream-toggled(i, on); }
+                            lock-clicked(locked) => { root.stream-locked(i, locked); }
+                            leave-clicked => { root.take-out(i); }
+                            pick-clicked => { root.stream-picked(i); }
+                            nudge(by) => { stream-list.nudge(i, by); }
+                            drag-started(top) => { stream-list.begin(i, top); }
+                            drag-moved(top) => { stream-list.follow(top); }
+                            drag-ended => { stream-list.end(); }
+                        }
+                    }
+                    ChoiceField {
+                        compact: true;
+                        has-icon: true;
+                        icon: Icons.plus;
+                        name: @tr("Add a camera");
+                        placeholder: @tr("Add a camera");
+                        items: add-items;
+                        item-icons: add-icons;
+                        item-systems: add-systems;
+                        item-colours: add-colours;
+                        current: -1;
+                        follows: true;
+                        enabled: add-enabled;
+                        tip: @tr("Add a camera");
+                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs four cameras at once. Take one out first.");
+                        picked(i) => { root.add-camera(i); }
+                    }
+                }
+                if tile-shown: SideCard {
+                    title: selected-tile.name;
+                    tip: @tr("Drag it in the picture to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten.");
+                    icon: Icons.crop;
+                    has-action: true;
+                    action-icon: Icons.aspect;
+                    action-text: @tr("Fit its shape");
+                    action-gives-way: true;
+                    action-tip-detail: @tr("Give the box the stream's original shape again, without cropping or stretching.");
+                    action-enabled: fit-enabled;
+                    action => { root.fit-clicked(); }
+                    if tile-locked: Note { text: @tr("Locked. Unlock it in the Streams list to change it."); kind: "status_dim"; }
+                    VerticalLayout {
+                        spacing: Theme.u(2);
+                        SliderRow {
+                            label-width: Theme.u(36);
+                            hue: Theme.plugin-hue("streaming");
+                            label: @tr("Zoom");
+                            tip-hint: @tr("Scroll to zoom and drag with the right mouse button to move. Double-click to reset.");
+                            minimum: 100;
+                            maximum: zoom-max;
+                            value: zoom;
+                            readout: zoom-text;
+                            has-default: true;
+                            default-value: 100;
+                            moved(v) => { root.zoom-moved(v); }
+                        }
+                        SliderRow {
+                            label-width: Theme.u(36);
+                            hue: Theme.plugin-hue("streaming");
+                            label: @tr("Corners");
+                            maximum: radius-max;
+                            value: radius;
+                            readout: radius-text;
+                            tip-detail: @tr("How round the corners are.");
+                            has-default: true;
+                            default-value: 0;
+                            moved(v) => { root.radius-moved(v); }
+                        }
+                        SliderRow {
+                            label-width: Theme.u(36);
+                            hue: Theme.plugin-hue("streaming");
+                            label: @tr("Border");
+                            maximum: border-max;
+                            value: border;
+                            readout: border-text;
+                            tip-detail: @tr("How thick the border is.");
+                            has-default: true;
+                            default-value: 0;
+                            moved(v) => { root.border-moved(v); }
+                        }
                         LabelRow {
                             label-width: Theme.u(36);
                             label: @tr("Colour");
                             SwatchRow {
-                                label: @tr("Background colour");
-                                code: background-code;
-                                colour: background-swatch;
-                                clicked => { root.colour-clicked("background"); }
+                                label: @tr("Border colour");
+                                tip-detail: @tr("Only seen while the border is thicker than 0.");
+                                code: border-colour;
+                                colour: border-swatch;
+                                clicked => { root.colour-clicked("border"); }
                             }
                         }
                         Unfolding {
- open: colour-target == "background";
- lead: Theme.u(1);
- VerticalLayout {
-                            for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
+                            open: colour-target == "border";
+                            lead: Theme.u(1);
+                            VerticalLayout {
+                                for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
                                     label-width: Theme.u(36);
                                     hue: Theme.plugin-hue("streaming");
-                                label: name;
-                                minimum: 0;
-                                maximum: 255;
-                                value: channels[i];
-                                readout: channels[i];
-                                moved(v) => { root.channel-moved(i, v); }
+                                    label: name;
+                                    minimum: 0;
+                                    maximum: 255;
+                                    value: channels[i];
+                                    readout: channels[i];
+                                    moved(v) => { root.channel-moved(i, v); }
+                                }
                             }
                         }
- }
                         LabelRow {
                             label-width: Theme.u(36);
-                            label: @tr("Picture");
-                            shown-picture-name := Text { text: picture-name; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; Tip { says: shown-picture-name.text; enabled: shown-picture-name.preferred-width > shown-picture-name.width; inert: true; } }
-                            Button { y: Theme.u(1); text: @tr("Picture"); accessible-label: @tr("Choose picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture behind the streams instead of the colour."); clicked => { root.picture-clicked(); } }
-                            if has-picture: IconButton { raised: true; y: Theme.u(1.5); icon: Icons.x; label: @tr("No picture"); clicked => { root.no-picture(); } }
+                            label: @tr("Cut out");
+                            said: false;
+                            HorizontalLayout {
+                                alignment: start;
+                                Switch {
+                                    label: @tr("Cut out");
+                                    tip: @tr("Show only the person, using this stream's Background or Chroma key");
+                                    hue: Theme.plugin-hue("streaming");
+                                    checked: tile-cut-out;
+                                    toggled(v) => { root.cut-out-toggled(v); }
+                                }
+                            }
                         }
-                        if picture-problem != "": Status { text: picture-problem; kind: "err"; }
+                        VisionStatus { text: cut-out-text; }
+                        SectionHeading { text: @tr("Place"); }
+                        HorizontalLayout {
+                            spacing: Theme.gap;
+                            PlaceField {
+                                short: @tr("X");
+                                name: @tr("Left");
+                                detail: @tr("How far the left edge of the stream is from the left edge of the picture, in pixels.");
+                                value: pos-x-text;
+                                committed(t) => { root.box-committed("x", t); }
+                                step(d) => { root.box-step("x", -d); }
+                            }
+                            PlaceField {
+                                short: @tr("Y");
+                                name: @tr("Top");
+                                detail: @tr("How far the top edge of the stream is from the top of the picture, in pixels.");
+                                value: pos-y-text;
+                                committed(t) => { root.box-committed("y", t); }
+                                step(d) => { root.box-step("y", -d); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.gap;
+                            PlaceField {
+                                short: @tr("W");
+                                name: @tr("Width");
+                                detail: @tr("The width of the stream's box in pixels.");
+                                value: size-w-text;
+                                committed(t) => { root.box-committed("w", t); }
+                                step(d) => { root.box-step("w", -d); }
+                            }
+                            PlaceField {
+                                short: @tr("H");
+                                name: @tr("Height");
+                                detail: @tr("The height of the stream's box in pixels.");
+                                value: size-h-text;
+                                committed(t) => { root.box-committed("h", t); }
+                                step(d) => { root.box-step("h", -d); }
+                            }
+                        }
+                        ChoiceField {
+                            compact: true;
+                            name: @tr("Trade places with");
+                            placeholder: @tr("Trade places with");
+                            items: swap-items;
+                            current: -1;
+                            follows: true;
+                            enabled: swap-enabled;
+                            tip: @tr("Trade places with");
+                            tip-detail: @tr("Swaps position and size with the stream you pick.");
+                            picked(i) => { root.swap-picked(i); }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.gap;
+                            Button { horizontal-stretch: 1; text: @tr("Send back"); tip: @tr("Send back"); tip-detail: @tr("Put it one layer down. The stream it covers then covers it."); enabled: back-enabled; clicked => { root.restack(-1); } }
+                            Button { horizontal-stretch: 1; text: @tr("Bring forward"); tip: @tr("Bring forward"); tip-detail: @tr("Put it one layer up, on top of the stream that covers it."); enabled: front-enabled; clicked => { root.restack(1); } }
+                        }
+                        SectionHeading { text: @tr("Crop in %"); }
+                        HorizontalLayout {
+                            spacing: Theme.gap;
+                            PlaceField {
+                                short: @tr("L");
+                                name: @tr("Crop left");
+                                detail: @tr("How much of the stream is cut off at its left side, in percent of its width.");
+                                value: crop-l-text;
+                                committed(t) => { root.crop-committed("l", t); }
+                                step(d) => { root.crop-step("l", -d); }
+                            }
+                            PlaceField {
+                                short: @tr("T");
+                                name: @tr("Crop top");
+                                detail: @tr("How much of the stream is cut off at its top, in percent of its height.");
+                                value: crop-t-text;
+                                committed(t) => { root.crop-committed("t", t); }
+                                step(d) => { root.crop-step("t", -d); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.gap;
+                            PlaceField {
+                                short: @tr("R");
+                                name: @tr("Crop right");
+                                detail: @tr("How much of the stream is cut off at its right side, in percent of its width.");
+                                value: crop-r-text;
+                                committed(t) => { root.crop-committed("r", t); }
+                                step(d) => { root.crop-step("r", -d); }
+                            }
+                            PlaceField {
+                                short: @tr("B");
+                                name: @tr("Crop bottom");
+                                detail: @tr("How much of the stream is cut off at its bottom, in percent of its height.");
+                                value: crop-b-text;
+                                committed(t) => { root.crop-committed("b", t); }
+                                step(d) => { root.crop-step("b", -d); }
+                            }
+                        }
+                        Button { text: @tr("Reset crop"); tip: @tr("Reset crop"); tip-detail: @tr("Show all of the stream again at the same place and size."); enabled: crop-any; clicked => { root.crop-reset(); } }
                     }
                 }
-                }
-                if overflows: FlickBar {
-                    x: parent.width - self.width;
-                    y: 0;
-                    width: Theme.u(5);
-                    height: parent.height;
-                    content: column.preferred-height;
-                    viewport: parent.height;
-                    position <=> side-y;
-                }
             }
         }
-        HorizontalLayout {
-            padding-top: Theme.u(2);
-            alignment: end;
-            Button { width: Theme.u(48); text: @tr("Close"); clicked => { root.close-clicked(); } }
+        if side.scrolls: FlickBar {
+            x: side.x + side.width - self.width;
+            y: 0px;
+            width: Theme.u(4);
+            height: root.height;
+            content: column.preferred-height;
+            viewport: root.height;
+            position <=> side.viewport-y;
         }
     }
-
-    // QInputDialog and QMessageBox, inside the window: it's the window they belong to
-    if asking-name || confirming: Rectangle {
-        background: Theme.scrim.with-alpha(Theme.scrim-a);
-        TouchArea { }
-        DialogFrame {
-            width: Theme.u(210);
-            height: self.preferred-height;
-            title: asking-name ? ask-title : @tr("Replace layout");
-            dismissable: true;
-            holds-tab: true;
-            says: ask-problem;
-            urgent: true;
-            dismissed => { if (asking-name) { root.name-cancelled(); } else { root.replace-answered(false); } }
-            if asking-name: VerticalLayout {
-                spacing: Theme.u(6);
-                Text { text: @tr("Name:"); font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; }
-                name := TextField {
-                    label: @tr("Name:");
-                    accepted => { root.name-entered(self.text); }
-                    // Set once, not bound: the plugin clears ask-start as it answers, while the box is still being taken down
-                    init => { self.text = root.ask-start; self.focus-all(); }
-                }
-                if ask-problem != "": Note { text: ask-problem; kind: "status_err"; }
-                HorizontalLayout {
-                    spacing: Theme.u(4);
-                    alignment: end;
-                    Button { width: Theme.u(48); text: @tr("Cancel"); clicked => { root.name-cancelled(); } }
-                    Button { width: Theme.u(48); text: @tr("OK"); role: "primary"; hue: Theme.plugin-hue("streaming"); clicked => { root.name-entered(name.text); } }
-                }
-            }
-            if confirming: VerticalLayout {
-                spacing: Theme.u(6);
-                Note { text: confirm-text; kind: ""; }
-                HorizontalLayout {
-                    spacing: Theme.u(4);
-                    alignment: end;
-                    Button { width: Theme.u(48); text: @tr("No"); clicked => { root.replace-answered(false); } }
-                    Button { width: Theme.u(48); text: @tr("Yes"); role: "primary"; hue: Theme.plugin-hue("streaming"); clicked => { root.replace-answered(true); } }
-                }
-            }
-        }
+    if page.scrolls: FlickBar {
+        // Beside what it moves: in the gap between the two columns, or at the edge
+        x: root.narrow ? root.width - self.width : root.main-w + (root.gap - self.width) / 2;
+        y: 0px;
+        width: Theme.u(4);
+        height: parent.height;
+        content: page.whole;
+        viewport: parent.height;
+        position <=> page.viewport-y;
     }
     Announce { says: picture-problem; urgent: true; }
-    TipLayer { }
-    Voice { }
+    Announce { says: ask-problem; urgent: true; }
 }

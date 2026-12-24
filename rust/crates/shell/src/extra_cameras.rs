@@ -63,6 +63,11 @@ impl SlotSetup {
         }
     }
 
+    /// The question is open or the setup runs.
+    pub(crate) fn setting_up(&self) -> bool {
+        self.waiting.borrow().is_some()
+    }
+
     fn cancel(&self) {
         *self.waiting.borrow_mut() = None;
     }
@@ -115,7 +120,9 @@ impl Window {
 
     /// Whether this virtual camera is set up to stream to.
     pub(crate) fn slot_is_ready(&self, slot: u32) -> bool {
-        slot == 0 || self.streams.slots.removing.borrow().is_none() && self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
+        // One that's going away isn't ready, and a stream only for the joined picture needs none
+        slot == 0 || telescope_core::output::goes_nowhere(slot)
+            || self.streams.slots.removing.borrow().is_none() && self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
     }
 
     /// The question about more virtual cameras, while it's open.
@@ -178,6 +185,7 @@ impl Window {
     /// Nothing that waited for the extra cameras starts, now or with a banner's action of today when it's added some other day.
     fn slots_refused(&self) {
         self.streams.slots.refused.set(true);
+        self.streams.flow.borrow_mut().slots_refused();
         for id in self.streams.slots.finish() {
             self.streams.flow.borrow_mut().forget_before(&id);
         }

@@ -31,6 +31,9 @@ pub enum Page {
     /// A popup the settings window opens on one of its tabs, by running a plugin's settings callback (plugin, section,
     /// callback), cut out like Dialog. `then`: more of the section's callbacks to run after it, with their arguments.
     SettingsDialog { tab: String, call: (String, String, String), then: Vec<(String, Vec<Value>)>, frame: String },
+    /// The settings window on a tab after pressing the controls with these accessible labels, one after the other, and with the tooltip of
+    /// `hover` up ("" for none).
+    SettingsPress { tab: String, press: Vec<String>, hover: String },
     /// A control's right-click menu: the first control with this accessible label that isn't plain text, right-clicked in the
     /// middle, and this much (width, height) of the window from there.
     ControlMenu { label: String, size: (f32, f32) },
@@ -46,9 +49,6 @@ pub enum Page {
     /// One plugin's card alone, the setup's width wide (CARD_WIDTH usually) with CARD_MARGIN around it, as translation_scenes_audio.show_card and
     /// the other card scenes draw a card's panel in a widget of its own.
     Card { plugin: String },
-    /// A window of a plugin's own, opened as its card opens it (plugin, the card's callback, the window's id).
-    /// `click`: a press and release on its "pointer" callback, as a fraction of its picture.
-    PluginWindow { plugin: String, open: String, id: String, click: Option<(f32, f32)> },
 }
 
 thread_local! {
@@ -276,26 +276,6 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
                 crop(&p, (x - m) * scale, (y - m) * scale, (cw + 2.0 * m) * scale, (ch + 2.0 * m) * scale)
             })
         }
-        Page::PluginWindow { plugin, open, id, click } => {
-            if !w.call_ui(plugin, "card", open) {
-                return Err(format!("{plugin}'s card has no {open}"));
-            }
-            settle(&w);
-            let shown = w.plugin_window(plugin, id).ok_or("the window didn't open")?;
-            if let Some((u, v)) = click {
-                use slint_interpreter::Value::{Bool, Number, String as Text};
-                let (width, height) = (800.0, 450.0);
-                for kind in ["down", "up"] {
-                    let args = [Text(kind.into()), Number(f64::from(*u) * width), Number(f64::from(*v) * height), Number(width), Number(height),
-                                Bool(false), Bool(false), Bool(false), Bool(false)];
-                    shown.invoke("pointer", &args).map_err(|e| e.to_string())?;
-                }
-                settle(&w);
-            }
-            let picture = crate::offscreen::draw(shown.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(looked_at(&shown));
-            picture
-        }
         Page::Dialog { frame, owner } => grown(&w, width, height, scale).and_then(|p| {
             if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, scale) }
         }),
@@ -353,6 +333,35 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             crate::offscreen::draw(settings.ui.window(), width, height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale)
                 .and_then(|p| if frame.is_empty() { Some(p.into()) } else { cut_out(&settings.ui, &p, frame, scale) });
+            elsewhere = Some(looked_at(&settings.ui));
+            crate::settings::forget();
+            picture
+        }
+        Page::SettingsPress { tab, press, hover } => {
+            use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+            crate::settings::open(&w, tab);
+            let settings = crate::settings::current().ok_or("no settings window")?;
+            settle(&w);
+            crate::offscreen::draw(settings.ui.window(), width, height, scale);
+            let control = |label: &str| ElementHandle::find_by_accessible_label(&settings.ui, &said(label)).find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+                .ok_or_else(|| format!("no control called {label}"));
+            for label in press {
+                control(label)?.invoke_accessible_default_action();
+                // What it opens may wait for a menu to go, and is drawn once before it settles
+                for _ in 0..3 {
+                    crate::offscreen::skip(Duration::from_millis(200));
+                    settle(&w);
+                    crate::offscreen::draw(settings.ui.window(), width, height, scale);
+                }
+            }
+            if !hover.is_empty() {
+                let (at, size) = control(hover).map(|c| (c.absolute_position(), c.size()))?;
+                let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+                settings.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+                crate::offscreen::skip(Duration::from_millis(700));
+                settle(&w);
+            }
+            let picture = crate::offscreen::draw(settings.ui.window(), width, height, scale).map(Cut::from);
             elsewhere = Some(looked_at(&settings.ui));
             crate::settings::forget();
             picture
@@ -504,6 +513,27 @@ pub fn show_live(w: &std::rc::Rc<window::Window>, fps: &str, net: &str) {
     w.set("status-kind", "status_ok");
     w.set("fps", fps);
     w.set("net", net);
+}
+
+/// The cards and the active cards as they are while several cameras stream, with this one shown.
+pub fn show_several_cameras(w: &std::rc::Rc<window::Window>, shown: &str) {
+    let _ = w.ui.set_property("several-cameras", slint_interpreter::Value::Bool(true));
+    w.set("on-camera", shown);
+}
+
+/// A right click on the button with the count of active cards, or the pointer on the menu that opened over it.
+pub fn on_active_cards(w: &std::rc::Rc<window::Window>, right_click: bool, size: (f32, f32)) {
+    // Drawn at its size once, for everything to be in its place
+    let _ = crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let Ok(slint_interpreter::Value::String(count)) = w.ui.get_property("on-count") else { return };
+    let Some(button) = crate::controls::of(w.ui.window()).into_iter().rfind(|c| c.text == count.as_str()) else { return };
+    let position = slint::LogicalPosition::new(button.x + 30.0, button.y + if right_click { 10.0 } else { -25.0 });
+    w.ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    if right_click {
+        w.ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Right });
+        w.ui.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Right });
+    }
 }
 
 /// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.
@@ -693,7 +723,34 @@ pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
         }
         2 => w.pretend_cameras_run(&COLOURS[..2]),
         3 => w.pretend_cameras_run(&COLOURS),
+        4 => {
+            let _ = w.ui.invoke("camera-pick", &[V::Number(0.0)]);
+        }
         _ => {}
+    }
+}
+
+/// The Cameras window with the joined picture's editor up, after what a person did in it: (callback, arguments), then a click on the picture
+/// this far across and down.
+pub fn edit_picture(w: &std::rc::Rc<window::Window>, plugin: &str, did: &[(&str, Vec<Value>)], click: Option<(f64, f64)>) {
+    w.open_picture_editor();
+    for (callback, args) in did {
+        w.call_ui_with(plugin, "editor", callback, args);
+    }
+    let (width, height) = (800.0, 450.0);
+    if let Some((u, v)) = click {
+        for kind in ["down", "up"] {
+            w.call_ui_with(plugin, "editor", "pointer", &[json!(kind), json!(u * width), json!(v * height), json!(width), json!(height), json!(false), json!(false), json!(false), json!(false)]);
+        }
+    }
+    settle(w);
+}
+
+/// Whether every layout in the picture editor's list has its small picture.
+pub fn layouts_drawn(w: &std::rc::Rc<window::Window>, plugin: &str) -> bool {
+    match w.ui_property(plugin, "editor", "thumbs") {
+        Some(slint_interpreter::Value::Image(sheet)) => sheet.to_rgba8().is_some_and(|p| p.as_slice().iter().all(|p| p.a == 255)),
+        _ => false,
     }
 }
 

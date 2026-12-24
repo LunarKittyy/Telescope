@@ -32,6 +32,7 @@ pub mod filters;
 pub mod filters_cpu;
 pub mod framing;
 pub mod fun_effects;
+mod layout_thumbs;
 mod light_planes;
 mod slit_planes;
 pub mod bracket_merge;

@@ -10,6 +10,7 @@ import { ShortcutMenu } from "shortcut-menu.slint";
 import { Tip } from "tip.slint";
 import { SearchWords } from "setting.slint";
 import { Motion, Worm, WormFill, Fade, Gone } from "motion.slint";
+import { SoftShadow } from "shadow.slint";
 import { Icons } from "../icons.slint";
 
 // Kind "segmented": equal raised segments side by side. The picked one has a thick border in the card's colour and a muted inside,
@@ -330,6 +331,11 @@ export component PictureSegmented inherits Rectangle {
     }
     // Tab stops once in the group: on the picked option, or on the first that can be picked
     property <int> tab-stop: shown >= 0 && shown < items.length && !disabled[shown] ? shown : !disabled[0] ? 0 : !disabled[1] ? 1 : !disabled[2] ? 2 : 3;
+    // The focus goes to the picked option, for a bubble that opens on it
+    public function take-focus() {
+        arrow-to = tab-stop;
+        arrows += 1;
+    }
     // An arrow in the grid: along a row, or up and down the columns, never wrapping round to another row
     function go(from: int, across: int, down: int) {
         let c = mod(from, cols) + across;
@@ -562,6 +568,9 @@ export component ChoiceField inherits Rectangle {
     // A small picture before each row's text, by name (Icons.named; "" for none), a gap above a row that sets a group apart, and the
     // rows from `actions-from` on, which do something instead of being picked: the arrows and typing skip them while the list is shut
     in property <[string]> item-icons;
+    // For rows that are sources: what each comes from and the colour a person gave it, which colour its picture as SourceIcon does
+    in property <[string]> item-systems;
+    in property <[string]> item-colours;
     in property <[bool]> gaps;
     in property <int> actions-from: -1;
     // Shown while nothing is picked (current is -1)
@@ -903,12 +912,17 @@ export component ChoiceField inherits Rectangle {
             y: popup.list-y + (1 - list-fade.value) * -Theme.u(2);
             width: popup.list-w;
             height: popup.list-h;
-            background: Theme.raise;
-            border-radius: Theme.r-ctl;
-            border-width: Theme.pop-outline-w;
-            border-color: Theme.pop-outline;
-            drop-shadow-blur: 12px;
-            drop-shadow-color: Theme.shadow;
+            SoftShadow { }
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                background: Theme.menu;
+                border-radius: Theme.r-ctl;
+                border-width: Theme.pop-outline-w;
+                border-color: Theme.pop-outline;
+            }
             // The list's own face takes its presses, so one between the rows isn't a press outside
             TouchArea { }
             list := Flickable {
@@ -957,7 +971,7 @@ export component ChoiceField inherits Rectangle {
                             y: lead;
                             height: parent.height - lead;
                             border-radius: Theme.r-handle;
-                            background: headings[i] || is-gone ? transparent : lit ? Theme.sel : transparent;
+                            background: headings[i] || is-gone ? transparent : lit ? Theme.menu-hover : transparent;
                             border-width: headings[i] || is-gone || !lit ? 0px : Theme.outline-w-over;
                             border-color: Theme.outline-hover;
                             if headings[i]: Rectangle {
@@ -973,7 +987,7 @@ export component ChoiceField inherits Rectangle {
                             }
                             if pictured: Icon {
                                 source: Icons.named(item-icons[i]);
-                                tint: is-gone ? Theme.dis : lit ? Theme.ink : Theme.ink2;
+                                tint: is-gone ? Theme.menu-dis : item-systems.length > i ? Theme.source-hue(item-systems[i], item-colours[i]) : lit ? Theme.ink : Theme.ink2;
                                 x: 8px;
                                 y: (parent.height - self.height) / 2;
                                 width: Theme.icon-small;
@@ -987,7 +1001,7 @@ export component ChoiceField inherits Rectangle {
                                 font-family: Theme.font;
                                 font-size: headings[i] ? Theme.body * 0.85 : Theme.body;
                                 font-weight: headings[i] ? Theme.w-value : Theme.w-label;
-                                color: headings[i] ? Theme.ink2 : is-gone ? Theme.dis : Theme.ink;
+                                color: headings[i] ? Theme.ink2 : is-gone ? Theme.menu-dis : Theme.ink;
                                 vertical-alignment: center;
                                 wrap: word-wrap;
                                 accessible-role: none;

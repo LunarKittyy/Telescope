@@ -127,6 +127,8 @@ pub struct Gpu {
     linear: wgpu::Sampler,
     /// Stands in for planes a format doesn't have.
     blank: wgpu::TextureView,
+    /// And where a texture with layers is bound but not read.
+    blank_layers: wgpu::TextureView,
     pool: Mutex<Pool<(u32, u32, wgpu::TextureFormat), wgpu::Texture>>,
     /// The tint shader's pipelines (gpu_tint.rs), built when a picture is first tinted.
     tint_kit: Mutex<Option<Arc<tint::Kit>>>,
@@ -176,6 +178,14 @@ fn tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
             multisampled: false,
         },
         count: None,
+    }
+}
+
+/// A texture with layers.
+fn layers_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false },
+        ..tex_entry(binding)
     }
 }
 
@@ -470,9 +480,9 @@ impl Gpu {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let blank = device.create_texture(&wgpu::TextureDescriptor {
+        let blank = |layers| device.create_texture(&wgpu::TextureDescriptor {
             label: Some("blank"),
-            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: layers },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -480,6 +490,7 @@ impl Gpu {
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         }).create_view(&Default::default());
+        let (blank, blank_layers) = (blank(1), blank(2));
         let lost = Arc::new(AtomicBool::new(false));
         let flag = lost.clone();
         device.set_device_lost_callback(move |reason, why| {
@@ -502,6 +513,7 @@ impl Gpu {
             frame_layout,
             linear,
             blank,
+            blank_layers,
             pool: Mutex::new(Pool::new(POOL_BUDGET)),
             tint_kit: Mutex::default(),
             fit_kit: OnceLock::new(),
@@ -1915,7 +1927,7 @@ impl BlurKit {
     fn new(gpu: &Gpu) -> BlurKit {
         let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("blur"),
-            entries: &[tex_entry(0), tex_entry(1), uniform_entry(2), tex_entry(3), tex_entry(4), tex_entry(5), sampler_entry(6)],
+            entries: &[tex_entry(0), tex_entry(1), uniform_entry(2), tex_entry(3), tex_entry(4), tex_entry(5), sampler_entry(6), layers_entry(7)],
         });
         let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("blur"), source: wgpu::ShaderSource::Wgsl(BLUR.into()) });
         let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("blur"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
@@ -1930,8 +1942,8 @@ impl BlurKit {
         }
     }
 
-    /// One pass into target; the textures (up to five) are bound in order, what's left over is blank, and the settings are the Pass struct in blur.wgsl.
-    fn pass(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, inputs: &[&wgpu::TextureView], target: &wgpu::Texture, settings: Pass) {
+    /// One pass into target; the textures (up to five) are bound in order, what's left over is blank, `edges` is what the person's edge is drawn from, and the settings are the Pass struct in blur.wgsl.
+    fn pass(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, inputs: &[&wgpu::TextureView], edges: Option<&wgpu::TextureView>, target: &wgpu::Texture, settings: Pass) {
         let mut bytes = Vec::with_capacity(48);
         for v in [settings.src.0, settings.src.1, target.width(), target.height(), settings.dir.0, settings.dir.1, settings.chroma.0, settings.chroma.1, settings.taps, settings.weighted] {
             bytes.extend(v.to_le_bytes());
@@ -1951,6 +1963,7 @@ impl BlurKit {
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(at(3)) },
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(at(4)) },
                 wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(&gpu.linear) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(edges.unwrap_or(&gpu.blank_layers)) },
             ],
         });
         draw(enc, pipeline, &[&bind], &target.create_view(&Default::default()));
@@ -2234,13 +2247,13 @@ impl ShaderSlot {
         match planes {
             Some(planes) => {
                 let [y, u, v] = planes.each_ref().map(view);
-                kit.pass(gpu, enc, &kit.shrink_planes, &[&y, &u, &v], &small, Pass { chroma: (planes[1].width(), planes[1].height()), ..Pass::of(size) });
+                kit.pass(gpu, enc, &kit.shrink_planes, &[&y, &u, &v], None, &small, Pass { chroma: (planes[1].width(), planes[1].height()), ..Pass::of(size) });
             }
-            None => kit.pass(gpu, enc, &kit.shrink, &[&view(src.expect("blur without planes needs RGBA source"))], &small, Pass::of(size)),
+            None => kit.pass(gpu, enc, &kit.shrink, &[&view(src.expect("blur without planes needs RGBA source"))], None, &small, Pass::of(size)),
         }
         let blur = |dir, weighted| Pass { src: (sw, sh), dir, taps, weighted, sigma, ..Pass::of((sw, sh)) };
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small)], &across, blur((1, 0), 0));
-        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &plain, blur((0, 1), 0));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&small)], None, &across, blur((1, 0), 0));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], None, &plain, blur((0, 1), 0));
         // Weights count only at the size the blur is worked at, whether the step declared them or its CPU half gave them
         let weights = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_WEIGHTS)
             .filter(|&i| (views[i].texture().width(), views[i].texture().height()) == (sw, sh)).map(|i| &views[i]);
@@ -2248,9 +2261,9 @@ impl ShaderSlot {
         let weights = room.or(weights);
         let Some(weights) = weights else { return Some((view(&plain), view(&plain))) };
         let total = texture();
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small), weights], &across, blur((1, 0), 1));
-        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &total, blur((0, 1), 0));
-        kit.pass(gpu, enc, &kit.combine, &[&view(&plain), &view(&total)], &across, Pass::of((sw, sh)));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&small), weights], None, &across, blur((1, 0), 1));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], None, &total, blur((0, 1), 0));
+        kit.pass(gpu, enc, &kit.combine, &[&view(&plain), &view(&total)], None, &across, Pass::of((sw, sh)));
         Some((view(&plain), view(&across)))
     }
 
@@ -2258,11 +2271,10 @@ impl ShaderSlot {
     fn compose(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::Texture; 3], room: &wgpu::TextureView, fit: Option<&wgpu::TextureView>) -> Option<[wgpu::Texture; 3]> {
         let Some(Ok(Built { blur: Some(kit), views, .. })) = &self.built else { return None };
         let cutout = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_CUTOUT).map_or(&gpu.blank, |i| &views[i]);
-        let cutout = fit.unwrap_or(cutout);
         let own = planes.each_ref().map(|t| t.create_view(&Default::default()));
         let out = planes.each_ref().map(|t| gpu.texture(t.width(), t.height(), wgpu::TextureFormat::R8Unorm));
         for (plane, target) in out.iter().enumerate() {
-            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], target, Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), ..Pass::of((target.width(), target.height())) });
+            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], fit, target, Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), ..Pass::of((target.width(), target.height())) });
         }
         Some(out)
     }
