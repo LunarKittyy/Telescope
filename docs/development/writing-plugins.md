@@ -154,7 +154,7 @@ Each control has a `key` and its text under what kind it is:
 
 | Control | What it is | Value |
 |---|---|---|
-| `switch = "text"` | A switch. `header = true` puts it in the card's title bar and your plugin in the bottom bar's list of what's on | `true` or `false` |
+| `switch = "text"` | A switch. `header = true` puts it in the card's title bar and your plugin among the bottom bar's **Active cards** | `true` or `false` |
 | `slider = "text"` | A slider in whole steps with `min` (0), `max` (100), `default` and `unit` | A number |
 | `choice = "text"` | A list to pick from, with `options = { { "value", tr("Text") }, ... }` | The picked option's value |
 | `button = "text"` | A button that stays lit while it's on. It's off at every start | `true` or `false` |

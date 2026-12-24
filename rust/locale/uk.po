@@ -164,6 +164,9 @@ msgstr "Доступ"
 msgid "Across"
 msgstr "Впоперек"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Активно, коли запущено дві трансляції."
 
@@ -2609,6 +2612,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Сховати"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "Сховати зі списку джерел"
 
@@ -3375,6 +3381,9 @@ msgstr "Шукати нову версію Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Перевіряти наявність нової версії раз на день"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "Пошук телефонів…"
@@ -5745,8 +5754,8 @@ msgstr "Скинути стиль, положення та розмір до з�
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "Скинути розмір тексту, режим прокручування та швидкість до значень за замовчуванням. Ваші тексти не скидаються."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "Скидає тему, кольори, розміри, анімацію, підказки та мову до стандартних."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "Скинути канал оновлень та автоматичну перевірку до значень за замовчуванням."
@@ -7332,6 +7341,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Рівень заряду батареї, що вважається низьким, зокрема під час заряджання, якщо заряд продовжує падати."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Рівень яскравості, який контраст залишає незмінним."
@@ -9015,9 +9027,6 @@ msgstr "Що {name} додає до кожного кадру"
 msgid "What's new"
 msgstr "Що нового"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "Коли додаток відкриває камеру"
 
@@ -9514,6 +9523,10 @@ msgstr "синього"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "автозапуск запуск перезавантаження збереження постійно щоразу драйвер пережити перезапуск boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "яскравість"
@@ -12139,6 +12152,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "Скинути тему, кольори карток і мову до значень за замовчуванням."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "Скидає тему, кольори, розміри, анімацію, підказки та мову до стандартних."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "Повернути ширину й висоту до 100 %."

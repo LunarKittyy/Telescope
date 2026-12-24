@@ -163,6 +163,9 @@ msgstr "Åtkomst"
 msgid "Across"
 msgstr "I sidled"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Aktiv när två strömmar är igång."
 
@@ -2605,6 +2608,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Dölj"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "Dölj från listan"
 
@@ -3368,6 +3374,9 @@ msgstr "Sök efter en ny version av Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Sök efter en ny version en gång om dagen"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "Letar efter telefoner…"
@@ -5732,8 +5741,8 @@ msgstr "Återställ stil, position och storlek till standard. Ditt namn, pronome
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "Återställ textstorlek, rullningsläge och hastighet till standard. Dina manus återställs inte."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "Återställ tema, färger, storlekar, rörelse, tips och språk till standard."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "Återställ uppdateringskanal och automatisk sökning till standard."
@@ -7314,6 +7323,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Batterinivån som räknas som låg, även under laddning om nivån fortsätter att sjunka."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Ljusstyrkenivån som kontrasten lämnar oförändrad."
@@ -8996,9 +9008,6 @@ msgstr "Vad {name} lägger till i varje bildruta"
 msgid "What's new"
 msgstr "Nyheter"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "När en app öppnar kameran"
 
@@ -9494,6 +9503,10 @@ msgstr "blå"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "uppstart start omstart spara permanent varje start modprobe v4l2loopback drivrutin kvar starta om boot startup reboot persist driver restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "ljusstyrka"
@@ -12108,6 +12121,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "Återställ tema, kortfärger och språk till standard."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "Återställ tema, färger, storlekar, rörelse, tips och språk till standard."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "Återställ bredd och höjd till 100 %."

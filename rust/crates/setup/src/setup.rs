@@ -302,7 +302,7 @@ pub struct SetupPlugin {
     pub plugin_hues: bool,
     /// The look of the windows (Appearance)
     pub look: Look,
-    /// Corners, text size, density, contrast, motion and tooltip timing (Appearance)
+    /// Corners, text size, density, contrast, motion, tooltip timing and the active cards (Appearance)
     pub appearance: Appearance,
     pub language: String,
     /// set_config has no host: the others hear the loaded values with the next hook that has one.
@@ -570,6 +570,7 @@ impl SetupPlugin {
             "tip-delay": self.appearance.tip_delay_ms,
             "tip-delay-text": self.tip_delay_text(),
             "tip-warm-checked": self.appearance.tip_warm,
+            "active-cards-checked": self.appearance.active_cards,
             "lang-items": self.language_items(), "lang-current": self.panel.lang_current,
             "lang-restart": self.restart_needed(),
             "reset-shown": self.reset_shown("look"),
@@ -1654,6 +1655,7 @@ impl Plugin for SetupPlugin {
                 self.on_appearance(host, |a| a.tip_delay_ms = ((ms / 100.0).round() * 100.0) as u32);
             }
             ("look", "tip-warm-toggled") => self.on_appearance(host, |a| a.tip_warm = on),
+            ("look", "active-cards-toggled") => self.on_appearance(host, |a| a.active_cards = on),
             ("look", "lang-picked") => self.on_language(host, index.max(0) as usize),
             ("look", "restart-clicked") => {
                 host.restart_app();

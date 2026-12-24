@@ -164,6 +164,9 @@ msgstr "Quyền truy cập"
 msgid "Across"
 msgstr "Ngang"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Hoạt động sau khi có hai luồng phát đang chạy."
 
@@ -2603,6 +2606,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Ẩn"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "Ẩn khỏi danh sách chọn"
 
@@ -3363,6 +3369,9 @@ msgstr "Tìm phiên bản mới của Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Tìm phiên bản mới mỗi ngày một lần"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "Đang tìm điện thoại…"
@@ -5721,8 +5730,8 @@ msgstr "Đặt lại kiểu dáng, vị trí và kích thước về mặc đị
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "Đặt lại cỡ chữ, chế độ cuộn và tốc độ về mặc định. Kịch bản của bạn không bị đặt lại."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "Đặt lại chủ đề, màu sắc, kích thước, chuyển động, gợi ý và ngôn ngữ về mặc định."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "Đặt lại kênh cập nhật và tính năng kiểm tra tự động về mặc định."
@@ -7298,6 +7307,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Mức pin được tính là yếu, kể cả khi đang sạc mà pin vẫn tiếp tục giảm."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Mức độ sáng giữ nguyên khi chỉnh độ tương phản."
@@ -8979,9 +8991,6 @@ msgstr "{name} thêm gì vào mỗi khung hình"
 msgid "What's new"
 msgstr "Có gì mới"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "Khi có ứng dụng mở camera"
 
@@ -9476,6 +9485,10 @@ msgstr "xanh dương"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "khởi động máy tính khởi động lại cố định vĩnh viễn mỗi lần khởi động trình điều khiển boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "độ sáng"
@@ -12085,6 +12098,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "Đặt lại giao diện, màu sắc thẻ và ngôn ngữ về mặc định."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "Đặt lại chủ đề, màu sắc, kích thước, chuyển động, gợi ý và ngôn ngữ về mặc định."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "Đặt chiều rộng và chiều cao về lại 100 %."

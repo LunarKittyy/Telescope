@@ -901,6 +901,13 @@ impl Window {
             SValue::Void
         });
         let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("on-hidden", move |_| {
+            if let Some(w) = weak.upgrade() {
+                w.hide_active_cards();
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
         let _ = ui.set_callback("bar-resized", move |_| {
             if let Some(w) = weak.upgrade() {
                 w.process();
@@ -965,6 +972,16 @@ impl Window {
     fn show_whats_on(self: &Rc<Self>, several: bool) {
         let _ = crate::same::set(&self.ui, "several-cameras", SValue::Bool(several));
         let Ok(mut st) = self.state.try_borrow_mut() else { return };
+        if !crate::appearance::current().active_cards {
+            if self.on_rows.row_count() > 0 {
+                st.whats_on = Default::default();
+                st.on_stale = true;
+                drop(st);
+                put_rows(&self.on_rows, Vec::new());
+                put_rows(&self.on_chips, Vec::new());
+            }
+            return;
+        }
         let camera = st.selected.clone();
         if several != st.whats_on.several() || camera.as_deref() != st.whats_on.camera() {
             st.on_stale = true;
@@ -1032,6 +1049,12 @@ impl Window {
                 self.on_rows.set_row_data(r, SValue::Struct(row));
             }
         }
+    }
+
+    /// Hide active cards in the bar's menu: the same as their switch in Settings, which is Setup's to save.
+    pub fn hide_active_cards(self: &Rc<Self>) {
+        self.state.borrow_mut().ui_event("setup", telescope_core::ui::UiEvent { ui: "look".into(), callback: "active-cards-toggled".into(), args: vec![false.into()] });
+        self.process();
     }
 
     /// Opens a plugin's card if it's folded, brings it into view and outlines it for a moment. With the keyboard in use the focus goes there too.

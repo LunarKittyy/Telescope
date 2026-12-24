@@ -382,6 +382,7 @@ export component TelescopeWindow inherits Window {
     public function open-whats-on() { footer.open-whats-on(); }
     callback on-switched(string, bool);
     callback on-picked(string);
+    callback on-hidden;
     // What bar.rs needs to lay the pins out: the bar's width, the room at its edges and between pins, and the chip's width
     out property <length> bar-width: root.width;
     out property <length> bar-pad: Theme.u(8);
@@ -685,6 +686,7 @@ const BODY_BOTTOM: &str = r#"        }
         on-opening => { root.on-opening(); }
         on-switched(id, on) => { root.on-switched(id, on); }
         on-picked(id) => { root.on-picked(id); }
+        on-hidden => { root.on-hidden(); }
     }
     }
     card-order := CardOrderDialog {

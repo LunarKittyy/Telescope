@@ -164,6 +164,9 @@ msgstr "एक्सेस"
 msgid "Across"
 msgstr "दाएं-बाएं"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "दो स्ट्रीम चलने पर सक्रिय होता है."
 
@@ -2606,6 +2609,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "छिपाएं"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "सूची से छिपाएं"
 
@@ -3369,6 +3375,9 @@ msgstr "Telescope का नया वर्ज़न खोजें."
 
 msgid "Look for a new version once a day"
 msgstr "दिन में एक बार नए वर्ज़न की जांच करें"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "फ़ोन खोजे जा रहे हैं…"
@@ -5733,8 +5742,8 @@ msgstr "स्टाइल, पोज़िशन और साइज़ वा�
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "टेक्स्ट साइज़, स्क्रॉल मोड और स्पीड को वापस डिफ़ॉल्ट पर सेट करें. आपकी स्क्रिप्ट्स रीसेट नहीं होती हैं."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "थीम, रंग, आकार, मोशन, टूलटिप और भाषा डिफ़ॉल्ट पर वापस करें."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "अपडेट चैनल और ऑटोमैटिक चेकिंग वापस डिफ़ॉल्ट पर सेट करें."
@@ -7315,6 +7324,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "बैटरी का वह स्तर जिसे कम माना जाता है, चार्ज होते समय भी अगर बैटरी गिरती रहे."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "चमक का वह स्तर जिसे कॉन्ट्रास्ट नहीं बदलता."
@@ -8997,9 +9009,6 @@ msgstr "{name} हर फ़्रेम में क्या जोड़त�
 msgid "What's new"
 msgstr "नया क्या है"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "जब कोई ऐप कैमरा खोले"
 
@@ -9495,6 +9504,10 @@ msgstr "नीला"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "बूट स्टार्टअप रीबूट ड्राइवर रीस्टार्ट स्थायी boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "चमक"
@@ -12112,6 +12125,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "थीम, कार्ड के रंग और भाषा वापस डिफ़ॉल्ट पर सेट करें."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "थीम, रंग, आकार, मोशन, टूलटिप और भाषा डिफ़ॉल्ट पर वापस करें."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "चौड़ाई और ऊंचाई को वापस 100% पर सेट करें."

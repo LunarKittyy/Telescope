@@ -164,6 +164,9 @@ msgstr "Dostęp"
 msgid "Across"
 msgstr "W poprzek"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Aktywne, gdy uruchomione są dwa strumienie."
 
@@ -2609,6 +2612,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Ukryj"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "Ukryj na liście źródeł"
 
@@ -3375,6 +3381,9 @@ msgstr "Poszukaj nowej wersji programu Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Sprawdzaj dostępność nowej wersji raz dziennie"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "Szukanie telefonów…"
@@ -5745,8 +5754,8 @@ msgstr "Przywróć domyślny styl, pozycję i rozmiar. Twoje imię i nazwisko, z
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "Przywróć domyślny rozmiar tekstu, tryb przewijania i szybkość. Twoje teksty nie zostaną zresetowane."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "Przywróć domyślne motyw, kolory, rozmiary, ruch, podpowiedzi i język."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "Przywróć domyślny kanał aktualizacji i automatyczne sprawdzanie."
@@ -7332,6 +7341,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Poziom baterii uznawany za niski, również podczas ładowania, jeśli nadal spada."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Poziom jasności, którego nie zmienia kontrast."
@@ -9015,9 +9027,6 @@ msgstr "Co {name} dodaje do każdej klatki"
 msgid "What's new"
 msgstr "Co nowego"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "Gdy aplikacja otwiera kamerę"
 
@@ -9514,6 +9523,10 @@ msgstr "niebieski"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "rozruch start uruchamianie restart na stałe trwałe każdy start sterownik przetrwanie ponowne uruchomienie boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "jasność"
@@ -12139,6 +12152,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "Przywróć domyślny motyw, kolory kart i język."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "Przywróć domyślne motyw, kolory, rozmiary, ruch, podpowiedzi i język."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "Przywróć szerokość i wysokość do 100 %."

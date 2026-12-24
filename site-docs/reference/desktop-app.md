@@ -44,8 +44,8 @@ Preview
 : Stops drawing while the window is minimised, in the tray or (on Windows) fully hidden behind another window, such as a game. Apps reading the camera still get every frame.
 
 {% <upcoming version="5.5.0"> %}
-What's on
-: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list.
+Active cards
+: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Look** in Settings shows them again.
 {% </upcoming> %}
 
 ## Resetting {#reset}

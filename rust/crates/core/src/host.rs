@@ -353,7 +353,7 @@ pub enum MotionChoice {
 /// The longest wait before a tooltip, in milliseconds (the slider's far end).
 pub const TIP_DELAY_MAX_MS: u32 = 1500;
 
-/// The options of Appearance that scale or swap a design token, each in a few fixed steps. The window sets its globals from this;
+/// The options of Appearance that scale or swap a design token, each in a few fixed steps, and what the bottom bar shows. The window sets its globals from this;
 /// the look and the card colours have their own calls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {
@@ -367,11 +367,13 @@ pub struct Appearance {
     pub tip_delay_ms: u32,
     /// The next tooltip shows at once while one is up or just went down
     pub tip_warm: bool,
+    /// The bottom bar shows what is on
+    pub active_cards: bool,
 }
 
 impl Default for Appearance {
     fn default() -> Appearance {
-        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: false, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true }
+        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: false, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true, active_cards: true }
     }
 }
 
@@ -419,6 +421,7 @@ impl Appearance {
         put("motion", self.motion != was.motion, Value::from(match self.motion { MotionChoice::System => "system", MotionChoice::Full => "full", MotionChoice::Reduced => "reduced", MotionChoice::Off => "off" }));
         put("tip_delay_ms", self.tip_delay_ms != was.tip_delay_ms, Value::from(self.tip_delay_ms));
         put("tip_warm", self.tip_warm != was.tip_warm, Value::from(self.tip_warm));
+        put("active_cards", self.active_cards != was.active_cards, Value::from(self.active_cards));
         (!out.is_empty()).then_some(Value::Object(out))
     }
 
@@ -434,6 +437,7 @@ impl Appearance {
             motion: match word("motion") { "full" => MotionChoice::Full, "reduced" => MotionChoice::Reduced, "off" => MotionChoice::Off, _ => MotionChoice::System },
             tip_delay_ms: get("tip_delay_ms").and_then(Value::as_u64).map_or(500, |ms| ms.min(u64::from(TIP_DELAY_MAX_MS)) as u32),
             tip_warm: get("tip_warm") != Some(&Value::Bool(false)),
+            active_cards: get("active_cards") != Some(&Value::Bool(false)),
         }
     }
 }
@@ -674,7 +678,7 @@ pub trait HostShell {
     fn set_plugin_hues(&mut self, _on: bool) {}
     /// Which look the window draws (Appearance in Settings). A host without a window ignores it.
     fn set_look(&mut self, _look: Look) {}
-    /// The other Appearance options: corners, text size, density, contrast, motion and tooltip timing. A host without a window ignores it.
+    /// The other Appearance options: corners, text size, density, contrast, motion, tooltip timing and the active cards. A host without a window ignores it.
     fn set_appearance(&mut self, _appearance: Appearance) {}
     /// Asks the person for a file or folder. Event::RequestDone says how it went: ok with data {"path", "filter"} for
     /// the pick, not ok with an empty message when it was cancelled. None on a host that can't show a dialog.

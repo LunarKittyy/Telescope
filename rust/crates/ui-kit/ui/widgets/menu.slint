@@ -46,6 +46,13 @@ export component MenuSurface inherits Rectangle {
     }
 }
 
+// Kind "helper". Under a menu in a pop-up that covers the window, which a tooltip in it needs to know where it is: a press beside the menu.
+export component MenuAround inherits Rectangle {
+    out property <string> control-kind: "helper";
+    callback pressed;
+    TouchArea { pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.pressed(); } } }
+}
+
 // Kind "helper". The rows of a menu, which scroll with a bar beside them where there are more than fit. A row says when it becomes the
 // current one (`keep`), so the arrow keys take the list with them.
 export component MenuRows inherits Rectangle {
@@ -96,6 +103,8 @@ export component MenuItem inherits Rectangle {
     // An icon in front and a dim word at the right, for a list of things to pick from
     in property <image> icon;
     in property <string> detail;
+    // What a screen reader says after the title, for a row with a tooltip
+    in property <string> spoken: detail;
     in property <bool> separator;
     // The room a title has before it goes on to another line; 0 keeps it on one
     in property <length> wrap-at;
@@ -124,7 +133,7 @@ export component MenuItem inherits Rectangle {
         accessible-item-selectable: true;
         accessible-item-selected: root.current;
         accessible-label: root.title;
-        accessible-description: root.detail;
+        accessible-description: root.spoken;
         accessible-enabled: root.enabled;
         accessible-action-default => { if (root.enabled) { root.activate(); } }
         touch := TouchArea {

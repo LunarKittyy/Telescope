@@ -158,6 +158,9 @@ msgstr ""
 msgid "Across"
 msgstr ""
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr ""
 
@@ -2597,6 +2600,9 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr ""
 
@@ -3359,6 +3365,9 @@ msgid "Look for a new version of Telescope."
 msgstr ""
 
 msgid "Look for a new version once a day"
+msgstr ""
+
+msgid "Look in Settings has a switch that shows them again."
 msgstr ""
 
 msgid "Looking for phones…"
@@ -5724,7 +5733,7 @@ msgstr ""
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr ""
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
 msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
@@ -7292,6 +7301,9 @@ msgid "The arrow keys move it"
 msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
+msgstr ""
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
 msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
@@ -8956,9 +8968,6 @@ msgstr ""
 msgid "What's new"
 msgstr ""
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr ""
 
@@ -9453,6 +9462,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+msgstr ""
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
 msgstr ""
 
 msgid "brightness"

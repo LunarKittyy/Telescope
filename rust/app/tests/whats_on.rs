@@ -255,6 +255,12 @@ fn everything_new_has_a_tooltip() {
         let e = r.w.ui.root_element().query_descendants().match_accessible_role(role).find_all().into_iter().find(|e| e.accessible_label().as_deref() == Some(label)).unwrap_or_else(|| panic!("no {label}"));
         slint::LogicalPosition::new(e.absolute_position().x + 6.0, e.absolute_position().y + e.size().height / 2.0)
     };
+    // Where the tip points, for the pop-ups too
+    let points_at = |position: slint::LogicalPosition| {
+        let get = |name: &str| match r.w.ui.get_global_property("Tips", name) { Ok(slint_interpreter::Value::Number(n)) => n as f32, v => panic!("{name}: {v:?}") };
+        let (x, y, w, h) = (get("ax"), get("ay"), get("aw"), get("ah"));
+        assert!((x..=x + w).contains(&position.x) && (y..=y + h).contains(&position.y), "{position:?} isn't in {:?}", (x, y, w, h));
+    };
     let tip = |position| {
         r.w.ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(700.0, 5.0) });
         settle(&r);
@@ -262,10 +268,11 @@ fn everything_new_has_a_tooltip() {
         r.skip(1500);
         settle(&r);
         assert_eq!(r.w.ui.get_global_property("Tips", "shown"), Ok(slint_interpreter::Value::Bool(true)));
+        points_at(position);
         let get = |name: &str| match r.w.ui.get_global_property("Tips", name) { Ok(slint_interpreter::Value::String(s)) => s.to_string(), v => panic!("{name}: {v:?}") };
         (get("says"), get("detail"))
     };
-    assert_eq!(tip(at("2 on", AccessibleRole::Button)).0, "What's on");
+    assert_eq!(tip(at("2 on", AccessibleRole::Button)).0, "Active cards");
     assert_eq!(tip(at("Name tag", AccessibleRole::Button)).0, "Go to its card");
     let _ = r.w.ui.invoke("open-whats-on", &[]);
     settle(&r);
@@ -273,6 +280,11 @@ fn everything_new_has_a_tooltip() {
     let middle = row.y + row.height / 2.0;
     assert_eq!(tip(slint::LogicalPosition::new(row.x + 40.0, middle)).0, "Go to its card", "a row of the list");
     assert_eq!(tip(slint::LogicalPosition::new(row.x + row.width - 25.0, middle)).0, "Switch off");
+    key(&r, Key::Escape);
+    click_first(&r, "2 on", slint::platform::PointerEventButton::Right);
+    let hide = in_list(&r, "Hide active cards");
+    let (says, detail) = tip(slint::LogicalPosition::new(hide.x + 20.0, hide.y + 10.0));
+    assert!(says == "Hide active cards" && detail.contains("Settings"), "{says}: {detail}");
     key(&r, Key::Escape);
     r.w.go_to_card("privacy_blur");
     settle(&r);
@@ -374,6 +386,115 @@ fn a_click_on_a_row_goes_to_its_card_and_one_on_its_switch_does_not() {
     // On its name
     click(40.0, false);
     assert!(in_view(&r));
+}
+
+/// What Tab stops at that belongs to the active cards.
+fn stops(r: &Rig) -> Vec<String> {
+    telescope_shell::walk::walk(&r.w.ui).stops.into_iter().filter(|s| s.contains(" on\"") || s.contains("Active cards")).collect()
+}
+
+fn bar_free(r: &Rig) -> f32 {
+    match r.w.ui.get_property("bar-free") { Ok(slint_interpreter::Value::Number(n)) => n as f32, v => panic!("{v:?}") }
+}
+
+/// Where the pins are: id, x and width.
+fn pins(r: &Rig) -> Vec<(String, String, String)> {
+    r.rows("bar-pins").iter().map(|p| (p["id"].clone(), p["x"].clone(), p["w"].clone())).collect()
+}
+
+/// A press and release on the bar's first active card, with this button.
+fn click_first(r: &Rig, label: &str, button: slint::platform::PointerEventButton) {
+    let at = telescope_shell::controls::of(r.w.ui.window()).into_iter().rfind(|c| c.text == label).unwrap_or_else(|| panic!("no {label}"));
+    let position = slint::LogicalPosition::new(at.x + 12.0, at.y + at.height / 2.0);
+    for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button }, WindowEvent::PointerReleased { position, button }] {
+        r.w.ui.window().dispatch_event(event);
+    }
+    settle(r);
+}
+
+#[test]
+fn hidden_in_settings_they_leave_the_bar_to_the_pins() {
+    let r = window("whats-on-hidden", &["pixel"]);
+    r.w.ui.window().set_size(slint::LogicalSize::new(560.0, 800.0));
+    settle(&r);
+    let before = pins(&r);
+    everything_on(&r);
+    settle(&r);
+    assert!(bar_free(&r) > 0.0 && stops(&r).len() == 2, "{:?}", stops(&r));
+    let show = |on: bool| {
+        r.w.state.borrow_mut().ui_event("setup", telescope_core::ui::UiEvent { ui: "look".into(), callback: "active-cards-toggled".into(), args: vec![json!(on)] });
+        r.w.process();
+    };
+    let on = chips(&r);
+    // Even with the list open
+    let _ = r.w.ui.invoke("open-whats-on", &[]);
+    settle(&r);
+    show(false);
+    assert!(chips(&r).is_empty() && rows(&r).is_empty(), "at once");
+    settle(&r);
+    assert!(!telescope_shell::controls::of(r.w.ui.window()).iter().any(|c| c.layer > 0), "the list has closed");
+    assert_eq!((stops(&r), bar_free(&r)), (vec![], 0.0));
+    let alone = pins(&r);
+    assert_eq!(alone.iter().map(|p| &p.0).collect::<Vec<_>>(), before.iter().map(|p| &p.0).collect::<Vec<_>>());
+    // Nothing is read for them: what a card does now leaves no trace
+    r.w.switch_from_bar("name_tag", false);
+    settle(&r);
+    assert!(r.w.state.borrow().whats_on.camera().is_none() && r.w.state.borrow().whats_on.rows().is_empty());
+    assert_eq!(pins(&r), alone);
+    show(true);
+    assert_eq!(chips(&r), on.into_iter().filter(|c| c != "name_tag").collect::<Vec<_>>(), "back at once, as things are now");
+    settle(&r);
+    assert!(bar_free(&r) > 0.0);
+}
+
+#[test]
+fn a_right_click_or_the_menu_key_hides_them_for_good() {
+    let r = window("whats-on-menu", &["pixel"]);
+    let setting = |r: &Rig| saved(r, "setup")["appearance"]["active_cards"].clone();
+    let show = || {
+        r.w.state.borrow_mut().ui_event("setup", telescope_core::ui::UiEvent { ui: "look".into(), callback: "reset-clicked".into(), args: vec![] });
+        r.w.process();
+        settle(&r);
+    };
+    r.w.switch_from_bar("name_tag", true);
+    r.w.switch_from_bar("desk", true);
+    settle(&r);
+    for label in ["2 on", "Name tag"] {
+        click_first(&r, label, slint::platform::PointerEventButton::Right);
+        assert_eq!(chips(&r).len(), 2, "the menu only asks");
+        click_first(&r, "Hide active cards", slint::platform::PointerEventButton::Left);
+        assert_eq!((chips(&r), setting(&r)), (vec![], json!(false)), "{label}");
+        show();
+        assert_eq!((chips(&r).len(), setting(&r)), (2, Value::Null), "Look's Reset brings them back");
+    }
+    // The Menu key, on the button and on the cards
+    for stop in 0..2 {
+        let first = telescope_shell::controls::of(r.w.ui.window()).into_iter().rfind(|c| c.text == "2 on").unwrap();
+        // The cards are the stop after the button and wider than it; both boxes start where the button does
+        let on_it = |r: &Rig| telescope_shell::input::focused_box(&r.w.ui).is_some_and(|(x, y, w, _)| (x - first.x).abs() < 1.0 && (y - first.y).abs() < 1.0 && (w > first.width + 1.0) == (stop == 1));
+        for _ in 0..1500 {
+            telescope_shell::walk::press(&r.w.ui, Key::Tab);
+            if on_it(&r) { break; }
+        }
+        assert!(on_it(&r), "stop {stop}");
+        key(&r, Key::Menu);
+        let open: Vec<String> = telescope_shell::controls::of(r.w.ui.window()).into_iter().filter(|c| c.layer > 0).map(|c| c.text).collect();
+        assert!(open.iter().any(|t| t == "Hide active cards"), "stop {stop}: {open:?}");
+        key(&r, Key::Return);
+        assert_eq!((chips(&r), setting(&r)), (vec![], json!(false)), "stop {stop}");
+        show();
+    }
+    // After a restart they stay away
+    click_first(&r, "2 on", slint::platform::PointerEventButton::Right);
+    click_first(&r, "Hide active cards", slint::platform::PointerEventButton::Left);
+    assert_eq!(setting(&r), false);
+    telescope_shell::appearance::store(Default::default());
+    r.w.state.borrow_mut().apply_saved_config();
+    r.w.switch_from_bar("qr_reader", true);
+    r.w.state.borrow_mut().ui_event("setup", telescope_core::ui::UiEvent { ui: "look".into(), callback: "shown".into(), args: vec![] });
+    r.w.process();
+    settle(&r);
+    assert!(chips(&r).is_empty());
 }
 
 #[test]

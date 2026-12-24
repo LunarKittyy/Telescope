@@ -164,6 +164,9 @@ msgstr "Akses"
 msgid "Across"
 msgstr "Menyamping"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Aktif setelah dua stream berjalan."
 
@@ -2603,6 +2606,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Sembunyikan"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "Sembunyikan dari daftar sumber"
 
@@ -3363,6 +3369,9 @@ msgstr "Cari versi baru Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Periksa versi baru sekali sehari"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "Mencari ponsel…"
@@ -5721,8 +5730,8 @@ msgstr "Kembalikan gaya, posisi, dan ukuran ke default. Nama, kata ganti, dan ba
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "Kembalikan ukuran teks, mode gulir, dan kecepatan ke default. Naskah Anda tidak direset."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "Kembalikan tema, warna, ukuran, gerakan, tooltip, dan bahasa ke default."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "Kembalikan kanal pembaruan dan pemeriksaan otomatis ke default."
@@ -7298,6 +7307,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Level baterai yang dianggap lemah, termasuk saat mengisi daya jika levelnya terus turun."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Tingkat kecerahan yang tidak diubah oleh kontras."
@@ -8979,9 +8991,6 @@ msgstr "Yang ditambahkan {name} ke setiap frame"
 msgid "What's new"
 msgstr "Yang baru"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "Saat aplikasi membuka kamera"
 
@@ -9476,6 +9485,10 @@ msgstr "biru"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "mulai menyala mulai ulang permanen setiap menyala boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "kecerahan"
@@ -12085,6 +12098,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "Kembalikan tema, warna kartu, dan bahasa ke default."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "Kembalikan tema, warna, ukuran, gerakan, tooltip, dan bahasa ke default."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "Kembalikan lebar dan tinggi ke 100%."

@@ -164,6 +164,9 @@ msgstr "アクセス"
 msgid "Across"
 msgstr "横"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "2つのストリームが実行されると有効になります。"
 
@@ -2603,6 +2606,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "非表示"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "ソース選択リストから非表示"
 
@@ -3363,6 +3369,9 @@ msgstr "Telescopeの新しいバージョンを確認します。"
 
 msgid "Look for a new version once a day"
 msgstr "1日1回新バージョンを確認する"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "スマートフォンを検索中…"
@@ -5721,8 +5730,8 @@ msgstr "スタイル、位置、サイズをデフォルトに戻します。氏
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "テキスト サイズ、スクロール モード、速度をデフォルトに戻します。原稿はリセットされません。"
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "テーマ、色、サイズ、動き、ツールチップ、言語を既定に戻します。"
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "アップデート チャンネルと自動確認設定をデフォルトに戻します。"
@@ -7298,6 +7307,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "低バッテリーとみなす残量です。充電中でも残量が減り続けている場合は対象になります。"
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "コントラストを変更しても変化しない明るさの基準レベルです。"
@@ -8979,9 +8991,6 @@ msgstr "{name}が各フレームに加える効果"
 msgid "What's new"
 msgstr "新機能"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "アプリがカメラを開いたとき"
 
@@ -9476,6 +9485,10 @@ msgstr "青"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "起動 スタートアップ 再起動 保持 自動起動 毎回 modprobe v4l2loopback ドライバー 再起動後 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "明るさ"
@@ -12085,6 +12098,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "テーマ、カードの色、言語をデフォルトに戻します。"
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "テーマ、色、サイズ、動き、ツールチップ、言語を既定に戻します。"
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "幅と高さを100%に戻します。"

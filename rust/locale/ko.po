@@ -164,6 +164,9 @@ msgstr "접근 권한"
 msgid "Across"
 msgstr "가로로"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "두 개의 스트림이 실행되면 활성화돼요."
 
@@ -2603,6 +2606,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "숨기기"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "선택 목록에서 숨기기"
 
@@ -3363,6 +3369,9 @@ msgstr "Telescope의 새 버전을 찾아요."
 
 msgid "Look for a new version once a day"
 msgstr "하루에 한 번 새 버전 확인"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "휴대폰을 찾는 중…"
@@ -5721,8 +5730,8 @@ msgstr "스타일, 위치 및 크기를 기본값으로 되돌려요. 이름, �
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "텍스트 크기, 스크롤 모드 및 속도를 기본값으로 되돌려요. 대본은 초기화되지 않아요."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "테마, 색, 크기, 모션, 툴팁, 언어를 기본값으로 되돌려요."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "업데이트 채널 및 자동 확인을 기본값으로 다시 설정해요."
@@ -7298,6 +7307,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "배터리 부족으로 간주할 잔량이에요. 충전 중에도 잔량이 계속 줄어들면 적용돼요."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "대비를 조절할 때 변하지 않는 기준 밝기 레벨이에요."
@@ -8979,9 +8991,6 @@ msgstr "{name}이(가) 모든 프레임에 더하는 것"
 msgid "What's new"
 msgstr "새로운 기능"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "앱에서 카메라를 열었을 때"
 
@@ -9476,6 +9485,10 @@ msgstr "파란색"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "부팅 시작 재부팅 유지 영구 시작마다 modprobe v4l2loopback 드라이버 재시작 유지 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "밝기"
@@ -12085,6 +12098,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "테마, 카드 색상 및 언어를 기본값으로 다시 설정해요."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "테마, 색, 크기, 모션, 툴팁, 언어를 기본값으로 되돌려요."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "너비와 높이를 다시 100%로 되돌려요."

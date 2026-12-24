@@ -1,11 +1,13 @@
-// What's on, in the bottom bar: a button with how many, a chip for each and the list the button opens, with a switch per row.
+// The active cards in the bottom bar: a button with how many, a chip for each and the list the button opens, with a switch per row.
 
 import { Theme } from "../theme.slint";
+import { WindowBox } from "window-box.slint";
 import { Icons } from "../icons.slint";
 import { Icon, FocusRing, KeyFocus } from "basics.slint";
 import { Tip, TipLayer } from "tip.slint";
 import { Switch } from "switch.slint";
-import { MenuSurface, MenuRows } from "menu.slint";
+import { Spoken } from "spoken.slint";
+import { MenuAround, MenuSurface, MenuRows } from "menu.slint";
 import { Motion, Settle, Fade, Gone } from "motion.slint";
 
 export struct OnEntry {
@@ -29,6 +31,8 @@ component OnChip inherits Rectangle {
     in property <bool> named;
     in property <bool> ringed;
     callback clicked;
+    // A right click: where, in the window
+    callback menu-asked(length);
     height: Theme.u(13);
     width: named ? Theme.u(11) + Theme.icon-small + word.preferred-width : self.height;
     border-radius: Theme.r-ctl;
@@ -62,8 +66,14 @@ component OnChip inherits Rectangle {
         vertical-alignment: center;
         accessible-role: none;
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    Tip { says: root.named ? @tr("Go to its card") : entry.name; detail: entry.detail; hint: root.named ? "" : @tr("Click to go to its card"); hover: touch.has-hover; focused: root.ringed && KeyFocus.keyboard; }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { tip.press(); root.menu-asked(self.absolute-position.x + self.mouse-x); }
+        }
+    }
+    tip := Tip { says: root.named ? @tr("Go to its card") : entry.name; detail: entry.detail; hint: root.named ? "" : @tr("Click to go to its card"); hover: touch.has-hover; focused: root.ringed && KeyFocus.keyboard; }
 }
 
 // The button that opens the list ("3 on" and a chevron), and the chip for what didn't fit ("+4").
@@ -76,6 +86,8 @@ component OnButton inherits Rectangle {
     in property <string> tip;
     in property <string> tip-detail;
     callback clicked;
+    // A right click or the Menu key: where, in the window
+    callback menu-asked(length);
     height: Theme.u(13);
     width: Theme.u(8) + word.preferred-width + (chevron ? Theme.u(2) + Theme.icon-small : 0px);
     border-radius: Theme.r-ctl;
@@ -85,13 +97,14 @@ component OnButton inherits Rectangle {
     animate background { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
     accessible-label: name;
-    accessible-description: tip-detail;
+    accessible-description: Spoken.more(name, tip, tip-detail, "");
     accessible-action-default => { root.clicked(); }
     forward-focus: focus;
     focus := FocusScope {
         enabled: root.takes-tab;
         key-pressed(e) => {
             if ((e.text == " " || e.text == "\n") && !e.repeat) { root.clicked(); return accept; }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.menu-asked(root.absolute-position.x); return accept; }
             reject
         }
     }
@@ -117,8 +130,14 @@ component OnButton inherits Rectangle {
         width: Theme.icon-small;
         height: Theme.icon-small;
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { bubble.press(); root.menu-asked(self.absolute-position.x + self.mouse-x); }
+        }
+    }
+    bubble := Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
 }
 
 // A row of the list: the switch turns it off, a click anywhere else goes to its card.
@@ -230,6 +249,8 @@ export component WhatsOn inherits Rectangle {
     callback opening;
     callback switched(string, bool);
     callback picked(string);
+    // A right click or the Menu key on any of it: where, in the window
+    callback menu-asked(length);
     // How much of the bar it takes at the least, for the pins to leave
     out property <length> least: chips.length > 0 ? button.width : 0px;
     property <length> gap: Theme.u(2);
@@ -266,9 +287,10 @@ export component WhatsOn inherits Rectangle {
         x: 0px;
         text: root.count;
         chevron: true;
-        tip: @tr("What's on");
+        tip: @tr("Active cards");
         tip-detail: @tr("Switch effects off here without looking for their cards.");
         clicked => { root.open(); }
+        menu-asked(x) => { root.menu-asked(x); }
     }
     property <int> current-chip;
     changed shown => { current-chip = max(0, min(current-chip, shown - 1)); }
@@ -278,7 +300,7 @@ export component WhatsOn inherits Rectangle {
         height: root.height;
         enabled: shown > 0;
         accessible-role: AccessibleRole.list;
-        accessible-label: root.count;
+        accessible-label: @tr("Active cards");
         accessible-delegate-focus: root.current-chip;
         key-pressed(e) => {
             if (e.text == Key.LeftArrow) { current-chip = max(0, current-chip - 1); return accept; }
@@ -286,6 +308,7 @@ export component WhatsOn inherits Rectangle {
             if (e.text == Key.Home) { current-chip = 0; return accept; }
             if (e.text == Key.End) { current-chip = shown - 1; return accept; }
             if ((e.text == " " || e.text == "\n") && !e.repeat) { root.picked(chips[current-chip].id); return accept; }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.menu-asked(row.absolute-position.x + (named ? 0px : current-chip * (cell + gap))); return accept; }
             reject
         }
         HorizontalLayout {
@@ -300,6 +323,7 @@ export component WhatsOn inherits Rectangle {
                     named: root.named;
                     ringed: row.has-focus && root.current-chip == i;
                     clicked => { root.picked(e.id); }
+                    menu-asked(x) => { root.menu-asked(x); }
                 }
             }
         }
@@ -311,6 +335,7 @@ export component WhatsOn inherits Rectangle {
             tip: self.name;
             tip-detail: shown < chips.length ? chips[shown].rest : "";
             clicked => { root.open(); }
+            menu-asked(x) => { root.menu-asked(x); }
         }
     }
 
@@ -343,22 +368,29 @@ export component WhatsOn inherits Rectangle {
             if (root.going != "") { root.picked(root.going); root.going = ""; }
         }
     }
+    // Hidden while it's open: nothing is left to list
+    property <int> listed: rows.length;
+    changed listed => { if (listed == 0) { list.close(); } }
     list := PopupWindow {
-        x: 0px;
-        y: -(root.list-height + Theme.u(5));
-        width: Theme.u(160);
-        height: root.list-height;
-        close-policy: close-on-click-outside;
+        // The whole window, for a tooltip in it to know where it is
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: WindowBox.cover-w(Theme.u(160));
+        height: WindowBox.cover-h(root.list-height);
+        close-policy: no-auto-close;
+        MenuAround { pressed => { root.leaving = true; } }
         MenuSurface {
-            width: parent.width;
-            height: parent.height;
+            x: root.absolute-position.x;
+            y: root.absolute-position.y - (root.list-height + Theme.u(5));
+            width: Theme.u(160);
+            height: root.list-height;
             leaving: root.leaving;
             FocusScope {
                 width: parent.width;
                 height: parent.height;
                 init => { self.focus(); }
                 accessible-role: AccessibleRole.list;
-                accessible-label: root.count;
+                accessible-label: @tr("Active cards");
                 accessible-delegate-focus: root.current;
                 // Before a switch that was clicked, which has the focus then
                 capture-key-pressed(e) => {

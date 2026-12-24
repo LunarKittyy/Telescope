@@ -164,6 +164,9 @@ msgstr "Acceso"
 msgid "Across"
 msgstr "A lo ancho"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "Activo una vez que dos transmisiones estén funcionando."
 
@@ -2606,6 +2609,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Ocultar"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "Ocultar del selector"
 
@@ -3369,6 +3375,9 @@ msgstr "Busca una nueva versión de Telescope."
 
 msgid "Look for a new version once a day"
 msgstr "Busca una nueva versión una vez al día"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "Buscando teléfonos…"
@@ -5733,8 +5742,8 @@ msgstr "Restablece el estilo, la posición y el tamaño a sus valores predetermi
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "Restablece el tamaño de texto, el modo de desplazamiento y la velocidad a sus valores predeterminados. Tus guiones no se restablecen."
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "Restablece el tema, los colores, los tamaños, las animaciones, los consejos y el idioma a los valores predeterminados."
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "Restablece el canal de actualización y la comprobación automática a los valores predeterminados."
@@ -7315,6 +7324,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "El nivel de batería que se considera bajo, incluso cargando si sigue bajando."
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "El nivel de brillo que el contraste deja sin cambios."
@@ -8997,9 +9009,6 @@ msgstr "Lo que {name} agrega a cada fotograma"
 msgid "What's new"
 msgstr "Novedades"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "Cuando una app abra la cámara"
 
@@ -9495,6 +9504,10 @@ msgstr "azul"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "arranque inicio reiniciar reinicio persistir permanente cada inicio controlador sobrevivir boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "el brillo"
@@ -12112,6 +12125,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "Restablece el tema, los colores de las tarjetas y el idioma a los valores predeterminados."
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "Restablece el tema, los colores, los tamaños, las animaciones, los consejos y el idioma a los valores predeterminados."
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "Restablece el ancho y el alto al 100 %."

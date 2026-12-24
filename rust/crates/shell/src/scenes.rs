@@ -507,10 +507,25 @@ pub fn show_live(w: &std::rc::Rc<window::Window>, fps: &str, net: &str) {
     w.set("net", net);
 }
 
-/// The cards and the list of what's on as they are while several cameras stream, with this one shown.
+/// The cards and the active cards as they are while several cameras stream, with this one shown.
 pub fn show_several_cameras(w: &std::rc::Rc<window::Window>, shown: &str) {
     let _ = w.ui.set_property("several-cameras", slint_interpreter::Value::Bool(true));
     w.set("on-camera", shown);
+}
+
+/// A right click on the button with the count of active cards, or the pointer on the menu that opened over it.
+pub fn on_active_cards(w: &std::rc::Rc<window::Window>, right_click: bool, size: (f32, f32)) {
+    // Drawn at its size once, for everything to be in its place
+    let _ = crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let Ok(slint_interpreter::Value::String(count)) = w.ui.get_property("on-count") else { return };
+    let Some(button) = crate::controls::of(w.ui.window()).into_iter().rfind(|c| c.text == count.as_str()) else { return };
+    let position = slint::LogicalPosition::new(button.x + 30.0, button.y + if right_click { 10.0 } else { -25.0 });
+    w.ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    if right_click {
+        w.ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Right });
+        w.ui.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Right });
+    }
 }
 
 /// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.

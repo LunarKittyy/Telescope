@@ -164,6 +164,9 @@ msgstr "权限"
 msgid "Across"
 msgstr "横向"
 
+msgid "Active cards"
+msgstr ""
+
 msgid "Active once two streams are running."
 msgstr "两个串流运行后生效。"
 
@@ -2603,6 +2606,9 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "隐藏"
 
+msgid "Hide active cards"
+msgstr ""
+
 msgid "Hide from the picker"
 msgstr "从来源列表中隐藏"
 
@@ -3363,6 +3369,9 @@ msgstr "检查是否有新版本的 Telescope。"
 
 msgid "Look for a new version once a day"
 msgstr "每天检查一次新版本"
+
+msgid "Look in Settings has a switch that shows them again."
+msgstr ""
 
 msgid "Looking for phones…"
 msgstr "正在查找手机…"
@@ -5721,8 +5730,8 @@ msgstr "将样式、位置和大小恢复为默认值。你的姓名、人称代
 msgid "Set the text size, scroll mode and speed back to default. Your scripts aren't reset."
 msgstr "将文字大小、滚动模式和速度恢复为默认值。你的台词内容不会重置。"
 
-msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr "将主题、颜色、尺寸、动画、提示和语言恢复为默认值。"
+msgid "Set the theme, colours, sizes, active cards, motion, tooltips and language back to default."
+msgstr ""
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "将更新通道和自动检查恢复为默认值。"
@@ -7298,6 +7307,9 @@ msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
+
+msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
 
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "调整对比度时保持不变的基准亮度。"
@@ -8979,9 +8991,6 @@ msgstr "{name} 对每一帧的处理"
 msgid "What's new"
 msgstr "新功能"
 
-msgid "What's on"
-msgstr ""
-
 msgid "When an app opens the camera"
 msgstr "当有应用打开相机时"
 
@@ -9476,6 +9485,10 @@ msgstr "蓝色"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "开机 自启 重启 持久化 每次启动 驱动 重启保留 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
+
+msgctxt "search"
+msgid "bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgid "brightness"
 msgstr "亮度"
@@ -12085,6 +12098,9 @@ msgstr "∞"
 
 #~ msgid "Set the theme, card colours and language back to default."
 #~ msgstr "将主题、卡片颜色和语言恢复为默认值。"
+
+#~ msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
+#~ msgstr "将主题、颜色、尺寸、动画、提示和语言恢复为默认值。"
 
 #~ msgid "Set the width and height back to 100%."
 #~ msgstr "将宽度和高度恢复为 100%。"

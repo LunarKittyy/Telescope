@@ -973,8 +973,8 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
-/// The window while `effects` are on, with the list of what's on open or not and as with several cameras or not.
-fn whats_on(effects: &'static [&'static str], width: f32, open: bool, several: bool) -> Setup {
+/// The window while `effects` are on, with the active cards' "list" or right-click "menu" open, or with them "hidden", and as with several cameras or not.
+fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, several: bool) -> Setup {
     let mut config = main_window_config(true);
     let settings = json!({
         "background": {"mode": "blur"}, "colour_grading": {"on": true, "temperature": 20}, "filters": {"on": true, "clarity": 30}, "fun_pack": {"effect": "vhs"},
@@ -1002,8 +1002,16 @@ fn whats_on(effects: &'static [&'static str], width: f32, open: bool, several: b
                 telescope_shell::scenes::show_several_cameras(w, "Pixel 8");
             }
             wait(w, 100);
-            if open {
-                let _ = w.ui.invoke("open-whats-on", &[]);
+            match open {
+                "list" => { let _ = w.ui.invoke("open-whats-on", &[]); }
+                "hidden" => w.hide_active_cards(),
+                "menu" => {
+                    telescope_shell::scenes::on_active_cards(w, true, (width, 900.0));
+                    wait(w, 400);
+                    telescope_shell::scenes::on_active_cards(w, false, (width, 900.0));
+                    wait(w, 1000);
+                }
+                _ => {}
             }
             wait(w, 400);
         })),
@@ -1510,10 +1518,12 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
-        // What's on, in the bottom bar: with names, the list with several cameras, and what is left of it in a narrow window
-        Scene::new("main-whats-on", || whats_on(&["background", "framing", "microphone"], 1380.0, false, false)),
-        Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, true, true)),
-        Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, false, false)),
+        // The active cards in the bottom bar: with names, the list with several cameras, the menu that hides them, the bar without them, and what is left in a narrow window
+        Scene::new("main-whats-on", || whats_on(&["background", "framing", "microphone"], 1380.0, "", false)),
+        Scene::new("main-whats-on-menu", || whats_on(&["background", "framing", "microphone"], 1380.0, "menu", false)),
+        Scene::new("main-whats-on-hidden", || whats_on(&["background", "framing", "microphone"], 1380.0, "hidden", false)),
+        Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, "list", true)),
+        Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, "", false)),
         // translation_scenes_window.banner_plugins_off*: built-ins switched off in Plugins
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),
