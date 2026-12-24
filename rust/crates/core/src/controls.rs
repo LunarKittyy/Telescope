@@ -754,7 +754,7 @@ pub fn quote(text: &str) -> String {
 }
 
 /// English text as a translated .slint string. @tr has a meaning of its own for braces, so a text with one is shown as it is.
-fn text(english: &str) -> String {
+pub fn text(english: &str) -> String {
     if english.is_empty() || english.contains(['{', '}']) { quote(english) } else { format!("@tr({})", quote(english)) }
 }
 

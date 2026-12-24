@@ -477,7 +477,7 @@ pub(crate) fn card_place(info: &PluginInfo, card: &CardSpec, id: &str) -> (CardP
         region: Region::from_name(&card.region),
         fold_key: format!("{}/{}", info.name, crate::slint_source::heading(&text, &card.ui.component).unwrap_or(title)),
         category: info.card_group().to_string(),
-        all_cameras: tr(&info.all_cameras),
+        all_cameras: info.all_cameras.clone(),
     };
     (place, (file, text))
 }

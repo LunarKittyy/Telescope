@@ -45,7 +45,7 @@ pub struct CardPlace {
     pub fold_key: String,
     /// The plugin group, for its colour.
     pub category: String,
-    /// What it does to every camera (PluginInfo::all_cameras), already translated.
+    /// What it does to every camera (PluginInfo::all_cameras), in English: the window's source is the same in every language.
     pub all_cameras: String,
 }
 
@@ -320,7 +320,7 @@ fn card_element(i: usize, card: &CardPlace, cards: &[CardPlace], cols: &[[(Vec<u
             format!("({p}.y + ({p}.visible ? {p}.height + {GAP}px : 0px))")
         }
     });
-    let everywhere = if card.all_cameras.is_empty() || !card.piece.iface.card { String::new() } else { format!("                all-cameras: root.several-cameras ? {} : \"\";\n", quote(&card.all_cameras)) };
+    let everywhere = if card.all_cameras.is_empty() || !card.piece.iface.card { String::new() } else { format!("                all-cameras: root.several-cameras ? {} : \"\";\n", telescope_core::controls::text(&card.all_cameras)) };
     let extra = if card.region == Region::Center { mode_expr(|m| format!("root.extra{}", place(m).0)) } else { "0px".into() };
     let cache = if caches(card) { "                cache-rendering-hint: true;\n" } else { "" };
     // The stage's card isn't one of the cards the Card order dialog lists
