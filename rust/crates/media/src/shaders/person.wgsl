@@ -230,7 +230,7 @@ struct Frame {
 @group(1) @binding(3) var smp: sampler;
 @group(1) @binding(4) var<storage, read_write> kept: array<vec4<f32>>;
 @group(1) @binding(5) var<uniform> frame: Frame;
-@group(1) @binding(6) var fit: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(6) var fit: texture_storage_2d_array<rgba16float, write>;
 @group(1) @binding(7) var room: texture_storage_2d<rgba16float, write>;
 
 fn here(p: vec2<i32>) -> u32 {
@@ -407,38 +407,45 @@ fn firm_down(@builtin(global_invocation_id) id: vec3<u32>) {
     kept[frame.turn * N + here(o)].w = mask;
 }
 
-// The mask at a pixel, what is only half sure made one or the other: half sure is what lets a room shine through
-fn decided(p: vec2<i32>) -> f32 {
-    return smoothstep(0.3, 0.7, kept[frame.turn * N + here(p)].w);
+// The mask with what is only half sure made one or the other: half sure is what lets a room shine through
+@compute @workgroup_size(8, 8)
+fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
+    data[frame.work + here(o)] = vec4<f32>(smoothstep(0.3, 0.7, kept[frame.turn * N + here(o)].w), 0.0, 0.0, 0.0);
+}
+
+// From here on job.from_at says which picture of data has the mask to go by and job.to_at where the one that comes out goes
+fn mask(p: vec2<i32>) -> f32 {
+    return data[job.from_at + here(p)].x;
 }
 
 // The mask, its border pulled in by frame.cut pixels
-fn masked(p: vec2<i32>) -> f32 {
-    var least = decided(p);
-    if frame.cut <= 0.0 {
-        return least;
-    }
-    let reach = i32(ceil(frame.cut));
-    for (var y = -reach; y <= reach; y++) {
-        for (var x = -reach; x <= reach; x++) {
-            let past = clamp(f32(max(abs(x), abs(y))) - frame.cut, 0.0, 1.0);
-            least = min(least, mix(decided(p + vec2<i32>(x, y)), 1.0, past));
-        }
-    }
-    return least;
-}
-
 @compute @workgroup_size(8, 8)
 fn pull_in(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
     if !inside(o) {
         return;
     }
-    data[frame.work + here(o)] = vec4<f32>(masked(o), 0.0, 0.0, 0.0);
+    var least = mask(o);
+    let reach = i32(ceil(max(frame.cut, 0.0)));
+    for (var y = -reach; y <= reach; y++) {
+        for (var x = -reach; x <= reach; x++) {
+            let past = clamp(f32(max(abs(x), abs(y))) - frame.cut, 0.0, 1.0);
+            least = min(least, mix(mask(o + vec2<i32>(x, y)), 1.0, past));
+        }
+    }
+    data[job.to_at + here(o)] = vec4<f32>(least, 0.0, 0.0, 0.0);
+}
+
+fn guide(p: vec2<i32>) -> vec3<f32> {
+    return kept[frame.turn * N + here(p)].xyz * vec3<f32>(1.0, 2.0, 2.0);
 }
 
 // The guided filter: around every pixel the mask as one straight line of the picture's Y, U and V, which then draws the mask at any size.
-// Its means across, in four pictures: guide and mask, mask times guide, and the guide's products
+// Its means across, in four pictures: guide and mask, mask times guide and itself, and the guide's products
 @compute @workgroup_size(8, 8)
 fn means_across(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
@@ -450,12 +457,11 @@ fn means_across(@builtin(global_invocation_id) id: vec3<u32>) {
     var c = vec4<f32>(0.0);
     var d = vec4<f32>(0.0);
     for (var x = -REACH; x <= REACH; x++) {
-        let at = here(o + vec2<i32>(x, 0));
-        let g = kept[frame.turn * N + at].xyz * vec3<f32>(1.0, 2.0, 2.0);
-        let m = data[frame.work + at].x;
+        let g = guide(o + vec2<i32>(x, 0));
+        let m = mask(o + vec2<i32>(x, 0));
         a += vec4<f32>(g, m);
-        b += vec4<f32>(g * m, 0.0);
-        c += vec4<f32>(g.x * g.x, g.x * g.y, g.x * g.z, 0.0);
+        b += vec4<f32>(g, m) * m;
+        c += vec4<f32>(g.x * g, 0.0);
         d += vec4<f32>(g.y * g.y, g.y * g.z, g.z * g.z, 0.0);
     }
     let to = frame.work + N + here(o);
@@ -489,7 +495,7 @@ fn lines(@builtin(global_invocation_id) id: vec3<u32>) {
     let with_mask = b.xyz / n - g * m;
     let c3 = c.xyz / n - g.x * g;
     let d3 = d.xyz / n - vec3<f32>(g.y * g.y, g.y * g.z, g.z * g.z);
-    let eps = 1e-4;
+    let eps = 3e-5;
     let xx = max(c3.x, 0.0) + eps;
     let yy = max(d3.x, 0.0) + eps;
     let zz = max(d3.z, 0.0) + eps;
@@ -504,7 +510,8 @@ fn lines(@builtin(global_invocation_id) id: vec3<u32>) {
         dot(vec3<f32>(i2, c3.y * c3.z - xx * d3.y, xx * yy - c3.y * c3.y), with_mask)) / det;
     let to = frame.work + 5u * N + here(o);
     data[to] = vec4<f32>(slope, m - dot(slope, g));
-    data[to + N] = vec4<f32>(m, 0.0, 0.0, 0.0);
+    // How much of the mask the line explains, how much there is to explain, and the mask's own mean
+    data[to + N] = vec4<f32>(dot(slope, with_mask), b.w / n - m * m, m, 0.0);
 }
 
 @compute @workgroup_size(8, 8)
@@ -514,47 +521,95 @@ fn lines_across(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     var line = vec4<f32>(0.0);
-    var m = 0.0;
+    var about = vec4<f32>(0.0);
     for (var x = -REACH; x <= REACH; x++) {
         let at = frame.work + 5u * N + here(o + vec2<i32>(x, 0));
         line += data[at];
-        m += data[at + N].x;
+        about += data[at + N];
     }
     let to = frame.work + N + here(o);
     data[to] = line / f32(2 * REACH + 1);
-    data[to + N] = vec4<f32>(m / f32(2 * REACH + 1), 0.0, 0.0, 0.0);
+    data[to + N] = about / f32(2 * REACH + 1);
 }
 
-// The lines averaged, with the ramp worked in, for the composite to read; and how much of each pixel is room, for the blur
+// How much is left of the outline and the inside, which are sharp of their own, on the way to the plain soft mask
+fn sharpness() -> f32 {
+    return max(1.0 - 4.0 * frame.soft, 0.0);
+}
+
+struct Line {
+    fitted: vec4<f32>,
+    explained: f32,
+    // the mask's mean around
+    soft: f32,
+    // the least and the most of the mask right around
+    inner: f32,
+    outer: f32,
+}
+
+// The averaged line at a pixel, down after lines_across, and the mask around it
+fn line_at(o: vec2<i32>) -> Line {
+    var line = vec4<f32>(0.0);
+    var about = vec4<f32>(0.0);
+    for (var y = -REACH; y <= REACH; y++) {
+        let at = frame.work + N + here(o + vec2<i32>(0, y));
+        line += data[at];
+        about += data[at + N];
+    }
+    var inner = 1.0;
+    var outer = 0.0;
+    for (var k = 0; k < 9; k++) {
+        let near = mask(o + vec2<i32>(k % 3 - 1, k / 3 - 1));
+        inner = min(inner, near);
+        outer = max(outer, near);
+    }
+    let n = f32(2 * REACH + 1);
+    return Line(line / n, about.x / max(about.y, 1e-4 * n), about.z / n, inner, outer);
+}
+
+// The mask by the lines' word where they explain it, but only along its own edge
+@compute @workgroup_size(8, 8)
+fn put_right(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
+    let line = line_at(o);
+    let said = clamp((dot(line.fitted.xyz, guide(o)) + line.fitted.w - 0.15) / 0.7, 0.0, 1.0);
+    var m = mix(mask(o), said, smoothstep(0.1, 0.4, line.explained));
+    if line.outer <= 0.05 {
+        m = 0.0;
+    } else if line.inner >= 0.95 {
+        m = 1.0;
+    }
+    data[job.to_at + here(o)] = vec4<f32>(m, 0.0, 0.0, 0.0);
+}
+
+// What the composite draws the edge from: in the first layer the line, with the ramp and what it misses of the mask worked in, in the second how far it is to be trusted and the mask. And how much of each pixel is room, for the blur
 @compute @workgroup_size(8, 8)
 fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
     if !inside(o) {
         return;
     }
-    var line = vec4<f32>(0.0);
-    var m = 0.0;
-    for (var y = -REACH; y <= REACH; y++) {
-        let at = frame.work + N + here(o + vec2<i32>(0, y));
-        line += data[at];
-        m += data[at + N].x;
-    }
-    line /= f32(2 * REACH + 1);
-    m /= f32(2 * REACH + 1);
+    let found = line_at(o);
+    var m = mask(o);
     let steep = 1.0 / (frame.high - frame.low);
-    line = vec4<f32>(line.xyz * steep * vec3<f32>(1.0, 2.0, 2.0), (line.w - frame.low) * steep);
+    var line = vec4<f32>(found.fitted.xyz * steep * vec3<f32>(1.0, 2.0, 2.0), (m - dot(found.fitted.xyz, guide(o)) - frame.low) * steep);
+    var trust = smoothstep(0.5, 0.9, found.explained);
     // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
-    var inner = 1.0;
-    var outer = 0.0;
-    for (var k = 0; k < 9; k++) {
-        let near = data[frame.work + here(o + vec2<i32>(k % 3 - 1, k / 3 - 1))].x;
-        inner = min(inner, near);
-        outer = max(outer, near);
+    if found.outer <= 0.05 || found.inner >= 0.95 {
+        m = round(found.inner);
+        line = vec4<f32>(0.0, 0.0, 0.0, m);
+        trust = 1.0;
     }
-    if outer <= 0.05 || inner >= 0.95 {
-        line = vec4<f32>(0.0, 0.0, 0.0, round(inner));
+    if frame.soft > 0.0 {
+        let sharp = sharpness();
+        line = mix(line, vec4<f32>(0.0, 0.0, 0.0, found.soft), frame.soft);
+        trust = mix(1.0, trust, sharp);
+        m = mix(select(min(found.soft, 0.6), 1.0, found.soft >= 0.95), m, sharp);
     }
-    textureStore(fit, o, mix(line, vec4<f32>(0.0, 0.0, 0.0, m), frame.soft));
-    let person = data[frame.work + here(o)].x;
-    textureStore(room, o, vec4<f32>(1.0 - person, 0.0, 0.0, 1.0));
+    textureStore(fit, o, 0, line);
+    textureStore(fit, o, 1, vec4<f32>(trust, m, 0.0, 0.0));
+    textureStore(room, o, vec4<f32>(1.0 - data[frame.work + here(o)].x, 0.0, 0.0, 1.0));
 }

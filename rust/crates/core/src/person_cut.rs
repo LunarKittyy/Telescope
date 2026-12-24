@@ -18,7 +18,18 @@ const MOVED: f32 = 9.0;
 /// With fewer of the pixels moving than this someone sits and talks, and every second picture is enough for the model.
 const CALM: f32 = 0.02;
 /// Keeps the lines level where the picture has no edge to follow.
-const LEVEL: f32 = 1e-4;
+const LEVEL: f32 = 3e-5;
+/// How often the lines put the mask itself right before the ones that draw the edge.
+const ROUNDS: usize = 2;
+/// How sure the lines have to be before any of a pixel of the small mask shows, and from where on all of it does.
+const PUT_RIGHT: (f32, f32) = (0.15, 0.85);
+/// How much of the mask the colours have to explain to put it right, and to draw the edge: with less the mask's own outline is drawn.
+const EXPLAINS_MASK: (f32, f32) = (0.1, 0.4);
+const EXPLAINS_EDGE: (f32, f32) = (0.5, 0.9);
+/// The mask's own outline goes from nothing to all over this much of the mask, around a half.
+const OUTLINE: f32 = 0.25;
+/// From here the inside of a person begins, where bright strands or a pattern never let the room through, and here it's reached.
+const INSIDE: (f32, f32) = (0.6, 0.95);
 /// Chroma counts this much more than luma in what makes an edge.
 const COLOUR: f32 = 2.0;
 
@@ -123,9 +134,9 @@ pub struct PersonFinder {
     used: u32,
     /// The last picture at a quarter of its size, for a blur to start from.
     quarter: Option<([Vec<u8>; 3], (usize, usize))>,
-    /// How much of a pixel is person, as a line of Y, U and V (0 to 1 each) and an offset.
-    lines: Vec<[f32; 4]>,
-    /// The mask before the lines, for a blur that leaves the person out.
+    /// What the edge is drawn from: how much of a pixel is person as a line of Y, U and V (0 to 1 each) and an offset, how far that line is to be trusted, and the mask.
+    edges: Vec<[f32; 6]>,
+    /// The mask put right by the colours, for a blur that leaves the person out.
     person: Plane,
     /// Which pixels between four lines are all person, all room or in between, in runs along each row of them.
     runs: Vec<Vec<Run>>,
@@ -211,16 +222,16 @@ enum Piece {
 /// How many pixels along the edge are worked out together.
 const LANES: usize = 8;
 
-/// A row's pixels along the edge: their colours, their lines and how much of each is person. A little longer than the row, so the last pixels go together too.
+/// A row's pixels along the edge: their colours, what their edge is drawn from and how much of each is person. A little longer than the row, so the last pixels go together too.
 struct EdgeRow {
     colours: [Plane; 3],
-    lines: [Plane; 4],
+    edges: [Plane; 6],
     share: Vec<u8>,
 }
 
 impl EdgeRow {
     fn new(w: usize) -> EdgeRow {
-        EdgeRow { colours: std::array::from_fn(|_| vec![0.0; w + LANES]), lines: std::array::from_fn(|_| vec![0.0; w + LANES]), share: vec![0; w + LANES] }
+        EdgeRow { colours: std::array::from_fn(|_| vec![0.0; w + LANES]), edges: std::array::from_fn(|_| vec![0.0; w + LANES]), share: vec![0; w + LANES] }
     }
 
     fn colours(&mut self, at: &Range<usize>) -> [&mut [f32]; 3] {
@@ -250,16 +261,16 @@ avx2_too! {
 }
 
 avx2_too! {
-    /// The lines between two rows of them, laid over the colours of a run of gaps.
-    fn shares(rows: [&[[f32; 4]]; 2], down: f32, run: Run, places: &Places, edge: &mut EdgeRow) {
-        let between = |i: usize| -> [f32; 4] { std::array::from_fn(|k| rows[0][i][k] + (rows[1][i][k] - rows[0][i][k]) * down) };
+    /// What is between two rows of the small picture's values, for every pixel of a run of gaps.
+    fn drawn_up<const N: usize>(rows: [&[[f32; N]]; 2], down: f32, run: Run, places: &Places, to: &mut [Plane; N]) {
+        let between = |i: usize| -> [f32; N] { std::array::from_fn(|k| rows[0][i][k] + (rows[1][i][k] - rows[0][i][k]) * down) };
         let mut after = between(run.from.saturating_sub(1));
         for gap in run.from..run.to {
             let before = after;
             after = between(gap.min(places.grid.0 - 1));
             for at in (places.starts[gap]..places.starts[gap + 1]).step_by(LANES) {
                 let along: &[f32; LANES] = places.along[at..].first_chunk().unwrap();
-                for (k, line) in edge.lines.iter_mut().enumerate() {
+                for (k, line) in to.iter_mut().enumerate() {
                     let line: &mut [f32; LANES] = line[at..].first_chunk_mut().unwrap();
                     for i in 0..LANES {
                         line[i] = before[k] + (after[k] - before[k]) * along[i];
@@ -267,16 +278,31 @@ avx2_too! {
                 }
             }
         }
-        let all = places.starts[run.from]..places.starts[run.to];
-        let [a, b, c, d] = edge.lines.each_ref().map(|l| &l[all.clone()]);
+    }
+}
+
+avx2_too! {
+    /// How much person each pixel is: by its colour where the line can be trusted, by the mask's outline where it can't, and all of it well inside.
+    fn shares(all: Range<usize>, edge: &mut EdgeRow) {
+        let [a, b, c, d, trust, mask] = edge.edges.each_ref().map(|l| &l[all.clone()]);
         let [y, u, v] = edge.colours.each_ref().map(|l| &l[all.clone()]);
         let share = &mut edge.share[all];
         let n = share.len();
-        let (a, b, c, d, y, u, v) = (&a[..n], &b[..n], &c[..n], &d[..n], &y[..n], &u[..n], &v[..n]);
+        let (a, b, c, d, y, u, v, trust, mask) = (&a[..n], &b[..n], &c[..n], &d[..n], &y[..n], &u[..n], &v[..n], &trust[..n], &mask[..n]);
         for i in 0..n {
-            share[i] = (d[i] * 255.0 + a[i] * y[i] + b[i] * u[i] + c[i] * v[i] + 0.5).clamp(0.0, 255.0) as i32 as u8;
+            let by_colour = (d[i] + (a[i] * y[i] + b[i] * u[i] + c[i] * v[i]) / 255.0).clamp(0.0, 1.0);
+            let outline = ((mask[i] - 0.5) / OUTLINE + 0.5).clamp(0.0, 1.0);
+            let drawn = outline + (by_colour - outline) * trust[i];
+            share[i] = (drawn.max(smooth(mask[i], INSIDE)) * 255.0 + 0.5) as i32 as u8;
         }
     }
+}
+
+/// From 0 to 1 between the two, softly.
+#[inline(always)]
+fn smooth(v: f32, (from, to): (f32, f32)) -> f32 {
+    let v = ((v - from) / (to - from)).clamp(0.0, 1.0);
+    v * v * (3.0 - 2.0 * v)
 }
 
 avx2_too! {
@@ -325,7 +351,7 @@ impl PersonFinder {
         if let Some(moved) = moved {
             self.carry_over(&moved);
         }
-        self.person = pulled_in(&decided(&self.now.1), self.grid.0, cut.pull_in);
+        self.person = decided(&self.now.1);
         self.fit(cut);
         self.sort_runs();
         true
@@ -371,65 +397,46 @@ impl PersonFinder {
         }
     }
 
-    /// The guided filter: around every pixel the mask as one line of the picture's Y, U and V.
+    /// Puts the mask right by the picture's own edges, and leaves what the edge is drawn from at full size.
     fn fit(&mut self, cut: &PersonCut) {
-        let [y, u, v] = [(0, 1.0), (1, COLOUR), (2, COLOUR)].map(|(i, by)| self.now.0[i].iter().map(|p| f32::from(*p) * by / 255.0).collect::<Plane>());
-        let (m, w) = (&self.person, self.grid.0);
-        let mean = |a: &[f32]| mean(a, w);
-        let mean_of = |a: &[f32], b: &[f32]| mean_of(a, b, w);
-        let (my, mu, mv, mm) = (mean(&y), mean(&u), mean(&v), mean(m));
-        let with_mask = [mean_of(&y, m), mean_of(&u, m), mean_of(&v, m)];
-        let (yy, yu, yv) = (mean_of(&y, &y), mean_of(&y, &u), mean_of(&y, &v));
-        let (uu, uv, vv) = (mean_of(&u, &u), mean_of(&u, &v), mean_of(&v, &v));
-        let mut lines: [Plane; 4] = std::array::from_fn(|_| vec![0.0; PIXELS]);
-        for i in 0..PIXELS {
-            let share = mm[i];
-            // All person or all room around here: a level line
-            if share <= 1e-6 || share >= 1.0 - 1e-6 {
-                lines[3][i] = share;
-                continue;
-            }
-            let g = [my[i], mu[i], mv[i]];
-            let with: [f32; 3] = std::array::from_fn(|k| with_mask[k][i] - g[k] * share);
-            let (a, b, c) = ((yy[i] - g[0] * g[0]).max(0.0) + LEVEL, yu[i] - g[0] * g[1], yv[i] - g[0] * g[2]);
-            let (d, e, f) = ((uu[i] - g[1] * g[1]).max(0.0) + LEVEL, uv[i] - g[1] * g[2], (vv[i] - g[2] * g[2]).max(0.0) + LEVEL);
-            // The symmetric 3 x 3 inverse, by its cofactors
-            let (i0, i1, i2) = (d * f - e * e, c * e - b * f, b * e - c * d);
-            let det = (a * i0 + b * i1 + c * i2).max(1e-14);
-            let slope = [
-                i0 * with[0] + i1 * with[1] + i2 * with[2],
-                i1 * with[0] + (a * f - c * c) * with[1] + (b * c - a * e) * with[2],
-                i2 * with[0] + (b * c - a * e) * with[1] + (a * d - b * b) * with[2],
-            ].map(|s| s / det);
-            lines[3][i] = share - (0..3).map(|k| slope[k] * g[k]).sum::<f32>();
-            (lines[0][i], lines[1][i], lines[2][i]) = (slope[0], slope[1], slope[2]);
+        let w = self.grid.0;
+        let guide = Guide::new(&self.now.0, w);
+        for _ in 0..ROUNDS {
+            let lines = guide.fitted(&self.person, w);
+            guide.put_right(&mut self.person, &lines, w);
         }
-        let [ly, lu, lv, lw] = lines.map(|l| mean(&l));
-        let soft = (cut.soft > 0.0).then(|| mean(&mm));
+        let m = pulled_in(&self.person, w, cut.pull_in);
+        let lines = guide.fitted(&m, w);
+        let soft = (cut.soft > 0.0).then(|| mean(&mean(&m, w), w));
         let steep = 1.0 / (cut.ramp.1 - cut.ramp.0);
-        // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
-        let (inner, outer) = range_near(m, w);
-        self.lines.clear();
-        self.lines.extend((0..PIXELS).map(|i| {
-            let line = if outer[i] <= 0.05 || inner[i] >= 0.95 {
-                [0.0, 0.0, 0.0, inner[i].round()]
+        let (inner, outer) = range_near(&m, w);
+        self.edges.clear();
+        self.edges.extend((0..PIXELS).map(|i| {
+            // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
+            let edge = if outer[i] <= 0.05 || inner[i] >= 0.95 {
+                [0.0, 0.0, 0.0, inner[i].round(), 1.0, inner[i].round()]
             } else {
-                [ly[i] * steep, lu[i] * COLOUR * steep, lv[i] * COLOUR * steep, (lw[i] - cut.ramp.0) * steep]
+                let [y, u, v, _] = lines.of.each_ref().map(|l| l[i] * steep);
+                // What the line misses of the mask at this size, it misses at any
+                let level = m[i] - (0..3).map(|k| lines.of[k][i] * guide.own[k][i]).sum::<f32>();
+                [y, u * COLOUR, v * COLOUR, (level - cut.ramp.0) * steep, smooth(lines.explained[i], EXPLAINS_EDGE), m[i]]
             };
             match &soft {
-                None => line,
-                Some(soft) => {
-                    let kept = line.map(|v| v * (1.0 - cut.soft));
-                    [kept[0], kept[1], kept[2], kept[3] + soft[i] * cut.soft]
-                }
+                None => edge,
+                Some(soft) => softened(edge, soft[i], cut.soft),
             }
         }));
     }
 
     /// Sorts the gaps between the lines, so only the pixels along an edge are worked out one by one.
     fn sort_runs(&mut self) {
-        // The least and most a line can give for any colour
-        let reach: Vec<(f32, f32)> = self.lines.iter().map(|l| l[..3].iter().fold((l[3], l[3]), |(low, high), s| (low + s.min(0.0), high + s.max(0.0)))).collect();
+        // The least and most there can be of a person, whatever the colour
+        let reach: Vec<(f32, f32)> = self.edges.iter().map(|&[a, b, c, level, trust, mask]| {
+            let (low, high) = [a, b, c].iter().fold((level, level), |(low, high), s| (low + s.min(0.0), high + s.max(0.0)));
+            let outline = (mask - 0.5) / OUTLINE + 0.5;
+            let (low, high) = if trust >= 1.0 { (low, high) } else { (low.min(outline), high.max(outline)) };
+            (if mask >= INSIDE.1 { 1.0 } else { low }, if mask > INSIDE.0 { 1.0 } else { high })
+        }).collect();
         let (w, h) = self.grid;
         self.runs.resize_with(h + 1, Vec::new);
         for (row, runs) in self.runs.iter_mut().enumerate() {
@@ -524,8 +531,9 @@ impl PersonFinder {
         let (w, h) = places.grid;
         let at = place(y, places.size.1, h);
         let row = at as usize;
-        let rows = [row.saturating_sub(1), row.min(h - 1)].map(|r| &self.lines[r * w..][..w]);
-        shares(rows, at.fract(), run, places, edge);
+        let rows = [row.saturating_sub(1), row.min(h - 1)].map(|r| r * w..(r + 1) * w);
+        drawn_up(rows.map(|r| &self.edges[r]), at.fract(), run, places, &mut edge.edges);
+        shares(places.starts[run.from]..places.starts[run.to], edge);
     }
 
     /// How much of each pixel is person (0 to 255) in the last picture at any size, given its own colours there.
@@ -593,10 +601,109 @@ fn firm(sure: &[u8], w: usize) -> Plane {
     }).collect()
 }
 
+/// What an edge is drawn from, on its way to the plain soft mask by `by`.
+fn softened([y, u, v, level, trust, mask]: [f32; 6], soft: f32, by: f32) -> [f32; 6] {
+    let [y, u, v, level] = [y, u, v, level].map(|l| l * (1.0 - by));
+    // The outline and the inside are sharp of their own, so they go first
+    let sharp = (1.0 - 4.0 * by).max(0.0);
+    let kept = if soft >= INSIDE.1 { 1.0 } else { soft.min(INSIDE.0) };
+    [y, u, v, level + soft * by, 1.0 - (1.0 - trust) * sharp, kept + (mask - kept) * sharp]
+}
+
+/// The small picture ready for the guided filter: around every pixel a mask becomes one line of the picture's Y, U and V.
+struct Guide {
+    own: [Plane; 3],
+    means: [Plane; 3],
+    /// The inverse of how the three vary together: its six different numbers, row by row.
+    inverse: [Plane; 6],
+}
+
+/// A mask as lines of the picture's Y, U and V and an offset, and how much of the mask they explain, 0 to 1.
+struct Lines {
+    of: [Plane; 4],
+    explained: Plane,
+}
+
+impl Guide {
+    fn new(small: &[Vec<u8>; 3], w: usize) -> Guide {
+        let own = [(0, 1.0), (1, COLOUR), (2, COLOUR)].map(|(i, by)| small[i].iter().map(|p| f32::from(*p) * by / 255.0).collect::<Plane>());
+        let means = own.each_ref().map(|p| mean(p, w));
+        let mut inverse = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].map(|(a, b)| mean_of(&own[a], &own[b], w));
+        inverted(&mut inverse, &means);
+        Guide { own, means, inverse }
+    }
+
+    fn fitted(&self, mask: &[f32], w: usize) -> Lines {
+        let share = mean(mask, w);
+        let mut with = self.own.each_ref().map(|p| mean_of(p, mask, w));
+        let mut varies = mean_of(mask, mask, w);
+        let (mut level, mut explained) = (vec![0.0; PIXELS], vec![0.0; PIXELS]);
+        sloped(self, &share, &mut with, &mut level, &mut explained, &mut varies);
+        let [y, u, v] = with;
+        let (mut explained, varies) = (mean(&explained, w), mean(&varies, w));
+        explained.iter_mut().zip(&varies).for_each(|(e, v)| *e /= v.max(1e-4));
+        Lines { of: [y, u, v, level].map(|l| mean(&l, w)), explained }
+    }
+
+    /// The mask by the lines' word where they explain it, but only along its own edge.
+    fn put_right(&self, mask: &mut Plane, lines: &Lines, w: usize) {
+        let (inner, outer) = range_near(mask, w);
+        by_lines(self, lines, mask);
+        for ((m, inner), outer) in mask.iter_mut().zip(&inner).zip(&outer) {
+            *m = if *outer <= 0.05 { 0.0 } else if *inner >= 0.95 { 1.0 } else { *m };
+        }
+    }
+}
+
+avx2_too! {
+    /// From the means of the products to the inverse of how the three vary together, by its cofactors.
+    fn inverted(of: &mut [Plane; 6], means: &[Plane; 3]) {
+        let [a, b, c, d, e, f] = of.each_mut().map(|p| &mut p[..PIXELS]);
+        let [y, u, v] = means.each_ref().map(|p| &p[..PIXELS]);
+        for i in 0..PIXELS {
+            let (yy, yu, yv) = ((a[i] - y[i] * y[i]).max(0.0) + LEVEL, b[i] - y[i] * u[i], c[i] - y[i] * v[i]);
+            let (uu, uv, vv) = ((d[i] - u[i] * u[i]).max(0.0) + LEVEL, e[i] - u[i] * v[i], (f[i] - v[i] * v[i]).max(0.0) + LEVEL);
+            let (i0, i1, i2) = (uu * vv - uv * uv, yv * uv - yu * vv, yu * uv - yv * uu);
+            let by = 1.0 / (yy * i0 + yu * i1 + yv * i2).max(1e-14);
+            (a[i], b[i], c[i]) = (i0 * by, i1 * by, i2 * by);
+            (d[i], e[i], f[i]) = ((yy * vv - yv * yv) * by, (yu * yv - yy * uv) * by, (yy * uu - yu * yu) * by);
+        }
+    }
+}
+
+avx2_too! {
+    /// The lines from the means: `with` goes in as those of the mask times each colour and comes out as the slopes, `varies` as that of the mask's square and comes out as how much it varies.
+    fn sloped(guide: &Guide, share: &[f32], with: &mut [Plane; 3], level: &mut [f32], explained: &mut [f32], varies: &mut [f32]) {
+        let [a, b, c, d, e, f] = guide.inverse.each_ref().map(|p| &p[..PIXELS]);
+        let [y, u, v] = guide.means.each_ref().map(|p| &p[..PIXELS]);
+        let [sy, su, sv] = with.each_mut().map(|p| &mut p[..PIXELS]);
+        let (share, level, explained, varies) = (&share[..PIXELS], &mut level[..PIXELS], &mut explained[..PIXELS], &mut varies[..PIXELS]);
+        for i in 0..PIXELS {
+            let (wy, wu, wv) = (sy[i] - y[i] * share[i], su[i] - u[i] * share[i], sv[i] - v[i] * share[i]);
+            (sy[i], su[i], sv[i]) = (a[i] * wy + b[i] * wu + c[i] * wv, b[i] * wy + d[i] * wu + e[i] * wv, c[i] * wy + e[i] * wu + f[i] * wv);
+            level[i] = share[i] - sy[i] * y[i] - su[i] * u[i] - sv[i] * v[i];
+            explained[i] = sy[i] * wy + su[i] * wu + sv[i] * wv;
+            varies[i] -= share[i] * share[i];
+        }
+    }
+}
+
+avx2_too! {
+    fn by_lines(guide: &Guide, lines: &Lines, mask: &mut [f32]) {
+        let [y, u, v] = guide.own.each_ref().map(|p| &p[..PIXELS]);
+        let [a, b, c, d] = lines.of.each_ref().map(|p| &p[..PIXELS]);
+        let (explained, mask) = (&lines.explained[..PIXELS], &mut mask[..PIXELS]);
+        for i in 0..PIXELS {
+            let said = ((a[i] * y[i] + b[i] * u[i] + c[i] * v[i] + d[i] - PUT_RIGHT.0) / (PUT_RIGHT.1 - PUT_RIGHT.0)).clamp(0.0, 1.0);
+            mask[i] += (said - mask[i]) * smooth(explained[i], EXPLAINS_MASK);
+        }
+    }
+}
+
 avx2_too! {
     /// The mask with what is only half sure made one or the other, softly.
     fn decided(mask: &[f32]) -> Plane {
-        mask.iter().map(|m| ((m - DECIDED.0) / (DECIDED.1 - DECIDED.0)).clamp(0.0, 1.0)).map(|v| v * v * (3.0 - 2.0 * v)).collect()
+        mask.iter().map(|m| smooth(*m, DECIDED)).collect()
     }
 }
 

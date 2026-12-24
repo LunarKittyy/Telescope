@@ -15,9 +15,9 @@ fn figure(w: usize, h: usize, shift: f32) -> Frame {
     Frame::new(w as u32, h as u32, PixelFormat::I420, data)
 }
 
-/// A finder whose lines come from this mask instead of the model's.
+/// A finder whose edges come from this mask instead of the model's.
 fn fitted(frame: &Frame, mask: Vec<f32>, cut: &PersonCut) -> PersonFinder {
-    let mut finder = PersonFinder { grid: (WIDTH, HEIGHT), now: (small_yuv(frame, WIDTH, HEIGHT).unwrap(), Vec::new()), person: pulled_in(&mask, WIDTH, cut.pull_in), ..PersonFinder::default() };
+    let mut finder = PersonFinder { grid: (WIDTH, HEIGHT), now: (small_yuv(frame, WIDTH, HEIGHT).unwrap(), Vec::new()), person: mask, ..PersonFinder::default() };
     finder.fit(cut);
     finder.sort_runs();
     finder
@@ -228,6 +228,48 @@ fn nothing_away_from_the_masks_edge_is_shown_for_its_colour() {
     let near = [0; 3].iter().fold(mask, |near, _| range_near(&near, WIDTH).1);
     let shown = (0..1280 * 720).filter(|i| near[i / 1280 / 5 * WIDTH + i % 1280 / 5] == 0.0 && share[*i] > 0).count();
     assert_eq!(shown, 0);
+}
+
+/// A 1280 x 720 picture with each pixel's luma by its place, no colour in it.
+fn drawn(luma: impl Fn(usize, usize) -> u8) -> Frame {
+    let mut data = vec![128; PixelFormat::I420.size(1280, 720)];
+    data[..1280 * 720].iter_mut().enumerate().for_each(|(i, v)| *v = luma(i % 1280, i / 1280));
+    Frame::new(1280, 720, PixelFormat::I420, data)
+}
+
+/// A mask that is person from this column of the small picture on.
+fn from_column(column: usize) -> Vec<f32> {
+    (0..PIXELS).map(|i| f32::from(u8::from(i % WIDTH >= column))).collect()
+}
+
+#[test]
+fn a_person_in_the_walls_own_colour_keeps_a_crisp_outline() {
+    let frame = drawn(|_, _| 120);
+    let share = share(&fitted(&frame, from_column(128), &PersonCut::default()), &frame);
+    let row = &share[360 * 1280..][..1280];
+    assert!(row[..636].iter().all(|v| *v == 0) && row[644..].iter().all(|v| *v == 255), "{:?}", &row[630..650]);
+}
+
+#[test]
+fn the_edge_is_where_a_half_covered_pixel_of_the_mask_puts_it() {
+    for covered in [0.3, 0.5, 0.7] {
+        // Five pixels of the picture to one of the mask, and the figure begins this far into column 128
+        let begins = 645 - (covered * 5.0) as usize;
+        let frame = drawn(|x, _| if x >= begins { 60 } else { 190 });
+        let mut mask = from_column(129);
+        mask.iter_mut().skip(128).step_by(WIDTH).for_each(|m| *m = covered);
+        let share = share(&fitted(&frame, mask, &PersonCut::default()), &frame);
+        let row = &share[360 * 1280..][..1280];
+        assert!(row[begins - 1] < 30 && row[begins] > 225, "{covered}: {:?}", &row[begins - 5..begins + 5]);
+    }
+}
+
+#[test]
+fn a_bright_strand_well_inside_never_lets_the_room_through() {
+    // The strand has the wall's colour, eight pixels of the mask from the edge
+    let frame = drawn(|x, _| if x < 640 || (680..684).contains(&x) { 190 } else { 60 });
+    let share = share(&fitted(&frame, from_column(128), &PersonCut::default()), &frame);
+    assert!(share.iter().enumerate().all(|(i, v)| i % 1280 < 650 || *v == 255));
 }
 
 #[test]
