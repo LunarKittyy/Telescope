@@ -278,6 +278,10 @@ pub struct FakeHost {
     pub hidden_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// What stream_on_camera() answers, as (slot, source id, width, height).
     pub cameras: Vec<(u32, String, Option<u32>, Option<u32>)>,
+    /// What cameras() answers: every source there is.
+    pub all_cameras: Vec<crate::joined::CameraInfo>,
+    /// What show_picture() last said.
+    pub picture: Option<crate::joined::PictureNow>,
     /// Streams is_streaming_from() says run, besides the focused one while streaming.
     pub live: Vec<String>,
     /// What frames() hands out in place of stream_frames, for a test that changes the frames as it goes.
@@ -532,6 +536,12 @@ impl HostSources for FakeHost {
     fn stream_source(&mut self, source_id: &str) {
         self.note(format!("stream_source {source_id}"));
     }
+    fn cameras(&self) -> Vec<crate::joined::CameraInfo> {
+        self.all_cameras.clone()
+    }
+    fn use_in_picture(&mut self, source_id: Option<&str>, on: bool) {
+        self.note(format!("use_in_picture {} {on}", source_id.unwrap_or("a new source")));
+    }
 }
 
 impl HostShell for FakeHost {
@@ -658,6 +668,12 @@ impl HostUi for FakeHost {
     }
     fn open_window(&mut self, id: &str, window: &crate::ui::WindowSpec) {
         self.note(format!("open_window {id} {}", window.ui.component));
+    }
+    fn show_picture(&mut self, now: &crate::joined::PictureNow) {
+        self.picture = Some(now.clone());
+    }
+    fn open_picture(&mut self) {
+        self.note("open_picture");
     }
     fn offer_bar_stats(&mut self, stats: &[crate::bar::BarStat]) {
         self.bar_offers = stats.to_vec();

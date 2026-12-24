@@ -1,5 +1,4 @@
 // The picture the graphics card makes of several cameras against the processor's: the same bytes, but where a sample is only part covered (rounded corners, fades, the colour of a box with an odd edge) each layer may round by one.
-use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use telescope_core::balance::{Balance, Place};
@@ -333,7 +332,7 @@ impl Two {
         plugin.setup(&mut host);
         plugin.on_stream_start(&mut host, &StreamInfo { source_id: "a".into(), url: "u".into(), session: 0 });
         plugin.set_layout(&mut host, Layout::of(vec![boxed("a", 0.0, 0.0, 0.5, 1.0), boxed("b", 0.5, 0.0, 0.5, 1.0)]));
-        plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(true)] });
+        plugin.on_ui(&mut host, &UiEvent { ui: "editor".into(), callback: "put-on".into(), args: Vec::new() });
         let slots = [store.new_slot(), store.new_slot()];
         store.set_streams(["a", "b"].iter().zip(&slots).map(|(id, s)| (id.to_string(), id.to_string(), s.clone())).collect());
         let mut pipeline = |id: &str| {

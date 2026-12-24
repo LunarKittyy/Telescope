@@ -33,6 +33,7 @@ pub mod hold;
 pub mod host;
 pub mod i18n;
 pub mod image;
+pub mod joined;
 pub mod json;
 pub mod lan;
 pub mod launch;

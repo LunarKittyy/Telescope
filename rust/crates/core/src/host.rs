@@ -641,6 +641,13 @@ pub trait HostSources {
     fn add_stream_source(&mut self, source: Arc<dyn StreamSource>);
     fn remove_stream_source(&mut self, source_id: &str);
     fn stream_source(&mut self, source_id: &str);
+    /// Every source there is, those the person uses first (Event::Custom CAMERAS_CHANGED says when this is another list).
+    fn cameras(&self) -> Vec<crate::joined::CameraInfo> {
+        Vec::new()
+    }
+    /// A camera runs for the joined picture from now on, without a virtual camera of its own, or isn't wanted there any more. None: the
+    /// person adds a source first, which then is that camera.
+    fn use_in_picture(&mut self, _source_id: Option<&str>, _on: bool) {}
 }
 
 /// The window around the plugins: banners, notifications, the tray and quitting.
@@ -728,6 +735,10 @@ pub trait HostUi {
     fn open_window(&mut self, _id: &str, _window: &crate::ui::WindowSpec) {}
     /// Closes this plugin's window with this id, if it's open ("closed" still comes).
     fn close_window(&mut self, _id: &str) {}
+    /// What this plugin's joined picture is like now (Plugin::joined_picture).
+    fn show_picture(&mut self, _now: &crate::joined::PictureNow) {}
+    /// Opens the Cameras window on this plugin's picture editor.
+    fn open_picture(&mut self) {}
     /// The readouts this plugin can put in the bottom bar, as they read now; each call replaces the last. A pinned one shows its value
     /// and one with an empty value takes no room. Offer nothing (or switch the plugin off) and its pins vanish quietly, to come back
     /// with the plugin. The ids are kept in the settings, so they stay the same from run to run.
