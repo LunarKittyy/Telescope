@@ -138,7 +138,8 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     // And what closing them further gains once every button is its icon, which is the room the Plugins button takes
     let right = headers.iter().filter(|h| h.right).count().saturating_sub(1);
     out.push_str(&format!("    property <length> bar-tighten: {} * Theme.u(2);\n", left + right + 6));
-    out.push_str(&format!("    property <int> bar-missing: {};\n", 4usize.saturating_sub(left + right)));
+    // The Plugins button is 18 units and a gap of 4, so 11 gaps have to close by 2 each: these and the picker's own, or the picker gives the rest
+    out.push_str(&format!("    property <int> bar-missing: {};\n", 11usize.saturating_sub(left + right + 6 + 1)));
 
     // The header
     let header = |right: bool| -> String {
