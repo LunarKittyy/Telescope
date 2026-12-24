@@ -7,6 +7,7 @@ mod address;
 mod client;
 mod hls;
 mod http;
+mod lookup;
 mod multipart;
 mod playlist;
 
@@ -440,8 +441,8 @@ impl NetworkSource {
     fn open_http(&self, url: &str, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let wanted = unpack_camera_fit(self.canvas.load(Ordering::Relaxed)).unwrap_or(AUTO_SIZE);
         let opened = Client::new(url).and_then(|(client, url)| {
-            let stop = client.stop.clone();
-            open.watch(move || stop.store(true, Ordering::SeqCst));
+            let stop = client.stopper();
+            open.watch(move || stop.stop());
             let stream = match http::open(&client, &url, wanted)? {
                 Opened::Pictures(feed) => return Ok((Codec::Mjpeg, feed)),
                 Opened::Video(stream) => stream,

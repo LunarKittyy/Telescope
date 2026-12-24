@@ -1,6 +1,7 @@
 //! What every request for an HTTP stream goes through, the first address as well as each part of a playlist: time limits, the login (Basic
 //! or Digest) and redirects. Only http(s) addresses are asked, and the login only goes to the server it was typed for.
 
+use super::lookup::Lookup;
 use base64::Engine;
 use sha2::Digest as _;
 use std::io::{Cursor, Read};
@@ -9,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::media::FeedStopper;
 use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, LOCATION, RANGE, USER_AGENT, WWW_AUTHENTICATE};
+use ureq::unversioned::transport::DefaultConnector;
 use url::Url;
 
 /// How long a connect or a wait for the next bytes may take before the camera counts as gone.
@@ -268,22 +270,21 @@ pub struct Body {
     /// Bytes looked at already and put back.
     head: Cursor<Vec<u8>>,
     body: Box<dyn Read + Send + Sync>,
-    stop: Arc<AtomicBool>,
+    stopped: Arc<AtomicBool>,
     pub by: Option<Instant>,
 }
 
 impl Read for Body {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if self.stop.load(Ordering::SeqCst) {
-            return Err(HttpError::Stopped.into());
-        }
         if self.by.is_some_and(|by| Instant::now() > by) {
             return Err(std::io::Error::other("a picture took too long to arrive"));
         }
-        match self.head.read(buf) {
-            Ok(0) => self.body.read(buf),
+        let read = match self.head.read(buf) {
+            Ok(0) if !self.stopped.load(Ordering::SeqCst) => self.body.read(buf),
             read => read,
-        }
+        };
+        // A connection cut by a Stop can look like the end of the answer
+        if self.stopped.load(Ordering::SeqCst) { Err(HttpError::Stopped.into()) } else { read }
     }
 }
 
@@ -299,7 +300,7 @@ impl Body {
 pub struct Client {
     agent: ureq::Agent,
     login: Arc<Option<Login>>,
-    pub stop: Arc<AtomicBool>,
+    stopped: Arc<AtomicBool>,
     /// What went wrong last, for the card: FFmpeg, which reads what comes through here, can't say.
     last_error: Arc<Mutex<Option<HttpError>>>,
 }
@@ -307,9 +308,13 @@ pub struct Client {
 impl Client {
     /// For an address as typed, which comes back without its login.
     pub fn new(url: &str) -> Result<(Client, Url), HttpError> {
+        Client::with(url, Lookup::default())
+    }
+
+    fn with(url: &str, lookup: Lookup) -> Result<(Client, Url), HttpError> {
         let url = Url::parse(url).map_err(|_| HttpError::Unreachable("the address makes no sense".into()))?;
         let (url, login) = Login::split(&url);
-        let agent = ureq::Agent::config_builder()
+        let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .proxy(None)
             // Followed in get(), which knows where the login may go
@@ -319,17 +324,17 @@ impl Client {
             .timeout_send_request(Some(TIMEOUT))
             .timeout_recv_response(Some(TIMEOUT))
             .timeout_per_read(Some(TIMEOUT))
-            .build()
-            .into();
-        Ok((Client { agent, login: Arc::new(login), stop: Arc::default(), last_error: Arc::default() }, url))
+            .build();
+        let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), lookup);
+        Ok((Client { agent, login: Arc::new(login), stopped: Arc::default(), last_error: Arc::default() }, url))
     }
 
     pub fn stopped(&self) -> bool {
-        self.stop.load(Ordering::SeqCst)
+        self.stopped.load(Ordering::SeqCst)
     }
 
     pub fn stopper(&self) -> Stop {
-        Stop(self.stop.clone())
+        Stop(self.stopped.clone(), self.agent.clone())
     }
 
     /// Waits this long, or until a Stop, which is an error.
@@ -379,6 +384,7 @@ impl Client {
                 let text = match e {
                     // Has the address in it, which may hold a token
                     ureq::Error::BadUri(_) => "the address makes no sense".into(),
+                    ureq::Error::Other(why) => why.to_string(),
                     e => e.to_string(),
                 };
                 if text.to_ascii_lowercase().contains("certificate") { HttpError::Certificate } else { HttpError::Unreachable(text) }
@@ -389,7 +395,7 @@ impl Client {
                 200..=299 => {
                     let is_file = header(CONTENT_LENGTH).is_some() && ["accept-ranges", "last-modified", "etag"].iter().any(|name| answer.headers().contains_key(*name));
                     let content_type = header(CONTENT_TYPE).unwrap_or("").to_string();
-                    let body = Body { head: Cursor::default(), body: Box::new(answer.into_body().into_reader()), stop: self.stop.clone(), by: None };
+                    let body = Body { head: Cursor::default(), body: Box::new(answer.into_body().into_reader()), stopped: self.stopped.clone(), by: None };
                     return Ok(Answer { url, content_type, is_file, partial: status == 206, body });
                 }
                 301 | 302 | 303 | 307 | 308 => {
@@ -414,11 +420,13 @@ impl Client {
     }
 }
 
-pub struct Stop(Arc<AtomicBool>);
+/// Ends the requests of a client, one the server holds included. Only a lookup or a connect goes on until its time limit.
+pub struct Stop(Arc<AtomicBool>, ureq::Agent);
 
 impl FeedStopper for Stop {
     fn stop(&self) {
         self.0.store(true, Ordering::SeqCst);
+        self.1.clone().shutdown();
     }
 }
 
@@ -458,6 +466,20 @@ mod tests {
         assert!(same("http://cam/video", "https://cam/video") && same("http://CAM:80/", "http://cam/x"));
         assert!(!same("https://cam/video", "http://cam/video") && !same("https://cam/", "https://cam:8443/"));
         assert!(!same("http://cam/", "https://other/"));
+    }
+
+    #[test]
+    fn a_public_server_cant_send_requests_into_the_home_network() {
+        let (port, seen) = super::super::http_tests::serve(|_| b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".to_vec());
+        let lookup = Lookup { from_home: std::sync::OnceLock::from(false), ..Lookup::default() };
+        let (client, _) = Client::with("http://example.com/live.m3u8", lookup).unwrap();
+        for host in ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]", "2130706433"] {
+            let error = client.get(&Url::parse(&format!("http://{host}:{port}/")).unwrap(), None).err().unwrap();
+            assert!(error.to_string().contains("home network"), "{host}: {error}");
+        }
+        assert!(seen.lock().unwrap().is_empty());
+        let (client, url) = Client::new(&format!("http://localhost:{port}/")).unwrap();
+        assert!(client.get(&url, None).is_ok() && client.get(&Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), None).is_ok());
     }
 
     #[test]

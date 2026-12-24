@@ -3,7 +3,7 @@
 use super::client::{Client, HttpError};
 use super::hls::{self, Hls};
 use super::http_tests::{reply, serve};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -191,9 +191,74 @@ fn a_stop_ends_the_wait_for_the_next_part() {
     pieces(&mut hls, 3);
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(100));
-        client.stop.store(true, Ordering::SeqCst);
+        client.stopper().stop();
     });
     let began = std::time::Instant::now();
     assert!(hls.read(&mut [0; 64]).is_err());
     assert!(began.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn a_stop_ends_a_request_the_server_holds() {
+    // The first says nothing to a request for a part, the second nothing to one for the next low-latency playlist, the third stops in the middle of a part
+    let low = "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES\n#EXT-X-PART-INF:PART-TARGET=0.2\n#EXT-X-PART:DURATION=0.2,URI=\"a\",INDEPENDENT=YES\n";
+    for (list, held, start) in [("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\na\n", "/a", ""), (low, "/x?_HLS", ""), ("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\na\n", "/a", "HTTP/1.1 200 OK\r\n\r\n[a")] {
+        let port = holding(list, held, start);
+        let (mut hls, _, client) = open(&format!("http://127.0.0.1:{port}/x")).unwrap();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            client.stopper().stop();
+        });
+        let began = std::time::Instant::now();
+        let mut buf = [0; 64];
+        while hls.read(&mut buf).is_ok() {
+            hls.next_piece();
+        }
+        assert!((Duration::from_millis(290)..Duration::from_secs(2)).contains(&began.elapsed()), "{held}: {:?}", began.elapsed());
+    }
+}
+
+/// A server that sends no more than `start` in answer to requests beginning with `held`, and holds on to them.
+fn holding(list: &'static str, held: &'static str, start: &'static str) -> u16 {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let mut kept = Vec::new();
+        for mut conn in listener.incoming().flatten() {
+            let mut request = [0; 2048];
+            let n = conn.read(&mut request).unwrap_or(0);
+            let asked = String::from_utf8_lossy(&request[..n]).into_owned();
+            if path(&asked).starts_with(held) {
+                let _ = conn.write_all(start.as_bytes());
+                kept.push(conn);
+            } else {
+                let _ = conn.write_all(&if path(&asked) == "/a" { reply("200 OK", "", b"[a]") } else { playlist(list.into()) });
+            }
+        }
+    });
+    port
+}
+
+#[test]
+fn a_lower_quality_that_cant_be_had_is_no_end() {
+    let asked = Arc::new(AtomicU64::new(0));
+    let (loads, tries) = (AtomicU64::new(0), asked.clone());
+    let (port, _) = serve(move |request| match path(request) {
+        "/x" => playlist("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9,RESOLUTION=1920x1080\nhigh.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5,RESOLUTION=640x360\nlow.m3u8\n".into()),
+        // There from the third time on
+        "/low.m3u8" if tries.fetch_add(1, Ordering::SeqCst) < 2 => reply("503 Busy", "", b""),
+        list if list.ends_with(".m3u8") => {
+            let first = loads.fetch_add(1, Ordering::SeqCst);
+            playlist(format!("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:{first}\n{}", (first..first + 4).map(|n| format!("#EXTINF:0.05,\n{}{n}\n", &list[1..2])).collect::<String>()))
+        }
+        part => {
+            if part.starts_with("/h") {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            reply("200 OK", "", format!("[{}]", &part[1..2]).as_bytes())
+        }
+    });
+    let (mut hls, ..) = open(&format!("http://127.0.0.1:{port}/x")).unwrap();
+    let text: String = pieces(&mut hls, 27).into_iter().map(|(_, text)| text).collect();
+    assert!(text.starts_with("[h][h][h][h][h][h]") && text.ends_with("[l][l]"), "{text}");
 }
