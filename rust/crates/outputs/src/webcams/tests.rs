@@ -460,6 +460,59 @@ fn other_loopback_cameras_can_be_let_in_for_testing_but_never_virtual_ones() {
 
 #[cfg(unix)]
 #[test]
+fn obss_camera_is_listed_only_while_obs_sends_to_it() {
+    let root = sysfs();
+    let (obs, own) = (node(&root, "video10", "OBS Virtual Camera", true), node(&root, "video11", "Telescope", true));
+    let (mut s, rig) = scanner(&root, false);
+    let sending = |modes: Vec<Mode>| answer("v4l2 loopback", "OBS Virtual Camera", true, modes);
+    rig.answers.lock().unwrap().insert("video10".into(), sending(vec![Mode::new("YUYV", 1920, 1080, &[60.0])]));
+    let set = |folder: &Path, state: &str, format: &str| {
+        std::fs::write(folder.join("state"), state).unwrap();
+        std::fs::write(folder.join("format"), format).unwrap();
+    };
+    set(&obs, "output\n", "");
+    set(&own, "capture\n", "YUYV:1920x1080@30\n");
+    assert!(s.scan().is_empty() && rig.opened.lock().unwrap().is_empty());
+    set(&obs, "capture\n", "YUYV:1920x1080@60\n");
+    let listed = [dev(OBS_KEY, "OBS Virtual Camera", "/dev/video10")];
+    assert_eq!(s.scan(), listed);
+    assert_eq!(s.scan(), listed);
+    assert_eq!(*rig.opened.lock().unwrap(), ["video10"], "asked once, and Telescope's own never");
+    // OBS came back with another size
+    set(&obs, "capture\n", "YUYV:1280x720@30\n");
+    rig.answers.lock().unwrap().insert("video10".into(), sending(vec![Mode::new("YUYV", 1280, 720, &[30.0])]));
+    assert_eq!(s.scan()[0].modes, [Mode::new("YUYV", 1280, 720, &[30.0])]);
+    // Another program reads the node and nothing sends to it
+    set(&obs, "output\n", "YUYV:1280x720@30\n");
+    assert!(s.scan().is_empty());
+    // An older v4l2loopback has no state
+    std::fs::remove_file(obs.join("state")).unwrap();
+    assert_eq!(s.scan().len(), 1);
+    std::fs::write(obs.join("format"), "").unwrap();
+    assert!(s.scan().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_loopback_camera_is_there_only_while_something_sends_to_it() {
+    let root = sysfs();
+    let folder = node(&root, "video10", "OBS Virtual Camera", true);
+    node(&root, "video0", "HD Webcam", false);
+    let dev = root.join("dev");
+    std::fs::create_dir_all(&dev).unwrap();
+    let path = |name: &str| dev.join(name).to_string_lossy().to_string();
+    for name in ["video0", "video10"] {
+        std::fs::write(path(name), "").unwrap();
+    }
+    std::fs::write(folder.join("state"), "output\n").unwrap();
+    assert!(node_there(&root, &path("video0")) && !node_there(&root, &path("video10")) && !node_there(&root, &path("video1")));
+    std::fs::write(folder.join("state"), "capture\n").unwrap();
+    assert!(node_there(&root, &path("video10")));
+    assert!(is_loopback(&root, &path("video10")) && !is_loopback(&root, &path("video0")));
+}
+
+#[cfg(unix)]
+#[test]
 fn who_uses_finds_the_program_holding_the_device() {
     // The temp folder is a link on macOS, and who_uses follows links
     let dir = std::fs::canonicalize(telescope_core::testing::scratch_dir("proc")).unwrap();
