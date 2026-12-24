@@ -37,6 +37,8 @@ pub const FALLBACK_FPS: u64 = 30;
 /// What the Telescope camera opens at before any stream has said how big it is (vcam.DEFAULT_SIZE).
 pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 const STALE_NS: u64 = (STALE_S * 1e9) as u64;
+/// How long the picture's cameras may take to start before the one it was put on over goes away without them.
+const KEEP_NS: u64 = 10_000_000_000;
 const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave.");
 
 /// What the card calls a kind of transition.
@@ -82,12 +84,18 @@ pub(crate) struct Hub {
     /// What the step last handed on in the target stream, laid out or not.
     pub(crate) handed: Option<PipelineFrame>,
     pub(crate) last_picture_at: Option<u64>,
+    /// Until when the target stream's own picture stays out though the layout doesn't have it: it was there when the picture was put on.
+    keep_until: Option<u64>,
     /// The frames the clock last drew from, so it doesn't draw the same picture again.
     fallback_key: Option<BTreeSet<(String, Option<u64>)>>,
     pub(crate) compositor: Compositor,
     shut: bool,
     /// How often the clock woke to draw, for the tests.
     pub(crate) ticks: u64,
+}
+
+fn has_tile(layout: &Layout, source_id: &str) -> bool {
+    layout.tiles.iter().any(|tile| tile.source_id == source_id)
 }
 
 pub(crate) struct Shared {
@@ -186,11 +194,13 @@ impl Shared {
     }
 
     /// Whether the layout goes out in place of the target stream's own picture: with two of its streams there. A target that isn't one of
-    /// them only carries the picture and isn't shown for want of the others.
-    fn draws<T>(hub: &Hub, frames: &std::collections::BTreeMap<String, T>) -> bool {
+    /// them only carries the picture and isn't shown for want of the others, unless it already was when the picture was put on.
+    fn draws<T>(hub: &Hub, frames: &std::collections::BTreeMap<String, T>, now: u64) -> bool {
         let live = hub.compositor.live_tiles(frames);
-        let carries = hub.target.as_ref().is_some_and(|t| hub.compositor.layout().is_some_and(|l| !l.tiles.is_empty() && !l.tiles.iter().any(|tile| tile.source_id == *t)));
-        live >= 2 || (carries && (live == 1 || hub.last_picture_at.is_some()))
+        let layout = hub.target.as_ref().and_then(|t| hub.compositor.layout().filter(|l| !has_tile(l, t)));
+        // One that never had a tile is no layout yet
+        let starts = |l: &Layout| !l.tiles.is_empty() && hub.keep_until.is_none_or(|until| now >= until);
+        live >= 2 || layout.is_some_and(|l| live == 1 || hub.last_picture_at.is_some() || starts(l))
     }
 
     /// frames() for the card to draw from: every other stream's newest picture where it is, with the target stream's own size and stamps.
@@ -215,7 +225,7 @@ impl Shared {
         // Asked before the pictures are taken, as in frames()
         let owing = self.store().streams_owing_hiding();
         let (sizes, others) = self.pictures(&hub, Some(frame), now);
-        if !Self::draws(&hub, &sizes) {
+        if !Self::draws(&hub, &sizes, now) {
             return Composition::Leave;
         }
         // One still from before a hiding is blurred by the processor, never drawn from the card as it is
@@ -254,7 +264,7 @@ impl Shared {
         let now = monotonic_ns();
         (hub.main_frame, hub.main_entered) = (Some((frame.clone().into(), now)), entered);
         let frames = self.frames(&hub, Some(frame), now);
-        let out = if Self::draws(&hub, &frames) { hub.compositor.render(&frames, frame.format) } else { None };
+        let out = if Self::draws(&hub, &frames, now) { hub.compositor.render(&frames, frame.format) } else { None };
         let Some(mut out) = out else {
             hub.handed = Some(frame.clone().into());
             return;
@@ -463,7 +473,7 @@ impl CompositePlugin {
     pub fn with(reader: PictureReader, outputs: Option<Arc<dyn Outputs>>) -> CompositePlugin {
         let camera_label = outputs.map_or_else(|| "Telescope".to_string(), |o| o.slot_label(0));
         let hub = Hub {
-            on: false, target: None, main_frame: None, main_entered: None, composing: None, handed: None, last_picture_at: None, fallback_key: None,
+            on: false, target: None, main_frame: None, main_entered: None, composing: None, handed: None, last_picture_at: None, keep_until: None, fallback_key: None,
             compositor: Compositor::new(reader.clone()), shut: false, ticks: 0,
         };
         let shared = Arc::new(Shared { hub: Mutex::new(hub), gate: RwLock::new((false, None)), fed_at: AtomicU64::new(0), wake: Condvar::new(), store: Mutex::new(Arc::new(NoFrames)) });
@@ -514,6 +524,7 @@ impl CompositePlugin {
         // A new background picture is read before the lock, which every frame going out waits for
         let wanted = if on { self.shared.hub().compositor.background_wanted(&shown, size) } else { None };
         let made = wanted.map(|kept| make_background(&self.reader, kept, &shown, size));
+        let own_is_out = self.target.is_some() && self.shared.newest(self.target.as_deref()).is_some();
         let mut hub = self.shared.hub();
         if let Some(made) = made {
             hub.compositor.take_background(made);
@@ -526,9 +537,12 @@ impl CompositePlugin {
             }
             // a held fallback picture was drawn with the old layout, and the clock can't cache one from it before this plan is in
             hub.fallback_key = None;
+            if !hub.on && own_is_out && self.target.as_ref().is_some_and(|t| !has_tile(&shown, t)) {
+                hub.keep_until = Some(monotonic_ns() + KEEP_NS);
+            }
         } else {
             hub.compositor = Compositor::new(self.reader.clone());
-            hub.last_picture_at = None;
+            (hub.last_picture_at, hub.keep_until) = (None, None);
         }
         hub.on = on;
         self.shared.set_gate(Some(on), None);
@@ -543,7 +557,7 @@ impl CompositePlugin {
             hub.target = target.clone();
             self.shared.set_gate(None, Some(target.clone()));
             // another stream's frame isn't this one's
-            (hub.main_frame, hub.handed, hub.fallback_key) = (None, None, None);
+            (hub.main_frame, hub.handed, hub.fallback_key, hub.keep_until) = (None, None, None, None);
             // and neither is its stamp, which would hold back the new target's first stall redraw
             self.shared.fed_at.store(0, Ordering::Relaxed);
             drop(hub);
@@ -1209,6 +1223,12 @@ impl Plugin for CompositePlugin {
             }
             _ => {}
         }
+    }
+
+    /// The stream that is about to take the Telescope camera is known before its first picture goes there.
+    fn on_stream_starting(&mut self, host: &mut dyn Host) {
+        self.catch_up(host);
+        self.follow_camera(host);
     }
 
     fn on_stream_start(&mut self, host: &mut dyn Host, _stream: &StreamInfo) {

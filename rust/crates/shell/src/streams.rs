@@ -519,7 +519,7 @@ impl Window {
             let worker_can = session.worker.is_none() || self.worker_of(src).is_some_and(|w| w.inner.can_hand_over());
             !src.recovering() && worker_can && src.kind.as_phone().is_some_and(|p| !p.handing_over())
         }).map(|x| x.id_str().to_string()).collect();
-        st.streams.cameras = s.streams.iter().filter(|x| x.has_session()).map(|src| {
+        st.streams.cameras = s.streams.iter().filter(|x| x.has_session()).chain(flow.opening.borrow().as_ref().filter(|x| !x.has_session())).map(|src| {
             let slot = src.slot();
             crate::shell::CameraUse {
                 source_id: src.id_str().to_string(),

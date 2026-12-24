@@ -1113,3 +1113,92 @@ fn a_picture_from_before_blur_now_is_never_drawn_from_the_card() {
     assert_eq!(drawn(&mut step, 8), None, "its hidden one came out just after this one was taken");
     assert_eq!(drawn(&mut step, 9), Some(1));
 }
+
+impl Rig {
+    /// Ready for a stream of a, which has no tile in the layout of b and c. Nothing streams yet.
+    fn hidden_carrier(on: bool) -> Rig {
+        let mut r = rig();
+        r.host.cameras.clear();
+        r.plugin.on_event(&mut r.host, &Event::StreamsChanged { count: 0 });
+        let layout = Layout::of(vec![Tile::boxed("b", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("c", "", 0.5, 0.0, 0.5, 1.0)]);
+        r.plugin.set_layout(&mut r.host, layout);
+        r.switch(on);
+        r
+    }
+
+    fn a_starts(&mut self) {
+        self.host.cameras = vec![(0, "a".into(), None, None)];
+        self.plugin.on_stream_starting(&mut self.host);
+    }
+
+    fn has_picture_of_a(&self) {
+        *self.store.frames.lock().unwrap() = vec![stream("a", "Phone A", numbered(white(), 1, monotonic_ns()))];
+    }
+
+    /// Whether a's own picture goes out, by way of the processor and of the card.
+    fn shows_a(&mut self) -> (bool, bool) {
+        let by_step = same(&self.process(&white(), "a"), &white()) || self.process(&white(), "a").data[..16].iter().all(|b| *b > 200);
+        let Some(FrameStep::Cpu(mut step)) = self.plugin.frame_step() else { panic!("no step") };
+        let by_card = match step.compose(&white(), &Ctx("a".into())) {
+            telescope_core::frame::Composition::Leave => true,
+            telescope_core::frame::Composition::Draw { pictures, .. } => pictures.iter().any(|(id, _)| id == "a"),
+            telescope_core::frame::Composition::Process => panic!("the card can draw it"),
+        };
+        (by_step, by_card)
+    }
+}
+
+fn white() -> Frame {
+    Frame::new(320, 180, PixelFormat::I420, vec![235; PixelFormat::I420.size(320, 180)])
+}
+
+#[test]
+fn a_stream_that_starts_with_the_picture_on_never_shows_the_camera_taken_out_of_it() {
+    let mut r = Rig::hidden_carrier(true);
+    r.a_starts();
+    assert_eq!(r.shows_a(), (false, false), "the first frame, with no other camera there yet");
+    r.has_picture_of_a();
+    r.plugin.on_event(&mut r.host, &Event::StreamsChanged { count: 1 });
+    assert_eq!(r.shows_a(), (false, false));
+    // The clock has nothing to draw over it with, and leaves what's there
+    assert!(!r.draw_stalled(monotonic_ns() + SECOND) && r.store.replaced.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_picture_put_on_over_a_camera_people_see_leaves_it_until_the_others_are_there() {
+    let mut r = Rig::hidden_carrier(false);
+    r.a_starts();
+    r.has_picture_of_a();
+    assert_eq!(r.shows_a(), (true, true));
+    r.switch(true);
+    assert_eq!(r.shows_a(), (true, true), "not dark while the others start");
+    r.plugin.set_layout(&mut r.host, r.plugin.layout().clone());
+    assert_eq!(r.shows_a(), (true, true), "an edit doesn't end that");
+    r.store.frames.lock().unwrap().push(stream("b", "Phone B", numbered(white(), 2, monotonic_ns())));
+    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("no step") };
+    assert!(matches!(step.compose(&white(), &Ctx("a".into())), telescope_core::frame::Composition::Draw { .. }), "one of them is there");
+    r.store.frames.lock().unwrap().pop();
+    assert_eq!(r.shows_a(), (false, false), "and from then on it's the picture");
+}
+
+#[test]
+fn cameras_that_never_start_dont_leave_the_one_taken_out_up_for_good() {
+    let mut r = Rig::hidden_carrier(false);
+    r.a_starts();
+    r.has_picture_of_a();
+    r.switch(true);
+    r.plugin.shared.hub().keep_until = Some(monotonic_ns() - 1);
+    assert_eq!(r.shows_a(), (false, false));
+}
+
+#[test]
+fn a_camera_taken_out_while_it_is_the_only_one_there_is_gone_at_once() {
+    let mut r = Rig::hidden_carrier(false);
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("a", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("b", "", 0.5, 0.0, 0.5, 1.0)]));
+    r.a_starts();
+    r.has_picture_of_a();
+    r.switch(true);
+    assert_eq!(r.shows_a(), (true, true), "alone in its layout it has the camera to itself");
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("b", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("c", "", 0.5, 0.0, 0.5, 1.0)]));
+    assert_eq!(r.shows_a(), (false, false));
+}

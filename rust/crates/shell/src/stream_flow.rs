@@ -135,6 +135,8 @@ pub struct StreamFlow {
     pub mic_only: Rc<RefCell<BTreeSet<String>>>,
     /// Source id: the banner action to tell once the panels show it, as it starts next to the others.
     befores: BTreeMap<String, (String, String)>,
+    /// The stream whose worker is just being made: it's on its virtual camera already, for the plugins told of it first.
+    pub opening: RefCell<Option<SourceRef>>,
     /// What asked for the next stop, for the log. A stop nobody labelled is a restart.
     pub stop_reason: &'static str,
 }
@@ -518,7 +520,10 @@ impl StreamFlow {
         let params = source.kind.stream_params();
         let slot = source.slot();
         let canvas = Self::canvas_for(host, source, slot);
+        // Told before the worker is there: the picture several cameras are put in hides some of them from the first frame on
+        *self.opening.borrow_mut() = Some(source.clone());
         self.free_vcam_for(host, &[slot]);
+        *self.opening.borrow_mut() = None;
         let live = same(&self.sessions.focus, source) || self.sessions.streams.is_empty();
         let worker = host.new_worker(source, url, params, live, canvas);
         if live {
@@ -1466,6 +1471,9 @@ mod tests {
         failed: Vec<String>,
         /// Sources that aren't there now.
         unplugged: Vec<String>,
+        /// The stream about to open, as last synced, and that with the number of workers for every StreamStarting.
+        opening: Option<(String, u32)>,
+        told: Vec<(Option<(String, u32)>, usize)>,
     }
 
     impl Host {
@@ -1479,13 +1487,19 @@ mod tests {
     }
 
     impl FlowHost for Host {
+        fn sync(&mut self, flow: &StreamFlow) {
+            self.opening = flow.opening.borrow().as_ref().map(|s| (s.id_str().to_string(), s.slot()));
+        }
         fn plugins(&self) -> Vec<(String, bool)> {
             self.plugins.clone()
         }
         fn call(&mut self, plugins: &[String], hook: &Hook) {
             let name = match hook {
                 Hook::StreamStartBegan => "on_stream_start_began",
-                Hook::StreamStarting => "on_stream_starting",
+                Hook::StreamStarting => {
+                    self.told.push((self.opening.clone(), self.workers.len()));
+                    "on_stream_starting"
+                }
                 Hook::StreamStart(_) => "on_stream_start",
                 Hook::StreamStop => "on_stream_stop",
                 Hook::FocusGained(_) => "on_focus_gained",
@@ -1600,7 +1614,7 @@ mod tests {
         }
         let host = Host { log, plugins: vec![("camera".into(), true), ("mic".into(), false)], sources, stands,
                           selected: "a".into(), problems: vec![], saved: vec![], applied: vec![], packet_makers: vec![], frozen: vec![],
-                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], no_camera: false, camera_asked: vec![], failed: vec![], unplugged: vec![] };
+                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], no_camera: false, camera_asked: vec![], failed: vec![], unplugged: vec![], opening: None, told: vec![] };
         (StreamFlow::new(), host)
     }
 
@@ -2215,6 +2229,13 @@ mod tests {
         let (flow, host) = joined();
         assert_eq!(slots(&flow), [("a", 0), ("b", MAX_SLOTS)]);
         assert!(host.slots_asked.is_empty() && flow.slot_memory.borrow().is_empty());
+    }
+
+    #[test]
+    fn plugins_know_the_stream_that_takes_telescope_before_it_has_a_picture() {
+        let (flow, host) = joined();
+        assert_eq!(host.told.first(), Some(&(Some(("a".to_string(), 0)), 0)), "told with no worker yet");
+        assert!(flow.opening.borrow().is_none());
     }
 
     #[test]
