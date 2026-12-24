@@ -634,6 +634,29 @@ fn several_addresses_offer_a_choice_and_a_pick_moves_the_link() {
 }
 
 #[test]
+fn a_picked_address_that_is_gone_gives_way_to_one_this_computer_has() {
+    let mut rig = Rig::new(json!({}));
+    let has = |rig: &Rig, addresses: &[&str]| *rig.web.addresses.lock().unwrap() = addresses.iter().map(|a| a.to_string()).collect();
+    has(&rig, &["192.168.1.20", "100.90.1.2"]);
+    rig.ui("shown", vec![]);
+    rig.ui("address-picked", vec![json!(1)]);
+    // A preset, or the settings of another day, bring back one that is gone while the page runs
+    let mut old = rig.plugin.get_config();
+    old["address"] = json!("172.30.0.1");
+    rig.plugin.apply_preset(&mut rig.host, &old).unwrap();
+    assert!(rig.plugin.url().starts_with("https://192.168.1.20:"), "{}", rig.plugin.url());
+    assert_eq!((rig.props(TAB)["address-current"].clone(), rig.props(TAB)["url-text"].clone()), (json!(0), json!(rig.plugin.url())));
+    // One that is only away (a VPN) is the picked one again once it's back
+    rig.ui("address-picked", vec![json!(1)]);
+    has(&rig, &["192.168.1.20"]);
+    assert!(rig.plugin.url().starts_with("https://192.168.1.20:"));
+    has(&rig, &["192.168.1.20", "100.90.1.2"]);
+    assert!(rig.plugin.url().starts_with("https://100.90.1.2:"));
+    has(&rig, &[]);
+    assert_eq!(rig.plugin.url(), "");
+}
+
+#[test]
 fn the_trigger_is_picked_from_the_list() {
     let mut rig = Rig::new(json!({}));
     rig.host.streaming = true;
