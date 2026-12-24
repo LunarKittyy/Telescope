@@ -720,8 +720,14 @@ const RELOOK: std::time::Duration = std::time::Duration::from_secs(600);
 /// The USB devices that are plugged in (bus, address, vendor and product ids), or None where the system doesn't say.
 #[cfg(target_os = "linux")]
 fn usb_devices(root: &std::path::Path) -> Option<String> {
+    let entries = match std::fs::read_dir(root) {
+        Ok(entries) => entries,
+        // The other buses are listed and USB isn't: this computer has none
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && root.ancestors().nth(2).is_some_and(|buses| buses.is_dir()) => return Some(String::new()),
+        Err(_) => return None,
+    };
     let mut found = Vec::new();
-    for entry in std::fs::read_dir(root).ok()?.flatten() {
+    for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         // Interfaces are "1-2:1.0"; the devices are what a camera's plug shows
         if name.contains(':') {
@@ -830,6 +836,13 @@ impl GphotoScanner {
             self.last = Some(std::time::Instant::now());
             // Same devices as the last good look: nothing to find, and no thread, library load or command to pay for
             let devices = self.usb.as_ref().and_then(|look| look());
+            // Nothing on USB is no camera, and libgphoto2 loses memory on each look when it finds no device at all
+            if cfg!(target_os = "linux") && devices.as_deref() == Some("") {
+                let mut st = self.state.lock().unwrap();
+                (st.looked, st.probation) = (None, None);
+                st.found.clear();
+                return Vec::new();
+            }
             let unchanged = devices.as_ref().is_some_and(|d| self.state.lock().unwrap().looked.as_ref().is_some_and(|(seen, at)| seen == d && at.elapsed() < RELOOK));
             if unchanged {
                 return gphoto_devices(&self.state.lock().unwrap().found);

@@ -134,7 +134,7 @@ fn start_on_a_webcam_unplugged_since_it_was_picked_says_so() {
     let posted = env.host.take_posted();
     assert!(posted.iter().any(|(t, _)| t == P_UNPLUGGED), "{posted:?}");
     let mut env = env;
-    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!("HD Pro Webcam C920") });
+    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!(["usb-c920", "HD Pro Webcam C920"]) });
     assert!(env.host.calls.iter().any(|c| c == "show_issue start HD Pro Webcam C920 isn't plugged in"));
 }
 
@@ -156,7 +156,7 @@ fn an_obs_camera_that_stops_sending_says_what_to_do_in_obs() {
     assert!(!src.prepare(true));
     let posted = env.host.take_posted();
     assert!(posted.iter().any(|(t, _)| t == P_OBS_OFF) && !posted.iter().any(|(t, _)| t == P_UNPLUGGED), "{posted:?}");
-    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_OBS_OFF.into(), data: json!("OBS Virtual Camera") });
+    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_OBS_OFF.into(), data: json!(["webcam:obs-virtual-camera", "OBS Virtual Camera"]) });
     assert!(env.host.calls.iter().any(|c| c == "show_issue start OBS isn't sending a picture"));
     // Out of the picker once its stream ends
     env.host.streaming = false;

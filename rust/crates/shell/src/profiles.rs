@@ -149,7 +149,21 @@ pub fn forget_device(cfg: &mut Value, id: &str) -> bool {
     let a = cfg.get_mut("devices").and_then(Value::as_object_mut).and_then(|d| d.remove(id)).is_some();
     let b = cfg.get_mut("output_slots").and_then(Value::as_object_mut).and_then(|d| d.remove(id)).is_some();
     let c = set_kept(cfg, |kept| kept.retain(|k| k != id));
-    a || b || c
+    let d = keep_cameras(cfg, |source| source != id);
+    a || b || c || d
+}
+
+/// The sources of the saved cameras (the Cameras window's).
+fn camera_sources(cfg: &Value) -> impl Iterator<Item = &str> {
+    cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().filter_map(|c| c.get("source")?.as_str())
+}
+
+/// Drops the saved cameras whose source isn't wanted. True if any went.
+fn keep_cameras(cfg: &mut Value, wanted: impl Fn(&str) -> bool) -> bool {
+    let Some(cameras) = cfg.get_mut("cameras").and_then(Value::as_array_mut) else { return false };
+    let before = cameras.len();
+    cameras.retain(|c| c.get("source").and_then(Value::as_str).is_none_or(&wanted));
+    cameras.len() != before
 }
 
 /// The top-level list of phone ids whose settings the start's cleanup must leave alone.
@@ -195,7 +209,7 @@ pub fn drop_unpaired_phones(cfg: &mut Value) -> bool {
     let readable: Vec<String> = entries.iter().filter_map(readable_phone_id).map(str::to_string).collect();
     let complete = !entries.is_empty() && readable.len() == entries.len();
     let with_settings: Vec<String> = ["devices", "output_slots"].into_iter().filter_map(|key| cfg.get(key).and_then(Value::as_object))
-        .flat_map(|map| map.keys()).filter(|id| is_phone_id(id)).cloned().collect();
+        .flat_map(|map| map.keys()).map(String::as_str).chain(camera_sources(cfg)).filter(|id| is_phone_id(id)).map(str::to_string).collect();
     if !complete {
         return set_kept(cfg, |kept| {
             for id in with_settings.iter().filter(|id| !readable.contains(id)) {
@@ -218,7 +232,7 @@ pub fn drop_unpaired_phones(cfg: &mut Value) -> bool {
             changed |= map.len() != before;
         }
     }
-    changed
+    changed | keep_cameras(cfg, |id| !is_phone_id(id) || readable.iter().chain(&spared).any(|known| known == id))
 }
 
 /// move_device_settings: a phone back with a new id (Telescope reinstalled on it) gets its settings and camera under it too. The old
@@ -233,6 +247,13 @@ pub fn copy_device(cfg: &mut Value, old: &str, new: &str) {
     }
     if cfg.get("selected_device").and_then(Value::as_str) == Some(old) {
         cfg["selected_device"] = json!(new);
+    }
+    if !camera_sources(cfg).any(|id| id == new) {
+        for camera in cfg.get_mut("cameras").and_then(Value::as_array_mut).into_iter().flatten() {
+            if camera.get("source").and_then(Value::as_str) == Some(old) {
+                camera["source"] = json!(new);
+            }
+        }
     }
     // The other phones' presets can have it in a picture too, and the Presets plugin only holds the shown phone's
     for device in cfg.get_mut("devices").and_then(Value::as_object_mut).into_iter().flat_map(|d| d.values_mut()) {

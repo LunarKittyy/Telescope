@@ -267,6 +267,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] Pull the cable and the card reads Not plugged in. Plug it in again and the stream resumes.
 - [ ] Before tapping Trust, and with the stream on H.265, the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.
 - [ ] With both **Moblin** and **LensLink Camera** on, each one's step lists the same plugged-in iPhone. Switch one off and restart. The other still lists it and streams.
+- [ ] The **Microphone** card can be switched on once the stream runs and an app hears the iPhone in time with the picture. Try AAC and Opus in Moblin, after 10 minutes and after pulling the cable.
 - [ ] `dev --keep --mobcam` still streams from the iPhone on a cable.
 
 ### Android through scrcpy

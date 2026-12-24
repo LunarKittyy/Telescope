@@ -324,7 +324,7 @@ impl StreamSource for WebcamSource {
             return true;
         }
         if let Some(p) = &self.poster {
-            p.post(if self.is_obs() { P_OBS_OFF } else { P_UNPLUGGED }, json!(self.name()));
+            p.post(if self.is_obs() { P_OBS_OFF } else { P_UNPLUGGED }, json!([self.id(), self.name()]));
         }
         false
     }
@@ -1112,13 +1112,15 @@ impl Plugin for WebcamPlugin {
                         host.schedule(0, T_SCAN);
                     }
                 } else if token == P_OBS_OFF {
+                    let id = data.get(0).and_then(Value::as_str).unwrap_or("");
                     host.show_issue("start", Issue { title: tr("OBS isn't sending a picture"), text: tr("Start the virtual camera in OBS or pick another camera."),
-                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
+                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::CameraConnects(id.into()));
                 } else if token == P_UNPLUGGED {
-                    let name = data.as_str().unwrap_or("");
+                    let text = |i: usize| data.get(i).and_then(Value::as_str).unwrap_or("");
+                    let (id, name) = (text(0), text(1));
                     host.show_issue("start", Issue { title: tr("{name} isn't plugged in").field("name", name),
                                                      text: tr("Plug it in, or pick another camera."), actions: Vec::new(),
-                                                     kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Connected);
+                                                     kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::CameraConnects(id.into()));
                 }
             }
             Event::SourceSelected { source_id } => {

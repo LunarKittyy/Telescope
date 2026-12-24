@@ -188,9 +188,6 @@ msgstr "在高光区域周围添加柔和的光晕，类似老镜头或柔光镜
 msgid "Add a source"
 msgstr "添加来源"
 
-msgid "Add camera"
-msgstr "添加相机"
-
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "增强中等尺寸细节的对比度，使平淡的画面更有层次感；设为 0 以下则可柔化画面。"
 
@@ -218,6 +215,9 @@ msgstr "添加趣味特效，如分身、隐形斗篷、光绘、复古效果和
 
 msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "添加来源，选择一个，然后通过 Wi-Fi 或 USB 连接手机。"
+
+msgid "Add the virtual cameras this one needs."
+msgstr ""
 
 #, python-brace-format
 msgid "Add {name}"
@@ -836,6 +836,9 @@ msgstr "相机 {id}（后置）"
 msgid "Camera {id} (front)"
 msgstr "相机 {id}（前置）"
 
+msgid "Cameras"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr "相机和 USB 直连"
 
@@ -909,6 +912,9 @@ msgstr "卡片顺序"
 msgid "Centre cross"
 msgstr "中心十字"
 
+msgid "Change"
+msgstr ""
+
 msgid "Change address"
 msgstr ""
 
@@ -942,6 +948,10 @@ msgstr "修改此快捷键的按键。"
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "通过色轮、曲线和 LUT 文件调整画面效果。"
+
+#, python-brace-format
+msgid "Change what goes to {camera}"
+msgstr ""
 
 msgid "Channel"
 msgstr "通道"
@@ -1026,6 +1036,9 @@ msgstr "选择"
 msgid "Choose APK"
 msgstr "选择 APK"
 
+msgid "Choose a phone, a webcam or another source."
+msgstr ""
+
 msgid "Choose a picture"
 msgstr "选择画面"
 
@@ -1035,6 +1048,9 @@ msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "选择等待画面"
+
+msgid "Choose another source for this camera."
+msgstr ""
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
 msgstr "选择应用中动画的多少。“跟随系统”会沿用桌面环境的动画设置。"
@@ -1047,6 +1063,9 @@ msgstr "选择图片"
 
 msgid "Choose the picture apps see on the virtual camera while nothing is streaming."
 msgstr "选择未串流时其他应用在虚拟相机上看到的画面。"
+
+msgid "Choose what goes to each virtual camera and stream several at the same time."
+msgstr ""
 
 msgid "Choose what turns the sign on."
 msgstr "选择点亮提示牌的触发条件。"
@@ -1141,6 +1160,9 @@ msgstr "克隆派对"
 
 msgid "Close"
 msgstr "关闭"
+
+msgid "Close the list"
+msgstr ""
 
 msgid "Close the setup guide"
 msgstr "关闭设置指南"
@@ -1498,6 +1520,10 @@ msgid "Couldn't start the phone's camera"
 msgstr "无法启动手机相机"
 
 #, python-brace-format
+msgid "Couldn't start {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Couldn't start {n} plugin"
 msgid_plural "Couldn't start {n} plugins"
 msgstr[0] "无法启动 {n} 个插件"
@@ -1842,6 +1868,9 @@ msgstr "在画面上拖动以标记区域。按 Esc 取消。"
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "在预览上拖动，标记要监视的位置，最多四处。"
+
+msgid "Drag it onto another camera to swap them."
+msgstr ""
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "将各角拖到合适位置，然后按回车。按 Esc 取消。"
@@ -2432,9 +2461,6 @@ msgstr "返回上一行。"
 msgid "Go back to metering the exposure on your face."
 msgstr "恢复以人脸为基准测光。"
 
-msgid "Go back to one camera. Use Add camera to set up the others again."
-msgstr "恢复只保留一个相机。如需再次设置其他相机，请使用“添加相机”。"
-
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam 串流（mobcam://localhost:7790）"
 
@@ -2925,6 +2951,12 @@ msgstr "光圈"
 msgid "Is this {name} again?"
 msgstr "这还是 {name} 吗？"
 
+msgid "It couldn't start."
+msgstr ""
+
+msgid "It isn't connected."
+msgstr ""
+
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
@@ -3049,6 +3081,9 @@ msgstr "忽略小于此值的细节，以保持皮肤和墙面平滑。"
 
 msgid "Leave the layout"
 msgstr "保持当前布局"
+
+msgid "Leave this camera empty. The source stays in your sources."
+msgstr ""
 
 msgid "Left"
 msgstr "左"
@@ -3974,6 +4009,9 @@ msgstr "没有与“{text}”匹配的结果。请尝试减少词数，或描述
 msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "无需更改。“自动”功能此前应用的更改已移除。"
 
+msgid "Nothing picked"
+msgstr ""
+
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
 msgstr "没有出现？换一根数据线试试，有些线只能充电。在手机上点按 USB 通知，选择“文件传输”，电脑才能看到手机。之后 Telescope 会接管这条连接。"
 
@@ -4516,6 +4554,9 @@ msgstr "在你的应用里选择 Telescope"
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "选择要叠加在当前调色上的 .cube LUT 文件。"
 
+msgid "Pick a camera"
+msgstr ""
+
 msgid "Pick a control and the key for it"
 msgstr "选择控件及其对应按键"
 
@@ -5030,6 +5071,9 @@ msgstr "移除 USB 规则后重新配置，因为这台电脑上的规则没有�
 
 msgid "Remove the download?"
 msgstr "是否要移除下载内容？"
+
+msgid "Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."
+msgstr ""
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "消除边缘和肤色上反射的幕布颜色。"
@@ -5687,6 +5731,10 @@ msgstr "配置虚拟相机及其尺寸、额外相机以及视频和麦克风限
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "一步步设置虚拟相机、手机应用并完成配对。"
 
+#, python-brace-format
+msgid "Set up {camera}"
+msgstr ""
+
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "将允许 AI 应用执行的操作恢复为默认值。活动日志和撤消历史记录不会重置。"
 
@@ -5902,6 +5950,9 @@ msgstr "在另一台设备的屏幕上或通过智能家居灯光，提醒周围
 
 msgid "Show the people around you that your camera or microphone is in use."
 msgstr "提醒周围的人你的相机或麦克风正在使用中。"
+
+msgid "Show the running cameras together on Telescope."
+msgstr ""
 
 msgid "Show the sign on a web page"
 msgstr "在网页上显示指示牌"
@@ -6259,8 +6310,15 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
+msgid "Start this camera next to the ones that stream."
+msgstr ""
+
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "启动时不开启手机相机，仅串流麦克风。"
+
+#, python-brace-format
+msgid "Start {name}"
+msgstr ""
 
 msgid "Starting"
 msgstr "正在启动"
@@ -6439,9 +6497,6 @@ msgstr "拉直所标记的纸张。"
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "通过 adb 串流 Android 12 或更新版本手机的相机，无需在手机上安装 Telescope 应用。"
 
-msgid "Stream another camera at the same time on a separate virtual camera."
-msgstr "在单独的虚拟相机上同时串流另一个相机。"
-
 msgid "Stream dropped - reconnecting"
 msgstr "串流中断 - 正在重新连接"
 
@@ -6583,6 +6638,9 @@ msgstr "与你选择的串流交换位置和大小。"
 msgid "Switch every automatic adjustment back on."
 msgstr "重新开启所有自动调整。"
 
+msgid "Switch it on in Plugins and restart Telescope to use it."
+msgstr ""
+
 msgid "Switch off"
 msgstr "关闭"
 
@@ -6684,6 +6742,9 @@ msgstr "使用手机或单反/微单拍摄全画质照片，若相机支持也�
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "拍摄单张照片、连拍，或按不同曝光、对焦距离拍摄一组照片。"
 
+msgid "Take out"
+msgstr ""
+
 msgid "Take photo"
 msgstr "拍照"
 
@@ -6715,6 +6776,10 @@ msgid "Take this stream out of the picture."
 msgstr "将此串流移出画面。"
 
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
+msgstr ""
+
+#, python-brace-format
+msgid "Take {name} out"
 msgstr ""
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
@@ -7410,6 +7475,9 @@ msgstr "安装程序耗时过长。此 Telescope 副本未做任何更改。"
 msgid "The language of every text in the app"
 msgstr "应用中所有文本的语言"
 
+msgid "The last camera can only be changed."
+msgstr ""
+
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
 msgstr "上一次启动 Telescope 时，程序在查找显卡的过程中关闭了。现在 Telescope 将改用处理器绘制，直到更新后才会再次查找。"
 
@@ -7830,6 +7898,10 @@ msgstr "虚拟相机已关闭"
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
 msgstr "虚拟相机 {device} 设置为 {format}，Telescope 无法写入。请关闭正在使用它的应用，或在不使用 keep_format 的情况下重新加载 v4l2loopback。"
 
+#, python-brace-format
+msgid "The virtual camera {name} isn't set up yet."
+msgstr ""
+
 msgid "The virtual microphone stopped taking audio."
 msgstr "虚拟麦克风已停止接收音频。"
 
@@ -8154,6 +8226,9 @@ msgstr "当前版本"
 #, python-brace-format
 msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
 msgstr "这个版本的 Telescope 会加密与 {phone} 的连接，因此需要重新配对。请点击“添加来源”，然后重新扫描配对码。"
+
+msgid "This virtual camera isn't set up yet."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "这些角点靠得太近或连成一线，未能采用。请重新在纸张的各个角上各标记一个点。"
@@ -9814,6 +9889,9 @@ msgstr "文字大小 字体 更大 更小 大 小 缩放 可读 text size font b
 msgid "the ISO"
 msgstr "ISO"
 
+msgid "the camera"
+msgstr ""
+
 msgid "the card was clear for a while"
 msgstr "显卡已空闲一段时间"
 
@@ -10032,6 +10110,10 @@ msgstr "{file} 或 platform-tools 压缩包（{file} *.zip）"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} 到 {last}"
+
+#, python-brace-format
+msgid "{fps} fps"
+msgstr ""
 
 #. the end of a list, as in "Camera, Microphone and Preview"
 #, python-brace-format
@@ -10465,6 +10547,9 @@ msgstr "∞"
 
 #~ msgid "Add another device"
 #~ msgstr "添加其他设备"
+
+#~ msgid "Add camera"
+#~ msgstr "添加相机"
 
 #~ msgid "Add device"
 #~ msgstr "添加设备"
@@ -10906,6 +10991,9 @@ msgstr "∞"
 
 #~ msgid "Go back to metering on your face"
 #~ msgstr "恢复为按脸测光"
+
+#~ msgid "Go back to one camera. Use Add camera to set up the others again."
+#~ msgstr "恢复只保留一个相机。如需再次设置其他相机，请使用“添加相机”。"
 
 #~ msgid "Go back to the Python version"
 #~ msgstr "回退到 Python 版本"
@@ -12071,6 +12159,9 @@ msgstr "∞"
 
 #~ msgid "Stream"
 #~ msgstr "视频流"
+
+#~ msgid "Stream another camera at the same time on a separate virtual camera."
+#~ msgstr "在单独的虚拟相机上同时串流另一个相机。"
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "同时串流另一个相机，输出到它专属的虚拟相机"

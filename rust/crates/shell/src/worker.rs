@@ -434,14 +434,16 @@ impl Cap {
 }
 
 struct Shared {
-    label: String,
+    label: Mutex<String>,
     url: Mutex<String>,
     opener: Mutex<Opener>,
     waiting_text: Option<WaitingText>,
     media: Arc<dyn Media>,
     outputs: Arc<dyn Outputs>,
     events: Events,
-    slot_number: u32,
+    /// Which virtual camera it goes to, and the size of the picture there.
+    slot_number: AtomicU32,
+    canvas: Mutex<(Option<u32>, Option<u32>)>,
     source_id: String,
     vision: Option<VisionFeed>,
     gate: Option<Arc<crate::handover::ViewGate>>,
@@ -463,7 +465,6 @@ struct Shared {
     plugin_source: bool,
     size: Mutex<(Option<u32>, Option<u32>)>,
     fps: AtomicU32,
-    canvas: (Option<u32>, Option<u32>),
     stop: AtomicBool,
     restart_vcam: Flag,
     /// The rate the virtual camera is open at, 0 while it isn't.
@@ -566,6 +567,8 @@ pub trait VideoWorker: Send + Sync {
     fn stop(&self);
     fn parked(&self) -> bool;
     fn set_parked(&self, parked: bool);
+    /// Another virtual camera, and the size of the picture there, once it's unparked again.
+    fn move_to(&self, _slot: u32, _canvas: (Option<u32>, Option<u32>), _label: &str) {}
     fn retarget(&self, url: &str, opener: Opener);
     fn can_hand_over(&self) -> bool;
     fn set_opener(&self, opener: Opener);
@@ -628,6 +631,9 @@ impl VideoWorker for StreamWorker {
     fn set_parked(&self, parked: bool) {
         StreamWorker::set_parked(self, parked);
     }
+    fn move_to(&self, slot: u32, canvas: (Option<u32>, Option<u32>), label: &str) {
+        StreamWorker::move_to(self, slot, canvas, label);
+    }
     fn retarget(&self, url: &str, opener: Opener) {
         StreamWorker::retarget(self, url, opener);
     }
@@ -681,10 +687,10 @@ impl StreamWorker {
         let view_epoch = setup.vision.as_ref().map_or(0, |f| f.service.view_epoch(&setup.source_id));
         let hides_up_to = slot.hiding_epoch();
         let shared = Arc::new(Shared {
-            label: setup.label, url: Mutex::new(setup.url), opener: Mutex::new(setup.opener), waiting_text: setup.waiting_text, media, outputs, events,
-            slot_number: setup.slot, source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
+            label: Mutex::new(setup.label), url: Mutex::new(setup.url), opener: Mutex::new(setup.opener), waiting_text: setup.waiting_text, media, outputs, events,
+            slot_number: AtomicU32::new(setup.slot), canvas: Mutex::new(setup.canvas), source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
             plugin_source: setup.plugin_source, size: Mutex::new((setup.width, setup.height)),
-            fps: AtomicU32::new(setup.fps.max(1)), canvas: setup.canvas, stop: AtomicBool::new(false),
+            fps: AtomicU32::new(setup.fps.max(1)), stop: AtomicBool::new(false),
             restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), retry_pace: Mutex::new(drop_retry_delay), failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), wanted: Mutex::default(), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
@@ -708,9 +714,10 @@ impl StreamWorker {
             s.join_handover();
             s.join_replays();
             Hub::shared().unregister(&s.stats);
-            log::info!("{}: Stream ended", s.label);
+            let label = s.label.lock().unwrap().clone();
+            log::info!("{label}: Stream ended");
             if let Some(line) = telescope_core::perf::stage_line() {
-                log::info!("{}: {line}", s.label);
+                log::info!("{label}: {line}");
             }
             s.forget_in_vision();
             (crate::window::app_hooks().release_memory)();
@@ -840,6 +847,14 @@ impl StreamWorker {
             // The camera's pictures go with it, so the heap they leave goes back to the system too
             (crate::window::app_hooks().release_memory_soon)();
         }
+    }
+
+    /// Goes to another virtual camera from the next time it opens one: park it first, so it lets go of the one it has.
+    pub fn move_to(&self, slot: u32, canvas: (Option<u32>, Option<u32>), label: &str) {
+        *self.shared.canvas.lock().unwrap() = canvas;
+        *self.shared.label.lock().unwrap() = label.into();
+        self.shared.slot_number.store(slot, Ordering::SeqCst);
+        self.shared.stats.set_slot(slot);
     }
 
     /// Reconnect through opener (at url) from the next attempt on (the phone moved to another route), and try now.
@@ -1467,7 +1482,7 @@ impl Shared {
     /// needed frames for a while (idle.rs), and never in a stream's first moments. H.264 decoding goes on (its pictures depend on each other), JPEGs
     /// aren't decoded at all, and the camera keeps sending the last picture, which an app that opens it sees until the next frame is made, a frame time or so after it appears.
     fn paused(&self) -> bool {
-        let Some(gate) = self.idle.as_ref().filter(|_| self.slot_number == 0) else { return false };
+        let Some(gate) = self.idle.as_ref().filter(|_| self.slot_number.load(Ordering::SeqCst) == 0) else { return false };
         gate.idle() && self.born.elapsed().as_nanos() as u64 >= gate.quiet_needed_ns() && !self.stopped()
     }
 
@@ -1958,11 +1973,11 @@ impl Shared {
     }
 
     /// Watches for apps reading this stream's camera, where that can be told.
-    fn watch_reader(&self) -> Reader {
+    fn watch_reader(&self, slot_number: u32) -> Reader {
         let gone_at = Arc::new(AtomicU64::new(0));
         let told = gone_at.clone();
         let read = AtomicBool::new(false);
-        let watch = self.outputs.watch_slot(self.slot_number, Box::new(move |watched| {
+        let watch = self.outputs.watch_slot(slot_number, Box::new(move |watched| {
             // One no app has read yet has nobody who could come right back
             let had = read.fetch_or(watched, Ordering::SeqCst);
             told.store(if watched { 0 } else if had { telescope_core::time::monotonic_ns().max(1) } else { 1 }, Ordering::SeqCst);
@@ -1977,14 +1992,16 @@ impl Shared {
     fn run_vcam(&self, reader_done: &Flag) -> bool {
         let Some((picture, _)) = self.slot.latest_picture() else { return false };
         let src0 = picture.metadata();
-        let cam_w = self.canvas.0.unwrap_or(src0.width);
-        let cam_h = self.canvas.1.unwrap_or(src0.height);
+        let slot_number = self.slot_number.load(Ordering::SeqCst); // the same one until it's closed, whatever move_to says meanwhile
+        let canvas = *self.canvas.lock().unwrap();
+        let cam_w = canvas.0.unwrap_or(src0.width);
+        let cam_h = canvas.1.unwrap_or(src0.height);
         // An app already reading the camera (the wait screen's) keeps it at that size; frames are fitted to it.
-        let (cam_w, cam_h) = self.outputs.locked_size(self.slot_number).unwrap_or((cam_w, cam_h));
+        let (cam_w, cam_h) = self.outputs.locked_size(slot_number).unwrap_or((cam_w, cam_h));
         let mut fps = self.fps.load(Ordering::SeqCst);
         self.camera_fps.store(fps, Ordering::SeqCst);
         self.vcam_free.clear();
-        let result = self.outputs.open(self.slot_number, cam_w, cam_h, fps);
+        let result = self.outputs.open(slot_number, cam_w, cam_h, fps);
         let mut cam: Box<dyn VideoOutput> = match result {
             Ok(cam) => cam,
             Err(e) => {
@@ -1997,7 +2014,7 @@ impl Shared {
         *self.camera_refused.lock().unwrap() = None;
         let nv12 = !self.outputs.formats().contains(&PixelFormat::I420) && self.outputs.formats().contains(&PixelFormat::Nv12);
         // Name the camera the way other apps list it.
-        let shown_as = self.outputs.slots().into_iter().find(|s| s.slot == self.slot_number).map(|s| s.name)
+        let shown_as = self.outputs.slots().into_iter().find(|s| s.slot == slot_number).map(|s| s.name)
             .unwrap_or_else(|| cam.device());
         *self.camera_size.lock().unwrap() = Some((cam_w, cam_h));
         self.set_camera_fit(Some(cam.fit_size().unwrap_or((cam_w, cam_h))));
@@ -2028,7 +2045,7 @@ impl Shared {
             Some(CAUGHT_UP) => *self.published.lock().unwrap(), // after a park: what was published while the camera was let go isn't skipped
             other => other.unwrap_or(0),
         };
-        let reader = self.watch_reader();
+        let reader = self.watch_reader(slot_number);
         let mut sent_at = Instant::now();
         // Since when nothing could go out for something that began hiding, and whether the camera was sent a dark picture meanwhile
         let mut held: Option<(Instant, bool)> = None;
@@ -2260,7 +2277,7 @@ impl Shared {
                 weak_streak = if struggling { weak_streak + 1 } else { 0 };
                 let net_kind = if weak_streak >= 2 { "net_warn" } else { "net" };
                 watch.window(secs, delivered_fps as f32, mbps as f32, judged, &context);
-                telescope_core::perf::note_window(self.slot_number, telescope_core::time::monotonic_ns(), delivered_fps as f32, mbps as f32);
+                telescope_core::perf::note_window(slot_number, telescope_core::time::monotonic_ns(), delivered_fps as f32, mbps as f32);
                 // Once as the warning appears, so a copy of the diagnostics says which stage was the slow part
                 if weak_streak == 2 {
                     let probe = self.timing_probe.lock().unwrap().clone();
@@ -6944,7 +6961,8 @@ mod tests {
         let (opener, _opens) = scripted(vec![Some(steps)]);
         let events: Events = Arc::new(|_| {});
         let w = StreamWorker::start(WorkerSetup { label: String::new(), source_id: "park-test".into(), url: "https://127.0.0.1:40005/v1/video".into(), ..setup(opener) }, Arc::new(FakeMedia), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), events).unwrap();
-        wait_for(|| w.shared.stats.totals().received == 20);
+        // Arrived isn't enough: parked before the last one went out, the stream would wait for it forever
+        wait_for(|| cams.sent.lock().unwrap().contains(&29));
         w.set_parked(true);
         parked.store(true, Ordering::SeqCst);
         wait_for(|| w.shared.stats.totals().received == 100);
