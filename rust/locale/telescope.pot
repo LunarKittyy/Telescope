@@ -344,6 +344,9 @@ msgstr ""
 msgid "An app is using the camera or the mic is live"
 msgstr ""
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr ""
 
@@ -560,6 +563,9 @@ msgid "Background blur"
 msgstr ""
 
 msgid "Background colour"
+msgstr ""
+
+msgid "Background is off"
 msgstr ""
 
 msgid "Background picture"
@@ -2151,6 +2157,9 @@ msgid "Fine tune"
 msgstr ""
 
 msgid "Finish"
+msgstr ""
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
 msgstr ""
 
 msgid "Firewall"
@@ -5158,9 +5167,6 @@ msgstr ""
 msgid "Restart now"
 msgstr ""
 
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr ""
-
 msgid "Restart to apply changes."
 msgstr ""
 
@@ -7060,6 +7066,9 @@ msgid "The AI apps connected right now"
 msgstr ""
 
 msgid "The AI hasn't changed anything."
+msgstr ""
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."

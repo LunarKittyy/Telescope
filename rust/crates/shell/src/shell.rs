@@ -124,6 +124,8 @@ pub enum Effect {
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.
     HideBehind,
     OpenSettings(String),
+    /// Host::switch_on_plugin: the Plugins tab opens with this one switched on.
+    SwitchOnPlugin(String),
     /// Event::SettingsTouched: the controls showing these settings get an outline for a moment.
     TouchSettings { ids: Vec<String>, changed: bool },
     Notify { title: String, body: String, urgent: bool },
