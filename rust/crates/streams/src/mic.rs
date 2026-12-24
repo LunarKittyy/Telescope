@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::audio::{AudioFeed, AudioPacket, MicOf, SourceAudio};
+use telescope_core::i18n::{tr, Fields};
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop};
 
 /// How long the audio may be missing before there's nothing to play.
@@ -34,6 +35,8 @@ pub(crate) struct Mic {
     kind: &'static Kind,
     /// Sound has arrived.
     heard: AtomicBool,
+    /// The format it arrives in when that can't be played.
+    unplayable: Mutex<Option<String>>,
     /// The audio worker that's listening.
     listener: Mutex<Option<Arc<Listener>>>,
     /// Video connections made so far, which numbers them.
@@ -101,8 +104,9 @@ impl Connection {
         }
     }
 
-    /// Notes that sound arrives; true the first time for this source.
-    pub(crate) fn heard(&self) -> bool {
+    /// Notes that sound arrives, and the format when it's one that can't be played; true the first time for this source.
+    pub(crate) fn heard(&self, unplayable: Option<String>) -> bool {
+        *self.mic.unplayable() = unplayable;
         !self.mic.heard.swap(true, Ordering::SeqCst)
     }
 
@@ -176,7 +180,7 @@ impl Mic {
     }
 
     pub(crate) fn with_silence(kind: &'static Kind, silence: Duration) -> Self {
-        Self { kind, heard: AtomicBool::new(false), listener: Mutex::default(), made: AtomicU64::new(0), shown: AtomicUsize::new(0), silence }
+        Self { kind, heard: AtomicBool::new(false), unplayable: Mutex::default(), listener: Mutex::default(), made: AtomicU64::new(0), shown: AtomicUsize::new(0), silence }
     }
 
     pub(crate) fn connection(self: &Arc<Self>) -> Connection {
@@ -186,6 +190,10 @@ impl Mic {
 
     fn listener(&self) -> MutexGuard<'_, Option<Arc<Listener>>> {
         self.listener.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn unplayable(&self) -> MutexGuard<'_, Option<String>> {
+        self.unplayable.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     #[cfg(test)]
@@ -210,6 +218,8 @@ impl Mic {
         let feed = MicFeed { mic: self.clone(), listener, due: Instant::now(), restarted: false };
         if !silent {
             Ok(Box::new(feed))
+        } else if let Some(codec) = self.unplayable().as_ref() {
+            Err(tr("Telescope can't play this stream's sound ({codec}).").field("codec", codec))
         } else {
             Err((self.kind.silent)(self.shown.load(Ordering::SeqCst) > 0))
         }

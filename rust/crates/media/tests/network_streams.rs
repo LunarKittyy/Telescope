@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
-use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
+use telescope_core::media::{ByteStream, Codec, Container, DecodeOptions, FeedEnd, FeedStopper, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Pace, Packet, Piece, StreamBytes, VideoFeed, ACCESS_UNIT_DELIMITER};
 use telescope_core::testing::free_port;
 use telescope_media::FfmpegMedia;
 
@@ -1018,4 +1018,110 @@ fn a_camera_description_over_the_memory_limit_is_turned_down_at_once() {
     let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, &OpenStop::default(), &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::Failed(_))));
     assert!(begin.elapsed() < Duration::from_secs(3), "it took {:?}", begin.elapsed());
+}
+
+/// Bytes a source downloaded, in one piece per entry.
+struct Downloaded {
+    pieces: std::collections::VecDeque<Vec<u8>>,
+    container: Container,
+    now: std::io::Cursor<Vec<u8>>,
+}
+
+impl std::io::Read for Downloaded {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.now.read(buf)
+    }
+}
+
+impl StreamBytes for Downloaded {
+    fn next_piece(&mut self) -> Option<Piece> {
+        self.now = std::io::Cursor::new(self.pieces.pop_front()?);
+        Some(Piece { container: self.container, round: 0 })
+    }
+}
+
+struct NoStop;
+
+impl FeedStopper for NoStop {
+    fn stop(&self) {}
+}
+
+fn downloaded(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    downloaded_with(container, pieces, pace, &NetworkNotes::default())
+}
+
+fn downloaded_with(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    let video = Box::new(Downloaded { pieces: pieces.into(), container, now: Default::default() });
+    FfmpegMedia.open_byte_stream(ByteStream { video, sound: None, pace, stop: Arc::new(NoStop) }, &OpenStop::default(), notes)
+}
+
+/// Two seconds of the test picture with a tone, wrapped as `format`.
+fn wrapped(video: &[&str], format: &[&str]) -> Vec<u8> {
+    ffmpeg()
+        .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", "2", "-map", "0:v", "-pix_fmt", "yuv420p", "-c:v"])
+        .args(video).args(format).arg("-").stdin(Stdio::null()).stderr(Stdio::null()).output().expect("ffmpeg runs").stdout
+}
+
+const SOUND: [&str; 4] = ["-map", "1:a", "-c:a", "aac"];
+const TITLED: [&str; 4] = ["-metadata", "title=Shed", "-metadata", "service_name=Shed"];
+/// One fragment for each picture and each bit of sound, as go2rtc sends them.
+const A_PICTURE_EACH: [&str; 4] = ["-movflags", "frag_every_frame+empty_moov+default_base_moof", "-f", "mp4"];
+const FRAGMENTED: [&str; 4] = ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"];
+
+#[test]
+fn downloaded_video_is_read_whatever_it_is_wrapped_in() {
+    let Some(encoder) = sender_ready("http") else { return };
+    let h264 = [encoder, "-g", "15", "-bf", "0"];
+    for (container, format) in [
+        (Container::MpegTs, [&SOUND[..], &["-f", "mpegts"]].concat()), (Container::Flv, [&SOUND[..], &["-f", "flv"]].concat()), (Container::Mp4, [&SOUND[..], &FRAGMENTED].concat()), (Container::Mp4, [&SOUND[..], &A_PICTURE_EACH].concat()),
+        (Container::Matroska, [&SOUND[..], &["-f", "matroska"]].concat()), (Container::H264, vec!["-f", "h264"]),
+    ] {
+        let notes = NetworkNotes::default();
+        let mut feed = downloaded_with(container, vec![wrapped(&h264, &[&TITLED, &format[..]].concat())], None, &notes).unwrap_or_else(|e| panic!("{container:?}: {e:?}"));
+        assert_eq!(notes.origin().title, if container == Container::H264 { "" } else { "Shed" }, "{container:?}");
+        let pictures = std::iter::from_fn(|| feed.read().ok()).count();
+        assert!((58..=60).contains(&pictures), "{container:?}: {pictures} pictures");
+        assert_eq!(feed.read().unwrap_err(), FeedEnd::Closed);
+    }
+}
+
+#[test]
+fn a_format_that_cannot_be_read_is_named() {
+    let encoders = ffmpeg_output(&["-encoders"]).unwrap_or_default();
+    for (encoder, args, codec) in [("libx265", vec!["-x265-params", "log-level=none"], "hevc"), ("libvpx-vp9", vec!["-cpu-used", "8", "-deadline", "realtime"], "vp9"), ("libsvtav1", vec!["-preset", "12"], "av1")] {
+        if !encoders.contains(encoder) {
+            continue;
+        }
+        let data = wrapped(&[&[encoder][..], &args].concat(), &FRAGMENTED);
+        let error = downloaded(Container::Mp4, vec![data], None).err();
+        assert_eq!(error, Some(NetworkError::Unsupported(codec.into())));
+    }
+}
+
+#[test]
+fn a_stream_in_parts_is_played_at_its_own_speed() {
+    let Some(encoder) = sender_ready("http") else { return };
+    let part = wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"]);
+    let pace = Pace::default();
+    pace.set(Duration::from_secs(4));
+    let mut feed = downloaded(Container::MpegTs, vec![part.clone(), part], Some(pace)).ok().unwrap();
+    let began = Instant::now();
+    let pictures = std::iter::from_fn(|| feed.read().ok()).count();
+    assert!((116..=120).contains(&pictures), "{pictures} pictures");
+    let took = began.elapsed().as_secs_f64();
+    assert!((3.7..=4.6).contains(&took), "4 seconds of video took {took}");
+    // A stop reaches a reader that waits for the next picture
+    let pace = Pace::default();
+    pace.set(Duration::from_secs(4));
+    let feed = downloaded(Container::MpegTs, vec![wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"])], Some(pace)).ok().unwrap();
+    read_pictures_then_stop(feed);
+}
+
+#[test]
+fn downloaded_nonsense_is_refused_and_opens_nothing_else() {
+    for container in [Container::MpegTs, Container::Flv, Container::Mp4, Container::Matroska, Container::H264] {
+        for data in [Vec::new(), b"file /etc/passwd\n".repeat(4000), vec![0xff; 100_000], vec![0; 100_000]] {
+            assert!(downloaded(container, vec![data], None).is_err(), "{container:?}");
+        }
+    }
 }

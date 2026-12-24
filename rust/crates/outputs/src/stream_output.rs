@@ -1197,6 +1197,21 @@ impl Plugin for StreamOutputPlugin {
         ]
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        let size = saved["resolution"].as_str().and_then(parse_size_label).map(|(w, h)| size_label(w, h));
+        let fps = saved["fps"].as_u64().map(|fps| format!("{fps} fps"));
+        size.into_iter().chain(fps).collect::<Vec<_>>().join(", ")
+    }
+
+    /// A preset saved before the phone named its sizes has none, and the phone's own pick is no change.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        for key in ["resolution", "own_resolution", "own_fps", "phone_quality"] {
+            if let (None, Some(now)) = (saved.get(key), now.as_object_mut()) {
+                now.shift_remove(key);
+            }
+        }
+    }
+
     fn get_config(&self) -> Value {
         let mut cfg = json!({
             "fps": self.wanted_fps,
