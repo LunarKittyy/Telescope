@@ -6,6 +6,7 @@ use super::client::{join, Answer, Client, HttpError};
 use super::playlist::{pick, Bytes, Media, Playlist, Variant};
 use std::collections::VecDeque;
 use std::io::{self, Read};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::media::{Container, Pace, Piece, StreamBytes};
 use url::Url;
@@ -57,7 +58,7 @@ pub struct Hls {
     body: Option<super::client::Body>,
     loading: Option<Loading>,
     /// What the piece being read was made of; None forces a new one.
-    current: Option<(Option<Bytes>, u32)>,
+    current: Option<(Option<Arc<Bytes>>, u32)>,
     /// A new piece begins, which the reader has to ask for.
     begins: Option<Piece>,
     ladder: Option<Ladder>,
@@ -236,7 +237,7 @@ impl Hls {
             let made_of = (segment.map.clone(), segment.round);
             if self.current.as_ref() != Some(&made_of) {
                 self.begins = Some(Piece { container: if made_of.0.is_some() { Container::Mp4 } else { Container::MpegTs }, round: made_of.1 });
-                self.queue.extend(made_of.0.clone().map(|map| (map, None)));
+                self.queue.extend(made_of.0.as_deref().map(|map| (map.clone(), None)));
                 self.current = Some(made_of);
             }
             self.queue.push_back((bytes, plays));

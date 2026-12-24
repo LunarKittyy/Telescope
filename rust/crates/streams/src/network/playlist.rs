@@ -2,6 +2,8 @@
 //! stranger, so its numbers are checked and what isn't understood is skipped.
 
 use super::client::HttpError;
+use std::collections::HashMap;
+use std::sync::Arc;
 
 /// The longest part taken at its word, in seconds.
 const MAX_DURATION: f64 = 60.0;
@@ -25,7 +27,7 @@ pub struct Variant {
     /// CODECS as written, "" when left out.
     pub codecs: String,
     /// The playlist its sound comes in, when that isn't in the parts with the picture.
-    pub sound: Option<String>,
+    pub sound: Option<Arc<str>>,
 }
 
 /// Something to download: all of an address or a stretch of bytes from it (the first and how many).
@@ -50,8 +52,8 @@ pub struct Segment {
     pub bytes: Option<Bytes>,
     pub duration: f64,
     pub parts: Vec<Part>,
-    /// What goes in front of it (fMP4's header); None for MPEG-TS.
-    pub map: Option<Bytes>,
+    /// What goes in front of it (fMP4's header), one for many segments; None for MPEG-TS.
+    pub map: Option<Arc<Bytes>>,
     /// How many times the timestamps started over before it.
     pub round: u32,
 }
@@ -119,14 +121,18 @@ impl Playlist {
 }
 
 fn read_master(text: &str) -> Vec<Variant> {
-    let mut sounds: Vec<(&str, &str, bool)> = Vec::new();
+    // Each group's address and whether it's the default one. All the variants of a group share it
+    let mut sounds: HashMap<&str, (Arc<str>, bool)> = HashMap::new();
     let mut found: Vec<(Variant, Option<&str>)> = Vec::new();
     let mut waiting: Option<(Variant, Option<&str>)> = None;
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         if let Some(rest) = line.strip_prefix("#EXT-X-MEDIA:") {
             let all = attributes(rest);
             if let (Some("AUDIO"), Some(group), Some(uri)) = (attribute(&all, "TYPE"), attribute(&all, "GROUP-ID"), attribute(&all, "URI")) {
-                sounds.push((group, uri, attribute(&all, "DEFAULT") == Some("YES")));
+                let default = attribute(&all, "DEFAULT") == Some("YES");
+                if sounds.get(group).is_none_or(|(_, before)| default && !before) {
+                    sounds.insert(group, (uri.into(), default));
+                }
             }
         } else if let Some(rest) = line.strip_prefix("#EXT-X-STREAM-INF:") {
             let all = attributes(rest);
@@ -140,9 +146,7 @@ fn read_master(text: &str) -> Vec<Variant> {
         }
     }
     found.into_iter().map(|(variant, group)| {
-        let of_group = || sounds.iter().filter(|(name, ..)| Some(*name) == group);
-        let sound = of_group().find(|(.., default)| *default).or_else(|| of_group().next()).map(|(_, uri, _)| uri.to_string());
-        Variant { sound, ..variant }
+        Variant { sound: group.and_then(|group| sounds.get(group)).map(|(uri, _)| uri.clone()), ..variant }
     }).collect()
 }
 
@@ -178,7 +182,7 @@ fn read_media(text: &str) -> Result<Media, HttpError> {
             "EXT-X-PART-INF" => media.part_target = attribute(&attributes(value), "PART-TARGET").and_then(seconds).filter(|s| *s > 0.0),
             "EXT-X-MAP" => {
                 let all = attributes(value);
-                map = attribute(&all, "URI").map(|uri| Bytes { uri: uri.into(), range: attribute(&all, "BYTERANGE").and_then(|r| byte_range(r, 0)) });
+                map = attribute(&all, "URI").map(|uri| Arc::new(Bytes { uri: uri.into(), range: attribute(&all, "BYTERANGE").and_then(|r| byte_range(r, 0)) }));
             }
             "EXT-X-PART" if open.parts.len() < MAX_ENTRIES => {
                 let all = attributes(value);
@@ -252,7 +256,7 @@ mod tests {
     fn a_playlist_gives_its_segments_with_their_headers_and_breaks() {
         let m = media("#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:7\n#EXT-X-DISCONTINUITY-SEQUENCE:2\n#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"700@0\"\n#EXTINF:3.96,live, really\nall.mp4\r\n\n#EXT-X-BYTERANGE:50@100\n#EXTINF:4\nall.mp4\n#EXT-X-DISCONTINUITY\n#EXT-X-BYTERANGE:60\n#EXTINF:4,\nall.mp4\n");
         assert_eq!((m.first, m.target, m.ended, m.encrypted, m.segments.len()), (7, 4.0, false, false, 3));
-        assert_eq!(m.segments[0].map, Some(Bytes { uri: "init.mp4".into(), range: Some((0, 700)) }));
+        assert_eq!(m.segments[0].map.as_deref(), Some(&Bytes { uri: "init.mp4".into(), range: Some((0, 700)) }));
         assert_eq!(m.segments.iter().map(|s| s.round).collect::<Vec<_>>(), [2, 2, 3]);
         assert_eq!(m.segments.iter().map(|s| s.bytes.as_ref().unwrap().range).collect::<Vec<_>>(), [None, Some((100, 50)), Some((150, 60))]);
         assert!(media("#EXTM3U\n#EXTINF:4,\na.ts\n#EXT-X-ENDLIST").ended);
@@ -275,6 +279,29 @@ mod tests {
         assert_eq!((m.first, m.target, m.segments.len()), (0, 1.0, 2));
         assert!(m.segments.iter().all(|s| s.duration == 0.0 && s.bytes.as_ref().unwrap().range.is_none()));
         assert_eq!(media("").segments.len(), 0);
+    }
+
+    #[test]
+    fn a_playlist_takes_no_more_memory_than_it_is_long() {
+        let resident = || std::fs::read_to_string("/proc/self/statm").ok().map(|text| text.split(' ').nth(1).unwrap().parse::<usize>().unwrap() * 4096);
+        let before = resident();
+        let long = "x".repeat(1_000_000);
+        // Each of these is over a gigabyte with a copy of the long address for every entry
+        let segments = media(&format!("#EXTM3U\n#EXT-X-MAP:URI=\"{long}\"\n{}", "a\n".repeat(1500)));
+        let Ok(Playlist::Master(variants)) = Playlist::read(&format!("#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",URI=\"{long}\"\n{}", "#EXT-X-STREAM-INF:AUDIO=\"a\"\na\n".repeat(1500))) else { panic!() };
+        let grown = resident().zip(before).map(|(now, before)| now.saturating_sub(before));
+        assert_eq!((segments.segments.len(), variants.len()), (1500, 1500));
+        assert!(grown.is_none_or(|grown| grown < 200_000_000), "{grown:?}");
+    }
+
+    #[test]
+    fn many_groups_of_sound_are_no_work() {
+        let sounds: String = (0..60_000).map(|n| format!("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"{n}\",URI=\"s\"\n")).collect();
+        let text = format!("#EXTM3U\n{sounds}{}", "#EXT-X-STREAM-INF:AUDIO=\"59999\"\na\n".repeat(40_000));
+        let began = std::time::Instant::now();
+        let Ok(Playlist::Master(variants)) = Playlist::read(&text) else { panic!() };
+        assert!(variants.iter().all(|v| v.sound.as_deref() == Some("s")));
+        assert!(began.elapsed() < std::time::Duration::from_secs(5), "{:?}", began.elapsed());
     }
 
     fn picked(text: &str, wanted: (u32, u32), below: Option<u64>) -> Result<String, HttpError> {
