@@ -7,6 +7,13 @@ import { Grip } from "fine.slint";
 import { Icon } from "basics.slint";
 import { FlickBar } from "scroll.slint";
 
+// Kind "helper". Where the pointer first moved over the rows of the menu that opened last, to tell a drag to a row from a hand that isn't quite still.
+global MenuDrag {
+    in-out property <bool> known;
+    in-out property <length> x;
+    in-out property <length> y;
+}
+
 // Kind "menu": a raised surface with `r-ctl` corners and a soft shadow, no line round it. It pops in from a little under its size and
 // fades in when it is made, and goes the same way when `leaving` is set (the owner keeps the pop-up until a `Gone` says it has gone).
 export component MenuSurface inherits Rectangle {
@@ -16,7 +23,7 @@ export component MenuSurface inherits Rectangle {
     // How present it is now, 0 to 1, for a test
     out property <float> presence: fade.value;
     property <bool> arrived;
-    init => { arrived = true; }
+    init => { arrived = true; MenuDrag.known = false; }
     fade := Fade { shown: arrived && !root.leaving; }
     pop := Pop { to: arrived && !root.leaving ? 1 : 0; }
     background: Theme.raise;
@@ -82,7 +89,7 @@ export component MenuRows inherits Rectangle {
 }
 
 // A row of a menu, or a divider (`separator`). `current` is the row the pointer or the keys are on. The release of the right-click that
-// opened the menu can land on a row and is not a pick.
+// opened the menu can land on a row, however late it comes, and is a pick only once the pointer was dragged there.
 export component MenuItem inherits Rectangle {
     out property <string> control-kind: "menu";
     in property <string> title;
@@ -122,12 +129,20 @@ export component MenuItem inherits Rectangle {
         accessible-action-default => { if (root.enabled) { root.activate(); } }
         touch := TouchArea {
             enabled: root.enabled;
+            property <length> at-x: self.absolute-position.x + self.mouse-x;
+            property <length> at-y: self.absolute-position.y + self.mouse-y;
             pointer-event(e) => {
+                if (e.kind == PointerEventKind.move && !MenuDrag.known) {
+                    MenuDrag.x = at-x;
+                    MenuDrag.y = at-y;
+                    MenuDrag.known = true;
+                }
                 if (e.kind == PointerEventKind.move && !root.current) {
                     root.hovered();
                 } else if (e.kind == PointerEventKind.down) {
                     root.had-press = true;
-                } else if (e.kind == PointerEventKind.up && (root.had-press || animation-tick() - root.opened > 300ms)
+                } else if (e.kind == PointerEventKind.up && (root.had-press || (animation-tick() - root.opened > 300ms && MenuDrag.known
+                            && (abs(at-x - MenuDrag.x) > Theme.u(2) || abs(at-y - MenuDrag.y) > Theme.u(2))))
                         && self.mouse-x > 0 && self.mouse-x < self.width && self.mouse-y > 0 && self.mouse-y < self.height) {
                     root.activate();
                 }
