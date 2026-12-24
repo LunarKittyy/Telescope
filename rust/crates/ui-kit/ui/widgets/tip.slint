@@ -161,6 +161,14 @@ component KeyCap inherits Rectangle {
     }
 }
 
+// Kind "badge". The keys of a shortcut, one cap each.
+export component KeyCaps inherits HorizontalLayout {
+    out property <string> control-kind: "badge";
+    in property <[string]> keys;
+    spacing: Theme.u(1);
+    for key in root.keys: KeyCap { text: key; }
+}
+
 // Kind "tip". What a tooltip draws: a name line (semibold, with the key caps of its shortcut on its right), then a detail line or two
 // (smaller, quieter), on a raised surface with the thin outline of a floating thing and a soft shadow. A dot in the card's colour
 // goes before the name when `hue` is set. A screen reader has all of it from the control's own description, so nothing here is in its tree. Only `says` is needed, the rest only shows when it is set.
@@ -219,10 +227,7 @@ export component TipBody inherits Rectangle {
                 padding-left: Theme.u(2);
                 // The caps' letters sit on the name's baseline
                 padding-top: Theme.u(0.5);
-                HorizontalLayout {
-                    spacing: Theme.u(1);
-                    for key in root.keys: KeyCap { text: key; }
-                }
+                KeyCaps { keys: root.keys; }
             }
         }
         if root.detail != "": more := Text {

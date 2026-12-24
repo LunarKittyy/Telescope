@@ -139,6 +139,9 @@ msgstr ""
 "\n"
 "로그를 열까요?"
 
+msgid "A preset of how everything is set now."
+msgstr ""
+
 msgid "A record of what the app did to help track down a problem"
 msgstr "문제 해결을 돕기 위한 앱 작업 기록"
 
@@ -271,6 +274,9 @@ msgctxt "plugins"
 msgid "All"
 msgstr "전체"
 
+msgid "All cameras"
+msgstr ""
+
 msgid "All frame steps"
 msgstr "모든 프레임 단계"
 
@@ -328,6 +334,9 @@ msgstr "시작할 때마다 항상 켜기"
 
 msgid "Also works while another app is in front"
 msgstr "다른 앱을 사용 중일 때도 작동해요"
+
+msgid "Alt with an arrow key moves a row"
+msgstr ""
 
 msgid "Always fix lens distortion."
 msgstr "항상 렌즈 왜곡을 보정해요."
@@ -422,6 +431,9 @@ msgid "Another device on this network has this computer's name. Bookmarks with t
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another preset has this name"
 msgstr ""
 
 msgid "Another program"
@@ -742,9 +754,6 @@ msgstr "밝기, 색조, 채도 커브예요."
 msgid "Bring forward"
 msgstr "앞으로 가져오기"
 
-msgid "Bring this layout"
-msgstr "이 레이아웃 적용"
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "경쾌"
@@ -966,6 +975,9 @@ msgstr "컬러 휠, 커브 및 LUT 파일을 사용하여 화면의 분위기를
 
 #, python-brace-format
 msgid "Change what goes to {camera}"
+msgstr ""
+
+msgid "Changed"
 msgstr ""
 
 msgid "Channel"
@@ -1727,6 +1739,9 @@ msgstr "플러그인 폴더에서 이 플러그인의 폴더를 삭제해요."
 msgid "Delete to reset"
 msgstr ""
 
+msgid "Deleted"
+msgstr ""
+
 msgid "Denoise"
 msgstr "노이즈 감소"
 
@@ -1976,6 +1991,9 @@ msgstr "편집"
 
 msgid "Edit picture"
 msgstr "화면 편집"
+
+msgid "Edit presets"
+msgstr ""
 
 msgid "Edit source"
 msgstr "소스 편집"
@@ -2457,6 +2475,9 @@ msgstr "메인 창의 모든 카드에 서로 다른 색상을 지정해요."
 
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "자르거나 늘리지 않고 상자를 스트림의 원래 비율로 되돌려요."
+
+msgid "Gives the preset its settings from before the update."
+msgstr ""
 
 msgid "Glide"
 msgstr "글라이드"
@@ -2995,6 +3016,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "설정은 나중에 다시 켤 때를 위해 저장돼요."
 
@@ -3091,9 +3115,6 @@ msgstr "기울임"
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "매끄러운 피부와 벽면을 위해 이보다 작은 디테일은 그대로 유지해요."
 
-msgid "Leave the layout"
-msgstr "레이아웃 유지"
-
 msgid "Leave this camera empty. The source stays in your sources."
 msgstr ""
 
@@ -3104,6 +3125,9 @@ msgid "Left and right arrows move it a step."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
+msgstr ""
+
+msgid "Left as it is"
 msgstr ""
 
 msgid "Left rail"
@@ -3483,6 +3507,9 @@ msgstr "용지의 글씨가 눈에 잘 띄게 해요."
 
 msgid "Make the writing stand out"
 msgstr "글씨 또렷하게 보정"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "동적 대신, Telescope를 닫을 때까지 휴대폰이 일정한 비트레이트로 보내게 해요."
@@ -3885,6 +3912,9 @@ msgstr "스트림 없음"
 msgid "No wait"
 msgstr "대기 없음"
 
+msgid "No zones"
+msgstr ""
+
 msgid "Noise reduction"
 msgstr "노이즈 감소"
 
@@ -4000,6 +4030,9 @@ msgstr "없음"
 
 msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
 msgstr "아무것도 바뀌지 않았어요. '허용'을 다시 누르고, Windows가 물으면 '예'를 고르세요."
+
+msgid "Nothing has changed since it was saved."
+msgstr ""
 
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
@@ -4157,9 +4190,6 @@ msgstr "이 컴퓨터"
 msgid "One picture"
 msgstr "한 화면"
 
-msgid "One picture layout"
-msgstr "한 화면 레이아웃"
-
 msgid "One-push automatic"
 msgstr "원푸시 자동"
 
@@ -4301,6 +4331,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "태블릿, 휴대폰 또는 다른 컴퓨터의 브라우저에서 표시 열기"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -5133,9 +5166,6 @@ msgstr "이름 바꾸기"
 msgid "Rename layout"
 msgstr "레이아웃 이름 바꾸기"
 
-msgid "Rename preset"
-msgstr "프리셋 이름 바꾸기"
-
 msgid "Rename this layout."
 msgstr "이 레이아웃의 이름을 바꿔요."
 
@@ -5343,8 +5373,11 @@ msgstr "클릭 한 번으로 설정 그룹을 저장하고 불러오세요."
 msgid "Save as"
 msgstr "다른 이름으로 저장"
 
-msgid "Save current as…"
-msgstr "현재 설정을 다른 이름으로 저장…"
+msgid "Save as new"
+msgstr ""
+
+msgid "Save how everything is set now in this preset, for the cards that are on."
+msgstr ""
 
 msgid "Save in"
 msgstr "저장 위치"
@@ -6119,6 +6152,9 @@ msgstr "다른 기능에서 줌과 팬을 제어하고 있어요."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone}의 다른 앱이 Telescope 대신 응답하고 있어요. {phone}에서 그 앱을 닫고 다시 시도하세요."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "문제가 발생했어요. 자세한 내용은 진단 정보 복사를 확인하세요."
 
@@ -6711,6 +6747,12 @@ msgstr "USB로 전환"
 
 msgid "Switch while held, back on release"
 msgstr "누르고 있는 동안 전환, 떼면 복귀"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "무겁게 포맷으로 전환됨"
@@ -8482,6 +8524,9 @@ msgstr "휴대폰 카메라를 켜는 중…"
 msgid "Two streams required"
 msgstr "두 개의 스트림 필요"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "휴대폰에서 읽을 내용을 입력하거나 붙여넣으세요."
 
@@ -8542,6 +8587,12 @@ msgstr "복원할 수 없는 {n}개를 제외하고 AI가 변경한 내용을 �
 
 msgid "Undo"
 msgstr "실행 취소"
+
+msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
+msgstr ""
 
 msgid "Undo what the AI changed"
 msgstr "AI가 변경한 내용 실행 취소"
@@ -8615,6 +8666,10 @@ msgstr "이 앱 업데이트"
 
 msgid "Update this unzipped folder in place instead of installing Telescope for your user."
 msgstr "사용자 계정에 Telescope를 설치하는 대신 압축을 푼 이 폴더를 제자리에서 업데이트해요."
+
+#, python-brace-format
+msgid "Update {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
@@ -9255,6 +9310,9 @@ msgstr "예, {level}"
 msgid "You"
 msgstr "사용자"
 
+msgid "You can undo it until you close this window."
+msgstr ""
+
 msgid "You have the latest version."
 msgstr "최신 버전을 사용하고 있어요."
 
@@ -9412,6 +9470,9 @@ msgctxt "search"
 msgid "audio sound voice input volume"
 msgstr "오디오 사운드 음성 입력 볼륨 audio sound voice input volume"
 
+msgid "auto exposure"
+msgstr ""
+
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
 msgstr "자동 프레이밍 얼굴 머리 몸 추적 절전 가벼운 효과 프로세서 배터리 auto framing face head body tracking power saving lighter effects processor battery"
@@ -9468,6 +9529,9 @@ msgstr "{n}로 제한됨"
 
 msgid "centred"
 msgstr "중앙"
+
+msgid "changed"
+msgstr ""
 
 msgid "close to throttling"
 msgstr "스로틀링 임박"
@@ -9682,6 +9746,9 @@ msgstr "연결 상태로 인해 {n}(으)로 낮아짐"
 msgid "magenta"
 msgstr "마젠타"
 
+msgid "manual focus"
+msgstr ""
+
 msgctxt "search"
 msgid "mcp ai claude model assistant agent connect access read only"
 msgstr "mcp ai claude 모델 어시스턴트 에이전트 연결 접근 읽기 전용 model assistant agent connect access read only"
@@ -9708,6 +9775,9 @@ msgstr "좌우 반전 거울 미러 mirror"
 msgctxt "search"
 msgid "mirror upside down"
 msgstr "상하 반전 좌우 반전 거울 뒤집기 mirror upside down"
+
+msgid "mirrored"
+msgstr ""
 
 msgid "modprobe -r failed"
 msgstr "modprobe -r 실패"
@@ -10004,6 +10074,9 @@ msgstr "위"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "업데이트 업그레이드 새 버전 릴리스 다운로드 설치 최신 update upgrade new version release download install latest"
+
+msgid "upside down"
+msgstr ""
 
 msgctxt "search"
 msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
@@ -10348,6 +10421,11 @@ msgstr "{n}초"
 #, python-brace-format
 msgid "{n} s ago"
 msgstr "{n}초 전"
+
+#, python-brace-format
+msgid "{n} zone"
+msgid_plural "{n} zones"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} °C"
@@ -10741,6 +10819,9 @@ msgstr "∞"
 
 #~ msgid "Brightens or darkens the darker parts"
 #~ msgstr "어두운 부분을 더 밝게 또는 더 어둡게 조절해요"
+
+#~ msgid "Bring this layout"
+#~ msgstr "이 레이아웃 적용"
 
 #~ msgid "Browser says it isn't private?"
 #~ msgstr "브라우저에서 비공개 연결이 아니라고 하나요?"
@@ -11388,6 +11469,9 @@ msgstr "∞"
 #~ msgid "Keys for Telescope's controls, with how much each one changes. Right-click most controls to add one for it."
 #~ msgstr "Telescope 컨트롤용 키와 각 키의 변경량이에요. 대부분의 컨트롤을 마우스 오른쪽 버튼으로 클릭하여 단축키를 추가할 수 있어요."
 
+#~ msgid "Leave the layout"
+#~ msgstr "레이아웃 유지"
+
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "기준선 왼쪽의 미리보기는 그레이딩이 적용되지 않은 화면을 보여줘요(다른 앱에는 항상 그레이딩된 화면이 전달돼요)"
 
@@ -11707,6 +11791,9 @@ msgstr "∞"
 #~ msgid "Once VB-Cable's setup says it's done, restart the computer, then switch this off and on."
 #~ msgstr "VB-Cable 설치 완료 메시지가 나타나면 컴퓨터를 다시 시작한 다음 이 기능을 껐다가 켜세요."
 
+#~ msgid "One picture layout"
+#~ msgstr "한 화면 레이아웃"
+
 #~ msgid "Only High quality cutout works on this computer's processor."
 #~ msgstr "이 컴퓨터의 프로세서에서는 고화질 인물 분리만 쓸 수 있어요."
 
@@ -11975,6 +12062,9 @@ msgstr "∞"
 #~ msgid "Rename phone"
 #~ msgstr "휴대폰 이름 바꾸기"
 
+#~ msgid "Rename preset"
+#~ msgstr "프리셋 이름 바꾸기"
+
 #~ msgid "Rename this computer"
 #~ msgstr "이 컴퓨터 이름 바꾸기"
 
@@ -12011,6 +12101,9 @@ msgstr "∞"
 
 #~ msgid "Save as…"
 #~ msgstr "다른 이름으로 저장…"
+
+#~ msgid "Save current as…"
+#~ msgstr "현재 설정을 다른 이름으로 저장…"
 
 #~ msgid "Save the grade, LUT included, as a .cube file for other apps"
 #~ msgstr "다른 앱에서 사용할 수 있도록 LUT를 포함한 그레이딩 설정을 .cube 파일로 저장해요"

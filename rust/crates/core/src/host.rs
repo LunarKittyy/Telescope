@@ -450,13 +450,17 @@ pub trait HostSettings {
     fn plugin_preset_config(&self, name: &str) -> Option<Value> {
         self.plugin_config(name)
     }
-    /// The questions a plugin adds to the Save preset dialog (Plugin::preset_options).
-    fn plugin_preset_options(&self, _name: &str) -> Vec<crate::plugin::PresetOption> {
-        Vec::new()
-    }
-    /// What a preset saves of a plugin given the answers to its options (Plugin::preset_config_with).
-    fn plugin_preset_config_with(&self, name: &str, _picks: &[(String, String)]) -> Option<Value> {
+    /// What Update puts in a preset that has `saved` of a plugin (Plugin::preset_update).
+    fn preset_update(&self, name: &str, _saved: &Value) -> Option<Value> {
         self.plugin_preset_config(name)
+    }
+    /// What a preset's part for a plugin says in a few words (Plugin::preset_words).
+    fn preset_words(&self, _name: &str, _saved: &Value) -> String {
+        String::new()
+    }
+    /// Whether a plugin's settings were changed away from its part of a preset. What moves by itself doesn't count (Plugin::preset_compare).
+    fn preset_changed(&self, _name: &str, _saved: &Value) -> bool {
+        false
     }
     /// Hand a saved config to another plugin's apply_preset(); unknown names are ignored.
     fn apply_preset(&mut self, name: &str, cfg: &Value);
@@ -537,6 +541,10 @@ pub struct PluginLook {
     pub name: String,
     pub title: String,
     pub icon: String,
+    /// The group its card is coloured by (PluginInfo::card_group).
+    pub group: String,
+    /// PluginInfo::presets_for_all.
+    pub presets_for_all: bool,
 }
 
 /// A running plugin's declared settings.

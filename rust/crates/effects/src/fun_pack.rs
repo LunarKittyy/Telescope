@@ -1054,6 +1054,10 @@ impl Plugin for FunPackPlugin {
         out
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        tr(EFFECTS.iter().find(|(key, _)| saved["effect"] == *key).unwrap_or(&EFFECTS[0]).1)
+    }
+
     fn get_config(&self) -> Value {
         let mut cfg = Map::new();
         cfg.insert("effect".into(), json!(self.effect));
