@@ -124,6 +124,8 @@ pub enum Effect {
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.
     HideBehind,
     OpenSettings(String),
+    /// Host::switch_on_plugin: the Plugins tab opens with this one switched on.
+    SwitchOnPlugin(String),
     /// Event::SettingsTouched: the controls showing these settings get an outline for a moment.
     TouchSettings { ids: Vec<String>, changed: bool },
     Notify { title: String, body: String, urgent: bool },
@@ -2425,6 +2427,10 @@ mod tests {
     #[cfg(not(windows))]
     #[test]
     fn what_went_wrong_at_the_start_is_still_there_after_a_camera_connects() {
+        // What a start noted about the graphics card is one for the whole process
+        if telescope_core::testing::on_its_own(module_path!(), "what_went_wrong_at_the_start_is_still_there_after_a_camera_connects") {
+            return;
+        }
         use telescope_core::gpu_marker::{begin_start, mark, Card};
         let folder = scratch_dir("shell-start-notices");
         begin_start(&folder);

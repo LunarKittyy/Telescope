@@ -350,6 +350,9 @@ msgstr "有应用正在使用相机"
 msgid "An app is using the camera or the mic is live"
 msgstr "有应用正在使用相机或麦克风已开启"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "姓名下方可选的小字，如职位或头衔。"
 
@@ -569,6 +572,9 @@ msgstr "背景虚化"
 
 msgid "Background colour"
 msgstr "背景颜色"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "背景图片"
@@ -1032,6 +1038,10 @@ msgstr ""
 
 msgid "Choose a picture"
 msgstr "选择画面"
+
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "选择等待画面"
@@ -2169,6 +2179,9 @@ msgstr "滤镜"
 msgid "Find"
 msgstr "查找"
 
+msgid "Find a control"
+msgstr ""
+
 msgid "Finding the current adb…"
 msgstr "正在查找当前版本的 adb…"
 
@@ -2180,6 +2193,9 @@ msgstr "微调"
 
 msgid "Finish"
 msgstr "修饰"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "防火墙"
@@ -3556,6 +3572,10 @@ msgstr "以人脸为基准对手机测光。"
 msgid "Method"
 msgstr "方法"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "麦克风"
 
@@ -4792,6 +4812,9 @@ msgstr "向内收缩抠图边缘。"
 msgid "Push"
 msgstr "推移"
 
+msgid "Push to talk or push to mute"
+msgstr ""
+
 msgid "Put a colour or a picture where the screen was."
 msgstr "在抠除幕布的区域填充纯色或图片。"
 
@@ -5187,9 +5210,6 @@ msgstr "以你所选的图形设置重新启动 Telescope。"
 
 msgid "Restart now"
 msgstr "立即重启"
-
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "VB-Cable 安装完成后重启电脑，然后关闭并重新开启此项。"
 
 msgid "Restart to apply changes."
 msgstr "重启以应用更改。"
@@ -6629,9 +6649,6 @@ msgstr "切换至“轻量”"
 msgid "Switch to USB"
 msgstr "切换到 USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "按住时切换（静音时按住说话）"
-
 msgid "Switch while held, back on release"
 msgstr "按住时切换，松开时恢复"
 
@@ -7120,6 +7137,9 @@ msgstr "当前已连接的 AI 应用"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI 尚未做任何更改。"
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "“相机”卡片中已有手机自带的“锐化”和“降噪”。两者同时开启效果会更差。"
@@ -11830,6 +11850,9 @@ msgstr "∞"
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "重启 Telescope 以切换。"
 
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "VB-Cable 安装完成后重启电脑，然后关闭并重新开启此项。"
+
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "右键点击大多数控件即可为其添加快捷键。"
 
@@ -12145,6 +12168,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "切换到前置相机，让手机屏幕正对你。"
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "按住时切换（静音时按住说话）"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "开启时需要输入密码。"

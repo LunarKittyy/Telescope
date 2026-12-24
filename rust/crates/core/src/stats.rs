@@ -428,6 +428,11 @@ impl SourceStats {
         }
     }
 
+    /// What went missing since the stream started, by why.
+    pub fn drops(&self) -> Drops {
+        Drops::from_counts(self.drop_counts())
+    }
+
     fn drop_counts(&self) -> [u64; 7] {
         std::array::from_fn(|i| self.drops[i].load(Ordering::Relaxed))
     }
@@ -963,8 +968,7 @@ fn take_models() -> Vec<NamedTiming> {
 
 fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
     let totals = e.stats.totals();
-    let counts = e.stats.drop_counts();
-    let drops = Drops::from_counts(counts);
+    let drops = e.stats.drops();
     let dt = (now_ns.saturating_sub(e.prev.ns)).max(1) as f64 / SECOND as f64;
     let per_second = |now: u64, before: u64| (now.saturating_sub(before) as f64 / dt) as f32;
     let rates = Rates {

@@ -350,6 +350,9 @@ msgstr "Um aplicativo está usando a câmera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Um aplicativo está usando a câmera ou o microfone está ativo"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Uma linha menor opcional abaixo do seu nome, como seu cargo."
 
@@ -570,6 +573,9 @@ msgstr "Desfoque de fundo"
 
 msgid "Background colour"
 msgstr "Cor de fundo"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Imagem de fundo"
@@ -1033,6 +1039,10 @@ msgstr ""
 
 msgid "Choose a picture"
 msgstr "Escolha uma imagem"
+
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "Escolher uma tela de espera"
@@ -2172,6 +2182,9 @@ msgstr "Filtros"
 msgid "Find"
 msgstr "Buscar"
 
+msgid "Find a control"
+msgstr ""
+
 msgid "Finding the current adb…"
 msgstr "Localizando o adb atual…"
 
@@ -2183,6 +2196,9 @@ msgstr "Ajuste fino"
 
 msgid "Finish"
 msgstr "Acabamento"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Firewall"
@@ -3563,6 +3579,10 @@ msgstr "Mede a exposição do celular no seu rosto."
 msgid "Method"
 msgstr "Método"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Microfone"
 
@@ -4801,6 +4821,9 @@ msgstr "Puxe a borda do recorte para dentro, na sua direção."
 msgid "Push"
 msgstr "Empurrar"
 
+msgid "Push to talk or push to mute"
+msgstr ""
+
 msgid "Put a colour or a picture where the screen was."
 msgstr "Coloca uma cor ou uma imagem onde estava o fundo."
 
@@ -5196,9 +5219,6 @@ msgstr "Reinicie o Telescope com as escolhas de gráficos que você fez."
 
 msgid "Restart now"
 msgstr "Reiniciar agora"
-
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Reinicie o computador assim que a instalação do VB-Cable terminar, depois desligue e ligue isto."
 
 msgid "Restart to apply changes."
 msgstr "Reinicie para aplicar as alterações."
@@ -6644,9 +6664,6 @@ msgstr "Mudar para Leve"
 msgid "Switch to USB"
 msgstr "Mudar para USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Alternar enquanto pressionado (aperte para falar quando silenciado)"
-
 msgid "Switch while held, back on release"
 msgstr "Alterna enquanto pressionado, volta ao soltar"
 
@@ -7137,6 +7154,9 @@ msgstr "Os apps de IA conectados no momento"
 
 msgid "The AI hasn't changed anything."
 msgstr "A IA não alterou nada."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "O cartão Câmera tem a Nitidez e a Redução de ruído próprias do celular. Usar ambas piora o resultado."
@@ -11857,6 +11877,9 @@ msgstr "∞"
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Reinicie o Telescope para alternar."
 
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Reinicie o computador assim que a instalação do VB-Cable terminar, depois desligue e ligue isto."
+
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Clique com o botão direito na maioria dos controles para adicionar um atalho."
 
@@ -12172,6 +12195,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Mude para a câmera frontal para que a tela do celular fique voltada para você."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Alternar enquanto pressionado (aperte para falar quando silenciado)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Ligá-la pedirá sua senha."

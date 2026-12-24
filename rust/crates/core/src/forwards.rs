@@ -257,7 +257,7 @@ mod tests {
         let folder = crate::testing::scratch_dir("forwards-reverse");
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let used = format!("tcp:{}", server.local_addr().unwrap().port());
-        let free = format!("tcp:{}", std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port());
+        let free = format!("tcp:{}", crate::testing::free_port());
         let mut killed = Record::new(folder.clone());
         for end in [&used, &free] {
             killed.made(Forward { serial: "ph1".into(), reverse: true, listen: end.clone(), target: end.clone() });

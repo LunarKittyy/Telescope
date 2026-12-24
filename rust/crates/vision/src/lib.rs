@@ -383,7 +383,7 @@ impl VisionHost {
             self.shared.vision.newest_normal_snapshot_with_look(source_id, false, frame.number, w, h, Some(Box::new(move || people_look(&look_frame))), Box::new(move || model_rgb(&shared)), epoch, view)
         };
         // While the cutout gives the masks the normal model still gets a frame now and then, so it has a fresh mask to fall back on the moment the cutout is late
-        let now = service::monotonic();
+        let now = self.shared.vision.now();
         let due = {
             let mut warmed = self.shared.warmed.lock().unwrap();
             let last = warmed.entry(source_id.to_string()).or_insert(f64::NEG_INFINITY);

@@ -350,6 +350,9 @@ msgstr "कोई ऐप कैमरे का इस्तेमाल कर 
 msgid "An app is using the camera or the mic is live"
 msgstr "कोई ऐप कैमरे का इस्तेमाल कर रहा है या माइक चालू है"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "आपके नाम के नीचे एक वैकल्पिक छोटी लाइन, जैसे आपका पद."
 
@@ -570,6 +573,9 @@ msgstr "बैकग्राउंड ब्लर"
 
 msgid "Background colour"
 msgstr "बैकग्राउंड का रंग"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "बैकग्राउंड तस्वीर"
@@ -1033,6 +1039,10 @@ msgstr ""
 
 msgid "Choose a picture"
 msgstr "तस्वीर चुनें"
+
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "वेट स्क्रीन चुनें"
@@ -2172,6 +2182,9 @@ msgstr "फ़िल्टर्स"
 msgid "Find"
 msgstr "खोजें"
 
+msgid "Find a control"
+msgstr ""
+
 msgid "Finding the current adb…"
 msgstr "मौजूदा adb खोजा जा रहा है…"
 
@@ -2183,6 +2196,9 @@ msgstr "फ़ाइन ट्यून"
 
 msgid "Finish"
 msgstr "फ़िनिश"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "फ़ायरवॉल"
@@ -3563,6 +3579,10 @@ msgstr "अपने चेहरे पर फ़ोन का एक्सप�
 msgid "Method"
 msgstr "मेथड"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "माइक्रोफ़ोन"
 
@@ -4801,6 +4821,9 @@ msgstr "कटआउट के बॉर्डर को अपनी ओर अ
 msgid "Push"
 msgstr "पुश"
 
+msgid "Push to talk or push to mute"
+msgstr ""
+
 msgid "Put a colour or a picture where the screen was."
 msgstr "जहाँ स्क्रीन थी वहाँ कोई रंग या तस्वीर लगाएं."
 
@@ -5196,9 +5219,6 @@ msgstr "आपने जो ग्राफ़िक्स विकल्प �
 
 msgid "Restart now"
 msgstr "अभी रीस्टार्ट करें"
-
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "VB-Cable का सेटअप पूरा होने के बाद कंप्यूटर रीस्टार्ट करें, फिर इसे बंद और चालू करें."
 
 msgid "Restart to apply changes."
 msgstr "बदलाव लागू करने के लिए रीस्टार्ट करें."
@@ -6644,9 +6664,6 @@ msgstr "हल्का पर स्विच करें"
 msgid "Switch to USB"
 msgstr "USB पर स्विच करें"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
-
 msgid "Switch while held, back on release"
 msgstr "दबाए रखने पर स्विच करें, छोड़ने पर वापस"
 
@@ -7137,6 +7154,9 @@ msgstr "अभी कनेक्टेड AI ऐप्स"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI ने कुछ नहीं बदला है."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "कैमरा कार्ड में फ़ोन की अपनी शार्पनेस और नॉइज़ रिडक्शन होती है. दोनों का इस्तेमाल करने पर यह और खराब दिखता है."
@@ -11857,6 +11877,9 @@ msgstr "∞"
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "स्विच करने के लिए Telescope को रीस्टार्ट करें."
 
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "VB-Cable का सेटअप पूरा होने के बाद कंप्यूटर रीस्टार्ट करें, फिर इसे बंद और चालू करें."
+
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "ज़्यादातर कंट्रोल के लिए शॉर्टकट जोड़ने हेतु राइट-क्लिक करें."
 
@@ -12172,6 +12195,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "फ़्रंट कैमरे पर स्विच करें ताकि फ़ोन की स्क्रीन आपके सामने हो."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "दबाकर रखने के दौरान स्विच करें (म्यूट होने पर पुश टू टॉक)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "इसे चालू करने पर आपका पासवर्ड मांगा जाएगा."

@@ -254,11 +254,37 @@ pub struct SpoutSendPlugin {
     config_changed: bool,
     /// The streams the producers of the cut-out have been told to cut out for (Event::CutOutWantedBy), so a change is told once.
     told: std::collections::BTreeSet<String>,
+    /// How many looks in a row the shown stream went out without the cut-out it should have.
+    solid: u32,
+    note: Note,
 }
+
+/// Why the shown stream isn't see-through though it's switched on, for the line under the switch; no text hides it.
+#[derive(Default)]
+struct Note {
+    text: String,
+    /// The line's short words and its button, when there's something to press.
+    short: String,
+    action: String,
+    does: Fix,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Fix {
+    #[default]
+    Nothing,
+    SwitchOn,
+    Download,
+}
+
+/// The plugin that finds people for the cut-out.
+const CUTTER: &str = "background";
+/// Pictures are solid for a moment after the switch, so the first looks don't count.
+const SOLID_LOOKS: u32 = 3;
 
 impl SpoutSendPlugin {
     pub fn new(backend: Option<Arc<dyn Backend>>) -> SpoutSendPlugin {
-        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default() }
+        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default() }
     }
 
     pub fn system() -> SpoutSendPlugin {
@@ -282,7 +308,7 @@ impl SpoutSendPlugin {
             (None, _) => ("status_warn", tr("Sharing pictures isn't available on this system.")),
             (Some(_), None) => ("status_dim", String::new()),
             (Some(_), Some(entry)) => match self.shared.state(&self.shown) {
-                State::Sending(w, h) => ("status_ok", tr("Sharing {size} as {name}").field("size", format!("{w} × {h}")).field("name", &entry.name)),
+                State::Sending(w, h) | State::Solid(w, h) => ("status_ok", tr("Sharing {size} as {name}").field("size", format!("{w} × {h}")).field("name", &entry.name)),
                 State::Failed(problem) => ("status_warn", tr(match problem {
                     Problem::Open => n_("The sender couldn't be started. It tries again with the next picture."),
                     Problem::Send => n_("The sender stopped. It tries again with the next picture."),
@@ -297,6 +323,7 @@ impl SpoutSendPlugin {
             "enabled": self.shared.backend.is_some(),
             "transparent": entry.is_some_and(|e| e.transparent),
             "transparent-shown": entry.is_some(),
+            "cut-note": self.note.text, "cut-short": self.note.short, "cut-action": self.note.action,
             "status-text": text, "status-kind": kind,
         })
     }
@@ -321,7 +348,31 @@ impl SpoutSendPlugin {
         self.told = now;
     }
 
-    fn render(&self, host: &mut dyn Host) {
+    fn note_for(&self, host: &dyn Host) -> Note {
+        if !self.shared.transparent().contains(&self.shown) {
+            return Note::default();
+        }
+        // Chroma key makes the cut-out by itself
+        if host.shared("chroma_key.keying").and_then(|v| v.as_bool()) != Some(true) {
+            if !host.has_plugin(CUTTER) {
+                return Note {
+                    text: tr("The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."),
+                    short: tr("Background is off"), action: tr("Switch on"), does: Fix::SwitchOn,
+                };
+            }
+            let (text, download) = telescope_core::vision::status_text(true, "", false, &host.vision_state(), &host.vision_pack());
+            if !text.is_empty() {
+                return if download { Note { text, short: tr("Download required"), action: tr("Download"), does: Fix::Download } } else { Note { text, ..Note::default() } };
+            }
+        }
+        if self.solid >= SOLID_LOOKS {
+            return Note { text: tr("An effect or layout fills the background in"), ..Note::default() };
+        }
+        Note::default()
+    }
+
+    fn render(&mut self, host: &mut dyn Host) {
+        self.note = self.note_for(&*host);
         host.set_ui_props("card", &self.props());
     }
 
@@ -340,6 +391,7 @@ impl SpoutSendPlugin {
     fn follow(&mut self, host: &mut dyn Host, source: &str) {
         if self.shown != source {
             self.shown = source.to_string();
+            self.solid = 0;
             self.render(host);
         }
     }
@@ -397,6 +449,7 @@ impl Plugin for SpoutSendPlugin {
             Event::TimerFired { owner, token } if owner == NAME && token == T_STATUS => {
                 if !self.stopped && self.shared.any() {
                     self.tell_cut_outs(host, false);
+                    self.solid = if matches!(self.shared.state(&self.shown), State::Solid(..)) { self.solid + 1 } else { 0 };
                     self.render(host);
                     host.schedule(STATUS_MS, T_STATUS);
                 }
@@ -465,10 +518,16 @@ impl Plugin for SpoutSendPlugin {
             }
             "transparent-toggled" => {
                 if self.shared.set_transparent(&self.shown, on) {
+                    self.solid = 0;
                     host.schedule_save();
                     self.tell_cut_outs(host, false);
                 }
             }
+            "note-clicked" => match self.note.does {
+                Fix::SwitchOn => host.switch_on_plugin(CUTTER),
+                Fix::Download => host.download_vision(),
+                Fix::Nothing => {}
+            },
             _ => return,
         }
         self.render(host);

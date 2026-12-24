@@ -350,6 +350,9 @@ msgstr "Aplikasi sedang menggunakan kamera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Aplikasi sedang menggunakan kamera atau mikrofon aktif"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Baris opsional yang lebih kecil di bawah nama Anda, misalnya jabatan Anda."
 
@@ -569,6 +572,9 @@ msgstr "Buram latar belakang"
 
 msgid "Background colour"
 msgstr "Warna latar belakang"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Gambar latar belakang"
@@ -1032,6 +1038,10 @@ msgstr ""
 
 msgid "Choose a picture"
 msgstr "Pilih gambar"
+
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "Pilih layar tunggu"
@@ -2169,6 +2179,9 @@ msgstr "Filter"
 msgid "Find"
 msgstr "Cari"
 
+msgid "Find a control"
+msgstr ""
+
 msgid "Finding the current adb…"
 msgstr "Mencari adb terbaru…"
 
@@ -2180,6 +2193,9 @@ msgstr "Sesuaikan"
 
 msgid "Finish"
 msgstr "Sentuhan akhir"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Firewall"
@@ -3556,6 +3572,10 @@ msgstr "Ukur eksposur ponsel pada wajah Anda."
 msgid "Method"
 msgstr "Metode"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -4792,6 +4812,9 @@ msgstr "Tarik batas potongan ke arah Anda."
 msgid "Push"
 msgstr "Dorong"
 
+msgid "Push to talk or push to mute"
+msgstr ""
+
 msgid "Put a colour or a picture where the screen was."
 msgstr "Pasang warna atau gambar di tempat layar tadi berada."
 
@@ -5187,9 +5210,6 @@ msgstr "Mulai ulang Telescope dengan pilihan grafis yang Anda buat."
 
 msgid "Restart now"
 msgstr "Mulai ulang sekarang"
-
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Mulai ulang komputer setelah penyiapan VB-Cable selesai, lalu nonaktifkan dan aktifkan ini."
 
 msgid "Restart to apply changes."
 msgstr "Mulai ulang untuk menerapkan perubahan."
@@ -6629,9 +6649,6 @@ msgstr "Beralih ke Ringan"
 msgid "Switch to USB"
 msgstr "Beralih ke USB"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Beralih saat ditahan (push to talk saat dibisukan)"
-
 msgid "Switch while held, back on release"
 msgstr "Beralih saat ditahan, kembali saat dilepas"
 
@@ -7120,6 +7137,9 @@ msgstr "Aplikasi AI yang terhubung saat ini"
 
 msgid "The AI hasn't changed anything."
 msgstr "AI belum mengubah apa pun."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kartu Kamera memiliki fitur Penajaman dan Pengurangan noise bawaan ponsel. Menggunakan keduanya akan membuat tampilan lebih buruk."
@@ -11830,6 +11850,9 @@ msgstr "∞"
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Mulai ulang Telescope untuk beralih."
 
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Mulai ulang komputer setelah penyiapan VB-Cable selesai, lalu nonaktifkan dan aktifkan ini."
+
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Klik kanan sebagian besar kontrol untuk menambahkan pintasan."
 
@@ -12145,6 +12168,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Beralih ke kamera depan agar layar ponsel menghadap Anda."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Beralih saat ditahan (push to talk saat dibisukan)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Mengaktifkannya akan meminta kata sandi Anda."

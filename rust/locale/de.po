@@ -350,6 +350,9 @@ msgstr "Eine App verwendet die Kamera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Eine App verwendet die Kamera oder das Mikrofon ist aktiv"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Eine optionale kleinere Zeile unter deinem Namen, z. B. deine Rolle."
 
@@ -570,6 +573,9 @@ msgstr "Hintergrundunschärfe"
 
 msgid "Background colour"
 msgstr "Hintergrundfarbe"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "Hintergrundbild"
@@ -1033,6 +1039,10 @@ msgstr ""
 
 msgid "Choose a picture"
 msgstr "Bild auswählen"
+
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "Wartebild auswählen"
@@ -2172,6 +2182,9 @@ msgstr "Filter"
 msgid "Find"
 msgstr "Suchen"
 
+msgid "Find a control"
+msgstr ""
+
 msgid "Finding the current adb…"
 msgstr "Aktuelle adb-Version wird gesucht…"
 
@@ -2183,6 +2196,9 @@ msgstr "Feinabstimmung"
 
 msgid "Finish"
 msgstr "Finish"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "Firewall"
@@ -3563,6 +3579,10 @@ msgstr "Die Belichtung des Smartphones auf deinem Gesicht messen."
 msgid "Method"
 msgstr "Methode"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -4801,6 +4821,9 @@ msgstr "Den Rand der Freistellung näher an dich heranziehen."
 msgid "Push"
 msgstr "Verdrängen"
 
+msgid "Push to talk or push to mute"
+msgstr ""
+
 msgid "Put a colour or a picture where the screen was."
 msgstr "Eine Farbe oder ein Bild an die Stelle des Hintergrunds setzen."
 
@@ -5196,9 +5219,6 @@ msgstr "Starte Telescope mit den gewählten Grafikoptionen neu."
 
 msgid "Restart now"
 msgstr "Jetzt neu starten"
-
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "Starte den Computer neu, sobald die Einrichtung von VB-Cable abgeschlossen ist, und schalte dies dann aus und wieder ein."
 
 msgid "Restart to apply changes."
 msgstr "Neu starten, um Änderungen zu übernehmen."
@@ -6644,9 +6664,6 @@ msgstr "Zu Leicht wechseln"
 msgid "Switch to USB"
 msgstr "Zu USB wechseln"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "Beim Halten umschalten (Push-to-Talk im stummgeschalteten Zustand)"
-
 msgid "Switch while held, back on release"
 msgstr "Umschalten beim Halten, zurück beim Loslassen"
 
@@ -7137,6 +7154,9 @@ msgstr "Die aktuell verbundenen KI-Apps"
 
 msgid "The AI hasn't changed anything."
 msgstr "Die KI hat nichts geändert."
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Die Karte Kamera enthält das Schärfen und die Rauschunterdrückung des Smartphones. Beides gleichzeitig zu verwenden sieht schlechter aus."
@@ -11857,6 +11877,9 @@ msgstr "∞"
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "Starte Telescope neu, um zu wechseln."
 
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "Starte den Computer neu, sobald die Einrichtung von VB-Cable abgeschlossen ist, und schalte dies dann aus und wieder ein."
+
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Klicke mit der rechten Maustaste auf die meisten Steuerelemente, um eine dafür hinzuzufügen."
 
@@ -12172,6 +12195,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "Wechsle zur Frontkamera, damit der Bildschirm des Smartphones zu dir zeigt."
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "Beim Halten umschalten (Push-to-Talk im stummgeschalteten Zustand)"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Zum Einschalten wird dein Passwort benötigt."

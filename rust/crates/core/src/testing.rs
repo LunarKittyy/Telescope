@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 #[cfg(unix)]
 use std::sync::Once;
 
@@ -44,6 +45,40 @@ pub fn scratch_dir(label: &str) -> PathBuf {
         dirs.push(dir.clone());
     }
     dir
+}
+
+/// Runs a test that changes or measures its whole process again in one of its own: true once that passed, false inside that rerun. `module` is the test's `module_path!()`.
+pub fn on_its_own(module: &str, test: &str) -> bool {
+    const ALONE: &str = "TELESCOPE_TEST_ALONE";
+    if std::env::var_os(ALONE).is_some() {
+        return false;
+    }
+    let name = format!("{}::{test}", module.split_once("::").map_or("", |(_, inside)| inside));
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command.args(["--exact", &name, "--nocapture"]).env(ALONE, "1").stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    // As long as nextest gives a hung test
+    let limits = crate::adb::Limits { time: Duration::from_secs(900), drain: Duration::from_secs(5), output: 1 << 20, stop: None };
+    let out = crate::adb::run(command, None, &limits).unwrap();
+    let said = String::from_utf8_lossy(&out.out);
+    assert!(out.status.is_some_and(|s| s.success()) && said.contains("1 passed"), "{said}\n{}", String::from_utf8_lossy(&out.err));
+    true
+}
+
+/// A port free over TCP and UDP that stays this test's until its process ends. It is below the ones a system hands out by itself,
+/// and the port next to it is held, so no other test gets it between here and its use.
+pub fn free_port() -> u16 {
+    static HELD: Mutex<Vec<std::net::TcpListener>> = Mutex::new(Vec::new());
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    loop {
+        // Every process starts somewhere else, which only saves it some tries
+        let turn = u64::from(std::process::id()) * 7 + NEXT.fetch_add(1, Ordering::SeqCst);
+        let port = 20_000 + (turn % 5_000) as u16 * 2;
+        let Ok(held) = std::net::TcpListener::bind(("127.0.0.1", port + 1)) else { continue };
+        if std::net::TcpListener::bind(("0.0.0.0", port)).is_ok() && std::net::UdpSocket::bind(("0.0.0.0", port)).is_ok() {
+            HELD.lock().unwrap().push(held);
+            return port;
+        }
+    }
 }
 
 /// One test's part of a long check whose cases are dealt out over several tests (`shares!`).
@@ -543,6 +578,9 @@ impl HostShell for FakeHost {
     }
     fn open_settings(&mut self, tab: &str) {
         self.note(format!("open_settings {tab}"));
+    }
+    fn switch_on_plugin(&mut self, name: &str) {
+        self.note(format!("switch_on_plugin {name}"));
     }
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.actions.clone()

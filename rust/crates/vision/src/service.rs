@@ -287,6 +287,8 @@ pub(crate) struct MaskView {
 }
 
 pub(crate) struct MaskSnapshot {
+    /// The time on the service's clock when it was handed out.
+    pub(crate) now: f64,
     pub(crate) mask: Arc<Vec<u8>>,
     pub(crate) at: f64,
     /// When its frame was taken up, for telling which of two models' masks is of the newer frame: `at` can be later by a slow model open.
@@ -297,12 +299,12 @@ pub(crate) struct MaskSnapshot {
 
 impl MaskSnapshot {
     pub(crate) fn fresh(&self) -> bool {
-        monotonic() - self.at <= MASK_MAX_AGE_S
+        self.now - self.at <= MASK_MAX_AGE_S
     }
 
     /// How far behind the picture it is, seconds.
     pub(crate) fn age(&self) -> f64 {
-        monotonic() - self.at
+        self.now - self.at
     }
 }
 
@@ -352,10 +354,10 @@ struct MaskSize {
 }
 
 impl MadeMask {
-    /// Whether it still says where a person is in a picture of w x h: new enough, and of a picture the same shape.
-    fn usable(&self, w: usize, h: usize) -> bool {
+    /// Whether it still says at `now` where a person is in a picture of w x h: new enough, and of a picture the same shape.
+    fn usable(&self, w: usize, h: usize, now: f64) -> bool {
         let (ours, theirs) = ((self.w * h) as f64, (self.h * w) as f64);
-        monotonic() - self.at <= MASK_MAX_AGE_S && (ours - theirs).abs() <= MASK_SHAPE_SLACK * ours.max(theirs)
+        now - self.at <= MASK_MAX_AGE_S && (ours - theirs).abs() <= MASK_SHAPE_SLACK * ours.max(theirs)
     }
 }
 
@@ -492,6 +494,8 @@ pub(crate) struct Inner {
     pub(crate) hold_people: AtomicBool,
     /// Tests with a real model: a frame step waits for its own mask.
     masks_wait: AtomicBool,
+    /// How long a stream's first frame waits for its mask, FIRST_MASK_WAIT_S but in tests.
+    first_wait: Mutex<std::time::Duration>,
     /// Tests: the clock's bits while it is faked (see Vision::fake_clock), 0 for the real one.
     fake_now: AtomicU64,
     /// How many times each stream's view has turned (drop_masks), so a mask made for a picture from before one isn't taken for the new picture's.
@@ -550,6 +554,7 @@ impl Vision {
             give_back: Mutex::new(Box::new(give_back_memory)),
             hold_people: AtomicBool::new(false),
             masks_wait: AtomicBool::new(false),
+            first_wait: Mutex::new(std::time::Duration::from_secs_f64(FIRST_MASK_WAIT_S)),
             fake_now: AtomicU64::new(0),
             turns: Mutex::default(),
         }) }
@@ -615,7 +620,7 @@ impl Vision {
     }
 
     /// Seconds on the clock the service goes by: the monotonic one, or the faked one tests move by hand.
-    fn now(&self) -> f64 {
+    pub(crate) fn now(&self) -> f64 {
         match self.inner.fake_now.load(Ordering::SeqCst) {
             0 => monotonic(),
             bits => f64::from_bits(bits),
@@ -626,6 +631,18 @@ impl Vision {
     #[cfg(test)]
     pub(crate) fn fake_clock(&self) {
         self.inner.fake_now.store(monotonic().to_bits(), Ordering::SeqCst);
+    }
+
+    /// Tests: how many frames of a stream the mask thread has finished with.
+    #[cfg(test)]
+    pub(crate) fn masks_done(&self, key: &str) -> u64 {
+        self.stream(key).newest.lock().unwrap().done
+    }
+
+    /// Tests: how long a stream's first frame waits for its mask.
+    #[cfg(test)]
+    pub(crate) fn wait_for_first_mask(&self, longest: std::time::Duration) {
+        *self.inner.first_wait.lock().unwrap() = longest;
     }
 
     #[cfg(test)]
@@ -789,7 +806,7 @@ impl Vision {
             let has_look = look.is_some();
             let mut look_fn = || look.take().and_then(|f| f());
             let look_arg = has_look.then_some(&mut look_fn as &mut dyn FnMut() -> Option<Vec<u8>>);
-            return self.mask(&mut m, &*backend, Which::Normal, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), &sv.turns, epoch, self.now()).map(|mask| MaskSnapshot { mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
+            return self.mask(&mut m, &*backend, Which::Normal, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), &sv.turns, epoch, self.now()).map(|mask| MaskSnapshot { now: self.now(), mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
         }
         let Some(backend) = self.ready() else {
             self.load();
@@ -837,7 +854,7 @@ impl Vision {
             let has_look = look.is_some();
             let mut look_fn = || look.take().and_then(|f| f());
             let look_arg = has_look.then_some(&mut look_fn as &mut dyn FnMut() -> Option<Vec<u8>>);
-            return self.mask(&mut m, &*backend, Which::Cutout, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), &sv.turns, epoch, self.now()).map(|mask| MaskSnapshot { mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
+            return self.mask(&mut m, &*backend, Which::Cutout, seq, w, h, look_arg, &mut || picture.take().and_then(|p| p()), &sv.turns, epoch, self.now()).map(|mask| MaskSnapshot { now: self.now(), mask, at: m.at.max(m.seen), frame_at: m.frame_at.max(m.seen_frame), seq: m.ran.unwrap_or(seq) });
         }
         self.newest_from(&key, backend, Which::Cutout, false, seq, w, h, look, picture, epoch, view)
     }
@@ -861,9 +878,9 @@ impl Vision {
             sv.mask_wanted.notify_all();
         }
         let usable = |n: &NewestMask| n.for_view(view).is_some_and(|m| (view.keep_late || m.epoch == epoch)
-            && (view.keep_late && !view.unsure || m.usable(w, h)) && m.space == view.space && compatible_geometry(m.geometry, view.geometry));
+            && (view.keep_late && !view.unsure || m.usable(w, h, self.now())) && m.space == view.space && compatible_geometry(m.geometry, view.geometry));
         if wait && !usable(&n) && !n.gave_up {
-            let (done, until) = (n.done, std::time::Instant::now() + std::time::Duration::from_secs_f64(FIRST_MASK_WAIT_S));
+            let (done, until) = (n.done, std::time::Instant::now() + *self.inner.first_wait.lock().unwrap());
             while !usable(&n) && n.done == done {
                 let Some(left) = until.checked_duration_since(std::time::Instant::now()) else {
                     n.gave_up = true;
@@ -878,10 +895,10 @@ impl Vision {
         let made = n.for_view(view)?;
         let (at, frame_at, made_seq) = (made.at, made.frame_at, made.seq);
         if (made.w, made.h) == (w, h) && made.geometry == view.geometry {
-            return Some(MaskSnapshot { mask: made.mask.clone(), at, frame_at, seq: made_seq });
+            return Some(MaskSnapshot { now: self.now(), mask: made.mask.clone(), at, frame_at, seq: made_seq });
         }
         if let Some(m) = made.sizes.iter().find(|m| m.size == (w, h) && m.geometry == view.geometry) {
-            return Some(MaskSnapshot { mask: m.mask.clone(), at, frame_at, seq: made_seq });
+            return Some(MaskSnapshot { now: self.now(), mask: m.mask.clone(), at, frame_at, seq: made_seq });
         }
         let (base, (bw, bh), geometry, generation) = (made.mask.clone(), (made.w, made.h), made.geometry, made.generation);
         drop(n);
@@ -893,13 +910,13 @@ impl Vision {
         let made = if view.keep_late { &mut n.background } else { &mut n.mask };
         if let Some(made) = made.as_mut().filter(|m| m.generation == generation) {
             if let Some(m) = made.sizes.iter().find(|m| m.size == (w, h) && m.geometry == view.geometry) {
-                return Some(MaskSnapshot { mask: m.mask.clone(), at, frame_at, seq: made_seq });
+                return Some(MaskSnapshot { now: self.now(), mask: m.mask.clone(), at, frame_at, seq: made_seq });
             }
             // Moving crops must not keep a resized mask for every position they pass.
             made.sizes.truncate(3);
             made.sizes.insert(0, MaskSize { size: (w, h), geometry: view.geometry, mask: resized.clone() });
         }
-        Some(MaskSnapshot { mask: resized, at, frame_at, seq: made_seq })
+        Some(MaskSnapshot { now: self.now(), mask: resized, at, frame_at, seq: made_seq })
     }
 
     /// From now on a frame step waits for its own mask, as a test with a real model wants.

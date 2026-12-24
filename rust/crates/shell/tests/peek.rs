@@ -318,6 +318,8 @@ fn the_bubble_stands_in_front_of_a_tooltip_and_the_tooltip_waits_for_it() {
 
 #[test]
 fn each_kind_draws_something_of_its_own_in_the_same_box() {
+    // a bubble pops in over a moment: how much of it a fast computer had drawn by now isn't up to the real time
+    let _still = telescope_shell::offscreen::freeze_clock();
     let w = open();
     w.set_property("numbers", Value::Model(slint::ModelRc::new(slint::VecModel::from(vec![Value::Number(0.2), Value::Number(0.8), Value::Number(0.6), Value::Number(0.4)])))).unwrap();
     w.set_property("words", Value::String("Hello there".into())).unwrap();
@@ -326,8 +328,10 @@ fn each_kind_draws_something_of_its_own_in_the_same_box() {
         w.set_property("kind", Value::String(kind.into())).unwrap();
         press_at(&w, TRACK_X, TALL_Y);
         assert!(up(&w) && peek_kind(&w) == kind, "{kind}");
+        wait(&w, 250);
         shots.push(draw(&w));
         release_at(&w, TRACK_X, TALL_Y);
+        wait(&w, 300);
     }
     assert!(differing(&shots[0], &shots[1], 0..330, 0..420) > 100);
     assert!(differing(&shots[1], &shots[2], 0..330, 0..420) > 100);

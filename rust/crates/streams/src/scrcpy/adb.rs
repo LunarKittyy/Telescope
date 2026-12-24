@@ -142,7 +142,7 @@ impl Adb {
     fn launch(&self, serial: &str, local: &Path, remote: &str, control: bool, options: &[String], open: &OpenStop) -> Result<Server, String> {
         let scid = session_id();
         self.push(serial, local, remote, open)?;
-        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| format!("no free port: {e}"))?.port();
+        let port = free_port().map_err(|e| format!("no free port: {e}"))?;
         // Made before the forward: adb can have made it even when its command was stopped before saying so
         let mut server = Server { adb: *self, serial: serial.into(), port, forwarded: true, child: None, log: Arc::default() };
         let (listen, target) = (format!("tcp:{port}"), format!("localabstract:scrcpy_{scid:08x}"));
@@ -160,6 +160,19 @@ impl Adb {
         Ok(server)
     }
 }
+
+/// A port nothing listens on, for adb to take.
+fn free_port() -> std::io::Result<u16> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let port = listener.local_addr()?.port();
+    #[cfg(test)]
+    KEPT.lock().unwrap().insert(port, listener);
+    Ok(port)
+}
+
+/// In tests a port stays taken until the stand-in for adb's forward asks for it, or another program could get it first.
+#[cfg(test)]
+pub(super) static KEPT: Mutex<std::collections::BTreeMap<u16, TcpListener>> = Mutex::new(std::collections::BTreeMap::new());
 
 /// A name for one run's socket, apart from any other run's.
 fn session_id() -> u32 {

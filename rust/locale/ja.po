@@ -350,6 +350,9 @@ msgstr "アプリがカメラを使用中"
 msgid "An app is using the camera or the mic is live"
 msgstr "アプリがカメラを使用中、またはマイクがオン"
 
+msgid "An effect or layout fills the background in"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "名前の下に表示する役職などの小さなテキスト（任意）です。"
 
@@ -569,6 +572,9 @@ msgstr "背景ぼかし"
 
 msgid "Background colour"
 msgstr "背景色"
+
+msgid "Background is off"
+msgstr ""
 
 msgid "Background picture"
 msgstr "背景画像"
@@ -1032,6 +1038,10 @@ msgstr ""
 
 msgid "Choose a picture"
 msgstr "画像を選択"
+
+#, python-brace-format
+msgid "Choose a value for {setting}."
+msgstr ""
 
 msgid "Choose a wait screen"
 msgstr "待機画面を選択"
@@ -2169,6 +2179,9 @@ msgstr "フィルター"
 msgid "Find"
 msgstr "検索"
 
+msgid "Find a control"
+msgstr ""
+
 msgid "Finding the current adb…"
 msgstr "最新のadbを検索中…"
 
@@ -2180,6 +2193,9 @@ msgstr "微調整"
 
 msgid "Finish"
 msgstr "仕上げ"
+
+msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
+msgstr ""
 
 msgid "Firewall"
 msgstr "ファイアウォール"
@@ -3556,6 +3572,10 @@ msgstr "スマートフォンの露出を顔に合わせて測光します。"
 msgid "Method"
 msgstr "メソッド"
 
+#, python-brace-format
+msgid "Mic: {name}"
+msgstr ""
+
 msgid "Microphone"
 msgstr "マイク"
 
@@ -4792,6 +4812,9 @@ msgstr "切り抜きの境界線を内側に寄せます。"
 msgid "Push"
 msgstr "プッシュ"
 
+msgid "Push to talk or push to mute"
+msgstr ""
+
 msgid "Put a colour or a picture where the screen was."
 msgstr "背景幕があった場所に色や画像を表示します。"
 
@@ -5187,9 +5210,6 @@ msgstr "選択したグラフィックス設定でTelescopeを再起動してく
 
 msgid "Restart now"
 msgstr "今すぐ再起動"
-
-msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
-msgstr "VB-Cableのセットアップが完了したらコンピューターを再起動し、これを一度オフにしてからオンにしてください。"
 
 msgid "Restart to apply changes."
 msgstr "変更を適用するには再起動してください。"
@@ -6629,9 +6649,6 @@ msgstr "「軽量」に切り替え"
 msgid "Switch to USB"
 msgstr "USBに切り替え"
 
-msgid "Switch while held (push to talk while muted)"
-msgstr "押している間のみ切り替え（ミュート時のプッシュ トゥ トーク）"
-
 msgid "Switch while held, back on release"
 msgstr "押している間切り替え、離すと戻す"
 
@@ -7120,6 +7137,9 @@ msgstr "現在接続されているAIアプリ"
 
 msgid "The AI hasn't changed anything."
 msgstr "AIによる変更はありません。"
+
+msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "「カメラ」カードにはスマートフォン独自の「シャープ化」と「ノイズ低減」があります。両方を使用すると画質が低下します。"
@@ -11830,6 +11850,9 @@ msgstr "∞"
 #~ msgid "Restart Telescope to switch."
 #~ msgstr "切り替えるにはTelescopeを再起動してください。"
 
+#~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
+#~ msgstr "VB-Cableのセットアップが完了したらコンピューターを再起動し、これを一度オフにしてからオンにしてください。"
+
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "ほとんどのコントロールは、右クリックしてショートカットを追加できます。"
 
@@ -12145,6 +12168,9 @@ msgstr "∞"
 
 #~ msgid "Switch to the front camera to have the phone's screen facing you."
 #~ msgstr "スマートフォンの画面を自分に向けるには、前面カメラに切り替えてください。"
+
+#~ msgid "Switch while held (push to talk while muted)"
+#~ msgstr "押している間のみ切り替え（ミュート時のプッシュ トゥ トーク）"
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "オンにするとパスワードを求められます。"

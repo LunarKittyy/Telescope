@@ -13,7 +13,8 @@ use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
 const QUESTION: &str = r#"
 import { Ask } from "shell/settings.slint";
-export { Theme, Motion } from "@ui-kit/ui-kit.slint";
+import { Theme, Motion } from "@ui-kit/ui-kit.slint";
+export { Theme, Motion }
 
 export component SlotsQuestion inherits Window {
     in property <string> window-title;
@@ -23,6 +24,7 @@ export component SlotsQuestion inherits Window {
     title: window-title;
     width: 460px;
     height: 220px;
+    background: Theme.ground;
     Ask {
         width: root.width;
         height: root.height;
@@ -146,6 +148,9 @@ impl Window {
         let _ = ui.show();
         crate::frame::dress(&ui);
         crate::parent::attach(&ui, &self.ui);
+        // Windows opens an owned window in the corner
+        let place = crate::screen::Placement::new(crate::screen::Limits::new((460.0, 220.0)));
+        crate::screen::centre_over(&ui, &self.ui, &place);
         *self.streams.slots.question.borrow_mut() = Some(ui);
     }
 

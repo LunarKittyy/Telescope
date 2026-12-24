@@ -64,7 +64,7 @@ fn saved(r: &Rig) -> Value {
 fn before_anything_streams_the_picked_source_is_on_the_first_one_and_nothing_new_is_saved() {
     let r = opened("cams-first", json!({}));
     let rows = r.rows("camera-places");
-    assert_eq!(rows.iter().map(|p| p["output"].as_str()).collect::<Vec<_>>(), ["Telescope", "Telescope 2", "Telescope 3", "Telescope 4"]);
+    assert_eq!(rows.iter().map(|p| p["output"].as_str()).collect::<Vec<_>>(), ["Telescope", "Telescope #2", "Telescope #3", "Telescope #4"]);
     assert_eq!(names(&r), ["Pixel", "", "", ""]);
     assert_eq!((place(&r, 0)["can-remove"].as_str(), place(&r, 0)["state"].as_str()), ("false", ""));
     assert_eq!(saved(&r), Value::Null, "one camera leaves the file as 5.5 wrote it");

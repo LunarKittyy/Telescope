@@ -1179,9 +1179,8 @@ mod tests {
         let sending = offer.clone();
         let thread = std::thread::spawn(move || sending.offer_to(&(sending.adb)(), "serial-1", "app"));
         assert!(seen.iter().any(|cmd| cmd.iter().any(|a| a == "shell")));
-        let started = std::time::Instant::now();
+        // adb answers once `free` goes, so a revoke that waited for it would never return
         PairingOffer::revoke(&*offer);
-        assert!(started.elapsed() < Duration::from_millis(300), "revoke waited {:?} for adb", started.elapsed());
         // The broadcast is still stuck, holding the offer, and neither of these waits for it
         assert!(!post_offer(&offer).starts_with("HTTP/1.1 200"));
         assert!(seen.recv_timeout(Duration::from_secs(2)).is_ok_and(|cmd| removes_reverse(&cmd)));
@@ -1269,20 +1268,21 @@ mod tests {
     fn a_forward_goes_without_waiting_for_adb() {
         let (tx, rx) = mpsc::channel::<Vec<String>>();
         let tx = Mutex::new(tx);
+        let (free, stalled) = mpsc::channel::<()>();
+        let stalled = Arc::new(Mutex::new(stalled));
         let tunnels = adb_tunnels(Arc::new(move || {
-            let tx = Mutex::new(tx.lock().unwrap().clone());
+            let (tx, stalled) = (Mutex::new(tx.lock().unwrap().clone()), stalled.clone());
             Adb { exe: Some("adb".into()), runner: Box::new(move |cmd, _, _| {
                 if cmd.iter().any(|a| a == "--remove") {
-                    std::thread::sleep(Duration::from_millis(800)); // a stalled adb
+                    let _ = stalled.lock().unwrap().recv(); // until `free` goes
                 }
                 let _ = tx.lock().unwrap().send(cmd.to_vec());
                 (0, "41000\n".into(), String::new())
             }) }
         }), #[cfg(target_os = "linux")] Arc::new(crate::aoa::Accessories::system()));
         assert_eq!(tunnels.acquire("serial-1", STREAM_PORT), Some(41000));
-        let started = std::time::Instant::now();
-        tunnels.release("serial-1", STREAM_PORT);
-        assert!(started.elapsed() < Duration::from_millis(300), "release waited {:?} for adb", started.elapsed());
+        tunnels.release("serial-1", STREAM_PORT); // never returns if it waits for adb
+        drop(free);
         let removed = rx.iter().find(|cmd| cmd.iter().any(|a| a == "--remove"));
         assert!(removed.is_some_and(|cmd| cmd.contains(&"tcp:41000".to_string())));
     }
