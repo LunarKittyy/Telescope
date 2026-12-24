@@ -11,7 +11,7 @@ h1 = "Another laptop or tablet as a webcam"
 lede = "Anything with a camera and an up-to-date browser can stream to Telescope. There's nothing to install on it."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}
@@ -56,6 +56,8 @@ Leave the page open with the screen on. Resolution (480p to 1080p) and frame rat
 
 {% <upcoming version="5.5.0"> %}
 To use it again later, open the **Link** from the card on that device and bookmark it. It still works after a restart of Telescope and connects as the same camera with its settings. Anyone who has it can send video to your computer.
+
+If the browser can zoom that camera, the page has a **Zoom** slider under the picture. The browser may ask to let the page move the camera, which covers zoom.
 {% </upcoming> %}
 
 ## Pick Telescope in your app {#pick .step}

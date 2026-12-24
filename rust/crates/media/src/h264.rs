@@ -207,7 +207,7 @@ pub struct H264 {
     ask_keyframe: Option<Box<dyn Fn() + Send>>,
     /// The phone's clock offset, which turns the capture times in the stream into this computer's clock.
     clock: Option<Arc<PhoneClock>>,
-    /// The crops a newer phone tags its pictures with, until each picture comes out.
+    /// The crops our phone app tags its pictures with, until each picture comes out.
     crops: stamp::CropTags,
     /// When the card gave up, until software has a picture.
     swapped_at: Option<Instant>,
@@ -368,6 +368,8 @@ struct Rig {
     crops: stamp::CropTags,
     #[cfg(test)]
     hold: Option<Arc<Mutex<()>>>,
+    /// Last, so it's let go of once the decoder is closed. The thread of one that was given up on is not joined.
+    _card: telescope_core::busy::Held,
 }
 
 impl Rig {
@@ -846,6 +848,7 @@ impl H264 {
             crops: stamp::CropTags::default(),
             #[cfg(test)]
             hold: self.hold.clone(),
+            _card: telescope_core::busy::CARD.hold(),
         };
         let engine = Engine::start(rig, #[cfg(test)] self.threaded)?;
         // Without this the picture waits for the phone's next keyframe, up to ten seconds with intra refresh
@@ -1388,6 +1391,20 @@ impl Decoder for H264 {
         // A swap to software or back to the card mid-way may hand a picture over anyway; nobody wants it
         let (_, count) = self.feed_with(&packet.data, false);
         Decoded { newest: None, count }
+    }
+
+    fn decode_overdue(&mut self, packet: &Packet) -> Decoded {
+        // Two decoders being compared are judged by the pictures they hand over
+        if self.candidate.is_some() || self.trial.is_some() {
+            return self.decode(packet);
+        }
+        #[cfg(surfaces)]
+        self.apply_wish();
+        let (newest, count) = self.feed_running(&packet.data, false);
+        if let Some(total) = delivered_total() {
+            self.rate.record(slow::now(), total);
+        }
+        Decoded { newest, count }
     }
 
     fn hardware(&self) -> bool {
@@ -2554,7 +2571,7 @@ pub(crate) mod tests {
     }
 
     fn rig() -> Rig {
-        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::new(Standard::H264) }, crops: stamp::CropTags::default(), hold: None }
+        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::new(Standard::H264) }, crops: stamp::CropTags::default(), hold: None, _card: telescope_core::busy::CARD.hold() }
     }
 
     fn named(report: &Report) -> &'static str {
@@ -3017,7 +3034,7 @@ pub(crate) mod tests {
             let frame = tagged.chunks(97).filter_map(|c| dec.feed(c).0).last().or_else(|| dec.feed(AUD).0).expect("a frame for every packet");
             assert_eq!((which(&frame, &GREYS), frame.phone_share), (i, Some(crop(i))));
         }
-        // An older phone tags nothing
+        // Another app tags nothing
         let mut dec = software();
         let frame = dec.feed(&stamped(&packets[0], 0, phone_ns(0))).0.expect("a frame");
         assert_eq!(frame.phone_share, None);
@@ -3073,7 +3090,7 @@ pub(crate) mod tests {
         let mut waiting = software();
         waiting.set_phone_clock(Arc::new(PhoneClock::default()));
         assert!(waiting.feed(&packets[0]).0.unwrap().capture_ns.is_none());
-        // An older phone: no stamps at all
+        // Another app: no stamps at all
         let mut old = software();
         old.set_phone_clock(known_clock());
         assert!(plain.iter().all(|p| old.feed(p).0.unwrap().capture_ns.is_none()));

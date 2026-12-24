@@ -127,7 +127,7 @@ internal class PresenceExchange(private val phoneId: String, private val version
         expire()
         if (!presenceAddress(address) || pending.size >= 64) return null
         val challenge = nonce()
-        val bytes = PresencePacket("q", phoneId, computer.id, challenge, version, boundedPresenceAddresses(local)).encode(computer.token) ?: return null
+        val bytes = PresencePacket("q", phoneId, computer.computerId, challenge, version, boundedPresenceAddresses(local)).encode(computer.token) ?: return null
         pending[challenge] = Challenge(computer.id, computer.token, address, port, clock() + 10_000)
         return PresenceSend(address, bytes, port)
     }
@@ -137,8 +137,9 @@ internal class PresenceExchange(private val phoneId: String, private val version
         peers(computers)
         if (!presenceAddress(address) || bytes.size > PRESENCE_PACKET_LIMIT) return emptyList<PresenceSend>() to null
         val sender = bytes.toString(Charsets.UTF_8).split('\n').getOrNull(2) ?: return emptyList<PresenceSend>() to null
-        val computer = computers.take(64).firstOrNull { it.id == sender } ?: return emptyList<PresenceSend>() to null
-        val packet = PresencePacket.decode(bytes, computer.token) ?: return emptyList<PresenceSend>() to null
+        // Two pairings can go by the same sent id, and only the token tells them apart
+        val (computer, packet) = computers.take(64).filter { it.computerId == sender }
+            .firstNotNullOfOrNull { known -> PresencePacket.decode(bytes, known.token)?.let { known to it } } ?: return emptyList<PresenceSend>() to null
         if (packet.recipient != phoneId) return emptyList<PresenceSend>() to null
         if (packet.type == "a") {
             val challenge = pending[packet.challenge] ?: return emptyList<PresenceSend>() to null
@@ -155,7 +156,7 @@ internal class PresenceExchange(private val phoneId: String, private val version
         if (packet.challenge in requests || requests.size >= 512 || now - (lastRequest[credential] ?: Long.MIN_VALUE / 2) < 1_000) return emptyList<PresenceSend>() to null
         requests[packet.challenge] = now + 180_000
         lastRequest[credential] = now
-        val answer = PresencePacket("a", phoneId, computer.id, packet.challenge, version, boundedPresenceAddresses(local)).encode(computer.token) ?: return emptyList<PresenceSend>() to null
+        val answer = PresencePacket("a", phoneId, computer.computerId, packet.challenge, version, boundedPresenceAddresses(local)).encode(computer.token) ?: return emptyList<PresenceSend>() to null
         val sends = mutableListOf(PresenceSend(address, answer, port))
         if ("${computer.id}:${computer.token}:$address:$port" !in confirmed && pending.values.none { it.id == computer.id && it.address == address && it.port == port }) request(computer, address, local, port)?.let(sends::add)
         return sends to null

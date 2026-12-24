@@ -514,6 +514,28 @@ fn a_layer_on_the_preview_moves_to_the_pop_out() {
     assert_eq!(paths(&popout, "layer-paths"), 1);
 }
 
+/// All windows share one list of fonts, which never lets go of any.
+#[test]
+fn a_window_opened_again_doesnt_add_its_fonts_again() {
+    telescope_shell::offscreen::install();
+    let dir = telescope_core::testing::scratch_dir("window-fonts");
+    let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| vec![Box::new(telescope_shell::plugins::preview::Preview::default()) as Box<dyn Plugin>], None, None).unwrap();
+    let fonts = || {
+        let mut fonts = i_slint_core::window::WindowInner::from_pub(w.ui.window()).context().font_context().borrow_mut();
+        fonts.collection.family_by_name("IBM Plex Sans").expect("the kit's font").fonts().len()
+    };
+    let at_first = fonts();
+    for _ in 0..3 {
+        assert!(w.call_ui("preview", "card", "pop-out"));
+        w.paint_preview();
+        assert!(w.popout_window().is_some());
+        assert!(w.call_ui("preview", "card", "popout-closed"));
+        w.paint_preview();
+        assert!(w.popout_window().is_none());
+    }
+    assert_eq!(fonts(), at_first);
+}
+
 /// Hears Connection's two events.
 struct Picks(Arc<Mutex<Vec<String>>>);
 
@@ -576,7 +598,7 @@ fn the_phone_card_folds_away_under_its_own_heading() {
     let dir = telescope_core::testing::scratch_dir("window-warnings");
     let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| vec![Box::new(telescope_setup::monitoring::MonitoringPlugin::new()) as Box<dyn Plugin>], None, None).unwrap();
     w.ui.show().unwrap();
-    let heading = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, "Phone").find(|e| e.accessible_checkable() == Some(true)).expect("Phone folds");
+    let heading = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, "Phone").find(|e| e.accessible_expandable() == Some(true)).expect("Phone folds");
     heading.invoke_accessible_default_action();
     assert_eq!(w.state.borrow().collapse.keys(), ["monitoring/Phone"]);
 }

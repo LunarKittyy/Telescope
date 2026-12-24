@@ -4,9 +4,12 @@
 
 use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
+use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 
@@ -281,8 +284,8 @@ pub enum Acquired {
     Taken,
 }
 
-/// How long a new copy waits for one that said it's on its way out.
-const LEAVING_WAIT: Duration = Duration::from_secs(40);
+/// How long a new copy waits for one that said it's on its way out, longer than that one waits for a photo a camera is taking.
+const LEAVING_WAIT: Duration = Duration::from_secs(90);
 
 /// Set once this copy's window has gone while the process still has things to finish.
 static LEAVING: AtomicBool = AtomicBool::new(false);
@@ -479,42 +482,69 @@ pub fn answer_with(conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn 
 /// answer_with for a copy that is on its way out when leaving says so.
 fn answer_as(leaving: &AtomicBool, conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn Fn(Value) -> Value>,
              on_mcp: Option<&McpOpen>, control_key: Option<&str>) {
-    conn.set_timeout(Some(Duration::from_secs(1)));
-    let mut first = [0u8; 4096];
-    let n = match conn.read(&mut first) {
-        Ok(n) => n,
-        Err(_) => return,
-    };
-    let message = &first[..n];
-    if message.starts_with(MCP) || (!message.is_empty() && MCP.starts_with(message)) {
-        // A connection may deliver the handshake in pieces (always can on TCP, the port lock's)
-        let Some((line, after)) = read_mcp_handshake(conn, message) else { return };
-        return answer_mcp(conn, &line, after, on_mcp, control_key);
+    if let Some(asked) = read_asked(conn) {
+        answer_asked(leaving, conn, asked, on_raise, on_action, on_mcp, control_key);
     }
-    let reply: Vec<u8> = if message.starts_with(ACTION) {
-        let request = read_request(conn, message);
-        let sent = request.as_ref().and_then(|r| r.get("key")).and_then(Value::as_str).unwrap_or("").to_string();
-        let answer = match (request, on_action, control_key) {
+}
+
+/// What a connection asks for, all of it read.
+enum Asked {
+    Raise(Vec<u8>),
+    /// None when it isn't a request.
+    Action(Option<Value>),
+    /// The handshake line, and what came in after it.
+    Mcp(Vec<u8>, Vec<u8>),
+}
+
+/// None when it says nothing known, or not all of it in time.
+fn read_asked(conn: &mut Conn) -> Option<Asked> {
+    let first = read_first(conn)?;
+    if first.starts_with(MCP) || (!first.is_empty() && MCP.starts_with(&first)) {
+        // A connection may deliver the handshake in pieces (always can on TCP, the port lock's)
+        return read_mcp_handshake(conn, &first).map(|(line, after)| Asked::Mcp(line, after));
+    }
+    if first.starts_with(ACTION) {
+        return Some(Asked::Action(read_request(conn, &first)));
+    }
+    first.starts_with(RAISE).then(|| Asked::Raise(first[RAISE.len()..].to_vec()))
+}
+
+/// Whether an action request carries this user's key.
+fn has_key(request: &Value, control_key: Option<&str>) -> bool {
+    control_key.is_some_and(|key| same(request.get("key").and_then(Value::as_str).unwrap_or("").as_bytes(), key.as_bytes()))
+}
+
+/// The first words of a connection; None when it says nothing in time.
+fn read_first(conn: &mut Conn) -> Option<Vec<u8>> {
+    conn.set_timeout(Some(Duration::from_secs(1)));
+    let mut first = vec![0u8; 4096];
+    let n = conn.read(&mut first).ok()?;
+    first.truncate(n);
+    Some(first)
+}
+
+/// answer_as for a connection that has said what it wants.
+fn answer_asked(leaving: &AtomicBool, conn: &mut Conn, asked: Asked, on_raise: &dyn Fn(), on_action: Option<&dyn Fn(Value) -> Value>,
+                on_mcp: Option<&McpOpen>, control_key: Option<&str>) {
+    let reply: Vec<u8> = match asked {
+        Asked::Mcp(line, after) => return answer_mcp(conn, &line, after, on_mcp, control_key),
+        Asked::Action(request) => match (request, on_action, control_key) {
             (Some(_), Some(_), None) => json!({"ok": false, "text": tr("Telescope couldn't write the key --action needs next to its settings when it started. Restart it.")}),
-            (Some(mut request), Some(run), Some(key)) if same(sent.as_bytes(), key.as_bytes()) => {
+            (Some(mut request), Some(run), key) if has_key(&request, key) => {
                 request.as_object_mut().map(|o| o.remove("key"));
                 run(request)
             }
             _ => json!({"ok": false, "text": tr("Telescope rejected the request because it didn't come from this user's Telescope command.")}),
-        };
-        answer.to_string().into_bytes()
-    } else if message.starts_with(RAISE) && &message[RAISE.len()..] == user_token().as_bytes() && leaving.load(Ordering::SeqCst) {
-        // Its window has gone: the new copy waits for the lock instead
-        b"wait".to_vec()
-    } else if message.starts_with(RAISE) && &message[RAISE.len()..] == user_token().as_bytes() {
-        on_raise();
-        // Tells the new copy a Telescope answered, not some other program holding the lock
-        b"ok".to_vec()
-    } else if message.starts_with(RAISE) {
+        }.to_string().into_bytes(),
         // Another user's Telescope, on a port both users can reach
-        b"other".to_vec()
-    } else {
-        return;
+        Asked::Raise(user) if user != user_token().as_bytes() => b"other".to_vec(),
+        // Its window has gone: the new copy waits for the lock instead
+        Asked::Raise(_) if leaving.load(Ordering::SeqCst) => b"wait".to_vec(),
+        Asked::Raise(_) => {
+            on_raise();
+            // Tells the new copy a Telescope answered, not some other program holding the lock
+            b"ok".to_vec()
+        }
     };
     let _ = conn.write_all(&reply);
 }
@@ -623,13 +653,69 @@ fn serve(accept: impl FnMut() -> std::io::Result<Conn> + Send + 'static, on_rais
     serve_with(accept, on_raise, on_action, None, control_key);
 }
 
+/// How many connections may be in the middle of saying what they want. Telescope's own say it at once, so nobody's own is near it.
+const MAX_WAITING: usize = 32;
+
+/// The connections that haven't said all they want yet, oldest first.
+#[derive(Clone, Default)]
+struct Waiting(Arc<Mutex<VecDeque<(u64, Conn)>>>);
+
+/// A connection's place in Waiting, given up when dropped.
+struct Place(Waiting, u64);
+
+impl Waiting {
+    /// With all places taken, the one that has waited longest is let go.
+    fn add(&self, number: u64, conn: Conn) -> Place {
+        let mut waiting = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if waiting.len() >= MAX_WAITING {
+            if let Some((_, oldest)) = waiting.pop_front() {
+                oldest.close();
+            }
+        }
+        waiting.push_back((number, conn));
+        Place(self.clone(), number)
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        self.0.0.lock().unwrap_or_else(|e| e.into_inner()).retain(|(number, _)| *number != self.1);
+    }
+}
+
 fn serve_with(mut accept: impl FnMut() -> std::io::Result<Conn> + Send + 'static, on_raise: impl Fn() + Send + 'static,
               on_action: impl Fn(Value) -> Value + Send + 'static, on_mcp: Option<Box<McpOpen>>, control_key: Option<String>) {
-    std::thread::Builder::new().name("single-instance".into()).spawn(move || loop {
-        match accept() {
-            Ok(mut conn) => answer_with(&mut conn, &on_raise, Some(&on_action), on_mcp.as_deref(), control_key.as_deref()),
-            Err(_) => std::thread::sleep(Duration::from_millis(100)),
+    // An action waits for the window, up to seconds while it is busy. A new start asks for less long than that, so it isn't kept behind one
+    let (later, actions) = std::sync::mpsc::channel::<(Conn, Asked)>();
+    let key = control_key.clone();
+    std::thread::Builder::new().name("remote-actions".into()).spawn(move || {
+        for (mut conn, asked) in actions {
+            answer_asked(&LEAVING, &mut conn, asked, &|| {}, Some(&on_action), None, key.as_deref());
         }
+    }).expect("couldn't start the remote actions thread");
+    // Each connection is read on a thread of its own, so one that takes its time holds nobody up
+    let (on_raise, on_mcp, waiting) = (Arc::new(Mutex::new(on_raise)), Arc::new(Mutex::new(on_mcp)), Waiting::default());
+    let answer = move |mut conn: Conn, place: Place, later: Sender<(Conn, Asked)>| {
+        let Some(asked) = read_asked(&mut conn) else { return };
+        drop(place);
+        let key = control_key.as_deref();
+        match asked {
+            Asked::Action(Some(request)) if has_key(&request, key) => drop(later.send((conn, Asked::Action(Some(request))))),
+            Asked::Mcp(line, after) => answer_mcp(&mut conn, &line, after, on_mcp.lock().unwrap_or_else(|e| e.into_inner()).as_deref(), key),
+            asked => answer_asked(&LEAVING, &mut conn, asked, &|| on_raise.lock().unwrap_or_else(|e| e.into_inner())(), Some(&|_| Value::Null), None, key),
+        }
+    };
+    let answer = Arc::new(answer);
+    let mut number = 0;
+    std::thread::Builder::new().name("single-instance".into()).spawn(move || loop {
+        let Ok(conn) = accept() else {
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        };
+        let Ok(other) = conn.try_clone() else { continue };
+        number += 1;
+        let (place, answer, later) = (waiting.add(number, other), answer.clone(), later.clone());
+        drop(std::thread::Builder::new().name("instance-asked".into()).spawn(move || answer(conn, place, later)));
     }).expect("couldn't start the single-instance thread");
 }
 
@@ -665,8 +751,6 @@ mod tests {
         assert!(!sole_user_at(&claim, Some(&python)), "another Rust profile holds it now");
         assert!(sole_user_at(&name("other"), None), "the real app's name has no dev lock to ask about");
     }
-    use std::sync::{Arc, Mutex};
-
     fn test_address(name: &str) -> Address {
         if cfg!(target_os = "linux") {
             Address::Abstract(format!("telescope-test-{}-{name}", std::process::id()))
@@ -675,9 +759,8 @@ mod tests {
         }
     }
 
-    /// One the system hands out: Windows reserves whole ranges of ports, and which ones changes from machine to machine. A fixed one may be in use.
     fn free_port() -> Address {
-        Address::Port(std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port())
+        Address::Port(telescope_core::testing::free_port())
     }
 
     #[test]
@@ -716,6 +799,25 @@ mod tests {
         assert!(matches!(acquire(&address, Duration::ZERO), Acquired::Raised));
         holder.join().unwrap();
         assert_eq!(*raised.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn a_start_while_an_action_runs_shows_the_running_window() {
+        let address = test_address("busy");
+        let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
+        let (began, begins) = std::sync::mpsc::channel();
+        // The window is busy, so the action waits for it up to 5 s (RemoteActions::handle)
+        listen(lock, || {}, move |_| {
+            let _ = began.send(());
+            std::thread::sleep(Duration::from_secs(4));
+            json!({"ok": true, "text": ""})
+        }, Some("key".into()));
+        let mut action = connect(&address, Duration::from_secs(8)).unwrap();
+        action.write_all(br#"action:{"key":"key","action":"x"}"#).unwrap();
+        action.shutdown_write();
+        begins.recv_timeout(Duration::from_secs(5)).unwrap();
+        let got = acquire(&address, Duration::ZERO);
+        assert!(notice(&got, &address).is_none(), "the start said: {:?}", notice(&got, &address));
     }
 
     /// A running copy at a test address: how many raises reached it, and the actions, as they arrived.
@@ -934,6 +1036,34 @@ mod tests {
         let silent = connect(&run.address, Duration::from_secs(5)).unwrap();
         assert_eq!(run.raise(), b"ok");
         drop(silent);
+    }
+
+    #[test]
+    fn a_shortcut_and_a_second_start_are_answered_at_once_while_other_programs_keep_the_line_open() {
+        // The port is what Windows and macOS use
+        for (name, address) in [("line-open", test_address("line-open")), ("line-open-port", free_port())] {
+            let run = Running::at(address, name, write_control_key, |accept| accept());
+            let beginnings: [&[u8]; 4] = [b"", b"act", ACTION, MCP];
+            let quiet: Vec<Conn> = (0..3 * MAX_WAITING).map(|n| {
+                let mut c = connect(&run.address, Duration::from_secs(5)).unwrap();
+                let _ = c.write_all(beginnings[n % beginnings.len()]);
+                c
+            }).collect();
+            let began = Instant::now();
+            assert_eq!(send_action(&run.address, &run.key_path(), &json!({"action": "torch"})), (true, "Torch: on".into()));
+            assert_eq!(ask_to_show(&run.address), b"ok");
+            assert_eq!(run.raises(), 1);
+            assert!(began.elapsed() < Duration::from_secs(1), "{name} took {:?}", began.elapsed());
+            drop(quiet);
+        }
+    }
+
+    #[test]
+    fn a_new_connection_takes_the_place_of_the_one_that_waited_longest() {
+        let run = Running::new("places");
+        let mut quiet: Vec<Conn> = (0..=MAX_WAITING).map(|_| connect(&run.address, Duration::from_millis(300)).unwrap()).collect();
+        assert_eq!(quiet[0].read(&mut [0]).unwrap(), 0, "let go");
+        assert!(quiet[1].read(&mut [0]).is_err(), "still has its place");
     }
 
     #[cfg(unix)]

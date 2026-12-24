@@ -27,10 +27,10 @@ class SessionServer(
     // adb forward connects from the phone's own loopback, so that's what USB looks like here.
     private val isUsbPeer: (Socket) -> Boolean = LOOPBACK_IS_USB,
     private val authenticatedContact: (PairedComputer, Map<String, String>, String?) -> Unit = { _, _, _ -> },
-    // An old port: a computer with an older Telescope still comes here. It is told to update (426), whatever it asked,
-    // and this is told its name when its token is known.
+    // The port from before 7480: only hello is answered there, which tells an older Telescope to update; the rest gets a 426
     private val oldPort: Boolean = false,
-    private val onOldPortContact: (String?) -> Unit = {},
+    // A computer whose Telescope is older asked who this is: over USB (no name), or from a paired computer's address (its name)
+    private val onOldComputer: (String?) -> Unit = {},
     // Pair requests from computers on the network (PairRequests), and the certificate fingerprint their code covers
     private val pairing: PairRequests? = null,
     private val certSha256: () -> String = { "" },
@@ -107,13 +107,13 @@ class SessionServer(
             val request = HttpWire.readRequest(socket, requestDeadlineMs) ?: return  // already responded/closed
             val out = socket.getOutputStream()
             val route = route(request.method, request.path)
-            if (oldPort) {
-                answerOldPort(socket, route, request); return
-            }
 
             // Still listening on Wi-Fi in Local only on purpose: ping lets the desktop see the toggle is on and tell the user
-            if (route !in REACHABLE_WHEN_LOCAL_ONLY && localOnly() && !isUsbPeer(socket)) {
+            if ((oldPort || route !in REACHABLE_WHEN_LOCAL_ONLY) && localOnly() && !isUsbPeer(socket)) {
                 HttpWire.sendError(out, 403, "Forbidden"); return
+            }
+            if (oldPort && route != Route.Hello) {
+                HttpWire.sendError(out, 426, "Upgrade Required"); return
             }
 
             if (route in setOf(Route.Hello, Route.Ping, Route.Session)) {
@@ -129,10 +129,11 @@ class SessionServer(
                 // tell "a different phone is plugged in" from "your phone no longer recognizes this computer".
                 Route.Hello -> {
                     val snap = commands.snapshot()
+                    if ((protocolOf(request) ?: 0) < PROTOCOL_VERSION) noticeOldComputer(socket, cable)
                     // Whether the app is in front is only told over USB, never to the network
                     val front = if (isUsbPeer(socket)) pairable() else null
                     HttpWire.sendJson(out, Json.encodeToString(
-                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, accessory = 1, accessoryPairing = true, pairable = front)))
+                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, pairable = front)))
                 }
 
                 Route.PairRequest, Route.PairReveal, Route.PairConfirm, Route.PairWait, Route.PairCancel -> {
@@ -143,6 +144,9 @@ class SessionServer(
                     // Only a computer pairs this way, on the network or the cable link. Any app here could otherwise raise the prompt and answer for itself
                     if (!cable && (isUsbPeer(socket) || isThisPhone(socket))) {
                         HttpWire.sendError(out, 403, "Forbidden"); return
+                    }
+                    if (route == Route.PairRequest && protocolOf(request) != PROTOCOL_VERSION) {
+                        HttpWire.sendError(out, 426, "Upgrade Required"); return
                     }
                     // Moves from the shared slots to pairing's own for the rest, the long wait included
                     releaseSlot()
@@ -162,10 +166,7 @@ class SessionServer(
                     if (computer == null) {
                         HttpWire.sendError(out, 401, "Unauthorized"); return
                     }
-                    HttpWire.sendJson(
-                        out,
-                        Json.encodeToString(SessionSnapshot.serializer(), commands.snapshot(computer).copy(presence = 1)),
-                    )
+                    HttpWire.sendJson(out, Json.encodeToString(SessionSnapshot.serializer(), commands.snapshot(computer)))
                 }
 
                 Route.Unpair -> {
@@ -195,6 +196,9 @@ class SessionServer(
                     if (computers().matchToken(HttpWire.bearerToken(request)) == null) {
                         HttpWire.sendError(out, 401, "Unauthorized"); return
                     }
+                    if (params["action"] == "start" && protocolOf(request) != PROTOCOL_VERSION) {
+                        HttpWire.sendError(out, 426, "Upgrade Required"); return
+                    }
                     val result = when (val action = params["action"]) {
                         "start" -> commands.start(StreamOpening.from(params), computer)
                         "stop" -> commands.stop(computer)
@@ -209,23 +213,14 @@ class SessionServer(
         }
     }
 
-    // An older computer asks who this is first, then pings with its token: only that token proves it is one of the paired
-    // computers, so only a ping that carries it shows the notice. Everything else, session commands included, is refused.
-    private fun answerOldPort(socket: Socket, route: Route, request: HttpWire.Request) {
-        val out = socket.getOutputStream()
-        if (route == Route.Hello) {
-            if (localOnly() && !isUsbPeer(socket)) {
-                HttpWire.sendError(out, 403, "Forbidden"); return
-            }
-            val snap = commands.snapshot()
-            HttpWire.sendJson(out, Json.encodeToString(
-                Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1)))
-            return
-        }
-        if (route == Route.Ping) {
-            computers().matchToken(HttpWire.bearerToken(request))?.let { onOldPortContact(it.name) }
-        }
-        HttpWire.sendError(out, 426, "Upgrade Required")
+    // The protocol a computer speaks; the ones from before 4 don't say
+    private fun protocolOf(request: HttpWire.Request): Int? = request.headers["x-telescope-protocol"]?.toIntOrNull()
+
+    // An older computer stops at hello, before it shows its token: the cable or a paired computer's address is what says it's meant
+    private fun noticeOldComputer(socket: Socket, cable: Boolean) {
+        if (cable || isUsbPeer(socket)) return onOldComputer(null)
+        val from = socket.inetAddress?.hostAddress ?: return
+        computers().computers.find { computer -> computer.addresses.any { it.ip == from } }?.let { onOldComputer(it.name) }
     }
 
     private fun answerPair(socket: Socket, out: java.io.OutputStream, request: HttpWire.Request, requests: PairRequests, route: Route, from: String) {
@@ -275,21 +270,20 @@ class SessionServer(
     companion object {
         const val DEFAULT_PORT = 7480
 
-        // Where the desktop's pairing server and the phone's session server were before the move to 7479 and 7480. Still
-        // listened on for a couple of releases, only to tell an older Telescope on a computer to update.
-        val OLD_PORTS = listOf(8765, 8766)
+        // The session port of 5.0 and 5.1, only to tell their computers to update
+        const val OLD_PORT = 8766
 
-        // An old port's server; localOnly has no default, since the real port's Local only must hold here too.
+        // The old port's server; localOnly has no default, since the real port's Local only must hold here too.
         fun forOldPort(
             port: Int,
             computers: () -> PairedComputerList,
             commands: SessionCommands,
             socketFactory: javax.net.ServerSocketFactory,
             localOnly: () -> Boolean,
-            onOldPortContact: (String?) -> Unit,
+            onOldComputer: (String?) -> Unit,
             isUsbPeer: (Socket) -> Boolean = LOOPBACK_IS_USB,
         ) = SessionServer(port, computers, commands, socketFactory = socketFactory, localOnly = localOnly, isUsbPeer = isUsbPeer,
-            oldPort = true, onOldPortContact = onOldPortContact)
+            oldPort = true, onOldComputer = onOldComputer)
 
         private val LOOPBACK_IS_USB: (Socket) -> Boolean = { it.inetAddress?.isLoopbackAddress == true }
 
@@ -299,13 +293,13 @@ class SessionServer(
             peer == null || peer.isLoopbackAddress || runCatching { NetworkInterface.getByInetAddress(peer) != null }.getOrDefault(true)
         }
 
-        // A dev build runs next to the real app, and holding 8766 would stop an older real app from opening its session port
-        fun oldPortsFor(buildType: String): List<Int> = if (buildType == "dev") emptyList() else OLD_PORTS
+        // A dev build runs next to the real app and leaves the old port to it
+        fun opensOldPort(buildType: String): Boolean = buildType != "dev"
         const val ACCEPT_RETRY_MS = 200L
 
-        // Optional metadata and presence capability are additive and do not bump this strictly matched protocol.
-        // Bumped on incompatible shape changes. 2: /v1/hello, ping carries phoneId/phoneName, /v1/unpair. 3: TLS, pinned at pairing.
-        const val PROTOCOL_VERSION = 3
+        // Both sides have to speak the same one, so it goes up as soon as either needs something the other's last release doesn't
+        // have. 4: the X-Telescope-Protocol header, and nothing kept for apps from before it.
+        const val PROTOCOL_VERSION = 4
 
         // Whose pair requests the cable link's are, in place of an address
         private const val CABLE = "cable"
@@ -333,7 +327,9 @@ class SessionServer(
             val listed = params["addresses"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
             if (listed.size > MAX_ADDRESSES || listed.any { !isValidIpv4(it) }) return null
             val addresses = (listOfNotNull(from?.takeIf { isValidIpv4(it) && !it.startsWith("127.") }) + listed).distinct().take(MAX_ADDRESSES)
-            return PairRequests.NewComputer(id, name, tokenSha256, addresses)
+            val proof = params["proof"].orEmpty()
+            if (proof.isNotEmpty() && !PairCode.isHash(proof)) return null
+            return PairRequests.NewComputer(id, name, tokenSha256, addresses, proof)
         }
 
         fun route(method: String, path: String): Route = when (path) {

@@ -87,7 +87,7 @@ pub fn apply_line(reading: &SensorReading, line: &Value, at: f64) -> SensorReadi
         out.camera = match o.get("camera") {
             Some(Value::String(s)) => s.clone(),
             Some(Value::Bool(true)) => "True".into(),
-            Some(v) if crate::session_client::truthy(Some(v)) => v.to_string(),
+            Some(v) if telescope_core::py::truthy(v) => v.to_string(),
             _ => String::new(),
         };
         out.orientation_at = at;
@@ -139,7 +139,7 @@ pub struct SensorStatus {
     pub kinds: Vec<&'static str>,
     /// The kinds wanted that it streams now.
     pub streaming: Vec<&'static str>,
-    /// With "unavailable": not_phone, old_phone, none, camera or failed.
+    /// With "unavailable": not_phone, none, camera or failed.
     pub reason: &'static str,
 }
 
@@ -202,8 +202,6 @@ struct Target {
     phone: bool,
     /// From its /v1/state; None until that comes.
     offered: Option<Vec<&'static str>>,
-    /// Its /v1/state has no sensors: a phone from before /v1/sensors.
-    old: bool,
 }
 
 struct ReaderHandle {
@@ -312,7 +310,7 @@ impl SensorHub {
                 None => changed_source = hub.target.take().map(|t| t.source_id),
                 Some(sid) if hub.target.as_ref().is_none_or(|t| t.source_id != sid) => {
                     changed_source = hub.target.as_ref().map(|t| t.source_id.clone());
-                    hub.target = Some(Target { source_id: sid.to_string(), base: base.map(str::to_string), link, phone, offered: None, old: false });
+                    hub.target = Some(Target { source_id: sid.to_string(), base: base.map(str::to_string), link, phone, offered: None });
                     hub.reading = None;
                 }
                 Some(_) => {
@@ -322,18 +320,9 @@ impl SensorHub {
                     t.phone = phone;
                 }
             }
-            // {} is a /v1/state that didn't answer, not an old phone
-            if let (Some(t), Some(state)) = (hub.target.as_mut(), state.filter(|s| s.as_object().is_some_and(|o| !o.is_empty()))) {
-                match state.get("sensors").and_then(Value::as_array) {
-                    Some(list) => {
-                        t.old = false;
-                        t.offered = Some(KINDS.iter().copied().filter(|k| list.iter().any(|v| v.as_str() == Some(k))).collect());
-                    }
-                    None => {
-                        t.old = true;
-                        t.offered = Some(Vec::new());
-                    }
-                }
+            // {} is a /v1/state that didn't answer
+            if let (Some(t), Some(list)) = (hub.target.as_mut(), state.and_then(|s| s.get("sensors")).and_then(Value::as_array)) {
+                t.offered = Some(KINDS.iter().copied().filter(|k| list.iter().any(|v| v.as_str() == Some(k))).collect());
             }
         }
         if let Some(sid) = changed_source {
@@ -376,7 +365,6 @@ impl SensorHub {
             let (mut state, mut reason) = match &hub.target {
                 None => ("off", ""),
                 Some(t) if !t.phone => ("unavailable", "not_phone"),
-                Some(t) if t.old => ("unavailable", "old_phone"),
                 // Its /v1/state isn't in yet
                 Some(t) if t.offered.is_none() => (if wanted.is_empty() { "off" } else { "starting" }, ""),
                 Some(t) => {
@@ -522,8 +510,8 @@ impl Reader {
                 break;
             }
             let Some(hub) = self.hub() else { break };
-            if let Some(p @ ("old_phone" | "none")) = problem {
-                hub.reader_state(self.id, "unavailable", p);
+            if problem == Some("none") {
+                hub.reader_state(self.id, "unavailable", "none");
                 return; // asking again won't change the answer
             }
             let t = now();
@@ -548,7 +536,6 @@ impl Reader {
     fn read_once(&self) -> Option<&'static str> {
         let mut resp = match self.link.open(&self.url) {
             Ok(r) => r,
-            Err(Error::Http(404)) => return Some("old_phone"),
             Err(Error::Http(409)) => return Some("none"),
             Err(_) => return Some("failed"),
         };
@@ -863,37 +850,17 @@ mod tests {
     }
 
     #[test]
-    fn an_old_phone_is_unavailable_with_a_reason_and_never_asked() {
-        let (hub, _) = hub();
-        let link = FakeLink::new("a");
-        hub.want("level", &["orientation"]);
-        follow(&hub, "old", "https://p/v1", &link, Some(json!({"cameras": []})));
-        assert_eq!((hub.status(None).state, hub.status(None).reason), ("unavailable", "old_phone"));
-        std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(link.count(), 0);
-    }
-
-    #[test]
-    fn a_state_that_couldnt_be_fetched_isnt_taken_for_an_old_phone() {
+    fn a_state_that_couldnt_be_fetched_changes_nothing() {
         let (hub, _) = hub();
         let link = FakeLink::new("a");
         hub.want("level", &["orientation"]);
         follow(&hub, "phone", "https://p/v1", &link, Some(all()));
         assert!(soon(|| link.live().len() == 1));
         follow(&hub, "phone", "https://p/v1", &link, Some(json!({})));
-        assert!(hub.status(None).reason != "old_phone" && hub.status(None).kinds == ALL.to_vec());
+        assert!(hub.status(None).state != "unavailable" && hub.status(None).kinds == ALL.to_vec());
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!(link.live().len(), 1);
         hub.shutdown();
-    }
-
-    #[test]
-    fn a_phone_answering_404_is_taken_for_an_old_one() {
-        let (hub, _) = hub();
-        hub.want("level", &["orientation"]);
-        follow(&hub, "phone", "https://p/v1", &FakeLink::refusing(404), Some(all()));
-        assert!(soon(|| hub.status(None).state == "unavailable"));
-        assert_eq!(hub.status(None).reason, "old_phone");
     }
 
     #[test]
@@ -1064,7 +1031,8 @@ mod tests {
 
     #[test]
     fn letting_go_never_waits_for_a_read_in_progress() {
-        // A real HTTP response blocked reading a line that never comes
+        // A real HTTP response blocked reading a line that never comes: waiting for that read takes at least this long
+        const SILENCE: Duration = Duration::from_secs(10);
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {
@@ -1073,7 +1041,7 @@ mod tests {
             let mut buf = [0u8; 4096];
             let _ = conn.read(&mut buf);
             let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n\r\n{\"version\": 1, \"sensors\": [\"orientation\"]}\n");
-            std::thread::sleep(Duration::from_secs(10));
+            std::thread::sleep(SILENCE);
         });
         let (hub, _) = hub();
         hub.want("level", &["orientation"]);
@@ -1085,7 +1053,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(100));
         let started = Instant::now();
         hub.want("level", &[]);
-        assert!(started.elapsed() < Duration::from_millis(300));
+        assert!(started.elapsed() < SILENCE);
         assert!(wait_for(|| reader_alive.strong_count() == 0, Duration::from_secs(2)));
     }
 }

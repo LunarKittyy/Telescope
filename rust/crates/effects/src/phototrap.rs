@@ -2,7 +2,7 @@
 //! the phone takes a short burst of photos. Nothing is saved until something sets it off, and only photos, never video.
 
 use crate::stills::{FocusPoll, build_options, default_folder, defaults, focus_now, offered, add_shot, move_shot_focus, pick_shot, shot_focus_marks, shot_choice, shot_control_props, ShotChoice, StillCaps};
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use serde_json::{json, Value};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PickKind, PreviewLayer, RequestId, Shape};
@@ -38,6 +38,8 @@ pub const MIN_FREE: u64 = 1 << 30;
 const SCAN_LIMIT: usize = 100_000;
 /// A burst nobody has heard the end of this long after its stream stopped is given up on, in seconds.
 const FORGET_AFTER_S: f64 = 60.0;
+/// Fires when the pause after a burst is over, or a busy phone may be free again.
+const T_PAUSE: &str = "pause";
 
 const SWITCH_TIP: &str = n_("Watch the zones and take photos when something moves in them.");
 const DRAW_TIP: &str = n_("Drag across the preview to mark a place to watch. Up to four.");
@@ -137,6 +139,8 @@ pub struct PhototrapPlugin {
     orientation: Turn,
     /// The zones something moves in now, as the host last said.
     moving: Vec<u32>,
+    /// Of those, the ones something came into that no burst has been taken of yet.
+    waiting: Vec<u32>,
     /// Bytes the folder holds: counted when armed, then grown with each burst saved.
     used: u64,
     /// The files the last rescan already counted in `used` while bursts were still pending, so their end doesn't count them again.
@@ -191,6 +195,7 @@ impl PhototrapPlugin {
             source: None,
             orientation: Turn::default(),
             moving: Vec::new(),
+            waiting: Vec::new(),
             used: 0,
             counted: HashSet::new(),
             budget: STORAGE_BUDGET,
@@ -309,7 +314,7 @@ impl PhototrapPlugin {
     }
 
     /// The photo options for the picks and what the lens offers.
-    fn options(&self, caps: &StillCaps, host: &dyn Host) -> Value {
+    fn options(&self, caps: &StillCaps) -> Value {
         let mut choices = defaults();
         choices.insert("use_zoom".into(), json!(self.use_zoom));
         let burst = caps.burst_max >= 2;
@@ -320,7 +325,8 @@ impl PhototrapPlugin {
         if night {
             choices.insert("mode".into(), json!("night"));
         }
-        let rotation = host.view().rotation.filter(|r| [90, 180, 270].contains(r)).unwrap_or(0);
+        // Its own phone's, which the one on screen may not be
+        let rotation = self.orientation.rotation.filter(|r| [90, 180, 270].contains(r)).unwrap_or(0);
         let mut options = build_options(caps, &choices, rotation);
         if caps.camera {
             if let Some(map) = options.as_object_mut() { map.remove("quality"); }
@@ -381,7 +387,7 @@ impl PhototrapPlugin {
         let night_offered = self.night_offered();
         let preview = host.has_plugin("preview");
         let here = self.on_armed_source(host);
-        let mut props = json!({
+        let props = json!({
             "active": self.paired.on(), "armed": self.armed && here, "status": status, "status-kind": kind, "tally": self.tally(host),
             "zone-count": self.zones.len(), "draw-enabled": self.zones.len() < MAX_ZONES && preview && here, "clear-enabled": !self.zones.is_empty(),
             "draw-tip": tr(if !preview { DRAW_OFF_TIP } else if !here { DRAW_ELSEWHERE_TIP } else { DRAW_TIP }),
@@ -395,18 +401,11 @@ impl PhototrapPlugin {
             "reset-shown": self.reset_shown(), "customize-open": self.customize_open,
             "shot-focus-marks": shot_focus_marks(self.caps.as_ref(), focus_now(host)),
         });
-        if let (Some(all), Value::Object(more)) = (props.as_object_mut(), shot_control_props(self.caps.as_ref(), &self.shot, true, self.night && night_offered)) {
-            all.extend(more);
-        }
-        props
+        with_props(props, shot_control_props(self.caps.as_ref(), &self.shot, true, self.night && night_offered))
     }
 
     fn all_props(&self, host: &dyn Host) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props(host)) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props(host))
     }
 
     fn show(&self, host: &mut dyn Host) {
@@ -472,6 +471,7 @@ impl PhototrapPlugin {
             }
             self.watch = want;
             self.moving.clear();
+            self.waiting.clear();
         }
         self.show(host);
     }
@@ -516,16 +516,26 @@ impl PhototrapPlugin {
         self.show(host);
     }
 
-    /// Something moved in the zones: a burst of photos when a zone has just been entered, unless it's paused, the phone is busy, the
-    /// picture is hidden or the folder or the drive is full.
+    /// Something moved in the zones, or stopped moving.
     fn motion(&mut self, host: &mut dyn Host, zones: &[u32]) {
-        let entered = zones.iter().any(|z| !self.moving.contains(z));
+        self.waiting.retain(|z| zones.contains(z));
+        self.waiting.extend(zones.iter().filter(|z| !self.moving.contains(z)));
         self.moving = zones.to_vec();
+        self.go_off(host);
+    }
+
+    /// A burst of photos when a zone has been entered since the last one, unless the picture is hidden or the folder or the drive is full.
+    /// While it's paused or the phone is busy, whatever is still there waits for that to end.
+    fn go_off(&mut self, host: &mut dyn Host) {
         let now = self.now();
         let Some(source) = self.source.clone() else { return };
-        if !entered || !self.armed || now < self.ready_at || host.still_busy(Some(&source)) {
+        if self.waiting.is_empty() || !self.armed {
             return;
         }
+        if now < self.ready_at || host.still_busy(Some(&source)) {
+            return host.schedule(((self.ready_at - now).max(1.0) * 1000.0) as u64, T_PAUSE);
+        }
+        self.waiting.clear();
         // A photo comes off the phone whole, never through the steps that hide the picture
         if host.picture_hidden(Some(&source)) {
             return self.show(host);
@@ -535,9 +545,10 @@ impl PhototrapPlugin {
         }
         let Some(raw) = host.still_caps(Some(&source)) else { return };
         let caps: StillCaps = serde_json::from_value(raw).unwrap_or_default();
-        let mut options = self.running(&*host, |p| p.options(&caps, host));
+        let mut options = self.running(&*host, |p| p.options(&caps));
         // The host looks again when the request is about to go to the phone
         options["skip_if_hidden"] = json!(true);
+        options["at_once"] = json!(true);
         let Some(id) = host.take_still(&options, &self.folder, Some(&source)) else { return };
         self.taking.push((id, None));
         self.triggers += 1;
@@ -711,6 +722,7 @@ impl Plugin for PhototrapPlugin {
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
+        host.cancel_schedule(T_PAUSE);
         if self.watch.take().is_some() {
             host.watch_motion(NAME, &[], self.sensitivity);
         }
@@ -744,6 +756,13 @@ impl Plugin for PhototrapPlugin {
                 Some(pick) => self.picked(host, pick),
                 None => self.drawing = false,
             },
+            // Photos the phone still had from a stream that ended under them
+            Event::RequestProgress { data, .. } if data.get("state").and_then(Value::as_str) == Some("late") => {
+                let files: Vec<&str> = data.get("files").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+                self.photos += files.len() as u32;
+                self.used += files.iter().filter_map(|f| std::fs::metadata(f).ok()).map(|m| m.len()).sum::<u64>();
+                self.show(host);
+            }
             Event::RequestDone { request, ok, data, .. } if self.taking.iter().any(|(r, _)| r == request) => {
                 self.taking.retain(|(r, _)| r != request);
                 self.done(host, *ok, data);
@@ -771,6 +790,7 @@ impl Plugin for PhototrapPlugin {
             // The phone's lenses can arrive after its stream connects
             Event::PhoneStateUpdated { .. } if self.source.is_none() || self.source == host.focused_source_id() => self.state_heard(host),
             Event::PhonePolled { shown: true, .. } => self.focus_heard(host),
+            Event::TimerFired { owner, token } if owner == NAME && token == T_PAUSE => self.go_off(host),
             Event::TimerFired { owner, token } if owner == NAME && self.focus_poll.tick(host, token) => {}
             Event::StreamState { source_id, .. } if self.source.as_deref() == Some(source_id.as_str()) => self.state_heard(host),
             Event::ViewChanged { .. } => {

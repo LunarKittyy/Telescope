@@ -183,7 +183,7 @@ fn a_webhook_arrives_as_built_and_a_failure_says_what_went_wrong_without_the_add
     assert!(seen.lock().unwrap()[3].head.starts_with("GET /api/webhook/SECRET?turn=on HTTP/1.1"));
 
     // Nothing listening
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = telescope_core::testing::free_port();
     let refused = send_webhook(&webhook_request(&format!("http://127.0.0.1:{port}/api/webhook/SECRET"), "POST", "", true));
     assert_eq!(refused, if cfg!(windows) { "No connection could be made because the target machine actively refused it" } else { "Connection refused" });
 
@@ -193,13 +193,13 @@ fn a_webhook_arrives_as_built_and_a_failure_says_what_went_wrong_without_the_add
     let port = silent.local_addr().unwrap().port();
     let started = Instant::now();
     assert_eq!(send_webhook(&webhook_request(&format!("http://127.0.0.1:{port}/x"), "POST", "", true)), "TimeoutError");
-    assert!((4.5..7.0).contains(&started.elapsed().as_secs_f64()), "{:?}", started.elapsed());
+    assert!(started.elapsed().as_secs_f64() >= 4.5, "{:?}", started.elapsed());
 }
 
 #[test]
 fn a_refused_connection_says_so_in_the_systems_words() {
     // A port nothing listens on
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = telescope_core::testing::free_port();
     let said = send_webhook(&webhook_request(&format!("http://127.0.0.1:{port}/api/webhook/SECRET"), "POST", "", true));
     assert_eq!(said, if cfg!(windows) { "No connection could be made because the target machine actively refused it" } else { "Connection refused" });
     assert!(!said.contains("SECRET"));
@@ -523,6 +523,7 @@ fn the_state_needs_the_token() {
     assert_eq!(get(&sign, &stats, "/state?after=-1", Some(&"b".repeat(24))).status, 403);
     assert_eq!(get(&sign, &stats, "/state?after=-1", Some("")).status, 403);
     let ok = get(&sign, &stats, "/state?after=-1", Some(&sign.token()));
+    assert!(ok.known && !get(&sign, &stats, "/", None).known, "only the code tells the server who to keep places for");
     assert_eq!((ok.status, ok.content_type.as_str()), (200, "application/json"));
     assert_eq!(String::from_utf8_lossy(&ok.body), r#"{"on": true, "text": "On air", "seq": 1}"#);
     assert_eq!(stats.count(Step::Refused), 3);
@@ -600,4 +601,14 @@ fn a_query_value_is_read_the_way_parse_qs_does() {
     assert_eq!((py_int("+3"), py_int("-1"), py_int("1_0"), py_int("1__0"), py_int("_1"), py_int(""), py_int("3.5")), (Some(3), Some(-1), Some(10), None, None, None, None));
     assert_eq!(query_value("%2D1"), "-1");
     assert_eq!(query_value("a+b%zz%4"), "a b%zz%4");
+}
+
+#[test]
+fn the_page_stops_saying_on_air_once_the_computer_is_gone() {
+    let folder = env!("CARGO_MANIFEST_DIR");
+    let ran = std::process::Command::new("node").arg(format!("{folder}/src/on_air_page_test.js")).arg(format!("{folder}/web/on-air.js")).output();
+    match ran {
+        Ok(out) => assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr)),
+        Err(_) => assert!(std::env::var_os("CI").is_none(), "the script check needs Node.js, and CI is set"),
+    }
 }

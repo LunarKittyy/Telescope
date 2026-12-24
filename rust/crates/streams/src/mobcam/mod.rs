@@ -3,17 +3,21 @@
 
 mod feed;
 mod protocol;
+mod sound;
 
 use crate::added::Added;
 use crate::cable::{self, unused, Cabled, Cables};
-use crate::socket::DeadlineSocket;
+use crate::mic::{self, Kind, Mics};
+use telescope_core::socket::DeadlineSocket;
 use crate::usbmux;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use telescope_core::audio::{MicOf, SourceAudio};
 use telescope_core::event::{Event, KindSource, SourceKindOffer};
+use telescope_core::host::Poster;
 use telescope_core::i18n::{n_, tr};
-use telescope_core::media::{Codec, OpenStop, VideoFeed};
+use telescope_core::media::{Codec, Media, OpenStop, VideoFeed};
 use telescope_core::names::clean_name;
 use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
@@ -28,6 +32,10 @@ pub const KIND: &str = "mobcam";
 const SOURCE_ID: &str = "mobcam:camera";
 const APP_URL: &str = "https://github.com/eerimoq/moblin";
 const P_USB: &str = "usb";
+/// Posted with a source's id once its first sound arrives.
+const P_SOUND: &str = "sound";
+/// What Moblin sends as the stream's sound, which needn't be the phone's own microphone.
+static SOUND: Kind = Kind { key: "mobcam://127.0.0.1/audio", mic_of: MicOf::Stream, once_heard: true, silent: |_| tr("No sound is coming from the stream") };
 const CONNECT_TIME: Duration = Duration::from_secs(3);
 
 /// A phone added as a source, as the settings file keeps it.
@@ -52,12 +60,24 @@ pub struct MobcamPlugin {
     /// The phones on USB cables.
     cable: Cabled,
     watch_usb: bool,
+    media: Arc<dyn Media>,
+    /// Each source's sound.
+    mics: Mics,
+    poster: Option<Arc<dyn Poster>>,
 }
 
 impl MobcamPlugin {
     /// With the dev launcher's source when it asks for one.
-    pub fn new(dev: bool) -> Self {
-        Self { added: Added::new("phones", KIND, SOURCE_ID, dev.then_some(())), cable: Cabled::new(KIND, Cables::default()), watch_usb: true }
+    pub fn new(media: Arc<dyn Media>, dev: bool) -> Self {
+        Self {
+            added: Added::new("phones", KIND, SOURCE_ID, dev.then_some(())), cable: Cabled::new(KIND, Cables::default()), watch_usb: true, media,
+            mics: Mics::default(), poster: None,
+        }
+    }
+
+    /// The streams' sound, for the Microphone plugin.
+    pub fn mics(&self) -> Arc<dyn SourceAudio> {
+        Arc::new(self.mics.clone())
     }
 
     /// Without looking for cables (tests).
@@ -73,7 +93,8 @@ impl MobcamPlugin {
     }
 
     fn source(&self, saved: Option<&Saved>) -> Arc<MobcamSource> {
-        Arc::new(MobcamSource { saved: saved.cloned(), ..MobcamSource::new(self.cable.cables.daemon().clone()) })
+        let mic = self.mics.of(saved.map_or(SOURCE_ID, |s| &s.id), &SOUND);
+        Arc::new(MobcamSource { saved: saved.cloned(), mic, poster: self.poster.clone(), ..MobcamSource::new(self.cable.cables.daemon().clone(), self.media.clone()) })
     }
 
     fn offer(&self) -> SourceKindOffer {
@@ -137,6 +158,7 @@ impl MobcamPlugin {
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
         if self.added.forget(host, source_id) {
             self.cable.forget(host, source_id);
+            self.mics.remove(source_id);
             self.announce(host);
         }
     }
@@ -170,6 +192,7 @@ impl Plugin for MobcamPlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
+        self.poster = host.poster();
         self.register(host);
         self.announce(host);
         if self.watch_usb {
@@ -186,6 +209,11 @@ impl Plugin for MobcamPlugin {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
             Event::Posted { owner, token, .. } if owner == PLUGIN_NAME && token == P_USB => self.announce(host),
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_SOUND => {
+                if let Some(source_id) = data.as_str() {
+                    host.emit(Event::SourceSoundFound { source_id: source_id.into() });
+                }
+            }
             Event::FoundSourceAdded { source_id } => self.add_found(host, source_id),
             Event::ForgetSourceRequested { source_id } => self.forget(host, source_id),
             _ => {}
@@ -208,11 +236,25 @@ struct MobcamSource {
     problem: Mutex<String>,
     /// The sender's rate as the last feed found it.
     rate: crate::feed::LastRate,
+    media: Arc<dyn Media>,
+    mic: Arc<mic::Mic>,
+    poster: Option<Arc<dyn Poster>>,
 }
 
 impl MobcamSource {
-    fn new(usb: usbmux::Daemon) -> Self {
-        Self { saved: None, usb, problem: Mutex::new(String::new()), rate: Default::default() }
+    fn new(usb: usbmux::Daemon, media: Arc<dyn Media>) -> Self {
+        Self { saved: None, usb, problem: Mutex::new(String::new()), rate: Default::default(), media, mic: Arc::new(mic::Mic::new(&SOUND)), poster: None }
+    }
+
+    /// Where a new connection's sound goes.
+    fn sound(&self) -> sound::Sound {
+        let (poster, source_id) = (self.poster.clone(), self.id());
+        let found = move || {
+            if let Some(poster) = &poster {
+                poster.post(P_SOUND, Value::from(source_id.as_str()));
+            }
+        };
+        sound::Sound::new(self.media.clone(), self.mic.connection(), Box::new(found))
     }
 
     fn udid(&self) -> Option<&str> {
@@ -237,7 +279,7 @@ impl StreamSource for MobcamSource {
     }
 
     fn name(&self) -> String {
-        self.saved.as_ref().filter(|s| !s.name.is_empty()).map_or_else(|| "Moblin".into(), |s| s.name.clone())
+        self.saved.as_ref().filter(|s| !s.name.is_empty()).map_or_else(|| "Moblin".into(), |s| cable::phone_name(&s.name, "Moblin"))
     }
 
     fn about(&self) -> SourceAbout {
@@ -258,7 +300,7 @@ impl StreamSource for MobcamSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
-        let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open));
+        let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open, self.sound()));
         if matches!(&opened, Err(error) if error.contains(feed::UNSUPPORTED)) {
             problem = tr("The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin.");
         }
@@ -289,5 +331,7 @@ impl StreamSource for MobcamSource {
 mod cable_tests;
 #[cfg(test)]
 mod fake_phone;
+#[cfg(test)]
+mod sound_tests;
 #[cfg(test)]
 mod tests;

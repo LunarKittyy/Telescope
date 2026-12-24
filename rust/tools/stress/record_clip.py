@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 VERSION = Path(__file__).resolve().parents[3].joinpath("VERSION").read_text().strip()
+PROTOCOL = re.search(r"SESSION_PROTOCOL: i64 = (\d+)", (Path(__file__).resolve().parents[2] / "crates" / "link" / "src" / "session_client.rs").read_text()).group(1)
 
 
 def adb_forward(remote: int) -> int:
@@ -34,7 +35,7 @@ def connection(port: int) -> http.client.HTTPSConnection:
 def post(port: int, token: str, path: str, body: dict) -> dict:
     con = connection(port)
     con.request("POST", path, json.dumps(body), {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
-                                              "X-Telescope-Version": VERSION})
+                                              "X-Telescope-Version": VERSION, "X-Telescope-Protocol": PROTOCOL})
     reply = json.loads(con.getresponse().read() or b"{}")
     con.close()
     return reply

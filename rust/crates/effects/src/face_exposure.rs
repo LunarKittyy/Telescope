@@ -1,6 +1,6 @@
 //! The Expose for my face plugin: moves the phone's metering point (Tap a point's, or a meter-only one) to your face, calmly.
 
-use crate::shared::Paired;
+use crate::shared::{with_props, Paired};
 use crate::vision_row;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -16,7 +16,7 @@ use telescope_core::view::{upright_to_shown, Geometry};
 
 pub const NAME: &str = "face_exposure";
 const TITLE: &str = n_("Expose for my face");
-const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/face_exposure.slint"));
+const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/face_exposure.slint"));
 
 /// The face moving less than this (of the picture) from the point leaves the point where it is.
 pub const DEAD_ZONE: f64 = 0.08;
@@ -160,11 +160,7 @@ impl FaceExposurePlugin {
     }
 
     fn all_props(&self) -> Value {
-        let mut all = Self::fixed_props();
-        if let (Value::Object(a), Value::Object(s)) = (&mut all, self.state_props()) {
-            a.extend(s);
-        }
-        all
+        with_props(Self::fixed_props(), self.state_props())
     }
 
     fn catch_up(&mut self, host: &mut dyn Host) {
@@ -376,6 +372,10 @@ impl Plugin for FaceExposurePlugin {
 
     fn actions(&mut self) -> Vec<ActionSpec> {
         vec![actions::toggle_action("face_exposure.on", &tr(TITLE), &tr(TITLE), "", &[])]
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.paired.why().or_else(|| self.paired.source().then(|| tr("Phone only")))
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

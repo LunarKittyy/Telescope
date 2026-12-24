@@ -64,10 +64,22 @@ pub struct EvalContext {
     pub return_value: Option<Value>,
 }
 
+thread_local! {
+    static EVALUATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Telescope patch: the font files this thread's windows have already added.
+    static REGISTERED_FONTS: std::cell::RefCell<Vec<i_slint_core::SharedString>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Telescope patch: how many bindings, geometries and handlers this thread has worked out so far, for a test that counts what a step of an animation costs.
+pub fn evaluations() -> u64 {
+    EVALUATIONS.with(|n| n.get())
+}
+
 impl EvalContext {
     /// Context rooted in a sub-component.
     /// The global storage is pulled from the sub-component's owning root.
     pub fn new(current: Pin<Rc<SubComponentInstance>>) -> Self {
+        EVALUATIONS.with(|n| n.set(n.get() + 1));
         let globals = current
             .root
             .get()
@@ -776,7 +788,10 @@ pub fn eval_expression(ctx: &mut EvalContext, expression: &Expression) -> Value 
             )
         }),
         Expression::PropertyReference(mr) => load_property(ctx, mr),
-        Expression::FunctionParameterReference { index } => ctx.function_arguments[*index].clone(),
+        Expression::FunctionParameterReference { index } => match ctx.compilation_unit.misread(expression) {
+            Some(e) => eval_expression(ctx, &e),
+            None => ctx.function_arguments[*index].clone(),
+        },
         Expression::StoreLocalVariable { name, value } => {
             let v = eval_expression(ctx, value);
             ctx.locals.insert(name.clone(), v);
@@ -1582,7 +1597,7 @@ fn push_repeater_grid_input_data(
         // column repeater this is the full result.
         let mut statics: Vec<Value> = vec![Value::Void; static_count];
         if let Some(expr) = &sc.grid_layout_input_for_repeated {
-            let expr = expr.borrow();
+            let expr = cu.read(expr);
             let mut inner_ctx = EvalContext::new(inner_sub.clone());
             let result_model: Rc<VecModel<Value>> = Rc::new(VecModel::default());
             for _ in 0..static_count {
@@ -1680,7 +1695,7 @@ fn eval_grid_input_for_repeated(
     let Some(expr) = &sc.grid_layout_input_for_repeated else {
         return vec![auto_grid_input_data()];
     };
-    let expr = expr.borrow();
+    let expr = cu.read(expr);
     let mut ctx = EvalContext::new(sub.clone());
     let result_model: Rc<VecModel<Value>> = Rc::new(VecModel::default());
     for _ in 0..count {
@@ -2393,6 +2408,8 @@ fn call_builtin_function(
         }
         BuiltinFunction::RegisterCustomFontByPath => {
             if let Value::String(s) = eval_expression(ctx, &arguments[0])
+                // Telescope patch: once a thread, as every window shares its fonts
+                && !REGISTERED_FONTS.with_borrow(|fonts| fonts.contains(&s))
                 && let Some(root) = find_root_instance(ctx)
             {
                 // Log and skip if the window adapter can't be created; the
@@ -2404,8 +2421,9 @@ fn call_builtin_function(
                             .register_font_from_path(&std::path::PathBuf::from(s.as_str()))
                             .map_err(|e| format!("Cannot load custom font {}: {e}", s.as_str()))
                     });
-                if let Err(err) = result {
-                    i_slint_core::debug_log!("{err}");
+                match result {
+                    Ok(()) => REGISTERED_FONTS.with_borrow_mut(|fonts| fonts.push(s)),
+                    Err(err) => i_slint_core::debug_log!("{err}"),
                 }
             }
             Value::Void

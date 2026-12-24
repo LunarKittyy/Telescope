@@ -1,11 +1,25 @@
 //! In-window problem banners: keyed issues stacked above the body. Showing a key
 //! again replaces its banner.
 
-use telescope_core::ui::{Issue, IssueDoes};
+use telescope_core::i18n::tr;
+use telescope_core::ui::{Issue, IssueDoes, Until};
+
+/// The banner about a start that didn't work.
+const START: &str = "start";
 
 #[derive(Default)]
 pub struct Banners {
-    shown: Vec<(String, Issue)>,
+    shown: Vec<Banner>,
+    /// By source: what its last start came to, which its place in the Cameras window says after the banner is closed too.
+    start_problems: std::collections::BTreeMap<String, String>,
+}
+
+pub struct Banner {
+    key: String,
+    issue: Issue,
+    until: Until,
+    /// The plugin that showed it, empty for the window itself.
+    owner: String,
 }
 
 /// One banner as the window draws it. A banner whose issue is gone stays as a closed row until its strip has shut.
@@ -38,9 +52,14 @@ impl View {
     }
 
     /// Brings the rows to what is shown now, and says which rows changed.
-    pub fn sync(&mut self, shown: &[(String, Issue)]) -> Vec<Edit> {
+    pub fn sync(&mut self, shown: &[Banner]) -> Vec<Edit> {
+        self.sync_where(shown, |_| true)
+    }
+
+    /// sync() for a place that only draws the banners whose key it `takes`.
+    pub fn sync_where(&mut self, shown: &[Banner], takes: impl Fn(&str) -> bool) -> Vec<Edit> {
         let mut edits = Vec::new();
-        for (key, issue) in shown {
+        for Banner { key, issue, .. } in shown.iter().filter(|b| takes(&b.key)) {
             match self.rows.iter().position(|r| &r.key == key) {
                 Some(i) => {
                     let row = &mut self.rows[i];
@@ -59,7 +78,7 @@ impl View {
             }
         }
         for (i, row) in self.rows.iter_mut().enumerate() {
-            if row.open && !shown.iter().any(|(k, _)| *k == row.key) {
+            if row.open && !(takes(&row.key) && shown.iter().any(|b| b.key == row.key)) {
                 row.open = false;
                 edits.push(Edit::Set(i));
             }
@@ -85,12 +104,54 @@ pub enum Pressed {
 }
 
 impl Banners {
-    pub fn show(&mut self, key: &str, issue: Issue) {
+    pub fn show(&mut self, key: &str, issue: Issue, until: Until) {
+        self.show_from("", key, issue, until);
+    }
+
+    pub fn show_from(&mut self, owner: &str, key: &str, issue: Issue, until: Until) {
         let live_only = telescope_core::ui::LIVE_ONLY_BANNERS.contains(&key);
         let line = if issue.text.is_empty() || live_only { format!("Banner: {}", issue.title) } else { format!("Banner: {}. {}", issue.title, issue.text) };
         telescope_core::diagnostics::events().note(&line);
-        self.shown.retain(|(k, _)| k != key);
-        self.shown.push((key.to_string(), issue));
+        if let (START, Until::CameraConnects(id)) = (key, &until) {
+            self.start_problems.insert(id.clone(), if issue.text.is_empty() { issue.title.clone() } else { issue.text.clone() });
+        }
+        self.shown.retain(|b| b.key != key);
+        self.shown.push(Banner { key: key.to_string(), issue, until, owner: owner.to_string() });
+    }
+
+    /// A camera connected. `shown`: it's the one the window shows.
+    pub fn camera_connected(&mut self, id: &str, shown: bool) {
+        self.start_problems.remove(id);
+        self.shown.retain(|b| match &b.until {
+            Until::Connected => !shown,
+            Until::CameraConnects(of) | Until::CameraConnectsOrStops(of) => of != id,
+            Until::Cleared | Until::CameraStops(_) => true,
+        });
+    }
+
+    /// A source that wasn't there is offered again, so its last start says nothing about the next one.
+    pub fn source_is_back(&mut self, id: &str) {
+        self.start_problems.remove(id);
+        self.shown.retain(|b| b.key != START || !matches!(&b.until, Until::CameraConnects(of) if of == id));
+    }
+
+    /// Why this source's last start came to nothing.
+    pub fn start_problem(&self, id: &str) -> Option<&str> {
+        self.start_problems.get(id).map(String::as_str)
+    }
+
+    /// A start came to nothing without a word from anyone about it, unless that is still to come.
+    pub fn note_start_failed(&mut self, id: &str) {
+        self.start_problems.entry(id.into()).or_insert_with(|| tr("It couldn't start."));
+    }
+
+    pub fn forget_start_problem(&mut self, id: &str) {
+        self.start_problems.remove(id);
+    }
+
+    /// A camera's stream stopped.
+    pub fn camera_stopped(&mut self, id: &str) {
+        self.shown.retain(|b| !matches!(&b.until, Until::CameraStops(of) | Until::CameraConnectsOrStops(of) if of == id));
     }
 
     /// Remove key's banner (all of them without a key); with issue, only while key still shows that one.
@@ -101,25 +162,25 @@ impl Banners {
             }
         }
         match key {
-            Some(key) => self.shown.retain(|(k, _)| k != key),
+            Some(key) => self.shown.retain(|b| b.key != key),
             None => self.shown.clear(),
         }
     }
 
-    /// Removes every banner an added plugin showed (its keys carry its name).
+    /// Removes every banner a plugin showed.
     pub fn clear_owned_by(&mut self, plugin: &str) {
-        self.shown.retain(|(k, _)| telescope_core::ui::issue_owner(k).is_none_or(|(owner, _)| owner != plugin));
+        self.shown.retain(|b| b.owner != plugin);
     }
 
     pub fn issue(&self, key: &str) -> Option<&Issue> {
-        self.shown.iter().find(|(k, _)| k == key).map(|(_, i)| i)
+        self.shown.iter().find(|b| b.key == key).map(|b| &b.issue)
     }
 
     pub fn keys(&self) -> Vec<String> {
-        self.shown.iter().map(|(k, _)| k.clone()).collect()
+        self.shown.iter().map(|b| b.key.clone()).collect()
     }
 
-    pub fn all(&self) -> &[(String, Issue)] {
+    pub fn all(&self) -> &[Banner] {
         &self.shown
     }
 
@@ -158,8 +219,8 @@ mod tests {
         Issue { title: title.into(), text: String::new(), actions: vec![], kind: "err".into(), details: String::new(), tell_dismiss: false }
     }
 
-    fn shown(rows: &[(&str, &str)]) -> Vec<(String, Issue)> {
-        rows.iter().map(|(k, t)| (k.to_string(), issue(t))).collect()
+    fn shown(rows: &[(&str, &str)]) -> Vec<Banner> {
+        rows.iter().map(|(k, t)| Banner { key: k.to_string(), issue: issue(t), until: Until::Cleared, owner: String::new() }).collect()
     }
 
     #[test]
@@ -202,11 +263,34 @@ mod tests {
     }
 
     #[test]
+    fn a_connect_and_a_stop_each_end_only_what_they_settle() {
+        let up = || {
+            let mut banners = Banners::default();
+            for (key, until) in [("question", Until::Cleared), ("start", Until::Connected), ("stopped", Until::CameraConnects("a".into())),
+                                 ("hot", Until::CameraStops("a".into())), ("taken", Until::CameraConnectsOrStops("a".into()))] {
+                banners.show(key, issue(key), until);
+            }
+            banners
+        };
+        for (id, shown, left) in [("a", true, vec!["question", "hot"]), ("a", false, vec!["question", "start", "hot"]),
+                                  ("b", true, vec!["question", "stopped", "hot", "taken"]), ("b", false, vec!["question", "start", "stopped", "hot", "taken"])] {
+            let mut banners = up();
+            banners.camera_connected(id, shown);
+            assert_eq!(banners.keys(), left, "{id} connected, shown: {shown}");
+        }
+        let mut banners = up();
+        banners.camera_stopped("b");
+        assert_eq!(banners.keys().len(), 5);
+        banners.camera_stopped("a");
+        assert_eq!(banners.keys(), ["question", "start", "stopped"]);
+    }
+
+    #[test]
     fn a_banner_that_names_another_program_is_logged_by_its_title_only() {
         let mut banners = Banners::default();
         let named = Issue { text: "Zzprogram is using most of the processor.".into(), ..issue("Telescope is falling behind") };
-        banners.show(telescope_core::ui::LIVE_ONLY_BANNERS[0], named.clone());
-        banners.show("other", Issue { text: "Visible in the log text.".into(), ..issue("Other") });
+        banners.show(telescope_core::ui::LIVE_ONLY_BANNERS[0], named.clone(), Until::Cleared);
+        banners.show("other", Issue { text: "Visible in the log text.".into(), ..issue("Other") }, Until::Cleared);
         let log = telescope_core::diagnostics::events().lines(400).join("\n");
         assert!(log.contains("Banner: Telescope is falling behind"), "{log}");
         assert!(!log.contains("Zzprogram"), "{log}");

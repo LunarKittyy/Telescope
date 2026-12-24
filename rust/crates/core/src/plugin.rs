@@ -1,5 +1,6 @@
 //! The plugin trait: built-in plugins implement it in Rust, the plugin host implements it for Lua and WASM ones.
 
+use crate::controls::{Controls, ALL};
 use crate::event::Event;
 use crate::frame::{FrameStage, FrameStep};
 use crate::host::Host;
@@ -46,6 +47,8 @@ pub struct PluginInfo {
     pub about: String,
     /// What goes away while it's turned off.
     pub when_off: String,
+    /// More words the plugin list and the settings search find it by, marked with `n_ctx("search", ...)`.
+    pub keywords: String,
     /// Telescope can't work without it (only Connection).
     pub required: bool,
     /// A built-in one that's off until switched on in Plugins.
@@ -99,6 +102,7 @@ impl Default for PluginInfo {
             title: String::new(),
             about: String::new(),
             when_off: String::new(),
+            keywords: String::new(),
             required: false,
             optional: false,
             lab: false,
@@ -147,28 +151,50 @@ pub struct PresetOption {
 pub trait Plugin: Send {
     fn info(&self) -> PluginInfo;
 
+    /// Its card and Settings sections as a table of controls. With one, the hooks below that a card needs already do their work: a plugin that writes its own on_event,
+    /// on_ui, run_action or release_action passes the call to the same method of its Controls first.
+    fn card_controls_mut(&mut self) -> Option<&mut Controls> {
+        None
+    }
+    /// The same table for the hooks that only read it.
+    fn card_controls(&self) -> Option<&Controls> {
+        None
+    }
+    /// A control in the table changed, whoever changed it (controls::ALL for several at once).
+    fn on_control(&mut self, host: &mut dyn Host, _key: &str) {
+        host.refresh_frame_step();
+    }
+
     /// Plugins are set up one at a time; state others follow is announced again from on_plugins_ready.
-    fn setup(&mut self, _host: &mut dyn Host) {}
-    /// Every plugin is set up and the saved settings are in: emit again any state other plugins follow.
+    fn setup(&mut self, host: &mut dyn Host) {
+        if let Some(c) = self.card_controls_mut() {
+            c.show(host);
+        }
+    }
     /// A device's settings just went in through set_config, which has no host: the moment to tell the host what they change
     /// (the view), before the stream they belong to hears it's on the panels.
     fn on_profile_applied(&mut self, _host: &mut dyn Host) {}
+    /// Every plugin is set up and the saved settings are in: emit again any state other plugins follow.
     fn on_plugins_ready(&mut self, _host: &mut dyn Host) {}
     /// App is quitting: stop background services the plugin started.
     fn shutdown(&mut self, _host: &mut dyn Host) {}
 
     /// Every event on the bus, its own included. A Lua or WASM adapter filters before crossing over.
-    fn on_event(&mut self, _host: &mut dyn Host, _event: &Event) {}
+    fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
+        if let Some(c) = self.card_controls_mut() {
+            c.hear(host, event);
+        }
+    }
 
     fn card(&mut self) -> Option<CardSpec> {
-        None
+        self.card_controls().and_then(Controls::card)
     }
     fn header_widget(&mut self) -> Option<UiSpec> {
         None
     }
     /// Asked for once when the settings window first opens.
     fn settings_sections(&mut self) -> Vec<SettingsSection> {
-        Vec::new()
+        self.card_controls().map(Controls::settings_sections).unwrap_or_default()
     }
     /// Asked for once at startup; kept up to date with HostUi::update_tray_action.
     fn tray_actions(&mut self) -> Vec<TrayAction> {
@@ -177,14 +203,26 @@ pub trait Plugin: Send {
     fn on_tray_action(&mut self, _host: &mut dyn Host, _id: &str) {}
     /// Asked for once, after card().
     fn actions(&mut self) -> Vec<ActionSpec> {
-        Vec::new()
+        self.card_controls().map(Controls::actions).unwrap_or_default()
     }
     /// Does an action; what to say about it ("Microphone: muted"), or None when it can't right now.
-    fn run_action(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
-        None
+    fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        let (said, changed) = self.card_controls_mut()?.run_action(host, id, params)?;
+        if let Some(key) = changed {
+            self.on_control(host, &key);
+        }
+        Some(said)
+    }
+    /// Why run_action gave None, in the words the card's own tooltip has for it. None when the card gives no reason.
+    fn why_not(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) -> Option<String> {
+        self.card_controls().and_then(Controls::why)
     }
     /// A key held for an ActionSpec with on_release came back up.
-    fn release_action(&mut self, _host: &mut dyn Host, _id: &str, _params: &Value) {}
+    fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {
+        if let Some(key) = self.card_controls_mut().and_then(|c| c.release_action(host, id, params)) {
+            self.on_control(host, &key);
+        }
+    }
     /// A key pressed or let go in one of Telescope's windows, before the control with focus sees it; true keeps it from
     /// that control (Shortcuts' key filter).
     fn on_key(&mut self, _host: &mut dyn Host, _key: &KeyInput) -> bool {
@@ -192,7 +230,11 @@ pub trait Plugin: Send {
     }
     /// Keys held in Telescope's windows won't come back up there: it lost focus.
     fn on_keys_lost(&mut self, _host: &mut dyn Host) {}
-    fn on_ui(&mut self, _host: &mut dyn Host, _event: &UiEvent) {}
+    fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
+        if let Some(key) = self.card_controls_mut().and_then(|c| c.on_ui(host, event)) {
+            self.on_control(host, &key);
+        }
+    }
     /// A banner button with IssueDoes::Plugin, or "dismiss" for an Issue with tell_dismiss.
     fn on_issue_action(&mut self, _host: &mut dyn Host, _key: &str, _id: &str) {}
 
@@ -243,9 +285,12 @@ pub trait Plugin: Send {
     }
 
     fn get_config(&self) -> Value {
-        Value::Object(Map::new())
+        self.card_controls().map_or_else(|| Value::Object(Map::new()), Controls::config)
     }
-    fn set_config(&mut self, _cfg: &Value) -> Result<(), ConfigRejected> {
+    fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
+        if let Some(c) = self.card_controls_mut() {
+            c.set_config(cfg);
+        }
         Ok(())
     }
     /// What a preset saves of this plugin: its get_config() unless some of that is not for presets (a folder, content people made like saved layouts).
@@ -260,14 +305,24 @@ pub trait Plugin: Send {
     fn preset_config_with(&self, _picks: &[(String, String)]) -> Value {
         self.preset_config()
     }
-    /// Load settings from a preset; plugins that drive the phone also send them while streaming.
-    fn apply_preset(&mut self, _host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
-        self.set_config(cfg)
+    /// Load settings from a preset or a tool outside the window; plugins that drive the phone also send them while streaming. A plugin that shows or
+    /// does something else with its settings has to do so here: no other hook is sure to follow. Its frame step is asked for again anyway.
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        if let Some(c) = self.card_controls_mut() {
+            c.show(host);
+            self.on_control(host, ALL);
+        }
+        Ok(())
+    }
+    /// Take back everything get_config() gave before, for an undo. Only a plugin whose apply_preset() leaves some of it alone needs its own.
+    fn put_back(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.apply_preset(host, cfg)
     }
     /// The settings a tool outside the window (the MCP server) may list and change, with their ranges. They are keys of get_config(),
     /// and a change goes in through apply_preset() so the plugin's own checks apply. Nothing by default.
     fn settings(&self) -> Vec<crate::settings::SettingSpec> {
-        Vec::new()
+        self.card_controls().map(Controls::settings).unwrap_or_default()
     }
     /// A few ("Label", "value") lines for Copy diagnostics. No tokens, addresses or names.
     fn diagnostics(&self) -> Vec<(String, String)> {

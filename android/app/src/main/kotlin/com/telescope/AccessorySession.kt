@@ -82,8 +82,8 @@ class AccessorySession(
         // The computer pings every second: this long without a byte and it is gone, though the cable may not be
         const val SILENCE_MS = 10_000L
 
-        // What the computer may reach: the session server, the stream server and the old session ports
-        fun ports(): Set<Int> = setOf(SessionServer.DEFAULT_PORT, CameraStreamService.DEFAULT_PORT) + SessionServer.OLD_PORTS
+        // What the computer may reach: the session server, the stream server and the old session port
+        fun ports(): Set<Int> = setOf(SessionServer.DEFAULT_PORT, CameraStreamService.DEFAULT_PORT, SessionServer.OLD_PORT)
 
         private val END = ByteArray(0)
 

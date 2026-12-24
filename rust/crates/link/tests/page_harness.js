@@ -26,7 +26,7 @@ function makePage() {
     id, hidden: false, disabled: false, textContent: "", className: "", srcObject: null, videoWidth: 0, videoHeight: 0,
     listeners: {}, classes: new Set(), play: async () => {},
     get classList() { const c = this.classes; return { toggle: (name, on) => (on ?? !c.has(name)) ? c.add(name) : c.delete(name) }; },
-    addEventListener(type, fn) { this.listeners[type] = fn; },
+    addEventListener(type, fn) { this.listeners[type] = fn; }, setAttribute() {},
   });
   element("screen-light").hidden = true;  // hidden in index.html
   const track = (kind, settings) => ({
@@ -227,6 +227,31 @@ const scenarios = {
     assert.strictEqual(videoSender(peer).set.degradationPreference, "maintain-resolution", "Firefox steps the size down without it");
     assert.strictEqual(page.element("status").className, "");
     assert.ok(page.element("status").textContent.startsWith("Connected"));
+  },
+
+  // The computer names the camera by these, so each browser has to be told from the ones it pretends to be
+  async the_page_says_which_browser_and_system_it_runs_on() {
+    const page = makePage();
+    const on = (userAgent, more = {}) => {
+      Object.assign(page.value("navigator"), { userAgent, maxTouchPoints: 0, brave: undefined }, more);
+      const { browser, system } = page.value("whoami()");
+      return `${browser} on ${system}`;
+    };
+    const chrome = "(Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    const mac = "(Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+    const iphone = "(iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    assert.strictEqual(on("(Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0"), "Firefox on Android");
+    assert.strictEqual(on(chrome), "Chrome on Android");
+    assert.strictEqual(on(chrome, { brave: {} }), "Brave on Android");
+    assert.strictEqual(on(chrome.replace("Chrome", "SamsungBrowser/27.0 Chrome")), "Samsung Internet on Android");
+    assert.strictEqual(on(`${chrome} EdgA/131.0`), "Edge on Android");
+    assert.strictEqual(on("(Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36 OPR/116.0"), "Opera on Windows");
+    assert.strictEqual(on("(X11; CrOS x86_64 14541.0.0) Chrome/131.0.0.0 Safari/537.36"), "Chrome on ChromeOS");
+    assert.strictEqual(on(`${iphone} Version/18.1 Mobile/15E148 Safari/604.1`), "Safari on iPhone");
+    assert.strictEqual(on(`${iphone} FxiOS/133.0 Mobile/15E148 Safari/605.1.15`), "Firefox on iPhone");
+    assert.strictEqual(on(`${iphone} EdgiOS/131.0 Mobile/15E148 Safari/605.1.15`), "Edge on iPhone");
+    assert.strictEqual(on(mac), "Safari on Mac");
+    assert.strictEqual(on(mac, { maxTouchPoints: 5 }), "Safari on iPad");
   },
 
   // An offer whose addresses are still being gathered when a newer one starts is never sent
@@ -512,6 +537,48 @@ const scenarios = {
     await page.flush();
     assert.strictEqual(page.element("screen-light").hidden, true, "the screen stayed white for the back camera");
     assert.strictEqual(page.element("light").hidden, true);
+  },
+
+  // The zoom shows where the camera has one, keeps the flash and survives a new size
+  async a_camera_that_zooms_gets_a_slider() {
+    const plain = await connectedPage();
+    assert.strictEqual(plain.element("zoom-row").hidden, true);
+    const page = await connectedPage((w) => {
+      w.capabilities = { torch: true, zoom: { min: 1, max: 4, step: 0.1 } };
+      w.cameraSettings = { width: 1280, height: 720, frameRate: 30, facingMode: "user", zoom: 1 };
+    });
+    assert.strictEqual(page.world.gum[0].video.zoom, true);
+    assert.strictEqual(page.element("zoom-row").hidden, false);
+    await page.click("light");
+    page.element("zoom").value = 50;
+    page.element("zoom").listeners.input();
+    await page.flush();
+    assert.deepStrictEqual({ ...page.world.applied.advanced[0] }, { torch: true, zoom: 2 });
+    assert.strictEqual(page.element("zoom-text").textContent, "2.0×");
+    page.socket().message({ type: "config", width: 854, height: 480, fps: 30, audio: false, max_kbps: 1800 });
+    await page.flush();
+    assert.strictEqual(page.world.applied.advanced[0].zoom, 2, "a new size lost the zoom");
+    await page.click("flip");
+    assert.strictEqual(page.value("zoomAt"), null, "the other camera got this one's zoom");
+  },
+
+  // Asking for the zoom made the browser take the other camera, or it said no: opened again without asking
+  async asking_for_the_zoom_never_costs_the_camera() {
+    const page = await connectedPage((w) => { w.cameraSettings = { ...w.cameraSettings, facingMode: "environment" }; });
+    assert.deepStrictEqual(page.world.gum.map((c) => c.video.zoom), [true, undefined]);
+    assert.strictEqual(page.value("camera.readyState"), "live");
+    for (const [state, zoom] of [["denied", undefined], ["granted", true]]) {
+      const refused = makePage();
+      const media = refused.value("navigator.mediaDevices"), open = media.getUserMedia;
+      refused.value("navigator").permissions = { query: async () => ({ state }) };
+      media.getUserMedia = async (c) => {
+        media.getUserMedia = open;
+        throw Object.assign(new Error("no"), { name: "NotAllowedError" });
+      };
+      await refused.click("start");
+      assert.strictEqual(refused.world.gum[0].video.zoom, zoom, `with the zoom ${state}`);
+      assert.strictEqual(refused.value("running"), true);
+    }
   },
 
   // A camera with a flash turns it on, keeping the size it was asked for, and keeps it on through a new size

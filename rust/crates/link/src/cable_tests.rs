@@ -67,7 +67,7 @@ struct CableLink {
 }
 
 fn hello() -> UsbHello {
-    UsbHello { phone_id: "px".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false, accessory: true, pairs_over_cable: true,
+    UsbHello { phone_id: "px".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(),
                protocol: crate::session_client::SESSION_PROTOCOL }
 }
 
@@ -256,6 +256,20 @@ fn a_new_phone_pairs_with_nothing_but_the_cable() {
 }
 
 #[test]
+fn a_phone_that_accepted_as_the_step_closed_is_kept() {
+    let mut r = Rig::open(CableAccess::Allowed);
+    r.pick();
+    r.until("the code", |r| r.view().code == "123 456");
+    r.link.request.answers.lock().unwrap().push(PairAnswer::Accepted { phone: saved(CERT) });
+    r.ui("add-confirm", "");
+    // The answer is on its way to the window as the step closes
+    std::thread::sleep(Duration::from_millis(100));
+    r.ui("add-closed", "");
+    r.until("the phone in the list", |r| r.shared.phones().iter().any(|p| p.id == "px"));
+    assert_eq!(r.shared.conn().usb_serials["px"], "S1");
+}
+
+#[test]
 fn a_phone_that_is_saved_connects_without_pairing_again() {
     let mut r = Rig::new(CableAccess::Allowed);
     r.plugin.phone_paired(&mut r.host, saved(CERT));
@@ -339,7 +353,7 @@ fn no_phone_on_the_cable_says_what_to_try_until_one_shows_up() {
 #[test]
 fn every_way_it_can_fail_says_what_to_do() {
     for (why, says, retry) in [
-        (CableRefused::NoAnswer, "Make sure it's installed", true), (CableRefused::Closed, "pick File transfer", true), (CableRefused::Busy, "Stop the stream", true),
+        (CableRefused::NoAnswer, "installed and up to date", true), (CableRefused::Closed, "pick File transfer", true), (CableRefused::Busy, "Stop the stream", true),
         (CableRefused::Unplugged, "was unplugged", true), (CableRefused::Unsupported, "over Wi-Fi", false), (CableRefused::Failed, "plug it back in", true),
         (CableRefused::NoRule, "plug it back in", true), (CableRefused::Debugging, "pick Telescope app", false),
     ] {
@@ -361,7 +375,6 @@ fn every_way_it_can_fail_says_what_to_do() {
 fn an_app_that_is_too_old_or_too_new_says_which_to_update() {
     let protocol = crate::session_client::SESSION_PROTOCOL;
     for (answer, says) in [
-        (UsbHello { pairs_over_cable: false, ..hello() }, "too old for this"),
         (UsbHello { protocol: protocol - 1, ..hello() }, "too old for this"),
         (UsbHello { protocol: protocol + 1, ..hello() }, "Update Telescope on this computer"),
     ] {

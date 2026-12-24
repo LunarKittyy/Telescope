@@ -4,7 +4,7 @@ use super::adb::Server;
 use super::control::Live;
 use super::protocol::{self, Message};
 use crate::feed::{Protocol, SocketFeed};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::{Duration, Instant};
@@ -88,7 +88,7 @@ impl ScrcpyMic {
 impl AudioFeed for ScrcpyMic {
     fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
         match protocol::read_sound(&mut self.socket.until(Instant::now() + STALL_TIME)) {
-            Ok(data) => Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns() }),
+            Ok(data) => Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns(), at: None }),
             Err(_) if self.socket.stopped() => Err(FeedEnd::Stopped),
             Err(error) => {
                 let reason = format!("scrcpy: microphone: {}", failure(&mut self.server, &OpenStop::default(), error));

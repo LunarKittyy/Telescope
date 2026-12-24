@@ -272,7 +272,8 @@ fn a_lens_switch_picked_here_is_not_motion_even_in_a_room_of_similar_colours() {
     for i in 0..5 {
         r.feed(&square(100), i as f64 * 0.1);
     }
-    r.m.reset(LENS_SETTLE_S, 0.45);
+    r.m.reset("another", LENS_SETTLE_S, 9.0); // a lens switch on another stream leaves this one alone
+    r.m.reset("s", LENS_SETTLE_S, 0.45);
     r.feed(&square(100), 0.5); // the old lens's last frames
     for i in 6..30 {
         r.feed(&scene(100.0, Some(400), 120), i as f64 * 0.1); // the tele lens: same colours, everything bigger and moved
@@ -323,7 +324,7 @@ fn watching_again_or_turning_the_picture_starts_over() {
     r.m.watch("trap", &[LEFT, RIGHT], 5);
     assert!(r.moving().is_empty());
     r.trace.push(r.moving());
-    r.m.reset(0.0, 0.55);
+    r.m.reset("s", 0.0, 0.55);
     r.feed(&plain(), 0.6); // a turned picture: no difference with the background from before it
     assert!(r.moving().is_empty());
     same_as_python("watching_again", &r);

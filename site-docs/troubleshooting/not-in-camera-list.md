@@ -10,7 +10,7 @@ hint = "In Discord, Zoom, OBS or a browser"
 h1 = "Telescope isn't in the app's camera list"
 lede = "Quit that app and open it again first. If that doesn't help, pick your system below."
 covers = ["rust/crates/outputs/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}

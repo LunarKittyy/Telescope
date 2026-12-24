@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Blur or replace your background](@/guides/background.md) and [show paper or a whiteboard](@/guides/desk-and-whiteboard.md)."
 next = ["guides/background.md", "guides/desk-and-whiteboard.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/framing*", "rust/crates/effects/src/background*", "rust/crates/effects/src/face_exposure*", "rust/crates/effects/src/privacy_blur*", "rust/crates/effects/src/chroma_key*", "rust/crates/effects/src/desk*", "rust/crates/vision/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Auto framing {#auto-framing}
@@ -66,6 +66,10 @@ High quality cutout
 
 It's for comfort, not privacy. It doesn't stop automatic photos from Phototrap or Stargazer.
 
+{% <upcoming version="5.5.0"> %}
+Background works without the vision download. Only **High quality cutout** needs its own. Up to the middle, **Edges** follows your own outline closely. Further up it turns into a wide soft one.
+{% </upcoming> %}
+
 {% <fold title="What it looks like while it catches up"> %}
 The previous outline is used until a new one is ready, which avoids a black picture. Right after you switch it on, everything is blurred or replaced for a moment, you included. Pale clothes, chair backs and other large faint areas next to you are drawn solid, with soft thin edges and loose hair.
 {% </fold> %}
@@ -90,6 +94,12 @@ Blur now
 : Blurs by hand until you click it again. It can go on a key and works without the vision download.
 
 With several cameras it watches the one shown in the window, and blurs the others while that one is covered.
+
+{% <upcoming version="5.5.0"> %}
+A camera that starts while Privacy blur is on is blurred until people have been looked for in its picture once. That usually takes less than a second.
+
+**Blur now** is still on after you close Telescope and open it again.
+{% </upcoming> %}
 
 ## Chroma key {#chroma-key}
 
@@ -122,8 +132,8 @@ Writing{{ <button_icon name="contrast" /> }}
 Shape{{ <button_icon name="corners" /> }}
 : **Auto** works out the real shape from the corners. **A4**, **Letter** and **Square** force one. **Fill** stretches it over the whole frame.
 
-Width and height pad
-: Drag it if the page still looks squashed, from 50% to 200%. Double-click to reset.
+Width and Height
+: Move these sliders if the page still looks squashed, from 50% to 200%. Double-click one to reset it.
 
 The sheet is shown in its real proportions with bars beside it. Clicks, **Tap a point** and scroll zoom still land where you click.
 
@@ -135,8 +145,12 @@ The corners are saved for each phone and presets save them too.
 
 Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. The first time you switch one of them on, Telescope shows a prompt to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
 
+{% <upcoming version="5.5.0"> %}
+Background no longer needs it.
+{% </upcoming> %}
+
 It only works on 64-bit Intel and AMD computers for now.
 
 {% <fold title="Saving processor and battery"> %}
-Background and Auto framing work less while nothing moves. **Power-saving effects** under Video in Settings slows them while you move too. With Auto framing on Head or Chest it can follow your face instead of your body, which costs a fraction as much. A big move still gets a fresh outline at once.
+Effects that use the download work less while nothing moves. **Power-saving effects** under Video in Settings slows them while you move too. With Auto framing on Head or Chest it can follow your face instead of your body, which costs a fraction as much. A big move still gets a fresh outline at once.
 {% </fold> %}

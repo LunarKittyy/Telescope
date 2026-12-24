@@ -284,9 +284,6 @@ class LensZoomsTest {
         assertEquals(-12, CameraRequestSelection.fitAeComp(Int.MIN_VALUE, cam))
         assertEquals(10f, CameraRequestSelection.fitFocusDistance(1e9f, cam))
         assertEquals(0f, CameraRequestSelection.fitFocusDistance(-3f, cam))
-        assertEquals(true, CameraRequestSelection.validWbGain(2.5f))
-        assertEquals(false, CameraRequestSelection.validWbGain(0f))
-        assertEquals(false, CameraRequestSelection.validWbGain(2.1e9f))
     }
 }
 

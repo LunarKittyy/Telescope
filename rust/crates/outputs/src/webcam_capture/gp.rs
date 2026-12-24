@@ -252,8 +252,27 @@ pub fn auto_detect() -> Result<Vec<(String, String)>, String> {
         (api.context_unref)(ctx);
         // The search loads the list of every camera model, and glibc holds on to it after it's freed
         #[cfg(target_env = "gnu")]
-        libc::malloc_trim(0);
+        give_back_memory();
         done
+    }
+}
+
+/// Hands freed memory back to the system. malloc_trim leaves out the free end of a thread's heap, where the camera models' 7 MB often
+/// are, so that is taken in blocks and emptied first.
+#[cfg(target_env = "gnu")]
+fn give_back_memory() {
+    // Just under the size glibc maps on its own, and more in all than the list takes twice over
+    const BLOCK: usize = 120 * 1024;
+    const PAGE: usize = 4096;
+    // SAFETY: each block is ours until it's freed here, once, and only whole pages inside it are emptied
+    unsafe {
+        let blocks: Vec<*mut c_void> = (0..160).map(|_| libc::malloc(BLOCK)).collect();
+        for &block in blocks.iter().filter(|b| !b.is_null()) {
+            let inside = block.byte_add(block.align_offset(PAGE));
+            libc::madvise(inside, (block.addr() + BLOCK - inside.addr()) / PAGE * PAGE, libc::MADV_DONTNEED);
+        }
+        blocks.into_iter().rev().for_each(|block| libc::free(block));
+        libc::malloc_trim(0);
     }
 }
 
@@ -564,7 +583,11 @@ mod tests {
     #[cfg(target_env = "gnu")]
     #[test]
     fn repeated_searches_dont_grow_the_memory_in_use() {
-        // In KB; each test has a process of its own under nextest
+        // The memory is the whole process's
+        if telescope_core::testing::on_its_own(module_path!(), "repeated_searches_dont_grow_the_memory_in_use") {
+            return;
+        }
+        // In KB
         let in_use = || {
             let rollup = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
             rollup.lines().find_map(|l| l.strip_prefix("Anonymous:")?.split_whitespace().next()?.parse::<u64>().ok()).unwrap()
@@ -575,7 +598,7 @@ mod tests {
         auto_detect().unwrap();
         let first = in_use();
         // glibc only starts keeping the camera model list from the second search on
-        for _ in 0..3 {
+        for _ in 0..6 {
             auto_detect().unwrap();
         }
         let grown = in_use().saturating_sub(first);

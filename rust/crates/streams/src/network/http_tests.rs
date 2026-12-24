@@ -75,6 +75,37 @@ fn a_multipart_stream_gives_one_jpeg_per_packet_and_sends_the_login() {
     assert!(!request.contains("p%40ss"), "the login isn't in the path or the host");
 }
 
+/// A camera that sends /video on to `target` and wants the login there.
+fn redirects_to(target: String) -> (u16, Arc<Mutex<Vec<String>>>) {
+    serve(move |request| {
+        if request.starts_with("GET /video ") {
+            format!("HTTP/1.1 301 Moved\r\nLocation: {target}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
+        } else if request.contains("uthorization: Basic") {
+            multipart(&[jpeg(1)])
+        } else {
+            reply("401 Unauthorized", "text/plain", b"")
+        }
+    })
+}
+
+#[test]
+fn a_redirect_keeps_the_login_only_on_the_same_camera() {
+    let (port, _) = redirects_to("/video/".into());
+    assert!(http_source(format!("http://admin:pw@127.0.0.1:{port}/video")).open_feed().is_ok());
+    // Another port or another host name never hears it
+    let (other, heard) = redirects_to(String::new());
+    for target in [format!("http://127.0.0.1:{other}/x"), format!("http://localhost:{other}/x")] {
+        let (port, _) = redirects_to(target.clone());
+        assert!(http_source(format!("http://admin:pw@127.0.0.1:{port}/video")).open_feed().is_err(), "{target}");
+    }
+    let heard = heard.lock().unwrap();
+    assert!(!heard.is_empty() && heard.iter().all(|r| !r.contains("uthorization")), "{heard:?}");
+    let same = |from: &str, to: &str| http::same_server(&from.parse().unwrap(), &to.parse().unwrap());
+    assert!(same("http://cam/video", "https://cam/video") && same("http://CAM:80/", "http://cam/x"));
+    assert!(!same("https://cam/video", "http://cam/video") && !same("https://cam/", "https://cam:8443/"));
+    assert!(!same("http://cam/", "https://other/"));
+}
+
 #[test]
 fn a_single_jpeg_answer_is_polled_for_more() {
     let count = Arc::new(AtomicUsize::new(0));
@@ -110,6 +141,8 @@ fn each_failure_says_what_to_change() {
         ("404 Not Found", "text/html", "Check the path"),
         ("200 OK", "text/html; charset=utf-8", "text/html, not MJPEG"),
         ("200 OK", "video/mp4", "video/mp4, not MJPEG"),
+        ("200 OK", "image/jpeg", "broken or isn't a JPEG"),
+        ("200 OK", "", "doesn't name the kind of file"),
         ("503 Service Unavailable", "text/plain", "error (503)"),
     ] {
         let (port, _) = serve(move |_| reply(status, kind, b"<html>"));
@@ -118,11 +151,18 @@ fn each_failure_says_what_to_change() {
         assert!(error.starts_with("Network stream: "), "{error}");
         assert!(source.waiting_text().contains(want), "{status} {kind}: {}", source.waiting_text());
     }
+    // A Digest login isn't one Telescope can send, so the advice isn't to check the password
+    for (offered, want) in [("Digest realm=\"cam\", qop=\"auth,auth-int\"", "only takes a Digest login"), ("Digest realm=\"cam\", Basic realm=\"cam\"", "user name or password")] {
+        let (port, _) = serve(move |_| format!("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: {offered}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes());
+        let source = http_source(format!("http://admin:pw@127.0.0.1:{port}/video"));
+        assert!(source.open_feed().is_err());
+        assert!(source.waiting_text().contains(want), "{offered}: {}", source.waiting_text());
+    }
 }
 
 #[test]
 fn an_address_nothing_listens_on_says_the_camera_can_not_be_reached() {
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = telescope_core::testing::free_port();
     let source = http_source(format!("http://127.0.0.1:{port}/video"));
     assert!(source.open_feed().is_err());
     assert!(source.waiting_text().contains("Can't reach the camera"), "{}", source.waiting_text());
@@ -136,6 +176,55 @@ fn a_stop_during_the_open_ends_it_with_no_card_text() {
     let source = http_source(format!("http://127.0.0.1:{port}/video"));
     assert_eq!(source.open_feed_stoppable(&open).err().unwrap(), "Network stream: stopped");
     assert_eq!(source.waiting_text(), "");
+}
+
+#[test]
+fn a_camera_that_trickles_is_stopped_at_once_and_given_up_on() {
+    for head in ["multipart/x-mixed-replace; boundary=frame\r\n\r\n--frame\r\n\r\n", "image/jpeg\r\n\r\n"] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut conn in listener.incoming().flatten() {
+                std::thread::spawn(move || {
+                    let _ = conn.read(&mut [0; 1024]);
+                    let _ = conn.write_all(&[format!("HTTP/1.1 200 OK\r\nContent-Type: {head}").as_bytes(), &[0xff, 0xd8]].concat());
+                    while conn.write_all(b"x").is_ok() {
+                        std::thread::sleep(Duration::from_millis(100));
+                    }
+                });
+            }
+        });
+        let source = http_source(format!("http://127.0.0.1:{port}/video"));
+        let read = |stop_after: Option<Duration>| {
+            let open = OpenStop::default();
+            let stop = open.clone();
+            if let Some(after) = stop_after {
+                std::thread::spawn(move || {
+                    std::thread::sleep(after);
+                    stop.stop();
+                });
+            }
+            let started = std::time::Instant::now();
+            // A snapshot address's first picture is read by the open, a stream's by the first read
+            let ended = source.open_feed_stoppable(&open).map(|(_, mut feed)| {
+                let stopper = feed.stopper();
+                if let Some(after) = stop_after {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(after);
+                        stopper.stop();
+                    });
+                }
+                feed.read().map(|_| ())
+            });
+            (started.elapsed(), ended.map_err(|e| e.to_string()))
+        };
+        let (took, ended) = read(Some(Duration::from_millis(300)));
+        assert!(took < Duration::from_millis(1500), "{head}: {took:?} {ended:?}");
+        assert!(matches!(&ended, Ok(Err(FeedEnd::Stopped))) || ended == Err("Network stream: stopped".into()), "{ended:?}");
+        let (took, ended) = read(None);
+        assert!(took < Duration::from_secs(5), "{head}: {took:?}");
+        assert!(matches!(&ended, Ok(Err(FeedEnd::Error(why))) if why.contains("too long")) || matches!(&ended, Err(why) if why.contains("too long")), "{ended:?}");
+    }
 }
 
 #[test]

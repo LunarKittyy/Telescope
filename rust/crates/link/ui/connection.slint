@@ -14,6 +14,8 @@ export struct UsbPick {
 export struct SourceRow {
     id: string,
     name: string,
+    // What it's called when nobody has named it
+    auto-name: string,
     sub: string,
     // An icon's name (Icons.named)
     icon: string,
@@ -64,12 +66,9 @@ export struct AddView {
     back-shown: bool,
     title: string,
     kinds: [AddKind],
-    subtitle: string,
     qr-cells: [int],
     qr-size: int,
-    wifi-shown: bool,
     wifi-text: string,
-    usb-shown: bool,
     usb-text: string,
     usb-kind: string,
     usb-link-text: string,
@@ -104,6 +103,7 @@ export struct AddView {
     step-found: [FoundRow],
     // What that kind found plugged in, and what the cable still needs ("" for nothing)
     step-plugged: [FoundRow],
+    step-plugged-title: string,
     step-plugged-note: string,
     // A line to run in a terminal, under what the step says ("" for none)
     step-command: string,
@@ -308,8 +308,8 @@ component FoundLine inherits Rectangle {
             min-width: 0px;
             alignment: center;
             spacing: Theme.u(0.5);
-            Text { text: item.name; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; overflow: elide; accessible-role: none; }
-            Text { text: item.sub; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; accessible-role: none; }
+            name-text := Text { text: item.name; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; overflow: elide; accessible-role: none; if name-text.preferred-width > name-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; } }
+            sub-text := Text { text: item.sub; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; accessible-role: none; if sub-text.preferred-width > sub-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; } }
         }
         VerticalLayout {
             alignment: center;
@@ -456,14 +456,14 @@ component PhoneStep inherits VerticalLayout {
             }
         }
         // No code to show (this computer isn't on a network): the reason
-        if view.qr-size == 0 && view.wifi-shown && view.wifi-text != "": HelpRow {
+        if view.qr-size == 0 && view.wifi-text != "": HelpRow {
             icon: Icons.wifi;
             label: "Wi-Fi";
             hue: root.hue;
             enabled: false;
             text: view.wifi-text;
         }
-        if view.usb-shown: HelpRow {
+        HelpRow {
             property <bool> several: view.usb-pick-action != "" || view.usb-after != "";
             icon: Icons.usb;
             label: "USB";
@@ -489,10 +489,16 @@ component PhoneStep inherits VerticalLayout {
                 padding-bottom: Theme.u(5);
                 Note { text: view.usb-after; }
             }
-            if several: FlexboxLayout {
-                spacing: Theme.gap;
+            if several && view.usb-pick-action == "": HorizontalLayout {
+                alignment: start;
                 Button { text: view.usb-action; clicked => { root.usb-action-clicked(); } }
-                if view.usb-pick-action != "": Button { text: view.usb-pick-action; clicked => { root.usb-pick-clicked(); } }
+            }
+            if view.usb-pick-action != "": FlexboxLayout {
+                spacing: Theme.gap;
+                // Said outright: two lines of buttons are measured as one otherwise, and the link under them is drawn over the second
+                height: first.preferred-width + self.spacing + other.preferred-width > self.width ? 2 * Theme.row + self.spacing : Theme.row;
+                first := Button { text: view.usb-action; clicked => { root.usb-action-clicked(); } }
+                other := Button { text: view.usb-pick-action; clicked => { root.usb-pick-clicked(); } }
             }
             if view.picks.length > 0: UsbPicks {
                 picks: view.picks;
@@ -579,6 +585,8 @@ component PairCode inherits Text {
 // more than one press adds its step here (an `if view.kind == "<id>"` block, its texts and the callbacks it needs); the phone's is the model.
 component AddSourceBody inherits VerticalLayout {
     in property <AddView> view;
+    // How far the step has got, for a screen reader
+    out property <string> says: view.paired ? view.result-text : view.step-busy != "" ? view.step-busy : view.error != "" ? view.error : view.pair-status;
     in property <color> hue: Theme.accent;
     // How tall it may get (DialogFrame.room)
     in property <length> room: 10000px;
@@ -646,7 +654,7 @@ component AddSourceBody inherits VerticalLayout {
             }
             VerticalLayout {
                 spacing: Theme.u(2);
-                Note { text: view.how-to; font-weight: Theme.w-value; }
+                if view.how-to != "": Note { text: view.how-to; font-weight: Theme.w-value; }
                 if view.link-text != "": HorizontalLayout {
                     alignment: start;
                     LinkText {
@@ -672,7 +680,7 @@ component AddSourceBody inherits VerticalLayout {
             }
             if view.step-plugged.length > 0: VerticalLayout {
                 spacing: Theme.u(2);
-                Text { text: @tr("Plugged in"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
+                Text { text: view.step-plugged-title; font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
                 ScrollList {
                     cap: 4 * (Theme.row + Theme.u(6));
                     gutter: view.step-plugged.length > 4;
@@ -860,12 +868,9 @@ export component ConnectionCard inherits Card {
     in property <string> add-title;
     in property <string> add-kind;
     in property <[AddKind]> add-kinds;
-    in property <string> add-subtitle;
     in property <[int]> qr-cells;
     in property <int> qr-size;
-    in property <bool> wifi-shown: true;
     in property <string> wifi-text;
-    in property <bool> usb-shown: true;
     in property <string> usb-text;
     in property <string> usb-kind: "status_dim";
     // The licence question's link, the rest of its sentence and the line under it
@@ -916,6 +921,7 @@ export component ConnectionCard inherits Card {
     in property <string> step-busy;
     in property <[FoundRow]> step-found;
     in property <[FoundRow]> step-plugged;
+    in property <string> step-plugged-title;
     in property <string> step-plugged-note;
     in property <string> step-command;
     callback add-address(string);
@@ -1075,60 +1081,54 @@ export component ConnectionCard inherits Card {
         width: WindowBox.cover-w(max(root.width, Theme.u(230)));
         height: WindowBox.cover-h(add-frame.preferred-height);
         // Escape closes it even with a pairing code showing: only a press beside it is held back
-        add-keys := FocusScope {
-            init => { self.focus(); }
-            key-pressed(e) => {
-                if (e.text == Key.Escape) { add-frame.dismiss(); return accept; }
-                reject
-            }
-            add-frame := DialogFrame {
-                x: WindowBox.left(self.width);
-                y: WindowBox.top(self.height);
-                width: max(root.width, Theme.u(230));
-                // The window's height caps the dialog, and the code is what gives way
-                height: WindowBox.cap(self.preferred-height);
-                dismissable: true;
-                // A pairing with its code showing isn't lost to a stray click: that takes the arrow, Close or Done
-                dismissed => { root.add-up = false; add-popup.close(); root.add-closed(); }
-                left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
-                title: root.add-title;
-                back-shown: root.back-shown;
-                back => { add-keys.focus(); root.add-back(); }
-                AddSourceBody {
-                    room: add-frame.room;
-                    hue: root.hue;
-                    view: {
-                        kind: root.add-kind, back-shown: root.back-shown, title: root.add-title, kinds: root.add-kinds, subtitle: root.add-subtitle,
-                        qr-cells: root.qr-cells, qr-size: root.qr-size, wifi-shown: root.wifi-shown, wifi-text: root.wifi-text,
-                        usb-shown: root.usb-shown, usb-text: root.usb-text, usb-kind: root.usb-kind, usb-link-text: root.usb-link-text,
-                        usb-link-url: root.usb-link-url, usb-link-tail: root.usb-link-tail, usb-after: root.usb-after,
-                        usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
-                        result-text: root.result-text, paired: root.paired, code: root.code, pair-status: root.pair-status,
-                        pair-status-kind: root.pair-status-kind, confirm: root.confirm, retry: root.retry,
-                        firewall-text: root.firewall-text, firewall-detail: root.firewall-detail, firewall-command: root.firewall-command,
-                        firewall-action: root.firewall-action, firewall-busy: root.firewall-busy,
-                        address-step: root.address-step, editing: false, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
-                        field-label: root.field-label, placeholder: root.placeholder, code-label: root.code-label, code-placeholder: root.code-placeholder,
-                        step-action: root.step-action, field-value: root.field-value,
-                        send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-busy: root.step-busy, step-found: root.step-found,
-                        step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
-                    };
-                    address-entered(text) => { root.add-address(text); }
-                    add-found(id) => { root.add-found(id); }
-                    link-clicked => { root.add-link(); }
-                    copy(text) => { root.add-copy(text); }
-                    choice-picked(i) => { root.add-choice(i); }
-                    kind-picked(id) => { root.add-kind-picked(id); }
-                    turns => { add-keys.focus(); }
-                    closed => { root.add-closed(); }
-                    pick(serial) => { root.pick(serial); }
-                    usb-action-clicked => { root.usb-action-clicked(); }
-                    usb-link-clicked => { root.usb-link-clicked(); }
-                    usb-pick-clicked => { root.usb-pick-clicked(); }
-                    confirm => { root.add-confirm(); }
-                    retry => { root.add-retry(); }
-                    firewall-clicked => { root.firewall-clicked(); }
-                }
+        add-frame := DialogFrame {
+            x: WindowBox.left(self.width);
+            y: WindowBox.top(self.height);
+            width: max(root.width, Theme.u(230));
+            // The window's height caps the dialog, and the code is what gives way
+            height: WindowBox.cap(self.preferred-height);
+            dismissable: true;
+            // A pairing with its code showing isn't lost to a stray click: that takes the arrow, Close or Done
+            dismissed => { root.add-up = false; add-popup.close(); root.add-closed(); }
+            left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
+            title: root.add-title;
+            says: add-body.says;
+            back-shown: root.back-shown;
+            back => { add-frame.take-focus(); root.add-back(); }
+            add-body := AddSourceBody {
+                room: add-frame.room;
+                hue: root.hue;
+                view: {
+                    kind: root.add-kind, back-shown: root.back-shown, title: root.add-title, kinds: root.add-kinds,
+                    qr-cells: root.qr-cells, qr-size: root.qr-size, wifi-text: root.wifi-text,
+                    usb-text: root.usb-text, usb-kind: root.usb-kind, usb-link-text: root.usb-link-text,
+                    usb-link-url: root.usb-link-url, usb-link-tail: root.usb-link-tail, usb-after: root.usb-after,
+                    usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
+                    result-text: root.result-text, paired: root.paired, code: root.code, pair-status: root.pair-status,
+                    pair-status-kind: root.pair-status-kind, confirm: root.confirm, retry: root.retry,
+                    firewall-text: root.firewall-text, firewall-detail: root.firewall-detail, firewall-command: root.firewall-command,
+                    firewall-action: root.firewall-action, firewall-busy: root.firewall-busy,
+                    address-step: root.address-step, editing: false, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
+                    field-label: root.field-label, placeholder: root.placeholder, code-label: root.code-label, code-placeholder: root.code-placeholder,
+                    step-action: root.step-action, field-value: root.field-value,
+                    send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-busy: root.step-busy, step-found: root.step-found,
+                    step-plugged: root.step-plugged, step-plugged-title: root.step-plugged-title, step-plugged-note: root.step-plugged-note, step-command: root.step-command,
+                };
+                address-entered(text) => { root.add-address(text); }
+                add-found(id) => { root.add-found(id); }
+                link-clicked => { root.add-link(); }
+                copy(text) => { root.add-copy(text); }
+                choice-picked(i) => { root.add-choice(i); }
+                kind-picked(id) => { root.add-kind-picked(id); }
+                turns => { add-frame.take-focus(); }
+                closed => { root.add-closed(); }
+                pick(serial) => { root.pick(serial); }
+                usb-action-clicked => { root.usb-action-clicked(); }
+                usb-link-clicked => { root.usb-link-clicked(); }
+                usb-pick-clicked => { root.usb-pick-clicked(); }
+                confirm => { root.add-confirm(); }
+                retry => { root.add-retry(); }
+                firewall-clicked => { root.firewall-clicked(); }
             }
         }
     }
@@ -1289,7 +1289,7 @@ component SourceLine inherits Rectangle {
             min-width: 0px;
             alignment: center;
             spacing: Theme.u(0.5);
-            Text {
+            name-text := Text {
                 text: item.name;
                 font-family: Theme.font;
                 font-size: Theme.body;
@@ -1297,14 +1297,16 @@ component SourceLine inherits Rectangle {
                 color: item.hidden ? Theme.ink2.mix(Theme.dis, 0.5) : Theme.ink;
                 overflow: elide;
                 accessible-role: none;
+                if name-text.preferred-width > name-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; }
             }
-            Text {
+            sub-text := Text {
                 text: item.sub;
                 font-family: Theme.font;
                 font-size: Theme.small;
                 color: item.hidden ? Theme.ink2.mix(Theme.dis, 0.5) : Theme.ink2;
                 overflow: elide;
                 accessible-role: none;
+                if sub-text.preferred-width > sub-text.width + 0.5px: Tip { says: item.name; detail: item.sub; inert: true; }
             }
         }
         if item.status != "": Rectangle {
@@ -1396,6 +1398,7 @@ export component SourcesTab inherits VerticalLayout {
     // The row the edit and remove questions are about
     property <string> naming;
     property <string> name-text;
+    property <string> name-auto;
     property <SourceRow> removing;
     property <bool> add-up;
     property <bool> add-going;
@@ -1450,7 +1453,7 @@ export component SourcesTab inherits VerticalLayout {
             for r in yours: SourceLine {
                 item: r;
                 hue: root.hue;
-                edit => { root.naming = r.id; root.name-text = r.name; name-popup.show(); }
+                edit => { root.naming = r.id; root.name-text = r.name; root.name-auto = r.auto-name; name-popup.show(); }
                 edit-address => { root.edit-address(r.id); }
                 remove => { root.removing = r; confirm-popup.show(); }
                 toggle => { root.visible-changed(r.id, r.hidden); }
@@ -1470,43 +1473,37 @@ export component SourcesTab inherits VerticalLayout {
             y: -yours-card.absolute-position.y;
             width: WindowBox.cover-w(Theme.u(230));
             height: WindowBox.cover-h(add-frame.preferred-height);
-            add-keys := FocusScope {
-                init => { self.focus(); }
-                key-pressed(e) => {
-                    if (e.text == Key.Escape) { add-frame.dismiss(); return accept; }
-                    reject
-                }
-                add-frame := DialogFrame {
-                    x: WindowBox.left(self.width);
-                    y: WindowBox.top(self.height);
-                    width: Theme.u(230);
-                    height: WindowBox.cap(self.preferred-height);
-                    dismissable: true;
-                    dismissed => { root.add-up = false; add-popup.close(); root.add-closed(); }
-                    left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
-                    title: root.add.title;
-                    back-shown: root.add.back-shown;
-                    back => { add-keys.focus(); root.add-back(); }
-                    AddSourceBody {
-                        room: add-frame.room;
-                        hue: root.hue;
-                        view: root.add;
-                        address-entered(text) => { root.add-address(text); }
-                        add-found(id) => { root.add-found(id); }
-                        link-clicked => { root.add-link(); }
-                        copy(text) => { root.add-copy(text); }
-                        choice-picked(i) => { root.add-choice(i); }
-                        kind-picked(id) => { root.add-kind-picked(id); }
-                        turns => { add-keys.focus(); }
-                        closed => { root.add-closed(); }
-                        pick(serial) => { root.pick(serial); }
-                        usb-action-clicked => { root.usb-action-clicked(); }
-                        usb-link-clicked => { root.usb-link-clicked(); }
-                        usb-pick-clicked => { root.usb-pick-clicked(); }
-                        confirm => { root.add-confirm(); }
-                        retry => { root.add-retry(); }
-                        firewall-clicked => { root.firewall-clicked(); }
-                    }
+            add-frame := DialogFrame {
+                x: WindowBox.left(self.width);
+                y: WindowBox.top(self.height);
+                width: Theme.u(230);
+                height: WindowBox.cap(self.preferred-height);
+                dismissable: true;
+                dismissed => { root.add-up = false; add-popup.close(); root.add-closed(); }
+                left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
+                title: root.add.title;
+                says: add-body.says;
+                back-shown: root.add.back-shown;
+                back => { add-frame.take-focus(); root.add-back(); }
+                add-body := AddSourceBody {
+                    room: add-frame.room;
+                    hue: root.hue;
+                    view: root.add;
+                    address-entered(text) => { root.add-address(text); }
+                    add-found(id) => { root.add-found(id); }
+                    link-clicked => { root.add-link(); }
+                    copy(text) => { root.add-copy(text); }
+                    choice-picked(i) => { root.add-choice(i); }
+                    kind-picked(id) => { root.add-kind-picked(id); }
+                    turns => { add-frame.take-focus(); }
+                    closed => { root.add-closed(); }
+                    pick(serial) => { root.pick(serial); }
+                    usb-action-clicked => { root.usb-action-clicked(); }
+                    usb-link-clicked => { root.usb-link-clicked(); }
+                    usb-pick-clicked => { root.usb-pick-clicked(); }
+                    confirm => { root.add-confirm(); }
+                    retry => { root.add-retry(); }
+                    firewall-clicked => { root.firewall-clicked(); }
                 }
             }
         }
@@ -1519,6 +1516,7 @@ export component SourcesTab inherits VerticalLayout {
             width: WindowBox.cover-w(Theme.u(200));
             height: WindowBox.cover-h(name-frame.preferred-height);
             name-frame := DialogFrame {
+                takes-focus: false;
                 x: WindowBox.left(self.width);
                 y: WindowBox.top(self.height);
                 width: Theme.u(200);
@@ -1529,11 +1527,15 @@ export component SourcesTab inherits VerticalLayout {
                 name-field := TextField {
                     // setMaxLength(MAX_NAME_CHARS)
                     property <string> kept: root.name-text;
+                    // Pressing OK on a name nobody touched doesn't make it a typed one
+                    property <bool> typed;
                     text: root.name-text;
+                    placeholder: root.name-auto;
                     label: @tr("Name");
                     tip: @tr("Name");
                     init => { self.focus-all(); }
                     edited(text) => {
+                        self.typed = true;
                         if (text.character-count > 64) {
                             let fitted = TextCap.fit(self.kept, text, 64);
                             self.text = fitted != "" ? fitted : self.kept;
@@ -1550,7 +1552,7 @@ export component SourcesTab inherits VerticalLayout {
                         dialog: true;
                         hue: root.hue;
                         clicked => {
-                            root.rename(root.naming, name-field.text);
+                            if (name-field.typed) { root.rename(root.naming, name-field.text); }
                             name-popup.close();
                         }
                     }
@@ -1599,7 +1601,7 @@ export component SourcesTab inherits VerticalLayout {
             for r in plugged: SourceLine {
                 item: r;
                 hue: root.hue;
-                edit => { root.naming = r.id; root.name-text = r.name; name-popup.show(); }
+                edit => { root.naming = r.id; root.name-text = r.name; root.name-auto = r.auto-name; name-popup.show(); }
                 toggle => { root.visible-changed(r.id, r.hidden); }
             }
         }
@@ -1625,8 +1627,14 @@ export component SourcesTab inherits VerticalLayout {
                     property <string> kept: root.computer-name;
                     text: root.computer-name;
                     label: @tr("Name");
+                    // Shows what the computer is called, whatever was typed: a blank name isn't taken and spaces round one go
+                    property <string> called: root.computer-name;
+                    changed called => { if (!self.has-focus) { self.text = self.called; } }
                     changed has-focus => {
-                        if (!self.has-focus && self.text != root.computer-name) { root.rename-computer(self.text); }
+                        if (!self.has-focus && self.text != root.computer-name) {
+                            root.rename-computer(self.text);
+                            self.text = root.computer-name;
+                        }
                     }
                     edited(text) => {
                         if (text.character-count > 64) {
@@ -1635,7 +1643,7 @@ export component SourcesTab inherits VerticalLayout {
                         }
                         self.kept = self.text;
                     }
-                    accepted => { root.rename-computer(self.text); self.let-go(); }
+                    accepted => { self.let-go(); }
                 }
             }
         }

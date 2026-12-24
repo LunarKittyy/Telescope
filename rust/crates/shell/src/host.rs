@@ -7,10 +7,10 @@ use crate::{banners::COPY_SCHEME, profiles};
 use serde_json::Value;
 use std::sync::Arc;
 use telescope_core::event::Event;
-use telescope_core::frame::{Frame, StreamFrame};
+use telescope_core::frame::Frame;
 use telescope_core::host::*;
 use telescope_core::source::{RouteSpec, StreamSource};
-use telescope_core::ui::{ActionSpec, Issue, TrayAction};
+use telescope_core::ui::{ActionSpec, Issue, TrayAction, Until};
 
 pub struct Ctx<'a> {
     pub state: &'a mut State,
@@ -62,20 +62,6 @@ impl Ctx<'_> {
     }
 }
 
-struct NoFrames;
-
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
-    }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
-    }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
-}
-
 /// The phone sensors' newest reading, readable from any thread.
 struct HubReader(Arc<dyn telescope_core::link::PhoneSensors>);
 
@@ -90,6 +76,27 @@ struct NoSensors;
 impl SensorReader for NoSensors {
     fn reading(&self, _source_id: Option<&str>) -> Option<Value> {
         None
+    }
+}
+
+impl Ctx<'_> {
+    /// A preset's part for a plugin, or everything it had for an undo (`whole`).
+    fn hand_config(&mut self, name: &str, cfg: &Value, whole: bool) {
+        if let Some(i) = self.state.index(name) {
+            let cfg = cfg.clone();
+            self.state.note_config_baseline(i);
+            let rejected = self.state.call(i, |p, host| if whole { p.put_back(host, &cfg) } else { p.apply_preset(host, &cfg) });
+            // A preset moves settings whether or not the plugin saves for it
+            self.state.note_config(i);
+            // The picture follows whether or not the plugin asks for it
+            let step = Effect::FrameStep(name.to_string());
+            if !self.state.effects.contains(&step) {
+                self.state.effects.push(step);
+            }
+            if let Some(Err(why)) = rejected {
+                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
+            }
+        }
     }
 }
 
@@ -120,16 +127,10 @@ impl HostSettings for Ctx<'_> {
         self.state.plugin_preset_config_with(name, picks)
     }
     fn apply_preset(&mut self, name: &str, cfg: &Value) {
-        if let Some(i) = self.state.index(name) {
-            let cfg = cfg.clone();
-            self.state.note_config_baseline(i);
-            let rejected = self.state.call(i, |p, host| p.apply_preset(host, &cfg));
-            // A preset moves settings whether or not the plugin saves for it
-            self.state.note_config(i);
-            if let Some(Err(why)) = rejected {
-                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
-            }
-        }
+        self.hand_config(name, cfg, false);
+    }
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.hand_config(name, cfg, true);
     }
     fn setting_revision(&self, plugin: &str, key: &str) -> u64 {
         let Some(i) = self.state.index(plugin) else { return 0 };
@@ -145,8 +146,20 @@ impl HostSettings for Ctx<'_> {
     fn has_device_settings(&self, name: &str) -> bool {
         profiles::has_device_settings(&self.state.file.load(), name)
     }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        profiles::source_ids(&self.state.file.load(), prefix)
+    }
     fn switch_device(&mut self, prev_name: Option<&str>, new_name: Option<&str>) {
         self.state.switch_device(prev_name, new_name);
+    }
+    fn stand_in(&mut self, name: Option<&str>) {
+        self.state.stand_in(name);
+    }
+    fn pick_shown(&mut self) {
+        self.state.pick_shown();
+    }
+    fn takes_back(&self) -> bool {
+        self.state.stands_in().is_none() || !(self.state.streams.streaming || self.state.streams.starting)
     }
     fn forget_device_settings(&mut self, name: &str) {
         self.state.forget_device_settings(name);
@@ -232,15 +245,21 @@ impl HostStreams for Ctx<'_> {
         self.state.streams.background.clone()
     }
     /// StreamFlow::pick_source's answer, known now from the streams as they are: the host takes over (moving the panels
-    /// to a stream that's up, or swapping the focused stream while several run); false leaves the pick to the caller.
+    /// to a stream that's up, or swapping the focused stream while several run or are in the grid); false leaves the pick to the caller.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool {
         let st = &self.state.streams;
         let id = source_id.unwrap_or("");
-        let takes = st.ids.iter().any(|s| s == id) || (st.ids.len() > 1 && !st.waking && !st.preparing);
+        // The one a pick takes the place of: with nothing next to it, Connection stops it and starts the other
+        let shown = if st.waking { &st.waking_id } else { &st.source_id };
+        let several = self.state.grid.borrow().len() > 1 && (!st.ids.is_empty() || st.waking);
+        let takes = self.state.adding_camera || several || st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
         if takes {
             self.state.effects.push(Effect::PickSource(source_id.map(String::from)));
         }
         takes
+    }
+    fn adding_to_place(&self) -> bool {
+        self.state.adding_camera
     }
     fn main_stream(&self) -> Option<(String, String)> {
         self.state.streams.main.clone()
@@ -280,8 +299,12 @@ impl HostStreams for Ctx<'_> {
     fn phone_control(&mut self, source_id: Option<&str>, body: &Value) {
         self.state.effects.push(Effect::PhoneControl { source_id: source_id.map(String::from), body: body.clone() });
     }
-    fn phone_state(&self, _source_id: Option<&str>) -> Option<Value> {
-        self.state.streams.phone_state.clone()
+    fn phone_state(&self, source_id: Option<&str>) -> Option<Value> {
+        let st = &self.state.streams;
+        match source_id.filter(|id| Some(*id) != st.source_id.as_deref()) {
+            Some(id) => st.behind_states.get(id).cloned(),
+            None => st.phone_state.clone(),
+        }
     }
     fn request_phone_state(&mut self, source_id: Option<&str>) {
         self.state.effects.push(Effect::RequestPhoneState { source_id: source_id.map(String::from) });
@@ -323,13 +346,13 @@ impl HostSources for Ctx<'_> {
 }
 
 impl HostShell for Ctx<'_> {
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, until: Until) {
         // An added plugin's banner always carries its name in the key, whatever key it asked for, so the window can say who it is from
         let key = match self.state.index(&self.me).filter(|&i| self.state.slots[i].info.added) {
             Some(_) if telescope_core::ui::issue_owner(key).is_none_or(|(owner, _)| owner != self.me) => telescope_core::ui::added_issue_key(&self.me, key),
             _ => key.to_string(),
         };
-        self.state.banners.show(&key, issue);
+        self.state.banners.show_from(&self.me, &key, issue, until);
     }
     fn clear_issue(&mut self, key: Option<&str>, issue: Option<&Issue>) {
         self.state.banners.clear(key, issue);
@@ -369,6 +392,9 @@ impl HostShell for Ctx<'_> {
     fn open_settings(&mut self, tab: &str) {
         self.state.effects.push(Effect::OpenSettings(tab.into()));
     }
+    fn switch_on_plugin(&mut self, name: &str) {
+        self.state.effects.push(Effect::SwitchOnPlugin(name.into()));
+    }
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.state.slots.iter().flat_map(|s| s.actions.iter().map(|a| (s.info.name.clone(), a.clone()))).collect()
     }
@@ -377,12 +403,31 @@ impl HostShell for Ctx<'_> {
             return None;
         }
         let i = self.state.index(plugin)?;
-        self.state.call(i, |p, host| p.run_action(host, id, params)).flatten()
+        let said = self.state.call(i, |p, host| p.run_action(host, id, params)).flatten();
+        let info = &self.state.slots[i].info;
+        if said.is_some() && params["mode"] == "hold" && info.device_local && info.follows_focus {
+            self.state.held_switches.push((plugin.into(), id.into(), params.clone()));
+        }
+        said
+    }
+    fn why_not(&mut self, plugin: &str, id: &str, params: &Value) -> Option<String> {
+        if plugin == self.me {
+            return None;
+        }
+        let i = self.state.index(plugin)?;
+        self.state.call(i, |p, host| p.why_not(host, id, params)).flatten()
+    }
+    fn plugin_off(&self, name: &str) -> Option<String> {
+        self.state.builtins.iter().find(|b| b.name == name && !self.has_plugin(name)).map(|b| telescope_core::i18n::tr(&b.title))
+    }
+    fn tell(&mut self, text: &str) {
+        self.state.effects.push(Effect::Tell(text.into()));
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         if plugin == self.me {
             return;
         }
+        self.state.held_switches.retain(|(p, a, _)| (p.as_str(), a.as_str()) != (plugin, id));
         if let Some(i) = self.state.index(plugin) {
             self.state.call(i, |p, host| p.release_action(host, id, params));
         }
@@ -692,12 +737,10 @@ impl HostStills for Ctx<'_> {
     }
     fn take_still(&mut self, options: &Value, folder: &str, source_id: Option<&str>) -> Option<RequestId> {
         let id = self.still_source(source_id)?;
+        // One asked for while another is being taken waits its turn there
         let ready = match self.camera_stills(&id) {
-            Some(camera) => camera.caps().is_some() && !camera.busy(),
-            None => {
-                let stills = self.stills()?;
-                stills.caps(Some(&id)).is_some() && !stills.busy(Some(&id))
-            }
+            Some(camera) => camera.caps().is_some(),
+            None => self.stills()?.caps(Some(&id)).is_some(),
         };
         if !ready {
             return None;
@@ -720,7 +763,11 @@ impl HostStills for Ctx<'_> {
         if !self.state.stills.iter().any(|(id, owner, _)| *id == request && *owner == self.me) {
             return;
         }
-        if let Some((_, _, alive)) = self.state.still_alive.iter().find(|(id, ..)| *id == request) {
+        if let Some((_, source, alive)) = self.state.still_alive.iter().find(|(id, ..)| *id == request) {
+            self.state.unwanted_stills.lock().unwrap().push(request);
+            if let Some(camera) = self.camera_stills(source) {
+                camera.let_go(request.0);
+            }
             alive.store(false, std::sync::atomic::Ordering::SeqCst);
         }
     }

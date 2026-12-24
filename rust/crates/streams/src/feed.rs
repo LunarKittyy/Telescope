@@ -1,6 +1,6 @@
 //! What every source that speaks its own protocol over a [`DeadlineSocket`] shares: the feed it hands the stream.
 
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264::Standard;
 use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};

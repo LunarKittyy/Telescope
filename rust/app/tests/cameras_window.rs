@@ -1,0 +1,279 @@
+//! The Cameras window: what goes to each virtual camera, picked, swapped and taken out, and what Start does with it.
+use crate::rig;
+
+use rig::{FakeSource, Listener, Picker, Rig};
+use serde_json::{json, Value};
+use slint_interpreter::Value as SValue;
+use std::collections::BTreeMap;
+use std::sync::atomic::Ordering;
+use telescope_core::plugin::Plugin;
+
+/// A window with pixel picked, oneplus and third paired, from settings that say this too.
+fn opened(name: &str, more: Value) -> Rig {
+    let mut config = json!({"selected_device": "pixel"});
+    config.as_object_mut().unwrap().extend(more.as_object().cloned().unwrap_or_default());
+    let r = Rig::seeded(name, config, |link, heard| {
+        link.pair("third", "Third");
+        vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(Listener::new("microphone", heard)), Box::new(Picker(link.clone()))]
+    });
+    r.w.open_cameras();
+    r
+}
+
+/// Two of the phones in the grid.
+fn with_two(name: &str) -> Rig {
+    opened(name, json!({"cameras": [{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 2}]}))
+}
+
+fn call(r: &Rig, name: &str, args: &[SValue]) {
+    r.w.ui.invoke(name, args).unwrap();
+    r.pump();
+}
+
+fn place(r: &Rig, n: usize) -> BTreeMap<String, String> {
+    r.w.process();
+    r.rows("camera-places")[n].clone()
+}
+
+/// The names on the places, blank for an empty one.
+fn names(r: &Rig) -> Vec<String> {
+    (0..4).map(|n| place(r, n)["name"].clone()).collect()
+}
+
+fn pick(r: &Rig, n: u32, id: &str) {
+    call(r, "camera-pick", &[SValue::Number(n.into())]);
+    call(r, "camera-picked", &[SValue::Number(n.into()), SValue::String(id.into())]);
+}
+
+/// Each stream and the virtual camera it goes to.
+fn going(r: &Rig) -> Vec<(String, u32)> {
+    r.w.streams.flow.borrow().sessions.streams.iter().map(|s| (s.id_str().to_string(), s.slot())).collect()
+}
+
+fn is_going(r: &Rig, to: &[(&str, u32)]) {
+    r.pump();
+    assert_eq!(going(r), to.iter().map(|(id, n)| (id.to_string(), *n)).collect::<Vec<_>>());
+}
+
+fn saved(r: &Rig) -> Value {
+    assert!(r.w.state.borrow_mut().save_now());
+    r.w.state.borrow().file.load().get("cameras").cloned().unwrap_or_default()
+}
+
+#[test]
+fn before_anything_streams_the_picked_source_is_on_the_first_one_and_nothing_new_is_saved() {
+    let r = opened("cams-first", json!({}));
+    let rows = r.rows("camera-places");
+    assert_eq!(rows.iter().map(|p| p["output"].as_str()).collect::<Vec<_>>(), ["Telescope", "Telescope #2", "Telescope #3", "Telescope #4"]);
+    assert_eq!(names(&r), ["Pixel", "", "", ""]);
+    assert_eq!((place(&r, 0)["can-remove"].as_str(), place(&r, 0)["state"].as_str()), ("false", ""));
+    assert_eq!(saved(&r), Value::Null, "one camera leaves the file as 5.5 wrote it");
+}
+
+#[test]
+fn picking_for_an_empty_place_while_idle_starts_nothing_and_comes_back_after_a_restart() {
+    let r = opened("cams-pick", json!({}));
+    call(&r, "camera-pick", &[SValue::Number(2.0)]);
+    assert_eq!(r.rows("camera-choices").iter().map(|c| c["name"].clone()).collect::<Vec<_>>(), ["OnePlus", "Third"], "not the one that's in already");
+    call(&r, "camera-picked", &[SValue::Number(2.0), SValue::String("oneplus".into())]);
+    assert_eq!(names(&r), ["Pixel", "", "OnePlus", ""]);
+    assert!(r.workers_made() == 0 && !r.w.is_streaming());
+    assert_eq!(r.link.picked_now().as_deref(), Some("pixel"), "the picker stays where it was");
+    let kept = saved(&r);
+    assert_eq!(kept, json!([{"source": "pixel", "output": 0, "name": "Pixel"}, {"source": "oneplus", "output": 2, "name": "OnePlus"}]));
+    drop(r);
+
+    let again = opened("cams-pick-again", json!({"cameras": kept}));
+    assert_eq!(names(&again), ["Pixel", "", "OnePlus", ""]);
+    assert_eq!(again.workers_made(), 0, "opening the app starts nothing");
+    again.w.toggle_stream();
+    again.until("both stream", |r| r.workers_made() == 2);
+    is_going(&again, &[("pixel", 0), ("oneplus", 2)]);
+    assert_eq!(again.shown().as_deref(), Some("pixel"));
+}
+
+#[test]
+fn picking_while_others_stream_starts_it_there() {
+    let r = opened("cams-live", json!({}));
+    r.start();
+    pick(&r, 3, "oneplus");
+    r.until("it streams", |r| r.workers_made() == 2);
+    is_going(&r, &[("pixel", 0), ("oneplus", 3)]);
+    pick(&r, 3, "third");
+    r.until("the other one streams in its place", |r| r.workers_made() == 3);
+    is_going(&r, &[("pixel", 0), ("third", 3)]);
+    assert_eq!(names(&r), ["Pixel", "", "", "Third"]);
+}
+
+#[test]
+fn one_phone_that_is_away_says_so_on_its_place_and_the_other_streams() {
+    let r = with_two("cams-away");
+    r.link.hold_wakes_of("pixel", true);
+    r.w.toggle_stream();
+    r.until("the first wake", |r| r.link.logged("wake pixel") == 1);
+    *r.link.wake_error.lock().unwrap() = Some("Its camera is off".into());
+    r.link.hold_wakes_of("oneplus", true);
+    r.link.hold_wakes_of("pixel", false);
+    r.until("the second one's turn", |r| r.link.logged("wake oneplus") == 1);
+    *r.link.wake_error.lock().unwrap() = None;
+    r.link.hold_wakes_of("oneplus", false);
+    r.until("it streams", |r| r.workers_made() == 1);
+    is_going(&r, &[("oneplus", 2)]);
+    let away = place(&r, 0);
+    assert_eq!((away["problem"].as_str(), away["can-start"].as_str()), ("Its camera is off", "true"));
+    assert_eq!(r.banner("start").unwrap()["title"], "Couldn't start Pixel", "which one it was");
+    r.worker(0).says("ok", "Streaming");
+    r.pump();
+    assert!(r.banner("start").is_some(), "the other one connecting is no news about this one");
+    call(&r, "camera-start", &[SValue::Number(0.0)]);
+    r.until("it streams too", |r| r.workers_made() == 2);
+    is_going(&r, &[("oneplus", 2), ("pixel", 0)]);
+    assert_eq!(place(&r, 0)["problem"], "");
+}
+
+#[test]
+fn taking_one_out_stops_it_and_the_last_one_stays() {
+    let r = with_two("cams-remove");
+    r.w.toggle_stream();
+    r.until("both stream", |r| r.workers_made() == 2);
+    r.pump();
+    call(&r, "camera-remove", &[SValue::Number(2.0)]);
+    is_going(&r, &[("pixel", 0)]);
+    assert_eq!(names(&r), ["Pixel", "", "", ""]);
+    call(&r, "camera-remove", &[SValue::Number(0.0)]);
+    is_going(&r, &[("pixel", 0)]);
+    assert_eq!(names(&r), ["Pixel", "", "", ""]);
+}
+
+#[test]
+fn taking_out_the_one_the_picker_shows_moves_it_to_another() {
+    let r = with_two("cams-remove-picked");
+    call(&r, "camera-remove", &[SValue::Number(0.0)]);
+    assert_eq!(names(&r), ["", "", "OnePlus", ""]);
+    assert_eq!(r.link.picked_now().as_deref(), Some("oneplus"));
+    assert_eq!(saved(&r), json!([{"source": "oneplus", "output": 2, "name": "OnePlus"}]), "not on the first one, so it's written down");
+}
+
+#[test]
+fn stopping_leaves_the_places_as_they_were() {
+    let r = with_two("cams-stop");
+    r.w.toggle_stream();
+    r.until("both stream", |r| r.workers_made() == 2);
+    r.pump();
+    call(&r, "tile-stop", &[SValue::String("oneplus".into())]);
+    let stopped = place(&r, 2);
+    assert_eq!((stopped["name"].as_str(), stopped["state"].as_str(), stopped["can-start"].as_str()), ("OnePlus", "", "true"));
+    r.w.toggle_stream();
+    r.pump();
+    assert!(!r.w.is_streaming());
+    assert_eq!(names(&r), ["Pixel", "", "OnePlus", ""]);
+    assert_eq!(place(&r, 2)["can-start"], "false", "Start in the main window starts them all");
+}
+
+#[test]
+fn swapping_while_they_stream_moves_the_virtual_cameras_and_starts_nothing_again() {
+    let r = with_two("cams-swap");
+    r.w.toggle_stream();
+    r.until("both stream", |r| r.workers_made() == 2);
+    r.pump();
+    call(&r, "camera-swap", &[SValue::Number(0.0), SValue::Number(2.0)]);
+    is_going(&r, &[("pixel", 2), ("oneplus", 0)]);
+    call(&r, "camera-swap", &[SValue::Number(0.0), SValue::Number(1.0)]);
+    is_going(&r, &[("pixel", 2), ("oneplus", 1)]);
+    assert_eq!((names(&r), r.workers_made()), (vec![String::new(), "OnePlus".into(), "Pixel".into(), String::new()], 2));
+}
+
+#[test]
+fn a_place_past_the_first_asks_once_for_more_virtual_cameras_and_a_start_never_does() {
+    let r = opened("cams-setup", json!({}));
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    pick(&r, 1, "oneplus");
+    let answer = |r: &Rig, yes: bool| {
+        r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(yes)]).unwrap();
+        r.pump();
+    };
+    answer(&r, false);
+    assert_eq!((names(&r)[1].as_str(), place(&r, 1)["can-set-up"].as_str()), ("OnePlus", "true"), "a no keeps what was picked");
+    pick(&r, 2, "third");
+    assert!(r.w.slots_question().is_none(), "asked once");
+    r.start();
+    is_going(&r, &[("pixel", 0)]);
+    assert!(r.w.slots_question().is_none());
+    call(&r, "camera-set-up", &[SValue::Number(1.0)]);
+    answer(&r, true);
+    r.until("they're set up", |r| place(r, 1)["can-set-up"] == "false");
+    assert_eq!(place(&r, 1)["can-start"], "true");
+}
+
+#[test]
+fn a_webcam_that_is_unplugged_keeps_its_place_and_its_name() {
+    let r = opened("cams-unplugged", json!({"cameras": [{"source": "pixel", "output": 0}, {"source": "webcam:desk", "output": 1, "name": "Desk cam"}]}));
+    let gone = place(&r, 1);
+    assert_eq!((gone["name"].as_str(), gone["problem"].as_str()), ("Desk cam", "It isn't connected."));
+    r.start();
+    is_going(&r, &[("pixel", 0)]);
+    assert_eq!(place(&r, 1)["can-start"], "false");
+    assert_eq!(r.w.state.borrow().banners.keys(), ["start"], "Start says it isn't there");
+    r.offer(FakeSource { name: "Desk cam".into(), ..FakeSource::new("webcam:desk") });
+    assert_eq!((place(&r, 1)["can-start"].as_str(), place(&r, 1)["problem"].as_str()), ("true", ""));
+    assert!(r.w.state.borrow().banners.keys().is_empty(), "and stops saying so once it is");
+    r.w.stop_all_streams();
+    r.w.remove_plugin_source("webcam:desk");
+    assert_eq!(names(&r), ["Pixel", "Desk cam", "", ""]);
+}
+
+#[test]
+fn a_phone_that_is_unpaired_leaves_its_place() {
+    let r = with_two("cams-unpaired");
+    r.w.state.borrow_mut().forget_device_settings("oneplus");
+    assert_eq!(names(&r), ["Pixel", "", "", ""]);
+    assert_eq!(saved(&r), Value::Null);
+}
+
+#[test]
+fn a_browser_that_joins_shows_on_its_place_only_while_it_streams() {
+    let r = opened("cams-joins", json!({}));
+    r.offer(FakeSource::new("browser:x"));
+    r.start();
+    r.w.stream_plugin_source("browser:x");
+    r.until("it streams", |r| r.workers_made() == 2);
+    r.pump();
+    assert_eq!(names(&r), ["Pixel", "Browser camera", "", ""]);
+    assert_eq!(saved(&r), Value::Null, "nobody picked it");
+    call(&r, "camera-remove", &[SValue::Number(1.0)]);
+    is_going(&r, &[("pixel", 0)]);
+    assert_eq!(names(&r), ["Pixel", "", "", ""]);
+}
+
+#[test]
+fn a_source_added_from_a_place_goes_there() {
+    let r = opened("cams-add", json!({}));
+    call(&r, "camera-add", &[SValue::Number(1.0)]);
+    r.link.pair("new", "New phone");
+    r.emit(telescope_core::event::Event::AddSourceClosed);
+    r.pump();
+    assert_eq!(names(&r), ["Pixel", "New phone", "", ""]);
+    assert_eq!(r.link.picked_now().as_deref(), Some("pixel"));
+}
+
+#[test]
+fn a_file_from_5_5_keeps_the_picked_source_and_puts_where_one_went_last_on_top() {
+    let r = opened("cams-5-5", json!({"output_slots": {"third": 1, "oneplus": 2}}));
+    assert_eq!(names(&r), ["Pixel", "", "", ""], "nobody asked for those to start");
+    call(&r, "camera-pick", &[SValue::Number(1.0)]);
+    assert_eq!(r.rows("camera-choices")[0]["name"], "Third");
+}
+
+#[test]
+fn one_taken_out_before_its_turn_doesnt_start() {
+    let r = with_two("cams-remove-queued");
+    r.link.hold_wakes_of("pixel", true);
+    r.w.toggle_stream();
+    r.until("the first wake", |r| r.link.logged("wake pixel") == 1);
+    call(&r, "camera-remove", &[SValue::Number(2.0)]);
+    r.link.hold_wakes_of("pixel", false);
+    r.until("the first streams", |r| r.workers_made() == 1);
+    r.pump();
+    is_going(&r, &[("pixel", 0)]);
+    assert_eq!(r.link.logged("wake oneplus"), 0);
+}

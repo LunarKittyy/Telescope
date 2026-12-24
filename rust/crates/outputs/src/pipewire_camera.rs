@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::frame::Frame;
+use telescope_core::media::Leave;
 
 /// How long the source outlasts the last output writing to the camera, which covers one output handing over to the next.
 const LINGER: Duration = Duration::from_secs(3);
@@ -33,13 +34,14 @@ struct State {
     released: Instant,
     device: String,
     frame: Option<Frame>,
+    /// Whether that one may still leave, None when nothing can hide it (the wait screen).
+    leave: Option<Leave>,
     fresh: bool,
-    kept: Instant,
 }
 
 impl Shared {
     fn new(device: &str) -> Shared {
-        let state = State { holders: 1, released: Instant::now(), device: device.to_string(), frame: None, fresh: false, kept: Instant::now() };
+        let state = State { holders: 1, released: Instant::now(), device: device.to_string(), frame: None, leave: None, fresh: false };
         Shared { state: Mutex::new(state), wake: Condvar::new(), read: AtomicBool::new(false) }
     }
 
@@ -84,22 +86,19 @@ impl Feed {
         Feed(shared)
     }
 
-    /// The picture just written to the camera. While nobody reads, one is kept now and then: enough for a new reader, without a copy of every frame.
-    pub(crate) fn offer(&self, frame: &Frame) {
-        let read = self.0.read.load(Ordering::SeqCst);
+    /// The picture just written to the camera, kept (without copying it) even while nobody reads: a new reader's first one must never be from before a stop or something that hides.
+    pub(crate) fn offer(&self, frame: &Frame, leave: Option<Leave>) {
         let mut state = self.0.state();
-        if read || state.frame.is_none() || state.kept.elapsed() >= IDLE {
-            let old = state.frame.replace(frame.clone());
-            state.fresh = true;
-            state.kept = Instant::now();
-            drop(state);
-            // The buffer goes back to the spares when this was its last holder
-            if let Some(old) = old {
-                old.recycle();
-            }
-            if read {
-                self.0.wake.notify_one();
-            }
+        let old = state.frame.replace(frame.clone());
+        state.leave = leave;
+        state.fresh = true;
+        drop(state);
+        // The buffer goes back to the spares when this was its last holder
+        if let Some(old) = old {
+            old.recycle();
+        }
+        if self.0.read.load(Ordering::SeqCst) {
+            self.0.wake.notify_one();
         }
     }
 }
@@ -138,7 +137,7 @@ struct Source {
 
 impl Source {
     /// One round: publish or take back the source, and send the picture if it's read. Says whether it is read.
-    fn turn(&mut self, label: &str, device: &str, frame: &Frame, fresh: bool) -> Result<bool, String> {
+    fn turn(&mut self, label: &str, device: &str, frame: &Frame, leave: Option<&Leave>, fresh: bool) -> Result<bool, String> {
         let connection = match self.connection.clone().filter(|c| !c.is_dead()) {
             Some(connection) => connection,
             None => {
@@ -180,6 +179,10 @@ impl Source {
         }
         if fresh || self.sent.is_none_or(|at| at.elapsed() >= RESEND) {
             convert::i420_to_bgra_into(frame, &mut self.picture);
+            // Something began hiding since: the reader keeps what it has until the hidden one comes, as the camera does
+            if leave.is_some_and(|leave| !leave.ok()) {
+                return Ok(true);
+            }
             sender.send_buffer(&mut self.picture)?;
             self.sent = Some(Instant::now());
         }
@@ -201,16 +204,16 @@ fn run(slot: u32, label: &str, shared: &Arc<Shared>) {
             }
         }
         let wait = if shared.read.load(Ordering::SeqCst) { RESEND } else { IDLE };
-        let (frame, device, fresh) = {
+        let (frame, leave, device, fresh) = {
             let state = shared.state();
             let (mut state, _) = shared.wake.wait_timeout_while(state, wait, |s| !(s.fresh && shared.read.load(Ordering::SeqCst))).unwrap_or_else(|e| e.into_inner());
-            (state.frame.clone(), state.device.clone(), std::mem::take(&mut state.fresh))
+            (state.frame.clone(), state.leave.clone(), state.device.clone(), std::mem::take(&mut state.fresh))
         };
         let Some(frame) = frame else { continue };
         if retry_at.is_some_and(|at| Instant::now() < at) {
             continue;
         }
-        let turned = source.turn(label, &device, &frame, fresh);
+        let turned = source.turn(label, &device, &frame, leave.as_ref(), fresh);
         frame.recycle();
         match turned {
             Ok(read) => {
@@ -239,10 +242,6 @@ mod tests {
         Node { props: props.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Node::default() }
     }
 
-    fn frame() -> Frame {
-        Frame::new(4, 2, PixelFormat::I420, vec![0; 12])
-    }
-
     #[test]
     fn a_camera_wireplumber_lists_is_not_offered_twice() {
         let theirs = node(&[("media.class", "Video/Source"), ("node.name", "v4l2_input.pci"), ("object.path", "v4l2:/dev/video11")]);
@@ -263,16 +262,55 @@ mod tests {
     }
 
     #[test]
-    fn pictures_are_kept_rarely_until_someone_reads() {
+    fn a_reader_gets_nothing_from_before_a_hiding_once_it_was_asked_for() {
+        use telescope_core::media::FrameSlot;
+        let Ok(connection) = Connection::shared() else { return eprintln!("skipped: PipeWire isn't running") };
+        /// A slot that only says from which epoch on its pictures are hidden.
+        struct Hides(std::sync::atomic::AtomicU64);
+        impl FrameSlot for Hides {
+            fn publish(&self, _: Frame) -> u64 { 0 }
+            fn published(&self) -> Option<Frame> { None }
+            fn replace(&self, _: Frame, _: u64) -> bool { false }
+            fn latest(&self) -> Option<(Frame, u64)> { None }
+            fn wait_newer(&self, _: u64, _: Duration) -> bool { false }
+            fn owes_hiding(&self, entered: Option<u64>) -> bool { entered.is_some_and(|e| e < self.0.load(Ordering::SeqCst)) }
+        }
+        let slot = Arc::new(Hides(Default::default()));
+        let leave = |entered| Some(Leave { slot: slot.clone(), entered, layout: None });
+        let label = format!("Telescope hiding test {}", std::process::id());
+        let feed = Feed::join(9_999, label.clone(), "/dev/none");
+        let picture = |luma: u8| Frame::new(64, 36, PixelFormat::I420, [vec![luma; 64 * 36], vec![128; 64 * 18]].concat());
+        feed.offer(&picture(128), leave(0));
+        let until = Instant::now() + Duration::from_secs(8);
+        let node = loop {
+            if let Some(node) = connection.nodes().into_iter().find(|n| n.prop("node.description") == Some(label.as_str())) {
+                break node;
+            }
+            assert!(Instant::now() < until, "the source never showed in PipeWire");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let mut reader = crate::pipewire::VideoConsumer::open(&connection, node.id, "Telescope hiding test reader").expect("the source should open for reading");
+        while reader.next(Duration::from_millis(100)).unwrap().is_none() {
+            assert!(Instant::now() < until, "no picture arrived");
+        }
+        slot.0.store(1, Ordering::SeqCst);
+        // One may have been past its last look
+        let _ = reader.next(Duration::from_millis(50));
+        // Three times as long as a picture takes to be sent again
+        assert!(reader.next(RESEND * 3).unwrap().is_none(), "the picture from before went out again");
+        feed.offer(&picture(16), leave(1));
+        assert!(reader.next(Duration::from_secs(2)).unwrap().is_some_and(|f| f.data[1] < 10), "the hidden one comes through");
+    }
+
+    #[test]
+    fn the_wait_screen_takes_the_place_of_the_cameras_last_picture() {
         let feed = Feed(Arc::new(Shared::new("/dev/video11")));
-        let kept = || feed.0.state().frame.as_ref().map(|f| f.number);
-        let first = frame();
-        feed.offer(&first);
-        feed.offer(&frame());
-        assert_eq!(kept(), Some(first.number));
-        feed.0.read.store(true, Ordering::SeqCst);
-        let newest = frame();
-        feed.offer(&newest);
-        assert_eq!(kept(), Some(newest.number));
+        let camera = Frame::new(4, 2, PixelFormat::I420, vec![200; 12]);
+        let wait_screen = Frame::new(4, 2, PixelFormat::I420, vec![16; 12]);
+        // Nobody reads. The stream's last picture, then Stop and the wait screen's one picture right after
+        feed.offer(&camera, None);
+        feed.offer(&wait_screen, None);
+        // What an app that opens the camera now is sent first
+        assert_eq!(feed.0.state().frame.as_ref().unwrap().data, wait_screen.data);
     }
 }

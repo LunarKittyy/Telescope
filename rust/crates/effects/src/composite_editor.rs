@@ -73,6 +73,8 @@ pub(super) struct Editor {
     cursor: &'static str,
     /// The name prompt's purpose and what it starts with.
     asking: Option<(NameFor, String)>,
+    /// What was wrong with the name just entered, under its box.
+    ask_problem: String,
     /// "There's already a layout called…": what asked, and the tidied name.
     replacing: Option<(NameFor, String)>,
     /// Which colour the sliders under its swatch change: "border", "background" or "".
@@ -88,7 +90,7 @@ impl Editor {
     fn new(reader: PictureReader) -> Editor {
         Editor {
             selected: -1, hover: (-1, String::new()), drag: None, mode: String::new(), guides: (Vec::new(), Vec::new()), area: (960.0, 540.0),
-            cursor: "", asking: None, replacing: None, colour: "", picture_asked: None, compositor: Compositor::new(reader), prepared: None, forgotten: Vec::new(),
+            cursor: "", asking: None, ask_problem: String::new(), replacing: None, colour: "", picture_asked: None, compositor: Compositor::new(reader), prepared: None, forgotten: Vec::new(),
         }
     }
 
@@ -314,6 +316,13 @@ impl CompositePlugin {
         self.replace_tile(host, selected, new);
     }
 
+    /// Another layout is up: a drag and a pick were of a tile in the one before, and so were the tiles the eye took out.
+    pub(super) fn let_go_of_tile(&mut self) {
+        self.pointer_up();
+        self.forget_hidden();
+        self.select(-1);
+    }
+
     fn pointer_up(&mut self) {
         if let Some(e) = self.editor.as_mut() {
             e.drag = None;
@@ -468,6 +477,7 @@ impl CompositePlugin {
         let start = if current.is_empty() { self.unused_name() } else { current };
         if let Some(e) = self.editor.as_mut() {
             e.asking = Some((NameFor::Save, start));
+            e.ask_problem.clear();
         }
     }
 
@@ -476,6 +486,7 @@ impl CompositePlugin {
         if self.names().contains(&old) {
             if let Some(e) = self.editor.as_mut() {
                 e.asking = Some((NameFor::Rename(old.clone()), old));
+                e.ask_problem.clear();
             }
         }
     }
@@ -499,6 +510,13 @@ impl CompositePlugin {
         if !same && self.names().contains(&name) {
             if let Some(e) = self.editor.as_mut() {
                 e.replacing = Some((purpose, name));
+            }
+            return;
+        }
+        if purpose == NameFor::Save && self.layouts.len() >= MAX_LAYOUTS && !self.names().contains(&name) {
+            if let Some(e) = self.editor.as_mut() {
+                e.asking = Some((purpose, name));
+                e.ask_problem = tr("There's room for {n} layouts. Delete one first.").field("n", MAX_LAYOUTS);
             }
             return;
         }
@@ -657,8 +675,10 @@ impl CompositePlugin {
         let current = names.iter().position(|n| *n == matched).map_or(-1, |i| i as i64);
         let streams = self.streams();
         let live: Vec<&str> = streams.iter().map(|s| s.0.as_str()).collect();
+        // A running stream's name as it is now, else the one it had when it was put in
+        let name_of = |t: &Tile| streams.iter().find(|s| s.0 == t.source_id).map(|s| &s.1).or(Some(&t.name)).filter(|n| !n.is_empty()).unwrap_or(&t.source_id).clone();
         let tiles: Vec<Value> = layout.tiles.iter().enumerate().map(|(i, t)| {
-            let label = if t.name.is_empty() { t.source_id.clone() } else { t.name.clone() };
+            let label = name_of(t);
             json!({"x": t.x, "y": t.y, "w": t.w, "h": t.h, "missing": !live.contains(&t.source_id.as_str()), "name": label,
                    "gone": tr("{name} isn't streaming").field("name", &label),
                    "hover": e.hover.0 == i as i64 && e.selected != i as i64 && e.drag.is_none()})
@@ -699,7 +719,7 @@ impl CompositePlugin {
             "selected": index,
             "selected-tile": picked.map_or_else(|| json!({"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0, "missing": false, "name": "", "gone": "", "hover": false}), |t| json!({
                 "x": t.x, "y": t.y, "w": t.w, "h": t.h, "missing": false, "gone": "", "hover": false,
-                "name": if t.name.is_empty() { t.source_id.clone() } else { t.name.clone() }})),
+                "name": name_of(t)})),
             "handles": handles,
             "guide-xs": e.guides.0,
             "guide-ys": e.guides.1,
@@ -731,7 +751,7 @@ impl CompositePlugin {
             "crop-b-text": picked.map_or_else(String::new, |t| format!("{} %", (t.crop_b * 100.0).round() as i64)),
             "crop-any": picked.is_some_and(|t| t.crop_l + t.crop_t + t.crop_r + t.crop_b > 0.0),
             "size-h-text": picked.map_or_else(String::new, |t| format!("{}", (t.h * h as f64).round() as i64)),
-            "swap-items": layout.tiles.iter().enumerate().filter(|(i, _)| *i as i64 != index).map(|(_, t)| if t.name.is_empty() { t.source_id.clone() } else { t.name.clone() }).collect::<Vec<_>>(),
+            "swap-items": layout.tiles.iter().enumerate().filter(|(i, _)| *i as i64 != index).map(|(_, t)| name_of(t)).collect::<Vec<_>>(),
             "tile-locked": picked.is_some_and(|t| t.locked),
             "layer-count": layout.tiles.len(),
             "swap-enabled": picked.is_some() && layout.tiles.len() >= 2,
@@ -753,6 +773,8 @@ impl CompositePlugin {
             all.extend(side);
             // outside the json! above, which is at its recursion limit
             all.insert("tile-cut-out".into(), json!(picked.is_some_and(|t| t.cut_out)));
+            all.insert("ask-problem".into(), json!(e.ask_problem));
+            all.insert("picture-problem".into(), json!(if e.compositor.picture_missing() { tr("Can't open that picture") } else { String::new() }));
         }
         props
     }
@@ -821,20 +843,6 @@ impl CompositePlugin {
                     self.select(at as i64);
                 } else {
                     self.replace_tile(host, at as i64, Tile { locked: flag(1), ..self.layout.tiles[at].clone() });
-                }
-            }
-            "stream-step" => {
-                // The pick moves to the next stream that has a tile, up or down the list
-                let rows: Vec<usize> = self.stream_entries().into_iter().filter_map(|(sid, ..)| self.layout.tiles.iter().position(|t| t.source_id == sid)).collect();
-                let now = rows.iter().position(|at| *at as i64 == self.editor.as_ref().map_or(-1, |e| e.selected));
-                let to = match (now, number(0) < 0.0) {
-                    (Some(i), true) => i.checked_sub(1),
-                    (Some(i), false) => Some(i + 1),
-                    (None, true) => rows.len().checked_sub(1),
-                    (None, false) => Some(0),
-                };
-                if let Some(at) = to.and_then(|i| rows.get(i)) {
-                    self.select(*at as i64);
                 }
             }
             "stream-moved" => self.move_layer(host, number(0) as usize, number(1) as usize),
@@ -914,9 +922,14 @@ impl CompositePlugin {
         let height = (((width as f64) * full_h as f64 / full_w as f64).round() as u32).max(9);
         let size = (width, height);
         if e.prepared.as_ref().is_none_or(|p| p.0 != layout || p.1 != size) {
+            let before = e.compositor.picture_missing();
             e.compositor.prepare(&layout, size);
             e.prepared = Some((layout, size));
+            if e.compositor.picture_missing() != before {
+                self.show_editor(host);
+            }
         }
+        let Some(e) = self.editor.as_mut() else { return };
         if let Some(picture) = e.compositor.render(&frames, PixelFormat::Rgba) {
             host.set_ui_image(WINDOW, "picture", &picture);
         }

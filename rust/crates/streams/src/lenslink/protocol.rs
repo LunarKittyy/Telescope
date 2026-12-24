@@ -1,7 +1,7 @@
 //! LensLink v1 framing from docs/PROTOCOL.md.
 
 use std::time::{Duration, Instant};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::{h264, json, Value};
 
 const HEADER_LEN: usize = 20;
@@ -18,6 +18,7 @@ enum Kind {
     Video,
     State,
     Audio,
+    Ping,
     Skip,
 }
 
@@ -44,6 +45,7 @@ impl Header {
             1 => Kind::Hello,
             2 => Kind::Config,
             3 => Kind::Video,
+            4 => Kind::Ping,
             8 => Kind::State,
             // Type 9 is a 16 kHz timing reference for lip sync, never to be played
             10 => Kind::Audio,
@@ -80,6 +82,8 @@ pub(super) enum Message {
     State(Value),
     /// The phone's microphone, 48 kHz stereo s16le.
     Audio(Vec<u8>),
+    /// The phone is still there; one sends this about every 2 s, though it needn't.
+    Ping,
     Skipped,
 }
 
@@ -104,6 +108,7 @@ pub(super) fn receive(
         }),
         Kind::State => Ok(Message::State(object(&data, "STATE")?)),
         Kind::Audio => Ok(Message::Audio(data)),
+        Kind::Ping => Ok(Message::Ping),
         Kind::Skip => unreachable!(),
     }
 }

@@ -7,7 +7,6 @@
     <string name="black_screen_description">Yayını durdurmadan ekranı karart</string>
     <string name="black_screen_hint">Uyandırmak için çift dokun</string>
     <string name="port_busy_title">Başka bir uygulama Telescope\'un bağlantı noktasını kullanıyor</string>
-    <string name="port_busy_text">Bilgisayarın bu telefona ulaşamıyor, çünkü başka bir uygulama Telescope\'un ihtiyaç duyduğu bağlantı noktasını kullanıyor. Muhtemelen Telescope (dev) gibi başka bir Telescope sürümü. Onu kapat, sonra bu uygulamayı yeniden aç.</string>
     <string name="old_computer_title">Bilgisayar uygulaması güncel değil</string>
     <string name="old_computer_text">Bu telefonu kullanmaya devam etmek için %1$s üzerindeki Telescope\'u güncelle</string>
     <string name="old_computer_text_unnamed">Bu telefonu kullanmaya devam etmek için bilgisayarındaki Telescope\'u güncelle</string>
@@ -54,7 +53,6 @@
     <string name="allow">İzin ver</string>
     <string name="open_settings">Ayarları aç</string>
     <string name="pairing_title">Eşleştirme</string>
-    <string name="pair_intro">Bu telefonun kamerasını kullanabilmesi için bilgisayarındaki Telescope ile eşleştir.</string>
     <string name="pair_a_computer">Bir bilgisayar eşleştir</string>
     <string name="manage">Yönet</string>
     <plurals name="computers_paired">
@@ -74,7 +72,6 @@
     <string name="remove_all_title">Tüm bilgisayarları kaldırmak istiyor musun?</string>
     <string name="remove_all_message">Tekrar eşleştirene kadar hiçbiri bu telefonun kamerasını kullanamaz.</string>
     <string name="scan_prompt">Kamerayı bilgisayarındaki eşleştirme koduna doğrult</string>
-    <string name="scan_download_link">Bu kod uygulamayı indirir. Eşleştirme için olan, bilgisayarda Kaynak ekle, Android, Telescope uygulaması altında.</string>
     <string name="scan_not_pairing_code">Bu bir Telescope eşleştirme kodu değil.</string>
     <string name="scan_other_version">Bu kod farklı bir Telescope sürümüne ait. Bilgisayarındaki uygulamayı ve bu uygulamayı aynı sürüme güncelle, ardından tekrar dene.</string>
     <string name="default_computer_name">Bilgisayar</string>
@@ -237,7 +234,6 @@
     <string name="preview_set_focus">Odak bilgisayarda ayarlandı</string>
     <string name="preview_set_zoom">Yakınlaştırma bilgisayarda ayarlandı</string>
     <string name="preview_set_lens">Lens bilgisayarda değiştirildi</string>
-    <string name="preview_update_computer">Bilgisayardaki Telescope\'u güncelle</string>
     <string name="preview_settings">Önizleme ayarları</string>
     <string name="preview_peaking">Odak vurgusu</string>
     <string name="preview_magnify">Odaklanırken büyüt</string>

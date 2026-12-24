@@ -74,6 +74,17 @@
         <item name="materialAlertDialogTitleTextStyle">@style/Telescope.DialogTitle</item>
         <item name="materialAlertDialogBodyTextStyle">@style/Telescope.DialogBody</item>
     </style>
+    <!-- Over the look at a large font: a word too long for its line breaks with a hyphen where the language allows -->
+    <style name="ThemeOverlay.Telescope.LargeFont" parent="">
+        <item name="android:textViewStyle">@style/Widget.Telescope.Text.Hyphens</item>
+        <item name="materialButtonStyle">@style/Widget.Telescope.Button.Hyphens</item>
+    </style>
+    <style name="Widget.Telescope.Text.Hyphens" parent="Widget.MaterialComponents.TextView">
+        <item name="android:hyphenationFrequency">normal</item>
+    </style>
+    <style name="Widget.Telescope.Button.Hyphens">
+        <item name="android:hyphenationFrequency">normal</item>
+    </style>
     <style name="ShapeAppearance.Telescope.Dialog" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/ts_radius_card</item>

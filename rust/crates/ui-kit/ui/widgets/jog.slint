@@ -1,6 +1,7 @@
 // A jog: a handle on a short track that springs back to the middle when let go. Drag it either way and the further it goes the more it
 // asks for, and the owner keeps going for as long as it's held out. A click at one side of the track is one small step that way.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { FocusRing, KeyFocus } from "basics.slint";
@@ -63,7 +64,9 @@ export component Jog inherits Rectangle {
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover, dragging);
     accessible-role: slider;
     accessible-label: label;
-    accessible-description: tip-detail == "" ? tip : tip + ". " + tip-detail;
+    accessible-value: near-text + " / " + far-text;
+    accessible-enabled: enabled;
+    accessible-description: Spoken.more(label, tip, tip-detail, @tr("Left and right arrows move it a step."));
     accessible-action-increment => { if (enabled) { tapped(1); } }
     accessible-action-decrement => { if (enabled) { tapped(-1); } }
     changed enabled => {
@@ -85,8 +88,8 @@ export component Jog inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: 7px; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; keys: root.tip-keys; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && KeyFocus.keyboard; }
-    Text {
+    usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: max(near-label.preferred-width, far-label.preferred-width) > near-label.width + 0.5px ? root.near-text + ", " + root.far-text : ""; keys: root.tip-keys; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && KeyFocus.keyboard; }
+    near-label := Text {
         x: 11px;
         width: root.width / 2 - 24px;
         height: parent.height;
@@ -98,7 +101,7 @@ export component Jog inherits Rectangle {
         overflow: elide;
         accessible-role: none;
     }
-    Text {
+    far-label := Text {
         x: root.width / 2 + 13px;
         width: root.width / 2 - 24px;
         height: parent.height;

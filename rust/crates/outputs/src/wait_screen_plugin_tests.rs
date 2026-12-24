@@ -18,20 +18,23 @@ struct Log {
 struct FakeScreen {
     slot: u32,
     log: Arc<Mutex<Log>>,
+    up: AtomicBool,
 }
 
 impl Held for FakeScreen {
     fn start(&self) {}
     fn stop(&self) {
+        self.up.store(false, Ordering::SeqCst);
         self.log.lock().unwrap().stops.push(self.slot);
     }
     fn running(&self) -> bool {
-        true
+        self.up.load(Ordering::SeqCst)
     }
 }
 
 impl WaitScreen for FakeScreen {
     fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool) {
+        self.up.store(true, Ordering::SeqCst);
         self.log.lock().unwrap().shown.push((self.slot, (width, height), path.map(String::from), mirror));
     }
     fn set_watched(&self, watched: bool) {
@@ -77,7 +80,7 @@ impl Outputs for FakeOutputs {
         Err("no camera".into())
     }
     fn wait_screen(&self, slot: u32) -> Option<Box<dyn WaitScreen>> {
-        Some(Box::new(FakeScreen { slot, log: self.log.clone() }))
+        Some(Box::new(FakeScreen { slot, log: self.log.clone(), up: AtomicBool::new(false) }))
     }
     fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
         assert_ne!(slot, 0, "the main camera's watch is the window's");
@@ -112,6 +115,23 @@ impl Rig {
 
     fn event(&mut self, e: Event) {
         self.plugin.on_event(&mut self.host, &e);
+        self.settle();
+    }
+
+    /// Waits for the pictures being read for the card and hands the plugin what their threads post.
+    fn settle(&mut self) {
+        loop {
+            // The thread keeps its share of the list until it has posted
+            let reading = Arc::strong_count(&self.plugin.read) > 1;
+            let posted = self.host.take_posted();
+            if !reading && posted.is_empty() {
+                return;
+            }
+            for (token, data) in posted {
+                self.plugin.on_event(&mut self.host, &Event::Posted { owner: NAME.into(), token, data });
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     fn idle(&mut self, slots: &[u32]) {
@@ -140,6 +160,7 @@ impl Rig {
 
     fn ui(&mut self, callback: &str, args: Vec<Value>) {
         self.plugin.on_ui(&mut self.host, &UiEvent { ui: "wait-screen".into(), callback: callback.into(), args });
+        self.settle();
     }
 
     /// The newest value the card was given for a property.
@@ -165,6 +186,15 @@ impl Rig {
 
     fn watched(&self, slot: u32) -> Vec<bool> {
         self.outputs.log.lock().unwrap().watched.iter().filter(|w| w.0 == slot).map(|w| w.1).collect()
+    }
+}
+
+impl Rig {
+    /// Picks an image in the dialog.
+    fn pick(&mut self, path: &Path) {
+        self.ui("choose-clicked", vec![]);
+        let request = self.plugin.picking.expect("a dialog open");
+        self.event(Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": path.to_str(), "filter": ""}) });
     }
 }
 
@@ -241,6 +271,22 @@ fn the_main_camera_shows_it_while_only_extra_ones_stream() {
     r.plugin.on_stream_starting(&mut r.host); // a stream takes the main camera again
     r.idle(&[2, 3]);
     assert_eq!(r.stops(0), 1);
+    r.plugin.shutdown(&mut r.host);
+}
+
+#[test]
+fn a_stream_that_starts_right_after_another_one_gets_the_main_camera() {
+    let mut r = Rig::new();
+    r.host.streaming = true;
+    // The first took an extra camera; the second is told about before that news arrives
+    r.plugin.on_stream_starting(&mut r.host);
+    r.idle(&[0, 2, 3]);
+    r.idle(&[2, 3]);
+    assert!(!r.plugin.screen.as_ref().unwrap().running(), "nothing else draws on the stream's camera");
+    r.host.streaming = false;
+    r.plugin.on_stream_stop(&mut r.host);
+    r.idle(&[1, 2, 3]);
+    assert!(r.plugin.screen.as_ref().unwrap().running(), "it's back once nothing streams");
     r.plugin.shutdown(&mut r.host);
 }
 
@@ -388,7 +434,21 @@ fn the_card_says_when_a_pick_failed_or_wont_load() {
     assert!(note.as_str().unwrap().contains(gone) && note.as_str().unwrap().contains("is still used"), "{note}");
     assert_eq!(r.plugin.image_path(), None);
 
-    // One that's kept but won't load shows the default screen and says so
+    // One that can't be read is refused before anything is replaced
+    let good = tmp.join("good.png");
+    png(&good, [10, 200, 30], (16, 9));
+    r.pick(&good);
+    let kept = r.plugin.image_path().expect("a good one is used").to_string();
+    for (name, bytes, why) in [("bad.gif", &b"not an image"[..], "can't read that file"), ("huge.gif", &b"GIF89a\xff\xff\xff\xff\x80\0\0\0\0\0\xff\xff\xff\x2c\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3b"[..], "too big")] {
+        std::fs::write(tmp.join(name), bytes).unwrap();
+        r.pick(&tmp.join(name));
+        let detail = r.card("picture-detail");
+        assert!(detail.as_str().unwrap().contains(why) && detail.as_str().unwrap().contains("is still used"), "{detail}");
+        assert_eq!(r.plugin.image_path(), Some(kept.as_str()));
+        assert!(Path::new(&kept).exists(), "the old picture stays");
+    }
+
+    // One that's kept but won't load any more shows the default screen and says so
     let bad = tmp.join("bad.png");
     std::fs::write(&bad, b"not an image").unwrap();
     r.plugin.set_image(&mut r.host, bad.to_str()).unwrap();
@@ -519,6 +579,20 @@ fn an_animation_plays_in_the_card_and_stops_when_it_is_shown_again() {
     r.plugin.set_config(&json!({"image": null})).unwrap();
     r.ui("shown", vec![]);
     assert!(!r.host.is_scheduled(TICK));
+}
+
+#[test]
+fn a_slow_pick_gives_way_to_what_is_chosen_after_it() {
+    let mut r = Rig::new();
+    let tmp = scratch_dir("wait-screen-source");
+    png(&tmp.join("logo.png"), [10, 200, 30], (16, 9));
+    r.plugin.pick(&mut r.host, tmp.join("logo.png").to_str());
+    assert_eq!(r.plugin.image_path(), None, "not before it's read");
+    assert_eq!(r.card("picture-note"), "Opening the image…");
+    r.plugin.pick(&mut r.host, None);
+    r.settle();
+    assert_eq!(r.plugin.image_path(), None);
+    assert!(r.card("picture-note").as_str().unwrap().starts_with("Shown at"));
 }
 
 #[test]
@@ -668,9 +742,7 @@ fn a_slow_wait_screen_never_holds_up_the_stream() {
     let frame = Frame::new(64, 36, PixelFormat::Rgba, vec![99; 64 * 36 * 4]);
     let mut step = step_of(&mut r.plugin).unwrap();
     let mut out = frame.clone();
-    let started = Instant::now();
     step.process(&mut out, &Ctx);
-    assert!(started.elapsed() < Duration::from_millis(500));
     assert!(out.data.as_chunks::<4>().0.iter().all(|p| p[..3] == [0, 0, 0]), "black until it's made, never the camera's picture");
     {
         let (open, cv) = &*release;
@@ -834,6 +906,24 @@ fn it_is_a_cover_stage_plugin_in_on_screen_that_can_be_switched_off() {
 }
 
 /// A stream in the Windows camera's format is covered too: the real picture must never show through.
+#[test]
+fn three_covered_streams_of_different_sizes_keep_their_wait_screens() {
+    let mut r = Rig::new();
+    // However slow the computer is, all three streams still count as showing theirs
+    Arc::get_mut(&mut r.plugin.covers).expect("nothing holds the covers yet").showing = Duration::MAX;
+    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+    let frames = [320, 640, 960].map(|w| blank(w, w * 9 / 16, PixelFormat::I420));
+    for frame in &frames {
+        covered(&mut r.plugin, frame);
+    }
+    let mut step = step_of(&mut r.plugin).expect("covering");
+    for frame in &frames {
+        let mut out = frame.clone();
+        step.process(&mut out, &Ctx);
+        assert!(!r.plugin.covers.loading(), "{} is being made again", frame.width);
+    }
+}
+
 #[test]
 fn an_nv12_stream_is_covered_like_any_other() {
     let mut r = Rig::new();

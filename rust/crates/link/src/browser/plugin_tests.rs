@@ -18,6 +18,8 @@ struct TestHost {
     saves: u32,
     /// Ids with settings saved.
     settings: Vec<String>,
+    /// Ids the settings name elsewhere, like in a layout.
+    named: Vec<String>,
     forgotten: Vec<String>,
     /// stop_stream calls, waiting tiles included.
     stopped: Vec<String>,
@@ -58,11 +60,14 @@ impl BrowserHost for TestHost {
     fn has_device_settings(&self, source_id: &str) -> bool {
         self.settings.iter().any(|s| s == source_id)
     }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        self.settings.iter().chain(&self.named).filter(|s| s.starts_with(prefix)).cloned().collect()
+    }
     fn forget_device_settings(&mut self, source_id: &str) {
         self.forgotten.push(source_id.into());
         self.settings.retain(|s| s != source_id);
     }
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, _until: Until) {
         self.issues.insert(key.into(), issue);
     }
     fn clear_issue(&mut self, key: &str) {
@@ -229,8 +234,13 @@ impl Rig {
 
     /// With this computer's addresses as given.
     fn on(addresses: &'static [&'static str], stats: impl Fn() -> ServerStats + Send + 'static, build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
+        Rig::of(move || addresses.iter().map(|a| a.to_string()).collect(), stats, build)
+    }
+
+    fn of(addresses: impl Fn() -> Vec<String> + Send + 'static, stats: impl Fn() -> ServerStats + Send + 'static,
+          build: impl FnOnce(BrowserCameraPlugin) -> BrowserCameraPlugin) -> Rig {
         let (maker, servers) = fake_servers(stats);
-        let mut plugin = build(BrowserCameraPlugin::new(maker, move || addresses.iter().map(|a| a.to_string()).collect()));
+        let mut plugin = build(BrowserCameraPlugin::new(maker, addresses));
         let mut host = TestHost::default();
         let poster: Arc<dyn Poster> = Arc::new(TestPoster(host.posted.clone()));
         plugin.setup_on(&mut host, Some(poster));
@@ -271,7 +281,7 @@ impl Rig {
         let feed = self.plugin.hub.join(id).unwrap();
         let gen = feed.connect();
         if !device.is_empty() {
-            feed.note_hello(gen, device, "");
+            feed.note_hello(gen, on(device), "");
         }
         self.plugin.on_server_changed(&mut self.host);
         (feed, gen)
@@ -607,6 +617,26 @@ fn an_earlier_versions_remembered_browsers_become_cameras() {
 }
 
 #[test]
+fn a_browser_an_earlier_version_had_in_a_layout_is_still_there_to_connect() {
+    let now = unix_now();
+    // One the earlier version still remembered, one it had forgotten because nothing was changed for it, and what isn't an id
+    let named = ["browser:tablet-aaaaaaaa", "browser:laptop-bbbbbbbb", "browser:/audio"].map(String::from).to_vec();
+    let mut r = Rig::new();
+    r.plugin.set_config(&json!({"size": "720p", "known": {"tablet-aaaaaaaa": {"name": "Safari on iPad", "seen": now}}})).unwrap();
+    r.host.named = named.clone();
+    r.plugin.ready(&mut r.host);
+    assert_eq!(r.source("browser:tablet-aaaaaaaa").name(), "Safari on iPad");
+    assert_eq!(r.source("browser:laptop-bbbbbbbb").name(), "Browser camera 2");
+    assert_eq!(r.plugin.cameras.len(), 3);
+    // Only a version from before the list is caught up on: a camera removed later stays removed, even with a layout naming it
+    let mut next = Rig::new();
+    next.plugin.set_config(&json!({"cameras": []})).unwrap();
+    next.host.named = named;
+    next.plugin.ready(&mut next.host);
+    assert_eq!(next.plugin.cameras.len(), 1);
+}
+
+#[test]
 fn no_room_means_no_feed() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
@@ -792,11 +822,28 @@ fn a_taken_port_is_said_and_taken_back_later() {
 }
 
 #[test]
+fn a_picked_address_is_back_after_its_network_was_away() {
+    let addresses = Arc::new(Mutex::new(vec!["192.168.1.20".to_string(), "10.0.0.5".to_string()]));
+    let now = addresses.clone();
+    let mut r = Rig::of(move || now.lock().unwrap().clone(), plain_stats, |plugin| plugin);
+    r.select(SOURCE_ID);
+    r.plugin.ui(&mut r.host, "address-picked", &[json!(1)]);
+    let watch = Event::TimerFired { owner: NAME.into(), token: TIMER_WATCH.into() };
+    let wifi = addresses.lock().unwrap().remove(1);
+    r.plugin.hear(&mut r.host, &watch);
+    assert!(r.card()["url"].as_str().unwrap().starts_with("https://192.168.1.20:"), "the other one meanwhile");
+    assert_eq!(r.plugin.get_config()["address"], "10.0.0.5");
+    addresses.lock().unwrap().push(wifi);
+    r.plugin.hear(&mut r.host, &watch);
+    assert!(r.card()["url"].as_str().unwrap().starts_with("https://10.0.0.5:"));
+}
+
+#[test]
 fn the_card_shows_the_camera_the_panels_show() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
     let (feed, gen) = r.arrive(SOURCE_ID, "");
-    feed.note_hello(gen, "Firefox on Android", "Not allowed");
+    feed.note_hello(gen, on("Firefox on Android"), "Not allowed");
     feed.note_rtc(gen, "VP8", "");
     feed.note_sent(gen, Sent { width: Some(1280), height: Some(720), fps: Some(24), limit: "cpu".into() });
     r.plugin.on_server_changed(&mut r.host);
@@ -907,7 +954,7 @@ fn diagnostics_say_how_far_browsers_got_but_never_name_the_device_or_link() {
     stats.note(Step::Connections);
     stats.note(Step::TlsFailed);
     let (feed, gen) = r.arrive(SOURCE_ID, "");
-    feed.note_hello(gen, "Safari on iPhone", "");
+    feed.note_hello(gen, on("Safari on iPhone"), "");
     feed.note_rtc(gen, "H264", "");
     feed.note_sent(gen, Sent { width: Some(1280), height: Some(720), fps: Some(30), limit: "bandwidth".into() });
     let diag: HashMap<String, String> = r.plugin.diagnostics().into_iter().collect();
@@ -1029,7 +1076,7 @@ fn the_microphone_plugin_reaches_a_browsers_mic_and_hears_why_there_is_none() {
     drop(mic);
     assert_eq!(feed.page_config().1["audio"], false);
 
-    feed.note_hello(gen, "Chrome on Android", "Not allowed");
+    feed.note_hello(gen, on("Chrome on Android"), "Not allowed");
     assert_eq!(mics.open(SOURCE_ID).unwrap().err().as_deref(), Some("Not allowed"));
     assert!(mics.open("browser:left-long-ago").unwrap().is_err());
 }
@@ -1099,4 +1146,50 @@ fn reset_puts_size_and_fps_back_and_keeps_the_address_and_cameras() {
 fn the_declared_settings_round_trip() {
     let mut r = Rig::new();
     telescope_core::testing::settings_round_trip(&mut r.plugin, &mut telescope_core::testing::FakeHost::new());
+}
+
+#[test]
+fn a_camera_is_called_by_the_first_device_that_opens_its_link_until_the_link_changes() {
+    let mut r = Rig::new();
+    let (second, third) = (r.add(), r.add());
+    let name = |r: &Rig, id: &str| r.source(id).name();
+    r.select(SOURCE_ID);
+    r.arrive(SOURCE_ID, "");
+    assert_eq!(name(&r, SOURCE_ID), "Browser camera", "a page that hasn't said what it is");
+    r.arrive(SOURCE_ID, "Firefox on Android");
+    r.arrive(&second, "Firefox on Android");
+    assert_eq!((name(&r, SOURCE_ID), name(&r, &second), name(&r, &third)), ("Firefox on Android".into(), "Firefox on Android (2)".into(), "Browser camera 3".into()));
+    // Another device on the same link doesn't rename it
+    r.arrive(SOURCE_ID, "Safari on iPhone");
+    assert_eq!(name(&r, SOURCE_ID), "Firefox on Android");
+
+    // The next start has the same names, also for the first camera, which was offered before the settings were in
+    let saved = r.plugin.config();
+    let mut next = Rig::new();
+    next.plugin.load(&saved);
+    next.plugin.ready(&mut next.host);
+    assert_eq!((name(&next, SOURCE_ID), name(&next, &second)), ("Firefox on Android".into(), "Firefox on Android (2)".into()));
+
+    r.select(SOURCE_ID);
+    r.plugin.new_link(&mut r.host);
+    assert_eq!(name(&r, SOURCE_ID), "Browser camera");
+    r.arrive(SOURCE_ID, "Safari on iPhone");
+    assert_eq!(name(&r, SOURCE_ID), "Safari on iPhone");
+}
+
+#[test]
+fn a_model_people_know_is_in_the_name_and_a_code_only_tells_two_apart() {
+    let device = |model: &str| Device { browser: "Chrome".into(), system: "Android".into(), model: model.into() };
+    assert_eq!((device("Slab 4 Pro").shown(), device("Slab 4 Pro").hints()), ("Chrome on Slab 4 Pro".into(), vec![]));
+    assert_eq!((device("SM-A000B").shown(), device("SM-A000B").hints()), ("Chrome on Android".into(), vec!["SM-A000B".to_string()]));
+    assert_eq!((device("").shown(), device("").hints()), ("Chrome on Android".into(), vec![]));
+    assert_eq!(Device::default().shown(), "");
+    assert_eq!(Named::read(&json!({"browser": "<b>Fire\u{202e}fox", "system": "x".repeat(900)})).unwrap().device.browser, "bFirefox");
+    assert_eq!(Named::read(&json!({"browser": 7})), None);
+}
+
+/// "Firefox on Android" as the page says it.
+fn on(device: &str) -> Device {
+    let (browser, system) = device.split_once(" on ").unwrap_or((device, ""));
+    Device { browser: browser.into(), system: system.into(), model: String::new() }
 }

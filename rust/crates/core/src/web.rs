@@ -49,11 +49,13 @@ pub struct Reply {
     pub body: Vec<u8>,
     /// How long the server holds it back first. The connection may be closed meanwhile to make room for another.
     pub hold: Duration,
+    /// The request gave the link's code, so the server keeps places for the device it came from. An upgrade says that by itself.
+    pub known: bool,
 }
 
 impl Reply {
     pub fn new(status: u16, body: impl Into<Vec<u8>>, content_type: &str) -> Reply {
-        Reply { status, content_type: content_type.into(), body: body.into(), hold: Duration::ZERO }
+        Reply { status, content_type: content_type.into(), body: body.into(), hold: Duration::ZERO, known: false }
     }
 
     /// A short plain-text answer (_reply's default content type).
@@ -220,6 +222,10 @@ pub trait Web: Send + Sync {
     fn serve_named(&self, certificate: &Certificate, _named: Arc<NamedCertificates>, serve: &Serve, handler: Arc<dyn PageHandler>)
                    -> Result<Box<dyn WebServer>, String> {
         self.serve(certificate, serve, handler)
+    }
+    /// The name a device on this network answers to over mDNS ("shed-pi"), asked for about a second. None for an address elsewhere.
+    fn device_name(&self, _address: std::net::IpAddr) -> Option<String> {
+        None
     }
 }
 

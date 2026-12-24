@@ -16,7 +16,7 @@ use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::time::monotonic_ns;
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::web::{Serve, Web, WebServer};
 
 pub const NAME: &str = "on_air";
@@ -85,6 +85,8 @@ pub struct OnAirPlugin {
     retrying: bool,
     /// The last on or off sent to the light, a webhook test included.
     last_sent: Option<bool>,
+    /// The "off" of the light that was last sent an "on", for when the address changes under it.
+    lit: Option<WebhookRequest>,
     /// The text and status kind of the last Send test.
     test_result: (String, &'static str),
     sender: Option<WebhookSender>,
@@ -127,6 +129,7 @@ impl OnAirPlugin {
             retries: 0,
             retrying: false,
             last_sent: None,
+            lit: None,
             test_result: (String::new(), ""),
             sender: None,
             poster: None,
@@ -210,9 +213,24 @@ impl OnAirPlugin {
         if self.webhook_ready() {
             if let Some(sender) = &self.sender {
                 sender.send(self.request(self.on()), &self.state_tag(), Some("state"));
-                self.last_sent = Some(self.on());
+                self.sent(self.on());
             }
         }
+    }
+
+    fn sent(&mut self, on: bool) {
+        self.last_sent = Some(on);
+        self.lit = on.then(|| self.request(false));
+    }
+
+    /// A light left on at an address that isn't the one set any more is told "off"; whether there was one.
+    fn leave_old_light(&mut self) -> bool {
+        let now = self.webhook_ready().then(|| self.request(false).url);
+        let Some(off) = self.lit.take_if(|off| Some(&off.url) != now.as_ref()) else { return false };
+        if let Some(sender) = &self.sender {
+            sender.send(off, "old", None);
+        }
+        true
     }
 
     fn state_tag(&self) -> String {
@@ -221,6 +239,7 @@ impl OnAirPlugin {
 
     /// The address was changed: whatever failed before was about another one, so the state goes there now.
     fn try_new_address(&mut self, host: &mut dyn Host) {
+        self.leave_old_light();
         if !self.webhook_ready() {
             return;
         }
@@ -242,7 +261,7 @@ impl OnAirPlugin {
         self.refresh(host);
         if let Some(sender) = &self.sender {
             sender.send(self.request(on), "test", None);
-            self.last_sent = Some(on);
+            self.sent(on);
         }
     }
 
@@ -281,7 +300,7 @@ impl OnAirPlugin {
                 kind: "warn".into(),
                 details: String::new(),
                 tell_dismiss: false,
-            });
+            }, Until::Cleared);
         }
         let delay = RETRY_S[self.retries.min(RETRY_S.len() - 1)];
         self.retries += 1;
@@ -303,7 +322,7 @@ impl OnAirPlugin {
 
     fn start_server(&mut self) {
         self.problem.clear();
-        self.fill_address();
+        self.address = self.address_now();
         let folder = self.cert_folder.clone().or_else(|| telescope_core::config::config_path().parent().map(PathBuf::from)).unwrap_or_default();
         let started = self.web.certificate(&folder, &self.addresses()).and_then(|certificate| {
             let sign = Arc::new(Sign::new(&self.token));
@@ -333,20 +352,11 @@ impl OnAirPlugin {
         }
     }
 
-    fn fill_address(&mut self) {
-        let candidates = self.addresses();
-        if !candidates.contains(&self.address) {
-            self.address = candidates.first().cloned().unwrap_or_default();
-        }
-    }
-
-    /// The network may have changed since the server started: the link points at an address this computer has.
-    fn refresh_address(&mut self, host: &mut dyn Host) {
-        let before = self.address.clone();
-        self.fill_address();
-        if self.address != before {
-            host.schedule_save();
-        }
+    /// The address the link points at: the picked one while this computer has it, else the first (none without a network).
+    fn address_now(&self) -> String {
+        let mut candidates = self.addresses();
+        let at = candidates.iter().position(|a| *a == self.address).unwrap_or(0);
+        if candidates.is_empty() { String::new() } else { candidates.swap_remove(at) }
     }
 
     pub fn addresses(&self) -> Vec<String> {
@@ -354,10 +364,9 @@ impl OnAirPlugin {
     }
 
     pub fn url(&self) -> String {
-        match &self.server {
-            Some(server) if !self.address.is_empty() => format!("https://{}:{}/#{}", self.address, server.port(), self.token),
-            _ => String::new(),
-        }
+        let Some(server) = &self.server else { return String::new() };
+        let address = self.address_now();
+        if address.is_empty() { address } else { format!("https://{address}:{}/#{}", server.port(), self.token) }
     }
 
     pub fn token(&self) -> &str {
@@ -426,7 +435,11 @@ impl OnAirPlugin {
                 (self.retries, self.webhook_failing) = (0, false);
                 host.clear_issue(Some(ISSUE), None);
             }
-            host.cancel_schedule(T_URL);
+            if self.lit.is_none() {
+                host.cancel_schedule(T_URL);
+            } else if moved {
+                host.schedule(URL_QUIET_MS, T_URL); // the old address still gets its "off"
+            }
         } else if moved {
             // Not on each key: once the box has been quiet a moment, the new address gets what's true now
             if self.retrying {
@@ -602,6 +615,9 @@ impl Plugin for OnAirPlugin {
         let retrying = std::mem::take(&mut self.retrying);
         host.cancel_schedule(T_RETRY);
         host.cancel_schedule(T_URL);
+        if self.leave_old_light() && !self.webhook_ready() {
+            self.sender.as_ref().inspect(|sender| { sender.wait_idle(QUIT_WAIT); });
+        }
         let unfinished = self.sender.as_ref().is_some_and(|sender| sender.slot_busy("state"));
         if let Some(sender) = self.sender.as_ref().filter(|_| self.webhook_ready()) {
             let deadline = Instant::now() + QUIT_WAIT;
@@ -686,7 +702,11 @@ impl Plugin for OnAirPlugin {
         match event.callback.as_str() {
             // The window shows it: the network may have changed since the server started
             "shown" => {
-                self.refresh_address(host);
+                let now = self.address_now();
+                if now != self.address {
+                    self.address = now;
+                    host.schedule_save();
+                }
                 self.refresh(host);
             }
             "trigger-picked" => {
@@ -768,6 +788,12 @@ impl Plugin for OnAirPlugin {
         self.webhook_on = text("webhook_on").unwrap_or_default();
         self.webhook_off = text("webhook_off").unwrap_or_default();
         self.pending = true;
+        Ok(())
+    }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.catch_up(host);
         Ok(())
     }
 

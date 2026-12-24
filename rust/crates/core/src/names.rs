@@ -41,6 +41,52 @@ pub fn clean_name(raw: &str) -> String {
     text.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ").chars().take(MAX_NAME_CHARS).collect()
 }
 
+/// Titles programs and cameras send when nobody gave them one, in lower case.
+const PLACEHOLDERS: [&str; 38] = [
+    "unnamed", "no name", "noname", "untitled", "unknown", "default", "none", "null", "(null)", "n/a", "test", "title", "name", "device", "stream", "live",
+    "live stream", "video", "camera", "ipcam", "ip camera", "ipcamera", "webcam", "session", "media", "media presentation", "media server", "rtsp", "rtsp session",
+    "rtsp stream", "rtmp stream", "srt stream", "h264", "h.264", "h264 video", "sdp", "onvif", "localhost",
+];
+/// Parts of the titles streaming libraries fill in themselves, in lower case.
+const FILLED_IN: [&str; 11] = ["streamed by", "streamed with", "live555", "lavf", "libav", "ffmpeg", "gstreamer", "rtsp server", "rtsp-server", "service01", "://"];
+
+/// A name a device or program gave itself, as safe display text. None for a placeholder, a bare number or a whole address.
+pub fn given_name(raw: &str) -> Option<String> {
+    let name = clean_name(raw);
+    let plain = name.to_lowercase();
+    let says_something = name.chars().filter(|c| c.is_alphabetic()).count() >= 2;
+    let filled_in = PLACEHOLDERS.contains(&plain.as_str()) || FILLED_IN.iter().any(|part| plain.contains(part));
+    (says_something && !filled_in && plain.parse::<std::net::IpAddr>().is_err()).then_some(name)
+}
+
+/// Endings a home network puts after a device's own name.
+const HOME_ENDINGS: [&str; 9] = [".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain", ".fritz.box", ".box", ".ts.net"];
+
+/// The name in a host name ("shed-pi" of "shed-pi.local"). None for an IP address, this computer's loopback or a made up id.
+pub fn host_name(host: &str) -> Option<String> {
+    let host = clean_name(host.trim_end_matches('.'));
+    let plain = host.to_ascii_lowercase();
+    let at_home = HOME_ENDINGS.iter().any(|end| plain.ends_with(end));
+    let name = if at_home { host.split('.').next().unwrap_or_default() } else { &host };
+    // Devices that hide who they are answer to a UUID, and Android to "android-" with an id
+    let id = name.strip_prefix("android-").unwrap_or(name);
+    let made_up = id.len() >= 12 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') && id.contains(|c: char| c.is_ascii_digit());
+    let says_something = name.contains(|c: char| c.is_alphabetic()) && plain != "localhost" && name.parse::<std::net::IpAddr>().is_err();
+    (says_something && !made_up).then(|| name.to_string())
+}
+
+/// What to put after `name` when that's taken: the first of `hints` that makes a free name, else a number. "" when it's free as it is.
+pub fn tag_for(name: &str, hints: &[String], taken: impl Fn(&str) -> bool) -> String {
+    let numbers = (2..).map(|n: u32| n.to_string());
+    std::iter::once(String::new()).chain(hints.iter().filter(|h| !h.is_empty()).cloned()).chain(numbers)
+        .find(|tag| !taken(&with_tag(name, tag))).unwrap_or_default()
+}
+
+/// "name (tag)", or the name alone without a tag.
+pub fn with_tag(name: &str, tag: &str) -> String {
+    if tag.is_empty() { name.to_string() } else { format!("{name} ({tag})") }
+}
+
 /// What a line edit with setMaxLength keeps when new, its text after an edit, is over the cap: only what the edit put in
 /// is cut, from its end. old is its text before.
 pub fn fit_to_cap(old: &str, new: &str, cap: usize) -> String {
@@ -163,6 +209,41 @@ mod tests {
         assert_eq!(clean_name("  \t "), "");
         assert_eq!(clean_name("a\u{202e}b\u{1c}c"), "ab c");
         assert_eq!(clean_name("Des\x00k\n<b>"), "Desk b");
+    }
+
+    #[test]
+    fn a_given_name_is_one_somebody_chose() {
+        for (raw, name) in [("Porch", "Porch"), (" Front  door\n", "Front door"), ("<b>Bar\u{202e}n</b>", "bBarn/b"), ("Kamera w ogrodzie", "Kamera w ogrodzie"), ("玄関", "玄関"), ("Live from the shed", "Live from the shed")] {
+            assert_eq!(given_name(raw).as_deref(), Some(name), "{raw}");
+        }
+        for junk in ["", " ", "-", "0", "1234", "K", "Unnamed", "No Name", "Media Presentation", "RTSP Session", "Session streamed by \"preview\"", "Session streamed with GStreamer",
+                     "Service01", "Lavf61.7.100", "rtsp://admin:secret@192.0.2.20/x", "192.0.2.20", "\u{202e}\u{7}"] {
+            assert_eq!(given_name(junk), None, "{junk}");
+        }
+        assert_eq!(given_name(&"ab".repeat(500)).unwrap().chars().count(), MAX_NAME_CHARS);
+    }
+
+    #[test]
+    fn a_host_name_gives_the_devices_own_part() {
+        for (host, name) in [("shed-pi.local", "shed-pi"), ("Studio-Mac.local.", "Studio-Mac"), ("porch.lan", "porch"), ("cam.fritz.box", "cam"), ("desk.tail123.ts.net", "desk"),
+                             ("cams.example.com", "cams.example.com"), ("nas", "nas")] {
+            assert_eq!(host_name(host).as_deref(), Some(name), "{host}");
+        }
+        for nothing in ["", "192.0.2.20", "fe80::1", "localhost", "3f2b8c1e-52aa-4d0c-9d3f-0a1b2c3d4e5f.local", "android-1f2e3d4c5b6a.lan", "\u{202e}.local"] {
+            assert_eq!(host_name(nothing), None, "{nothing}");
+        }
+    }
+
+    #[test]
+    fn two_of_one_name_are_told_apart_by_a_hint_before_a_number() {
+        let named = |hints: &[&str], there: &[&str]| {
+            let hints: Vec<String> = hints.iter().map(|h| h.to_string()).collect();
+            with_tag("Cam", &tag_for("Cam", &hints, |n| there.contains(&n)))
+        };
+        assert_eq!(named(&["garage"], &["Other"]), "Cam");
+        assert_eq!(named(&["", "garage", "8555"], &["Cam"]), "Cam (garage)");
+        assert_eq!(named(&["garage", "8555"], &["Cam", "Cam (garage)"]), "Cam (8555)");
+        assert_eq!(named(&["garage"], &["Cam", "Cam (garage)", "Cam (2)"]), "Cam (3)");
     }
 
     #[test]

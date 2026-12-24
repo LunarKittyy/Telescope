@@ -1,4 +1,4 @@
-# python howto.py howtos/NAME.txt [--lang de] [--look light] [--shape vertical] [--stills 1,4.5] [--plan] [--keep]: a how-to clip of the real app from a short script (README.md has the words).
+# python howto.py howtos/NAME.txt [--lang de] [--look light] [--shape vertical] [--stills 1,4.5] [--plan] [--keep] [--site]: a how-to clip of the real app from a short script (README.md has the words).
 import argparse, json, math, os, random, re, shlex, shutil, subprocess, sys
 from pathlib import Path
 import cv2
@@ -308,6 +308,16 @@ class Clip:
         self.hold(max(0, 1.15 - (self.now - self.view_at)))
         self.hold(0.7)
 
+def website(name, out, shape, poster):
+    """The smaller files the website uses, in out/site. pictures.py copies them to site/media/howto."""
+    site = out / "out" / "site"
+    site.mkdir(parents=True)
+    frames = ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", str(out / "c%05d.png"), "-vf", "fps=30,scale=" + ("720:1280" if shape == "vertical" else "1440:810") + ":flags=lanczos"]
+    end = ["-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"]
+    subprocess.run(frames + ["-c:v", "libx264", "-preset", "slow", "-crf", "26"] + end + [str(site / f"{name}.mp4")], check=True)
+    subprocess.run(frames + ["-c:v", "libaom-av1", "-crf", "34", "-b:v", "0", "-cpu-used", "4", "-row-mt", "1"] + end + [str(site / f"{name}.av1.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(out / f"c{poster:05d}.png"), "-vf", f"scale=-2:{SHAPES[shape][1]}:flags=lanczos", "-c:v", "libwebp", "-q:v", "82", str(site / f"{name}-poster.webp")], check=True)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("script", type=Path)
@@ -317,6 +327,7 @@ def main():
     ap.add_argument("--stills", help="only these seconds, as pictures")
     ap.add_argument("--plan", action="store_true", help="play the script and write the timeline, no pictures")
     ap.add_argument("--keep", action="store_true", help="keep the frames after encoding")
+    ap.add_argument("--site", action="store_true", help="only the files for the website")
     ap.add_argument("--workers", default="6")
     a = ap.parse_args()
     if not a.script.is_file():
@@ -355,7 +366,9 @@ def main():
     render = [sys.executable, str(HERE / "render.py"), page, str(out), "--prefix", "c", "--fps", str(FPS), "--size", f"{width}x{height}", "--workers", a.workers]
     subprocess.run(render + (["--stills", a.stills] if a.stills else []), check=True)
     if not a.stills:
-        subprocess.run([str(HERE / "clips" / "encode.sh"), name, "20", "60", str(poster), str(FPS), str(height if a.shape == "vertical" else 1080)], check=True, env=os.environ | {"SITE_MEDIA_WORK": str(WORK)})
+        if not a.site:
+            subprocess.run([str(HERE / "clips" / "encode.sh"), name, "20", "60", str(poster), str(FPS), str(height if a.shape == "vertical" else 1080)], check=True, env=os.environ | {"SITE_MEDIA_WORK": str(WORK)})
+        website(name, out, a.shape, poster)
         # a clip's frames are most of a gigabyte
         if not a.keep:
             for frame in out.glob("c*.png"):

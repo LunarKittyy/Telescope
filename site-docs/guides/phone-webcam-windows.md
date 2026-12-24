@@ -12,7 +12,7 @@ lede = "Telescope makes the phone's camera show up as a normal webcam in Discord
 meta = "Not your setup? [Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["installer/Telescope.iss", "rust/crates/outputs/src/wininstall.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}
@@ -87,6 +87,8 @@ Android won't install it
 ## Pair the phone with the computer {#pair .step}
 
 On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+
+{{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Pair a computer is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 
 {% <pictures> %}
 {{ <picture src="steps/add-source-phone.webp" alt="The Android step of Add a source with Telescope app outlined" /> }}

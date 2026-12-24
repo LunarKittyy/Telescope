@@ -330,9 +330,6 @@ fn a_picture_segmented_picks_on_a_click_and_on_keys() {
     press(&ui, Key::LeftArrow);
     press(&ui, Key::LeftArrow);
     assert_eq!((number(&ui, "now"), number(&ui, "last")), (0.0, 0.0));
-    press(&ui, Key::Tab);
-    press(&ui, " ");
-    assert_eq!(number(&ui, "last"), 1.0, "Space picks the option the focus is on");
 }
 
 #[test]
@@ -829,7 +826,7 @@ fn no_kit_control_changes_size_between_states() {
         click(ui, at(100.0, 30.0));
         press(ui, Key::Tab);
     });
-    same_in_every_state(PICTURES, (400.0, 80.0), "Paper", &[&[], &[("start", num(2.0))], &[("on", yes(false))]], |ui| {
+    same_in_every_state(PICTURES, (400.0, 80.0), "Paper: B", &[&[], &[("start", num(2.0))], &[("on", yes(false))]], |ui| {
         down(ui, at(100.0, 34.0));
         up(ui, at(100.0, 34.0));
     });

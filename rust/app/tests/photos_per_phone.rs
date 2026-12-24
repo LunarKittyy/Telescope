@@ -1,9 +1,14 @@
 //! Photos keeps its settings per phone, and a config from before that picks its old global copy up.
 
+use crate::stand_ins::{NoLink, NoTunnels};
 use serde_json::{json, Value};
+use std::sync::Arc;
 use telescope_core::config::ConfigFile;
+use telescope_core::event::{Event, SourceName};
 use telescope_core::testing::scratch_dir;
 use telescope_effects::photos::PhotosPlugin;
+use telescope_link::plugin::ConnectionPlugin;
+use telescope_link::shared::Shared;
 use telescope_shell::shell::State;
 
 fn state_with(name: &str, config: Value) -> State {
@@ -35,6 +40,48 @@ fn two_phones_keep_separate_photos_settings() {
     assert!(saved["plugin_configs"].get("photos").is_none(), "nothing left in the shared section");
     assert_eq!(saved["devices"]["A"]["plugin_configs"]["photos"]["timer"], 10);
     assert_eq!(saved["devices"]["B"]["plugin_configs"]["photos"]["timer"], 3);
+}
+
+#[test]
+fn a_phone_keeps_its_settings_over_a_start_with_another_source_picked() {
+    let saved = || json!({"selected_device": "browser",
+        "plugin_configs": {"connection": {"phones": [{"id": "A", "name": "A", "token": "t"}], "selected_phone": "browser"}},
+        "devices": {"A": {"plugin_configs": {"photos": {"timer": 10}}}, "browser": {"plugin_configs": {"photos": {"timer": 3}}}},
+    });
+    let mut s = state_with("photos-picked", saved());
+    s.register(Box::new(ConnectionPlugin::new(Arc::new(NoLink), Shared::new(Arc::new(NoTunnels))))).unwrap();
+    s.register(Box::new(PhotosPlugin::new())).unwrap();
+    s.apply_saved_config();
+    assert_eq!(value(&mut s), 10, "the phone is shown until the browser camera is there");
+    let sources = vec![SourceName { id: "browser".into(), name: "Browser camera".into(), ..Default::default() }];
+    let at = s.index("connection").unwrap();
+    s.call(at, |p, host| p.on_event(host, &Event::StreamSourcesChanged { sources })).unwrap();
+    assert_eq!(value(&mut s), 3);
+    assert!(s.save_now());
+    let file = s.file.load();
+    assert_eq!(file["devices"]["A"]["plugin_configs"]["photos"]["timer"], 10);
+    assert_eq!(file["devices"]["browser"]["plugin_configs"]["photos"]["timer"], 3);
+}
+
+/// A webcam or browser that isn't there when Telescope opens: the phone shown until it comes isn't one of the cameras.
+#[test]
+fn the_cameras_picked_for_the_virtual_cameras_stay_while_the_saved_one_isnt_there() {
+    let cameras = json!([{"source": "webcam:desk", "output": 0, "name": "Desk"}, {"source": "webcam:clip", "output": 1, "name": "Clip"}]);
+    for picked in ["webcam:desk", "browser"] {
+        let mut s = state_with("grid-picked", json!({"selected_device": picked, "cameras": cameras,
+            "plugin_configs": {"connection": {"phones": [{"id": "A", "name": "A", "token": "t"}, {"id": "B", "name": "B", "token": "t"}], "selected_phone": picked}},
+        }));
+        s.register(Box::new(ConnectionPlugin::new(Arc::new(NoLink), Shared::new(Arc::new(NoTunnels))))).unwrap();
+        s.apply_saved_config();
+        let at = s.index("connection").unwrap();
+        assert_eq!(s.selected.as_deref(), Some("A"), "shown until {picked} is there");
+        assert_eq!(json!(s.grid.borrow().saved()), cameras, "waiting for {picked}");
+        let sources = vec![SourceName { id: picked.into(), name: picked.into(), ..Default::default() }];
+        s.call(at, |p, host| p.on_event(host, &Event::StreamSourcesChanged { sources })).unwrap();
+        assert_eq!((s.selected.as_deref(), json!(s.grid.borrow().saved())), (Some(picked), cameras.clone()), "{picked} is there");
+        s.switch_device(Some(picked), Some("B"));
+        assert!(s.grid.borrow().holds("B"), "one picked by hand is");
+    }
 }
 
 #[test]

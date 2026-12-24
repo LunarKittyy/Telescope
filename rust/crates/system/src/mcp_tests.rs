@@ -499,6 +499,10 @@ fn run_action_runs_one_and_refuses_the_ones_left_to_the_person() {
     let said = r.ask("run_action", json!({"action": "grading.reset"})).unwrap();
     assert_eq!(said["said"], json!("grading.reset ran"));
     assert!(said.get("changed").is_none() && said["note"].as_str().unwrap().contains("nothing to put back"), "an action that moved no setting says revert can't undo it: {said}");
+    r.host.action_answers.insert("grading.reset".into(), None);
+    assert!(r.ask("run_action", json!({"action": "grading.reset"})).unwrap_err().contains("can't be used right now"));
+    r.host.action_reasons.insert("grading.reset".into(), "Start streaming first".into());
+    assert!(r.ask("run_action", json!({"action": "grading.reset"})).unwrap_err().ends_with(": Start streaming first"));
     for id in OUT_OF_REACH {
         let why = r.ask("run_action", json!({"action": id})).unwrap_err();
         assert!(why.contains("left to the person"), "{why}");
@@ -1351,6 +1355,21 @@ fn an_action_that_turns_off_something_no_setting_declares_is_put_back_by_revert(
 }
 
 #[test]
+fn an_undo_the_plugin_doesnt_take_isnt_called_undone() {
+    fn stays_off(name: &str, cfg: &mut Value) {
+        if name == "blur" {
+            cfg["on"] = json!(false);
+        }
+    }
+    let mut r = Rig::new();
+    blur_action(&mut r);
+    r.ask("run_action", json!({"action": "privacy_blur.auto"})).unwrap();
+    r.host.preset_rules = Some(stays_off);
+    let back = r.ask("revert", json!({})).unwrap();
+    assert_eq!((back["reverted"].clone(), back["left"][0]["id"].clone()), (json!([]), json!("blur.on")), "{back}");
+}
+
+#[test]
 fn the_headers_undo_puts_back_an_actions_undeclared_state_beside_a_declared_setting() {
     let mut r = Rig::new();
     blur_action(&mut r);
@@ -1675,4 +1694,37 @@ fn reset_puts_access_back_and_keeps_the_journal() {
     assert!(!r.plugin.reset_shown());
     assert_eq!(r.props(TAB)["reset-shown"], json!(false));
     assert!(r.host.calls.iter().any(|c| c == "schedule_save"));
+}
+
+#[test]
+fn a_very_long_value_is_cut_short_in_the_log() {
+    let mut r = Rig::new();
+    let long = "é".repeat(1000);
+    r.ask("set", json!({"changes": {"grading.contrast": long}})).unwrap_err();
+    r.ask("run_action", json!({"action": long})).unwrap_err();
+    r.read_only();
+    r.ask("set", json!({"changes": {long.clone(): 1}})).unwrap_err();
+    for entry in r.plugin.log() {
+        assert!(entry.text.chars().count() < LOG_LENGTH + 40 && entry.text.ends_with('…'), "{}", entry.text);
+    }
+    assert_eq!(r.plugin.log().len(), 3);
+}
+
+#[test]
+fn a_very_long_list_of_settings_is_read_without_holding_up_the_window() {
+    let mut r = Rig::new();
+    // About the size of a big plugin's settings
+    let many: Map<String, Value> = (0..150).map(|i| (format!("setting_{i}"), json!({"value": i, "name": "some text"}))).collect();
+    r.host.plugin_configs.get_mut("grading").unwrap()["more"] = Value::Object(many);
+    let took = |ids: Vec<String>| {
+        let began = Instant::now();
+        (r.plugin.get(&r.host, &json!({"ids": ids})), began.elapsed())
+    };
+    let (known, first) = took(vec!["grading.contrast".into(); 50_000]);
+    assert_eq!(known.unwrap(), json!({"values": {"grading.contrast": 1.0}}));
+    let (unknown, second) = took((0..60_000).map(|i| format!("grading.q{i:06}")).collect());
+    let why = unknown.unwrap_err();
+    assert!(why.contains("\"grading.q000019\" (and 59980 more).") && why.len() < 1000, "{why}");
+    // Reading the settings again for each one took seconds
+    assert!(first < Duration::from_secs(1) && second < Duration::from_secs(1), "{first:?} and {second:?}");
 }

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use crate::remote::checked_params;
+use crate::remote::{checked_params, why_missing, why_refused};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginSettings, Poster};
 use telescope_core::i18n::{n_, tr, tr_ctx, Fields};
@@ -33,6 +33,8 @@ const HEADER: &str = "header";
 const UI: &str = include_str!("../ui/mcp.slint");
 /// How many tool calls the activity log keeps, newest first.
 pub const LOG_KEPT: usize = 30;
+/// Characters of one entry, about three lines of the list. The rest shows as "…".
+const LOG_LENGTH: usize = 300;
 /// How long the header button stays lit after the last tool call ends.
 const CALM_MS: u64 = 1200;
 const T_CALM: &str = "calm";
@@ -653,7 +655,7 @@ impl McpPlugin {
     }
 
     fn run(&mut self, host: &mut dyn Host, id: u64, session: u64, tool: &str, args: &Value) {
-        let text = self.describe_call(host, tool, args);
+        let text = shortened(self.describe_call(host, tool, args));
         if changes_things(tool) && self.access == Access::ReadOnly {
             self.record(host, session, tr("Refused (read only): {what}").field("what", &text), true);
             self.handle.reply(id, Err(format!("Telescope is set to read only, so {tool} was refused. The person can allow changes on the MCP tab in Telescope's settings. Everything that only reads still works.")));
@@ -725,11 +727,14 @@ impl McpPlugin {
                 None => tr("Listed every setting"),
             },
             "get" => match args["ids"].as_array().filter(|a| !a.is_empty()) {
-                Some(ids) => tr("Read {names}").field("names", listed(ids.iter().filter_map(Value::as_str).map(&named).collect())),
+                Some(ids) => {
+                    let ids: Vec<&str> = ids.iter().filter_map(Value::as_str).collect();
+                    tr("Read {names}").field("names", listed(ids.iter().map(|id| named(id))))
+                }
                 None => tr("Read every setting"),
             },
             "set" => match args["changes"].as_object().filter(|c| !c.is_empty()) {
-                Some(changes) => tr("Set {changes}").field("changes", listed(changes.iter().map(|(id, v)| tr("{name} to {value}").field("name", named(id)).field("value", value_text(v))).collect())),
+                Some(changes) => tr("Set {changes}").field("changes", listed(changes.iter().map(|(id, v)| tr("{name} to {value}").field("name", named(id)).field("value", value_text(v))))),
                 None => tr("Set settings"),
             },
             "revert" => tr("Undid its changes"),
@@ -966,11 +971,12 @@ impl McpPlugin {
             Some(Value::Null) | None => groups.iter().flat_map(|g| g.settings.iter().map(move |s| format!("{}.{}", g.name, s.key))).collect(),
             Some(_) => return Err("ids has to be a list of setting ids.".into()),
         };
+        let mut configs: HashMap<&str, Value> = HashMap::new();
         for id in ids {
             match split_id(&groups, &id) {
                 Some((group, spec)) => {
-                    let config = host.plugin_config(&group.name).unwrap_or(Value::Null);
-                    values.insert(id, spec.read(&config));
+                    let config = configs.entry(&group.name).or_insert_with(|| host.plugin_config(&group.name).unwrap_or(Value::Null));
+                    values.insert(id, spec.read(config));
                 }
                 None => missing.push(id),
             }
@@ -1038,7 +1044,7 @@ impl McpPlugin {
                 Err(list) => {
                     // The plugin kept something else than was asked: the whole batch goes back, so nothing is left that revert doesn't know of
                     for (name, before) in applied.iter().rev().filter(|(_, before)| before.is_object()) {
-                        host.apply_preset(name, before);
+                        host.put_back(name, before);
                     }
                     host.schedule_save();
                     self.forgive_rollback(host, &revs, &source);
@@ -1253,14 +1259,15 @@ impl McpPlugin {
             Some(_) => return Err("params has to be an object of name to value.".into()),
         };
         let Some((plugin, action)) = host.shortcut_actions().into_iter().find(|(_, a)| a.id == id) else {
-            return Err(format!("There is no action called {id:?}. actions lists them."));
+            return Err(why_missing(host, id).unwrap_or_else(|| format!("There is no action called {id:?}. actions lists them.")));
         };
         let params = Value::Object(checked_params(&action, &given, true)?);
         let revs = self.journal_revisions(host);
         let before = all_configs(host);
         let source = host.focused_source_id();
         let Some(said) = host.run_action(&plugin, id, &params) else {
-            return Err(format!("{} can't be used right now (no device, or its control is off).", action.label));
+            let why = why_refused(host, Some(&plugin), &action, &params);
+            return Err(why.unwrap_or_else(|| format!("{} can't be used right now (no device, or its control is off).", action.label)));
         };
         let moved = moves(host, &before, &all_configs(host));
         let changed: Vec<Value> = moved.iter().map(|(plugin, key, was, now)| json!({"id": format!("{plugin}.{key}"), "was": was, "now": now})).collect();
@@ -1326,11 +1333,18 @@ fn value_text(value: &Value) -> String {
     }
 }
 
+/// A log text cut to its length.
+fn shortened(text: String) -> String {
+    match text.char_indices().nth(LOG_LENGTH) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text,
+    }
+}
+
 /// Up to three things in a row, then how many more.
-fn listed(mut items: Vec<String>) -> String {
+fn listed(items: impl ExactSizeIterator<Item = String>) -> String {
     let more = items.len().saturating_sub(3);
-    items.truncate(3);
-    let text = items.join(", ");
+    let text = items.take(3).collect::<Vec<_>>().join(", ");
     if more > 0 { tr("{list} and {n} more").field("list", text).field("n", more) } else { text }
 }
 
@@ -1357,9 +1371,14 @@ fn split_id<'a>(groups: &'a [PluginSettings], id: &str) -> Option<(&'a PluginSet
     group.settings.iter().find(|s| s.key == key).map(|s| (group, s))
 }
 
+/// How many unknown ids an answer names. The rest it counts.
+const UNKNOWN_NAMED: usize = 20;
+
 fn unknown_ids(groups: &[PluginSettings], ids: &[String]) -> String {
+    let (ids, more) = ids.split_at(ids.len().min(UNKNOWN_NAMED));
     let known: Vec<String> = groups.iter().flat_map(|g| g.settings.iter().map(move |s| format!("{}.{}", g.name, s.key))).collect();
-    let mut text = format!("There is no setting called {}.", ids.iter().map(|i| format!("{i:?}")).collect::<Vec<_>>().join(", "));
+    let named = ids.iter().map(|i| format!("{i:?}")).collect::<Vec<_>>().join(", ");
+    let mut text = format!("There is no setting called {named}{}.", if more.is_empty() { String::new() } else { format!(" (and {} more)", more.len()) });
     let near: Vec<&str> = known.iter().map(String::as_str).filter(|k| ids.iter().any(|i| i.len() >= 3 && (k.contains(i.as_str()) || i.contains(k)))).collect();
     if !near.is_empty() {
         text.push_str(&format!(" Did you mean {}?", near.join(" or ")));
@@ -1415,6 +1434,21 @@ fn moves(host: &dyn Host, before: &[(String, Value)], after: &[(String, Value)])
         }
     }
     out
+}
+
+/// `was` with a null at every spot that only `now` has.
+fn with_gone(now: &Value, was: &Value) -> Value {
+    match (now, was) {
+        (Value::Object(now), Value::Object(was)) => {
+            let mut out = was.clone();
+            for (key, value) in now {
+                let before = was.get(key).cloned().unwrap_or_else(|| if value.is_object() { json!({}) } else { Value::Null });
+                out.insert(key.clone(), with_gone(value, &before));
+            }
+            Value::Object(out)
+        }
+        _ => was.clone(),
+    }
 }
 
 /// What undo says about actions that moved nothing it could put back.
@@ -1479,7 +1513,7 @@ fn unwind(host: &mut dyn Host, mut changes: Vec<Change>) -> Unwound {
         let before = host.plugin_config(&plugin).unwrap_or(Value::Null);
         let undo = |host: &mut dyn Host| {
             if before.is_object() {
-                host.apply_preset(&plugin, &before);
+                host.put_back(&plugin, &before);
                 host.schedule_save();
             }
         };
@@ -1493,7 +1527,13 @@ fn unwind(host: &mut dyn Host, mut changes: Vec<Change>) -> Unwound {
             for (key, was) in &raw {
                 put_path(&mut patched, key, was.clone());
             }
-            host.apply_preset(&plugin, &patched);
+            host.put_back(&plugin, &patched);
+            // A plugin that leaves alone what a preset doesn't mention (a webcam's settings) is told what wasn't there
+            let left = host.plugin_config(&plugin).unwrap_or_else(|| patched.clone());
+            let spelled = with_gone(&left, &patched);
+            if raw.keys().any(|key| get_path(&left, key).unwrap_or(&Value::Null) != get_path(&patched, key).unwrap_or(&Value::Null)) && spelled != patched {
+                host.put_back(&plugin, &spelled);
+            }
             host.schedule_save();
             host.plugin_config(&plugin).unwrap_or(patched)
         });
@@ -1501,7 +1541,10 @@ fn unwind(host: &mut dyn Host, mut changes: Vec<Change>) -> Unwound {
             Ok(after) => {
                 let also: Vec<String> = specs.iter().filter(|s| !map.contains_key(&s.key) && s.read(&before) != s.read(&after)).map(|s| format!("{plugin}.{}", s.key)).collect();
                 if also.is_empty() {
-                    reverted.extend(map.iter().map(|(key, was)| json!({"id": format!("{plugin}.{key}"), "back_to": was})));
+                    // What the plugin wouldn't take back isn't called undone
+                    let (stuck, back): (Vec<_>, Vec<_>) = map.iter().partition(|(key, was)| raw.contains_key(*key) && get_path(&after, key).unwrap_or(&Value::Null) == get_path(&before, key).unwrap_or(&Value::Null) && get_path(&before, key).unwrap_or(&Value::Null) != *was);
+                    reverted.extend(back.iter().map(|(key, was)| json!({"id": format!("{plugin}.{key}"), "back_to": was})));
+                    left.extend(stuck.iter().map(|(key, _)| json!({"id": format!("{plugin}.{key}"), "why": "it can't be put back right now"})));
                 } else {
                     undo(host);
                     let why = format!("putting it back would also have moved {}, which has been changed since, so it was left", also.join(", "));
@@ -1655,3 +1698,14 @@ impl Plugin for McpPlugin {
 #[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod gone_tests {
+    use super::*;
+
+    #[test]
+    fn what_wasnt_there_before_is_spelled_out_as_null() {
+        let now = json!({"cameras": {"usb-1.2": {"controls": {"gain": 5}}}, "on": true});
+        assert_eq!(with_gone(&now, &json!({"cameras": {}, "on": false})), json!({"cameras": {"usb-1.2": {"controls": {"gain": null}}}, "on": false}));
+    }
+}

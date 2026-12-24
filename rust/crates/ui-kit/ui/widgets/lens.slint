@@ -23,6 +23,8 @@ export component LensArt inherits Rectangle {
     in property <LensTile> lens;
     in property <bool> on;
     in property <color> hue;
+    // The only tile in its row, with no other's baseline to keep to
+    in property <bool> alone;
     VerticalLayout {
         alignment: center;
         spacing: Theme.u(1);
@@ -37,7 +39,7 @@ export component LensArt inherits Rectangle {
                 color: on ? hue : Theme.ink;
                 accessible-role: none;
             }
-            Text {
+            if lens.unit != "": Text {
                 text: lens.unit;
                 font-family: Theme.font;
                 font-size: Theme.small;
@@ -48,8 +50,8 @@ export component LensArt inherits Rectangle {
                 accessible-role: none;
             }
         }
-        // Always there, empty or not, so the focal length sits on the same baseline in every tile
-        Text {
+        // Empty or not, so the focal length sits on the same baseline in every tile. A lone tile with none is just centred
+        if !root.alone || lens.rest != "": Text {
             text: lens.rest;
             height: Theme.small * 1.3;
             font-family: Theme.font;
@@ -89,8 +91,7 @@ export component LensRow inherits Rectangle {
     height: tile-height;
     horizontal-stretch: 1;
     preferred-width: 0px;
-    accessible-role: tab-list;
-    accessible-label: label;
+    accessible-role: radio-group;
     function pick(i: int) {
         le.value;
         re.value;
@@ -238,6 +239,7 @@ export component LensRow inherits Rectangle {
             lens: k < root.lenses.length ? root.lenses[k] : root.held[k];
             hue: root.hue;
             on: root.shown == k;
+            alone: root.count == 1;
         }
     }
     // Layer 3, what takes a press and a key: only for a tile that has a lens
@@ -248,10 +250,12 @@ export component LensRow inherits Rectangle {
         if k < root.lenses.length: Rectangle {
             width: parent.width;
             height: parent.height;
-            accessible-role: tab;
+            accessible-role: radio-button;
             accessible-label: root.label + ": " + root.lenses[k].name;
             accessible-checkable: true;
             accessible-checked: root.shown == k;
+            accessible-item-index: k;
+            accessible-item-count: root.lenses.length;
             accessible-action-default => { pick(k); }
             property <bool> held: seg-touch.pressed;
             changed held => { if (held) { press-i = k; } else if (press-i == k) { press-i = -1; } }
@@ -264,6 +268,8 @@ export component LensRow inherits Rectangle {
                 }
             }
             seg-focus := FocusScope {
+                // Tab stops once in the row, on the picked lens or the first
+                focus-on-tab-navigation: k == (root.shown >= 0 && root.shown < root.lenses.length ? root.shown : 0);
                 focus-gained(reason) => {
                     if (reason == FocusReason.tab-navigation) {
                         Reveal.show(root.absolute-position.x + xs[k], root.absolute-position.y, unit * w[k], root.height);

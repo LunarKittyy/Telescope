@@ -464,7 +464,7 @@ fn fold_rig() -> slint_interpreter::ComponentInstance {
 }
 
 fn title(ui: &slint_interpreter::ComponentInstance) -> ElementHandle {
-    ElementHandle::find_by_accessible_label(ui, "Things").find(|e| e.accessible_checkable() == Some(true)).expect("the title")
+    ElementHandle::find_by_accessible_label(ui, "Things").find(|e| e.accessible_expandable() == Some(true)).expect("the title")
 }
 
 fn click_title(ui: &slint_interpreter::ComponentInstance) {

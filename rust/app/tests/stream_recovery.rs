@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use telescope_core::link::{Link, PhoneStatus, Resolution};
 use telescope_core::source::RouteSpec;
-use telescope_shell::sources::{Report, RECOVER_RETRY};
+use telescope_shell::sources::{Answer, CameraRates, OpenSession, Run, RECOVER_RETRY};
 use telescope_shell::worker::WorkerEvent;
 
 const RETRY: u64 = RECOVER_RETRY.as_millis() as u64 + 50;
@@ -37,8 +37,15 @@ fn dropped(name: &str, answer: Resolution) -> Rig {
     r.pump();
     r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
     r.until("the first probe", |r| checks(r) == 1);
-    r.pump();
+    landed(&r);
     r
+}
+
+/// Waits for the answer of the look under way: the next one has its time then, or there is none.
+fn landed(r: &Rig) {
+    let source = r.source("pixel");
+    r.until("the look's answer", |_| !source.recovering() || source.kind.as_phone().unwrap().next_look_is_set());
+    r.pump();
 }
 
 /// Asks again, as the retry timer does, and lets the answer land.
@@ -46,7 +53,7 @@ fn probe_again(r: &Rig) {
     let before = checks(r);
     r.skip(RETRY);
     r.until("another probe", |r| checks(r) > before);
-    r.pump();
+    landed(r);
 }
 
 fn unreachable(name: &str) -> Rig {
@@ -69,9 +76,9 @@ fn a_dropped_stream_asks_the_phone_why_quietly() {
     r.until("the next ask", |_| asked() == 3);
     r.pump();
     assert!(!r.heard().iter().any(|l| l.starts_with("panel state")), "{:?}", r.heard());
-    *control.state.lock().unwrap() = Some(state_with(json!({"codec_error": "Too big"})));
+    *control.state.lock().unwrap() = Some(state_with(json!({"codec_error_code": "h264_unavailable"})));
     probe_again(&r);
-    r.until("the state came through", |r| r.heard().iter().any(|l| l.starts_with("panel state") && l.contains("Too big")));
+    r.until("the state came through", |r| r.heard().iter().any(|l| l.starts_with("panel state") && l.contains("h264_unavailable")));
     assert_eq!(r.heard().iter().filter(|l| l.starts_with("panel state")).count(), 1);
     assert_eq!(asked(), 4);
     *control.state.lock().unwrap() = None;
@@ -99,15 +106,27 @@ fn a_dropped_stream_keeps_asking_the_phone_why() {
 }
 
 #[test]
-fn a_camera_another_app_took_is_named_until_the_stream_is_back() {
-    let r = unreachable("drop-camera-taken");
-    *r.link.control("pixel").state.lock().unwrap() = Some(state_with(json!({"camera_taken": true})));
-    probe_again(&r);
-    r.until("the banner", |r| r.banner("camera_taken:pixel").is_some());
-    assert_eq!(r.banner("camera_taken:pixel").unwrap()["title"], "Another app on the phone is using the camera");
+fn why_the_phone_has_no_camera_is_named_until_the_stream_is_back() {
+    let r = unreachable("drop-camera-gone");
+    for (gone, title) in [("other_app", "Another app on Pixel is using the camera"), ("access_off", "Camera access is switched off on Pixel"),
+                          ("failed", "Pixel's camera stopped working")] {
+        *r.link.control("pixel").state.lock().unwrap() = Some(state_with(json!({"camera_gone": gone})));
+        probe_again(&r);
+        r.until(title, |r| r.banner("camera_gone:pixel").is_some_and(|b| b["title"] == title));
+    }
+    // The phone answers all along, so "Can't reach" would be wrong, and a banner someone closed doesn't return
+    r.w.ui.invoke("banner-dismissed", &[SValue::String("camera_gone:pixel".into())]).unwrap();
+    let control = r.link.control("pixel");
+    for _ in 0..15 {
+        let asked = control.asked.load(Ordering::SeqCst);
+        probe_again(&r);
+        r.until("the phone answered", |_| control.asked.load(Ordering::SeqCst) > asked);
+        r.pump();
+    }
+    assert!(r.banners_up().is_empty(), "{:?}", r.banners_up());
     r.worker(0).event(telescope_shell::worker::WorkerEvent::Reconnected);
     r.pump();
-    assert!(r.banner("camera_taken:pixel").is_none());
+    assert!(r.banner("camera_gone:pixel").is_none());
 }
 
 #[test]
@@ -131,13 +150,19 @@ fn a_dropped_usb_stream_moves_to_wifi_when_the_cable_is_pulled() {
     probe_again(&r); // and it keeps looking meanwhile
 }
 
-/// A move that was on its way since generation lands now, on a USB route.
-fn usb_move_lands(r: &Rig, generation: u64) -> Arc<AtomicBool> {
+/// A session on a USB route, and whether it was let go.
+fn usb_session(r: &Rig) -> (RouteSpec, OpenSession, Arc<AtomicBool>) {
     let phone = r.link.phones().into_iter().find(|p| p.id == "pixel").unwrap();
     let route = RouteSpec::Usb { serial: "SER".into() };
     let session = r.link.open_route(&phone, &route, "/v1/video.h264", None).unwrap();
     let released = r.link.released.lock().unwrap().last().unwrap().clone();
-    r.w.phone_report(Report::Moved { source_id: "pixel".into(), session_id: r.session_id("pixel"), generation, route, session: session.into() });
+    (route, OpenSession::new(session.into(), &Default::default()), released)
+}
+
+/// A move that was on its way since generation lands now, on a USB route.
+fn usb_move_lands(r: &Rig, generation: u64) -> Arc<AtomicBool> {
+    let (route, session, released) = usb_session(r);
+    r.answers("pixel", Run::Stream(r.session_id("pixel")), Answer::Moved { generation, route, session });
     r.pump();
     released
 }
@@ -176,6 +201,69 @@ fn a_move_from_an_earlier_recovery_isnt_taken_for_this_ones() {
 }
 
 #[test]
+fn a_stopped_streams_failed_move_leaves_the_next_streams_move_alone() {
+    let r = Rig::new("move-failed-late");
+    r.link.answers_recovery("pixel", ready(wifi(), true));
+    let (old, new) = (r.link.hold_move(), r.link.hold_move());
+    let moves = |r: &Rig| r.link.logged(&format!("adopt pixel {:?}", wifi()));
+    for n in 1..=2 {
+        r.start();
+        r.last_worker().says("ok", "Streaming");
+        r.pump();
+        r.last_worker().says("reconnecting", "Stream dropped - reconnecting");
+        r.until("its move", |r| moves(r) == n);
+        if n == 1 {
+            r.w.toggle_stream();
+            r.pump();
+        }
+    }
+    old.send(false).unwrap();
+    for _ in 0..5 {
+        probe_again(&r);
+    }
+    assert_eq!(moves(&r), 2, "the new stream's move is still under way");
+    new.send(true).unwrap();
+    r.until("the worker moved", |r| r.last_worker().did(&format!("retarget {WIFI_URL}")));
+}
+
+#[test]
+fn a_stopped_streams_answers_do_nothing_to_the_next_one() {
+    let r = unreachable("late-answers");
+    let old = r.session_id("pixel");
+    r.w.toggle_stream();
+    r.start();
+    r.last_worker().says("ok", "Streaming");
+    r.pump();
+    r.last_worker().says("reconnecting", "Stream dropped - reconnecting");
+    r.until("the new stream looks for the phone", |r| checks(r) == 2);
+    r.pump();
+    r.forget_heard();
+    let generation = r.source("pixel").kind.as_phone().unwrap().recovery_generation();
+    let looks = |r: &Rig| (r.last_worker().log.lock().unwrap().clone(), r.session_id("pixel"), r.text("status"), r.banners_up(), r.heard());
+    let before = looks(&r);
+
+    let trouble = || state_with(json!({"codec_error_code": "h264_unavailable", "camera_gone": "other_app", "heat_paused": true, "camera_off": true, "camera_error_code": "camera_in_use"}));
+    let phone = r.link.phones().into_iter().find(|p| p.id == "pixel").unwrap();
+    let (route, moved, moved_released) = usb_session(&r);
+    let (_, handed, handed_released) = usb_session(&r);
+    let answers = [
+        Answer::State(trouble()), Answer::Polled(trouble()), Answer::Heat(Some(trouble())), Answer::CameraCheck(Some(trouble())),
+        Answer::ControlRefused { action: "zoom".into(), error: "No".into() }, Answer::LensSwitched(1),
+        Answer::RecoveryProbed { generation, resolution: Resolution::new(PhoneStatus::NotPaired) },
+        Answer::VersionChecked { phone, version: "1.0.0".into() }, Answer::MoveFailed,
+        Answer::Moved { generation, route, session: moved },
+        Answer::HandedOver { url: WIFI_URL.into(), opened: Arc::new(std::sync::Mutex::new(Some(handed))) },
+        Answer::CameraRate { arrival: 10.0, rates: CameraRates::default() }, Answer::Alive(false), Answer::Alive(false),
+    ];
+    for answer in answers {
+        r.answers("pixel", Run::Stream(old), answer);
+        r.pump();
+    }
+    assert_eq!(looks(&r), before);
+    r.until("both sessions let go", |_| moved_released.load(Ordering::SeqCst) && handed_released.load(Ordering::SeqCst));
+}
+
+#[test]
 fn recovery_keeps_looking_while_the_phone_is_unreachable() {
     let r = unreachable("drop-keeps-looking");
     assert!(r.source("pixel").recovering());
@@ -190,6 +278,7 @@ fn recovery_keeps_looking_while_the_phone_is_unreachable() {
 
 #[test]
 fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_coming_back() {
+    let _clock = telescope_shell::offscreen::freeze_clock(); // a slow machine's own time would come on top of the minute
     let r = unreachable("drop-calms-down");
     // The first minute or so it looks every few seconds
     for _ in 0..20 {
@@ -198,7 +287,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..60 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     let looked = checks(&r) - before;
     assert!((10..=13).contains(&looked), "{looked} looks in the next minute, 20 at the old pace");
@@ -208,7 +297,7 @@ fn recovery_looks_less_often_for_a_phone_that_stays_gone_but_still_notices_it_co
     let before = checks(&r);
     for _ in 0..5 {
         r.skip(1000);
-        std::thread::sleep(std::time::Duration::from_millis(15));
+        landed(&r);
     }
     r.until("it looked again within 5 s", |r| checks(r) > before);
     r.until("the worker moved", |r| r.worker(0).did("retarget https://usb-SER:8080/v1/video.h264"));
@@ -270,7 +359,7 @@ fn a_probe_from_before_the_stream_came_back_is_dropped() {
     let session_id = r.session_id("pixel");
     r.worker(0).event(telescope_shell::worker::WorkerEvent::Reconnected);
     r.pump();
-    r.w.phone_report(Report::RecoveryProbed { source_id: "pixel".into(), session_id, generation, resolution: ready(wifi(), true) });
+    r.answers("pixel", Run::Stream(session_id), Answer::RecoveryProbed { generation, resolution: ready(wifi(), true) });
     r.pump();
     assert_eq!(r.link.log.lock().unwrap().iter().filter(|l| l.starts_with("adopt")).count(), 0);
     assert!(!r.worker(0).log.lock().unwrap().iter().any(|l| l.starts_with("retarget")));
@@ -282,7 +371,7 @@ fn recovery_stops_the_stream_when_the_phone_stopped_streaming() {
     assert!(r.streaming().is_empty());
     assert_eq!(r.link.logged("stop pixel"), 0, "nothing to stop on the phone");
     assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone stopped streaming");
+    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "Pixel stopped streaming");
     let workers = r.workers_made();
     let starts = r.link.logged("start_route pixel");
     r.w.ui.invoke("banner-action", &[SValue::String("stopped:pixel".into()), SValue::Number(0.0)]).unwrap();
@@ -299,7 +388,7 @@ fn recovery_leaves_a_stream_another_computer_started_alone() {
     assert!(!r.worker(0).log.lock().unwrap().iter().any(|l| l.starts_with("retarget")));
     assert_eq!(r.link.logged("stop pixel"), 0);
     assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone is streaming to Office PC");
+    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "Pixel is streaming to Office PC");
 }
 
 #[test]

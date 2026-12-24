@@ -169,8 +169,6 @@ class StillOptionsTest {
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_diopters" to "-1")))
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_diopters" to "1", "focus_steps" to "3")))
         assertEquals("unsupported", refused(mapOf("format" to "jpeg", "focus_diopters" to "1", "extension" to "night")))
-        assertTrue(full.capability().focusDistance)
-        assertFalse(plain.capability().focusDistance)
     }
 
     @Test

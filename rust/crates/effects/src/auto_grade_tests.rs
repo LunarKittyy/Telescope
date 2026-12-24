@@ -37,7 +37,9 @@ struct Rig {
     plugin: ColourGradingPlugin,
     host: FakeHost,
     clock: Arc<AtomicU64>,
-    step: Box<dyn CpuStep>,
+    /// The step the stream has, taken again when the plugin asks for it.
+    step: Option<Box<dyn CpuStep>>,
+    handed_over: usize,
     ctx: Ctx,
     frames_sent: u32,
 }
@@ -54,8 +56,7 @@ impl Rig {
         plugin.set_auto_clock(Arc::new(move || c.load(Ordering::SeqCst)));
         plugin.setup(&mut host);
         plugin.set_config(&json!({})).unwrap();
-        let Some(FrameStep::Cpu(step)) = plugin.frame_step() else { panic!("a frame step") };
-        let mut rig = Rig { plugin, host, clock, step, ctx: Ctx { source: SOURCE.into(), mask: None }, frames_sent: 0 };
+        let mut rig = Rig { plugin, host, clock, step: None, handed_over: 0, ctx: Ctx { source: SOURCE.into(), mask: None }, frames_sent: 0 };
         rig.event(Event::PhonesChanged { count: 1 });
         rig
     }
@@ -84,6 +85,24 @@ impl Rig {
                 self.plugin.on_event(&mut self.host, &Event::Posted { owner: "colour_grading".into(), token, data });
             }
             std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let asked = self.calls("refresh_frame_step");
+        if asked != self.handed_over {
+            self.handed_over = asked;
+            self.step = self.plugin.frame_step().map(|step| match step {
+                FrameStep::Cpu(step) => step,
+                other => panic!("a CPU step, got {other:?}"),
+            });
+        }
+    }
+
+    fn touch(&self, ctx: &Ctx) -> Touch {
+        self.step.as_ref().map_or(Touch::Nothing, |step| step.touch(ctx))
+    }
+
+    fn process(&mut self, frame: &mut Frame) {
+        if let Some(step) = &mut self.step {
+            step.process(frame, &self.ctx);
         }
     }
 
@@ -119,7 +138,7 @@ impl Rig {
             let rgba: Vec<u8> = rgb.data.chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
             let mut frame = Frame::new(W as u32, H as u32, PixelFormat::Rgba, rgba);
             frame.time_ns = now;
-            self.step.process(&mut frame, &self.ctx);
+            self.process(&mut frame);
             let posted: Vec<(String, Value)> = self.host.posted.lock().unwrap().drain(..).collect();
             for (token, data) in posted {
                 self.event(Event::Posted { owner: "colour_grading".into(), token, data });
@@ -167,13 +186,28 @@ fn without_a_stream_the_button_says_so_and_measures_nothing() {
 #[test]
 fn the_step_does_nothing_and_costs_nothing_until_asked() {
     let r = Rig::new("ready");
-    assert_eq!(r.step.touch(&r.ctx), Touch::Nothing);
+    assert_eq!(r.touch(&r.ctx), Touch::Nothing);
     let mut r = r;
     r.ui("auto-clicked", vec![]);
     r.people_seen(&Scene::default());
-    assert_eq!(r.step.touch(&r.ctx), Touch::Reads);
+    assert_eq!(r.touch(&r.ctx), Touch::Reads);
     let other = Ctx { source: "somewhere else".into(), mask: None };
-    assert_eq!(r.step.touch(&other), Touch::Nothing);
+    assert_eq!(r.touch(&other), Touch::Nothing);
+}
+
+#[test]
+fn the_step_is_only_handed_over_while_auto_measures() {
+    let mut r = Rig::new("ready");
+    assert!(r.plugin.frame_step().is_none() && r.step.is_none(), "nothing is measured, so pictures can stay on the card");
+    r.ui("auto-clicked", vec![]);
+    assert!(r.step.is_some(), "the stream is given the step");
+    r.show(&Scene::default(), green().as_ref(), 16);
+    assert!(r.shown("auto-busy") == json!(false) && r.step.is_none(), "it's taken back once the look is done");
+    r.event(Event::PictureMeasureRequested { token: "t".into() });
+    assert!(r.step.is_some(), "a look asked for from outside needs it too");
+    r.plugin.on_stream_stop(&mut r.host);
+    r.settle();
+    assert!(r.step.is_none(), "it's taken back when the stream ends first");
 }
 
 #[test]
@@ -266,7 +300,7 @@ fn a_stream_that_stops_ends_the_measurement() {
     r.plugin.on_stream_stop(&mut r.host);
     assert_eq!(r.shown("auto-busy"), json!(false));
     assert!(r.calls("want_people Auto colour grading false") == 1 && !r.host.is_scheduled("auto_timeout"));
-    assert_eq!(r.step.touch(&r.ctx), Touch::Nothing);
+    assert_eq!(r.touch(&r.ctx), Touch::Nothing);
     assert!(r.plugin.grade().is_identity());
 }
 
@@ -293,7 +327,7 @@ fn people_who_are_too_old_for_the_frame_leave_no_face() {
         let rgba: Vec<u8> = rgb.data.chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
         let mut frame = Frame::new(W as u32, H as u32, PixelFormat::Rgba, rgba);
         frame.time_ns = now;
-        r.step.process(&mut frame, &r.ctx);
+        r.process(&mut frame);
         let posted: Vec<(String, Value)> = r.host.posted.lock().unwrap().drain(..).collect();
         for (token, data) in posted {
             r.event(Event::Posted { owner: "colour_grading".into(), token, data });
@@ -385,7 +419,7 @@ fn a_measurement_that_was_restarted_while_a_frame_was_looked_at_keeps_the_new_on
     let rgba: Vec<u8> = rgb.data.chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
     let mut frame = Frame::new(W as u32, H as u32, PixelFormat::Rgba, rgba);
     frame.time_ns = 1_000_000_000;
-    r.step.process(&mut frame, &Restarts(Ctx { source: SOURCE.into(), mask: None }, shared.clone()));
+    r.step.as_mut().unwrap().process(&mut frame, &Restarts(Ctx { source: SOURCE.into(), mask: None }, shared.clone()));
     assert!(shared.running());
     let m = shared.take().expect("the new measurement still has its measurer");
     assert_eq!(m.frames, 0, "the old frame was not put in the new run");
@@ -445,10 +479,10 @@ fn it_asks_for_people_even_while_vision_is_off_and_waits_for_the_first_answer() 
     assert_eq!(r.calls("want_people Auto colour grading true"), 1);
     assert!(r.host.is_scheduled("auto_hold") && !r.host.is_scheduled("auto_timeout"));
     // frames before the first answer are not looked at
-    assert_eq!(r.step.touch(&r.ctx), Touch::Nothing);
+    assert_eq!(r.touch(&r.ctx), Touch::Nothing);
     r.show(&Scene::default(), green().as_ref(), 1);
     assert!(r.host.is_scheduled("auto_timeout") && !r.host.is_scheduled("auto_hold"));
-    assert_eq!(r.step.touch(&r.ctx), Touch::Reads);
+    assert_eq!(r.touch(&r.ctx), Touch::Reads);
     r.show(&Scene::default(), green().as_ref(), 15);
     assert!(r.plugin.last_auto().unwrap().0.face.is_some(), "the face came in once vision answered");
     assert!(r.plugin.grade().tint > 5.0);
@@ -468,7 +502,7 @@ fn vision_that_never_answers_still_grades_from_the_whole_picture() {
         let rgba: Vec<u8> = rgb.data.chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
         let mut frame = Frame::new(W as u32, H as u32, PixelFormat::Rgba, rgba);
         frame.time_ns = now;
-        r.step.process(&mut frame, &r.ctx);
+        r.process(&mut frame);
         let posted: Vec<(String, Value)> = r.host.posted.lock().unwrap().drain(..).collect();
         for (token, data) in posted {
             r.event(Event::Posted { owner: "colour_grading".into(), token, data });

@@ -1,7 +1,7 @@
 // Setup's cards in Settings. Joined after parts.slint, which has the
 // imports. Texts with blanks, and the ones that change with what the system says, come filled from Rust.
 
-// The cameras Add camera set up, for streaming several cameras at once: there only while there are any, hanging from the row above
+// The cameras the Cameras window set up, for streaming several cameras at once: there only while there are any, hanging from the row above
 component ExtraCameraRows inherits UnfoldGroup {
     in property <color> hue;
     in property <bool> shown;
@@ -24,6 +24,19 @@ component ExtraCameraRows inherits UnfoldGroup {
         }
     }
     StatusRow { text: shown ? root.text : ""; kind: root.kind; detail: root.text; }
+}
+
+// What the kernel module's row can do
+component ModuleButtons inherits HorizontalLayout {
+    in property <string> load-tip;
+    callback check-clicked;
+    callback load-clicked;
+    callback unload-clicked;
+    spacing: Theme.gap;
+    alignment: end;
+    Button { text: @tr("Check"); shrinks: true; clicked => { root.check-clicked(); } }
+    Button { text: @tr("Load"); shrinks: true; tip: @tr("Load"); tip-detail: load-tip; clicked => { root.load-clicked(); } }
+    Button { text: @tr("Unload"); shrinks: true; tip: @tr("Unload"); tip-detail: load-tip; clicked => { root.unload-clicked(); } }
 }
 
 // Virtual camera, on Virtual camera & phone: the kernel module on Linux, the driver and adb on Windows, and extra cameras
@@ -90,6 +103,17 @@ export component VirtualCameraSettings inherits Card {
     hue: Theme.plugin-hue("streaming");
 
     if linux: UnfoldGroup {
+        // The buttons go under the row's name where its words and theirs don't fit side by side
+        property <bool> own-line: self.width > 0px && words.preferred-width + Theme.u(14 + 2 * 4 + 3 * 2 * 6) + 2 * Theme.gap > self.width;
+        Rectangle {
+            width: 0px;
+            height: 0px;
+            words := HorizontalLayout {
+                visible: false;
+                Text { text: @tr("Kernel module"); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; accessible-role: none; }
+                for word in [@tr("Check"), @tr("Load"), @tr("Unload")]: Text { text: word; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; accessible-role: none; }
+            }
+        }
         RailRow {
             icon: Icons.chip;
             label: @tr("Kernel module");
@@ -98,13 +122,11 @@ export component VirtualCameraSettings inherits Card {
             named: true;
             hue: root.hue;
             keywords: @tr("search" => "v4l2loopback linux virtual camera driver load unload check status not ready /dev/video missing fix modprobe");
-            HorizontalLayout {
-                spacing: Theme.gap;
-                alignment: end;
-                Button { text: @tr("Check"); shrinks: true; clicked => { root.check-clicked(); } }
-                Button { text: @tr("Load"); shrinks: true; tip: @tr("Load"); tip-detail: load-tip; clicked => { root.load-clicked(); } }
-                Button { text: @tr("Unload"); shrinks: true; tip: @tr("Unload"); tip-detail: load-tip; clicked => { root.unload-clicked(); } }
-            }
+            if !own-line: ModuleButtons { load-tip: root.load-tip; check-clicked => { root.check-clicked(); } load-clicked => { root.load-clicked(); } unload-clicked => { root.unload-clicked(); } }
+        }
+        if own-line: RailRow {
+            has-icon: false;
+            ModuleButtons { load-tip: root.load-tip; check-clicked => { root.check-clicked(); } load-clicked => { root.load-clicked(); } unload-clicked => { root.unload-clicked(); } }
         }
         StatusRow { text: v4l-text; kind: v4l-kind; detail: v4l-text; }
         CommandRow { command: v4l-command; copy(c) => { root.copy(c); } }

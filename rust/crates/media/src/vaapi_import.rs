@@ -2,7 +2,7 @@
 
 use ash::vk;
 use ffmpeg_sys_next as ff;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::os::fd::{BorrowedFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -52,6 +52,8 @@ pub(crate) struct Stream {
     pub(crate) path: crate::transfers::PathNote,
     live: AtomicUsize,
     download: Mutex<Option<crate::ffmpeg::Codec>>,
+    /// The decoder's surfaces as textures: it goes round the same few, so each is opened once.
+    opened: Mutex<Option<Opened>>,
     #[cfg(test)]
     forced: Mutex<Option<&'static str>>,
 }
@@ -81,6 +83,45 @@ impl Stream {
             return Err(why.into());
         }
         work().inspect_err(|why| self.disable(why))
+    }
+}
+
+/// The surfaces of one decoder pool that a card has open.
+struct Opened {
+    device: wgpu::Device,
+    pool: AvBuffer,
+    textures: HashMap<usize, [wgpu::Texture; 2]>,
+}
+
+/// A reference that keeps a decoder pool, and so what its surface numbers mean.
+struct AvBuffer(*mut ff::AVBufferRef);
+
+// SAFETY: FFmpeg's buffer references are thread safe, and this one is only compared and freed
+unsafe impl Send for AvBuffer {}
+
+impl Drop for AvBuffer {
+    fn drop(&mut self) {
+        // SAFETY: made by av_buffer_ref and freed exactly once
+        unsafe { ff::av_buffer_unref(&mut self.0) }
+    }
+}
+
+/// Waits until the decoder is done with a surface, as the export does; false when libva can't be asked, and the surface is exported again instead.
+fn wait_decoded(frame: &ff::AVFrame) -> bool {
+    type Sync = unsafe extern "C" fn(*mut libc::c_void, u32) -> i32;
+    static SYNC: OnceLock<Option<Sync>> = OnceLock::new();
+    // SAFETY: the name is libva's own, loaded with FFmpeg, and the type is its documented one
+    let sync = SYNC.get_or_init(|| unsafe {
+        let at = libc::dlsym(libc::RTLD_DEFAULT, c"vaSyncSurface".as_ptr());
+        (!at.is_null()).then(|| std::mem::transmute::<*mut libc::c_void, Sync>(at))
+    });
+    let Some(sync) = sync else { return false };
+    // SAFETY: a VA-API frame has its pool, device and display for as long as it lives; the display is the first field of AVVAAPIDeviceContext, the surface's number is in data[3]
+    unsafe {
+        let pool = (*frame.hw_frames_ctx).data as *const ff::AVHWFramesContext;
+        let device = (*(*pool).device_ref).data as *const ff::AVHWDeviceContext;
+        let display = *((*device).hwctx as *const *mut libc::c_void);
+        sync(display, frame.data[3] as usize as u32) == 0
     }
 }
 
@@ -145,6 +186,11 @@ impl Surface {
 
     pub(crate) fn disable(&self, why: &str) { self.stream.disable(why); }
 
+    /// Whether the card may still take in this stream's surfaces.
+    pub(crate) fn importable(&self) -> bool {
+        self.stream.enabled()
+    }
+
     pub(crate) fn colour(&self) -> u32 {
         self.colour
     }
@@ -161,6 +207,18 @@ impl Surface {
             let hal = unsafe { device.as_hal::<Vulkan>() }.ok_or("no Vulkan device")?;
             capabilities.lock().unwrap_or_else(|e| e.into_inner()).device(self.node.as_deref(), || same_device(&hal, self.node.as_deref()))?;
             let source = self.frame.lock().unwrap_or_else(|e| e.into_inner());
+            // SAFETY: the lock keeps the retained frame alive; its pool and surface number are only read
+            let (pool, number) = unsafe { ((*source.0).hw_frames_ctx, (*source.0).data[3] as usize) };
+            let mut opened = self.stream.opened.lock().unwrap_or_else(|e| e.into_inner());
+            // SAFETY: both references are live, and the pool they lead to tells them apart
+            let same = opened.as_ref().is_some_and(|o| o.device == *device && unsafe { (*o.pool.0).data == (*pool).data });
+            if !same {
+                *opened = None;
+            }
+            // SAFETY: source's lock keeps the frame alive for the call
+            if let Some(textures) = opened.as_ref().and_then(|o| o.textures.get(&number)).filter(|_| wait_decoded(unsafe { &*source.0 })) {
+                return Ok(textures.clone());
+            }
             // SAFETY: the mapping is private and its source reference stays locked and alive until import has finished.
             let mapped = unsafe {
                 let mapped = AvFrame(ff::av_frame_alloc());
@@ -216,7 +274,11 @@ impl Surface {
                 unsafe { device.create_texture_from_hal::<Vulkan>(texture, &desc, wgpu::TextureUses::RESOURCE | wgpu::TextureUses::COPY_SRC) }
             }).collect();
             self.stream.path.say("stay on the card");
-            Ok(textures.try_into().unwrap_or_else(|_| unreachable!()))
+            let textures: [wgpu::Texture; 2] = textures.try_into().unwrap_or_else(|_| unreachable!());
+            // SAFETY: the pool's reference is live, and the new one is freed by AvBuffer
+            let opened = opened.get_or_insert_with(|| Opened { device: device.clone(), pool: AvBuffer(unsafe { ff::av_buffer_ref(pool) }), textures: HashMap::new() });
+            opened.textures.insert(number, textures.clone());
+            Ok(textures)
         })
     }
 
@@ -242,8 +304,8 @@ impl Surface {
             enc.as_hal_mut::<Vulkan, _, _>(|encoder| {
                 let encoder = encoder.ok_or("no Vulkan command encoder")?;
                 hal.raw_device().cmd_pipeline_barrier(encoder.raw_handle(),
-                    if acquire { vk::PipelineStageFlags::TOP_OF_PIPE } else { vk::PipelineStageFlags::FRAGMENT_SHADER },
-                    if acquire { vk::PipelineStageFlags::FRAGMENT_SHADER } else { vk::PipelineStageFlags::BOTTOM_OF_PIPE },
+                    if acquire { vk::PipelineStageFlags::TOP_OF_PIPE } else { vk::PipelineStageFlags::FRAGMENT_SHADER | vk::PipelineStageFlags::COMPUTE_SHADER },
+                    if acquire { vk::PipelineStageFlags::FRAGMENT_SHADER | vk::PipelineStageFlags::COMPUTE_SHADER } else { vk::PipelineStageFlags::BOTTOM_OF_PIPE },
                     vk::DependencyFlags::empty(), &[], &[], &barriers);
                 Ok(())
             })
@@ -511,6 +573,35 @@ mod tests {
     }
 
     #[test]
+    fn a_card_that_hands_back_empty_pictures_is_noticed_while_they_stay_on_it() {
+        let Some(packets) = testenc::h264(&[70, 120, 180, 90, 100, 110], 256, 144, 1) else { return eprintln!("no H.264 encoder; skipped") };
+        // How many pictures stayed on the card, were refused and were copied off it
+        let run = |forced| {
+            let mut codec = Codec::h264(Some(Hw::Vaapi)).ok()?;
+            codec.surfaces(true);
+            codec.forced = forced;
+            let (mut kept, mut refused) = (0, 0);
+            let ((), costs) = crate::transfers::measurement::measure(|| {
+                for packet in &packets {
+                    codec.parse(packet, |codec, unit| {
+                        codec.decode_newest(unit).unwrap();
+                        match codec.take_newest() {
+                            Ok(picture) => kept += u32::from(picture.is_some_and(|p| p.surface().is_some())),
+                            Err(_) => refused += 1,
+                        }
+                    });
+                }
+            });
+            Some((kept, refused, costs.decoded_down))
+        };
+        let Some((kept, refused, copied)) = run(None) else { return eprintln!("no VA-API device; skipped") };
+        assert!(kept > 3, "{kept}");
+        assert_eq!((refused, copied), (0, 3), "only the first pictures are looked at");
+        let (kept, refused, _) = run(Some((crate::ffmpeg::Forced::Blank, 0))).unwrap();
+        assert!(kept == 0 && refused > 3, "an empty picture got through: {kept} kept, {refused} refused");
+    }
+
+    #[test]
     fn a_stream_that_changes_size_and_matrix_gives_the_copied_pictures_at_sizes_off_the_16_grid() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
         for standard in [Standard::H264, Standard::H265] {
@@ -565,6 +656,175 @@ mod tests {
             assert_eq!(worst, 0, "{matrix}/{range}: the card made other bytes than the CPU");
             let again = decode_surface(&mut codec, &packets).expect("a decoded frame");
             assert_eq!(pipeline.process(again, &NoContext).data, on_card.data, "{matrix}/{range}: a reader in memory gets the same picture");
+        }
+    }
+
+    #[test]
+    fn a_picture_at_the_cameras_size_is_read_where_the_card_put_it_and_is_the_cpus() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::media::{pack_camera_fit, FramePipeline};
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        let camera = pipeline.camera_fit().unwrap();
+        assert!(gpu.lays_out((1920, 1080)), "this card would take the older way");
+        let mut painter = crate::gpu::CardPreview::new(gpu.clone(), 16);
+        // Sizes on and off the 256 wide rows a buffer takes, and a chroma plane that starts partway through a row
+        for (w, h, matrix) in [(1920, 1080, "bt709"), (1080, 1920, "smpte170m"), (854, 480, "bt709"), (642, 362, "bt709")] {
+            let Some(packets) = testenc::hd(Standard::H264, 3, w, h, matrix) else { return eprintln!("no H.264 encoder; skipped") };
+            let mut kept = Vec::new();
+            for packet in &packets {
+                let Some(frame) = decode_surface(&mut codec, std::slice::from_ref(packet)) else { continue };
+                camera.store(pack_camera_fit((w, h)), std::sync::atomic::Ordering::Relaxed);
+                let out = pipeline.process_picture(frame.clone(), &NoContext);
+                let there = out.in_place().expect("a picture the camera can read in place");
+                assert!(frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap().ram.get().is_none(), "{w}x{h}: the CPU converted the picture as well");
+                let preview = painter.paint_picture(&out, 64, 36, None).map(|t| gpu.pixels(&t)).expect("the preview draws it");
+                camera.store(0, std::sync::atomic::Ordering::Relaxed);
+                let plain = pipeline.process_picture(frame.clone(), &NoContext);
+                assert!(plain.in_place().is_none(), "nothing reads the picture, so it stays on the card");
+                let usual = painter.paint_picture(&plain, 64, 36, None).map(|t| gpu.pixels(&t)).unwrap();
+                assert!(preview == usual, "{w}x{h}: the preview differs");
+                kept.push((there, frame.materialise()));
+            }
+            assert_eq!(kept.len(), 3);
+            // Pictures still held when later ones are made keep their own bytes
+            for (there, cpu) in &kept {
+                let mut same = false;
+                assert!(there.surface().unwrap().read(&mut |bytes| same = bytes == cpu.data.as_slice()));
+                assert!(same, "{w}x{h} {matrix}: the card laid out other bytes than the CPU");
+                assert!(there.materialise().data == cpu.data);
+            }
+        }
+    }
+
+    #[test]
+    fn a_turned_or_mirrored_picture_is_laid_out_on_the_card_as_the_cpu_makes_it() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::frame::FrameStage;
+        use telescope_core::host::View;
+        use telescope_core::media::{pack_camera_fit, FramePipeline, StagedStep};
+        use telescope_core::view_step::steps_in;
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        let mut card = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        let mut cpu = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
+        let mut painter = crate::gpu::CardPreview::new(gpu.clone(), 16);
+        let camera = card.camera_fit().unwrap();
+        for (w, h, matrix) in [(1920, 1080, "bt709"), (1920, 1080, "smpte170m"), (1072, 1920, "bt709")] {
+            let Some(packets) = testenc::hd(Standard::H264, 3, w, h, matrix) else { return eprintln!("no H.264 encoder; skipped") };
+            let Some(source) = packets.iter().find_map(|p| decode_surface(&mut codec, std::slice::from_ref(p))) else { panic!("no picture") };
+            let flips = |flip_h, flip_v| View { flip_h, flip_v, ..View::default() };
+            let turn = |degrees| View { rotation: Some(degrees), ..View::default() };
+            for (name, view, crop) in [("quarter", turn(90), 1.0), ("half", turn(180), 1.0), ("back", turn(270), 1.0), ("mirror", flips(true, false), 1.0), ("flip", flips(false, true), 1.0), ("phone zoom", View::default(), 2.0)] {
+                let made = || steps_in(&view, (crop, 0.0, 0.0)).into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect::<Vec<_>>();
+                assert!(!made().is_empty(), "{name}: no step to test");
+                card.set_steps(made());
+                cpu.set_steps(made());
+                let plain = cpu.process(source.materialise(), &NoContext);
+                camera.store(pack_camera_fit((plain.width, plain.height)), std::sync::atomic::Ordering::Relaxed);
+                // Drawn once first, so the next picture comes with planes for the preview
+                let first = card.process_picture(source.clone(), &NoContext);
+                painter.paint_picture(&first, 64, 64, None).expect("the preview draws it from memory");
+                let out = card.process_picture(source.clone(), &NoContext);
+                let there = out.in_place().unwrap_or_else(|| panic!("{w}x{h} {name}: not laid out on the card"));
+                let mut same = false;
+                assert!(there.surface().unwrap().read(&mut |bytes| same = bytes == plain.data.as_slice()));
+                assert!(same, "{w}x{h} {matrix} {name}: other bytes than the CPU's");
+                assert_eq!((out.metadata().width, out.metadata().height), (plain.width, plain.height));
+                assert_eq!(format!("{:?}", out.metadata().geometry), format!("{:?}", plain.geometry), "{name}");
+                let shown = painter.paint_picture(&out, 64, 64, None).map(|t| gpu.pixels(&t)).unwrap();
+                let usual = painter.paint_picture(&telescope_core::media::PipelineFrame::new(plain, None), 64, 64, None).map(|t| gpu.pixels(&t)).expect("the preview draws the CPU's");
+                assert!(shown == usual, "{w}x{h} {name}: the preview differs");
+            }
+        }
+    }
+
+    #[test]
+    fn a_turned_or_mirrored_picture_stays_on_the_card_and_is_the_cpus() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep};
+        use telescope_core::media::{pack_camera_fit, FramePipeline, StagedStep};
+        use telescope_core::orientation::Orientation;
+        if Gpu::shared().is_none() {
+            return eprintln!("no Vulkan device; skipped");
+        }
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        struct Turned(Orientation);
+        impl CpuStep for Turned {
+            fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+                self.0.apply(frame);
+            }
+            fn turns(&self) -> Option<Orientation> {
+                Some(self.0)
+            }
+        }
+        for (w, h) in [(1920, 1080), (642, 362), (854, 480)] {
+            let Some(packets) = testenc::hd(Standard::H264, 1, w, h, "bt709") else { return eprintln!("no H.264 encoder; skipped") };
+            let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+            for way in (0..8).map(|n| Orientation { transpose: n & 1 != 0, flip_x: n & 2 != 0, flip_y: n & 4 != 0 }) {
+                let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+                pipeline.set_steps(vec![StagedStep { owner: "view".into(), stage: FrameStage::View, step: FrameStep::Cpu(Box::new(Turned(way))) }]);
+                assert!(pipeline.surface_wish().unwrap().load(std::sync::atomic::Ordering::Relaxed), "{way:?}: the decoder brings its pictures down");
+                let mut cpu = frame.materialise();
+                way.apply(&mut cpu);
+                let out = pipeline.process_picture(frame.clone(), &NoContext);
+                assert!(out.picture().is_some(), "{w}x{h} {way:?}: the picture didn't stay on the card");
+                let landed = out.land();
+                assert_eq!((landed.width, landed.height), (cpu.width, cpu.height));
+                assert!(landed.data == cpu.data, "{w}x{h} {way:?}: the card made other bytes than the CPU");
+                pipeline.camera_fit().unwrap().store(pack_camera_fit((cpu.width, cpu.height)), std::sync::atomic::Ordering::Relaxed);
+                let there = pipeline.process_picture(frame.clone(), &NoContext).in_place().expect("a picture the camera can read in place");
+                let mut same = false;
+                assert!(there.surface().unwrap().read(&mut |bytes| same = bytes == cpu.data.as_slice()));
+                assert!(same, "{w}x{h} {way:?}: the card laid out other bytes than the CPU");
+            }
+        }
+    }
+
+    #[test]
+    fn a_step_with_nobody_to_hide_leaves_the_picture_on_the_card_and_hides_the_very_next_one() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep};
+        use telescope_core::media::{FramePipeline, StagedStep};
+        if Gpu::shared().is_none() {
+            return eprintln!("no Vulkan device; skipped");
+        }
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        struct Hides(Arc<AtomicBool>);
+        impl CpuStep for Hides {
+            fn hides(&self) -> bool {
+                true
+            }
+            fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
+                !self.0.load(Ordering::SeqCst)
+            }
+            fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+                frame.data_mut().fill(9);
+            }
+        }
+        let somebody = Arc::new(AtomicBool::new(false));
+        let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        pipeline.set_steps(vec![StagedStep { owner: "blur".into(), stage: FrameStage::Privacy, step: FrameStep::Cpu(Box::new(Hides(somebody.clone()))) }]);
+        for hidden in [false, true, false] {
+            let Some(packets) = testenc::hd(Standard::H264, 1, 640, 360, "bt709") else { return eprintln!("no H.264 encoder; skipped") };
+            let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+            let surface = frame.surface().unwrap().clone();
+            somebody.store(hidden, Ordering::SeqCst);
+            let out = pipeline.process_picture(frame, &NoContext);
+            let copied = surface.as_any().downcast_ref::<Surface>().unwrap().ram.get().is_some();
+            assert_eq!((out.picture().is_some(), copied), (!hidden, hidden), "on the card, copied off it");
+            assert_eq!(pipeline.surface_wish().unwrap().load(Ordering::Relaxed), !hidden);
+            assert_eq!(out.land().data.iter().all(|v| *v == 9), hidden);
         }
     }
 
@@ -630,6 +890,52 @@ mod tests {
     }
 
     #[test]
+    fn a_readback_doesnt_take_the_memory_a_picture_was_laid_out_in() {
+        let Some(gpu) = Gpu::shared().filter(|g| !g.is_software()) else { return eprintln!("no graphics card; skipped") };
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        // Wide enough that neither way has gaps between its rows, so both take the same room
+        let Some(packets) = testenc::hd(Standard::H264, 3, 512, 288, "smpte170m") else { return eprintln!("no H.264 encoder; skipped") };
+        let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+        drop(gpu.pack(&frame, &|| false).unwrap());
+        let mut held = gpu.lift(&frame).unwrap();
+        assert!(gpu.land(&mut held).unwrap().data == frame.materialise().data);
+    }
+
+    #[test]
+    fn a_layout_reads_the_decoders_pictures_where_they_are_in_every_encoding_and_turned_every_way() {
+        use telescope_core::orientation::Orientation;
+        use telescope_core::compose::{Backdrop, Drawing, Scene, Tile};
+        use telescope_core::media::PipelineFrame;
+        let Some(gpu) = Gpu::shared().filter(|g| !g.is_software()) else { return eprintln!("no graphics card; skipped") };
+        let tile = |crop, area, border| Tile { source: "a".into(), crop, outer: (area, 0), inner: (area, 0), border, share: 256 };
+        // As it is, halved once and twice in the draw, and more often through passes of its own
+        let tiles = |w: usize, h: usize| vec![tile((0, 0, w, h), (0, 0, w, h), None), tile((0, 0, w, h), (256, 0, w / 5 * 2, h / 5 * 2), None), tile((8, 4, w - 8, h - 4), (256, 104, w / 9 * 2, h / 9 * 2), None), tile((6, 20, w, h), (360, 100, w / 18, h / 18), None)];
+        let mut clips: Vec<(String, Option<Vec<Vec<u8>>>)> = ["bt709", "smpte170m"].iter().map(|m| (m.to_string(), testenc::hd(Standard::H264, 3, 256, 144, m))).collect();
+        clips.extend([("bt709", "pc"), ("smpte170m", "pc"), ("smpte170m", "tv")].iter().map(|(m, r)| (format!("{m} {r}"), testenc::h264_yuv(110, 100, 152, 256, 144, m, r))));
+        for (name, packets) in clips {
+            let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+            codec.surfaces(true);
+            let Some(packets) = packets else { return eprintln!("no H.264 encoder; skipped") };
+            let decoded = decode_surface(&mut codec, &packets).expect("a decoded frame");
+            for way in (0..8).map(|n| Orientation { transpose: n & 1 != 0, flip_x: n & 2 != 0, flip_y: n & 4 != 0 }) {
+                let (name, frame, cpu) = (format!("{name} {way:?}"), way.of_surface(&decoded), way.of(&decoded.materialise()));
+                let scene = Scene::Drawn(Drawing { backdrop: Backdrop::Colour([40, 100, 150]), over: Vec::new(), tiles: tiles(frame.width as usize, frame.height as usize) });
+                let lay = |picture: PipelineFrame| {
+                    let mut held = gpu.compose(&scene, (400, 256), &frame, None, &[("a".into(), picture)], &mut Default::default()).unwrap();
+                    gpu.land(&mut held).unwrap()
+                };
+                let later = PipelineFrame::new(frame.clone(), Some(Arc::new(crate::gpu::LaterFrame::new(gpu.clone(), frame.clone(), Arc::default(), None))));
+                let in_place = lay(later.clone());
+                assert!(later.landed().is_none(), "{name}: read where it was");
+                assert!(in_place.data == lay(cpu.into()).data, "{name}");
+                let packed = gpu.pack(&frame, &|| false).unwrap();
+                assert!(in_place.data == lay(PipelineFrame::new(frame.clone(), Some(Arc::new(packed)))).data, "{name}: one on its way to its own camera");
+            }
+        }
+    }
+
+    #[test]
     fn a_plain_stream_whose_import_is_refused_gets_the_cpus_picture() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};
@@ -670,6 +976,22 @@ mod tests {
             }
             assert_eq!(out.land().data, frame.materialise().data, "picture {i}");
         }
+    }
+
+    /// Old Intel drivers can't copy a picture to memory and only map it.
+    #[test]
+    fn a_picture_left_on_the_card_comes_down_by_mapping_where_the_driver_cant_copy() {
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        let Some(packets) = testenc::h264_hd(1, 256, 144) else { return eprintln!("no H.264 encoder; skipped") };
+        let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+        let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
+        let mut download = Codec::h264(None).unwrap();
+        download.mapping = true;
+        // SAFETY: the surface's lock keeps the picture alive and unchanged
+        let mapped = unsafe { download.download_surface(surface.frame.lock().unwrap().0) }.expect("a mapped picture");
+        assert!(download.mapping, "the plain copy was used");
+        assert_eq!(mapped.data, frame.materialise().data);
     }
 
     #[test]
