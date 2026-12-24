@@ -1640,7 +1640,7 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
-        // The active cards in the bottom bar: with names, the list with several cameras, the menu that hides them, the bar without them and with more stats, and what is left in a narrow window
+        // The active cards in the status bar: with names, the list with several cameras, the menu that hides them, the bar without them and with more stats, and what is left in a narrow window
         Scene::new("main-whats-on", || whats_on(&["background", "framing", "microphone"], 1380.0, "", false)),
         Scene::new("main-whats-on-menu", || whats_on(&["background", "framing", "microphone"], 1380.0, "menu", false)),
         Scene::new("main-whats-on-pins", || whats_on(&["background", "framing", "microphone"], 1100.0, "pins", false)),
@@ -1793,7 +1793,7 @@ pub fn all() -> Vec<Scene> {
     }
     // The controls an AI app changes get an outline for a moment
     scenes.push(Scene::new("mcp-outline", || mcp_scene(Mcp::Changing, Page::Card { plugin: "colour_grading".into() }, CARD_WIDTH)));
-    // The footer says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
+    // The status bar says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
     for (id, live, size) in [("refused-key", false, (1300.0, 760.0)), ("refused-key-live", true, (1300.0, 760.0)), ("refused-key-small", true, SMALLEST)] {
         scenes.push(Scene::new(id, move || refused_key(live, size)));
     }
@@ -1990,7 +1990,7 @@ pub fn all() -> Vec<Scene> {
     ] {
         scenes.push(Scene::new(id, move || picture_editor(did, size)));
     }
-    // The Card order dialog as it opens, after one card moved rail (restart bar up), and with every card on the left rail
+    // The Card order dialog as it opens, after one card moved column (restart bar up), and with every card on the left column
     for (id, how) in [("dialog-card-order", 0), ("dialog-card-order-changed", 1), ("dialog-card-order-one-rail", 2)] {
         scenes.push(Scene::new(id, move || Setup {
             page: Page::Dialog { frame: "DialogFrame".into(), owner: "CardOrderDialog".into() },
@@ -2017,7 +2017,7 @@ pub fn all() -> Vec<Scene> {
         })),
         ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
     }));
-    // The main window as it starts with a saved custom order: microphone moved from the left rail to the right, the phone card to the left
+    // The main window as it starts with a saved custom order: microphone moved from the left column to the right, the phone card to the left
     for (id, width) in [("main-card-order-wide", WIDTH_THREE_COL), ("main-card-order-medium", WIDTH_TWO_COL), ("main-card-order-narrow", 560.0)] {
         scenes.push(Scene::new(id, move || {
             let mut config = main_window_config(true);
@@ -2352,7 +2352,7 @@ fn setup_clip_scenes(line: &str) -> Result<Vec<Scene>, String> {
     ])
 }
 
-/// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state. A state with "_idle" isn't streaming yet.
+/// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state. A state with "_idle" isn't streaming yet, "_on" has settings by plugin to switch some on and "_size" is the window's.
 fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
     lines.lines().filter(|l| !l.trim().is_empty()).enumerate().map(|(i, line)| {
         let state: Value = serde_json::from_str(line).map_err(|e| format!("the phone's state isn't JSON: {e}"))?;
@@ -2360,8 +2360,20 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
             let (mut config, state) = (main_window_config(true), state.clone());
             config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
             config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+            let on = state["_on"].as_object().cloned().unwrap_or_default();
+            if !on.is_empty() {
+                for (plugin, settings) in &on {
+                    config["plugin_configs"][plugin] = settings.clone();
+                }
+                config["selected_device"] = json!("phone-1");
+                config["devices"] = json!({"phone-1": {"plugin_configs": on}});
+                config = with_plugins_on(config, &on.keys().map(String::as_str).collect::<Vec<_>>());
+            }
+            let changes = Changes { vcam_ready: true, every_card: !on.is_empty(), all: !on.is_empty(), ..Changes::default() };
+            let size = |i: usize, usual: f32| state["_size"][i].as_f64().map_or(usual, |v| v as f32);
+            let (width, height) = (size(0, 1640.0), size(1, 740.0));
             let link = SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, ..SceneLink::default() };
-            Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
+            Setup { page: Page::WindowTop, every_optional: on.is_empty(), then: Some(Box::new(move |w| {
                 telescope_shell::scenes::hold_still(w);
                 w.emit(telescope_core::event::Event::PhonesChanged { count: 1 });
                 if state.get("_idle").is_some() {
@@ -2372,7 +2384,7 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
                 w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
                 w.process();
                 telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
-            })), ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, 1640.0, 740.0) }
+            })), ..Setup::window(Some(services_with(link, changes)), config, width, height) }
         }))
     }).collect()
 }
