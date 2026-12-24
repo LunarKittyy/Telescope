@@ -23,7 +23,7 @@ It's off until you switch it on and it opens no network port. Telescope sends no
 2. Switch on **MCP server** under **Extras** and click **Restart now**.
 3. Add Telescope to your AI app.
 
-Telescope notifies you when the first AI app connects.
+Telescope notifies you when the first AI app connects. Switching the plugin off turns every connection away.
 
 ## Add it to an AI app {#adding}
 
