@@ -2275,6 +2275,12 @@ impl FlowHost for Host<'_> {
     fn set_up_slots(&mut self, source_id: &str) {
         self.w.set_up_slots(Some(source_id));
     }
+    fn setting_up_slots(&self) -> bool {
+        self.w.streams.slots.setting_up()
+    }
+    fn slot_came(&mut self, source_id: &str) {
+        self.w.state.borrow_mut().banners.source_is_back(source_id);
+    }
     fn mic_enabled(&self) -> bool {
         let st = self.w.state.borrow();
         // A Microphone plugin that is off leaves its saved "on" behind, which is no mic
