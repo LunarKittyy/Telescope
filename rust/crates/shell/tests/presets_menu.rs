@@ -166,7 +166,7 @@ fn a_hundred_presets_open_fast() {
     let dir = telescope_core::testing::scratch_dir("presets-hundred");
     let file = dir.join(CONFIG_FILENAME);
     let presets: Vec<Value> = (1..=100).map(|n| json!({"name": format!("Preset {n}"), "dial": {"level": n}})).collect();
-    std::fs::write(&file, json!({"version": 3, "plugin_configs": {"presets": {"presets": presets}}}).to_string()).unwrap();
+    std::fs::write(&file, json!({"version": 3, "selected_device": "phone-1", "devices": {"phone-1": {"plugin_configs": {"presets": {"presets": presets}}}}}).to_string()).unwrap();
     let level = Arc::new(Mutex::new(0));
     let plugin_level = level.clone();
     let w = window::build(ConfigFile::at(file), move |_| vec![Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()), Box::new(Dial(plugin_level))], None, None).unwrap();
@@ -186,7 +186,10 @@ fn a_hundred_presets_open_fast() {
     telescope_shell::walk::press(&w.ui, slint::platform::Key::End);
     timed("window", &|| telescope_shell::walk::press(&w.ui, slint::platform::Key::Return));
     rest(&w);
-    timed("last", &|| telescope_shell::walk::press(&w.ui, slint::platform::Key::End));
+    timed("last", &|| {
+        telescope_shell::walk::press(&w.ui, slint::platform::Key::End);
+        w.process();
+    });
     assert_eq!(focused(&w), "Preset 100");
 }
 

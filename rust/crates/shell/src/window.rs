@@ -677,7 +677,9 @@ impl Window {
         let _ = self.ui.set_global_callback("Shortcuts", "choice-chips", move |args| {
             let [SValue::String(action), SValue::String(value), ..] = args else { return SValue::Model(Default::default()) };
             let st = state.borrow();
-            let entry = st.shortcut_menu.iter().flat_map(|(_, b)| b).find(|b| b.action == action.as_str() && b.value == value.as_str());
+            let saved = st.shortcut_menu.iter().flat_map(|(_, b)| b).filter(|b| b.action == action.as_str() && !b.value.is_empty());
+            // Without a choice, the longest there are: how much room a list needs
+            let entry = if value.is_empty() { saved.max_by_key(|b| b.text.chars().count()) } else { saved.into_iter().find(|b| b.value == value.as_str()) };
             let chips = entry.map(|b| crate::keys::key_chips(&b.text)).unwrap_or_default().into_iter().map(|k| SValue::String(k.into())).collect::<Vec<_>>();
             SValue::Model(slint::ModelRc::new(slint::VecModel::from(chips)))
         });

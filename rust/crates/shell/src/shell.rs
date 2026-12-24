@@ -3539,8 +3539,10 @@ mod tests {
             fn get_config(&self) -> Value {
                 json!({"x": self.0.lock().unwrap().len()})
             }
-            fn on_event(&mut self, _h: &mut dyn telescope_core::Host, _e: &Event) {
-                self.0.lock().unwrap().push("last".into());
+            fn on_event(&mut self, _h: &mut dyn telescope_core::Host, e: &Event) {
+                if *e == Event::StreamStopped {
+                    self.0.lock().unwrap().push("last".into());
+                }
             }
         }
         let mut s = state();

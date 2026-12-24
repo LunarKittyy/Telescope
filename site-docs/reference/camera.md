@@ -98,6 +98,21 @@ Layouts you saved for several cameras in one picture aren't part of it. When the
 A preset only changes the source it was saved for.
 {% </fold> %}
 
+{% <upcoming version="5.5.0"> %}
+The button has the name of the preset in use, with **changed** next to it when something was changed since. What Auto framing and automatic exposure do on their own doesn't count. The menu has:
+
+Update
+: Saves how everything is set now in the preset in use. Cards the preset leaves alone stay out of it.
+
+Save as new
+: Saves a new preset for the camera you picked.
+
+Edit presets
+: Opens a window with every preset. Drag them into another order (or Alt and an arrow key), rename, copy or delete them, or give one a keyboard shortcut. A deleted preset can be brought back until you close the window. On the right is what the preset saved, with a switch for each card. A card that is switched off stays the way it is when you pick the preset.
+
+Cards under **All cameras**, like One picture, are off in a new preset, since they change more than its own camera. Switch them on to have the preset bring them back too. This replaces the choice in the Save box.
+{% </upcoming> %}
+
 ## Resolution and frame rate {#resolution-and-fps}
 
 Resolution{{ <button_icon name="grid" /> }}

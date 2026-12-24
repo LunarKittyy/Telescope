@@ -2,7 +2,7 @@
 // questions Save as new asks (a name, and whether to replace a preset). The plugin says which question is open. "Edit presets" opens the window in
 // presets_window.slint, which is part of this source.
 
-import { Theme, Icons, Button, TextField, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, MenuRows, TipLayer, Gone, TopBar, KeyFocus, Shortcuts, PickRow } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Button, TextField, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, MenuRows, KeyCaps, TipLayer, Gone, TopBar, KeyFocus, Shortcuts, PickRow } from "@ui-kit/ui-kit.slint";
 
 export component PresetsHeader inherits HorizontalLayout {
     // For the window: what dropping the word frees, and how much narrower than with it this is now
@@ -140,6 +140,7 @@ export component PresetsHeader inherits HorizontalLayout {
             menu.show();
         }
         // Measure the menu's longest texts: in here, since the header lays out its own children
+        most-keys := KeyCaps { visible: false; keys: Shortcuts.choice-chips("presets.apply", "", Shortcuts.version); }
         name-words := Text { visible: false; text: longest; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
         update-words := Text { visible: false; text: update-text; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
         save-words := Text { visible: false; text: @tr("Save as new"); font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
@@ -161,7 +162,7 @@ export component PresetsHeader inherits HorizontalLayout {
     property <length> room: WindowBox.height > 0px ? max(Theme.u(40), WindowBox.height - root.absolute-position.y - root.below - Theme.u(4)) : 100000px;
     property <length> menu-h: min(root.names-h + root.foot-h, room);
     // Room for the longest name with its keys
-    property <length> menu-w: clamp(max(name-words.preferred-width + Theme.u(56), update-words.preferred-width + Theme.u(20), save-words.preferred-width + Theme.u(20), edit-words.preferred-width + Theme.u(20)),
+    property <length> menu-w: clamp(max(name-words.preferred-width + most-keys.preferred-width + Theme.u(26), update-words.preferred-width + Theme.u(20), save-words.preferred-width + Theme.u(20), edit-words.preferred-width + Theme.u(20)),
         Theme.u(100), max(Theme.u(100), min(Theme.u(220), WindowBox.width > 0px ? WindowBox.width - Theme.u(8) : 100000px)));
     menu := PopupWindow {
         // Under the button, and further left where the window ends before a wide menu does
@@ -229,7 +230,6 @@ export component PresetsHeader inherits HorizontalLayout {
                     padding: Theme.u(2.5);
                     if root.in-use: MenuItem {
                         title: root.update-text;
-                        ticks: names.length > 0;
                         enabled: root.changed-since;
                         current: root.current == 1000;
                         hovered => { root.current = 1000; }
@@ -238,7 +238,6 @@ export component PresetsHeader inherits HorizontalLayout {
                     }
                     MenuItem {
                         title: @tr("Save as new");
-                        ticks: names.length > 0;
                         current: root.current == 1001;
                         hovered => { root.current = 1001; }
                         left => { root.current = -1; }
@@ -246,7 +245,6 @@ export component PresetsHeader inherits HorizontalLayout {
                     }
                     MenuItem {
                         title: @tr("Edit presets");
-                        ticks: names.length > 0;
                         enabled: names.length > 0;
                         current: root.current == 1002;
                         hovered => { root.current = 1002; }
@@ -266,6 +264,8 @@ export component PresetsHeader inherits HorizontalLayout {
         height: WindowBox.cover-h(window.height);
         close-policy: no-auto-close;
         window := PresetsWindow {
+            x: 0px;
+            y: 0px;
             // The plugin shut it (another camera was picked)
             open: root.window-open;
             rows: root.rows;

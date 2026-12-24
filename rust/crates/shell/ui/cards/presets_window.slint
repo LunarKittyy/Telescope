@@ -107,7 +107,7 @@ export component PresetsWindow inherits Rectangle {
     property <length> parts-h: parts.length * Theme.u(17) + (for-all > 0 ? Theme.u(18) : 0px);
     property <length> tools-h: 2 * Theme.row + 2 * Theme.u(5);
     // The same for every preset of a camera, so picking another moves nothing
-    property <length> inside: clamp(two ? tools-h + parts-h : Theme.u(96) + tools-h + parts-h, Theme.u(110), max(Theme.u(110), frame.room - Theme.row - Theme.u(9)));
+    property <length> inside: clamp(two ? tools-h + parts-h : Theme.u(100) + tools-h + parts-h, Theme.u(110), max(Theme.u(110), frame.room - Theme.row - Theme.u(9)));
     property <length> list-w: two ? min(Theme.u(186), (frame.width - 2 * Theme.u(10)) * 0.45) : frame.width - 2 * Theme.u(10);
     property <length> list-h: two ? inside : Theme.u(96);
 
@@ -152,7 +152,7 @@ export component PresetsWindow inherits Rectangle {
             }
             if root.picked >= 0: detail := Rectangle {
                 x: root.two ? root.list-w + Theme.u(8) : 0px;
-                y: root.two ? 0px : root.list-h;
+                y: root.two ? 0px : root.list-h + Theme.u(4);
                 width: parent.width - self.x;
                 height: parent.height - self.y;
                 if !root.renaming: name-text := Text {
@@ -243,7 +243,7 @@ export component PresetsWindow inherits Rectangle {
                     property <bool> scrolls: root.parts-h > self.height + 0.5px;
                     property <length> row-w: self.width - (self.scrolls ? Theme.u(7) : 0px);
                     // The names' column, narrower where there is less room
-                    property <length> label-w: min(Theme.u(84), self.row-w * 0.42);
+                    property <length> label-w: min(Theme.u(102), self.row-w * 0.45);
                     // Tab got to a switch that is scrolled out of sight
                     property <int> reveals: Reveal.count;
                     changed reveals => {

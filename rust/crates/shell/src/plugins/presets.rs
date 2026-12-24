@@ -3,11 +3,10 @@
 //! them with the other per-device settings. Applying one hands each section to its plugin's apply_preset(), which also
 //! sends it to the phone while streaming. The Presets window's rows are the entries by age, so a row keeps its number while it moves.
 
-use telescope_core::i18n::Fields;
 use serde_json::{json, Map, Value};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginLook};
-use telescope_core::i18n::{n_, tr};
+use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::names::{clean_name, py_str};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::ui::{ActionSpec, SlintSource, UiEvent, UiSpec};
@@ -72,8 +71,9 @@ pub fn follow_source(saved: &mut Value, old: &str, new: &str) -> usize {
 }
 
 /// What the header's question is about, while one is open.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 enum Asking {
+    #[default]
     Nothing,
     /// A name for a new preset.
     Name,
@@ -124,12 +124,6 @@ pub struct PresetsPlugin {
     editing: Option<Editing>,
     /// set_config has no host: the header and the actions hear the new presets with the next hook that has one.
     pending: bool,
-}
-
-impl Default for Asking {
-    fn default() -> Self {
-        Asking::Nothing
-    }
 }
 
 impl PresetsPlugin {
@@ -446,7 +440,7 @@ impl PresetsPlugin {
                 let saved = e.preset.get(key_of(&s.name));
                 let words = saved.map(|cfg| host.preset_words(&s.name, cfg)).unwrap_or_default();
                 let there = !words.is_empty() || host.plugin_preset_config(&s.name).is_some_and(|now| !host.preset_words(&s.name, &now).is_empty());
-                there.then(|| json!({"plugin": s.name, "title": tr(&s.title), "icon": s.icon, "group": s.group, "words": words, "on": !words.is_empty()}))
+                there.then(|| json!({"plugin": s.name, "title": tr(&s.title), "icon": s.icon, "group": s.group, "words": sentence(&words), "on": !words.is_empty()}))
             };
             let list = |all: bool| sections.iter().filter(move |s| s.presets_for_all == all).filter_map(part).collect::<Vec<_>>();
             let (own, all) = (list(false), list(true));
@@ -551,10 +545,18 @@ impl PresetsPlugin {
     }
 }
 
-/// The plugins that go in presets, in registration order, with how people see them.
+/// With a capital first letter, whichever word comes first.
+fn sentence(words: &str) -> String {
+    let mut chars = words.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+/// The plugins that go in presets with how people see them: the ones every preset has first, then in registration order.
 fn sections(host: &dyn Host) -> Vec<PluginLook> {
     let looks = host.plugin_looks();
-    host.preset_plugins().into_iter().map(|name| looks.iter().find(|l| l.name == name).cloned().unwrap_or(PluginLook { title: name.clone(), name, ..Default::default() })).collect()
+    let mut all: Vec<PluginLook> = host.preset_plugins().into_iter().map(|name| looks.iter().find(|l| l.name == name).cloned().unwrap_or(PluginLook { title: name.clone(), name, ..Default::default() })).collect();
+    all.sort_by_key(|l| KEYS.iter().position(|(plugin, _)| *plugin == l.name).unwrap_or(KEYS.len()));
+    all
 }
 
 impl Plugin for PresetsPlugin {

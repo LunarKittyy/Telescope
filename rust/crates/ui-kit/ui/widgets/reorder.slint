@@ -148,7 +148,7 @@ export struct PickRow {
 }
 
 component PickListRow inherits Rectangle {
-    in property <PickRow> row;
+    in property <PickRow> entry;
     in property <string> shortcut;
     in property <bool> picked;
     in property <bool> focused;
@@ -162,7 +162,7 @@ component PickListRow inherits Rectangle {
     callback drag-started(length);
     callback drag-moved(length, length);
     callback drag-ended;
-    property <[string]> keys: shortcut != "" && !row.gone ? Shortcuts.choice-chips(shortcut, row.title, Shortcuts.version) : [];
+    property <[string]> keys: shortcut != "" && !entry.gone ? Shortcuts.choice-chips(shortcut, entry.title, Shortcuts.version) : [];
     place := Settle { to: (root.held ? root.held-y : root.to) / 1px; snap: root.held; }
     y: round(place.value * 1px / 1phx) * 1phx;
     z: root.held ? 10 : 0;
@@ -176,8 +176,8 @@ component PickListRow inherits Rectangle {
     drop-shadow-offset-y: root.held ? Theme.u(1) : 0px;
     drop-shadow-color: root.held ? Theme.shadow : transparent;
     accessible-role: list-item;
-    accessible-label: row.title;
-    accessible-description: row.note;
+    accessible-label: entry.title;
+    accessible-description: entry.note;
     accessible-item-selectable: true;
     accessible-item-selected: root.picked;
     accessible-action-default => { root.pick(); }
@@ -195,12 +195,12 @@ component PickListRow inherits Rectangle {
                 alignment: center;
                 KeyCaps { height: Theme.u(8); keys: root.keys; }
             }
-            if row.note != "": Text {
-                text: row.note;
+            if entry.note != "": Text {
+                text: entry.note;
                 font-family: Theme.font;
                 font-size: Theme.small;
                 font-weight: Theme.w-value;
-                color: row.kind == "warn" ? Theme.warn : row.kind == "ok" ? Theme.ok : Theme.ink2;
+                color: entry.kind == "warn" ? Theme.warn : entry.kind == "ok" ? Theme.ok : Theme.ink2;
                 vertical-alignment: center;
                 accessible-role: none;
             }
@@ -208,26 +208,26 @@ component PickListRow inherits Rectangle {
         property <length> words-w: max(0px, side.x - Theme.u(13) - Theme.u(4));
         title-text := Text {
             x: Theme.u(13);
-            y: row.marks.length > 0 ? Theme.u(3) : (parent.height - self.height) / 2 - 1phx;
+            y: entry.marks.length > 0 ? Theme.u(3) : (parent.height - self.height) / 2 - 1phx;
             width: parent.words-w;
-            text: row.title;
+            text: entry.title;
             font-family: Theme.font;
             font-size: Theme.body;
             font-weight: Theme.w-value;
-            color: row.gone ? Theme.dis : Theme.ink;
+            color: entry.gone ? Theme.dis : Theme.ink;
             overflow: elide;
             accessible-role: none;
         }
-        Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? row.title : ""; hover: touch.has-hover && !root.any-held; }
+        Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? entry.title : ""; hover: touch.has-hover && !root.any-held; }
         property <length> mark-w: Theme.icon-small + Theme.u(3);
-        for mark[i] in row.marks: Icon {
+        for mark[i] in entry.marks: Icon {
             visible: (i + 1) * parent.mark-w <= parent.words-w;
             x: Theme.u(13) + i * parent.mark-w;
             y: parent.height - self.height - Theme.u(3.5);
             width: Theme.icon-small;
             height: Theme.icon-small;
             source: Icons.named(mark.icon);
-            tint: row.gone ? Theme.dis : Theme.plugin-hue(mark.group);
+            tint: entry.gone ? Theme.dis : Theme.plugin-hue(mark.group);
         }
     }
     touch := TouchArea {
@@ -344,7 +344,7 @@ export component PickList inherits Rectangle {
                 x: Theme.stroke;
                 width: root.width - 2 * Theme.stroke - (root.scrolls ? Theme.u(5) : 0px);
                 height: root.row-h;
-                row: row;
+                entry: row;
                 shortcut: root.shortcut;
                 picked: root.picked == i;
                 focused: focus.has-focus && root.picked == i;

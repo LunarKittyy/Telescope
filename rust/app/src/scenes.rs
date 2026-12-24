@@ -1879,7 +1879,7 @@ pub fn all() -> Vec<Scene> {
         let mut config = with_presets();
         config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
         Setup {
-            page: Page::Picker { label: "Presets".into(), size: (640.0, 240.0) },
+            page: Page::Picker { label: "Presets".into(), size: (640.0, 300.0) },
             ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 700.0)
         }
     }));
@@ -1902,7 +1902,7 @@ pub fn all() -> Vec<Scene> {
                     }
                     wait(w, 400);
                 })),
-                ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, hotkeys: true, every_card: true, ..Changes::default() })), config, size.0, size.1)
+                ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, hotkeys: true, every_card: true, all: true, ..Changes::default() })), config, size.0, size.1)
             }
         }));
     }

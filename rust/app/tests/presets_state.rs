@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use telescope_core::config::ConfigFile;
-use telescope_core::host::Host;
+use telescope_core::host::{Host, HostView};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::testing::scratch_dir;
 use telescope_core::ui::UiEvent;
@@ -295,8 +295,8 @@ fn what_moves_by_itself_leaves_a_preset_unchanged_and_what_a_person_moves_doesnt
     everyone(&mut s, &state(1600, 40_000_000));
     let i = s.index("framing").unwrap();
     s.call(i, |_, host| {
-        assert!(host.take_view("framing"));
-        host.steer_view("framing", 2.5, 0.4, -0.3);
+        assert!(host.take_view("Auto framing"));
+        host.steer_view("Auto framing", 2.5, 0.4, -0.3);
     });
     s.deliver_events();
     everyone(&mut s, &state(800, 20_000_000));
