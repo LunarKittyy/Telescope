@@ -1,7 +1,7 @@
 // The Microphone card. Texts with blanks come
 // filled from Rust; the Install VB-Cable question is a popup inside the card.
 
-import { Theme, Icons, Icon, Well, Button, Card, RailRow, SwitchRow, Slider, Switch, Tip, TipBody, DialogFrame, DialogButtons, WindowBox, Status, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Well, Button, FocusRing, KeyFocus, Card, RailRow, SwitchRow, Slider, Switch, Tip, TipBody, DialogFrame, DialogButtons, WindowBox, Status, UnfoldGroup, Unfolding, ChoiceField } from "@ui-kit/ui-kit.slint";
 
 // The meter's numbers from the plugin: bar ends and the held marker as 0..1 along it, and which light is on.
 export struct MeterState {
@@ -43,6 +43,23 @@ component LevelMeter inherits Rectangle {
     min-width: Theme.u(42);
     height: Theme.row;
     horizontal-stretch: 1;
+    accessible-role: button;
+    accessible-label: @tr("Level");
+    // The level now, and with the focus on it the one it had then: a screen reader would read out every change
+    property <string> reading: state.muted ? @tr("Muted") : state.readout;
+    property <string> kept;
+    accessible-value: focus.has-focus ? kept : reading;
+    accessible-description: @tr("Yellow: the limiter is holding peaks down. Red: the sound clipped.");
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        focus-gained => { kept = reading; }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; x: -Theme.u(2); width: parent.width + Theme.u(4); height: parent.height + 2 * Theme.stroke; }
     function tone(zone: int) -> color {
         state.muted ? Theme.dis : zone == 2 ? Theme.err : zone == 1 ? Theme.warn : Theme.ok
     }
@@ -92,7 +109,7 @@ component LevelMeter inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-    Tip { says: @tr("Level"); detail: @tr("Yellow: the limiter is holding peaks down. Red: the sound clipped."); hint: @tr("Click to clear"); hover: touch.has-hover; }
+    Tip { says: @tr("Level"); detail: @tr("Yellow: the limiter is holding peaks down. Red: the sound clipped."); hint: @tr("Click to clear"); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
 }
 
 export component MicrophoneCard inherits Card {
@@ -110,6 +127,10 @@ export component MicrophoneCard inherits Card {
     in property <string> mute-text: @tr("Mute");
     in property <string> mute-tip;
     in property <MeterState> meter;
+    // The phone's own microphones by name, when it lists them, and the one in use
+    in property <[string]> inputs;
+    in property <int> input: -1;
+    callback input-picked(int);
     in property <int> gain;
     in property <int> gain-min: -24;
     in property <int> gain-max: 12;
@@ -221,6 +242,18 @@ export component MicrophoneCard inherits Card {
                         horizontal-alignment: right;
                         vertical-alignment: center;
                     }
+                }
+            }
+        // Under the mic's own row, so it needs no icon of its own but a name in front
+        if inputs.length > 0: RailRow {
+                has-icon: false;
+                ChoiceField {
+                    caption: @tr("Phone mic input");
+                    tip: @tr("Phone mic input");
+                    shortcut: "microphone.input";
+                    items: root.inputs;
+                    current: root.input;
+                    picked(i) => { root.input-picked(i); }
                 }
             }
         RailRow {

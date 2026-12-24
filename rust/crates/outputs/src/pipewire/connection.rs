@@ -3,9 +3,9 @@
 
 use super::ffi::{self, CHeld, CoreEvents, Lib, NodeEvents, RegistryEvents, SpaDict, SpaHook};
 use super::pod::{ObjectPod, Scalar, FORMAT_VIDEO_SIZE, PARAM_ENUM_FORMAT, PARAM_FORMAT};
+use super::video;
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_int, c_void, CStr};
-use std::os::fd::{IntoRawFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
@@ -13,7 +13,7 @@ use std::time::Duration;
 /// How long a connection waits for the daemon's first answer.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// A node as the registry lists it, with the properties it was announced with.
+/// A node as the registry lists it, with the properties it was announced with and, once it has said them, all of its own.
 #[derive(Clone, Debug, Default)]
 pub struct Node {
     pub id: u32,
@@ -22,6 +22,10 @@ pub struct Node {
     pub props: Vec<(String, String)>,
     /// The picture size a video node offers, once it has said (a node that offers a range gets its default).
     pub video_size: Option<(u32, u32)>,
+    /// Whether a VideoConsumer can read one of the formats a video node offers, None until it has said any.
+    pub readable: Option<bool>,
+    /// What the program behind it calls itself (application.name), "" when it doesn't say.
+    pub owner: String,
 }
 
 impl Node {
@@ -62,7 +66,21 @@ impl Drop for NodeProxy {
 struct State {
     nodes: BTreeMap<u32, Node>,
     proxies: BTreeMap<u32, NodeProxy>,
+    /// What each program connected to the daemon calls itself, by its id.
+    clients: BTreeMap<u32, String>,
     synced: bool,
+}
+
+impl State {
+    /// A listed node with its owner's name, which can have arrived after it.
+    fn owned(&self, node: &Node) -> Node {
+        let client = node.prop("client.id").and_then(|id| id.parse().ok()).and_then(|id: u32| self.clients.get(&id));
+        Node { owner: client.cloned().unwrap_or_default(), ..node.clone() }
+    }
+
+    fn listed(&self) -> Vec<Node> {
+        self.nodes.values().map(|node| self.owned(node)).collect()
+    }
 }
 
 /// What the loop thread's callbacks reach.
@@ -109,7 +127,7 @@ unsafe impl Sync for Connection {}
 
 static CORE_EVENTS: CoreEvents = CoreEvents { version: 0, info: std::ptr::null(), done: Some(on_core_done), ping: std::ptr::null(), error: Some(on_core_error), remove_id: std::ptr::null(), bound_id: std::ptr::null(), add_mem: std::ptr::null(), remove_mem: std::ptr::null(), bound_props: std::ptr::null() };
 static REGISTRY_EVENTS: RegistryEvents = RegistryEvents { version: 0, global: Some(on_global), global_remove: Some(on_global_remove) };
-static NODE_EVENTS: NodeEvents = NodeEvents { version: 0, info: std::ptr::null(), param: Some(on_node_param) };
+static NODE_EVENTS: NodeEvents = NodeEvents { version: 0, info: Some(on_node_info), param: Some(on_node_param) };
 
 /// Runs a callback body without letting a panic unwind into C.
 fn guarded(body: impl FnOnce()) {
@@ -142,17 +160,28 @@ unsafe extern "C" fn on_core_error(data: *mut c_void, id: u32, _seq: c_int, res:
 
 unsafe extern "C" fn on_global(data: *mut c_void, id: u32, _permissions: u32, kind: *const c_char, _version: u32, props: *const SpaDict) {
     guarded(|| {
+        if kind.is_null() {
+            return;
+        }
         // SAFETY: kind is a NUL-terminated string
-        if kind.is_null() || unsafe { CStr::from_ptr(kind) }.to_bytes() != ffi::PW_TYPE_NODE.as_bytes() {
+        let kind = unsafe { CStr::from_ptr(kind) }.to_bytes();
+        let client = kind == ffi::PW_TYPE_CLIENT.as_bytes();
+        if !client && kind != ffi::PW_TYPE_NODE.as_bytes() {
             return;
         }
         // SAFETY: as on_core_done
         let shared = unsafe { &*(data as *const Shared) };
         // SAFETY: props is valid for this call
         let props = unsafe { ffi::dict_pairs(props) };
+        if client {
+            if let Some((_, name)) = props.into_iter().find(|(k, _)| k == "application.name") {
+                shared.state().clients.insert(id, name);
+            }
+            return;
+        }
         let serial = props.iter().find(|(k, _)| k == "object.serial").and_then(|(_, v)| v.parse().ok()).unwrap_or(0);
         let video = props.iter().any(|(k, v)| k == "media.class" && v.contains("Video"));
-        let node = Node { id, serial, props, video_size: None };
+        let node = Node { id, serial, props, ..Node::default() };
         shared.state().nodes.insert(id, node);
         shared.changed.notify_all();
         if !video {
@@ -180,12 +209,37 @@ unsafe extern "C" fn on_global_remove(data: *mut c_void, id: u32) {
         let shared = unsafe { &*(data as *const Shared) };
         let mut state = shared.state();
         state.nodes.remove(&id);
+        state.clients.remove(&id);
         drop(state.proxies.remove(&id));
         shared.changed.notify_all();
     });
 }
 
-unsafe extern "C" fn on_node_param(data: *mut c_void, _seq: c_int, id: u32, _index: u32, _next: u32, param: *const u8) {
+/// Everything a video node says about itself, of which the registry only passes a few properties on.
+unsafe extern "C" fn on_node_info(data: *mut c_void, info: *const ffi::NodeInfo) {
+    guarded(|| {
+        // SAFETY: info is null or valid for this call
+        let Some(info) = (unsafe { info.as_ref() }) else { return };
+        // SAFETY: the properties are null or valid for this call
+        let said = unsafe { ffi::dict_pairs(info.props) };
+        // SAFETY: as on_node_param
+        let context = unsafe { &*(data as *const NodeContext) };
+        // SAFETY: the Shared outlives the loop thread
+        let shared = unsafe { &*context.shared };
+        let mut state = shared.state();
+        let Some(node) = state.nodes.get_mut(&context.id) else { return };
+        for (key, value) in said {
+            match node.props.iter_mut().find(|(k, _)| *k == key) {
+                Some(known) => known.1 = value,
+                None => node.props.push((key, value)),
+            }
+        }
+        drop(state);
+        shared.changed.notify_all();
+    });
+}
+
+unsafe extern "C" fn on_node_param(data: *mut c_void, _seq: c_int, id: u32, index: u32, _next: u32, param: *const u8) {
     guarded(|| {
         if id != PARAM_ENUM_FORMAT && id != PARAM_FORMAT {
             return;
@@ -194,12 +248,18 @@ unsafe extern "C" fn on_node_param(data: *mut c_void, _seq: c_int, id: u32, _ind
         let context = unsafe { &*(data as *const NodeContext) };
         // SAFETY: param is valid for this call
         let Some(pod) = (unsafe { ObjectPod::from_ptr(param) }) else { return };
-        let Some(Scalar::Rect(width, height)) = pod.prop(FORMAT_VIDEO_SIZE).and_then(|p| p.value.default_value()) else { return };
         // SAFETY: the Shared outlives the loop thread
         let shared = unsafe { &*context.shared };
         let mut state = shared.state();
         if let Some(node) = state.nodes.get_mut(&context.id) {
-            node.video_size = Some((width, height));
+            if let Some(Scalar::Rect(width, height)) = pod.prop(FORMAT_VIDEO_SIZE).and_then(|p| p.value.default_value()) {
+                node.video_size = Some((width, height));
+            }
+            if id == PARAM_ENUM_FORMAT {
+                // The list starts over at 0 when it changes
+                let before = index > 0 && node.readable == Some(true);
+                node.readable = Some(before || video::reads(&pod));
+            }
         }
         shared.changed.notify_all();
     });
@@ -220,15 +280,6 @@ impl Connection {
 
     /// A connection of its own to the default daemon (PIPEWIRE_REMOTE or pipewire-0).
     pub fn connect() -> Result<Arc<Connection>, String> {
-        Connection::open(None)
-    }
-
-    /// A connection to the remote a file descriptor leads to, such as the one the screen cast portal hands over.
-    pub fn connect_fd(fd: OwnedFd) -> Result<Arc<Connection>, String> {
-        Connection::open(Some(fd))
-    }
-
-    fn open(fd: Option<OwnedFd>) -> Result<Arc<Connection>, String> {
         let lib = ffi::lib()?;
         // SAFETY: the loop is made, started and used through libpipewire's own calls, in the order its documentation gives
         unsafe {
@@ -241,10 +292,7 @@ impl Connection {
             let core = if context.is_null() {
                 std::ptr::null_mut()
             } else {
-                match fd {
-                    Some(fd) => (lib.context_connect_fd)(context, fd.into_raw_fd(), std::ptr::null_mut(), 0),
-                    None => (lib.context_connect)(context, std::ptr::null_mut(), 0),
-                }
+                (lib.context_connect)(context, std::ptr::null_mut(), 0)
             };
             if core.is_null() {
                 if !context.is_null() {
@@ -255,7 +303,7 @@ impl Connection {
                 return Err("PipeWire isn't running".into());
             }
             let registry = ffi::core_get_registry(core);
-            let shared = CHeld::new(Shared { lib, state: Mutex::new(State { nodes: BTreeMap::new(), proxies: BTreeMap::new(), synced: false }), changed: Condvar::new(), dead: AtomicBool::new(false), registry: AtomicUsize::new(registry as usize) });
+            let shared = CHeld::new(Shared { lib, state: Mutex::new(State { nodes: BTreeMap::new(), proxies: BTreeMap::new(), clients: BTreeMap::new(), synced: false }), changed: Condvar::new(), dead: AtomicBool::new(false), registry: AtomicUsize::new(registry as usize) });
             let core_hook = CHeld::new(SpaHook::new());
             let registry_hook = CHeld::new(SpaHook::new());
             let data = shared.as_ptr().cast::<c_void>();
@@ -290,12 +338,13 @@ impl Connection {
 
     /// Every node the daemon lists now.
     pub fn nodes(&self) -> Vec<Node> {
-        self.listing().state().nodes.values().cloned().collect()
+        self.listing().state().listed()
     }
 
     /// One node, if it's still there.
     pub fn node(&self, id: u32) -> Option<Node> {
-        self.listing().state().nodes.get(&id).cloned()
+        let state = self.listing().state();
+        state.nodes.get(&id).map(|node| state.owned(node))
     }
 
     /// Runs `body` with the loop locked, which is what any call into a PipeWire object from another thread needs.
@@ -326,10 +375,10 @@ impl Connection {
     pub fn wait_for_nodes(&self, timeout: Duration, ready: impl Fn(&[Node]) -> bool) -> bool {
         let shared = self.listing();
         let (state, _) = shared.changed.wait_timeout_while(shared.state(), timeout, |s| {
-            let nodes: Vec<Node> = s.nodes.values().cloned().collect();
+            let nodes = s.listed();
             !ready(&nodes) && !self.is_dead()
         }).unwrap_or_else(|e| e.into_inner());
-        let nodes: Vec<Node> = state.nodes.values().cloned().collect();
+        let nodes = state.listed();
         drop(state);
         ready(&nodes)
     }

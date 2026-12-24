@@ -3,24 +3,27 @@
 //!
 //! The device opens https://<this computer>:<port>/#<token> and allows the camera. Browsers only allow that on HTTPS
 //! (or localhost), so the server has the self-signed certificate core's Web shares, which the browser warns about
-//! once. The token is new every time the server starts. The page then opens a WebSocket here, which says the browser
-//! is there and carries the WebRTC offer and answer, the settings and the page's stats; the camera and mic themselves
-//! go over WebRTC (rtc.rs).
+//! once. The page then opens a WebSocket here, which says the browser is there and carries the WebRTC offer and answer,
+//! the settings and the page's stats; the camera and mic themselves go over WebRTC (rtc.rs).
 //!
-//! Several browsers can connect at once. Each page keeps an id of its own (in the browser's storage), so a reload or a
-//! second tab on the same device takes over that browser's feed, while another device gets a feed of its own.
+//! The token says which camera a browser is: each saved camera has its own, which the plugin hands over with
+//! set_cameras. It goes in a header both times, never in the address, which browsers print in their consoles. A newer connection with a camera's token takes its feed over, so two devices with different links
+//! never touch each other's camera. Wrong tokens are answered ever more slowly.
 
-use super::feed::{BrowserFeed, BrowserHub, Sent, DEFAULT_ID};
+use super::feed::{BrowserFeed, BrowserHub, Device, Sent, DEFAULT_ID};
 use super::rtc::{RtcMaker, RtcSession};
 use super::ws::{self, Closed, WsConnection};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::net::TcpListener;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
-use telescope_core::web::{Certificate, PageHandler, Reply, Request, Serve, ServerStats, Socket, Step, Upgrade, Web, WebServer};
+use telescope_core::web::{Certificate, NamedCertificates, PageHandler, Reply, Request, Serve, ServerStats, Socket, Step, Upgrade, Web,
+                         WebServer};
 
 pub const BROWSER_PORT: u16 = 7481;
 /// Browsers answer pings by themselves, so a page that's quiet but there isn't closed as idle.
@@ -36,17 +39,44 @@ pub const CLOSE_FULL: u16 = 4001;
 /// New link: this code doesn't work any more, so the page stops instead of retrying.
 pub const CLOSE_NEW_LINK: u16 = 4002;
 
+/// What the first wrong token costs; each one after doubles it up to MAX_PENALTY, until a quiet spell forgives them.
+const PENALTY: Duration = Duration::from_millis(250);
+const MAX_PENALTY: Duration = Duration::from_secs(4);
+const FORGIVEN_AFTER: Duration = Duration::from_secs(60);
+
+/// The socket's subprotocol. The page offers its link's secret as a second one.
+pub const PROTOCOL: &str = "telescope";
+
 const PAGE: &[u8] = include_bytes!("../../web/index.html");
 const SCRIPT: &[u8] = include_bytes!("../../web/app.js");
+
+/// A saved camera as the server knows it: the feed its browser goes into and the secret in its link.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Camera {
+    pub id: String,
+    pub token: String,
+}
+
+/// A connection open now.
+struct Connected {
+    /// The token it came with, which ends it once no camera has it.
+    token: String,
+    /// The close code it is to end with, once it's asked to.
+    kicked: Option<u16>,
+}
 
 /// What the server and each connection's thread share.
 struct Shared {
     hub: Arc<BrowserHub>,
-    token: Mutex<String>,
+    cameras: Mutex<Vec<Camera>>,
     on_change: Box<dyn Fn() + Send + Sync>,
     rtc: RtcMaker,
-    /// Connections open now, by an id of their own: the close code each is to end with, once it's asked to.
-    open: Mutex<HashMap<u64, Option<u16>>>,
+    /// Connections open now, by an id of their own.
+    open: Mutex<HashMap<u64, Connected>>,
+    /// Wrong tokens since the last quiet spell, and when the last one came.
+    wrong: Mutex<(u32, Instant)>,
+    /// PENALTY, shorter in tests.
+    penalty: Mutex<Duration>,
     next_id: AtomicU64,
     /// Set by stop(): a connection that was accepted before it and registers after is turned away.
     stopped: AtomicBool,
@@ -54,41 +84,59 @@ struct Shared {
     timings: Mutex<(Duration, Duration)>,
 }
 
+/// The camera with this token. Every one is compared, each in constant time, so the answer's time says nothing.
+fn camera_for<'a>(cameras: &'a [Camera], token: &str) -> Option<&'a Camera> {
+    cameras.iter().fold(None, |found, camera| if token_matches(&camera.token, token) { Some(camera) } else { found })
+}
+
 impl Shared {
     fn token_ok(&self, token: &str) -> bool {
-        token_matches(&self.token.lock().unwrap_or_else(|e| e.into_inner()), token)
+        camera_for(&self.cameras.lock().unwrap_or_else(|e| e.into_inner()), token).is_some()
     }
 
     fn close_all(&self, code: u16) {
         // Each connection's own thread notices within TICK and closes with the code: a socket isn't touched from here
-        for kicked in self.open.lock().unwrap_or_else(|e| e.into_inner()).values_mut() {
-            kicked.get_or_insert(code);
+        for open in self.open.lock().unwrap_or_else(|e| e.into_inner()).values_mut() {
+            open.kicked.get_or_insert(code);
         }
     }
 
     fn kicked(&self, id: u64) -> Option<u16> {
-        self.open.lock().unwrap_or_else(|e| e.into_inner()).get(&id).copied().flatten()
+        self.open.lock().unwrap_or_else(|e| e.into_inner()).get(&id).and_then(|c| c.kicked)
+    }
+
+    /// How long the answer to one more wrong token is held back.
+    fn penalty(&self) -> Duration {
+        let step = *self.penalty.lock().unwrap_or_else(|e| e.into_inner());
+        let mut wrong = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
+        if wrong.1.elapsed() >= FORGIVEN_AFTER {
+            wrong.0 = 0;
+        }
+        wrong.0 = wrong.0.saturating_add(1);
+        wrong.1 = Instant::now();
+        penalty_for(step, wrong.0)
     }
 
     /// One browser's connection, on its own thread, until it ends or a newer one takes over.
-    fn serve_browser(self: &Arc<Self>, sock: Box<dyn Socket>, bid: &str, token: &str) {
+    fn serve_browser(self: &Arc<Self>, sock: Box<dyn Socket>, token: &str) {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        // The token is checked, the feed taken over and the connection counted under the token's lock: a renewal waits for
+        // The token is checked, the feed taken over and the connection counted under the cameras' lock: a new link waits for
         // it, so an old link's late handshake can't replace a feed that the new link's page has already taken over
         let joined = {
-            let ours = self.token.lock().unwrap_or_else(|e| e.into_inner());
-            if !token_matches(&ours, token) {
-                Err(CLOSE_NEW_LINK)
-            } else {
-                // stop() sets the flag before it closes what is open, so a connection is either seen by that or sees the flag
-                let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
-                if self.stopped.load(Ordering::SeqCst) {
-                    Err(CLOSE_GOING_AWAY)
-                } else if let Some((feed, gen)) = self.hub.join_connect(bid) {
-                    open.insert(id, None);
-                    Ok((feed, gen))
-                } else {
-                    Err(CLOSE_FULL)
+            let cameras = self.cameras.lock().unwrap_or_else(|e| e.into_inner());
+            match camera_for(&cameras, token) {
+                None => Err(CLOSE_NEW_LINK),
+                Some(camera) => {
+                    // stop() sets the flag before it closes what is open, so a connection is either seen by that or sees the flag
+                    let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
+                    if self.stopped.load(Ordering::SeqCst) {
+                        Err(CLOSE_GOING_AWAY)
+                    } else if let Some((feed, gen)) = self.hub.join_connect(&camera.id) {
+                        open.insert(id, Connected { token: token.into(), kicked: None });
+                        Ok((feed, gen))
+                    } else {
+                        Err(CLOSE_FULL)
+                    }
                 }
             }
         };
@@ -104,11 +152,13 @@ impl Shared {
         let (mut sent_seq, mut pinged) = (None, Instant::now());
         let (ping_every, idle) = *self.timings.lock().unwrap_or_else(|e| e.into_inner());
         let tick = |send: &mut dyn FnMut(&[u8]) -> Result<(), Closed>| -> Result<(), Closed> {
-            if !feed.current(gen) {
-                return Err(Closed("replaced".into()));
-            }
+            // The feed is looked at first: whoever ends a link marks the connection before it moves the feed on
+            let current = feed.current(gen);
             if self.kicked(id).is_some() {
                 return Err(Closed("ended here".into()));
+            }
+            if !current {
+                return Err(Closed("replaced".into()));
             }
             let (seq, mut cfg) = feed.page_config();
             if sent_seq != Some(seq) {
@@ -165,7 +215,9 @@ impl Shared {
         let msg = msg.as_object()?;
         match msg.get("type").and_then(Value::as_str) {
             Some("hello") => {
-                feed.note_hello(gen, &clean(msg.get("device"), 48), &clean(msg.get("mic_error"), 160));
+                let word = |key: &str| telescope_core::names::clean_name(&clean(msg.get(key), 40));
+                let device = Device { browser: word("browser"), system: word("system"), model: word("model") };
+                feed.note_hello(gen, device, &clean(msg.get("mic_error"), 160));
                 (self.on_change)();
                 None
             }
@@ -219,6 +271,11 @@ fn token_matches(ours: &str, token: &str) -> bool {
     !token.is_empty() && token.len() == ours.len() && token.bytes().zip(ours.bytes()).fold(0u8, |d, (a, b)| d | (a ^ b)) == 0
 }
 
+/// step, then twice it, four times... up to MAX_PENALTY.
+fn penalty_for(step: Duration, wrong: u32) -> Duration {
+    step.saturating_mul(1 << wrong.saturating_sub(1).min(16)).min(MAX_PENALTY)
+}
+
 /// The page's stats, kept to numbers and a known limit.
 fn sent_of(msg: &serde_json::Map<String, Value>) -> Sent {
     let number = |key: &str| {
@@ -235,11 +292,7 @@ fn clean(value: Option<&Value>, limit: usize) -> String {
     text.chars().filter(|c| !c.is_control() && !matches!(c, '<' | '>' | '\u{2028}' | '\u{2029}')).take(limit).collect()
 }
 
-/// A browser id as its page keeps one, or the default for a page that sends none (or nonsense).
-fn browser_id(raw: &str) -> String {
-    let ok = (8..=40).contains(&raw.len()) && raw.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
-    if ok { raw.into() } else { DEFAULT_ID.into() }
-}
+const EXPIRED: &str = "This link doesn't work any more. Get the new one from Telescope on the computer.";
 
 struct Handler(Arc<Shared>);
 
@@ -247,13 +300,21 @@ impl PageHandler for Handler {
     fn handle(&self, request: &Request, stats: &ServerStats) -> Reply {
         match request.path() {
             "/ws" => {
-                if !websocket_request(request) {
-                    // The page asks this way why its socket fails: an old code is told apart from a link that works
-                    let old = request.param("token").is_some_and(|token| !self.0.token_ok(token));
-                    return if old { Reply::text(403, "This link has expired. Scan the code on the computer again.") } else { Reply::text(400, "WebSocket only") };
+                let token = offered_token(request);
+                let wrong = token.is_none_or(|token| !self.0.token_ok(token));
+                let mut reply = if websocket_request(request) {
+                    stats.note(Step::Refused);
+                    Reply::text(403, EXPIRED)
+                } else if wrong && token.is_some() {
+                    // The page asks this way why its socket fails: an old link is told apart from one that works
+                    Reply::text(403, EXPIRED)
+                } else {
+                    Reply::text(400, "WebSocket only")
+                };
+                if wrong {
+                    reply.hold = self.0.penalty();
                 }
-                stats.note(Step::Refused);
-                Reply::text(403, "This link has expired. Scan the code on the computer again.")
+                reply
             }
             "/" => {
                 stats.note(Step::Pages);
@@ -265,17 +326,27 @@ impl PageHandler for Handler {
     }
 
     fn upgrade(&self, request: &Request, stats: &ServerStats) -> Option<Upgrade> {
-        if request.path() != "/ws" || !websocket_request(request) || !self.0.token_ok(request.param("token").unwrap_or("")) {
+        let token = offered_token(request).unwrap_or("");
+        if request.path() != "/ws" || !websocket_request(request) || !self.0.token_ok(token) {
             return None;
         }
         let key = request.header("Sec-WebSocket-Key")?;
         stats.note(Step::Browsers);
-        let (shared, bid, token) = (self.0.clone(), browser_id(request.param("id").unwrap_or("")), request.param("token").unwrap_or("").to_string());
+        let (shared, token) = (self.0.clone(), token.to_string());
         Some(Upgrade {
             headers: vec![("Upgrade".into(), "websocket".into()), ("Connection".into(), "Upgrade".into()),
-                          ("Sec-WebSocket-Accept".into(), ws::accept_key(key))],
-            run: Box::new(move |sock| shared.serve_browser(sock, &bid, &token)),
+                          ("Sec-WebSocket-Accept".into(), ws::accept_key(key)), ("Sec-WebSocket-Protocol".into(), PROTOCOL.into())],
+            run: Box::new(move |sock| shared.serve_browser(sock, &token)),
         })
+    }
+}
+
+/// The link's secret: a socket offers it as a subprotocol, the page's plain request as a bearer token.
+fn offered_token(request: &Request) -> Option<&str> {
+    if websocket_request(request) {
+        request.header("Sec-WebSocket-Protocol")?.split(',').map(str::trim).find(|p| *p != PROTOCOL)
+    } else {
+        request.header("Authorization")?.strip_prefix("Bearer ")
     }
 }
 
@@ -290,8 +361,13 @@ pub struct BrowserServer {
     shared: Arc<Shared>,
     web: Arc<dyn Web>,
     certificate: Certificate,
+    named: Arc<NamedCertificates>,
+    /// Where the certificates for names are made; none are without it.
+    certificates: Option<PathBuf>,
     want_port: u16,
     host: String,
+    /// The addresses the certificate was last looked at for.
+    addresses: Mutex<Vec<String>>,
     server: Mutex<Option<Box<dyn WebServer>>>,
 }
 
@@ -300,10 +376,12 @@ impl BrowserServer {
     pub fn new(hub: Arc<BrowserHub>, web: Arc<dyn Web>, certificate: Certificate, on_change: impl Fn() + Send + Sync + 'static,
                port: u16, host: &str, rtc: RtcMaker) -> BrowserServer {
         let shared = Arc::new(Shared {
-            hub, token: Mutex::new(crate::util::token_urlsafe(18)), on_change: Box::new(on_change), rtc, open: Mutex::default(),
+            hub, cameras: Mutex::default(), on_change: Box::new(on_change), rtc, open: Mutex::default(),
+            wrong: Mutex::new((0, Instant::now())), penalty: Mutex::new(PENALTY),
             next_id: AtomicU64::new(1), stopped: AtomicBool::new(false), timings: Mutex::new((PING_EVERY, ws::IDLE_TIMEOUT)),
         });
-        BrowserServer { shared, web, certificate, want_port: port, host: host.into(), server: Mutex::new(None) }
+        BrowserServer { shared, web, certificate, named: Arc::default(), certificates: None, want_port: port, host: host.into(),
+                        addresses: Mutex::default(), server: Mutex::new(None) }
     }
 
     pub fn hub(&self) -> &Arc<BrowserHub> {
@@ -323,22 +401,71 @@ impl BrowserServer {
         self.server.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| s.stats())
     }
 
-    pub fn token(&self) -> String {
-        self.shared.token.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    /// The cameras whose links work from now on. A connection whose link is gone from them is ended at once.
+    pub fn set_cameras(&self, cameras: Vec<Camera>) {
+        let mut ours = self.shared.cameras.lock().unwrap_or_else(|e| e.into_inner());
+        for open in self.shared.open.lock().unwrap_or_else(|e| e.into_inner()).values_mut() {
+            if camera_for(&cameras, &open.token).is_none() {
+                open.kicked.get_or_insert(CLOSE_NEW_LINK);
+            }
+        }
+        *ours = cameras;
     }
 
-    pub fn url_for(&self, host: &str) -> String {
-        format!("https://{host}:{}/#{}", self.port(), self.token())
+    /// Makes the certificates for names in this folder.
+    pub fn certificates_in(mut self, folder: PathBuf) -> Self {
+        self.certificates = Some(folder);
+        self
+    }
+
+    /// The DNS names the server is reached by, each given a certificate of its own.
+    pub fn set_names(&self, names: &[String]) {
+        let Some(folder) = &self.certificates else { return };
+        for name in names.iter().filter(|name| self.named.get(name).is_none()) {
+            match self.web.named_certificate(folder, name) {
+                Ok(certificate) => self.named.insert(name, certificate),
+                Err(e) => log::warn!("Browser camera: no certificate for a name of this computer: {e}"),
+            }
+        }
+    }
+
+    /// This computer's addresses now. A new one gets the certificate made again, for connections from here on.
+    pub fn set_addresses(&self, hosts: &[String]) {
+        let Some(folder) = &self.certificates else { return };
+        let mut looked = self.addresses.lock().unwrap_or_else(|e| e.into_inner());
+        if *looked == hosts {
+            return;
+        }
+        match self.web.certificate(folder, hosts) {
+            Ok(certificate) => {
+                self.named.insert("", certificate);
+                *looked = hosts.to_vec();
+            }
+            Err(e) => log::warn!("Browser camera: no certificate for this computer's new address: {e}"),
+        }
     }
 
     pub fn token_ok(&self, token: &str) -> bool {
         self.shared.token_ok(token)
     }
 
-    /// Make the old link stop working (and drop whoever used it).
-    pub fn new_token(&self) {
-        *self.shared.token.lock().unwrap_or_else(|e| e.into_inner()) = crate::util::token_urlsafe(18);
-        self.shared.close_all(CLOSE_NEW_LINK);
+    /// What the first wrong token costs from now on.
+    pub fn set_penalty(&self, step: Duration) {
+        *self.shared.penalty.lock().unwrap_or_else(|e| e.into_inner()) = step;
+    }
+
+    /// A server that had to take another port moves back to its own once that's free and nothing is connected: saved
+    /// links name the port. True if it moved.
+    pub fn reclaim_port(&self) -> bool {
+        let fell_back = self.stats().is_some_and(|s| s.fell_back);
+        let busy = !self.shared.open.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        let host = if self.host.is_empty() { "0.0.0.0" } else { self.host.as_str() };
+        // Looked at before stopping, so a port that's still taken doesn't move this one to yet another
+        if !fell_back || busy || TcpListener::bind((host, self.want_port)).is_err() {
+            return false;
+        }
+        self.stop();
+        self.start().is_ok()
     }
 
     /// How often a page is pinged and how long one that's quiet lasts, for connections from now on.
@@ -349,7 +476,7 @@ impl BrowserServer {
     pub fn start(&self) -> Result<(), String> {
         let serve = Serve { port: self.want_port, host: self.host.clone(), label: "Browser camera".into() };
         self.shared.stopped.store(false, Ordering::SeqCst);
-        let server = self.web.serve(&self.certificate, &serve, Arc::new(Handler(self.shared.clone())))?;
+        let server = self.web.serve_named(&self.certificate, self.named.clone(), &serve, Arc::new(Handler(self.shared.clone())))?;
         *self.server.lock().unwrap_or_else(|e| e.into_inner()) = Some(server);
         Ok(())
     }

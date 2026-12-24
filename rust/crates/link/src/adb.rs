@@ -6,6 +6,7 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 use telescope_core::adb::{parse_devices, Device, Limits, Ran};
+use telescope_core::forwards;
 use telescope_core::i18n::tr;
 
 pub const PAIR_BROADCAST_ACTION: &str = "com.telescope.action.PAIR";
@@ -186,10 +187,15 @@ fn server_first(cmd: &[String], ensure_server: &dyn Fn(), execute: &dyn Fn(&[Str
     execute(cmd)
 }
 
+/// Bytes kept of what adb says. Its longest answers are a few kilobytes.
+const MAX_OUTPUT: usize = 1 << 20;
+/// Characters of a phone's model name. Real ones are under 40.
+const MAX_MODEL: usize = 100;
+
 fn execute(cmd: &[String], timeout: Duration, input: Option<&[u8]>) -> Outcome {
     let Some((program, args)) = cmd.split_first() else { return (-1, String::new(), "nothing to run".into()) };
-    // All of what it says, however long that takes to arrive once it ended
-    let limits = Limits { time: timeout, drain: Duration::MAX, output: usize::MAX, stop: None };
+    // What it says may take any time to arrive once it ended
+    let limits = Limits { time: timeout, drain: Duration::MAX, output: MAX_OUTPUT, stop: None };
     match telescope_core::adb::run(telescope_core::adb::command(program, args), input, &limits) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (-1, String::new(), format!("Not found: {program}")),
         Err(e) => (-1, String::new(), e.to_string()),
@@ -338,7 +344,7 @@ impl Adb {
     /// The phone's own model name, which `adb devices -l` mangles; "" if adb can't say.
     pub fn model(&self, serial: &str) -> String {
         let (rc, out, _) = self.run(Some(serial), &["shell", "getprop", "ro.product.model"], Duration::from_secs(5));
-        if rc == 0 { out.trim().to_string() } else { String::new() }
+        if rc == 0 { out.trim().lines().next().unwrap_or_default().chars().take(MAX_MODEL).collect() } else { String::new() }
     }
 
     /// Serials of devices that accepted USB debugging.
@@ -358,21 +364,40 @@ impl Adb {
         if rc != 0 {
             return None;
         }
-        out.trim().lines().last()?.trim().parse().ok()
+        let local = out.trim().lines().last()?.trim().parse().ok()?;
+        if let Some(serial) = serial {
+            forwards::made(serial, false, &format!("tcp:{local}"), &format!("tcp:{remote_port}"));
+        }
+        Some(local)
     }
 
     pub fn unforward(&self, port: u16, serial: Option<&str>) {
-        self.run(serial, &["forward", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        let (rc, _, _) = self.run(serial, &["forward", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        if let (0, Some(serial)) = (rc, serial) {
+            forwards::gone(serial, false, &format!("tcp:{port}"));
+        }
     }
 
     /// The phone's own localhost:port tunnelled to this machine's, so a USB-only phone reaches the pairing server.
     pub fn reverse(&self, port: u16, serial: Option<&str>) -> (bool, String) {
         let (rc, _, err) = self.run(serial, &["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")], RUN_TIMEOUT);
+        if let (0, Some(serial)) = (rc, serial) {
+            forwards::made(serial, true, &format!("tcp:{port}"), &format!("tcp:{port}"));
+        }
         if rc == 0 { (true, format!("Port {port} reversed")) } else { (false, err) }
     }
 
     pub fn unreverse(&self, port: u16, serial: Option<&str>) {
-        self.run(serial, &["reverse", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        let (rc, _, _) = self.run(serial, &["reverse", "--remove", &format!("tcp:{port}")], RUN_TIMEOUT);
+        if let (0, Some(serial)) = (rc, serial) {
+            forwards::gone(serial, true, &format!("tcp:{port}"));
+        }
+    }
+
+    /// Runs adb with these words for the record of forwards. Its output, or None when it failed.
+    pub fn ask(words: &[&str]) -> Option<String> {
+        let (rc, out, _) = Adb::system().run(None, words, RUN_TIMEOUT);
+        (rc == 0).then_some(out)
     }
 
     /// Pushes the base64 pairing offer to the Telescope app only; whether adb managed, not whether the phone got it.
@@ -446,7 +471,7 @@ mod tests {
     #[test]
     fn a_refusing_or_absent_server_means_run_adb_instead() {
         assert!(devices_from_server(serve_once(b"000chost:devices", b"FAIL0000"), Duration::from_secs(2), false).is_none());
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let closed = telescope_core::testing::free_port();
         assert!(devices_from_server(closed, Duration::from_secs(1), false).is_none());
         assert_eq!(plain_devices(&words(&["/usr/bin/adb", "devices"])), Some(false));
         assert_eq!(plain_devices(&words(&["adb", "devices", "-l"])), Some(true));
@@ -671,6 +696,8 @@ mod tests {
         assert_eq!(adb.model("phone-1"), "SM-G975F");
         assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone-1", "shell", "getprop", "ro.product.model"])]);
         assert_eq!(fake((1, String::new(), "error: device offline".into())).0.model("phone-1"), "");
+        assert_eq!(fake((0, "SM-G975F\nmore\n".into(), String::new())).0.model("phone-1"), "SM-G975F");
+        assert_eq!(fake((0, "é".repeat(5000), String::new())).0.model("phone-1"), "é".repeat(100), "it has to fit the list of phones");
     }
 
     #[test]
@@ -740,6 +767,13 @@ mod tests {
         let cmd = words(&["cat"]);
         assert_eq!(execute(&cmd, Duration::from_secs(5), Some(b"hello\n")), (0, "hello\n".into(), String::new()));
         assert_eq!(execute(&cmd, Duration::from_secs(5), None), (0, String::new(), String::new()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_very_long_answer_is_cut_and_the_command_still_ends_well() {
+        let (rc, out, _) = execute(&words(&["sh", "-c", "head -c 5000000 /dev/zero | tr '\\0' a"]), Duration::from_secs(20), None);
+        assert_eq!((rc, out.len()), (0, MAX_OUTPUT));
     }
 
     #[test]

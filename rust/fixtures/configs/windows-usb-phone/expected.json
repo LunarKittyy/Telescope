@@ -377,13 +377,13 @@
       "mobcam": {},
       "browser_camera": {
         "address": "192.168.1.10",
-        "fps": 30,
-        "known": {
-          "aaaaaaaaaaaaaaaaaaaaaaaa": {
-            "name": "Safari on iPad",
-            "seen": 1793000000.0
+        "cameras": [
+          {
+            "id": "browser:aaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Safari on iPad"
           }
-        },
+        ],
+        "fps": 30,
         "size": "720p"
       },
       "cinema": {

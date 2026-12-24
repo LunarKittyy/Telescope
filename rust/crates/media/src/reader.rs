@@ -9,11 +9,12 @@
 //! decoder is given next always decodes cleanly:
 //! - age: once the oldest packet has waited STALE_AFTER, everything before the newest keyframe in the queue is dropped (by whichever thread notices
 //!   first). With no keyframe in the queue the feed is asked for one (about once a second, then less often while it stays unanswered) and the queue
-//!   carries on as it was until it comes. Nothing is dropped before the first picture is out (the stream's setup may be what's waiting), nor from a
-//!   feed whose packets are slices of a byte stream (packetized).
+//!   carries on as it was until it comes. Nothing is dropped before the first picture is out (the stream's setup may be what's waiting). A feed
+//!   whose packets are slices of a byte stream (packetized) is cut into pictures first (cut.rs), and its parameter sets are never dropped.
 //! - size: a queue holding MAX_QUEUED_BYTES makes the feed-reader thread stop reading until it drains, as the connection pushing back, unless the
 //!   feed took a keyframe request, which gets room to wait for the keyframe.
 
+use crate::cut::{Cutter, Part};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -43,11 +44,14 @@ const KEY_ASK_BACKOFF: Duration = Duration::from_secs(5);
 /// The longest a decoded picture waits to be shown, whatever the feed says.
 const MAX_HOLD: Duration = Duration::from_millis(250);
 
+/// Where a reader gets the time.
+type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
+
 struct Queued {
     packet: Packet,
     /// When the feed-reader thread had it.
     at: Instant,
-    key: bool,
+    part: Part,
     /// When the feed would like it shown (monotonic nanoseconds).
     show_at_ns: Option<u64>,
 }
@@ -58,7 +62,7 @@ struct Queue {
     bytes: u64,
     /// How the feed ended, once the packets before it are gone.
     end: Option<FeedEnd>,
-    /// Packets and bytes dropped for age that the stream's thread hasn't counted yet.
+    /// Pictures and bytes dropped for age that the stream's thread hasn't counted yet.
     dropped: u32,
     dropped_bytes: u64,
     /// The queue is stale and has no keyframe to go to: the feed-reader thread asks for one.
@@ -79,16 +83,33 @@ impl Queue {
         if !self.shown || now.saturating_duration_since(oldest.at) < stale_after {
             return;
         }
-        let Some(key) = self.packets.iter().rposition(|q| q.key).filter(|&i| i > 0) else {
+        let Some(key) = self.packets.iter().rposition(|q| q.part == Part::Key).filter(|&i| i > 0) else {
             self.want_key = true;
             return;
         };
-        let bytes: usize = self.packets.drain(..key).map(|q| q.packet.data.len()).sum();
-        self.bytes -= bytes as u64;
-        self.dropped += key as u32;
-        self.dropped_bytes += bytes as u64;
-        // A packet counts as a frame, which a chunk of TCP's byte stream only roughly is
-        telescope_core::stats::note_drop(DropReason::Paced, key as u64);
+        let from_key = self.packets.split_off(key);
+        let (mut pictures, mut bytes) = (0, 0);
+        // The end of a picture the decoder has the start of stays, and so do parameter sets
+        let mut keep = true;
+        for mut q in std::mem::replace(&mut self.packets, VecDeque::with_capacity(from_key.len())) {
+            match q.part {
+                Part::Rest => {}
+                Part::Setup => keep = true,
+                Part::Picture | Part::Key => (keep, pictures) = (false, pictures + 1),
+            }
+            if keep {
+                // It goes with the keyframe now, so it isn't what the queue is late by
+                q.at = from_key[0].at;
+                self.packets.push_back(q);
+            } else {
+                bytes += q.packet.data.len() as u64;
+            }
+        }
+        self.packets.extend(from_key);
+        self.bytes -= bytes;
+        self.dropped += pictures;
+        self.dropped_bytes += bytes;
+        telescope_core::stats::note_drop(DropReason::Paced, pictures as u64);
     }
 }
 
@@ -99,6 +120,7 @@ struct Shared {
     /// Notified when the queue has been read from, for the feed-reader thread waiting for room.
     room: Condvar,
     stale_after: Duration,
+    clock: Clock,
 }
 
 impl Shared {
@@ -135,6 +157,8 @@ pub struct Reader {
     pending_frames: u32,
     /// A picture has been returned (Queue::shown).
     shown: bool,
+    /// When the last one was.
+    shown_at: Option<Instant>,
 }
 
 /// Ends the feed's blocked read and the wait for a picture's time, for however many copies of it are asked for.
@@ -169,14 +193,14 @@ impl Halt {
 
 impl Reader {
     pub fn new(feed: Box<dyn VideoFeed>, decoder: Box<dyn Decoder>) -> Reader {
-        Reader::with_budget(feed, decoder, STALE_AFTER)
+        Reader::with(feed, decoder, STALE_AFTER, Arc::new(Instant::now))
     }
 
-    fn with_budget(mut feed: Box<dyn VideoFeed>, decoder: Box<dyn Decoder>, stale_after: Duration) -> Reader {
+    fn with(mut feed: Box<dyn VideoFeed>, decoder: Box<dyn Decoder>, stale_after: Duration, clock: Clock) -> Reader {
         let stop: Arc<dyn FeedStopper> = Arc::from(feed.stopper());
         let decoded_flag = feed.decoded_flag();
         let skipped = feed.skipped_frames();
-        let shared = Arc::new(Shared { queue: Mutex::default(), ready: Condvar::new(), room: Condvar::new(), stale_after });
+        let shared = Arc::new(Shared { queue: Mutex::default(), ready: Condvar::new(), room: Condvar::new(), stale_after, clock });
         let decoded = Arc::new(AtomicU32::new(0));
         let (sh, d) = (shared.clone(), decoded.clone());
         let gone = Arc::new(AtomicBool::new(false));
@@ -190,6 +214,7 @@ impl Reader {
             let _counting = counting.as_ref().map(telescope_core::stats::bind);
             let _priority = telescope_core::system::prioritise_thread("frame receive");
             let (mut last_ask, mut can_ask, mut ask_every) = (None::<Instant>, false, KEY_ASK_EVERY);
+            let mut cutter = Cutter::default();
             loop {
                 for _ in 0..d.swap(0, Ordering::Relaxed) {
                     feed.decoded();
@@ -200,11 +225,11 @@ impl Reader {
                 let limit = if can_ask { MAX_QUEUED_BYTES_ASKED } else { MAX_QUEUED_BYTES };
                 let (full, ask) = {
                     let mut q = sh.lock();
-                    q.trim(Instant::now(), sh.stale_after);
+                    q.trim((sh.clock)(), sh.stale_after);
                     (q.bytes > limit, std::mem::take(&mut q.want_key))
                 };
-                if ask && last_ask.is_none_or(|t| t.elapsed() >= ask_every) {
-                    last_ask = Some(Instant::now());
+                if ask && last_ask.is_none_or(|t| (sh.clock)().saturating_duration_since(t) >= ask_every) {
+                    last_ask = Some((sh.clock)());
                     can_ask = feed.request_keyframe();
                     // An ask that goes unanswered is made less often
                     ask_every = (ask_every * 2).min(KEY_ASK_BACKOFF);
@@ -217,21 +242,34 @@ impl Reader {
                 let read = feed.read();
                 match read {
                     Ok(packet) => {
-                        // Slices of a byte stream have no keyframes to land on: cut anywhere, they cut a picture in half
-                        let key = feed.packetized() && feed.is_keyframe(&packet.data);
                         let show_at_ns = feed.show_at_ns();
-                        if key {
+                        let time_ns = packet.time_ns;
+                        let pieces = if feed.packetized() {
+                            vec![(if feed.is_keyframe(&packet.data) { Part::Key } else { Part::Picture }, packet.data)]
+                        } else {
+                            cutter.cut(packet.data)
+                        };
+                        if pieces.iter().any(|(part, _)| *part == Part::Key) {
                             // The one it asked for (or the phone's own) is here: no more room to wait for it, and asks start over
                             (can_ask, ask_every) = (false, KEY_ASK_EVERY);
                         }
                         let mut q = sh.lock();
-                        q.push(Queued { packet, at: Instant::now(), key, show_at_ns });
-                        q.trim(Instant::now(), sh.stale_after);
+                        let at = (sh.clock)();
+                        for (part, data) in pieces {
+                            q.push(Queued { packet: Packet { data, time_ns }, at, part, show_at_ns });
+                        }
+                        q.trim((sh.clock)(), sh.stale_after);
                         drop(q);
                         sh.ready.notify_one();
                     }
                     Err(end) => {
-                        sh.lock().end = Some(end);
+                        let mut q = sh.lock();
+                        let data = cutter.rest();
+                        if !data.is_empty() {
+                            q.push(Queued { packet: Packet { data, time_ns: 0 }, at: (sh.clock)(), part: Part::Rest, show_at_ns: None });
+                        }
+                        q.end = Some(end);
+                        drop(q);
                         sh.ready.notify_all();
                         return;
                     }
@@ -241,20 +279,33 @@ impl Reader {
         if let Err(e) = spawned {
             log::error!("Couldn't start the thread that reads the stream: {e}");
         }
-        Reader { shared, decoded, decoded_flag, skipped, stop, gone, halt: Arc::default(), decoder, max_bytes: MAX_BYTES_WITHOUT_FRAME, pending_bytes: 0, pending_frames: 0, shown: false }
+        Reader { shared, decoded, decoded_flag, skipped, stop, gone, halt: Arc::default(), decoder, max_bytes: MAX_BYTES_WITHOUT_FRAME, pending_bytes: 0, pending_frames: 0, shown: false, shown_at: None }
     }
 
-    /// The next packet read, waiting for one; the end of the feed once the thread has gone.
-    fn next(&mut self) -> Result<Queued, FeedEnd> {
+    fn since(&self, at: Instant) -> Duration {
+        (self.shared.clock)().saturating_duration_since(at)
+    }
+
+    /// The time between two pictures at the stream's own rate, while the last one shown is newer than that and the camera has no use for another yet.
+    fn just_shown(&self) -> Option<Duration> {
+        let fps = telescope_core::stats::current().map_or(0, |s| s.target_fps());
+        let interval = Duration::from_secs(1).checked_div(fps)?;
+        self.shown_at.filter(|at| self.since(*at) < interval * 9 / 10).map(|_| interval)
+    }
+
+    /// The next packet read, waiting for one, and whether a whole newer picture already waits behind it; the end of the feed once the thread has gone.
+    fn next(&mut self) -> Result<(Queued, bool), FeedEnd> {
         let mut q = self.shared.lock();
         loop {
-            q.trim(Instant::now(), self.shared.stale_after);
+            q.trim((self.shared.clock)(), self.shared.stale_after);
             self.pending_frames += std::mem::take(&mut q.dropped);
             self.pending_bytes += std::mem::take(&mut q.dropped_bytes);
             if let Some(next) = q.packets.pop_front() {
                 q.bytes -= next.packet.data.len() as u64;
                 self.shared.room.notify_one();
-                return Ok(next);
+                // The start of the one after it says a picture is whole
+                let newer = q.packets.iter().filter(|q| matches!(q.part, Part::Picture | Part::Key)).nth(1).is_some();
+                return Ok((next, newer));
             }
             if let Some(end) = &q.end {
                 return Err(end.clone());
@@ -276,12 +327,22 @@ impl Reader {
     /// none is waited for; the picture made is still counted and still tells the feed one was decoded.
     fn read_with(&mut self, unseen: bool) -> Result<(Option<Frame>, u64, u32), FeedEnd> {
         loop {
-            let Queued { packet, show_at_ns, .. } = self.next()?;
+            let (Queued { packet, at, show_at_ns, .. }, newer) = self.next()?;
             self.pending_bytes += packet.data.len() as u64;
             if self.pending_bytes > self.max_bytes {
                 return Err(FeedEnd::Error("data that never makes a frame".into()));
             }
-            let decoded = if unseen { self.decoder.decode_unseen(&packet) } else { self.decoder.decode(&packet) };
+            let began = telescope_core::time::monotonic_ns();
+            // Catching up, pictures are shown at the stream's rate and the ones between are only decoded, which the later ones need
+            let overdue = self.just_shown().filter(|_| newer && show_at_ns.is_none());
+            // One that waited longer than that is late because of this computer, not because it came in a bunch
+            let why = if overdue.is_some_and(|interval| self.since(at) > interval) { DropReason::Paced } else { DropReason::Late };
+            let decoded = match (unseen, overdue.is_some()) {
+                (true, _) => self.decoder.decode_unseen(&packet),
+                (false, true) => self.decoder.decode_overdue(&packet),
+                (false, false) => self.decoder.decode(&packet),
+            };
+            telescope_core::stats::note_decoder_busy(telescope_core::time::monotonic_ns().saturating_sub(began));
             self.pending_frames += decoded.count;
             let finished = decoded.count.max(decoded.newest.is_some() as u32);
             telescope_core::stats::note_decoded(finished as u64);
@@ -289,12 +350,16 @@ impl Reader {
             if decoded.newest.is_some() && finished > 1 {
                 telescope_core::stats::note_drop(DropReason::Paced, finished as u64 - 1);
             }
+            if overdue.is_some() && !unseen && decoded.newest.is_none() {
+                telescope_core::stats::note_drop(why, finished as u64);
+            }
             if let Some(skipped) = &self.skipped {
                 let skipped = skipped.swap(0, Ordering::Relaxed);
                 self.pending_frames += skipped;
                 telescope_core::stats::note_drop(DropReason::WaitingForKeyframe, skipped as u64);
             }
             if decoded.newest.is_some() || (unseen && finished > 0) {
+                self.shown_at = Some((self.shared.clock)());
                 if !self.shown {
                     self.shown = true;
                     self.shared.lock().shown = true;
@@ -471,10 +536,9 @@ mod stall_tests {
         }
     }
 
-    /// A decoder stalled on the graphics card for its first packet, noting how much of the feed was read when it came out of it.
+    /// A decoder stalled on the graphics card for its first packet, until the feed has been read to its end.
     struct Stalled {
         reads: Arc<AtomicUsize>,
-        read_by_then: Arc<AtomicUsize>,
         stalled: bool,
     }
 
@@ -482,8 +546,9 @@ mod stall_tests {
         fn decode(&mut self, _packet: &Packet) -> Decoded {
             if !self.stalled {
                 self.stalled = true;
-                std::thread::sleep(Duration::from_millis(300));
-                self.read_by_then.store(self.reads.load(Ordering::SeqCst), Ordering::SeqCst);
+                while self.reads.load(Ordering::SeqCst) <= 20 {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
             }
             Decoded { newest: None, count: 0 }
         }
@@ -492,15 +557,74 @@ mod stall_tests {
         }
     }
 
+    /// Hands out a packet every `every`, like a live camera or a link that carries less.
+    struct Paced {
+        every: Duration,
+        next: Instant,
+    }
+
+    impl VideoFeed for Paced {
+        fn read(&mut self) -> Result<Packet, FeedEnd> {
+            std::thread::sleep(self.next.saturating_duration_since(Instant::now()));
+            self.next += self.every;
+            Ok(Packet { data: vec![1; 100], time_ns: 0 })
+        }
+        fn stopper(&self) -> Box<dyn FeedStopper> {
+            Box::new(NoStop)
+        }
+    }
+
+    /// A decoder that takes this long over every picture.
+    struct Takes(Duration);
+
+    impl Decoder for Takes {
+        fn decode(&mut self, _packet: &Packet) -> Decoded {
+            std::thread::sleep(self.0);
+            Decoded { newest: Some(Frame::dark(2, 2, telescope_core::frame::PixelFormat::I420)), count: 1 }
+        }
+        fn hardware(&self) -> bool {
+            false
+        }
+    }
+
+    /// What the stats say of a 30 fps stream after a few seconds of this feed and decoder.
+    fn streamed(every_ms: u64, decode_ms: u64) -> telescope_core::stats::SourceSnapshot {
+        let hub = telescope_core::stats::Hub::new();
+        let stats = hub.register("phone", 0);
+        stats.set_target_fps(30);
+        let _counting = telescope_core::stats::bind(&stats);
+        let feed = Paced { every: Duration::from_millis(every_ms), next: Instant::now() };
+        let mut r = Reader::new(Box::new(feed), Box::new(Takes(Duration::from_millis(decode_ms))));
+        let mut last = None;
+        for _ in 0..4 {
+            let until = Instant::now() + Duration::from_secs(1);
+            while Instant::now() < until {
+                let f = r.read().unwrap();
+                stats.received(f.count as u64, f.bytes);
+            }
+            last = hub.snapshot_at(telescope_core::time::monotonic_ns(), None, None).sources.pop();
+        }
+        last.unwrap()
+    }
+
+    #[test]
+    fn a_slow_decoder_counts_as_the_computer_and_a_slow_link_does_not() {
+        // Both bring about 11 of 30 pictures a second, and neither sheds any
+        let run = |every_ms, decode_ms| std::thread::spawn(move || streamed(every_ms, decode_ms));
+        let (decoder, link, neither) = (run(33, 90), run(90, 5), run(33, 5));
+        let (decoder, link, neither) = (decoder.join().unwrap(), link.join().unwrap(), neither.join().unwrap());
+        assert!(decoder.computer_is_slow() && decoder.decoder_is_slow(), "{:?}", decoder.series);
+        assert!(!link.computer_is_slow(), "{:?}", link.series);
+        assert!(!neither.computer_is_slow(), "{:?}", neither.series);
+    }
+
     #[test]
     fn the_feed_keeps_being_read_while_the_decoder_stalls() {
         let reads = Arc::new(AtomicUsize::new(0));
-        let read_by_then = Arc::new(AtomicUsize::new(0));
-        let decoder = Stalled { reads: reads.clone(), read_by_then: read_by_then.clone(), stalled: false };
+        let decoder = Stalled { reads: reads.clone(), stalled: false };
         let mut r = Reader::new(Box::new(Counting { reads, limit: 20 }), Box::new(decoder));
+        // The decoder sits on the first packet until the rest is read. Without the thread that would hang here
         assert!(matches!(r.read(), Err(FeedEnd::Closed)));
-        // Without the thread, only the one packet would have been read by the time the decoder was out of its stall
-        assert!(read_by_then.load(Ordering::SeqCst) > 20, "{}", read_by_then.load(Ordering::SeqCst));
     }
 
     /// A feed with more data than the queue holds that notes when it is dropped, which is when the connection closes.
@@ -524,15 +648,14 @@ mod stall_tests {
     #[test]
     fn dropping_the_reader_with_a_full_queue_lets_go_of_the_feed() {
         let closed = Arc::new(AtomicBool::new(false));
-        let r = Reader::new(Box::new(Flood(closed.clone())), Box::new(Stalled { reads: Arc::default(), read_by_then: Arc::default(), stalled: true }));
+        let r = Reader::new(Box::new(Flood(closed.clone())), Box::new(Stalled { reads: Arc::default(), stalled: true }));
         // Long enough for the queue to fill and the thread to start waiting on it
         std::thread::sleep(Duration::from_millis(200));
         drop(r);
-        let until = std::time::Instant::now() + Duration::from_secs(5);
-        while !closed.load(Ordering::SeqCst) && std::time::Instant::now() < until {
+        // One that kept the feed open would hang here
+        while !closed.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert!(closed.load(Ordering::SeqCst), "the feed-reader thread kept the feed open");
     }
 }
 
@@ -710,12 +833,44 @@ mod age_tests {
         Packet { data: vec![0, 0, 0, 1, if key { 0x65 } else { 0x41 }, id, 0, 0], time_ns: 0 }
     }
 
-    /// Hands out its packets at once, then (while `then` has any) one every `gap`; a keyframe asked for comes next, with the end after it.
-    struct Scripted {
-        now: Vec<Packet>,
-        then: Vec<Packet>,
-        gap: Duration,
+    /// Time that only moves when a test says so.
+    #[derive(Clone)]
+    struct Still(Arc<Mutex<Instant>>);
+
+    impl Still {
+        fn new() -> Still {
+            Still(Arc::new(Mutex::new(Instant::now())))
+        }
+        fn go(&self, time: Duration) {
+            *self.0.lock().unwrap() += time;
+        }
+        fn clock(&self) -> Clock {
+            let now = self.0.clone();
+            Arc::new(move || *now.lock().unwrap())
+        }
+    }
+
+    /// How far a feed was read, which a decoder can wait for.
+    #[derive(Clone, Default)]
+    struct Told {
+        /// Every packet it had is queued.
+        out: Arc<AtomicBool>,
+        ended: Arc<AtomicBool>,
         asked: Arc<AtomicUsize>,
+    }
+
+    fn wait(flag: &AtomicBool) {
+        while !flag.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Hands out its packets at once, then nothing more, or when it goes on small ones until a keyframe is asked for: that comes next, with
+    /// the end after it.
+    struct Scripted {
+        packets: VecDeque<Packet>,
+        goes_on: bool,
+        told: Told,
         key_wanted: bool,
         ended: bool,
         show_first_at: Option<u64>,
@@ -723,36 +878,35 @@ mod age_tests {
     }
 
     impl Scripted {
-        fn new(now: Vec<Packet>, then: Vec<Packet>, gap: Duration) -> (Scripted, Arc<AtomicUsize>) {
-            let asked = Arc::new(AtomicUsize::new(0));
-            (Scripted { now, then, gap, asked: asked.clone(), key_wanted: false, ended: false, show_first_at: None, show: None }, asked)
+        fn new(packets: Vec<Packet>) -> (Scripted, Told) {
+            let told = Told::default();
+            (Scripted { packets: packets.into(), goes_on: false, told: told.clone(), key_wanted: false, ended: false, show_first_at: None, show: None }, told)
         }
     }
 
     impl VideoFeed for Scripted {
         fn read(&mut self) -> Result<Packet, FeedEnd> {
-            if self.ended {
-                return Err(FeedEnd::Closed);
-            }
-            if !self.now.is_empty() {
+            if let Some(packet) = self.packets.pop_front() {
                 self.show = self.show_first_at.take();
-                return Ok(self.now.remove(0));
+                return Ok(packet);
+            }
+            self.told.out.store(true, Ordering::SeqCst);
+            if self.ended || !self.goes_on {
+                self.told.ended.store(true, Ordering::SeqCst);
+                return Err(FeedEnd::Closed);
             }
             if std::mem::take(&mut self.key_wanted) {
                 self.ended = true;
                 return Ok(packet(99, true));
             }
-            if self.then.is_empty() {
-                return Err(FeedEnd::Closed);
-            }
-            std::thread::sleep(self.gap);
-            Ok(self.then.remove(0))
+            std::thread::sleep(Duration::from_millis(1));
+            Ok(packet(50, false))
         }
         fn stopper(&self) -> Box<dyn FeedStopper> {
             Box::new(NoStop)
         }
         fn request_keyframe(&mut self) -> bool {
-            self.asked.fetch_add(1, Ordering::SeqCst);
+            self.told.asked.fetch_add(1, Ordering::SeqCst);
             self.key_wanted = true;
             true
         }
@@ -763,10 +917,9 @@ mod age_tests {
 
     #[test]
     fn a_stop_ends_the_wait_for_a_pictures_time() {
-        let (mut feed, _) = Scripted::new(vec![packet(0, true)], vec![], Duration::ZERO);
+        let (mut feed, told) = Scripted::new(vec![packet(0, true)]);
         feed.show_first_at = Some(u64::MAX);
-        let (decoder, _) = logging(Duration::ZERO);
-        let mut reader = Reader::new(Box::new(feed), Box::new(decoder));
+        let (mut reader, _) = stalling(Box::new(feed), &told);
         let stop = reader.stopper();
         let stopping = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(30));
@@ -776,10 +929,12 @@ mod age_tests {
         stopping.join().unwrap();
     }
 
-    /// Notes which packets it was given and when, and sits on the `stall_at`th for `stall`. Packets numbered below `silent_until` give no picture.
+    /// Notes which packets it was given, and takes 400 ms for the `stall_at`th, in which the feed is read to its end. Packets numbered
+    /// below `silent_until` give no picture.
     struct Logging {
-        got: Arc<Mutex<Vec<(u8, Instant)>>>,
-        stall: Duration,
+        got: Arc<Mutex<Vec<u8>>>,
+        time: Still,
+        told: Told,
         stall_at: usize,
         silent_until: u8,
     }
@@ -788,11 +943,13 @@ mod age_tests {
         fn decode(&mut self, packet: &Packet) -> Decoded {
             let stalls = {
                 let mut got = self.got.lock().unwrap();
-                got.push((packet.data[5], Instant::now()));
+                got.push(packet.data[5]);
                 got.len() == self.stall_at
             };
             if stalls {
-                std::thread::sleep(self.stall);
+                wait(&self.told.out);
+                self.time.go(Duration::from_millis(400));
+                wait(&self.told.ended);
             }
             if packet.data[5] < self.silent_until {
                 return Decoded { newest: None, count: 0 };
@@ -804,23 +961,28 @@ mod age_tests {
         }
     }
 
-    /// Stalls on its second packet, after the first has given a picture (what's queued is only dropped once the stream is showing).
-    fn logging(stall: Duration) -> (Logging, Arc<Mutex<Vec<(u8, Instant)>>>) {
-        let got = Arc::new(Mutex::new(Vec::new()));
-        (Logging { got: got.clone(), stall, stall_at: 2, silent_until: 0 }, got)
+    /// A reader with a budget of 150 ms, whose decoder stalls on its second packet, after the first has given a picture (what's queued is only
+    /// dropped once the stream is showing).
+    fn stalling(feed: Box<dyn VideoFeed>, told: &Told) -> (Reader, Arc<Mutex<Vec<u8>>>) {
+        stalling_at(feed, told, 2, 0)
     }
 
-    fn ids(got: &Mutex<Vec<(u8, Instant)>>) -> Vec<u8> {
-        got.lock().unwrap().iter().map(|g| g.0).collect()
+    fn stalling_at(feed: Box<dyn VideoFeed>, told: &Told, stall_at: usize, silent_until: u8) -> (Reader, Arc<Mutex<Vec<u8>>>) {
+        let (got, time) = (Arc::new(Mutex::new(Vec::new())), Still::new());
+        let decoder = Logging { got: got.clone(), time: time.clone(), told: told.clone(), stall_at, silent_until };
+        (Reader::with(feed, Box::new(decoder), Duration::from_millis(150), time.clock()), got)
+    }
+
+    fn ids(got: &Mutex<Vec<u8>>) -> Vec<u8> {
+        got.lock().unwrap().clone()
     }
 
     #[test]
     fn a_stale_backlog_is_dropped_up_to_the_newest_keyframe_and_still_counted() {
         let packets: Vec<Packet> = (0..7).map(|i| packet(i, i == 0 || i == 4)).collect();
         let total: u64 = packets.iter().map(|p| p.data.len() as u64).sum();
-        let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
-        let (decoder, got) = logging(Duration::from_millis(400));
-        let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
+        let (feed, told) = Scripted::new(packets);
+        let (mut r, got) = stalling(Box::new(feed), &told);
         let (mut bytes, mut count) = (0, 0);
         while let Ok(f) = r.read() {
             bytes += f.bytes;
@@ -834,12 +996,11 @@ mod age_tests {
     #[test]
     fn a_stale_queue_with_no_keyframe_is_kept_and_the_feed_is_asked_for_one() {
         let first: Vec<Packet> = (0..3).map(|i| packet(i, i == 0)).collect();
-        let later: Vec<Packet> = (3..30).map(|i| packet(i, false)).collect();
-        let (feed, asked) = Scripted::new(first, later, Duration::from_millis(100));
-        let (decoder, got) = logging(Duration::from_millis(500));
-        let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
+        let (mut feed, told) = Scripted::new(first);
+        feed.goes_on = true;
+        let (mut r, got) = stalling(Box::new(feed), &told);
         while r.read().is_ok() {}
-        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        assert_eq!(told.asked.load(Ordering::SeqCst), 1);
         // Nothing was dropped without a keyframe to land on, and the one that came ended the backlog
         assert_eq!(ids(&got), [0, 1, 99]);
     }
@@ -848,39 +1009,97 @@ mod age_tests {
     fn nothing_is_dropped_before_the_first_picture_is_out() {
         // A TCP phone sends its SPS and PPS once: a decoder that was slow to start (or got only those so far) must still be given them
         let packets: Vec<Packet> = (0..7).map(|i| packet(i, i == 0 || i == 4)).collect();
-        let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
-        let (mut decoder, got) = logging(Duration::from_millis(400));
-        (decoder.stall_at, decoder.silent_until) = (1, 4);
-        let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
+        let (feed, told) = Scripted::new(packets);
+        let (mut r, got) = stalling_at(Box::new(feed), &told, 1, 4);
         while r.read().is_ok() {}
         assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6]);
     }
 
-    #[test]
-    fn a_feed_of_byte_stream_slices_is_never_cut_up_to_a_keyframe() {
-        struct Slices(Scripted);
-        impl VideoFeed for Slices {
-            fn read(&mut self) -> Result<Packet, FeedEnd> {
-                self.0.read()
-            }
-            fn stopper(&self) -> Box<dyn FeedStopper> {
-                Box::new(NoStop)
-            }
-            fn packetized(&self) -> bool {
-                false
-            }
+    /// A feed whose chunks are cut anywhere, like a phone's over TCP.
+    struct Slices(Scripted);
+
+    impl VideoFeed for Slices {
+        fn read(&mut self) -> Result<Packet, FeedEnd> {
+            self.0.read()
         }
-        let packets: Vec<Packet> = (0..7).map(|i| packet(i, i == 0 || i == 4)).collect();
-        let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
-        let (decoder, got) = logging(Duration::from_millis(400));
-        let mut r = Reader::with_budget(Box::new(Slices(feed)), Box::new(decoder), Duration::from_millis(150));
-        while r.read().is_ok() {}
-        assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6]);
+        fn stopper(&self) -> Box<dyn FeedStopper> {
+            Box::new(NoStop)
+        }
+        fn packetized(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_stale_byte_stream_drops_whole_pictures_and_keeps_its_parameter_sets() {
+        let nal = |header: u8, id: u8| vec![0, 0, 0, 1, header, 0x80 | id, 0x55];
+        // Parameter sets that come once, in the middle of what gets dropped, and a chunk that ends inside the keyframe's start code
+        let mut stream: Vec<u8> = [nal(0x65, 0), nal(0x41, 1), nal(0x41, 2), nal(0x41, 3), nal(0x67, 4), nal(0x68, 5), nal(0x65, 6), nal(0x41, 7), nal(0x65, 8), nal(0x41, 9)].concat();
+        let mut chunks = Vec::new();
+        for len in [7, 14, 23, 13] {
+            chunks.push(Packet { data: stream.drain(..len).collect(), time_ns: 0 });
+        }
+        chunks.push(Packet { data: stream, time_ns: 0 });
+        let total: u64 = chunks.iter().map(|p| p.data.len() as u64).sum();
+        let (feed, told) = Scripted::new(chunks);
+        let (mut r, got) = stalling(Box::new(Slices(feed)), &told);
+        let mut bytes = 0;
+        while let Ok(f) = r.read() {
+            bytes += f.bytes;
+        }
+        assert_eq!(ids(&got).iter().map(|id| id & 0x7f).collect::<Vec<_>>(), [0, 1, 4, 5, 8, 9]);
+        assert_eq!(bytes, total);
+    }
+
+    /// A decoder that takes 2 ms and notes which pictures it was asked to hand over.
+    struct Handing(Arc<Mutex<Vec<(u8, bool)>>>, Still);
+
+    impl Decoder for Handing {
+        fn decode(&mut self, packet: &Packet) -> Decoded {
+            self.0.lock().unwrap().push((packet.data[5], true));
+            self.1.go(Duration::from_millis(2));
+            Decoded { newest: Some(Frame::new(2, 2, PixelFormat::I420, vec![0; 6])), count: 1 }
+        }
+        fn decode_overdue(&mut self, packet: &Packet) -> Decoded {
+            self.0.lock().unwrap().push((packet.data[5], false));
+            self.1.go(Duration::from_millis(2));
+            Decoded { newest: None, count: 1 }
+        }
+        fn hardware(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_bunch_is_decoded_whole_but_shown_at_the_streams_rate_with_its_newest_picture() {
+        let hub = telescope_core::stats::Hub::new();
+        let stats = hub.register("phone", 0);
+        let _counting = telescope_core::stats::bind(&stats);
+        let run = |fps: u32| {
+            stats.set_target_fps(fps);
+            let (feed, told) = Scripted::new((0..20).map(|i| packet(i, i == 0)).collect());
+            let (got, time) = (Arc::new(Mutex::new(Vec::new())), Still::new());
+            let mut r = Reader::with(Box::new(feed), Box::new(Handing(got.clone(), time.clone())), STALE_AFTER, time.clock());
+            wait(&told.ended);
+            let mut count = 0;
+            while let Ok(f) = r.read() {
+                count += f.count;
+            }
+            assert_eq!(count, 20);
+            let got = got.lock().unwrap().clone();
+            assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), (0..20).collect::<Vec<_>>(), "every picture is decoded");
+            assert!(got[0].1 && got[19].1, "the first and the newest are shown");
+            got.iter().filter(|g| g.1).map(|g| g.0).collect::<Vec<_>>()
+        };
+        // 40 ms of decoding. At 30 fps the next one is due after 30 ms, and the last two have no whole newer one behind them
+        assert_eq!(run(30), [0, 16, 18, 19]);
+        assert_eq!(run(0).len(), 20, "all of them where the stream's rate isn't known");
+        assert_eq!(stats.totals().decoded, 40);
     }
 
     #[test]
     fn a_sequence_parameter_set_counts_as_a_place_to_start() {
-        let (feed, _) = Scripted::new(vec![], vec![], Duration::ZERO);
+        let (feed, _) = Scripted::new(vec![]);
         assert!(feed.is_keyframe(&[0, 0, 0, 1, 0x67, 1, 2]) && feed.is_keyframe(&[9, 0, 0, 1, 0x65, 1]));
         assert!(!feed.is_keyframe(&[0, 0, 0, 1, 0x41, 1, 2]));
     }
@@ -888,27 +1107,41 @@ mod age_tests {
     #[test]
     fn a_keyframe_in_front_has_nothing_to_drop_up_to() {
         let packets: Vec<Packet> = (0..5).map(|i| packet(i, i == 2)).collect();
-        let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
-        let (decoder, got) = logging(Duration::from_millis(400));
-        let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
+        let (feed, told) = Scripted::new(packets);
+        let (mut r, got) = stalling(Box::new(feed), &told);
         while r.read().is_ok() {}
         // Packet 1 went in front of the stall; the keyframe is the front of what's left, with delta frames only behind it
         assert_eq!(ids(&got), [0, 1, 2, 3, 4]);
     }
 
+    /// Notes when it was last asked.
+    struct Timed(Arc<Mutex<Instant>>);
+
+    impl Decoder for Timed {
+        fn decode(&mut self, _: &Packet) -> Decoded {
+            *self.0.lock().unwrap() = Instant::now();
+            Decoded { newest: Some(Frame::new(2, 2, PixelFormat::I420, vec![0; 6])), count: 1 }
+        }
+        fn hardware(&self) -> bool {
+            false
+        }
+    }
+
     #[test]
     fn a_picture_is_decoded_at_once_and_shown_when_the_feed_wants_it() {
-        let (mut feed, _) = Scripted::new(vec![packet(0, true)], vec![], Duration::ZERO);
-        let began = Instant::now();
-        feed.show_first_at = Some(telescope_core::time::monotonic_ns() + 240_000_000);
-        let (decoder, got) = logging(Duration::ZERO);
-        let mut r = Reader::new(Box::new(feed), Box::new(decoder));
-        assert!(r.read().is_ok());
-        let shown = began.elapsed();
-        let decoded_at = got.lock().unwrap()[0].1.duration_since(began);
-        // Judged against each other, so a busy machine moves both: the wait comes after the decoding, not before it
-        assert!(shown >= Duration::from_millis(230), "{shown:?}");
-        assert!(decoded_at + Duration::from_millis(100) <= shown, "{decoded_at:?} then {shown:?}");
+        let decoded = Arc::new(Mutex::new(Instant::now()));
+        let read = |wanted: u64| {
+            let (mut feed, _) = Scripted::new(vec![packet(0, true)]);
+            feed.show_first_at = Some(wanted);
+            assert!(Reader::new(Box::new(feed), Box::new(Timed(decoded.clone()))).read().is_ok());
+            decoded.lock().unwrap().elapsed()
+        };
+        let soon = telescope_core::time::monotonic_ns() + 120_000_000;
+        read(soon);
+        assert!(telescope_core::time::monotonic_ns() >= soon);
+        // One wanted much later is held for as long as it goes, from when it was decoded and not before
+        let held = read(u64::MAX);
+        assert!(held >= MAX_HOLD, "{held:?}");
     }
 }
 

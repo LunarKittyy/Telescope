@@ -1,11 +1,23 @@
 //! Which Telescope this is: the repo's VERSION file, as the app reads it, for what's sent out (a User-Agent).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 pub fn version() -> &'static str {
     include_str!("../../../../VERSION").trim()
 }
 
+static LINK_NEWEST: AtomicBool = AtomicBool::new(false);
+
+/// Links the newest release's downloads from here on, for pictures of the app that people still see after the next release.
+pub fn link_newest() {
+    LINK_NEWEST.store(true, Ordering::Relaxed);
+}
+
 /// Download link for a file from the release this build belongs to (dev builds use nightly).
 pub fn release_asset_url(name: &str) -> String {
+    if LINK_NEWEST.load(Ordering::Relaxed) {
+        return format!("https://github.com/LunarKittyy/Telescope/releases/latest/download/{name}");
+    }
     asset_url_for(version(), option_env!("TELESCOPE_CHANNEL"), name)
 }
 

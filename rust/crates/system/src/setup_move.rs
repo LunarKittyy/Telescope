@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use telescope_core::admin_start::{Download, NotStarted};
 use telescope_core::i18n::tr;
 
 /// installer/Telescope.iss; never changes.
@@ -437,9 +438,6 @@ pub fn install_with_setup(setup: &Path, old_dir: &Path, build: i64, env: &SetupE
 
 // ── Updating an all-users install ────────────────────────────────────────────
 
-/// What Windows answers when the person says No at the admin prompt (ERROR_CANCELLED).
-const ERROR_CANCELLED: i32 = 1223;
-
 /// What the update says after a No at the admin prompt.
 pub fn declined_text() -> String {
     tr("Windows didn't get permission to update Telescope. Nothing changed. Open the download page to update it yourself, or try again.")
@@ -451,45 +449,34 @@ pub fn not_started_text() -> String {
 }
 
 /// The switches that run the setup silently over an install for all users in directory, and have it start Telescope again once it's done.
+/// Its message boxes stay: Telescope has quit by then, which leaves the setup alone to say that an update failed.
 pub fn admin_setup_args(directory: &Path) -> String {
-    format!("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /RELAUNCH=1 /DIR=\"{}\"", directory.to_string_lossy())
+    format!("/VERYSILENT /NORESTART /SP- /ALLUSERS /RELAUNCH=1 /DIR=\"{}\"", directory.to_string_lossy())
 }
 
 /// What updating in place as admin needs from the computer, so a test can stand in for it.
 pub struct AdminEnv<'a> {
-    /// Starts the program with the arguments as admin and returns once Windows has answered the prompt, without waiting for it to end;
-    /// the Windows error code if it didn't start.
-    pub start: &'a dyn Fn(&Path, &str) -> Result<(), i32>,
+    /// Starts the download as admin and returns once it runs, without waiting for it to end.
+    pub start: &'a dyn Fn(&Download) -> Result<(), NotStarted>,
     /// Whether a stream runs right now.
     pub streaming: &'a dyn Fn() -> bool,
 }
 
-/// Starts the downloaded setup as admin over the install for all users in directory. The setup closes Telescope, replaces its files and
+/// Starts the downloaded setup, which has to hash to sha256, as admin over the install for all users in directory. The setup closes Telescope, replaces its files and
 /// starts it again, so a result with nothing to start means: quit now. Nothing changes when the prompt is answered with No.
-pub fn update_as_admin(setup: &Path, directory: &Path, env: &AdminEnv) -> Result<InstallResult, UpdateError> {
+pub fn update_as_admin(setup: &Path, sha256: &str, directory: &Path, env: &AdminEnv) -> Result<InstallResult, UpdateError> {
     // The setup closes this copy and a stream would go with it
     if (env.streaming)() {
         return Err(UpdateError(tr("A stream started while the update downloaded. Stop streaming and update again.")));
     }
-    match (env.start)(setup, &admin_setup_args(directory)) {
+    match (env.start)(&Download { file: setup, sha256, program: None, args: &admin_setup_args(directory) }) {
         Ok(()) => Ok(InstallResult { relaunch: Vec::new(), skipped: Vec::new() }),
-        Err(ERROR_CANCELLED) => Err(UpdateError(declined_text())),
-        Err(code) => {
-            log::warn!("The setup didn't start as admin: Windows error {code}");
+        Err(NotStarted::Refused) => Err(UpdateError(declined_text())),
+        Err(why) => {
+            log::warn!("The setup didn't start as admin: {why:?}");
             Err(UpdateError(not_started_text()))
         }
     }
-}
-
-/// ShellExecuteW with "runas": the person is asked for admin permission, which a No turns into ERROR_CANCELLED.
-#[cfg(windows)]
-pub fn start_as_admin(program: &Path, args: &str) -> Result<(), i32> {
-    telescope_core::shell_start::shell_start("runas", program, Some(args), None, false)
-}
-
-#[cfg(not(windows))]
-pub fn start_as_admin(_program: &Path, _args: &str) -> Result<(), i32> {
-    Err(50) // ERROR_NOT_SUPPORTED: only Windows has the setup
 }
 
 /// Called once the installed copy has been started from here. Should it not start, this copy is opened again and shouldn't offer that
@@ -554,13 +541,13 @@ fn ours(entry: &Path) -> io::Result<bool> {
     Ok(name.strip_prefix(update_guard::LIB_PREFIX).is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_digit())) && entry.join("PyQt6").is_dir())
 }
 
-/// Whether everything under dir is a kind of file the ui-kit folder is made of: .slint, .svg, .ttf and its licence text.
+/// Whether everything under dir is a kind of file the ui-kit folder is made of: .slint, the .saved windows made from them, .svg, .ttf and its licence text.
 fn only_kit_files(dir: &Path) -> io::Result<bool> {
     for e in std::fs::read_dir(dir)? {
         let path = e?.path();
         let meta = std::fs::symlink_metadata(&path)?;
         let kind = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-        let fine = if meta.is_dir() { only_kit_files(&path)? } else { meta.is_file() && ["slint", "svg", "ttf", "txt"].contains(&kind) };
+        let fine = if meta.is_dir() { only_kit_files(&path)? } else { meta.is_file() && ["slint", "saved", "svg", "ttf", "txt"].contains(&kind) };
         if !fine {
             return Ok(false);
         }
@@ -568,10 +555,13 @@ fn only_kit_files(dir: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// The libraries a release keeps next to the exe: RNNoise, the C++ runtime it and ONNX Runtime need, and FFmpeg's four with their major version in the name.
+/// FFmpeg's libraries as a release names them, each followed by its major version; installer/Telescope.iss removes the same ones.
+const FFMPEG_LIBRARIES: [&str; 5] = ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"];
+
+/// The libraries a release keeps next to the exe: RNNoise, the C++ runtime it and ONNX Runtime need, and FFmpeg's with their major version in the name.
 fn is_our_library(name: &str) -> bool {
     let versioned = |prefix: &str| name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".dll")).is_some_and(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()));
-    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"].into_iter().any(versioned)
+    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || FFMPEG_LIBRARIES.into_iter().any(versioned)
 }
 
 /// Where the adb Telescope downloads goes for this user (adb_download.downloaded_dir): outside the app's folder, so moves leave it alone.
@@ -936,6 +926,9 @@ mod tests {
         let (root, old, new) = two_copies("remove-all");
         write(&old.join("Telescope.apk"), "apk");
         write(&old.join(".update-staging/x"), "x");
+        for file in ["ui-kit.slint", "theme.slint", "icons.slint", "compiled/window.slint.saved"] {
+            write(&old.join("ui-kit").join(file), "kit");
+        }
         let desktop = root.join("Desktop");
         write(&desktop.join("Telescope.lnk"), &old.join(EXE_NAME).to_string_lossy());
         assert!(remove_unzipped_copy(&old, &new, 1, Duration::ZERO, std::slice::from_ref(&desktop)));

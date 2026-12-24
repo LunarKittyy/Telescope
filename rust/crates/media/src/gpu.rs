@@ -11,8 +11,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use telescope_core::gpu_marker::{self, Card};
 use telescope_core::gpu_pick::{self, Api, Candidate, Kind};
-use telescope_core::frame::{Frame, PixelFormat, ShaderStep};
+use telescope_core::frame::{Frame, PersonCut, PixelFormat, ShaderStep};
 use telescope_core::image::{spare_bytes, spare_room};
+use telescope_core::orientation::unturned;
 use telescope_core::shader;
 use telescope_core::time::{monotonic_ns, span};
 use wgpu::naga;
@@ -22,9 +23,12 @@ const BLOCK_CHROMA: u32 = 8;
 /// Set on the convert shader's mode so ToY/ToU/ToV read directly from NV12 planes instead of an RGBA texture.
 #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
 const FROM_NV12: u32 = 64;
+/// Where the convert shader's mode holds how the decoder's picture is turned (core's Orientation, three bits).
+#[cfg(all(target_os = "linux", ffmpeg))]
+const TURNED_SHIFT: u32 = 10;
 /// Set on the convert shader's mode to stretch where it reads by the factors in the first two terms (as f32 bits), for a chroma plane whose half sample over an odd edge isn't a picture.
 const SCALE_UV: u32 = 128;
-const CONVERT: &str = include_str!("shaders/convert.wgsl");
+const CONVERT: &str = concat!(include_str!("shaders/encoding.wgsl"), include_str!("shaders/convert.wgsl"));
 const BLUR: &str = include_str!("shaders/blur.wgsl");
 /// What the blurred copies are worked in: more than 8 bits, so the weighted blur's sums don't band.
 const BLUR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -46,20 +50,34 @@ enum Mode {
 
 /// The most memory the kept textures take: enough for active 4K frame work, with the sizes least recently used dropped first.
 const POOL_BUDGET: usize = 64 * 1024 * 1024;
-const KEPT_DOWNLOADS: usize = 2;
+const KEPT_DOWNLOADS: usize = 8;
 /// The longest a readback waits for the card before the frame goes to the CPU instead.
 const READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 /// The same for a card that is the processor drawing in software (Windows' WARP, llvmpipe): a heavy shader on a big picture really takes that long there, and the wait only ends so a stream isn't stuck for good.
 const SOFTWARE_READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 /// How long one wait on the card lasts before a stop is looked for.
 const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(50);
+/// How many rounds a trial with the person in it takes and the pause between them, near a stream's pace so the card runs as fast as it would for one.
+const WHOLE_TRIAL: usize = 4;
+const WHOLE_TRIAL_APART: std::time::Duration = std::time::Duration::from_millis(16);
 
 #[path = "gpu_tint.rs"]
 mod tint;
 #[path = "gpu_fit.rs"]
 mod fit;
-#[cfg(test)]
-pub(crate) use fit::cpu_fit;
+#[path = "gpu_person.rs"]
+mod person;
+#[path = "gpu_compose.rs"]
+mod compose;
+pub(crate) use compose::Composed;
+#[path = "gpu_later.rs"]
+mod later;
+pub(crate) use later::LaterFrame;
+#[cfg(all(target_os = "linux", ffmpeg))]
+#[path = "gpu_pack.rs"]
+mod pack;
+#[cfg(all(target_os = "linux", ffmpeg))]
+pub(crate) use pack::Packed;
 #[cfg(test)]
 #[path = "gpu_small_tests.rs"]
 mod small_tests;
@@ -112,8 +130,20 @@ pub struct Gpu {
     tint_kit: Mutex<Option<Arc<tint::Kit>>>,
     /// The camera fit's pipeline (gpu_fit.rs), built when a picture is first fitted.
     fit_kit: OnceLock<fit::Kit>,
+    /// What finds people on this card (gpu_person.rs), made when a step first asks for it.
+    person_kit: person::KitCell,
+    /// The layouts' pipelines (gpu_compose.rs), built when several pictures are first put in one.
+    compose_kit: OnceLock<compose::Kit>,
     /// Set once fitting a picture on this card failed: the processor fits them from then on.
     fit_refused: AtomicBool,
+    /// When the preview last drew a picture packed for the camera (gpu_pack.rs).
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    previewed: AtomicU64,
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    pack_kit: OnceLock<pack::Kit>,
+    /// Set once laying a picture out in one pass failed on this card: the older way does it from then on.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    pack_refused: AtomicBool,
     pub adapter_name: String,
     /// Set when the device is lost or wgpu panicked: nothing more goes to this card.
     lost: Arc<AtomicBool>,
@@ -147,7 +177,7 @@ fn tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-/// A pass's picture: read by textureLoad only, so an exact float one binds too.
+/// A picture read by textureLoad only.
 fn loaded_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
@@ -196,12 +226,50 @@ type ImportCapabilities = ();
 pub fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     let have = adapter.features();
     if cfg!(target_os = "linux") {
-        have & wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
+        have & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
     } else if cfg!(windows) {
         let wanted = if adapter.get_info().backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
         if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
     } else {
         wgpu::Features::empty()
+    }
+}
+
+/// The little the frame steps need, and what finding people takes (gpu_person.rs) where the card has it.
+fn frame_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let (has, least) = (adapter.limits(), wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()));
+    if !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::COMPUTE_SHADERS) {
+        return least;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: has.max_storage_buffers_per_shader_stage,
+        max_storage_textures_per_shader_stage: has.max_storage_textures_per_shader_stage,
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_workgroup_storage_size: has.max_compute_workgroup_storage_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..least
+    }
+}
+
+/// `limits` with what laying a picture out for the camera in one compute pass takes (media's gpu_pack.rs), where the device gets the feature for it.
+pub fn layout_limits(limits: wgpu::Limits, adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let has = adapter.limits();
+    if !surface_features(adapter).contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS) || has.max_storage_buffers_per_shader_stage < 1 || has.max_compute_invocations_per_workgroup < 32 {
+        return limits;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage.max(1),
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..limits
     }
 }
 
@@ -354,7 +422,7 @@ impl Gpu {
         let (device, queue) = gpu_marker::marked_while(card, || pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope frames"),
             required_features: surface_features(adapter),
-            required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+            required_limits: layout_limits(frame_limits(adapter), adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
         }))).map_err(|e| e.to_string())?;
@@ -434,7 +502,15 @@ impl Gpu {
             pool: Mutex::new(Pool::new(POOL_BUDGET)),
             tint_kit: Mutex::default(),
             fit_kit: OnceLock::new(),
+            person_kit: OnceLock::new(),
+            compose_kit: OnceLock::new(),
             fit_refused: AtomicBool::new(false),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            previewed: AtomicU64::new(0),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            pack_kit: OnceLock::new(),
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            pack_refused: AtomicBool::new(false),
             adapter_name,
             lost,
             wait_limit,
@@ -513,6 +589,12 @@ impl Gpu {
         self.downloads.lock().unwrap().clear();
         // wgpu only hands the freed memory back to the driver when it is polled
         let _ = self.device.poll(wgpu::PollType::Poll);
+    }
+
+    /// Waits until the card has done everything it was sent, for tests.
+    #[cfg(test)]
+    pub(crate) fn wait_until_idle(&self) {
+        self.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     }
 
     /// How many bytes of textures are kept for the next frame, for tests.
@@ -610,6 +692,7 @@ impl Gpu {
         self.convert_pass_encoded(enc, planes, mode, target, taps, src_size, block_chroma, 0);
     }
 
+    /// taps is the packed picture's width with gpu_pack.rs's bits in `colour`.
     fn convert_pass_encoded(&self, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::TextureView; 3], mode: Mode, target: &wgpu::Texture, taps: u32, src_size: (u32, u32), block_chroma: bool, colour: u32) {
         let mut settings: [u32; 12] = [mode as u32 | if block_chroma { BLOCK_CHROMA } else { 0 } | colour, taps.max(1), src_size.0, src_size.1, 0, 0, 0, 0, 0, 0, 0, 0];
         #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
@@ -665,13 +748,18 @@ impl Gpu {
     }
 
     /// Whether this card is the processor drawing in software (WARP, llvmpipe), where work on the card only costs CPU.
-    pub(crate) fn is_software(&self) -> bool {
+    pub fn is_software(&self) -> bool {
         self.wait_limit == SOFTWARE_READBACK_WAIT
     }
 
     /// Whether the frame is a decoder's picture this card can take in where it is, with no copy through memory.
     pub(crate) fn importable(frame: &Frame) -> bool {
-        frame.surface().is_some_and(|source| decoder_surface(source.as_any()))
+        frame.surface().is_some_and(|source| decoder_surface(unturned(source).0.as_any()))
+    }
+
+    /// Whether the card finds people by itself. None while that is still being made ready: nobody has been found yet then.
+    pub fn finds_people(self: &Arc<Self>) -> Option<bool> {
+        person::kit(self).map(|kit| matches!(kit, person::Kit::Ready(_)))
     }
 
     /// Whether this card can still be used.
@@ -688,6 +776,12 @@ impl Gpu {
             log::error!("wgpu panicked while {what}: {said}");
             Err(format!("the graphics card failed while {what} ({said})"))
         })
+    }
+
+    /// A texture's bytes, for tests.
+    #[cfg(all(test, target_os = "linux", ffmpeg))]
+    pub(crate) fn pixels(&self, texture: &wgpu::Texture) -> Vec<u8> {
+        self.download_timed(self.device.create_command_encoder(&Default::default()), &[texture], &[4]).unwrap().0
     }
 
     /// Makes the next readback go wrong, for tests.
@@ -748,14 +842,15 @@ impl Gpu {
             offsets.push(size);
             size += aligned_row(t.width() * b) as u64 * t.height() as u64;
         }
+        let usage = wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ;
         let kept = keep_buf.then(|| {
             let mut kept = self.downloads.lock().unwrap();
-            kept.iter().position(|b| b.size() == size).map(|i| kept.swap_remove(i))
+            kept.iter().position(|b| b.size() == size && b.usage() == usage).map(|i| kept.swap_remove(i))
         }).flatten();
         let buf = kept.unwrap_or_else(|| self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("download"),
             size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            usage,
             mapped_at_creation: false,
         }));
         for ((t, b), off) in textures.iter().zip(bpp).zip(&offsets) {
@@ -874,8 +969,9 @@ impl Gpu {
         self.card_ok()?;
         #[cfg(all(target_os = "linux", ffmpeg))]
         if let Some(source) = frame.surface() {
+            let (source, way) = unturned(source);
             if let Some(surface) = source.as_any().downcast_ref::<crate::vaapi_import::Surface>() {
-                match self.lift_surface(frame, source.clone(), surface, block_chroma) {
+                match self.lift_surface(frame, source.clone(), surface, way, block_chroma) {
                     Ok(held) => return Ok(held),
                     Err(why) => surface.disable(&why),
                 }
@@ -917,30 +1013,32 @@ impl Gpu {
             }
         })?;
         span("upload", began);
-        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false })
+        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new() })
+    }
+
+    /// A decoder's NV12 picture as I420 planes of the camera's encoding and this size, recorded on enc. `read` says how it's encoded and turned.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    fn surface_planes(&self, enc: &mut wgpu::CommandEncoder, source: &[wgpu::Texture; 2], (w, h): (u32, u32), read: u32) -> [wgpu::Texture; 3] {
+        let views = [source[0].create_view(&Default::default()), source[1].create_view(&Default::default()), self.blank.clone()];
+        let i420 = [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| self.texture(w, h, wgpu::TextureFormat::R8Unorm));
+        for (plane, mode) in i420.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
+            self.convert_pass_encoded(enc, &views, mode, plane, 1, (w, h), false, read);
+        }
+        i420
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, block_chroma: bool) -> Result<Held, String> {
+    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: telescope_core::orientation::Orientation, block_chroma: bool) -> Result<Held, String> {
         let planes = surface.import(&self.device, &self.import_capabilities)?;
         let (w, h) = (frame.width, frame.height);
-        let (a, kept_planes) = self.scoped(|| -> Result<_, String> {
+        let (a, kept_planes, index) = self.scoped(|| -> Result<_, String> {
             // wgpu refuses one encoder that mixes its own commands with raw ones, so the two barriers get encoders of their own
             let mut acquire = self.device.create_command_encoder(&Default::default());
             crate::vaapi_import::Surface::ownership(&self.device, &mut acquire, &planes, true)?;
             let mut enc = self.device.create_command_encoder(&Default::default());
             let views = [planes[0].create_view(&Default::default()), planes[1].create_view(&Default::default()), self.blank.clone()];
             let out = if frame.format == PixelFormat::I420 {
-                let i420 = [
-                    self.texture(w, h, wgpu::TextureFormat::R8Unorm),
-                    self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm),
-                    self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm),
-                ];
-                let flags = FROM_NV12 | surface.colour();
-                for (plane, mode) in i420.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
-                    self.convert_pass_encoded(&mut enc, &views, mode, plane, 1, (w, h), false, flags);
-                }
-                (None, Some(i420))
+                (None, Some(self.surface_planes(&mut enc, &planes, (w, h), FROM_NV12 | surface.colour() | way.bits() << TURNED_SHIFT)))
             } else {
                 let a = self.texture(w, h, WORK);
                 self.convert_pass_encoded(&mut enc, &views, Mode::Nv12, &a, 1, (w, h), block_chroma, surface.colour());
@@ -948,12 +1046,12 @@ impl Gpu {
             };
             let mut release = self.device.create_command_encoder(&Default::default());
             crate::vaapi_import::Surface::ownership(&self.device, &mut release, &planes, false)?;
-            self.queue.submit([acquire.finish(), enc.finish(), release.finish()]);
+            let index = self.queue.submit([acquire.finish(), enc.finish(), release.finish()]);
             // Keep both the decoder's AVFrame and its imported images until the conversion submission has finished.
             self.queue.on_submitted_work_done(move || drop((source, planes)));
-            Ok(out)
+            Ok((out.0, out.1, index))
         })??;
-        Ok(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false })
+        Ok(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: Some(index), decoders: Vec::new(), reads: Vec::new() })
     }
 
     /// Ensures held.a holds the current picture as RGBA, converting from held.planes on demand.
@@ -961,6 +1059,7 @@ impl Gpu {
         if let Some(a) = &held.a {
             return a.clone();
         }
+        held.sent = None;
         let planes = held.planes.as_ref().expect("held picture has neither RGBA nor I420 planes");
         let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
         let a = self.texture(held.width, held.height, WORK);
@@ -1010,7 +1109,7 @@ impl Gpu {
             self.queue.on_submitted_work_done(move || drop((source, imported)));
             Ok(out)
         })??;
-        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false }))
+        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new() }))
     }
 
     /// One shader step on the held picture. Nothing runs yet; land sends it all to the card in one go.
@@ -1032,13 +1131,15 @@ impl Gpu {
         if self.take_fault(|f| matches!(f, Fault::ShadePanic)) {
             panic!("an injected panic while shading");
         }
+        held.sent = None;
         let size = (held.width, held.height);
         if slot.wants_planes(held.width, held.height) {
             if let Some(input_planes) = self.take_planes(held) {
-                let blurred = slot.blur(self, &mut held.enc, size, None, Some(&input_planes), &mut held.used);
+                let cutout = slot.find_person(self, held, &input_planes);
+                let blurred = slot.blur(self, &mut held.enc, size, None, Some(&input_planes), cutout.as_ref().map(|(_, room)| room), &mut held.used);
                 let room = blurred.as_ref().map(|(_, room)| room.clone()).or_else(|| slot.room_picture());
                 if let Some(room) = &room {
-                    if let Some(composed) = slot.compose(self, &mut held.enc, &input_planes, room) {
+                    if let Some(composed) = slot.compose(self, &mut held.enc, &input_planes, room, cutout.as_ref().map(|(fit, _)| fit)) {
                         // When compose produced the I420 planes, slot.draw is dead work unless keep() reads the drawn RGBA for history.
                         if slot.wants_history {
                             let a = match &held.a {
@@ -1074,7 +1175,7 @@ impl Gpu {
         if let Some(old_planes) = held.planes.take() {
             held.used.extend(old_planes);
         }
-        let blurred = slot.blur(self, &mut held.enc, size, Some(&a), None, &mut held.used);
+        let blurred = slot.blur(self, &mut held.enc, size, Some(&a), None, None, &mut held.used);
         let b = held.b.take().unwrap_or_else(|| self.texture(held.width, held.height, WORK));
         let past = slot.past(held).filter(|_| history);
         let info = self.uniform(&shader::frame_uniform(held.width, held.height, time, held.number, mask.is_some(), past.is_some()));
@@ -1094,6 +1195,7 @@ impl Gpu {
             return Some(planes);
         }
         let (w, h) = (held.width, held.height);
+        held.sent = None;
         let a = held.a.as_ref()?;
         let work = [a.create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
         let planes = [self.texture(w, h, wgpu::TextureFormat::R8Unorm), self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm), self.texture(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm)];
@@ -1114,6 +1216,7 @@ impl Gpu {
         let _timing = transfers::measurement::time(transfers::measurement::Stage::Land);
         self.card_ok()?;
         held.usable()?;
+        self.send_decoders(held)?;
         let (w, h) = (held.width, held.height);
         let rgba = if held.format == PixelFormat::I420 && held.planes.is_some() {
             None
@@ -1170,6 +1273,7 @@ impl Gpu {
         self.guarded("reading a small picture back", || {
             self.card_ok()?;
             held.usable()?;
+            self.send_decoders(held)?;
             let (w, h) = (held.width, held.height);
             let (sw, sh) = size;
             // One output pixel averages a grid of this many samples a side, enough to cover the source pixels it stands for
@@ -1233,10 +1337,11 @@ impl Gpu {
                 self.wait_for(index, cancel)?;
                 held.waited_ns += monotonic_ns().saturating_sub(began);
             }
-            let index = self.scoped(|| {
-                let enc = std::mem::replace(&mut held.enc, self.device.create_command_encoder(&Default::default()));
-                self.queue.submit([enc.finish()])
-            })?;
+            if let Some(index) = held.sent.take() {
+                pacing.0 = Some((self.serial, index));
+                return Ok(());
+            }
+            let index = self.send(held)?;
             pacing.0 = Some((self.serial, index));
             Ok(())
         })
@@ -1318,6 +1423,23 @@ impl Gpu {
     /// How long the card would make a frame wait right now, in ns: the frame up and a pass over it and back, as big as a real one, and
     /// nothing kept, giving up with an error as soon as cancel says so. core::balance's way of looking at the card while frames stay off it.
     pub fn trial(&self, frame: &Frame, cancel: &dyn Fn() -> bool) -> Result<u64, String> {
+        self.trial_round(frame, None, cancel)
+    }
+
+    /// As trial, with finding the person in it. A few in a row: the first wakes a card that was idle and tells little, and of the rest the slowest but one counts.
+    pub fn trial_with_person(&self, frame: &Frame, cut: &PersonCut, cancel: &dyn Fn() -> bool) -> Result<u64, String> {
+        let mut waits = [0; WHOLE_TRIAL];
+        for (n, wait) in waits.iter_mut().enumerate() {
+            if n > 0 {
+                std::thread::sleep(WHOLE_TRIAL_APART);
+            }
+            *wait = self.trial_round(frame, Some(cut), cancel)?;
+        }
+        waits.sort_unstable();
+        Ok(waits[WHOLE_TRIAL - 2])
+    }
+
+    fn trial_round(&self, frame: &Frame, cut: Option<&PersonCut>, cancel: &dyn Fn() -> bool) -> Result<u64, String> {
         self.card_ok()?;
         if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Nv12 | PixelFormat::Rgba | PixelFormat::Bgra) {
             return Err(format!("{:?} frames can't go on the card", frame.format));
@@ -1327,6 +1449,14 @@ impl Gpu {
         let planes = self.upload(frame, &mut used);
         let target = self.texture(frame.width, frame.height, WORK);
         self.convert_pass(&mut enc, &planes.views, planes.mode, &target, 1, (planes.width, planes.height));
+        if let Some(cut) = cut {
+            let Some(person::Kit::Ready(kit)) = self.person_kit.get() else { return Err("the card doesn't find people".into()) };
+            // What is in the picture makes no difference to the time, so empty planes do for any format
+            let (w, h) = (frame.width, frame.height);
+            let empty = [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| self.texture(w, h, wgpu::TextureFormat::R8Unorm));
+            kit.find(self, &mut enc, &mut kit.state(self, (w, h)), &empty, (w, h), 0, (cut, 0));
+            used.extend(empty);
+        }
         let (_, waited) = self.download_unkept(enc, &[&target], &[4], cancel)?;
         drop(target);
         drop(used);
@@ -1387,7 +1517,7 @@ impl Gpu {
 /// Whether a decoder's picture is one this build imports onto the card (VA-API on Linux, D3D11VA on Windows).
 #[cfg(all(target_os = "linux", ffmpeg))]
 fn decoder_surface(source: &dyn std::any::Any) -> bool {
-    source.is::<crate::vaapi_import::Surface>()
+    source.downcast_ref::<crate::vaapi_import::Surface>().is_some_and(|s| s.importable())
 }
 
 #[cfg(all(windows, ffmpeg))]
@@ -1445,6 +1575,9 @@ pub struct ShaderSlot {
     pending_uniforms: Option<serde_json::Value>,
     /// What the step drew for the stream's last frame, for a shader that asks for it (previous).
     history: Mutex<Option<Past>>,
+    /// How the card cuts the person out for the frame being drawn, and what that keeps between frames.
+    cut: Option<(PersonCut, u8)>,
+    person: Mutex<Option<person::PersonState>>,
     #[cfg(test)]
     draws: AtomicU64,
 }
@@ -1479,6 +1612,12 @@ pub struct Held {
     imported: bool,
     /// Set when a readback that took the recorded steps failed: they may never have run, so nothing on the card is this picture any more.
     broken: bool,
+    /// The submission that made it, while nothing was recorded on it since: there is nothing more to send.
+    sent: Option<wgpu::SubmissionIndex>,
+    /// The decoders' pictures it reads where they are, taken over when it's sent (Gpu::send).
+    decoders: Vec<compose::InPlace>,
+    /// The other streams' pictures it was laid out from, kept until the card has been told to read them.
+    reads: Vec<(String, telescope_core::media::PipelineFrame)>,
 }
 
 impl Held {
@@ -1523,6 +1662,8 @@ pub(crate) struct CardFrame {
     cut_out: bool,
     /// What stands in for the picture once its landing failed.
     stood_in: OnceLock<telescope_core::media::StandIn>,
+    /// Its colours as I420 planes, made when a layout first reads them.
+    i420: OnceLock<[wgpu::Texture; 3]>,
     shape: (u32, u32, PixelFormat),
     fallback: LandingFailure,
     failed: Arc<AtomicBool>,
@@ -1532,7 +1673,9 @@ pub(crate) struct CardFrame {
 
 impl CardFrame {
     pub(crate) fn new(gpu: Arc<Gpu>, mut held: Held, before: Frame, fallback: LandingFailure, failed: Arc<AtomicBool>, balance: Option<telescope_core::balance::Lane>) -> Self {
-        let shape = (before.width, before.height, before.format);
+        let shape = (held.width, held.height, before.format);
+        // The submission that reads them is queued
+        held.reads.clear();
         let cut_out = before.alpha().is_some();
         // The submission is already queued, so scratch textures (b, temporaries) can return to the pool right away.
         let mut release = std::mem::take(&mut held.used);
@@ -1545,7 +1688,7 @@ impl CardFrame {
         };
         gpu.give_back(release);
         let size = held.size();
-        Self { gpu, shown: (shown, size), held: Mutex::new(Some(held)), landed: OnceLock::new(), before: Mutex::new(Some(before)), cut_out, stood_in: OnceLock::new(), shape, fallback, failed, balance }
+        Self { gpu, shown: (shown, size), held: Mutex::new(Some(held)), landed: OnceLock::new(), before: Mutex::new(Some(before)), cut_out, stood_in: OnceLock::new(), i420: OnceLock::new(), shape, fallback, failed, balance }
     }
 
     /// The state a landing in progress leaves the picture in, for tests: what it began from is taken and nothing has landed yet.
@@ -1559,9 +1702,34 @@ impl CardFrame {
         self.gpu.serial == gpu.serial && !(self.landed.get().is_some() && self.failed.load(Ordering::SeqCst))
     }
 
+    /// The picture as I420 planes, made the first time when it is kept as colours.
+    fn planes(&self) -> [wgpu::Texture; 3] {
+        let colours = match &self.shown.0 {
+            Shown::Planes(planes, _) => return planes.clone(),
+            Shown::Rgba(colours) => colours,
+        };
+        self.i420.get_or_init(|| {
+            let ((w, h), gpu) = (self.shown.1, &self.gpu);
+            let work = [colours.create_view(&Default::default()), gpu.blank.clone(), gpu.blank.clone()];
+            let planes = [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| gpu.texture(w, h, wgpu::TextureFormat::R8Unorm));
+            // Sent at once, so any stream that lays it out finds it made
+            let mut enc = gpu.device.create_command_encoder(&Default::default());
+            for (plane, mode) in planes.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
+                gpu.convert_pass(&mut enc, &work, mode, plane, 1, (w, h));
+            }
+            gpu.queue.submit([enc.finish()]);
+            planes
+        }).clone()
+    }
+
     fn paint(&self, gpu: &Gpu, target: &wgpu::Texture) -> Option<Result<(), String>> {
         self.paintable(gpu).then(|| gpu.paint_held(&self.shown.0, self.shown.1, target))
     }
+}
+
+/// Whether the card fits a picture into a camera of that size: a cut-out goes over the camera's background before the fit, which the card doesn't do.
+fn fits(gpu: &Gpu, (w, h, format): (u32, u32, PixelFormat), camera: (u32, u32), cut_out: bool) -> bool {
+    format == PixelFormat::I420 && (w, h) != camera && !cut_out && !gpu.fit_refused.load(Ordering::Relaxed)
 }
 
 impl telescope_core::media::CardPicture for CardFrame {
@@ -1619,9 +1787,8 @@ impl telescope_core::media::CardPicture for CardFrame {
     }
 
     fn fits_on_card(&self, width: u32, height: u32) -> bool {
-        let (w, h, format) = self.shape;
-        // A cut-out goes over the camera's background before the fit, which the card doesn't do; a picture that failed to land is its stand-in now
-        format == PixelFormat::I420 && (w, h) != (width, height) && !self.cut_out && self.stood_in.get().is_none() && !self.gpu.fit_refused.load(Ordering::Relaxed)
+        // A picture that failed to land is its stand-in now
+        fits(&self.gpu, self.shape, (width, height), self.cut_out) && self.stood_in.get().is_none()
     }
 
     fn stood_in(&self) -> Option<telescope_core::media::StandIn> {
@@ -1672,6 +1839,7 @@ impl Drop for CardFrame {
         if let Some(held) = self.held.get_mut().unwrap_or_else(|e| e.into_inner()).take() {
             self.gpu.put_down(held);
         }
+        self.gpu.give_back(self.i420.take().into_iter().flatten());
     }
 }
 
@@ -1800,6 +1968,8 @@ impl ShaderSlot {
             built: None,
             pending_uniforms: None,
             history: Mutex::new(None),
+            cut: None,
+            person: Mutex::new(None),
             #[cfg(test)]
             draws: AtomicU64::new(0),
         }
@@ -1871,6 +2041,9 @@ impl ShaderSlot {
     /// Takes over what `old` (the same shader from a step the plugin has since replaced) drew for the last frame, so a step whose settings
     /// changed goes on from its history instead of starting again. Nothing happens for a different shader or one that keeps none.
     pub fn take_history_from(&self, old: &ShaderSlot) {
+        if self.step.wgsl == old.step.wgsl {
+            *self.person.lock().unwrap() = old.person.lock().unwrap().take();
+        }
         if self.wants_history && old.wants_history && self.step.wgsl == old.step.wgsl {
             let kept = old.history.lock().unwrap().take();
             *self.history.lock().unwrap() = kept;
@@ -1971,6 +2144,10 @@ impl ShaderSlot {
         let most = gpu.device.limits().max_texture_dimension_2d;
         let mut passed = Vec::with_capacity(built.passes.len());
         for (k, (pipeline, format)) in built.passes.iter().enumerate() {
+            if !shader::pass_wanted(&self.step.uniforms, k) {
+                passed.push(gpu.blank.clone());
+                continue;
+            }
             let (w, h) = shader::pass_size(&self.step.uniforms, k, src.width(), src.height());
             let target = gpu.texture(w.min(most), h.min(most), *format);
             used.push(target.clone());
@@ -1981,6 +2158,24 @@ impl ShaderSlot {
             passed.push(target.create_view(&Default::default()));
         }
         passed
+    }
+
+    /// Whether the card finds the person for the frame about to be drawn, how it cuts them out, and FrameContext's effort.
+    pub fn set_person(&mut self, cut: Option<(PersonCut, u8)>) {
+        self.cut = cut;
+        if cut.is_none() {
+            // The next one doesn't follow on from a mask of some time ago
+            *self.person.lock().unwrap() = None;
+        }
+    }
+
+    /// Records the finding of the person where set_person asked for it, and gives the cutout and what is room.
+    fn find_person(&self, gpu: &Gpu, held: &mut Held, planes: &[wgpu::Texture; 3]) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
+        let ((cut, effort), Some(person::Kit::Ready(kit))) = (self.cut.as_ref()?, gpu.person_kit.get()) else { return None };
+        let mut state = self.person.lock().unwrap();
+        let state = state.get_or_insert_with(|| kit.state(gpu, (held.width, held.height)));
+        kit.find(gpu, &mut held.enc, state, planes, (held.width, held.height), held.time_ns, (cut, *effort));
+        Some((state.fit.clone(), state.room.clone()))
     }
 
     /// The step's picture for the room (shader::ROOM_PICTURE) as it is bound now.
@@ -2006,7 +2201,7 @@ impl ShaderSlot {
     }
 
     /// Records the passes that make the blurred copies of src (shrunk, from planes when it has them, blurred and, where the CPU half gave weights, blurred without what they leave out) and gives (plain, weighted) as views; None for a step that doesn't ask.
-    fn blur(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, size: (u32, u32), src: Option<&wgpu::Texture>, planes: Option<&[wgpu::Texture; 3]>, used: &mut Vec<wgpu::Texture>) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
+    fn blur(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, size: (u32, u32), src: Option<&wgpu::Texture>, planes: Option<&[wgpu::Texture; 3]>, room: Option<&wgpu::TextureView>, used: &mut Vec<wgpu::Texture>) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
         let Some(Ok(Built { blur: Some(kit), views, .. })) = &self.built else { return None };
         // A step with a picture for its room and no blur of its own only has the kit for composing
         self.blur_bindings()?;
@@ -2032,23 +2227,26 @@ impl ShaderSlot {
         kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &plain, blur((0, 1), 0));
         // Weights count only at the size the blur is worked at, whether the step declared them or its CPU half gave them
         let weights = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_WEIGHTS)
-            .filter(|&i| (views[i].texture().width(), views[i].texture().height()) == (sw, sh));
+            .filter(|&i| (views[i].texture().width(), views[i].texture().height()) == (sw, sh)).map(|i| &views[i]);
+        // Where the card found the person itself, its own word for what is room
+        let weights = room.or(weights);
         let Some(weights) = weights else { return Some((view(&plain), view(&plain))) };
         let total = texture();
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small), &views[weights]], &across, blur((1, 0), 1));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&small), weights], &across, blur((1, 0), 1));
         kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &total, blur((0, 1), 0));
         kit.pass(gpu, enc, &kit.combine, &[&view(&plain), &view(&total)], &across, Pass::of((sw, sh)));
         Some((view(&plain), view(&across)))
     }
 
     /// The picture's own planes laid over the blur plane by plane where the step's cutout says (shader::BLUR_CUTOUT, nothing where it has none), made as the CPU makes them so what the cutout keeps is the picture's samples untouched; the three planes as textures.
-    fn compose(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::Texture; 3], room: &wgpu::TextureView) -> Option<[wgpu::Texture; 3]> {
+    fn compose(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::Texture; 3], room: &wgpu::TextureView, fit: Option<&wgpu::TextureView>) -> Option<[wgpu::Texture; 3]> {
         let Some(Ok(Built { blur: Some(kit), views, .. })) = &self.built else { return None };
         let cutout = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_CUTOUT).map_or(&gpu.blank, |i| &views[i]);
+        let cutout = fit.unwrap_or(cutout);
         let own = planes.each_ref().map(|t| t.create_view(&Default::default()));
         let out = planes.each_ref().map(|t| gpu.texture(t.width(), t.height(), wgpu::TextureFormat::R8Unorm));
         for (plane, target) in out.iter().enumerate() {
-            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], target, Pass { plane: plane as u32, ..Pass::of((target.width(), target.height())) });
+            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], target, Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), ..Pass::of((target.width(), target.height())) });
         }
         Some(out)
     }
@@ -2184,7 +2382,7 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
     entries.extend(blur_bindings.into_iter().flat_map(|(plain, weighted)| [tex_entry(plain), tex_entry(weighted)]));
     let kinds = shader::passes(&step.wgsl);
     let first_pass = shader::pass_binding(step);
-    entries.extend((0..kinds.len()).map(|k| loaded_entry(first_pass + k as u32)));
+    entries.extend((0..kinds.len()).map(|k| tex_entry(first_pass + k as u32)));
     let extras_layout = (!entries.is_empty()).then(|| gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("plugin"),
         entries: &entries,
@@ -2193,7 +2391,10 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
     let layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("plugin"), bind_group_layouts: &layouts, immediate_size: 0 });
     let pipeline = gpu.render_pipeline("plugin", &layout, &module, (shader::VERTEX_ENTRY, shader::FRAGMENT_ENTRY), WORK);
     // A number pass is packed into 8-bit RGBA (core::shader): every card can draw into that, where R32Float isn't renderable on all of them
-    let passes = (0..kinds.len()).map(|k| (gpu.render_pipeline("plugin pass", &layout, &module, (shader::VERTEX_ENTRY, &shader::pass_entry(k)), WORK), WORK)).collect();
+    let passes = kinds.iter().enumerate().map(|(k, kind)| {
+        let format = if *kind == shader::PassKind::Soft { BLUR_FORMAT } else { WORK };
+        (gpu.render_pipeline("plugin pass", &layout, &module, (shader::VERTEX_ENTRY, &shader::pass_entry(k)), format), format)
+    }).collect();
 
     // The plugin's pictures go up once, as RGBA (or R8Unorm for single-channel red blur masks) whatever they came as
     let mut keep = Vec::new();
@@ -2322,22 +2523,27 @@ mod tests {
         let table = bake(&[&ColourStage::new(33, Arc::new(lattice(33).iter().map(|v| v * v).collect()),
                                              Some(Arc::new((0..256).flat_map(|i| [(i as f32 / 255.0).powi(2); 3]).collect())))], None).unwrap();
         let mut x = 5u32;
-        let mut next = move || {
+        let mut noise = move || {
             x = x.wrapping_mul(1664525).wrapping_add(1013904223);
-            (x >> 24) as u8
+            (x >> 24) as f32 / 255.0 - 0.5
         };
         for (w, h) in [(64u32, 36u32), (320, 180)] {
-            let data: Vec<u8> = (0..PixelFormat::I420.size(w, h)).map(|_| next()).collect();
+            // A camera's kind of picture: slow slopes, a hard edge every 9 pixels and a little noise
+            let mut data: Vec<u8> = (0..w * h).map(|i| {
+                let (x, y) = (i % w, i / w);
+                (60.0 + 80.0 * x as f32 / w as f32 + 50.0 * ((x / 9 + y / 9) % 2) as f32 + 8.0 * noise()) as u8
+            }).collect();
+            data.extend((0..w * h / 2).map(|i| (128.0 + 30.0 * ((i % (w / 2)) as f32 * 0.03 + (i / (w / 2)) as f32 * 0.02).sin() + 4.0 * noise()) as u8));
             let frame = Frame::new(w, h, PixelFormat::I420, data);
             for lut in [&cube, &table] {
                 let mut slots = [ShaderSlot::new(lut.shader())];
                 let card = run(&gpu, &frame, &mut slots);
                 let mut cpu = frame.clone();
                 Graded::new(lut).process(&mut cpu, &Nothing);
-                let worst = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max();
-                // A CI runner's software GL filters a 3D texture a touch coarser than any graphics card
-                let limit = if gpu.adapter_name.contains("llvmpipe") { 3 } else { 2 };
-                assert!(worst <= Some(limit), "{w}x{h} {} on {}: {worst:?}", lut.kind(), gpu.adapter_name);
+                let apart: Vec<i32> = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).collect();
+                let (mean, worst) = (apart.iter().sum::<i32>() as f32 / apart.len() as f32, apart.iter().max().unwrap());
+                // Without a card a block of pixels is graded together, which is a little off where it has an edge in it
+                assert!(mean < 0.7 && *worst <= 6, "{w}x{h} {} on {}: mean {mean}, most {worst}", lut.kind(), gpu.adapter_name);
             }
         }
     }
@@ -2886,7 +3092,15 @@ mod tests {
             let mut encoder = device.create_command_encoder(&wgpu::hal::CommandEncoderDescriptor { label: None, queue: &*queue }).unwrap();
             let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
             encoder.reset_all(buffers.into_iter());
-            assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
+            assert!(encoder.idle_command_buffers() <= 16, "{} kept after one heavy frame", encoder.idle_command_buffers());
+            let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+            encoder.reset_all(buffers.into_iter());
+            assert_eq!(encoder.idle_command_buffers(), 80, "kept while frames stay heavy");
+            for _ in 0..130 {
+                let buffers: Vec<_> = (0..3).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+                encoder.reset_all(buffers.into_iter());
+            }
+            assert_eq!(encoder.idle_command_buffers(), 3, "once frames are small again");
         }
     }
 
@@ -2894,6 +3108,11 @@ mod tests {
     fn a_trial_says_how_long_the_card_took() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         assert!(gpu.trial(&yuv_frame(64, 36, |_, _| 100, 128, 128), &|| false).unwrap() > 0);
+        while gpu.finds_people().is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let whole = gpu.trial_with_person(&yuv_frame(64, 36, |_, _| 100, 128, 128), &PersonCut::default(), &|| false);
+        assert_eq!(whole.is_ok_and(|ns| ns > 0), gpu.finds_people() == Some(true));
     }
 
     #[test]

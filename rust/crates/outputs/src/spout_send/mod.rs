@@ -1,4 +1,4 @@
-//! Spout send: shares a stream's picture with other programs on this computer, the way Telescope's virtual camera does for call apps. On Windows that is a Spout sender
+//! Spout send, called PipeWire output on Linux: shares a stream's picture with other programs on this computer, the way Telescope's virtual camera does for call apps. On Windows that is a Spout sender
 //! (a shared graphics texture programs like OBS list), on Linux a PipeWire video node. The picture is taken in the last frame step, so it is exactly what the virtual camera
 //! gets: a stream's own picture, or with Several cameras on, the combined one the stream going to the Telescope camera shows.
 //!
@@ -20,13 +20,17 @@ use std::time::Duration;
 use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::Host;
-use telescope_core::i18n::{n_, tr, Fields};
+use telescope_core::i18n::{n_, n_ctx, tr, Fields};
+use telescope_core::media::PipelineFrame;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
+use crate::spout_shared::here;
 use worker::{Problem, State, Worker};
 
 pub const NAME: &str = "spout_send";
 const UI: &str = include_str!("../../ui/spout_send.slint");
+/// The words the settings search finds the plugin by.
+const SEARCH: &str = n_ctx("search", "pipewire spout obs share send output virtual camera program transparent see-through");
 /// Re-reads how the senders are doing for the card.
 const T_STATUS: &str = "status";
 const STATUS_MS: u64 = 1000;
@@ -133,24 +137,15 @@ impl Shared {
         Arc::new(Shared { backend, entries: Arc::default(), generations: std::sync::atomic::AtomicU64::new(1), states: Arc::default(), idle: worker::IDLE, retry: worker::RETRY })
     }
 
-    fn wanted(&self, source: &str) -> bool {
-        self.entries.lock().unwrap_or_else(|e| e.into_inner()).contains_key(source)
-    }
-
     fn any(&self) -> bool {
         !self.entries.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
     }
 
     /// Hands a stream's newest picture to its sender thread, starting one if the last ended.
-    fn offer(&self, source: &str, frame: &Frame) {
+    fn offer(&self, source: &str, picture: &PipelineFrame, may_go: worker::MayGo) {
         let Some(backend) = self.backend.clone() else { return };
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         let Some(entry) = entries.get_mut(source) else { return };
-        // The step leaves the cut-out on the picture it hands over only for a sender that asked for it
-        let mut frame = frame.clone();
-        if !entry.transparent {
-            frame.clear_alpha();
-        }
         if entry.worker.as_ref().is_some_and(|w| !w.alive()) {
             entry.worker = None;
         }
@@ -167,7 +162,7 @@ impl Shared {
             entry.worker = Worker::spawn(entry.name.clone(), backend, tell, self.idle, self.retry, keep);
         }
         if let Some(worker) = &entry.worker {
-            worker.put(frame);
+            worker.put(picture.clone(), entry.transparent, may_go);
         }
     }
 
@@ -213,6 +208,20 @@ impl Shared {
         true
     }
 
+    /// A phone paired again under a new id goes on being shared, under the name its sender had. Whether it was shared.
+    fn follow_source(&self, old: &str, new: &str) -> bool {
+        let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(mut entry) = entries.remove(old) else { return false };
+        // The thread says how it's doing under the old id, so the next picture starts another
+        let worker = entry.worker.take();
+        entry.generation = self.generations.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        entries.entry(new.to_string()).or_insert(entry);
+        drop(entries);
+        self.states.lock().unwrap_or_else(|e| e.into_inner()).remove(old);
+        drop(worker);
+        true
+    }
+
     fn stop_all(&self) {
         let all = std::mem::take(&mut *self.entries.lock().unwrap_or_else(|e| e.into_inner()));
         self.states.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -220,16 +229,23 @@ impl Shared {
     }
 }
 
-/// The last frame step: reads each stream's picture and leaves it as it is.
+/// Takes each stream's finished picture as it goes out; the sender's own thread reads it from wherever it is.
 struct Tap(Arc<Shared>);
 
 impl CpuStep for Tap {
-    fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        self.0.offer(ctx.source_id(), frame);
+    fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
+
+    fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
+        Touch::Nothing
     }
 
-    fn touch(&self, ctx: &dyn FrameContext) -> Touch {
-        if self.0.wanted(ctx.source_id()) { Touch::Reads } else { Touch::Nothing }
+    fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
+        true
+    }
+
+    fn finished(&mut self, picture: &PipelineFrame, ctx: &dyn FrameContext) {
+        let leave = ctx.leave();
+        self.0.offer(ctx.source_id(), picture, Box::new(move || leave.as_ref().is_none_or(telescope_core::media::Leave::ok)));
     }
 }
 
@@ -241,11 +257,37 @@ pub struct SpoutSendPlugin {
     config_changed: bool,
     /// The streams the producers of the cut-out have been told to cut out for (Event::CutOutWantedBy), so a change is told once.
     told: std::collections::BTreeSet<String>,
+    /// How many looks in a row the shown stream went out without the cut-out it should have.
+    solid: u32,
+    note: Note,
 }
+
+/// Why the shown stream isn't see-through though it's switched on, for the line under the switch; no text hides it.
+#[derive(Default)]
+struct Note {
+    text: String,
+    /// The line's short words and its button, when there's something to press.
+    short: String,
+    action: String,
+    does: Fix,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Fix {
+    #[default]
+    Nothing,
+    SwitchOn,
+    Download,
+}
+
+/// The plugin that finds people for the cut-out.
+const CUTTER: &str = "background";
+/// Pictures are solid for a moment after the switch, so the first looks don't count.
+const SOLID_LOOKS: u32 = 3;
 
 impl SpoutSendPlugin {
     pub fn new(backend: Option<Arc<dyn Backend>>) -> SpoutSendPlugin {
-        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default() }
+        SpoutSendPlugin { shared: Shared::new(backend), shown: String::new(), stopped: false, config_changed: false, told: Default::default(), solid: 0, note: Note::default() }
     }
 
     pub fn system() -> SpoutSendPlugin {
@@ -269,7 +311,7 @@ impl SpoutSendPlugin {
             (None, _) => ("status_warn", tr("Sharing pictures isn't available on this system.")),
             (Some(_), None) => ("status_dim", String::new()),
             (Some(_), Some(entry)) => match self.shared.state(&self.shown) {
-                State::Sending(w, h) => ("status_ok", tr("Sharing {size} as {name}").field("size", format!("{w} × {h}")).field("name", &entry.name)),
+                State::Sending(w, h) | State::Solid(w, h) => ("status_ok", tr("Sharing {size} as {name}").field("size", format!("{w} × {h}")).field("name", &entry.name)),
                 State::Failed(problem) => ("status_warn", tr(match problem {
                     Problem::Open => n_("The sender couldn't be started. It tries again with the next picture."),
                     Problem::Send => n_("The sender stopped. It tries again with the next picture."),
@@ -279,11 +321,12 @@ impl SpoutSendPlugin {
             },
         };
         json!({
-            "visible": !self.shown.is_empty(),
+            "visible": !self.shown.is_empty(), "pipewire": cfg!(target_os = "linux"),
             "checked": entry.is_some(),
             "enabled": self.shared.backend.is_some(),
             "transparent": entry.is_some_and(|e| e.transparent),
             "transparent-shown": entry.is_some(),
+            "cut-note": self.note.text, "cut-short": self.note.short, "cut-action": self.note.action,
             "status-text": text, "status-kind": kind,
         })
     }
@@ -308,7 +351,31 @@ impl SpoutSendPlugin {
         self.told = now;
     }
 
-    fn render(&self, host: &mut dyn Host) {
+    fn note_for(&self, host: &dyn Host) -> Note {
+        if !self.shared.transparent().contains(&self.shown) {
+            return Note::default();
+        }
+        // Chroma key makes the cut-out by itself
+        if host.shared("chroma_key.keying").and_then(|v| v.as_bool()) != Some(true) {
+            if !host.has_plugin(CUTTER) {
+                return Note {
+                    text: tr("The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."),
+                    short: tr("Background is off"), action: tr("Switch on"), does: Fix::SwitchOn,
+                };
+            }
+            let (text, download) = telescope_core::vision::status_text(true, "", false, &host.vision_state(), &host.vision_pack());
+            if !text.is_empty() {
+                return if download { Note { text, short: tr("Download required"), action: tr("Download"), does: Fix::Download } } else { Note { text, ..Note::default() } };
+            }
+        }
+        if self.solid >= SOLID_LOOKS {
+            return Note { text: tr("An effect or layout fills the background in"), ..Note::default() };
+        }
+        Note::default()
+    }
+
+    fn render(&mut self, host: &mut dyn Host) {
+        self.note = self.note_for(&*host);
         host.set_ui_props("card", &self.props());
     }
 
@@ -327,6 +394,7 @@ impl SpoutSendPlugin {
     fn follow(&mut self, host: &mut dyn Host, source: &str) {
         if self.shown != source {
             self.shown = source.to_string();
+            self.solid = 0;
             self.render(host);
         }
     }
@@ -336,9 +404,11 @@ impl Plugin for SpoutSendPlugin {
     fn info(&self) -> PluginInfo {
         PluginInfo {
             name: NAME.into(),
-            title: n_("Spout send").into(),
+            title: here(n_("PipeWire output"), n_("Spout send")).into(),
             about: n_("Share a stream's picture with other programs on this computer, such as OBS.").into(),
-            when_off: n_("Without Spout send the Spout send card is gone and no picture is shared.").into(),
+            when_off: here(n_("Without PipeWire output the PipeWire output card is gone and no picture is shared."),
+                           n_("Without Spout send the Spout send card is gone and no picture is shared.")).into(),
+            keywords: SEARCH.into(),
             optional: true,
             category: "streaming".into(),
             icon: "arrow_out".into(),
@@ -384,12 +454,27 @@ impl Plugin for SpoutSendPlugin {
             Event::TimerFired { owner, token } if owner == NAME && token == T_STATUS => {
                 if !self.stopped && self.shared.any() {
                     self.tell_cut_outs(host, false);
+                    self.solid = if matches!(self.shared.state(&self.shown), State::Solid(..)) { self.solid + 1 } else { 0 };
                     self.render(host);
                     host.schedule(STATUS_MS, T_STATUS);
                 }
             }
-            Event::SourceSelected { source_id } => self.follow(host, &source_id.clone()),
+            // Connection names only a plugin's source here and sends "" for a phone
+            Event::SourceSelected { source_id } => {
+                let source = if source_id.is_empty() { host.focused_source_id().unwrap_or_default() } else { source_id.clone() };
+                self.follow(host, &source);
+            }
+            // A phone picked while another streams is announced before the old stream has stopped, so the window names the old one until this
+            Event::DeviceChanged { source_id } => self.follow(host, source_id),
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
+            Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED => {
+                let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
+                if self.shared.follow_source(old, new) {
+                    self.tell_cut_outs(host, false);
+                    host.schedule_save();
+                    self.render(host);
+                }
+            }
             _ => {}
         }
     }
@@ -438,10 +523,16 @@ impl Plugin for SpoutSendPlugin {
             }
             "transparent-toggled" => {
                 if self.shared.set_transparent(&self.shown, on) {
+                    self.solid = 0;
                     host.schedule_save();
                     self.tell_cut_outs(host, false);
                 }
             }
+            "note-clicked" => match self.note.does {
+                Fix::SwitchOn => host.switch_on_plugin(CUTTER),
+                Fix::Download => host.download_vision(),
+                Fix::Nothing => {}
+            },
             _ => return,
         }
         self.render(host);
@@ -450,7 +541,7 @@ impl Plugin for SpoutSendPlugin {
     fn diagnostics(&self) -> Vec<(String, String)> {
         let entries = self.shared.entries.lock().unwrap_or_else(|e| e.into_inner());
         let text = if self.shared.backend.is_none() { "no way to share here".to_string() } else { format!("{} shared", entries.len()) };
-        vec![("Spout send".to_string(), text)]
+        vec![(here("PipeWire output", "Spout send").to_string(), text)]
     }
 
     fn get_config(&self) -> Value {

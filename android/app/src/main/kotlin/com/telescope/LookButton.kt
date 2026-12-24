@@ -89,7 +89,7 @@ fun MaterialButton.dressAs(role: LookButton.Role, @ColorInt hue: Int) {
         }
         LookButton.Role.UPDATE -> {
             fill = states(trough, c(R.attr.tsUpdatePress), c(R.attr.tsUpdateFill))
-            ink = c(R.attr.tsOnFill)
+            ink = c(R.attr.tsUpdateInk)
             edge = states(disEdge, 0, 0)
             edgeW = 0
         }

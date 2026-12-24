@@ -5,7 +5,7 @@ A profile has `up` (phone to computer) and `down` (computer to phone) for the li
 share (a scan or a roam takes the phone's radio away in both directions at once) and `phone` for the stand-in phone (sender.py).
 
 Link keys, all optional: delay_ms, jitter_ms (mean of an exponential extra delay, packets stay in order), loss (independent),
-burst (Gilbert-Elliott: p_gb, p_bg, loss_bad), rate_mbps with queue_ms (a router queue that drops what doesn't fit), stalls (every
+burst (Gilbert-Elliott: p_gb, p_bg, loss_bad, all counted in packets, and longest_ms after which it's over either way), rate_mbps with queue_ms (a router queue that drops what doesn't fit), stalls (every
 [min s, max s] for [min s, max s], nothing goes through, then it all comes in a clump; `within` limits them to windows of their own),
 slots (period_ms, busy_ms: the medium is taken this long every period, as Bluetooth takes 2.4 GHz) and psm (down only: beacon_ms, dtim,
 awake_ms: a phone that sent nothing for awake_ms dozes and gets what's sent to it at the next DTIM beacon).

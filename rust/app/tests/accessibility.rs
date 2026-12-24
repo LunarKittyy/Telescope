@@ -2,6 +2,7 @@
 // window is built with every plugin (and the example plugin from the plugins folder) and read through Slint's testing
 // backend, which sees the same accessible tree AccessKit hands to Orca, NVDA and Narrator. Nothing reaches the desktop.
 
+use crate::stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 use i_slint_backend_testing::ElementHandle;
 
 use slint::ComponentHandle;
@@ -11,114 +12,16 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
-use telescope_core::frame::PixelFormat;
-use telescope_core::host::Host;
-use telescope_core::link::{Link, PairingOffer, PhoneSession, RoutePrefs, Unreachable};
-use telescope_core::media::{Codec, Media, VideoFeed};
-use telescope_core::output::{Outputs, Slot, VideoOutput};
-use telescope_core::plugin::{Plugin, PluginInfo};
+use telescope_core::link::Link;
+use telescope_core::media::Media;
+use telescope_core::output::Outputs;
+use telescope_core::plugin::Plugin;
 use telescope_core::services::Services;
-use telescope_core::source::{ControlClient, PairedPhone, StreamSource};
 
 use telescope_shell::plugins::ORDER;
 use telescope_shell::window::{self, Window};
 use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
-use telescope_system::updates::{Asset, InstallResult, Manifest};
-use telescope_system::updates_plugin::{Backend, UpdatesPlugin};
-
-struct NoLink;
-
-impl Link for NoLink {
-    fn new_identity(&self) -> (String, String) {
-        Default::default()
-    }
-    fn resolve(&self, _phone: &PairedPhone, _prefs: RoutePrefs) -> Result<Box<dyn PhoneSession>, Unreachable> {
-        Err(Unreachable::NoAnswer)
-    }
-    fn pair(&self, _id: &str, _name: &str) -> Result<Arc<dyn PairingOffer>, String> {
-        Err("no pairing in tests".into())
-    }
-}
-
-struct OneCamera;
-
-impl Outputs for OneCamera {
-    fn slots(&self) -> Vec<Slot> {
-        vec![Slot { slot: 0, name: "Telescope".into(), device: String::new() }]
-    }
-    fn formats(&self) -> Vec<PixelFormat> {
-        vec![PixelFormat::Rgba]
-    }
-    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-        Err("no cameras in tests".into())
-    }
-}
-
-struct NoTunnels;
-
-impl telescope_link::connection::Tunnels for NoTunnels {
-    fn acquire(&self, _serial: &str, _remote_port: u16) -> Option<u16> {
-        None
-    }
-    fn release(&self, _serial: &str, _remote_port: u16) {}
-}
-
-struct NoAutostart;
-
-impl telescope_core::system::Autostart for NoAutostart {
-    fn enabled(&self) -> bool {
-        false
-    }
-    fn set_enabled(&self, _on: bool, _minimized: bool) -> Result<(), String> {
-        Ok(())
-    }
-}
-
-struct NoUpdates;
-
-impl Backend for NoUpdates {
-    fn fetch(&self, _channel: &str) -> Result<Option<Manifest>, String> {
-        Ok(None)
-    }
-    fn install(&self, _m: &Manifest, _a: &Asset, _p: telescope_system::updates_plugin::Progress, _c: &dyn Fn() -> bool, _s: &dyn Fn() -> bool) -> Result<(i64, InstallResult), String> {
-        Err(String::new())
-    }
-    fn blocker(&self) -> Option<String> {
-        None
-    }
-    fn is_newer(&self, _m: Option<&Manifest>) -> bool {
-        false
-    }
-    fn was_rolled_back(&self, _m: Option<&Manifest>) -> bool {
-        false
-    }
-    fn forget_rolled_back(&self) {}
-    fn relaunch(&self, _argv: &[String]) -> std::io::Result<()> {
-        Ok(())
-    }
-    fn open_url(&self, _url: &str) {}
-    fn threaded(&self) -> bool {
-        false
-    }
-}
-
-struct TestMic;
-
-impl telescope_audio::backend::MicBackend for TestMic {
-    fn pick_name(&self) -> String {
-        "Test mic".into()
-    }
-    fn problem(&self) -> Option<telescope_audio::backend::Problem> {
-        None
-    }
-    fn prepare(&self) -> String {
-        String::new()
-    }
-    fn open_sink(&self) -> telescope_audio::worker::OpenSink {
-        Arc::new(|| Err("no virtual microphone in tests".into()))
-    }
-    fn teardown(&self) {}
-}
+use telescope_system::updates_plugin::UpdatesPlugin;
 
 thread_local! {
     /// Which computer Setup shows its rows for.
@@ -174,44 +77,6 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
     plugins
 }
 
-/// A source of the test's own, so streaming needs neither a phone nor Browser camera.
-struct TestCamera;
-
-impl StreamSource for TestCamera {
-    fn id(&self) -> String {
-        "test:cam".into()
-    }
-    fn name(&self) -> String {
-        "Test camera".into()
-    }
-    fn url(&self) -> String {
-        "test://cam".into()
-    }
-    fn prepare(&self, _interactive: bool) -> bool {
-        true
-    }
-    fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String> {
-        Err("no feed in tests".into())
-    }
-    fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        None
-    }
-    fn fps(&self) -> u32 {
-        30
-    }
-}
-
-struct Offers;
-
-impl Plugin for Offers {
-    fn info(&self) -> PluginInfo {
-        PluginInfo { name: "test_camera".into(), ..Default::default() }
-    }
-    fn setup(&mut self, host: &mut dyn Host) {
-        host.add_stream_source(Arc::new(TestCamera));
-    }
-}
-
 fn init() {
     thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
     if !DONE.replace(true) {
@@ -257,7 +122,7 @@ fn build(folder: &Path) -> Rc<Window> {
     init();
     let services = Arc::new(Services {
         link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(OneCamera), audio: None, notifier: None, autostart: None,
-        updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
     assert!(file.update(|cfg| {
@@ -276,100 +141,14 @@ fn build(folder: &Path) -> Rc<Window> {
 }
 
 use i_slint_backend_testing::{AccessibleRole, ElementRoot};
-use std::collections::BTreeMap;
 
-/// Roles a person can land on with Tab or the arrow keys.
-fn focusable(role: AccessibleRole) -> bool {
-    use AccessibleRole::*;
-    matches!(role, Button | Switch | Checkbox | Slider | Combobox | Spinbox | TextInput | Tab | ListItem)
-}
-
-/// What a bare value says on its own: On, Off, a number, a dash.
-fn only_a_value(label: &str) -> bool {
-    let l = label.trim().to_lowercase();
-    ["on", "off", "yes", "no", "true", "false", "auto", "none", "-", ""].contains(&l.as_str()) || l.chars().all(|c| c.is_ascii_digit() || " .,%+-\u{b0}\u{d7}".contains(c))
-}
-
-fn centre(e: &ElementHandle) -> (f32, f32) {
-    let (p, s) = (e.absolute_position(), e.size());
-    (p.x + s.width / 2.0, p.y + s.height / 2.0)
-}
-
-/// Everything wrong with what a screen reader hears in this window, one line each. A control is read together with the card
-/// it sits in, so a name only has to be told apart from the others in its own card.
+/// Everything wrong with this window for someone who can't see it or has no mouse (telescope_shell::walk says what it looks for).
 fn problems(ui: &slint_interpreter::ComponentInstance, window: &str) -> Vec<String> {
-    let all = ui.root_element().query_descendants().find_all();
-    let cards: Vec<(String, (f32, f32, f32, f32))> = all.iter()
-        .filter(|e| e.accessible_role() == Some(AccessibleRole::Groupbox) && e.accessible_id().as_deref() == Some("card"))
-        .map(|e| {
-            let (p, s) = (e.absolute_position(), e.size());
-            (e.accessible_label().unwrap_or_default().to_string(), (p.x, p.y, s.width, s.height))
-        })
-        .collect();
-    let card_of = |e: &ElementHandle| -> String {
-        let (x, y) = centre(e);
-        cards.iter().filter(|(_, (cx, cy, w, h))| x >= *cx && x <= cx + w && y >= *cy && y <= cy + h)
-            .min_by(|a, b| (a.1 .2 * a.1 .3).total_cmp(&(b.1 .2 * b.1 .3)))
-            .map_or_else(String::new, |c| c.0.clone())
-    };
-    let mut found = Vec::new();
-    let mut seen: BTreeMap<(String, String, String), usize> = BTreeMap::new();
-    for e in &all {
-        let Some(role) = e.accessible_role() else { continue };
-        let label = e.accessible_label().unwrap_or_default().to_string();
-        let value = e.accessible_value().unwrap_or_default().to_string();
-        let at = format!("{window}, {} {:?} \"{label}\"", card_of(e), role);
-        if role == AccessibleRole::Image && label.is_empty() {
-            found.push(format!("{at}: a picture with nothing to say is announced (give it accessible-role: none)"));
-        }
-        if !focusable(role) {
-            continue;
-        }
-        if label.trim().is_empty() {
-            found.push(format!("{at}: no name"));
-        } else if only_a_value(&label) {
-            found.push(format!("{at}: the name is only a value"));
-        } else {
-            *seen.entry((card_of(e), format!("{role:?}"), label.clone())).or_default() += 1;
-        }
-        if matches!(role, AccessibleRole::Switch | AccessibleRole::Checkbox) && e.accessible_checked().is_none() {
-            found.push(format!("{at}: on or off isn't exposed"));
-        }
-        if role == AccessibleRole::Slider && value.trim().is_empty() {
-            found.push(format!("{at}: a slider with no value to speak"));
-        }
-        if role == AccessibleRole::Slider && !value.trim().is_empty() && only_a_value(&value) && e.accessible_value_minimum().is_none() {
-            found.push(format!("{at}: a number with no range"));
-        }
-    }
-    // A switch is named by its own label, so a text beside it that says the same thing would be heard twice
-    for sw in all.iter().filter(|e| e.accessible_role() == Some(AccessibleRole::Switch)) {
-        let name = sw.accessible_label().unwrap_or_default().trim().to_lowercase();
-        let (sp, ss) = (sw.absolute_position(), sw.size());
-        if name.is_empty() {
-            continue;
-        }
-        let twice = all.iter().any(|t| {
-            let (tp, ts) = (t.absolute_position(), t.size());
-            t.accessible_role() == Some(AccessibleRole::Text)
-                && t.accessible_label().unwrap_or_default().trim().to_lowercase() == name
-                && tp.y < sp.y + ss.height && sp.y < tp.y + ts.height
-                && (tp.x - sp.x).abs() < 700.0
-        });
-        if twice {
-            found.push(format!("{window}, {} Switch \"{}\": its text beside it is read as well, so the name is heard twice", card_of(sw), sw.accessible_label().unwrap_or_default()));
-        }
-    }
-    for ((card, role, label), n) in seen {
-        if n > 1 {
-            found.push(format!("{window}, {card} {role} \"{label}\": {n} of them in one card, which one is it?"));
-        }
-    }
-    found
+    telescope_shell::walk::walk(ui).troubles.into_iter().map(|t| format!("{window}: {t}")).collect()
 }
 
 #[test]
-fn every_control_in_every_card_says_what_it_is() {
+fn every_control_says_what_it_is_and_the_keyboard_gets_to_it() {
     let dir = telescope_core::testing::scratch_dir("a11y");
     let w = build(&dir);
     w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0)); // a card scrolled out of view has no place to be found at
@@ -380,9 +159,11 @@ fn every_control_in_every_card_says_what_it_is() {
     w.process();
     // Open every fold, so what's under a heading is in the tree too
     for _ in 0..3 {
-        for e in w.ui.root_element().query_descendants().match_predicate(|e| e.accessible_checkable() == Some(true) && e.accessible_checked() == Some(false) && e.accessible_role() == Some(AccessibleRole::Button)).find_all() {
+        for e in w.ui.root_element().query_descendants().match_predicate(|e| e.accessible_expandable() == Some(true) && e.accessible_expanded() == Some(false) && e.accessible_role() == Some(AccessibleRole::Button)).find_all() {
             e.invoke_accessible_default_action();
         }
+        // What opens slides in first
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(1));
     }
     let mut found = problems(&w.ui, "main window");
     let names: Vec<String> = w.state.borrow().slots.iter().map(|s| s.info.name.clone()).collect();
@@ -401,7 +182,7 @@ fn every_control_in_every_card_says_what_it_is() {
     w.shut_down();
     found.sort();
     found.dedup();
-    assert!(found.is_empty(), "{} things a screen reader can't make sense of:\n{}", found.len(), found.join("\n"));
+    assert!(found.is_empty(), "{} things to fix for a screen reader or the keyboard:\n{}", found.len(), found.join("\n"));
 }
 
 /// Every piece of text the accessibility tree of this window carries, as the screen reader backends build it: only items

@@ -5,6 +5,7 @@ use crate::doc::{self, CardPlace, HeaderPlace, Piece};
 use crate::layout::Region;
 use crate::shell::{Effect, State};
 use crate::slint_source::{scan, to_json, to_property};
+use crate::worker::Running;
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use slint_interpreter::{ComponentInstance, Struct, Value as SValue};
@@ -75,6 +76,8 @@ pub struct Window {
     pub(crate) pieces: Vec<PieceRef>,
     fold_version: Cell<i32>,
     save_timer: slint::Timer,
+    /// Saves that failed in a row, which space out the next tries.
+    failed_saves: Cell<u32>,
     /// The controls an outside caller just touched (touched.rs), and the timers that fade and clear their outlines.
     touches: RefCell<crate::touched::Touches>,
     touch_timer: slint::Timer,
@@ -88,6 +91,8 @@ pub struct Window {
     preview_timer: slint::Timer,
     /// The number of the frame the preview shows, so a frame isn't painted twice.
     painted: Cell<u64>,
+    /// When the code the windows no longer run was last packed away.
+    tidied: Cell<std::time::Instant>,
     /// The number of the picture a thread is reading back from the card for the preview, so one isn't started twice.
     landing: Cell<u64>,
     /// The size the preview was last painted at, to notice a stage that changed under a stalled stream.
@@ -120,6 +125,8 @@ pub struct Window {
     /// The bar's pins that come back from hidden are put in place first and shown after this fires (bar.rs `View::returning`).
     bar_reveal: RefCell<Option<crate::bar::View>>,
     bar_timer: slint::Timer,
+    /// Takes the footer's passing word (Host::tell) away again.
+    said_timer: slint::Timer,
     /// The bar's pins, one row for each pin that has had one. It is changed in place, never replaced, so each pin's element in the bar
     /// lives on (and keeps its motion, or a drag that is under way) while a row's numbers change.
     bar_rows: Rc<VecModel<SValue>>,
@@ -127,8 +134,12 @@ pub struct Window {
     /// has gone keeps its row until its strip has shut (banners.rs `View`).
     banner_view: RefCell<crate::banners::View>,
     banner_rows: Rc<VecModel<SValue>>,
+    /// The same for the banners that lie over the preview.
+    picture_banner_view: RefCell<crate::banners::View>,
+    picture_banner_rows: Rc<VecModel<SValue>>,
     /// The Card order dialog's rows (card_order.rs). Changed in place so a row that is dragged keeps its element.
     pub(crate) order_rows: Rc<VecModel<SValue>>,
+    pub(crate) cameras: crate::cameras::Cameras,
 }
 
 /// _PopoutWindow: the picture alone on black, in a window of its own.
@@ -383,6 +394,12 @@ pub(crate) fn with_window(f: impl FnOnce(&Rc<Window>)) {
     }
 }
 
+/// How long the footer says why a key did nothing.
+const SAID_FOR: Duration = Duration::from_secs(6);
+
+/// How long the compiled code of a window stays unpacked without running (Unit::unpack in the vendored interpreter).
+const TIDY_EVERY: Duration = Duration::from_secs(10);
+
 fn window_seen(window: &slint::Window) -> bool {
     crate::preview::window_seen(window.is_visible(), window.is_minimized()) && !covered(window)
 }
@@ -412,8 +429,14 @@ fn covered(window: &slint::Window) -> bool {
     covered
 }
 
+/// On Linux only KDE's window manager says it (kwin.rs), about all of the windows at once.
+#[cfg(target_os = "linux")]
+fn covered(_window: &slint::Window) -> bool {
+    crate::kwin::unseen()
+}
+
 /// Other systems don't say, or say it through minimising.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn covered(_window: &slint::Window) -> bool {
     false
 }
@@ -463,6 +486,62 @@ pub(crate) fn header_place(info: &PluginInfo, header: &UiSpec, id: &str) -> (Hea
     (place, (file, text))
 }
 
+/// The window as the plugins describe it, before it's compiled.
+struct Document {
+    cards: Vec<CardPlace>,
+    headers: Vec<HeaderPlace>,
+    files: Vec<(String, String)>,
+    pieces: Vec<PieceRef>,
+    text: String,
+}
+
+impl Document {
+    const NAME: &str = "window.slint";
+    const COMPONENT: &str = "TelescopeWindow";
+
+    fn of(state: &State) -> Document {
+        let (mut cards, mut headers, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (i, slot) in state.slots.iter().enumerate() {
+            let name = &slot.info.name;
+            if let Some(card) = &slot.card {
+                let id = format!("p{i}");
+                let (place, file) = card_place(&slot.info, card, &id);
+                cards.push(place);
+                files.push(file);
+                pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id });
+            }
+            if let Some(header) = &slot.header {
+                let id = format!("h{i}");
+                let (place, file) = header_place(&slot.info, header, &id);
+                headers.push(place);
+                files.push(file);
+                pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
+            }
+        }
+        // Cards are numbered by their slot, so the panels' indexes are slot indexes too
+        let mut panels = state.panels.clone();
+        let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = cards.iter().position(|c| c.piece.id == format!("p{i}")).unwrap_or(0));
+        renumber(&mut panels.left);
+        renumber(&mut panels.center);
+        renumber(&mut panels.right);
+        let text = doc::window(&cards, &panels, &headers);
+        Document { cards, headers, files, pieces, text }
+    }
+}
+
+/// Has the windows of a start with the settings `cfg` in their files, compiling what isn't there. No window opens and no plugin starts.
+pub fn save_windows(services: &Services, cfg: &Value) -> Result<(), String> {
+    save_windows_of(|bus| app_plugins(services, bus), cfg)
+}
+
+pub fn save_windows_of(plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, cfg: &Value) -> Result<(), String> {
+    let mut state = State::described(plugins, cfg)?;
+    let Document { files, text, .. } = Document::of(&state);
+    crate::compile::save(Document::NAME, &text, &files, Document::COMPONENT)?;
+    crate::settings::page(&mut state).save()?;
+    crate::compile::save("popout.slint", POPOUT, &[], "PreviewPopout")
+}
+
 /// Registers plugins into a fresh state and builds their window. services is None for scene renders.
 pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, services: Option<Arc<Services>>,
              opts: Option<WindowOptions>) -> Result<Rc<Window>, String> {
@@ -492,32 +571,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         |c| c.get("phones").and_then(Value::as_array).map_or(0, |p| p.len() as u32));
     state.bus.emit(Event::PhonesChanged { count: phones });
 
-    let (mut cards, mut headers, mut files, mut pieces) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for (i, slot) in state.slots.iter().enumerate() {
-        let name = &slot.info.name;
-        if let Some(card) = &slot.card {
-            let id = format!("p{i}");
-            let (place, file) = card_place(&slot.info, card, &id);
-            cards.push(place);
-            files.push(file);
-            pieces.push(PieceRef { plugin: name.clone(), ui: "card".into(), id });
-        }
-        if let Some(header) = &slot.header {
-            let id = format!("h{i}");
-            let (place, file) = header_place(&slot.info, header, &id);
-            headers.push(place);
-            files.push(file);
-            pieces.push(PieceRef { plugin: name.clone(), ui: "header".into(), id });
-        }
-    }
-    // Cards are numbered by their slot, so the panels' indexes are slot indexes too
-    let mut panels = state.panels.clone();
-    let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = cards.iter().position(|c| c.piece.id == format!("p{i}")).unwrap_or(0));
-    renumber(&mut panels.left);
-    renumber(&mut panels.center);
-    renumber(&mut panels.right);
-    let text = doc::window(&cards, &panels, &headers);
-    let def = crate::compile::compile("window.slint", &text, files.clone(), "TelescopeWindow")?;
+    let Document { cards, headers, files, pieces, text } = Document::of(&state);
+    let def = crate::compile::compile(Document::NAME, &text, files.clone(), Document::COMPONENT)?;
     if let Some(step) = BEFORE_WINDOW.with(|step| step.borrow_mut().take()) {
         step()?;
     }
@@ -530,6 +585,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         pieces,
         fold_version: Cell::new(0),
         save_timer: slint::Timer::default(),
+        failed_saves: Cell::new(0),
         touches: RefCell::default(),
         touch_timer: slint::Timer::default(),
         services,
@@ -539,6 +595,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         painter: RefCell::default(),
         preview_timer: slint::Timer::default(),
         painted: Cell::new(0),
+        tidied: Cell::new(std::time::Instant::now()),
         landing: Cell::new(0),
         painted_size: Cell::new((0, 0)),
         painted_stage: Cell::new((0, 0)),
@@ -558,13 +615,18 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         painted_gen: Cell::new(0),
         bar_reveal: RefCell::new(None),
         bar_timer: slint::Timer::default(),
+        said_timer: slint::Timer::default(),
         bar_rows: Rc::new(VecModel::default()),
         banner_view: RefCell::default(),
         banner_rows: Rc::new(VecModel::default()),
+        picture_banner_view: RefCell::default(),
+        picture_banner_rows: Rc::new(VecModel::default()),
         order_rows: Rc::new(VecModel::default()),
+        cameras: Default::default(),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
+    window.streams.flow.borrow_mut().grid = window.state.borrow().grid.clone();
     window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
     // Events emitted from other threads get delivered on this one
     window.state.borrow().bus.set_waker(|| {
@@ -700,13 +762,6 @@ impl Window {
             SValue::Void
         });
         let weak = Rc::downgrade(self);
-        let _ = ui.set_callback("add-picked", move |args| {
-            if let (Some(w), Some(SValue::String(id))) = (weak.upgrade(), args.first()) {
-                w.with_flow(|flow, host| flow.add_stream(host, id));
-            }
-            SValue::Void
-        });
-        let weak = Rc::downgrade(self);
         let _ = ui.set_callback("tile-stop", move |args| {
             if let (Some(w), Some(SValue::String(id))) = (weak.upgrade(), args.first()) {
                 let id = id.to_string();
@@ -755,10 +810,18 @@ impl Window {
             let Some(w) = weak.upgrade() else { return SValue::Bool(false) };
             let (released, typing) = (args.get(1) == Some(&SValue::Bool(true)), args.get(2) == Some(&SValue::Bool(true)));
             let input = crate::keys::key_input(&args[0], released, typing, w.modal());
-            SValue::Bool(w.key(&input))
+            if w.key(&input) || crate::input::window_key(&w.ui, &input) {
+                return SValue::Bool(true);
+            }
+            let find = crate::input::is_find(&input);
+            if find {
+                crate::settings::open(&w, "");
+            }
+            SValue::Bool(find)
         });
         self.wire_bar();
         self.wire_card_order();
+        self.wire_cameras();
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("settings-clicked", move |_| {
             if let Some(w) = weak.upgrade() {
@@ -775,6 +838,7 @@ impl Window {
     fn wire_bar(self: &Rc<Self>) {
         let _ = self.ui.set_property("bar-pins", SValue::Model(ModelRc::from(self.bar_rows.clone())));
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
+        let _ = self.ui.set_property("picture-banners", SValue::Model(ModelRc::from(self.picture_banner_rows.clone())));
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
@@ -814,6 +878,16 @@ impl Window {
             if let (Some(w), Some(id)) = (weak.upgrade(), args.first()) {
                 let moved = w.state.borrow_mut().bar.drag_end(&text(id));
                 if moved {
+                    w.state.borrow_mut().effects.push(Effect::SaveSoon);
+                }
+                w.process();
+            }
+            SValue::Void
+        });
+        let weak = Rc::downgrade(self);
+        let _ = ui.set_callback("bar-nudged", move |args| {
+            if let (Some(w), [id, right]) = (weak.upgrade(), args) {
+                if w.state.borrow_mut().bar.nudge(&text(id), *right == SValue::Bool(true)) {
                     w.state.borrow_mut().effects.push(Effect::SaveSoon);
                 }
                 w.process();
@@ -1090,7 +1164,7 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
-        self.show_add_button();
+        self.show_cameras();
         self.show_banners();
         self.show_bar();
         self.paint_pick();
@@ -1177,6 +1251,13 @@ impl Window {
         self.watch_focus();
         self.paint_preview();
         let now = std::time::Instant::now();
+        if now.duration_since(self.tidied.get()) >= TIDY_EVERY {
+            self.tidied.set(now);
+            // A window that was just built or opened leaves thousands; the few of an ordinary while aren't worth going through the heap for
+            if slint_interpreter::let_go_of_idle_code() > 500 {
+                (app_hooks().release_memory_soon)();
+            }
+        }
         let expired = self.state.borrow_mut().expire_preview_messages(now);
         if expired {
             self.process();
@@ -1305,8 +1386,11 @@ impl Window {
         if again && !resized && !ready && !(tints && self.passes.borrow().tint_newer(source)) {
             return;
         }
-        // Half the frames on the card unless Smooth is on; what it skips only changes what's painted here, and a resized stage paints at once
-        let due = again || self.cadence.borrow_mut().due(number, popout_seen || on("smooth-on"), self.painted.get() == 0 || self.painted_stage.get() != stage);
+        // Half the frames on the card unless Smooth is on, about ten a second while the stream is too much for the computer; what it skips only changes
+        // what's painted here, and a resized stage paints at once
+        let sparse = match prop("sparse") { Some(SValue::Number(n)) => n as u32, _ => 0 };
+        let every = if popout_seen { 1 } else { sparse.max(if on("smooth-on") { 1 } else { 2 }) };
+        let due = again || self.cadence.borrow_mut().due(number, every, self.painted.get() == 0 || self.painted_stage.get() != stage);
         // A picture that finished off the window's thread goes up on its own, but the next one is only asked for when the cadence says
         let take_only = match crate::preview::step(due, ready, tints) {
             crate::preview::Step::Skip => return,
@@ -1424,8 +1508,10 @@ impl Window {
             }
             let number = picture.metadata().number;
             if self.landing.replace(number) != number {
-                let picture = picture.clone();
+                let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
                 let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                    let _card = card;
+                    let picture = picture; // let go of before the card is
                     if picture.land_fitted_until(width, height, &|| false).is_none() {
                         picture.land();
                     }
@@ -1447,8 +1533,10 @@ impl Window {
         }
         let number = picture.metadata().number;
         if self.landing.replace(number) != number {
-            let picture = picture.clone();
+            let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
             let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                let _card = card;
+                let picture = picture; // let go of before the card is
                 picture.land();
                 let _ = slint::invoke_from_event_loop(|| with_window(|w| w.frame_ready()));
             });
@@ -1609,7 +1697,7 @@ impl Window {
                         });
                     }
                     set_app_icon(&p);
-                    crate::appearance::apply(&p);
+                    crate::appearance::apply_opening(&p);
                     if let Ok(accent) = self.ui.get_global_property("Theme", "accent-soft") {
                         let _ = p.set_property("marker-colour", accent);
                     }
@@ -1734,7 +1822,7 @@ impl Window {
         let (file, text) = source_of(plugin, id, &spec.ui);
         let component = &spec.ui.component;
         // Its file goes through the loader as a card's does, so its texts are translated
-        let doc = format!("export {{ {component} }} from \"{file}\";\nexport {{ KeyFocus, WindowBox, Theme, Motion, Tips }} from \"@ui-kit/ui-kit.slint\";\n");
+        let doc = format!("export {{ {component} }} from {};\nexport {{ KeyFocus, WindowBox, Theme, Motion, Tips }} from \"@ui-kit/ui-kit.slint\";\n", crate::slint_source::quote(&file));
         let files = match &spec.ui.source {
             SlintSource::Text(_) => vec![(file.clone(), text.clone())],
             SlintSource::File(_) => Vec::new(),
@@ -1779,7 +1867,7 @@ impl Window {
         if let Ok(look) = self.ui.get_global_property("Theme", "look") {
             let _ = ui.set_global_property("Theme", "look", look);
         }
-        crate::appearance::apply(&ui);
+        crate::appearance::apply_opening(&ui);
         let _ = ui.show();
         crate::frame::dress(&ui);
         crate::parent::attach(&ui, &self.ui);
@@ -1828,9 +1916,7 @@ impl Window {
 
     fn set_window_props(ui: &ComponentInstance, plugin: &str, id: &str, props: &Value) {
         for (k, v) in props.as_object().into_iter().flatten() {
-            if let Err(e) = crate::same::set(ui, k, to_property(ui, k, v)) {
-                log::warn!("{plugin} set {k} on its window {id}: {e:?}");
-            }
+            crate::same::set_for(ui, k, to_property(ui, k, v), plugin, id);
         }
     }
 
@@ -1840,17 +1926,14 @@ impl Window {
         }
         let Some(r) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == ui) else {
             // Not a card or a header: one of its settings sections, if the settings window has been built
-            match crate::settings::current() {
-                Some(settings) => settings.set_props(plugin, ui, props),
-                None => crate::settings::hold_props(plugin, ui, props),
+            if let Some(settings) = crate::settings::current() {
+                settings.set_props(plugin, ui, props);
             }
             return;
         };
         for (k, v) in props.as_object().into_iter().flatten() {
             let name = format!("{}-{k}", r.id);
-            if let Err(e) = crate::same::set(&self.ui, &name, to_property(&self.ui, &name, v)) {
-                log::warn!("{plugin} set {k} on its {ui}: {e:?}");
-            }
+            crate::same::set_for(&self.ui, &name, to_property(&self.ui, &name, v), plugin, ui);
         }
     }
 
@@ -1872,10 +1955,28 @@ impl Window {
                     log::warn!("{plugin} set {prop} on its {ui}: {e:?}");
                 }
             }
-            None => match crate::settings::current() {
-                Some(settings) => settings.set_image(plugin, ui, prop, image),
-                None => crate::settings::hold_image(plugin, ui, prop, image),
-            },
+            None => {
+                if let Some(settings) = crate::settings::current() {
+                    settings.set_image(plugin, ui, prop, image);
+                }
+            }
+        }
+    }
+
+    /// Host::tell: the footer says it for a few seconds, and a notification too when nobody may be looking at the footer.
+    fn tell(self: &Rc<Self>, text: &str) {
+        self.set("said", text);
+        let weak = Rc::downgrade(self);
+        self.said_timer.start(slint::TimerMode::SingleShot, SAID_FOR, move || {
+            if let Some(w) = weak.upgrade() {
+                w.set("said", "");
+            }
+        });
+        let in_front = self.state.borrow().window_active && window_seen(self.ui.window());
+        if !in_front && !crate::full_screen::may_be_in_front() {
+            if let Some(n) = self.services.as_ref().and_then(|s| s.notifier.clone()) {
+                n.notify("Telescope", text, false);
+            }
         }
     }
 
@@ -1903,9 +2004,10 @@ impl Window {
                     n.notify(&title, &body, urgent);
                 }
             }
+            Effect::Tell(text) => self.tell(&text),
             Effect::Start { interactive } => {
                 if !self.is_streaming() && !self.streams.flow.borrow().sessions.preparing {
-                    self.with_flow(|flow, host| flow.start(host, interactive, None));
+                    self.with_flow(|flow, host| flow.start_all(host, interactive));
                 }
             }
             Effect::StartAgain(id) => self.start_source(id, None),
@@ -1919,7 +2021,11 @@ impl Window {
             Effect::MakeMain(id) => self.with_flow(|flow, host| {
                 flow.make_main(host, &id);
             }),
+            Effect::AddSourceClosed => self.add_source_closed(),
             Effect::PickSource(id) => {
+                if id.as_deref().is_some_and(|id| self.put_added(id)) {
+                    return;
+                }
                 let handled = Cell::new(false);
                 self.with_flow(|flow, host| handled.set(flow.pick_source(host, id.as_deref())));
                 if !handled.get() {
@@ -1937,6 +2043,10 @@ impl Window {
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),
+            Effect::SourcesRenamed => {
+                self.sources_renamed();
+                self.name_cameras();
+            }
             Effect::ResolutionPending { width, height } => self.resolution_pending(width, height),
             Effect::SettleStream => self.settle_stream(),
             Effect::Schedule { plugin, token, ms } => {
@@ -1957,7 +2067,7 @@ impl Window {
             Effect::PhoneControl { source_id, body } => self.phone_control(source_id.as_deref(), &body),
             Effect::RequestPhoneState { source_id } => self.request_phone_state(source_id.as_deref()),
             Effect::Packets(makers) => self.change_packets(makers),
-            Effect::Quit => self.quit("A plugin quit the app"),
+            Effect::Quit(reason) => self.quit(&reason),
             Effect::Restart => {
                 self.restart_app();
             }
@@ -1965,6 +2075,7 @@ impl Window {
             Effect::ToggleWindow => self.toggle_window(),
             Effect::KeepInTray(_) => {}
             Effect::OpenSettings(tab) => crate::settings::open(self, &tab),
+            Effect::SwitchOnPlugin(name) => crate::settings::switch_on(self, &name),
             Effect::TouchSettings { ids, changed } => self.touch_settings(&ids, changed),
             Effect::OpenUrl(url) => self.follow_url(&url),
             Effect::CopyText(text) => self.copy_text(&text),
@@ -2076,11 +2187,17 @@ impl Window {
     }
 
     pub fn schedule_save(self: &Rc<Self>) {
+        self.save_in(save_wait(0));
+    }
+
+    fn save_in(self: &Rc<Self>, wait: Duration) {
         let weak = Rc::downgrade(self);
-        self.save_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(500), move || {
+        self.save_timer.start(slint::TimerMode::SingleShot, wait, move || {
             if let Some(w) = weak.upgrade() {
-                if !w.state.borrow_mut().save_now() {
-                    w.schedule_save();
+                let saved = w.state.borrow_mut().save_now();
+                w.failed_saves.set(if saved { 0 } else { w.failed_saves.get().saturating_add(1) });
+                if !saved {
+                    w.save_in(save_wait(w.failed_saves.get()));
                 }
                 w.process();
             }
@@ -2088,12 +2205,16 @@ impl Window {
     }
 
     pub fn show_banners(&self) {
-        let edits = self.banner_view.borrow_mut().sync(self.state.borrow().banners.all());
-        let view = self.banner_view.borrow();
-        for edit in edits {
-            match edit {
-                crate::banners::Edit::Insert(i) => self.banner_rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
-                crate::banners::Edit::Set(i) => self.banner_rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+        let preview = self.pieces.iter().any(|p| p.plugin == "preview" && p.ui == "card");
+        let over_picture = |key: &str| preview && telescope_core::ui::PICTURE_BANNERS.contains(&key);
+        for (view, rows, over) in [(&self.banner_view, &self.banner_rows, false), (&self.picture_banner_view, &self.picture_banner_rows, true)] {
+            let edits = view.borrow_mut().sync_where(self.state.borrow().banners.all(), |key| over_picture(key) == over);
+            let view = view.borrow();
+            for edit in edits {
+                match edit {
+                    crate::banners::Edit::Insert(i) => rows.insert(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                    crate::banners::Edit::Set(i) => rows.set_row_data(i, banner_row(&view.rows()[i], self.banner_from(&view.rows()[i].key))),
+                }
             }
         }
     }
@@ -2109,21 +2230,27 @@ impl Window {
 
     /// A banner's strip has shut: its row goes now, unless the banner has come back since.
     fn banner_shut(&self, key: &str) {
-        let at = self.banner_view.borrow_mut().remove_shut(key);
-        if let Some(i) = at {
-            self.banner_rows.remove(i);
+        for (view, rows) in [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows)] {
+            let at = view.borrow_mut().remove_shut(key);
+            if let Some(i) = at {
+                rows.remove(i);
+            }
         }
     }
 
     pub(crate) fn set(&self, name: &str, text: impl Into<SharedString>) {
         let text = text.into();
-        // The footer shows a stream by its camera and size, not the sentence that says them
         if name == "status" {
-            let (camera, size) = streaming_parts(&text).unwrap_or_default();
-            let _ = self.ui.set_property("status-camera", SValue::String(camera.into()));
-            let _ = self.ui.set_property("status-size", SValue::String(size.into()));
+            self.set_status_parts(None);
         }
         let _ = self.ui.set_property(name, SValue::String(text));
+    }
+
+    /// The footer shows a running stream by its camera and size, not the sentence that says them.
+    pub(crate) fn set_status_parts(&self, running: Option<&Running>) {
+        let (camera, size) = running.map_or_else(Default::default, |r| (r.camera.clone(), r.size_text()));
+        let _ = self.ui.set_property("status-camera", SValue::String(camera.into()));
+        let _ = self.ui.set_property("status-size", SValue::String(size.into()));
     }
 
     /// _show_focus_stopped and the start button as it is while idle.
@@ -2158,6 +2285,7 @@ impl Window {
     /// restart_app: the launcher starts a supervised copy again from its exit code; any other starts a new copy of itself,
     /// which waits for this one to let go.
     pub(crate) fn restart_app(&self) -> bool {
+        crate::next_start::stop();
         if telescope_core::dev_profile::supervised() {
             EXIT_CODE.store(restart_exit_code(self.is_streaming()), Ordering::SeqCst);
             self.quit("Restarting");
@@ -2180,6 +2308,7 @@ impl Window {
     }
 
     pub fn shut_down(self: &Rc<Self>) {
+        crate::next_start::stop();
         self.stop_streams_for_quit();
         if self.save_timer.running() {
             self.save_timer.stop();
@@ -2194,11 +2323,17 @@ impl Window {
     }
 }
 
+/// How long a save waits after this many failed ones in a row: each try reads the file on the window's thread, which can take a moment when it can't be read.
+fn save_wait(failed: u32) -> Duration {
+    Duration::from_millis(500 << failed.min(7)).min(Duration::from_secs(60))
+}
+
 fn open_url(url: &str) {
     telescope_core::launch::open_url(url);
 }
 
-pub use crate::tray::{raise, restart};
+pub use crate::tray::{quit_and_wait, raise, restart};
+use crate::tray::{Stage, RUN};
 
 /// Lets go of the window build() registered, once it's shut down (the scene renders build one after another).
 pub fn forget() {
@@ -2218,6 +2353,8 @@ pub struct AppHooks {
     pub release_memory_soon: fn(),
     /// Starts argv on its own, outliving this process.
     pub relaunch: fn(&[String]) -> std::io::Result<()>,
+    /// Starts the hidden run that has the windows of these cards saved in the folder (`telescope-rs save-windows FOLDER CARDS`).
+    pub save_windows: fn(&std::path::Path, &str) -> std::io::Result<std::process::Child>,
 }
 
 static APP_HOOKS: OnceLock<AppHooks> = OnceLock::new();
@@ -2233,6 +2370,7 @@ pub(crate) fn app_hooks() -> &'static AppHooks {
         release_memory: || {},
         release_memory_soon: || {},
         relaunch: |_| Err(std::io::ErrorKind::Unsupported.into()),
+        save_windows: |_, _| Err(std::io::ErrorKind::Unsupported.into()),
     })
 }
 
@@ -2285,14 +2423,21 @@ thread_local! {
 }
 
 pub fn build_app(file: ConfigFile, services: Arc<Services>, opts: Option<WindowOptions>) -> Result<Rc<Window>, String> {
-    build(file, |bus| {
-        let mut plugins = crate::plugins::builtins(Some(&services), bus);
-        plugins.extend((services.plugins)());
-        crate::plugins::in_order(plugins)
-    }, Some(services.clone()), opts)
+    build(file, |bus| app_plugins(&services, bus), Some(services.clone()), opts)
 }
 
+fn app_plugins(services: &Services, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
+    let mut plugins = crate::plugins::builtins(Some(services), bus);
+    plugins.extend((services.plugins)());
+    crate::plugins::in_order(plugins)
+}
+
+/// Slint opens Windows' own menus, white in a dark app, unless this is set; then it draws the kit's.
+pub(crate) const OWN_MENUS: &str = "SLINT_NO_MUDA";
+
 pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
+    #[cfg(windows)]
+    std::env::set_var(OWN_MENUS, "1");
     // On Linux the card opens on a thread while the window's document compiles, and the backend is chosen just before the window is made.
     // Elsewhere both happen here, first, as they always did
     let early_card = crate::preview::begin_wgpu_backend();
@@ -2343,13 +2488,22 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         slint::Timer::single_shot(Duration::from_secs(2), || (app_hooks().release_memory)());
     };
     // Slint says a frame is drawn before it is presented, and a card that can't present to the window's surface fails at the present. So a few
-    // frames over about a second confirm the start. One notifier does this and the first-paint timing, since a window has only one.
+    // frames over about a second confirm the start. One notifier does this, the first-paint timing and the end of the still opening, since a
+    // window has only one.
     let mut confirm = telescope_core::gpu_marker::Confirm::default();
     let weak_ui = window.ui.as_weak();
     let started = std::time::Instant::now();
+    let first = Cell::new(true);
+    let pace = crate::appearance::Pace::default();
     let noted = window.ui.window().set_rendering_notifier(move |state, _| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
+        }
+        if first.replace(false) {
+            crate::appearance::let_move(weak_ui.clone());
+        }
+        if let Some(ui) = weak_ui.upgrade() {
+            pace.drawn(ui.window());
         }
         match confirm.frame(started.elapsed().as_millis() as u64) {
             telescope_core::gpu_marker::Frame::AskForAnother => {
@@ -2364,12 +2518,18 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
             telescope_core::gpu_marker::Frame::Nothing => {}
         }
     });
-    if noted.is_err() {
+    if noted.is_ok() {
+        // The first picture is the settled window
+        crate::motion::set(&window.ui, crate::motion::Motion::Off);
+    } else {
         // A renderer without notifiers (the processor's) can't be waited for, and it doesn't use a graphics card
+        crate::appearance::keep_still(&window.ui);
         start_confirmed();
     }
     // Frames wake the window; this timer checks focus, stalled pictures and visible thumbnails.
     window.start_housekeeping();
+    #[cfg(target_os = "linux")]
+    crate::kwin::watch();
     if opts.autostart {
         let weak = Rc::downgrade(&window);
         slint::Timer::single_shot(Duration::from_millis(100), move || {
@@ -2378,6 +2538,14 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
             }
         });
     }
+    // Settings and the pop-out are read from their files the first time they open too
+    let weak = Rc::downgrade(&window);
+    slint::Timer::single_shot(Duration::from_secs(3), move || {
+        if let Some(w) = weak.upgrade() {
+            crate::settings::save_ahead(&w);
+            crate::compile::save_ahead("popout.slint", POPOUT, Vec::new(), "PreviewPopout");
+        }
+    });
     if let Some(secs) = opts.quit_after {
         let weak = Rc::downgrade(&window);
         slint::Timer::single_shot(Duration::from_secs(secs), move || {
@@ -2418,7 +2586,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     window.ui.window().on_close_requested(move || weak.upgrade().map_or(slint::CloseRequestResponse::HideWindow, |w| w.close_requested()));
     window.refresh_tray_menu();
     let tray_timer = slint::Timer::default();
-    if window.has_tray() && !window.watch_tray() {
+    if services.tray.is_some() && !window.watch_tray() {
         let weak = Rc::downgrade(&window);
         tray_timer.start(slint::TimerMode::Repeated, Duration::from_millis(200), move || {
             if let Some(w) = weak.upgrade() {
@@ -2432,21 +2600,31 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     window.process();
     // Building the cards' pages leaves freed memory behind
     (app_hooks().release_memory)();
-    slint::run_event_loop_until_quit().map_err(|e| {
-        telescope_core::gpu_marker::keep();
-        e.to_string()
-    })?;
-    // A normal end is no crash, also when the window never drew (it stayed in the tray)
-    telescope_core::gpu_marker::clear();
+    RUN.reached(Stage::Running);
+    let ended = slint::run_event_loop_until_quit();
     drop(tray_timer);
-    let _ = window.ui.hide();
+    if ended.is_ok() {
+        // A normal end is no crash, also when the window never drew (it stayed in the tray)
+        telescope_core::gpu_marker::clear();
+        let _ = window.ui.hide();
+    } else {
+        telescope_core::gpu_marker::keep();
+    }
+    // Also after a desktop that went away under the window, which a logout can do before it asks Telescope to end
     window.shut_down();
     WINDOW.with(|w| *w.borrow_mut() = None);
-    Ok(())
+    RUN.reached(Stage::Ended);
+    ended.map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod popout_tests {
+    #[test]
+    fn a_save_that_keeps_failing_is_tried_less_and_less_often() {
+        let waits: Vec<u64> = [0, 1, 2, 6, 7, 8, u32::MAX].map(|n| super::save_wait(n).as_millis() as u64).to_vec();
+        assert_eq!(waits, [500, 1000, 2000, 32000, 60000, 60000, 60000]);
+    }
+
     #[test]
     fn a_restart_tells_the_dev_launcher_whether_to_stream_again() {
         assert_eq!((super::restart_exit_code(false), super::restart_exit_code(true)), (75, 76));
@@ -2485,63 +2663,5 @@ mod popout_tests {
         size(500, 300);
         super::fit_popout(&p, 0, 0, None);
         assert_eq!(now(), (500, 300), "no frame to take the shape of");
-    }
-}
-
-/// The camera and the size in the sentence "Streaming {size} at {fps} fps to {camera}" (the worker's, in the person's language), or None
-/// for any other status.
-pub(crate) fn streaming_parts(text: &str) -> Option<(String, String)> {
-    let template = tr("Streaming {size} at {fps} fps to {camera}");
-    // The template's text between its blanks (one more of these than there are blanks) and the blanks' names
-    let (mut literals, mut names) = (vec![String::new()], Vec::new());
-    let mut rest = template.as_str();
-    while let Some(open) = rest.find('{') {
-        let close = rest[open..].find('}')? + open;
-        literals.last_mut()?.push_str(&rest[..open]);
-        names.push(&rest[open + 1..close]);
-        literals.push(String::new());
-        rest = &rest[close + 1..];
-    }
-    literals.last_mut()?.push_str(rest);
-    if !text.starts_with(literals[0].as_str()) {
-        return None;
-    }
-    let mut at = literals[0].len();
-    let (mut size, mut camera) = (None, None);
-    for (i, name) in names.iter().enumerate() {
-        let next = &literals[i + 1];
-        // A blank runs to the text after it, or to the end of the sentence when nothing follows
-        let (end, resume) = if i + 1 == names.len() && next.is_empty() { (text.len(), text.len()) } else {
-            let end = text[at..].find(next.as_str())? + at;
-            (end, end + next.len())
-        };
-        let value = text[at..end].to_string();
-        match *name {
-            "size" => size = Some(value),
-            "camera" => camera = Some(value),
-            _ => {}
-        }
-        at = resume;
-    }
-    Some((camera?, size?))
-}
-
-#[cfg(test)]
-mod streaming_parts_tests {
-    use super::streaming_parts;
-
-    #[test]
-    fn the_camera_and_size_come_out_of_the_streaming_sentence() {
-        assert_eq!(streaming_parts("Streaming 1920 \u{d7} 1080 at 30 fps to Telescope"), Some(("Telescope".into(), "1920 \u{d7} 1080".into())));
-        assert_eq!(streaming_parts("Streaming 4 \u{d7} 4 at 24 fps to Telescope"), Some(("Telescope".into(), "4 \u{d7} 4".into())));
-        // a camera whose own name has the words in it
-        assert_eq!(streaming_parts("Streaming 640 \u{d7} 480 at 15 fps to Cam to go"), Some(("Cam to go".into(), "640 \u{d7} 480".into())));
-    }
-
-    #[test]
-    fn any_other_status_is_left_as_it_is() {
-        for text in ["Not streaming", "Stream reconnected", "Reconnecting.", "Streaming", "", "Virtual camera error: busy"] {
-            assert_eq!(streaming_parts(text), None, "{text:?}");
-        }
     }
 }

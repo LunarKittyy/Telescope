@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Slot {
     pub slot: u32,
-    /// As apps list it ("Telescope", "Telescope 2").
+    /// As apps list it ("Telescope", "Telescope #2").
     pub name: String,
     /// Where it lives (/dev/video0, Global\TelescopeCamera0).
     pub device: String,
@@ -21,6 +21,8 @@ pub trait VideoOutput: Send {
     fn send_now(&mut self, frame: &Frame) -> Result<(), String> {
         self.send(frame)
     }
+    /// Goes with the next frame sent, for an output that passes frames on from a thread of its own: that thread asks `Leave::ok` right before each one leaves.
+    fn goes_with(&mut self, _leave: crate::media::Leave) {}
     fn size(&self) -> (u32, u32);
     /// The size to fit frames to now, when an app reading the camera has taken another one than it was opened at.
     fn fit_size(&mut self) -> Option<(u32, u32)> {
@@ -44,6 +46,10 @@ pub trait Held: Send + Sync {
     fn start(&self);
     fn stop(&self);
     fn running(&self) -> bool;
+    /// For a camera's watch (Outputs::watch_slot): whether its "nobody reads" can be trusted right now, as watch_reliable says for the main camera's.
+    fn certain(&self) -> bool {
+        false
+    }
 }
 
 /// What the virtual camera shows while nothing streams to it (vcam.WaitScreen).
@@ -182,7 +188,7 @@ pub trait Outputs: Send + Sync {
     }
     /// What apps list slot's camera as, set up or not (vcam.slot_label).
     fn slot_label(&self, slot: u32) -> String {
-        if slot == 0 { "Telescope".into() } else { format!("Telescope {}", slot + 1) }
+        if slot == 0 { "Telescope".into() } else { format!("Telescope #{}", slot + 1) }
     }
     /// Whether slot's camera is set up to stream to; the first one always is (vcam.slot_ready).
     fn slot_ready(&self, slot: u32) -> bool {
@@ -213,11 +219,6 @@ pub trait Outputs: Send + Sync {
     }
     /// A plain black picture held on the main camera, for when the Wait screen plugin is off: None where apps can open the camera without anything writing to it.
     fn blank_screen(&self) -> Option<Box<dyn WaitScreen>> {
-        None
-    }
-    /// The image or animation at path as the wait screen shows it, first frame, RGBA at width x height; None if it
-    /// won't load. path None: the default screen.
-    fn wait_picture(&self, _path: Option<&str>, _width: u32, _height: u32) -> Option<Frame> {
         None
     }
     /// Everything holding the cameras while idle lets go until the Released is dropped (vcam.device_released).

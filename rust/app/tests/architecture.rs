@@ -21,8 +21,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("shell", &["telescope-core", "telescope-ui-kit"]),
 ];
 
-/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline.
-const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media"])];
+/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline, and sound is timed by what comes out of audio's worker.
+const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media", "telescope-audio"])];
 
 /// The telescope crates a manifest names, each with whether only its tests use it.
 fn telescope_deps(manifest: &str) -> Vec<(String, bool)> {
@@ -53,6 +53,19 @@ fn crates_only_meet_through_core() {
         let tests_also = TESTS_ALSO.iter().find(|(n, _)| n == name).map_or(&[][..], |(_, a)| *a);
         for (dep, dev) in telescope_deps(&manifest) {
             assert!(allowed.contains(&dep.as_str()) || (dev && tests_also.contains(&dep.as_str())), "crates/{name} depends on {dep}; go through a trait in core instead");
+        }
+    }
+}
+
+/// A feature only one crate asks for is missing when another is built alone, and our copy of the interpreter doesn't build without all of its own.
+#[test]
+fn every_crate_takes_the_interpreter_as_the_workspace_has_it() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let crates = std::fs::read_dir(root.join("crates")).unwrap().flatten().map(|e| e.path());
+    for manifest in crates.chain([root.join("app")]).map(|dir| dir.join("Cargo.toml")).filter(|m| m.exists()) {
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        for line in text.lines().filter(|l| l.starts_with("slint-interpreter")) {
+            assert_eq!(line, "slint-interpreter.workspace = true", "{}: add the feature to rust/Cargo.toml instead", manifest.display());
         }
     }
 }
@@ -129,6 +142,39 @@ fn code(text: &str) -> &str {
 /// The files that are a plugin: they implement it. A card's test double or the shell's own list of scenes isn't one.
 fn plugin_files(all: &[(String, PathBuf, String)]) -> Vec<&(String, PathBuf, String)> {
     all.iter().filter(|(krate, path, text)| krate != "core" && code(text).contains("impl Plugin for ") && !path.ends_with("shell/src/scenes.rs") && !path.ends_with("shell/src/shell.rs")).collect()
+}
+
+/// Files with a plain socket of their own from before `telescope_core::socket`, each with its own time limits. The list only gets shorter.
+const PLAIN_SOCKETS: &[&str] = &[
+    "core/src/forwards.rs", "effects/src/stereo_headset.rs", "link/src/adb.rs", "link/src/aoa/mux.rs",
+    "link/src/browser/server.rs", "link/src/browser/ws.rs", "link/src/https.rs", "link/src/pairing.rs",
+    "link/src/phones.rs", "link/src/web.rs", "media/src/rtmp.rs", "streams/src/scrcpy/feed.rs", "system/src/single_instance.rs",
+];
+
+/// Whether a file opens or times a plain socket, and whether it runs a command with no time limit.
+fn endless_waits(text: &str) -> (bool, bool) {
+    (text.contains("TcpStream::connect") || text.contains(".set_read_timeout("), text.contains(".output()"))
+}
+
+#[test]
+fn new_code_cant_wait_forever() {
+    let crates = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates");
+    let mut plain = Vec::new();
+    for (_, file, text) in sources() {
+        let name = file.strip_prefix(&crates).unwrap().to_string_lossy().replace('\\', "/");
+        if name.contains("/fake") {
+            continue; // stand-ins for tests
+        }
+        let (socket, command) = endless_waits(code(&text));
+        assert!(!command, "{name}: .output() waits as long as the program runs. Use telescope_core::adb::run, which has a limit");
+        if socket {
+            plain.push(name);
+        }
+    }
+    let new: Vec<_> = plain.iter().filter(|name| !PLAIN_SOCKETS.contains(&name.as_str())).collect();
+    assert!(new.is_empty(), "{new:?}: use telescope_core::socket::DeadlineSocket, which gives up at a deadline and hears Stop");
+    let gone: Vec<_> = PLAIN_SOCKETS.iter().filter(|name| !plain.iter().any(|p| p == *name)).collect();
+    assert!(gone.is_empty(), "{gone:?} have no plain socket any more, take them off PLAIN_SOCKETS");
 }
 
 /// Where a file sits in its crate, as the path other files reach it by: `crate`, then its folders, then its name.
@@ -475,7 +521,8 @@ fn status_kinds_are_ones_the_cards_style() {
                     continue;
                 }
                 used += 1;
-                if !styled.contains(&kind) {
+                // The cards a table of controls makes show it with the kit's own StatusUnfold
+                if !styled.contains(&kind) && !file.ends_with("core/src/controls.rs") {
                     unknown.push(format!("{}: {kind}", file.strip_prefix(&crates).unwrap_or(&file).display()));
                 }
             }
@@ -484,4 +531,36 @@ fn status_kinds_are_ones_the_cards_style() {
     assert!(used > 50, "found only {used} kinds");
     assert!(rules > 20, "found only {rules} colour rules");
     assert!(unknown.is_empty(), "{}", unknown.join("\n"));
+}
+
+/// Every property a card lets others set and every callback it has is one its crate names, or nothing sets it and nobody answers it.
+#[test]
+fn every_name_a_card_declares_is_used() {
+    fn files(folder: PathBuf, kind: &str) -> Vec<PathBuf> {
+        let inside = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+        inside.flat_map(|p| if p.is_dir() { files(p, kind) } else { vec![p] }).filter(|p| p.to_string_lossy().ends_with(kind)).collect()
+    }
+    let (mut unused, mut cards) = (Vec::new(), 0);
+    for krate in std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates")).unwrap().flatten().map(|e| e.path()) {
+        let rust: String = files(krate.join("src"), ".rs").iter().filter(|p| !p.to_string_lossy().ends_with("tests.rs")).map(|p| std::fs::read_to_string(p).unwrap()).collect();
+        for text in files(krate.join("ui"), ".slint").iter().map(|p| std::fs::read_to_string(p).unwrap().replace('\r', "")) {
+            for card in text.split("export component ").skip(1).filter(|c| c.lines().next().unwrap().contains(" inherits Card")) {
+                let name = card.split(' ').next().unwrap();
+                // The camera card's names are put together from a table of the phone's controls
+                if name == "CameraCard" {
+                    continue;
+                }
+                cards += 1;
+                for line in card.split("\n}").next().unwrap().lines() {
+                    let declared = line.strip_prefix("    callback ").or_else(|| line.strip_prefix("    in property <").or(line.strip_prefix("    in-out property <"))?.split_once("> ").map(|(_, n)| n));
+                    let Some(word) = declared.and_then(|d| d.split([':', ';', '(', ' ']).next()) else { continue };
+                    if !rust.contains(&format!("\"{word}\"")) {
+                        unused.push(format!("{name}: {word}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(cards > 30, "only {cards} cards found");
+    assert!(unused.is_empty(), "{unused:?}");
 }

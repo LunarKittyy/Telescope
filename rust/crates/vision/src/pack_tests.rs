@@ -46,7 +46,7 @@ impl Fixture {
     fn download(&self) -> Result<PathBuf, PackError> {
         let served = self.served.lock().unwrap().clone();
         let opener = move |_url: &str, _t: Duration| -> io::Result<Box<dyn Read>> { Ok(Box::new(Cursor::new(served.clone()))) };
-        download(&self.info, &self.folder, &mut |_, _| {}, &|| false, &opener, Some("http://x"))
+        download(&self.info, &self.folder, &mut |_, _| {}, &|| false, opener, Some("http://x"))
     }
 }
 
@@ -75,7 +75,7 @@ fn test_a_good_download_is_unpacked_under_its_id_and_older_packs_go() {
     let size = served.len() as u64;
     let opener = move |_url: &str, _t: Duration| -> io::Result<Box<dyn Read>> { Ok(Box::new(Cursor::new(served.clone()))) };
     let mut seen = Vec::new();
-    let last = download(&f.info, &f.folder, &mut |done, _| seen.push(done), &|| false, &opener, None).unwrap();
+    let last = download(&f.info, &f.folder, &mut |done, _| seen.push(done), &|| false, opener, None).unwrap();
     assert_eq!(last, f.folder.join(&f.tree[..16]));
     assert_eq!(std::fs::read(last.join("models").join("a.task")).unwrap(), b"model");
     assert!(f.info.installed(&f.folder));
@@ -114,7 +114,7 @@ fn test_a_download_much_bigger_than_expected_is_stopped() {
 fn test_a_dropped_connection_says_to_check_the_internet() {
     let f = Fixture::new();
     let offline = |_url: &str, _t: Duration| -> io::Result<Box<dyn Read>> { Err(io::Error::other("no route")) };
-    let e = download(&f.info, &f.folder, &mut |_, _| {}, &|| false, &offline, None).unwrap_err();
+    let e = download(&f.info, &f.folder, &mut |_, _| {}, &|| false, offline, None).unwrap_err();
     assert!(e.0.contains("internet connection"));
 }
 
@@ -124,7 +124,7 @@ fn test_a_computer_without_a_pack_gets_no_download() {
     let none = PackInfo::from_json(&serde_json::json!({"linux": {"id": f.tree, "size": 1}}), None);
     assert_eq!(none.asset_name(), None);
     let opener = |_url: &str, _t: Duration| -> io::Result<Box<dyn Read>> { unreachable!() };
-    let e = download(&none, &f.folder, &mut |_, _| {}, &|| false, &opener, None).unwrap_err();
+    let e = download(&none, &f.folder, &mut |_, _| {}, &|| false, opener, None).unwrap_err();
     assert!(e.0.contains("no download for this computer"));
 }
 
@@ -151,7 +151,7 @@ fn a_cancelled_download_stops_and_leaves_nothing() {
     let f = Fixture::new();
     let served = f.served.lock().unwrap().clone();
     let opener = move |_url: &str, _t: Duration| -> io::Result<Box<dyn Read>> { Ok(Box::new(Cursor::new(served.clone()))) };
-    let e = download(&f.info, &f.folder, &mut |_, _| {}, &|| true, &opener, None).unwrap_err();
+    let e = download(&f.info, &f.folder, &mut |_, _| {}, &|| true, opener, None).unwrap_err();
     assert_eq!(e.0, "Cancelled.");
     assert!(names(&f.folder).is_empty());
 }
@@ -165,6 +165,18 @@ fn the_pack_folder_is_the_python_apps() {
         assert_eq!(info.pack_id().unwrap().len(), 16);
         assert_eq!(info.folder(Path::new("/v")), PathBuf::from("/v").join(info.pack_id().unwrap()));
     }
+}
+
+#[test]
+fn a_processor_that_cant_run_mediapipe_has_no_pack_even_when_one_is_installed() {
+    let tmp = scratch_dir("vision-old-processor");
+    let there = PackInfo::current_if(|_| true);
+    let Some(pid) = there.pack_id() else { return };
+    std::fs::create_dir_all(there.folder(&tmp)).unwrap();
+    std::fs::write(there.folder(&tmp).join(DONE), &pid).unwrap();
+    assert!(there.usable(&tmp).is_some());
+    let none = PackInfo::current_if(|_| false);
+    assert_eq!((none.asset_name(), none.usable(&tmp)), (None, None));
 }
 
 #[test]
@@ -201,7 +213,7 @@ fn claiming(mut data: Vec<u8>, claim: u32) -> Vec<u8> {
 fn download_capped_with(f: &mut Fixture, served: Vec<u8>, cap: u64) -> Result<PathBuf, PackError> {
     f.info.size = served.len() as u64;
     let opener = move |_url: &str, _t: Duration| -> io::Result<Box<dyn Read>> { Ok(Box::new(Cursor::new(served.clone()))) };
-    download_capped(&f.info, &f.folder, &mut |_, _| {}, &|| false, &opener, Some("http://x"), cap, TIMEOUT)
+    download_capped(&f.info, &f.folder, &mut |_, _| {}, &|| false, opener, Some("http://x"), cap, TIMEOUT)
 }
 
 #[test]
@@ -294,7 +306,7 @@ fn trickle_download(f: &Fixture, fail_after: Option<usize>, timeout: Duration) -
         Ok(Box::new(Trickle { data: Cursor::new(served.clone()), pause: Duration::from_millis(15), pieces: 0, fail_after }))
     };
     let start = std::time::Instant::now();
-    let result = download_capped(&f.info, &f.folder, &mut |_, _| {}, &|| false, &opener, Some("http://x"), MAX_UNPACKED, timeout);
+    let result = download_capped(&f.info, &f.folder, &mut |_, _| {}, &|| false, opener, Some("http://x"), MAX_UNPACKED, timeout);
     (result, start.elapsed())
 }
 
@@ -469,5 +481,34 @@ fn the_pack_5_1_4_shipped_still_runs() {
         let info = PackInfo::from_json(&serde_json::from_str(PACK_INFO).unwrap(), Some(key));
         assert!(info.older.iter().any(|o| o == id), "{key}");
         assert!(info.older.len() <= 3, "{key}: the build script keeps three");
+    }
+}
+
+#[test]
+fn cancel_works_at_once_when_the_download_has_gone_quiet() {
+    /// Nothing ever comes, so a cancel that waited for it would never return.
+    fn never() -> ! {
+        loop {
+            std::thread::park();
+        }
+    }
+    struct Quiet(bool);
+    impl Read for Quiet {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                never();
+            }
+            buf[0] = b'P';
+            Ok(1)
+        }
+    }
+    let quiet: fn(&str, Duration) -> io::Result<Box<dyn Read>> = |_, _| Ok(Box::new(Quiet(false)));
+    let unanswered: fn(&str, Duration) -> io::Result<Box<dyn Read>> = |_, _| never();
+    for open in [quiet, unanswered] {
+        let f = Fixture::new();
+        let began = std::time::Instant::now();
+        let e = download(&f.info, &f.folder, &mut |_, _| {}, &|| began.elapsed() > Duration::from_millis(300), open, None).unwrap_err();
+        assert_eq!(e.0, "Cancelled.");
+        assert!(names(&f.folder).is_empty());
     }
 }

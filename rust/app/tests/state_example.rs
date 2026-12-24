@@ -29,7 +29,7 @@ fn the_desktop_reads_the_phones_state() {
     assert_eq!((raw["frame_iso"].as_i64(), raw["af_state"].as_str()), (Some(400), Some("focused")));
     let first = &raw["cameras"][0];
     assert_eq!((first["facing"].as_str(), first["focalMm"].as_i64(), first["lensKind"].as_str()), (Some("back"), Some(24), Some("physical")));
-    assert_eq!((camera.logical_id.as_deref(), camera.label.as_str(), camera.current, camera.has_ois, camera.iso_min), (Some("0"), "Back ~24mm OIS [phys]", true, true, 50));
+    assert_eq!((camera.logical_id.as_deref(), camera.current, camera.has_ois, camera.iso_min), (Some("0"), true, true, 50));
     assert_eq!((camera.shutter_min_ns, camera.shutter_max_ns, camera.min_focus_distance), (100_000, 1_000_000_000, 10.0));
     assert!(camera.supports_manual_sensor && camera.supports_manual_wb && camera.supports_manual_focus);
     assert!(camera.supports_focus_point && camera.supports_meter_point);
@@ -45,7 +45,7 @@ fn nested_camera_and_control_consumers_read_the_same_contract() {
     let state = example();
     let view = derive_camera_control_view(&state).expect("a view");
     assert!(view.manual_exposure && view.manual_wb && view.manual_focus);
-    assert!(view.low_light && view.low_light_available && view.torch);
+    assert!(view.low_light && view.torch);
     let caps = PhoneZoomCaps::from_camera(Some(&state["cameras"][0])).expect("zoom caps");
     assert_eq!((caps.ratio_max, caps.crop_max, caps.lens_zooms), (10.0, 8.0, vec![3.0]));
     let stills = StillCaps::from_state(Some(&state)).expect("still caps");
@@ -64,7 +64,7 @@ fn nested_camera_and_control_consumers_read_the_same_contract() {
         let names: Vec<&str> = body.split('"').skip(1).step_by(2).filter(|s| is_name(s)).collect();
         assert!(names.len() >= 4, "{file}: found only {names:?} in {function}");
         for name in names {
-            assert!(known.iter().any(|k| k == name) || NOT_FIELDS.contains(&name), "{file} asks for {name:?}, which docs/state.json doesn't have");
+            assert!(known.iter().any(|k| k == name) || NOT_FIELDS.contains(&name) || FROM_OTHER_APPS.contains(&name), "{file} asks for {name:?}, which docs/state.json doesn't have");
         }
     }
 }
@@ -80,6 +80,22 @@ const CONSUMERS: [(&str, &str); 5] = [
 
 /// Texts in those functions that are not fields: a format, focus modes and the name errors go by.
 const NOT_FIELDS: [&str; 5] = ["jpeg", "manual", "point", "continuous", "state"];
+
+/// Fields only another camera app's state has: our phone app sends none of them, and the card does without.
+const FROM_OTHER_APPS: [&str; 11] = ["exposure_half", "exposure_halves", "stabilization", "anti_flicker", "wb_point", "own_format", "frame_rates", "stream_fps",
+                                     "phone_quality", "mics", "mic"];
+
+#[test]
+fn fields_from_other_apps_are_ones_lenslink_sends_and_our_phone_does_not() {
+    let source = std::fs::read_to_string(root().join("rust/crates/streams/src/lenslink/state.rs")).unwrap();
+    let body = body_of(&source, "pub(super) fn to_state(");
+    let mut ours = Vec::new();
+    every_key(&example(), &mut ours);
+    for name in FROM_OTHER_APPS {
+        assert!(body.contains(&format!("\"{name}\"")), "LensLink's state has no {name:?}");
+        assert!(!ours.iter().any(|k| k == name), "our phone sends {name:?} now: take it off the list");
+    }
+}
 
 fn every_key(value: &Value, out: &mut Vec<String>) {
     match value {
@@ -161,7 +177,7 @@ fn every_state_field_the_desktop_asks_for_is_one_the_phone_sends() {
         let text = std::fs::read_to_string(&file).unwrap();
         for name in asked(&text) {
             total += 1;
-            if !sent.contains_key(&name) {
+            if !sent.contains_key(&name) && !FROM_OTHER_APPS.contains(&name.as_str()) {
                 unknown.push(format!("{}: {name}", file.strip_prefix(root()).unwrap_or(&file).display()));
             }
         }

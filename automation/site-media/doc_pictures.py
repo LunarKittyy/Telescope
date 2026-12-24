@@ -1,5 +1,5 @@
 # python doc_pictures.py SOURCES [NAME...]: the cropped screens and drawings in the guides, written to site/media/steps
-import os, sys
+import io, os, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -11,20 +11,8 @@ BACK = (22, 26, 33)  # --night-raised, behind windows that are cut out
 LAVENDER, RING, RADIUS, SS = (170, 156, 245), 5.6, 22, 3
 
 
-def recode(src, box, text):
-    """src with the QR code at box (its squares, without the white around them) saying text instead. 5.3's checklist links to the nightly phone app."""
-    import qrcode
-    q = qrcode.QRCode(border=0, box_size=8, error_correction=qrcode.constants.ERROR_CORRECT_M)
-    q.add_data(text)
-    q.make()
-    im = src.convert("RGB")
-    im.paste(q.make_image().convert("RGB").resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS), box[:2])
-    return im
-
-
-def panel(src, x, y, w, *rings, h=None, back=None, code=None):
+def panel(src, x, y, w, *rings, h=None, back=None):
     """A crop of src from x, y that's w wide. Past the edges of src it's back, or the colour of src's corner."""
-    src = recode(src, *code) if code else src
     out = SIZE if h is None else (SIZE[0], h)
     im = src.convert("RGB")
     k = out[0] / w
@@ -58,7 +46,7 @@ def add(name, kind, source, *args, **kw):
 exec((HERE / "doc_pictures_list.py").read_text())
 
 
-def drawings(names):
+def drawings(names, out=OUT):
     """Drawings for what can't be photographed: sections of scenes/docs/index.html, by id"""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -72,14 +60,12 @@ def drawings(names):
             name = s.get_attribute("id")
             if names and name not in names:
                 continue
-            s.screenshot(path="/tmp/_drawing.png")
-            save(name, Image.open("/tmp/_drawing.png").convert("RGB"))
+            save(name, Image.open(io.BytesIO(s.screenshot())).convert("RGB"), out)
         b.close()
-    os.remove("/tmp/_drawing.png") if os.path.exists("/tmp/_drawing.png") else None
 
 
-def save(name, im):
-    f = OUT / f"{name}.webp"
+def save(name, im, out=OUT):
+    f = out / f"{name}.webp"
     for q in (86, 78, 70):
         im.save(f, quality=q, method=6)
         if f.stat().st_size < 40_000:

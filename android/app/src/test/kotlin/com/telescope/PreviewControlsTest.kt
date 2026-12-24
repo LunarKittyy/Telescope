@@ -394,3 +394,17 @@ class DialDoubleTapTest {
         assertEquals("Tint", EnglishStrings.get(PreviewControlsView.wbDialName(PreviewControlsView.WbDial.TINT)))
     }
 }
+
+class ZoomStepTest {
+    private val lenses = listOf(LensStop(0.6f, 14), LensStop(1f, 24), LensStop(3f, 70))
+
+    @Test
+    fun `a step without a finger goes a tenth, stops at a lens and stays in range`() {
+        fun step(ratio: Float, by: Int) = ZoomPill.zoomStep(ZoomReading(ratio, 0.6f, 8f, lenses), by)
+        assertEquals(1.1f, step(1f, 1), 1e-4f)
+        assertEquals(3f, step(2.9f, 1), 1e-4f)
+        assertEquals(1f, step(1.05f, -1), 1e-4f)
+        assertEquals(8f, step(7.9f, 1), 1e-4f)
+        assertEquals(0.6f, step(0.61f, -1), 1e-4f)
+    }
+}

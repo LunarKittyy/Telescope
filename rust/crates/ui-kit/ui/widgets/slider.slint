@@ -1,5 +1,6 @@
 // The labelled slider row.
 
+import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
 import { Icon, FocusRing, KeyFocus, TouchRing } from "basics.slint";
@@ -71,7 +72,7 @@ export component Slider inherits HorizontalLayout {
     in property <length> snap-px: Theme.u(2.5);
     // The row it sits in
     in property <length> row-height: Theme.row;
-    // A double-click puts the slider back here (NoScrollSlider.set_default)
+    // A double-click or Delete puts the slider back here (NoScrollSlider.set_default)
     in property <bool> has-default;
     in property <float> default-value;
     // Allow double-click and Backspace to ask the owner to unset the value through reset.
@@ -81,9 +82,9 @@ export component Slider inherits HorizontalLayout {
     // A tooltip on the slider and its readout: its name, then a line or two more and the keys that do the same
     in property <string> tip;
     in property <string> tip-detail;
-    // A last, dimmer line of the tip, what a gesture does. A slider with a default says "Double-click to reset" itself, so `tip` is only the name
+    // A last, dimmer line of the tip, what a gesture does. A slider with a default says how to reset it itself, so `tip` is only the name
     in property <string> tip-hint;
-    property <string> hint-line: tip-hint != "" ? tip-hint : has-default ? @tr("Double-click to reset") : "";
+    property <string> hint-line: tip-hint != "" ? tip-hint : !has-default ? "" : slider-focus.has-focus && KeyFocus.keyboard ? @tr("Delete to reset") : @tr("Double-click to reset");
     in property <[string]> tip-keys;
     // The value as a box beside the readout would hold it (LogSliderRow's spin box): a click on the readout types over it there, and
     // `typed` hands the text to the owner to read. Empty: the slider reads a typed number itself (below) and says it with moved and released.
@@ -132,7 +133,9 @@ export component Slider inherits HorizontalLayout {
     // The pointer is on the readout when it takes typing
     property <bool> readout-over;
     // What the arrows move by: one step. Page up and down and Shift with an arrow move by a tenth of the range, in whole steps
-    out property <float> key-small: max(0.0001, step);
+    // What an arrow key moves it by, where a step is too small for the readout to show
+    in property <float> key-step: step;
+    out property <float> key-small: max(0.0001, key-step);
     out property <float> key-big: max(0.0001, step) * max(1, round((maximum - minimum) / max(0.0001, step) / 10));
     // Every way of setting a value from the keyboard or a typed number goes through here, saying what a drag says: moved, then released
     // Keys glide the handle too (it retargets as each repeat lands, keeping its speed)
@@ -149,6 +152,18 @@ export component Slider inherits HorizontalLayout {
             moved(to);
             released(to);
         }
+    }
+    function back-to-default() {
+        pend.cancel();
+        // The reset glides back even though the pointer is on the handle: only a drag under way puts it at once
+        glide.sync();
+        dragging = false;
+        caught = false;
+        local = default-value;
+        touched = true;
+        moved(local);
+        released(local);
+        if (can-unset) { reset(); }
     }
     function start-typing(by-key: bool) {
         if (can-type) {
@@ -248,7 +263,8 @@ export component Slider inherits HorizontalLayout {
         accessible-value-minimum: minimum;
         accessible-value-maximum: maximum;
         accessible-value-step: step;
-        accessible-description: tip + (tip-detail == "" ? "" : ". " + tip-detail) + (hint-line == "" ? "" : ". " + hint-line);
+        accessible-enabled: enabled;
+        accessible-description: Spoken.more(label, tip, tip-detail, has-default ? @tr("Delete to reset") : "");
         accessible-action-increment => { if (enabled) { set-to(shown + step); } }
         accessible-action-decrement => { if (enabled) { set-to(shown - step); } }
         forward-focus: slider-focus;
@@ -270,6 +286,7 @@ export component Slider inherits HorizontalLayout {
                 if (e.text == Key.Home) { set-to(minimum); return accept; }
                 if (e.text == Key.End) { set-to(maximum); return accept; }
                 if (e.text == Key.Backspace && can-unset && !unset) { root.reset(); return accept; }
+                if (e.text == Key.Delete && has-default) { back-to-default(); return accept; }
                 if (e.text == "\n" && can-type) { start-typing(true); return accept; }
                 reject
             }
@@ -463,7 +480,15 @@ export component Slider inherits HorizontalLayout {
             text: root.peek-text;
             changed open => { root.peek-changed(self.open); }
         }
-        usage := Tip { says: root.tip != "" ? root.tip : root.has-default ? root.label : ""; detail: root.tip-detail; hint: root.hint-line; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover || readout-over; inert: !root.enabled; focused: slider-focus.has-focus && KeyFocus.keyboard; }
+        // Measures the readout, out of the way
+        Rectangle {
+            x: 0px;
+            width: 0px;
+            height: 0px;
+            opacity: 0;
+            readout-size := Text { text: readout; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; accessible-role: none; }
+        }
+        usage := Tip { says: root.tip != "" ? root.tip : root.has-default ? root.label : ""; detail: root.tip-detail; hint: root.hint-line; cut: (has-readout || in-bar) && readout-size.preferred-width > (in-bar ? Theme.u(24) : readout-width) + 0.5px ? readout : ""; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover || readout-over; inert: !root.enabled; focused: slider-focus.has-focus && KeyFocus.keyboard; }
         touch := TouchArea {
             property <Hold> grip;
             enabled: root.enabled;
@@ -530,18 +555,7 @@ export component Slider inherits HorizontalLayout {
                 }
             }
             double-clicked => {
-                if (has-default) {
-                    pend.cancel();
-                    // The reset glides back even though the pointer is on the handle: only a drag under way puts it at once
-                    glide.sync();
-                    dragging = false;
-                    caught = false;
-                    local = default-value;
-                    touched = true;
-                    root.moved(local);
-                    root.released(local);
-                    if (can-unset) { root.reset(); }
-                }
+                if (has-default) { back-to-default(); }
             }
         }
         if in-bar && can-type && !is-typing: TouchArea {
@@ -565,6 +579,7 @@ export component Slider inherits HorizontalLayout {
             changed has-hover => { readout-over = self.has-hover; }
             clicked => { start-typing(false); }
         }
+        if !can-type: TouchArea { changed has-hover => { readout-over = self.has-hover; } }
         if !is-typing: Text {
             width: parent.width;
             height: parent.height;
@@ -576,6 +591,7 @@ export component Slider inherits HorizontalLayout {
             horizontal-alignment: right;
             vertical-alignment: center;
             overflow: elide;
+            accessible-role: none;
         }
         if is-typing: TextInput {
             width: parent.width;

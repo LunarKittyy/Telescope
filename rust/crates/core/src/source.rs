@@ -29,14 +29,6 @@ pub enum RouteSpec {
     Network { address: String },
 }
 
-/// A source's identity: phones are keyed by their id, plugin sources by an id that doesn't look like one ("browser:...").
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SourceInfo {
-    pub id: String,
-    pub name: String,
-    pub kind: SourceKind,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceKind {
@@ -52,12 +44,67 @@ pub trait ControlClient: Send + Sync {
     fn state(&self) -> Result<Value, String>;
     /// Whether there's a microphone to bring over.
     fn has_audio(&self) -> bool;
+    /// send() only queues, so it's called in order on the caller's thread.
+    fn queues(&self) -> bool {
+        false
+    }
+    /// Tells `on_state` the state once the settings sent at the start are in it (with true) and after that each time it changes. Replaces the last one given.
+    fn watch(&self, _on_state: Box<dyn Fn(Value, bool) + Send + Sync>) {}
 }
+
+/// The key of a state that isn't from Telescope's own phone app: the controls that phone hasn't got, by name.
+pub const MISSING_CONTROLS: &str = "missing_controls";
+
+/// Every control such a state can list as missing. One that lists `lens` is no whole phone's: it has no `cameras` and the like.
+pub const CONTROLS: [&str; 12] = ["lens", "exposure", "brightness", "white_balance", "focus", "stabilization", "anti_flicker", "torch", "low_light",
+                                  "black_level_lock", "noise_reduction", "sharpening"];
+
+/// The key of its `ZoomSteps`, when the camera zooms by itself in steps.
+pub const OWN_ZOOM: &str = "own_zoom";
 
 /// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";
 /// An Android phone's camera through scrcpy. It and the Browser camera are the only sources whose id has no "<prefix>:".
 pub const SCRCPY_SOURCE: &str = "scrcpy";
+
+/// What one step of a source camera's zoom multiplies the magnification by. It is scrcpy's own: a step is one control message.
+pub const ZOOM_STEP: f64 = 1.0625;
+
+/// A source camera's zoom as whole steps of ZOOM_STEP from 1×: the lowest, the highest and where it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ZoomSteps {
+    pub min: i32,
+    pub max: i32,
+    pub now: i32,
+}
+
+impl ZoomSteps {
+    /// The steps a camera's zoom range allows, None when it can't zoom (a range that doesn't reach a step above 1×).
+    pub fn of_range(min: f64, max: f64, now: i32) -> Option<ZoomSteps> {
+        if !(min.is_finite() && max.is_finite() && min > 0.0) {
+            return None;
+        }
+        let at = |ratio: f64| ratio.ln() / ZOOM_STEP.ln();
+        // A hair of room keeps a range that ends on a step
+        let (low, high) = ((at(min) - 1e-9).ceil().min(0.0) as i32, (at(max) + 1e-9).floor() as i32);
+        (high > 0 && high > low).then(|| ZoomSteps { min: low, max: high, now: now.clamp(low, high) })
+    }
+
+    /// The magnification a step stands for.
+    pub fn ratio(step: i32) -> f64 {
+        ZOOM_STEP.powi(step)
+    }
+
+    /// The step nearest a magnification.
+    pub fn step_of(ratio: f64) -> i32 {
+        (ratio.max(f64::MIN_POSITIVE).ln() / ZOOM_STEP.ln()).round() as i32
+    }
+
+    /// "1.4×".
+    pub fn text(step: i32) -> String {
+        format!("{:.1}×", Self::ratio(step))
+    }
+}
 
 /// Whether an id from the settings file is a paired phone's. Only for ids whose source may not be there (yet): one that is says what it is (StreamSource::about).
 pub fn is_phone_id(id: &str) -> bool {
@@ -91,8 +138,8 @@ pub trait SourceStills: Send + Sync {
     /// What the camera can take right now, or None while it can't (it isn't streaming, or its mode dial says no).
     fn caps(&self) -> Option<Value>;
     fn busy(&self) -> bool;
-    /// Starts a photo with these options into folder; false while one is being taken. alive() turning false (the stream stopped or
-    /// restarted) ends it as interrupted. The callbacks come from its own thread.
+    /// Starts a photo with these options into folder, after the ones asked for before it; false when it can't. alive() turning false (the
+    /// stream stopped or restarted) ends it as interrupted. The callbacks come from its own thread.
     fn take(&self, options: &Value, folder: &str, on_progress: Box<dyn Fn(Value) + Send>, on_done: Box<dyn FnOnce(Value) + Send>,
             alive: Box<dyn Fn() -> bool + Send>) -> bool;
     /// `take` that reads `hidden` right before the shutter opens (after any self-timer) and again before what it took is kept: set, it ends the
@@ -102,6 +149,8 @@ pub trait SourceStills: Send + Sync {
         on_done(serde_json::json!({"ok": false, "files": [], "code": "hidden", "error": "No photo was taken while part of the picture is hidden."}));
         true
     }
+    /// The photo asked for with this number as its `_request` option isn't wanted any more, not even once it's taken.
+    fn let_go(&self, _request: u64) {}
     /// Called from any thread whenever caps() may have changed, and when its camera lets go. Replaces the last one given.
     fn set_on_change(&self, on_change: Box<dyn Fn() + Send + Sync>);
 }
@@ -119,6 +168,8 @@ pub trait StreamSource: Send + Sync {
     fn url(&self) -> String;
     /// On the host's thread, at Start: get ready, or show a banner and return false.
     fn prepare(&self, interactive: bool) -> bool;
+    /// The person stopped its stream, whose connection is still there.
+    fn stopped(&self) {}
     /// A fresh feed of its video, and what codec it's in.
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String>;
     /// open_feed, which `open.stop()` ends while it's still opening; a source that can't be stopped there just opens.
@@ -306,5 +357,32 @@ mod tests {
         for id in ["browser", "browser:abc", "scrcpy", "webcam:gphoto2-x", "spout:OBS", "lenslink:1", "network:2", "mobcam:camera", "new:1"] {
             assert!(!is_phone_id(id), "{id}");
         }
+    }
+
+    #[test]
+    fn zoom_steps_follow_the_cameras_range() {
+        let steps = |min, max, now| ZoomSteps::of_range(min, max, now);
+        assert_eq!(steps(1.0, 8.0, 0), Some(ZoomSteps { min: 0, max: 34, now: 0 }));
+        // Wider than 1x takes steps below it
+        assert_eq!(steps(0.5, 4.0, 0).map(|s| (s.min, s.max)), Some((-11, 22)));
+        // The highest step is never past the range and one that ends on a step keeps it
+        assert!(ZoomSteps::ratio(steps(1.0, 8.0, 0).unwrap().max) <= 8.0);
+        assert_eq!(steps(1.0, ZOOM_STEP, 0).map(|s| s.max), Some(1));
+        // Nothing to zoom with
+        assert_eq!(steps(1.0, 1.0, 0), None);
+        assert_eq!(steps(1.0, 1.05, 0), None);
+        assert_eq!(steps(0.0, 4.0, 0), None);
+        assert_eq!(steps(1.0, f64::NAN, 0), None);
+        // Where it is stays inside
+        assert_eq!(steps(1.0, 2.0, 99).map(|s| s.now), Some(11));
+    }
+
+    #[test]
+    fn a_zoom_step_and_its_magnification_agree() {
+        for step in [-11, -1, 0, 1, 16, 34] {
+            assert_eq!(ZoomSteps::step_of(ZoomSteps::ratio(step)), step);
+        }
+        assert_eq!(ZoomSteps::text(0), "1.0×");
+        assert_eq!(ZoomSteps::text(11), "1.9×");
     }
 }

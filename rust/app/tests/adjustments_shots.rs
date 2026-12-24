@@ -32,7 +32,7 @@ fn rig() -> Rig {
     r.w.ui.show().unwrap();
     r.w.process();
     r.start();
-    r.worker(0).says("ok", "Streaming 1920 \u{d7} 1080 at 30 fps to Telescope");
+    r.worker(0).running("Telescope", (1920, 1080), 30);
     r.pump();
     r
 }
@@ -362,15 +362,17 @@ fn width_of(r: &Rig, label: &str) -> f32 {
     ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
 }
 
-#[test]
-fn start_stays_whole_in_a_narrow_window_in_every_language() {
+telescope_core::shares!(start_stays_whole_in_a_narrow_window_in_every_language: a, b, c, d, e, f);
+
+fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core::testing::Share) {
     use telescope_core::i18n::{self, tr};
     let dir = out();
     let locale = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../locale");
     i18n::use_folder(&locale);
     let mut languages = vec!["en".to_string()];
     languages.extend(std::fs::read_dir(&locale).unwrap().filter_map(|f| f.ok()?.file_name().to_str()?.strip_suffix(".po").map(String::from)));
-    for lang in languages {
+    languages.sort(); // every share has to deal from the same order
+    for lang in share.of(languages) {
         i18n::load(Some(&lang));
         let r = full_bar();
         let set = |name: &str, on: bool| {
@@ -420,7 +422,6 @@ fn start_stays_whole_in_a_narrow_window_in_every_language() {
         for i in 0..9 {
             set(&format!("h{i}-shown"), true);
         }
-        set("add-visible", true);
         text("start-text", tr("Stop all streams"));
         text("start-short", tr("Stop all"));
         // Every button the bar can hold at once: wider than half a small screen, but Start is still whole

@@ -2,13 +2,15 @@
 //!
 //! One source in the source picker. Its card says which phone adb sees, which of its cameras, the size and the frame rate,
 //! kept for each phone. The scrcpy server is pushed to the phone at every start and runs only while the stream does.
-//! There are no live camera controls: what's picked applies by starting the camera again.
+//! The camera's torch and zoom work while it streams, through the server's control messages (control.rs). Everything else that's picked
+//! applies by starting the camera again.
 //!
 //! The phone's microphone goes to the Microphone plugin through [`ScrcpyPlugin::mics`], from a second server that sends only
 //! sound and runs only while the mic is on. The phone isn't recorded the rest of the time and the mic switches on and off
 //! without restarting the camera.
 
 mod adb;
+mod control;
 mod feed;
 pub mod protocol;
 
@@ -27,9 +29,10 @@ use telescope_core::audio::{AudioFeed, SourceAudio};
 use telescope_core::event::{Event, SourceKindOffer};
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
+use telescope_core::names::clean_name;
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
-use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
 pub const PLUGIN_NAME: &str = "scrcpy";
@@ -264,10 +267,20 @@ impl State {
         plan(&self.picked(), self.known_cameras())
     }
 
+    /// The picked camera, once the phone's cameras are known.
+    fn camera(&self) -> Option<&Camera> {
+        camera_for(self.picked().camera.as_deref().unwrap_or("back"), self.known_cameras())
+    }
+
     fn name_of(&self, serial: &str) -> String {
         let seen = self.devices.iter().find(|d| d.serial == serial).map(|d| d.model.clone());
         let kept = self.phones.get(serial).map(|p| p.name.clone());
         seen.filter(|n| !n.is_empty()).or(kept.filter(|n| !n.is_empty())).unwrap_or_else(|| tr("Android phone"))
+    }
+
+    /// The picked phone's name, "" until one was picked or streamed from.
+    fn picked_name(&self) -> String {
+        self.device.as_ref().and_then(|serial| self.phones.get(serial)).map(|p| clean_name(&p.name)).unwrap_or_default()
     }
 
     fn set_devices(&mut self, devices: Vec<Device>) {
@@ -350,6 +363,8 @@ struct Shared {
     pairing: AtomicBool,
     /// Held while a microphone's server starts, with why the last one didn't ("" after one that did).
     mic: Mutex<String>,
+    /// Where the camera's torch and zoom are.
+    live: control::Live,
 }
 
 impl Shared {
@@ -501,13 +516,20 @@ impl Shared {
                     let name = state.name_of(&serial);
                     state.phones.entry(serial.clone()).or_default().name = name;
                 }
-                (server_options(&state.plan(), held), chosen)
+                let plan = state.plan();
+                // Another phone or camera than the last starts with its torch off and no zoom. The same one keeps both
+                let phone = Some(state.id_of(&serial)).filter(|id| !id.is_empty()).unwrap_or(&serial);
+                let camera = plan.camera.as_ref().map(|camera| format!("{phone}/{camera}"));
+                self.live.for_camera(camera.as_deref());
+                let mut options = server_options(&plan, held);
+                options.extend(self.live.start_options());
+                (options, chosen)
             };
             if chosen {
                 self.post(P_CHOSEN);
             }
             let server = self.adb.start(&serial, &adb::server_file(&self.folder)?, &options, open)?;
-            feed::ScrcpyFeed::open(server, open)
+            feed::ScrcpyFeed::open(server, open, &self.live)
         });
         started.map_err(|error| {
             // A wireless link can die without adb noticing and still list as connected. The next try connects afresh
@@ -516,6 +538,13 @@ impl Shared {
             }
             Trouble::from_server(error)
         })
+    }
+
+    /// The camera that streams or will, as the Camera card shows it.
+    fn camera_state(&self) -> Value {
+        let state = self.state();
+        let (torch, zoom) = self.live.state();
+        control::state(state.camera(), state.plan().facing, torch, zoom)
     }
 
     /// The picked phone's microphone, or what to say on the Microphone card.
@@ -579,6 +608,43 @@ impl SourceAudio for Mics {
     }
 }
 
+/// The Camera card's orders to the camera: the torch and the zoom. Anything else it has no use for.
+struct ScrcpyControl(Arc<Shared>);
+
+impl ControlClient for ScrcpyControl {
+    fn send(&self, body: &Value) -> Result<(), String> {
+        let live = &self.0.live;
+        match body.get("action").and_then(Value::as_str) {
+            Some("torch") => {
+                let on = match body.get("value") {
+                    Some(Value::String(text)) => text == "1",
+                    Some(value) => value.as_bool().unwrap_or(false) || value.as_i64() == Some(1),
+                    None => return Ok(()),
+                };
+                live.set_torch(on)
+            }
+            Some("camera_zoom") => {
+                let Some(step) = body.get("step").and_then(Value::as_i64).and_then(|s| i32::try_from(s).ok()) else { return Ok(()) };
+                let Some(zoom) = control::zoom_steps(self.0.state().camera(), 0) else { return Ok(()) };
+                live.set_zoom(step, (zoom.min, zoom.max))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn state(&self) -> Result<Value, String> {
+        Err("the camera has no state to ask for".into())
+    }
+
+    fn has_audio(&self) -> bool {
+        false
+    }
+
+    fn queues(&self) -> bool {
+        true
+    }
+}
+
 struct ScrcpySource(Arc<Shared>);
 
 impl StreamSource for ScrcpySource {
@@ -587,7 +653,8 @@ impl StreamSource for ScrcpySource {
     }
 
     fn name(&self) -> String {
-        tr("Android through scrcpy")
+        let phone = self.0.state().picked_name();
+        if phone.is_empty() { tr("Android through scrcpy") } else { tr("{phone} through scrcpy").field("phone", phone) }
     }
 
     fn about(&self) -> SourceAbout {
@@ -627,7 +694,7 @@ impl StreamSource for ScrcpySource {
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        None
+        Some(Box::new(ScrcpyControl(self.0.clone())))
     }
 
     fn fps(&self) -> u32 {
@@ -653,6 +720,12 @@ pub struct ScrcpyPlugin {
     shared: Arc<Shared>,
     picked_here: bool,
     stopped: bool,
+    /// What the Camera card was last told it can change.
+    announced: Value,
+    /// The phones on the card, in its order.
+    drawn: Vec<String>,
+    /// The phone's name the source was last offered by.
+    offered_as: String,
     /// Ends the listing threads' adb commands at shutdown.
     background: OpenStop,
 }
@@ -660,8 +733,8 @@ pub struct ScrcpyPlugin {
 impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
-        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), pairing: AtomicBool::default(), mic: Mutex::default() };
-        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, background: OpenStop::default() }
+        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), pairing: AtomicBool::default(), mic: Mutex::default(), live: control::Live::default() };
+        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, announced: Value::Null, drawn: Vec::new(), offered_as: String::new(), background: OpenStop::default() }
     }
 
     /// Pairs the phone and connects to it on a thread of its own, Ok(false) if one already runs; the answer comes back as a post with {"ok", "text"}.
@@ -781,8 +854,7 @@ impl ScrcpyPlugin {
     fn sizes(&self) -> Vec<(u32, u32)> {
         let state = self.shared.state();
         let picked = state.picked();
-        let camera = camera_for(picked.camera.as_deref().unwrap_or("back"), state.known_cameras());
-        let mut sizes = camera.map(offered_sizes).unwrap_or_default();
+        let mut sizes = state.camera().map(offered_sizes).unwrap_or_default();
         if let Some(saved) = picked.size.filter(|s| !sizes.contains(s)) {
             sizes.push(saved);
         }
@@ -792,8 +864,7 @@ impl ScrcpyPlugin {
     fn rates(&self) -> Vec<u32> {
         let state = self.shared.state();
         let picked = state.picked();
-        let camera = camera_for(picked.camera.as_deref().unwrap_or("back"), state.known_cameras());
-        let mut rates = camera.map(|c| c.fps.clone()).unwrap_or_default();
+        let mut rates = state.camera().map(|c| c.fps.clone()).unwrap_or_default();
         if rates.is_empty() {
             rates.push(picked.fps.unwrap_or(DEFAULT_FPS));
         }
@@ -801,8 +872,7 @@ impl ScrcpyPlugin {
         rates
     }
 
-    fn props(&self, streaming: bool) -> Value {
-        let devices = self.devices();
+    fn props(&self, streaming: bool, devices: &[(String, String)]) -> Value {
         let cameras = self.camera_items();
         let sizes = self.sizes();
         let rates = self.rates();
@@ -846,27 +916,51 @@ impl ScrcpyPlugin {
         })
     }
 
-    fn render(&self, host: &mut dyn Host) {
-        let props = self.props(Self::streaming(host));
-        host.set_ui_props("card", &props);
+    /// The card's props, noting which phones it lists.
+    fn draw(&mut self, streaming: bool) -> Value {
+        let devices = self.devices();
+        let props = self.props(streaming, &devices);
+        self.drawn = devices.into_iter().map(|(serial, _)| serial).collect();
+        props
     }
 
-    /// Saves a change to what's picked for the current phone and starts its camera again if it's streaming.
-    fn change(&self, host: &mut dyn Host, change: impl FnOnce(&mut Picked)) {
+    fn render(&mut self, host: &mut dyn Host) {
+        let props = self.draw(Self::streaming(host));
+        host.set_ui_props("card", &props);
+        // The Camera card shows the torch and zoom of whatever the phone's camera can do
+        let state = self.shared.camera_state();
+        if self.announced != state {
+            self.announced = state.clone();
+            host.emit(Event::StreamState { source_id: SCRCPY_SOURCE.into(), state });
+        }
+    }
+
+    /// Saves a change to what's picked for the current phone, or for another one that's picked with it, and starts its camera again if it's streaming.
+    fn change(&mut self, host: &mut dyn Host, change: impl FnOnce(&mut Picked), other: Option<String>) {
         {
             let mut state = self.shared.state();
-            let Some(serial) = state.serial() else { return };
+            let Some(serial) = other.or_else(|| state.serial()) else { return };
             let name = state.name_of(&serial);
             state.device = Some(serial.clone());
             let phone = state.phones.entry(serial).or_default();
             phone.name = name;
             change(phone);
         }
-        Self::restart(host);
+        self.restart(host);
     }
 
-    fn restart(host: &mut dyn Host) {
+    /// The source goes by its picked phone, so it's offered again when that changes.
+    fn offer_again(&mut self, host: &mut dyn Host) {
+        let name = self.shared.state().picked_name();
+        if self.offered_as != name {
+            self.offered_as = name;
+            host.add_stream_source(Arc::new(ScrcpySource(self.shared.clone())));
+        }
+    }
+
+    fn restart(&mut self, host: &mut dyn Host) {
         host.schedule_save();
+        self.offer_again(host);
         if Self::streaming(host) {
             host.reconnect_source(SCRCPY_SOURCE);
         }
@@ -931,6 +1025,8 @@ impl Plugin for ScrcpyPlugin {
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        // setup() runs before the settings are loaded
+        self.offer_again(host);
         host.emit(offer());
         host.emit(pair_offer());
     }
@@ -946,7 +1042,7 @@ impl Plugin for ScrcpyPlugin {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let props = self.props(false);
+        let props = self.draw(false);
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ScrcpyCard".into(), props }, region: "right".into() })
     }
 
@@ -982,6 +1078,9 @@ impl Plugin for ScrcpyPlugin {
                 if Self::streaming(host) {
                     host.clear_issue(Some(PLUGIN_NAME), None);
                     host.schedule(SCAN_MS, T_SCAN);
+                } else {
+                    // The torch and zoom are for this run only
+                    self.shared.live.for_camera(None);
                 }
                 self.render(host);
             }
@@ -994,8 +1093,11 @@ impl Plugin for ScrcpyPlugin {
             Event::Posted { owner, token, .. } if owner == PLUGIN_NAME => {
                 match token.as_str() {
                     P_DEVICES => self.list_cameras(),
-                    P_CHOSEN => host.schedule_save(),
-                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB)),
+                    P_CHOSEN => {
+                        host.schedule_save();
+                        self.offer_again(host);
+                    }
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, no_adb_issue(GETS_ADB), Until::Connected),
                     _ => {}
                 }
                 self.render(host);
@@ -1016,22 +1118,22 @@ impl Plugin for ScrcpyPlugin {
         let Some(i) = event.args.first().and_then(Value::as_u64).map(|i| i as usize) else { return };
         match event.callback.as_str() {
             "device-picked" => {
-                let Some((serial, _)) = self.devices().get(i).cloned() else { return };
-                self.shared.state().device = Some(serial);
-                Self::restart(host);
+                // By the list the card shows, which a look at the phones may have changed since
+                let Some(serial) = self.drawn.get(i).cloned() else { return };
+                self.change(host, |_| {}, Some(serial));
                 self.list_cameras();
             }
             "camera-picked" => {
                 let Some((camera, _)) = self.camera_items().get(i).cloned() else { return };
-                self.change(host, |p| p.camera = Some(camera));
+                self.change(host, |p| p.camera = Some(camera), None);
             }
             "size-picked" => {
                 let size = i.checked_sub(1).and_then(|i| self.sizes().get(i).copied());
-                self.change(host, |p| p.size = size);
+                self.change(host, |p| p.size = size, None);
             }
             "fps-picked" => {
                 let Some(fps) = self.rates().get(i).copied() else { return };
-                self.change(host, |p| p.fps = Some(fps));
+                self.change(host, |p| p.fps = Some(fps), None);
             }
             _ => return,
         }

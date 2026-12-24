@@ -8,6 +8,7 @@
 
 use crate::frame::{CpuStep, Frame, FrameContext, FrameStep, PixelFormat, ShaderStep};
 use crate::host::View;
+use crate::orientation::Orientation;
 use crate::image::{frame_rgb, keep_bytes, over_rows, resample_linear, rgb_to_420, rint, spare_bytes, with_spares, Tap};
 use crate::view::{pan_for, window, Geometry, Lens};
 use std::sync::{Arc, Mutex};
@@ -22,145 +23,32 @@ fn quarters(rotation: Option<i32>) -> u32 {
     }
 }
 
-/// A quarter turn of the whole picture, planes copied across (no resampling).
+/// The view's quarter turns, flips and mirror as one step: whole pixels in other places, no resampling.
 struct Turn {
-    quarters: u32,
+    orientation: Orientation,
 }
 
-/// Pixels along each side of the blocks a turn works through: a block's source rows and destination columns both stay in the cache.
-const BLOCK: usize = 64;
-
-/// `plane` (w x h, `bpp` bytes a pixel) turned clockwise by 1 or 3 quarters (h x w) into `out`. Blocks at a time, so neither the rows
-/// read nor the columns written walk the whole picture for every pixel.
-fn turn_plane(plane: &[u8], w: usize, h: usize, bpp: usize, quarters: u32, out: &mut [u8]) {
-    match bpp {
-        1 => turn_blocks::<1>(plane, w, h, quarters, out),
-        2 => turn_blocks::<2>(plane, w, h, quarters, out),
-        4 => turn_blocks::<4>(plane, w, h, quarters, out),
-        _ => unreachable!("planes have 1, 2 or 4 bytes a pixel"),
-    }
-}
-
-fn turn_blocks<const B: usize>(plane: &[u8], w: usize, h: usize, quarters: u32, out: &mut [u8]) {
-    for by in (0..h).step_by(BLOCK) {
-        for bx in (0..w).step_by(BLOCK) {
-            for y in by..(by + BLOCK).min(h) {
-                let row = &plane[y * w * B..(y + 1) * w * B];
-                for x in bx..(bx + BLOCK).min(w) {
-                    let to = if quarters == 1 { x * h + (h - 1 - y) } else { (w - 1 - x) * h + y } * B;
-                    out[to..to + B].copy_from_slice(&row[x * B..(x + 1) * B]);
-                }
-            }
-        }
-    }
-}
-
-/// The frame turned by a quarter or three (clockwise); the same frame for other counts or formats it can't turn.
+/// The frame turned by a number of quarters clockwise; the same frame for none.
 pub fn turn_frame(frame: &Frame, quarters: u32) -> Frame {
-    if quarters % 4 != 1 && quarters % 4 != 3 {
-        return frame.clone();
-    }
-    let q = quarters % 4;
-    let (w, h) = (frame.width as usize, frame.height as usize);
-    let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
-    let mut data = vec![0u8; frame.data.len()];
-    match frame.format {
-        PixelFormat::Rgba | PixelFormat::Bgra => turn_plane(&frame.data, w, h, 4, q, &mut data),
-        PixelFormat::I420 => {
-            let (y, u, v) = frame.i420_planes().expect("an I420 frame has planes");
-            let (oy, rest) = data.split_at_mut(w * h);
-            let (ou, ov) = rest.split_at_mut(cw * ch);
-            turn_plane(y, w, h, 1, q, oy);
-            turn_plane(u, cw, ch, 1, q, ou);
-            turn_plane(v, cw, ch, 1, q, ov);
-        }
-        PixelFormat::Nv12 => {
-            let (y, uv) = frame.data.split_at(w * h);
-            let (oy, ouv) = data.split_at_mut(w * h);
-            turn_plane(y, w, h, 1, q, oy);
-            turn_plane(uv, cw, ch, 2, q, ouv);
-        }
-    }
-    let mut out = Frame::new(frame.height, frame.width, frame.format, data);
-    out.number = frame.number;
-    out.time_ns = frame.time_ns;
-    out.capture_ns = frame.capture_ns;
-    out
-}
-
-impl CpuStep for Turn {
-    fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
-        *frame = turn_frame(frame, self.quarters);
-    }
-
-    fn geometry_key(&self) -> u64 {
-        key(&("turn", self.quarters))
-    }
-}
-
-/// A mirror, a flip or a half turn: the planes copied across in another order, so the picture never has to visit the graphics card.
-struct Flip {
-    horizontal: bool,
-    vertical: bool,
-}
-
-/// `plane` (w x h, `bpp` bytes a pixel) flipped left to right and/or top to bottom, in place.
-fn flip_plane(plane: &mut [u8], w: usize, h: usize, bpp: usize, horizontal: bool, vertical: bool) {
-    let row = w * bpp;
-    if horizontal && row > 0 {
-        for line in plane.chunks_exact_mut(row) {
-            if bpp == 1 {
-                line.reverse();
-            } else {
-                for x in 0..w / 2 {
-                    for b in 0..bpp {
-                        line.swap(x * bpp + b, (w - 1 - x) * bpp + b);
-                    }
-                }
-            }
-        }
-    }
-    if vertical {
-        for y in 0..h / 2 {
-            let (top, bottom) = plane.split_at_mut((h - 1 - y) * row);
-            top[y * row..(y + 1) * row].swap_with_slice(&mut bottom[..row]);
-        }
-    }
+    Orientation::turned(quarters).of(frame)
 }
 
 /// The frame flipped in place.
 pub fn flip_frame(frame: &mut Frame, horizontal: bool, vertical: bool) {
-    if !horizontal && !vertical {
-        return;
-    }
-    let (w, h) = (frame.width as usize, frame.height as usize);
-    let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
-    let format = frame.format;
-    let data = frame.data_mut();
-    match format {
-        PixelFormat::Rgba | PixelFormat::Bgra => flip_plane(data, w, h, 4, horizontal, vertical),
-        PixelFormat::I420 => {
-            let (y, rest) = data.split_at_mut(w * h);
-            let (u, v) = rest.split_at_mut(cw * ch);
-            flip_plane(y, w, h, 1, horizontal, vertical);
-            flip_plane(u, cw, ch, 1, horizontal, vertical);
-            flip_plane(v, cw, ch, 1, horizontal, vertical);
-        }
-        PixelFormat::Nv12 => {
-            let (y, uv) = data.split_at_mut(w * h);
-            flip_plane(y, w, h, 1, horizontal, vertical);
-            flip_plane(uv, cw, ch, 2, horizontal, vertical);
-        }
-    }
+    Orientation { transpose: false, flip_x: horizontal, flip_y: vertical }.apply(frame);
 }
 
-impl CpuStep for Flip {
+impl CpuStep for Turn {
     fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
-        flip_frame(frame, self.horizontal, self.vertical);
+        self.orientation.apply(frame);
+    }
+
+    fn turns(&self) -> Option<Orientation> {
+        Some(self.orientation)
     }
 
     fn geometry_key(&self) -> u64 {
-        key(&("flip", self.horizontal, self.vertical))
+        key(&("turn", self.orientation))
     }
 }
 
@@ -563,6 +451,10 @@ impl CpuStep for WithGeometry {
         if self.source_crop == (1.0, 0.0, 0.0) { inner } else { key(&("source crop", self.source_crop, inner)) }
     }
 
+    fn turns(&self) -> Option<Orientation> {
+        self.step.as_ref().map_or(Some(Orientation::default()), |s| s.turns())
+    }
+
     fn card_uniforms(&mut self, width: u32, height: u32) -> Option<serde_json::Value> {
         self.step.as_mut()?.card_uniforms(width, height)
     }
@@ -623,16 +515,18 @@ pub fn steps_in(view: &View, source_crop: (f64, f64, f64)) -> Vec<FrameStep> {
     } else {
         out.push(FrameStep::Cpu(Box::new(Undistort { amount: view.distortion as f64, table: None, spares: Vec::new() })));
     }
+    // Nothing to resample: every turn and flip in one go
+    if view.zoom <= 1.0 && !stretch_needed(view) {
+        let orientation = Orientation::turned(q).after_flips(view.flip_h, view.flip_v);
+        if orientation != Orientation::default() {
+            out.push(FrameStep::Cpu(Box::new(Turn { orientation })));
+        }
+        return with_geometry(out, view, source_crop);
+    }
     // Turned first, the rest of the work is the same as for any other view, on the turned picture
     let done = if q == 1 || q == 3 { q } else { 0 };
     if done != 0 {
-        out.push(FrameStep::Cpu(Box::new(Turn { quarters: done })));
-    }
-    if crop_needed(view) && done == 0 && view.zoom <= 1.0 && !stretch_needed(view) {
-        // A half turn is both flips, and a second flip undoes the first
-        let half = q == 2;
-        out.push(FrameStep::Cpu(Box::new(Flip { horizontal: view.flip_h != half, vertical: view.flip_v != half })));
-        return with_geometry(out, view, source_crop);
+        out.push(FrameStep::Cpu(Box::new(Turn { orientation: Orientation::turned(done) })));
     }
     let passes = passes(view, done);
     if let [pass] = passes[..] {
@@ -711,11 +605,11 @@ mod tests {
 
     #[test]
     fn a_mirror_a_flip_or_a_half_turn_alone_never_needs_the_graphics_card() {
-        for view in [View { flip_h: true, ..View::default() }, View { flip_v: true, ..View::default() }, View { rotation: Some(180), ..View::default() },
-                     View { rotation: Some(180), flip_h: true, flip_v: true, ..View::default() }] {
+        for view in [View { flip_h: true, ..View::default() }, View { flip_v: true, ..View::default() }, View { rotation: Some(180), ..View::default() }] {
             let s = steps(&view);
             assert!(s.len() == 1 && matches!(s[0], FrameStep::Cpu(_)), "{view:?}");
         }
+        assert!(steps(&View { rotation: Some(180), flip_h: true, flip_v: true, ..View::default() }).is_empty(), "both flips undo a half turn");
     }
 
     struct NoCtx;
@@ -829,11 +723,22 @@ mod tests {
     }
 
     #[test]
-    fn a_quarter_turn_is_a_copy_first_and_a_resampling_for_the_rest() {
-        let s = steps(&View { rotation: Some(90), ..View::default() });
-        assert!(s.len() == 1 && matches!(s[0], FrameStep::Cpu(_)));
-        let s = steps(&View { rotation: Some(270), flip_h: true, ..View::default() });
-        assert!(s.len() == 2 && matches!(s[0], FrameStep::Cpu(_)) && matches!(s[1], FrameStep::Either(..)), "the turn, then the flip as a crop that moves nothing");
+    fn a_turn_and_flips_together_are_one_copy_and_the_picture_a_resampling_made() {
+        for rotation in [None, Some(90), Some(180), Some(270)] {
+            for (flip_h, flip_v) in [(false, false), (true, false), (false, true), (true, true)] {
+                let view = View { rotation, flip_h, flip_v, ..View::default() };
+                let s = steps(&view);
+                assert!(s.len() <= 1 && s.iter().all(|s| matches!(s, FrameStep::Cpu(step) if step.turns().is_some())), "{view:?}");
+                let done = if quarters(rotation) % 2 == 1 { quarters(rotation) } else { 0 };
+                let mut resampled = turn_frame(&ramp(6, 4), done);
+                Resample::new(passes(&view, done)).process(&mut resampled, &NoCtx);
+                let copied = through(&view, ramp(6, 4));
+                assert_eq!((copied.width, copied.height), (resampled.width, resampled.height), "{view:?}");
+                near(&copied.data, &resampled.data);
+            }
+        }
+        let s = steps(&View { rotation: Some(270), flip_h: true, zoom: 1.5, ..View::default() });
+        assert!(s.len() == 2 && matches!(s[0], FrameStep::Cpu(_)) && matches!(s[1], FrameStep::Either(..)), "the turn, then the crop with the flip in it");
     }
 
     /// `w` x `h` where the red is `40 * x` and the green `40 * y`.

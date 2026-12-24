@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Looking for steps? [Look better on calls](@/guides/look-better-on-calls.md) and [the setup guide](@/guides/phone-webcam-linux.md) have them."
 next = ["guides/look-better-on-calls.md", "troubleshooting/lag-and-low-fps.md", "reference/phone-controls.md"]
 covers = ["rust/crates/shell/src/plugins/camera_control.rs", "rust/crates/shell/src/plugins/presets.rs", "rust/crates/link/src/controls.rs", "rust/crates/effects/src/transforms.rs", "rust/crates/core/src/gpu_pick.rs", "android/app/src/main/kotlin/com/telescope/CameraSessionController.kt", "android/app/src/main/kotlin/com/telescope/H264Encoder.kt"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Camera control {#camera-control}
@@ -97,6 +97,10 @@ Layouts you saved for several cameras in one picture aren't part of it. When the
 
 A preset only changes the source it was saved for.
 {% </fold> %}
+
+{% <upcoming version="5.5.0"> %}
+Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
+{% </upcoming> %}
 
 ## Resolution and frame rate {#resolution-and-fps}
 

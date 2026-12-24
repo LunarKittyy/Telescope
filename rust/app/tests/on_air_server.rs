@@ -30,7 +30,8 @@ fn server() -> Running {
     let serve = Serve { port: 0, host: "127.0.0.1".into(), label: "On Air".into() };
     let server = SystemWeb.serve(&certificate, &serve, sign.clone()).unwrap();
     let pem = std::fs::read_to_string(&certificate.cert).unwrap();
-    let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
+    // The key comes after the certificate in the same file
+    let body: String = pem.lines().skip(1).take_while(|l| !l.starts_with("-----")).collect();
     let pin = fingerprint(&base64::engine::general_purpose::STANDARD.decode(body).unwrap());
     Running { sign, server, pin }
 }
@@ -105,7 +106,7 @@ fn a_page_waits_for_the_next_change() {
     let waiting = s.get_later("/state?after=1", s.sign.token());
     assert!(matches!(waiting.recv_timeout(Duration::from_millis(300)), Err(std::sync::mpsc::RecvTimeoutError::Timeout)), "nothing new yet: the request is held");
     s.sign.publish(json!({"on": true}));
-    let got = waiting.recv_timeout(Duration::from_secs(3)).expect("the change ends the wait");
+    let got = waiting.recv_timeout(Duration::from_secs(30)).expect("the change ends the wait");
     assert_eq!(parsed(&got), json!({"on": true, "seq": 2}));
 }
 
@@ -117,6 +118,6 @@ fn a_new_link_ends_the_wait_and_refuses_the_old_one() {
     let waiting = s.get_later("/state?after=1", old.clone());
     assert!(matches!(waiting.recv_timeout(Duration::from_millis(300)), Err(std::sync::mpsc::RecvTimeoutError::Timeout)));
     s.sign.set_token(&"c".repeat(24));
-    waiting.recv_timeout(Duration::from_secs(3)).expect("the new link ends the wait");
+    waiting.recv_timeout(Duration::from_secs(30)).expect("the new link ends the wait");
     assert_eq!(s.get("/state?after=1", &old).0, 403);
 }

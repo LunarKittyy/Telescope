@@ -320,13 +320,13 @@ class PreviewActivity : LookActivity() {
             setupLensPillsFromService(streamSize)
             showOverlays(svc)
             val demo = BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)
-            showControls(if (demo) FakeCameraControls(available = intent.getStringExtra(DEMO_STATE) != "unavailable")
+            showControls(if (demo) FakeCameraControls(canTorch = intent.getStringExtra(DEMO_STATE) == "torch")
                 else svc.controls?.let { PhoneCameraControls(it, svc::getCameras, svc::liveKelvin) })
             applyOptions()
         } else {
             unbind()
             startStandalone(surface)
-            showControls(if (BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)) FakeCameraControls(available = intent.getStringExtra(DEMO_STATE) != "unavailable") else null)
+            showControls(if (BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)) FakeCameraControls(canTorch = intent.getStringExtra(DEMO_STATE) == "torch") else null)
         }
     }
 
@@ -779,6 +779,7 @@ class PreviewActivity : LookActivity() {
                 minimumWidth = dp(76)
                 setPadding(dp(14), dp(6), dp(14), dp(6))
                 setOnClickListener { onSelect(lens.id) }
+                speaksAsButton()
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(58), if (entries.size >= 3) 1f else 0f)
                     .apply { marginEnd = dp(8) }
             }

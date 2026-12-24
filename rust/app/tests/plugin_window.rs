@@ -306,7 +306,7 @@ fn the_sensors_follow_the_shown_stream_at_once_and_let_go_when_it_stops() {
     let sensors = Arc::new(Sensors::default());
     let services = Arc::new(Services {
         link: Arc::new(SensorLink(sensors.clone())), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(Cameras::default()), audio: None,
-        notifier: None, autostart: None, updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        notifier: None, autostart: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::new(), Some(services), None).unwrap();
     w.add_plugin_source(Arc::new(Browser("browser:a")));
@@ -342,7 +342,7 @@ fn camera_window(name: &str) -> (Rc<window::Window>, Arc<Cameras>, Heard) {
     let cameras = Arc::new(Cameras::default());
     let services = Arc::new(Services {
         link: Arc::new(SensorLink(Arc::default())), media: Arc::new(telescope_media::FfmpegMedia), outputs: cameras.clone(), audio: None,
-        notifier: None, autostart: None, updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        notifier: None, autostart: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let heard = Arc::new(Mutex::new(Vec::new()));
     let h = heard.clone();
@@ -426,7 +426,7 @@ fn a_try_again_picks_the_failed_source_before_it_starts_so_its_settings_are_in()
     let dir = telescope_core::testing::scratch_dir("window-try-again");
     let services = Arc::new(Services {
         link: Arc::new(SensorLink(Arc::default())), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(Cameras::default()), audio: None,
-        plugin_admin: None, notifier: None, autostart: None, updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(),
+        plugin_admin: None, notifier: None, autostart: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(),
     });
     let heard = Arc::new(Mutex::new(Vec::new()));
     let h = heard.clone();
@@ -535,7 +535,7 @@ fn picks_window(name: &str) -> (Rc<window::Window>, Arc<Mutex<Vec<String>>>) {
     let dir = telescope_core::testing::scratch_dir(name);
     let services = Arc::new(Services {
         link: Arc::new(SensorLink(Arc::default())), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(Cameras::default()), audio: None,
-        notifier: None, autostart: None, updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        notifier: None, autostart: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let heard = Arc::new(Mutex::new(Vec::new()));
     let h = heard.clone();
@@ -576,7 +576,7 @@ fn the_phone_card_folds_away_under_its_own_heading() {
     let dir = telescope_core::testing::scratch_dir("window-warnings");
     let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| vec![Box::new(telescope_setup::monitoring::MonitoringPlugin::new()) as Box<dyn Plugin>], None, None).unwrap();
     w.ui.show().unwrap();
-    let heading = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, "Phone").find(|e| e.accessible_checkable() == Some(true)).expect("Phone folds");
+    let heading = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, "Phone").find(|e| e.accessible_expandable() == Some(true)).expect("Phone folds");
     heading.invoke_accessible_default_action();
     assert_eq!(w.state.borrow().collapse.keys(), ["monitoring/Phone"]);
 }

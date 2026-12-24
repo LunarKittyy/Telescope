@@ -11,7 +11,7 @@ h1 = "Things to try"
 lede = "Ideas that don't come to mind first, from a phone on the other side of the world to a camera pointed at the night sky. Each one is a few steps."
 next = ["guides/presets-and-shortcuts.md", "guides/several-cameras.md", "reference/plugins.md"]
 covers = ["rust/crates/effects/src/stargazer*", "rust/crates/effects/src/phototrap*", "rust/crates/effects/src/photos*", "rust/crates/effects/src/desk*", "rust/crates/effects/src/notes*", "rust/crates/effects/src/cinema*", "rust/crates/effects/src/qr_reader*", "rust/crates/effects/src/stereo_plugin*", "rust/crates/system/src/mcp*.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}
@@ -151,6 +151,10 @@ Their camera shows up in your OBS looking much sharper than a screen-captured vi
 ### Use a friend's iPhone as a second camera {#use-a-friends-iphone-as-a-second-camera}
 
 Nothing to install on their phone. Click the plus button{{ <button_icon name="plus" /> }} next to **Stop**, pick **Browser camera**, and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Each device that joins gets its own virtual camera.
+
+{% <upcoming version="5.5.0"> %}
+A second device that scans the same code takes over that camera. For another friend, pick **Browser camera** under the plus button again to get them a separate one. Press **New link** on the card when the evening's over, as their link works until then.
+{% </upcoming> %}
 
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 

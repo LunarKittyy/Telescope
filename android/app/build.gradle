@@ -99,6 +99,8 @@ dependencies {
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    // Many tests wait on real sockets and clocks, so two processes finish in about half the time
+    maxParallelForks = 2
     // Tests read the shared examples in docs/: a change there has to run them again
     inputs.files(rootProject.fileTree('../docs') { include '*.json' }).withPropertyName('sharedExamples')
     environment 'UPDATE_STATE_EXAMPLE', System.getenv('UPDATE_STATE_EXAMPLE') ?: ''

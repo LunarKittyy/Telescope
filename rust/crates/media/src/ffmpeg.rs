@@ -58,6 +58,10 @@ impl Hw {
     }
 }
 
+/// How many of a decoder's pictures left on the card are also copied down, to see that the driver wrote them.
+#[cfg(surfaces)]
+const CHECKED_PICTURES: u32 = 3;
+
 /// A failure to force on a card decoder, so the fallback can be seen working on a real stream:
 /// TELESCOPE_HW_FAULT=open or TELESCOPE_HW_FAULT=<kind>@<frames>, after that many good frames (0 when left out).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -250,6 +254,9 @@ pub struct Codec {
     unit_buf: Vec<u8>,
     #[cfg(surfaces)]
     defer_surfaces: bool,
+    /// Whether the frame steps want pictures on the card, room or not.
+    #[cfg(surfaces)]
+    wished: bool,
     /// Whether the decoder's pool has room for pictures kept on the card (set before its first picture, see surfaces).
     #[cfg(surfaces)]
     surface_room: bool,
@@ -322,6 +329,7 @@ impl Codec {
                 }
             }
         }
+        self.wished = wish;
         self.defer_surfaces = wish && (self.surface_room || self.fit_room);
     }
 
@@ -381,6 +389,8 @@ impl Codec {
                 #[cfg(surfaces)]
                 defer_surfaces: false,
                 #[cfg(surfaces)]
+                wished: false,
+                #[cfg(surfaces)]
                 surface_room: false,
                 #[cfg(surfaces)]
                 import: std::sync::Arc::default(),
@@ -406,12 +416,11 @@ impl Codec {
                 Some(h) => {
                     // On Windows D3D11VA opens the card the frame steps picked (by its DXGI adapter number), not Windows' default one
                     #[cfg(all(windows, ffmpeg))]
-                    let chosen = if h == Hw::D3d11va {
-                        let (device, say) = crate::decode_card::d3d11va_device();
-                        log::info!("{say}");
-                        device
+                    let (chosen, found) = if h == Hw::D3d11va {
+                        let (device, found) = crate::decode_card::d3d11va_device();
+                        (device, Some(found))
                     } else {
-                        None
+                        (None, None)
                     };
                     // On Linux VA-API opens the render node of the picked card, not the first one
                     #[cfg(all(target_os = "linux", ffmpeg))]
@@ -422,13 +431,13 @@ impl Codec {
                     let chosen: Option<std::ffi::CString> = None;
                     let name = chosen.as_ref().map_or(ptr::null(), |c| c.as_ptr());
                     let mut r = ff::av_hwdevice_ctx_create(&mut c.hw_device, h.device_type(), name, ptr::null_mut(), 0);
-                    #[cfg(all(target_os = "linux", ffmpeg))]
+                    #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
                     let mut on_picked = r >= 0;
                     // A chosen card that fails keeps decoding off the default card, except for VA-API: a card with a render node can lack a driver
                     if r < 0 && !name.is_null() && (h == Hw::Vaapi || !crate::decode_card::is_chosen()) {
                         log::warn!("{} didn't open on the picked card ({}), trying the default one", h.name(), err_text(r));
                         r = ff::av_hwdevice_ctx_create(&mut c.hw_device, h.device_type(), ptr::null(), ptr::null_mut(), 0);
-                        #[cfg(all(target_os = "linux", ffmpeg))]
+                        #[cfg(all(any(target_os = "linux", windows), ffmpeg))]
                         {
                             on_picked = false;
                         }
@@ -438,8 +447,12 @@ impl Codec {
                     }
                     #[cfg(all(target_os = "linux", ffmpeg))]
                     if let (Some((_, path)), true) = (&node, on_picked) {
-                        log::info!("Hardware decode runs on render node {path}");
+                        log::info!("Hardware decoder found on render node {path}");
                         c.import_node = Some(path.clone());
+                    }
+                    #[cfg(all(windows, ffmpeg))]
+                    if let (Some(found), true) = (found, on_picked) {
+                        log::info!("{found}");
                     }
                     #[cfg(windows)]
                     if h == Hw::D3d11va {
@@ -695,6 +708,29 @@ impl Codec {
         Ok(())
     }
 
+    /// copy_off_the_card, refusing a picture the driver never wrote.
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture on the card.
+    unsafe fn copy_checked(&mut self) -> Result<(), Fault> {
+        self.copy_off_the_card()?;
+        let copy = self.sw_frame;
+        match self.forced_now() {
+            Some(Forced::Empty) => (*copy).width = 0,
+            Some(Forced::Blank) => {
+                // Bottom-up rows would start elsewhere in the buffer
+                for (plane, rows) in [(0, (*copy).height), (1, (*copy).height / 2)].into_iter().filter(|&(plane, _)| (*copy).linesize[plane] >= 0) {
+                    ptr::write_bytes((*copy).data[plane], 0, ((*copy).linesize[plane] * rows) as usize);
+                }
+            }
+            _ => {}
+        }
+        if (*copy).width > 0 && unwritten(copy) {
+            return Err(Fault::Invalid);
+        }
+        Ok(())
+    }
+
     /// The plain copy (av_hwframe_transfer_data) into sw_frame; a negative FFmpeg error when it fails.
     ///
     /// # Safety
@@ -728,7 +764,8 @@ impl Codec {
     /// # Safety
     /// self.frame holds a decoded picture on the card.
     unsafe fn map_off_the_card(&mut self) -> i32 {
-        if self.forced_now() == Some(Forced::Copy) || self.hw != Some(Hw::Vaapi) {
+        // By the picture, not this decoder: the one that only downloads was opened without a card
+        if self.forced_now() == Some(Forced::Copy) || Hw::from_pixel_format((*self.frame).format) != Some(Hw::Vaapi) {
             return ff::AVERROR(libc::EIO);
         }
         ff::av_frame_unref(self.sw_frame);
@@ -787,6 +824,22 @@ impl Codec {
         false
     }
 
+    /// Says why a stream's picture is about to be copied off the card, unless a failed import already did or it's one that was offered and is now read back.
+    #[cfg(surfaces)]
+    fn note_copied(&self, from: Hw) {
+        if self.hw.is_none() || self.defer_surfaces || !self.import.enabled() {
+            return;
+        }
+        let why = if from != import_mod::HW {
+            "this decoder can't share them"
+        } else if self.wished {
+            "the decoder was opened before anything on the card wanted them"
+        } else {
+            "what comes next runs on the processor"
+        };
+        self.import.path.say(&format!("are copied through memory ({why})"));
+    }
+
     /// Logs the stream's colour tags the first time and whenever they change; two ints compared per picture otherwise.
     fn note_tags(&mut self, enc: yuv::Encoding) {
         if self.tags != Some(enc) {
@@ -795,17 +848,33 @@ impl Codec {
         }
     }
 
+    /// A stream that doesn't say its matrix is read as BT.709 from HD up, as every player reads it, and as BT.601 below.
+    unsafe fn guess_matrix(&mut self) {
+        // SAFETY: self.frame is this decoder's own frame, holding the picture it just made; the matrix is read and written as a plain integer
+        unsafe {
+            let matrix = ptr::addr_of_mut!((*self.frame).colorspace).cast::<i32>();
+            if !self.jpeg && matrix.read() == ff::AVColorSpace::AVCOL_SPC_UNSPECIFIED as i32 && ((*self.frame).width >= 1280 || (*self.frame).height > 576) {
+                matrix.write(ff::AVColorSpace::AVCOL_SPC_BT709 as i32);
+            }
+        }
+    }
+
     /// The decoded picture as one packed I420 frame (NV12 from the card is split into U and V), and the pts its packet had.
     ///
     /// # Safety
     /// self.frame holds a decoded picture.
     unsafe fn take_picture(&mut self) -> Result<(Frame, Option<i64>), Fault> {
+        self.guess_matrix();
         // Read off the decoder's own frame (on a card that's the surface, which the copy to memory leaves be)
         let pts = Some((*self.frame).pts).filter(|&p| p != ff::AV_NOPTS_VALUE);
         #[cfg(surfaces)]
-        if self.defer_surfaces && self.forced.is_none() && (*self.frame).format == import_mod::HW.pixel_format() as i32 && self.import.enabled() {
+        if self.defer_surfaces && (self.forced.is_none() || self.pictures < CHECKED_PICTURES) && (*self.frame).format == import_mod::HW.pixel_format() as i32 && self.import.enabled() {
             match import_mod::Surface::capture(self.frame, self.import.clone(), self.import_node.clone()) {
                 Ok(Some(surface)) => {
+                    // A driver can decode nothing without an error, which only shows in memory, so the first pictures are looked at there
+                    if cfg!(target_os = "linux") && self.pictures < CHECKED_PICTURES {
+                        self.copy_checked()?;
+                    }
                     // The card converts these, so their tags are only seen here
                     let matrix = ptr::addr_of!((*self.frame).colorspace).cast::<i32>().read();
                     let full_range = ptr::addr_of!((*self.frame).color_range).cast::<i32>().read() == ff::AVColorRange::AVCOL_RANGE_JPEG as i32;
@@ -820,22 +889,13 @@ impl Codec {
             }
         }
         let mut src = self.frame;
-        if Hw::from_pixel_format((*src).format).is_some() {
-            self.copy_off_the_card()?;
+        if let Some(from) = Hw::from_pixel_format((*src).format) {
+            #[cfg(surfaces)]
+            self.note_copied(from);
+            #[cfg(not(surfaces))]
+            let _ = from;
+            self.copy_checked()?;
             src = self.sw_frame;
-            match self.forced_now() {
-                Some(Forced::Empty) => (*src).width = 0,
-                Some(Forced::Blank) => {
-                    // Bottom-up rows would start elsewhere in the buffer
-                    for (plane, rows) in [(0, (*src).height), (1, (*src).height / 2)].into_iter().filter(|&(plane, _)| (*src).linesize[plane] >= 0) {
-                        ptr::write_bytes((*src).data[plane], 0, ((*src).linesize[plane] * rows) as usize);
-                    }
-                }
-                _ => {}
-            }
-            if (*src).width > 0 && unwritten(src) {
-                return Err(Fault::Invalid);
-            }
         }
         let (w, h) = ((*src).width as usize, (*src).height as usize);
         if w == 0 || h == 0 {
@@ -950,7 +1010,7 @@ unsafe fn raise_gpu_priority(buffer: *mut ff::AVBufferRef) {
     };
     // SAFETY: the device is alive as long as FFmpeg's device context is, which outlives this call
     match unknown.cast::<IDXGIDevice>().and_then(|dxgi| dxgi.SetGPUThreadPriority(7)) {
-        Ok(()) => say("The decoder's graphics device runs at a raised GPU priority".into()),
+        Ok(()) => say("The hardware decoder's graphics device has a raised GPU priority".into()),
         Err(e) => say(format!("Couldn't raise the decoder's GPU priority: {e}")),
     }
 }
@@ -1310,7 +1370,11 @@ mod colour_tests {
     }
 
     fn h264(yuv: (u8, u8, u8), matrix: &str, range: &str) -> Option<Frame> {
-        let packets = testenc::h264_yuv(yuv.0, yuv.1, yuv.2, 64, 48, matrix, range)?;
+        h264_at((64, 48), yuv, matrix, range)
+    }
+
+    fn h264_at((w, h): (u32, u32), yuv: (u8, u8, u8), matrix: &str, range: &str) -> Option<Frame> {
+        let packets = testenc::h264_yuv(yuv.0, yuv.1, yuv.2, w, h, matrix, range)?;
         let mut codec = Codec::h264(None).unwrap();
         let mut out = None;
         for p in &packets {
@@ -1343,6 +1407,14 @@ mod colour_tests {
         // Y 81, U 90, V 240 is BGR [0, 23, 255] in BT.709, where BT.601 would give [0, 0, 253]
         let Some(f) = h264((81, 90, 240), "bt709", "tv") else { return };
         near(level(&f), (93, 84, 231));
+    }
+
+    #[test]
+    fn a_stream_that_names_no_matrix_is_bt709_from_hd_up() {
+        let Some(hd) = h264_at((1280, 720), (81, 90, 240), "unspecified", "tv") else { return };
+        near(level(&hd), (93, 84, 231));
+        near(level(&h264((81, 90, 240), "unspecified", "tv").unwrap()), (81, 90, 240));
+        near(level(&h264_at((1280, 720), (81, 90, 240), "smpte170m", "tv").unwrap()), (81, 90, 240));
     }
 
     #[test]

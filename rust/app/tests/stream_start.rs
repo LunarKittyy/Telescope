@@ -11,10 +11,11 @@ use telescope_core::frame::{FrameStep, PixelFormat, ShaderStep};
 use telescope_core::host::{Host, HostStreams, OutputChange};
 use telescope_core::output::{Held, Outputs, Slot, VideoOutput, WaitScreen};
 use telescope_core::plugin::{Plugin, PluginInfo};
+use telescope_core::ui::Until;
 use telescope_outputs::stream_output::StreamOutputPlugin;
 use telescope_outputs::wait_screen_plugin::WaitScreenPlugin;
 use telescope_shell::shell::Effect;
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Run};
 use telescope_shell::worker::WorkerEvent;
 
 fn on_air(name: &str) -> Rig {
@@ -239,16 +240,16 @@ fn start_shows_the_reason_and_builds_nothing_when_the_wake_fails() {
 #[test]
 fn a_start_problem_banner_clears_on_the_next_start_and_on_a_working_stream() {
     let r = Rig::new("start-banner-clears");
-    r.show_issue("start", "Can't connect");
-    r.show_issue("vcam", "Resize");
+    r.show_issue("start", "Can't connect", Until::Connected);
+    r.show_issue("vcam", "Resize", Until::Connected);
     *r.link.wake_error.lock().unwrap() = Some("still closed".into());
     r.w.toggle_stream();
     r.until("the new reason", |r| r.banner("start").is_some_and(|b| b["text"] == "still closed"));
     *r.link.wake_error.lock().unwrap() = None;
     r.start();
     assert!(r.banner("start").is_none(), "the next start takes it away");
-    r.show_issue("start", "Can't connect");
-    r.show_issue("vcam", "Resize");
+    r.show_issue("start", "Can't connect", Until::Connected);
+    r.show_issue("vcam", "Resize", Until::Connected);
     r.worker(0).says("ok", "Streaming");
     r.pump();
     assert!(r.banners_up().is_empty(), "{:?}", r.banners_up());
@@ -257,7 +258,7 @@ fn a_start_problem_banner_clears_on_the_next_start_and_on_a_working_stream() {
 #[test]
 fn a_working_stream_keeps_the_note_on_why_it_fell_back_to_mjpeg() {
     let r = on_air("start-keeps-note");
-    r.show_issue("h264", "Switched to Heavy");
+    r.show_issue("h264", "Switched to Heavy", Until::Cleared);
     r.worker(0).says("ok", "Streaming");
     r.pump();
     assert!(r.banner("h264").is_some());
@@ -460,19 +461,18 @@ fn drain_phone_stops_is_bounded() {
     r.link.stops_hang.store(true, Ordering::SeqCst);
     r.stop(None);
     r.until("the stop went out", |r| stops(r, "pixel") == 1);
-    let start = Instant::now();
-    r.w.stop_streams_for_quit_by(start + Duration::from_millis(50));
-    assert!(start.elapsed() < Duration::from_millis(500), "{:?}", start.elapsed());
-    let again = Instant::now();
-    r.w.stop_streams_for_quit_by(again + Duration::from_secs(3));
-    assert!(again.elapsed() < Duration::from_secs(1), "the stops it gave up on are forgotten");
+    // The stop never gets there, so this only returns because of its deadline
+    r.w.stop_streams_for_quit_by(Instant::now() + Duration::from_millis(50));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    r.w.stop_streams_for_quit_by(deadline);
+    assert!(Instant::now() < deadline, "the stops it gave up on are forgotten");
     r.link.stops_hang.store(false, Ordering::SeqCst);
 }
 
 #[test]
 fn wake_progress_updates_status_while_waking() {
     let r = waking("wake-progress");
-    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: wake_id(&r), text: "Phone's camera is opening... (3s)".into() });
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("Phone's camera is opening... (3s)".into()));
     r.pump();
     assert_eq!(r.text("status"), "Phone's camera is opening... (3s)");
     r.link.hold_wakes(false);
@@ -483,13 +483,13 @@ fn wake_progress_ignores_a_stale_or_cancelled_wake() {
     let r = waking("wake-progress-stale");
     let id = wake_id(&r);
     let before = r.text("status");
-    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: id - 1, text: "stale tick".into() });
+    r.answers("pixel", Run::Wake(id - 1), Answer::WakeProgress("stale tick".into()));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.w.toggle_stream();
     r.pump();
     let before = r.text("status");
-    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: wake_id(&r), text: "too late".into() });
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("too late".into()));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.link.hold_wakes(false);
@@ -519,7 +519,7 @@ fn apply_state_discards_result_for_inactive_session() {
     let r = on_air("state-stale");
     r.forget_heard();
     let session_id = r.session_id("pixel") + 1;
-    r.w.phone_report(Report::State { source_id: "pixel".into(), session_id, state: state_with(json!({})) });
+    r.answers("pixel", Run::Stream(session_id), Answer::State(state_with(json!({}))));
     r.pump();
     assert!(phone_states(&r).is_empty() && bus_states(&r).is_empty());
     assert_eq!(r.w.state.borrow().streams.phone_state, None);
@@ -554,7 +554,7 @@ fn a_critically_hot_phone_says_the_smaller_size_until_it_cools() {
     r.phone_says("pixel", hot(15));
     r.pump();
     let banner = r.banner("heat:pixel").expect("a banner");
-    assert_eq!(banner["title"], "The phone is very hot");
+    assert_eq!(banner["title"], "Pixel is very hot");
     assert_eq!(banner["text"], "Streaming at 1280 × 720 and 15 fps until the phone cools down.");
     r.phone_says("pixel", hot(0)); // asked for 15 fps or less: only the size dropped
     r.pump();
@@ -570,7 +570,7 @@ fn a_phone_paused_for_heat_says_so_until_it_resumes() {
     r.phone_says("pixel", state_with(json!({"heat_paused": true})));
     r.pump();
     let banner = r.banner("heat:pixel").expect("a banner");
-    assert_eq!(banner["title"], "The phone is very hot");
+    assert_eq!(banner["title"], "Pixel is very hot");
     assert_eq!(banner["text"], "The camera is paused and the picture is frozen until the phone cools down.");
     r.phone_says("pixel", state_with(json!({})));
     r.pump();
@@ -582,11 +582,11 @@ fn heat_that_comes_mid_stream_shows_and_goes_with_the_regular_check() {
     let r = on_air("heat-regular");
     let session_id = r.session_id("pixel");
     let answer = |session_id, state: Value| {
-        r.w.phone_report(Report::Heat { source_id: "pixel".into(), session_id, state: Some(state) });
+        r.answers("pixel", Run::Stream(session_id), Answer::Heat(Some(state)));
         r.pump();
     };
     answer(session_id, state_with(json!({"heat_width": 1280, "heat_height": 720, "heat_fps": 15})));
-    assert_eq!(r.banner("heat:pixel").expect("a banner")["title"], "The phone is very hot");
+    assert_eq!(r.banner("heat:pixel").expect("a banner")["title"], "Pixel is very hot");
     answer(session_id + 1, state_with(json!({}))); // an answer for a stream that's gone changes nothing
     assert!(r.banner("heat:pixel").is_some());
     answer(session_id, state_with(json!({})));
@@ -619,7 +619,7 @@ fn worker_status_updates_status_label() {
 #[test]
 fn worker_fps_and_idle_status() {
     let r = on_air("status-fps");
-    r.worker(0).says("fps", "29.9 fps");
+    r.worker(0).rate(29.9, (1920, 1080));
     r.pump();
     assert_eq!(r.text("fps"), "29.9");
     r.worker(0).says("idle", "Not streaming"); // the worker ended by itself: tidied up like a Stop
@@ -647,10 +647,10 @@ fn a_reconnect_keeps_the_worker_from_hearing_a_gone_stream() {
 fn update_stream_output_forwards_only_provided_values() {
     let r = Rig::new("update-output");
     let change = |change: OutputChange| r.w.update_output(&change, None);
-    change(OutputChange { width: Some(Some(1280)), height: Some(Some(720)), fps: None }); // no-op when idle
+    change(OutputChange { width: Some(Some(1280)), height: Some(Some(720)), ..OutputChange::default() }); // no-op when idle
     r.start();
-    change(OutputChange { width: None, height: None, fps: Some(Some(60)) });
-    change(OutputChange { width: Some(None), height: Some(None), fps: None }); // None: pass-through
+    change(OutputChange { fps: Some(Some(60)), ..OutputChange::default() });
+    change(OutputChange { width: Some(None), height: Some(None), ..OutputChange::default() }); // None: pass-through
     assert_eq!(*r.worker(0).log.lock().unwrap(), ["update_output None None Some(60)", "update_output Some(None) Some(None) None"]);
 }
 

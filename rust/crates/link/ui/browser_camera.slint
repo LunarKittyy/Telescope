@@ -1,13 +1,24 @@
 // The Browser camera card: the code to scan, what's connected, and the
 // size and rate the browser is asked to send.
 
-import { Theme, Icons, Icon, Well, IconButton, Card, RailRow, ChoiceField, QrCode, Reveal, Tip, Status, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Well, IconButton, Card, RailRow, ChoiceField, QrCode, Reveal, Tip, Status, UnfoldGroup, Unfolding, Section } from "@ui-kit/ui-kit.slint";
 
 global StatusInk {
     public pure function color(kind: string) -> color {
         kind == "status_ok" ? Theme.ok : kind == "status_warn" ? Theme.warn : kind == "status_err" ? Theme.err
             : kind == "status_dim" ? Theme.ink2 : Theme.ink
     }
+}
+
+// A link's text, without its secret
+component LinkShown inherits Text {
+    font-family: Theme.font;
+    font-size: Theme.body;
+    color: Theme.ink;
+    overflow: elide;
+    vertical-alignment: center;
+    horizontal-stretch: 1;
+    if root.preferred-width > root.width + 0.5px: Tip { says: root.text; inert: true; }
 }
 
 export component BrowserCameraCard inherits Card {
@@ -21,8 +32,12 @@ export component BrowserCameraCard inherits Card {
     in property <string> mic-text;
     in property <string> hint-text;
     in property <string> url;
-    // The link without its token, for the row
-    in property <string> url-short;
+    // The links without their tokens, for the rows: the main one, then those under "Other links" ("" for no row)
+    in property <string> link-short;
+    in property <string> ip-short;
+    in property <string> away-short;
+    // Why a bookmarked link wouldn't work just now
+    in property <string> link-problem;
     in property <[int]> qr-cells;
     in property <int> qr-size;
     in property <[string]> addresses;
@@ -41,6 +56,9 @@ export component BrowserCameraCard inherits Card {
         if (mic-text != "") {
             held-warn = @tr("No microphone");
             held-detail = mic-text;
+        } else if (link-problem != "") {
+            held-warn = @tr("Link problem");
+            held-detail = link-problem;
         } else if (hint-text != "") {
             held-warn = @tr("Not connected yet");
             held-detail = hint-text;
@@ -49,9 +67,12 @@ export component BrowserCameraCard inherits Card {
     init => { keep(); }
     changed mic-text => { keep(); }
     changed hint-text => { keep(); }
+    changed link-problem => { keep(); }
     callback new-link;
     callback address-picked(int);
     callback copy;
+    callback copy-address;
+    callback copy-away;
     callback size-picked(int);
     callback fps-picked(int);
     in property <bool> reset-shown;
@@ -76,7 +97,8 @@ export component BrowserCameraCard inherits Card {
     has-action: true;
     action-icon: Icons.link;
     action-text: @tr("New link");
-    action-tip-detail: @tr("Make a new code. The old code stops working.");
+    action-gives-way: true;
+    action-tip-detail: @tr("Make a new link and code for this camera. The old ones stop working.");
     action-enabled: new-link-enabled;
     action => { root.new-link(); }
     has-reset: true;
@@ -132,7 +154,7 @@ export component BrowserCameraCard inherits Card {
             }
         }
         Unfolding {
-            open: mic-text != "" || hint-text != "";
+            open: mic-text != "" || hint-text != "" || link-problem != "";
             lead: Theme.gap;
             HorizontalLayout {
                 alignment: center;
@@ -145,43 +167,89 @@ export component BrowserCameraCard inherits Card {
             }
         }
     }
-    // The link and its copy button in one row; the picker stands in for the link's text when this computer has more than one address
+    // Telescope picks which link this is: the computer's name where that works, else an address
     RailRow {
         icon: Icons.link;
         label: @tr("Link");
+        tip: @tr("Open it on a device to connect as this camera.");
+        named: true;
         hue: root.hue;
         enabled: url != "";
         HorizontalLayout {
             spacing: Theme.gap;
-            if !show-addresses: Text {
-                text: url-short;
-                font-family: Theme.font;
-                font-size: Theme.body;
-                color: Theme.ink;
-                overflow: elide;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            if show-addresses: Rectangle {
-                horizontal-stretch: 1;
-                ChoiceField {
-                    width: parent.width;
-                    name: @tr("Address");
-                    compact: true;
-                    items: addresses;
-                    tip: @tr("Address");
-                    tip-detail: @tr("Which of this computer's addresses the code points to.");
-                    current: address-index;
-                    picked(i) => { root.address-picked(i); }
-                }
-            }
+            LinkShown { text: link-short; }
             IconButton { raised: true;
                 icon: Icons.copy;
-                label: @tr("Copy");
+                label: @tr("Copy the link");
                 tip: @tr("Copy");
                 tip-detail: @tr("Copy the link to open it on a device that can't scan the code.");
                 enabled: url != "";
                 clicked => { root.copy(); }
+            }
+        }
+    }
+    Text {
+        text: @tr("Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer.");
+        font-family: Theme.font;
+        font-size: Theme.small;
+        color: Theme.ink2;
+        wrap: word-wrap;
+        line-height-factor: Theme.line-factor(self.font-size);
+        horizontal-alignment: center;
+    }
+    if ip-short != "" || away-short != "": Section {
+        scope: root.fold-key;
+        key: "Other links";
+        title: @tr("Other links");
+        starts-shut: true;
+        // The picker stands in for the link's text when this computer has more than one address
+        if ip-short != "": RailRow {
+            icon: Icons.wifi;
+            label: @tr("IP address");
+            tip: @tr("Try this if the link above doesn't open on a device.");
+            // On a narrow card the picker needs the name's room to show a whole address
+            named: !show-addresses || root.width >= Theme.u(200);
+            hue: root.hue;
+            HorizontalLayout {
+                spacing: Theme.gap;
+                if !show-addresses: LinkShown { text: ip-short; }
+                if show-addresses: Rectangle {
+                    horizontal-stretch: 1;
+                    ChoiceField {
+                        width: parent.width;
+                        name: @tr("IP address");
+                        compact: true;
+                        items: addresses;
+                        tip: @tr("IP address");
+                        tip-detail: @tr("Which of this computer's addresses the code points to.");
+                        current: address-index;
+                        picked(i) => { root.address-picked(i); }
+                    }
+                }
+                IconButton { raised: true;
+                    icon: Icons.copy;
+                    label: @tr("Copy the IP address link");
+                    tip: @tr("Copy");
+                    clicked => { root.copy-address(); }
+                }
+            }
+        }
+        if away-short != "": RailRow {
+            icon: Icons.broadcast;
+            label: @tr("Tailscale");
+            tip: @tr("Works away from home on a device that's signed in to your Tailscale.");
+            named: true;
+            hue: root.hue;
+            HorizontalLayout {
+                spacing: Theme.gap;
+                LinkShown { text: away-short; }
+                IconButton { raised: true;
+                    icon: Icons.copy;
+                    label: @tr("Copy the Tailscale link");
+                    tip: @tr("Copy");
+                    tip-detail: @tr("Works away from home on a device that's signed in to your Tailscale.");
+                    clicked => { root.copy-away(); }
+                }
             }
         }
     }

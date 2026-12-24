@@ -42,7 +42,7 @@ fn labelled(w: &window::Window, label: &str) -> Vec<ElementHandle> {
 /// Where the pop-up's top left is, since its elements report their place inside it: the menu opens 6px under the Presets button, and
 /// the Rename and Delete list is in the same pop-up, beside it.
 fn popup_origin(w: &Rc<window::Window>, _beside: Option<usize>) -> (f32, f32) {
-    let button = labelled(w, "Presets").into_iter().next().unwrap();
+    let button = labelled(w, "Presets").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap();
     let (p, s) = (button.absolute_position(), button.size());
     (p.x, p.y + s.height + 6.0)
 }
@@ -193,19 +193,19 @@ fn the_delete_list_of_many_presets_is_all_inside_the_menu_and_the_last_one_can_b
 }
 
 #[test]
-fn the_menu_commands_are_buttons_a_screen_reader_can_activate() {
+fn the_menu_commands_are_rows_a_screen_reader_can_activate() {
     let (w, _) = many_presets(1);
     open_menu(&w);
     for label in ["Preset 1", "Save current as…", "Rename", "Delete"] {
-        let row = labelled(&w, label).into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap_or_else(|| panic!("{label} is no button"));
+        let row = labelled(&w, label).into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).unwrap_or_else(|| panic!("{label} is no row"));
         assert_eq!(row.accessible_label().as_deref(), Some(label));
     }
     // The default action does what a click does: Rename opens its list, whose rows can be activated the same way
-    let rename = labelled(&w, "Rename").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap();
+    let rename = labelled(&w, "Rename").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).unwrap();
     rename.invoke_accessible_default_action();
     telescope_shell::offscreen::skip(std::time::Duration::from_millis(100));
     w.process();
-    let names: Vec<_> = labelled(&w, "Preset 1").into_iter().filter(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).collect();
+    let names: Vec<_> = labelled(&w, "Preset 1").into_iter().filter(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem)).collect();
     assert_eq!(names.len(), 2, "the list is up beside the menu");
     names[1].invoke_accessible_default_action();
     telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
@@ -313,4 +313,57 @@ fn the_save_prompt_shows_a_plugins_question_and_hands_back_the_answer() {
     telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
     w.process();
     assert_eq!(*asked.lock().unwrap(), ["layout=keep"], "the choice made in the prompt reaches the plugin");
+}
+
+/// What has the focus, as a screen reader names it.
+fn focused(w: &Rc<window::Window>) -> String {
+    use i_slint_core::accessibility::AccessibleStringProperty::Label;
+    telescope_shell::walk::focused(&w.ui).and_then(|i| i.accessible_string_property(Label)).unwrap_or_default().to_string()
+}
+
+fn tab_to_the_button(w: &Rc<window::Window>) {
+    for _ in 0..100 {
+        telescope_shell::walk::press(&w.ui, slint::platform::Key::Tab);
+        if focused(w) == "Presets" {
+            return;
+        }
+    }
+    panic!("Tab never got to Presets");
+}
+
+/// On a slow computer the next key comes before the menu has been drawn, or while it is still fading out.
+#[test]
+fn the_menu_has_the_keys_as_soon_as_it_opens_and_not_once_it_goes() {
+    use slint::platform::Key;
+    let (w, level) = many_presets(3);
+    let _still = telescope_shell::offscreen::freeze_clock();
+    let names: Vec<String> = (1..=3).map(|n| format!("Preset {n}")).collect();
+    let press = |k: slint::SharedString| telescope_shell::walk::press(&w.ui, k);
+    tab_to_the_button(&w);
+    press(Key::Return.into());
+    assert_eq!(focused(&w), names[0], "Enter opens it on its first row");
+    press(Key::DownArrow.into());
+    assert_eq!(focused(&w), names[1]);
+
+    // Still fading out: the focus is on the button, and Enter opens the menu again in place of loading a preset
+    *level.lock().unwrap() = 7;
+    press(Key::Escape.into());
+    assert_eq!(focused(&w), "Presets");
+    press(Key::Return.into());
+    press(Key::DownArrow.into());
+    settle(&w);
+    assert_eq!((focused(&w), *level.lock().unwrap()), (names[1].clone(), 7));
+    // Enter held down since it opened the menu
+    w.ui.window().dispatch_event(WindowEvent::KeyPressRepeated { text: Key::Return.into() });
+    w.process();
+    assert_eq!((focused(&w), *level.lock().unwrap()), (names[1].clone(), 7));
+
+    // Tab leaves it too, and who has gone on by the time it is gone isn't pulled back
+    press(Key::Tab.into());
+    assert_eq!(focused(&w), "Presets");
+    press(Key::Tab.into());
+    let next = focused(&w);
+    assert!(next != "Presets" && !next.is_empty(), "{next}");
+    settle(&w);
+    assert_eq!(focused(&w), next);
 }

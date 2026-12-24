@@ -182,6 +182,54 @@ pub fn camera_holders(device: &str, own_pid: u32, proc_root: &str) -> Vec<u32> {
     found
 }
 
+/// How often to look for OBS at the camera.
+const OBS_SCAN: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Whether OBS and no other app has device open. Only looks through what processes hold once one called OBS runs, so it's cheap without it.
+fn obs_alone(device: &str, own_pid: u32, proc_root: &str) -> bool {
+    let is_obs = |pid: &str| std::fs::read_to_string(format!("{proc_root}/{pid}/comm")).is_ok_and(|name| matches!(name.trim(), "obs" | ".obs-wrapped"));
+    let Ok(entries) = std::fs::read_dir(proc_root) else { return false };
+    if !entries.flatten().any(|e| e.file_name().to_str().is_some_and(|pid| pid.bytes().all(|b| b.is_ascii_digit()) && is_obs(pid))) {
+        return false;
+    }
+    let holders = camera_holders(device, own_pid, proc_root);
+    !holders.is_empty() && holders.iter().all(|pid| is_obs(&pid.to_string()))
+}
+
+/// Looks every few seconds, on a thread of its own, whether OBS alone reads a camera; it ends with the camera.
+pub(crate) struct ObsWatch {
+    alone: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    _open: std::sync::mpsc::Sender<()>,
+}
+
+impl ObsWatch {
+    pub fn start(device: &str) -> Option<ObsWatch> {
+        let alone = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (open, closed) = std::sync::mpsc::channel::<()>();
+        let (device, tell) = (device.to_string(), alone.clone());
+        std::thread::Builder::new().name("obs-watch".into()).spawn(move || loop {
+            let now = obs_alone(&device, std::process::id(), "/proc");
+            if tell.swap(now, std::sync::atomic::Ordering::Relaxed) != now {
+                log::info!("{device}: colours in {}", if now { "BT.709, only OBS reads it" } else { "BT.601" });
+            }
+            if closed.recv_timeout(OBS_SCAN) == Err(std::sync::mpsc::RecvTimeoutError::Disconnected) {
+                return;
+            }
+        }).inspect_err(|e| log::warn!("Can't watch for OBS: {e}")).ok()?;
+        Some(ObsWatch { alone, _open: open })
+    }
+
+    /// One that says what a test tells it to.
+    #[cfg(test)]
+    pub fn told(alone: std::sync::Arc<std::sync::atomic::AtomicBool>) -> ObsWatch {
+        ObsWatch { alone, _open: std::sync::mpsc::channel().0 }
+    }
+
+    pub fn alone(&self) -> bool {
+        self.alone.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
 fn fourcc(code: u32) -> String {
     String::from_utf8_lossy(&code.to_le_bytes()).trim_end().to_string()
 }
@@ -260,7 +308,7 @@ mod tests {
         assert_eq!(slot_device_in(&root, 2).as_deref(), Some("/dev/video20"));
         assert_eq!(slot_device_in(&root, 1), None);
         assert!(slot_ready_in(&root, 2) && !slot_ready_in(&root, 1) && slot_ready_in(&root, 0));
-        let Err(why) = crate::open_node(slot_device_in(&root, 1), 1, 4, 4, 30) else { panic!("an unset slot opened") };
+        let Err(why) = crate::open_node(slot_device_in(&root, 1), 1, 4, 4, 30, false) else { panic!("an unset slot opened") };
         assert!(why.contains("Telescope #2"), "{why}");
         assert_eq!(slot_label(0), "Telescope");
         assert_eq!(slot_label(3), "Telescope #4");
@@ -319,7 +367,7 @@ mod tests {
         let dir = sysfs(&[("video9942", "Telescope #3", "")]);
         let device = slot_device_in(&dir.to_string_lossy(), 2);
         assert_eq!(device.as_deref(), Some("/dev/video9942"));
-        let Err(why) = crate::open_node(device, 2, 4, 4, 30) else { panic!("no such device here") };
+        let Err(why) = crate::open_node(device, 2, 4, 4, 30, false) else { panic!("no such device here") };
         assert!(why.starts_with("/dev/video9942:"), "{why}");
     }
 
@@ -346,6 +394,28 @@ mod tests {
         assert!(check_format("/dev/video11", want, &pix(4, 2, V4L2_PIX_FMT_YUV420, 8)).is_err());
         let why = check_format("/dev/video11", want, &pix(8, 4, V4L2_PIX_FMT_YUV420, 8)).unwrap_err().to_string();
         assert!(why.contains("8x4"), "{why}");
+    }
+
+    #[test]
+    fn obs_alone_at_the_camera_is_told_from_obs_with_company() {
+        let proc = telescope_core::testing::scratch_dir("vcam-obs-proc");
+        let root = proc.to_string_lossy().to_string();
+        let run = |pid: &str, name: &str, holds: bool| {
+            std::fs::create_dir_all(proc.join(pid).join("fd")).unwrap();
+            std::fs::write(proc.join(pid).join("comm"), format!("{name}\n")).unwrap();
+            if holds {
+                std::os::unix::fs::symlink("/dev/null", proc.join(pid).join("fd").join("5")).unwrap();
+            }
+        };
+        run("10", "firefox", false);
+        assert!(!obs_alone("/dev/null", 1, &root), "nobody reads it");
+        run("20", "obs", false);
+        assert!(!obs_alone("/dev/null", 1, &root), "OBS runs without the camera");
+        run("30", ".obs-wrapped", true);
+        run("1", "telescope", true);
+        assert!(obs_alone("/dev/null", 1, &root), "Telescope itself doesn't count");
+        run("40", "zoom", true);
+        assert!(!obs_alone("/dev/null", 1, &root), "another app reads BT.601");
     }
 
     #[test]

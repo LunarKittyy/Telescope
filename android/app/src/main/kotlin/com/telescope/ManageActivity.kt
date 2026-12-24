@@ -33,7 +33,9 @@ class ManageActivity : LookActivity() {
             setText(R.string.remove_all)
             setOnClickListener { confirmRemoveAll() }
         }
-        findViewById<CardHeader>(R.id.headerComputers).setAction(btnRemoveAll)
+        // At a large font it goes under the list, where it leaves the card's title its width
+        if (resources.configuration.fontScale < LARGE_FONT) findViewById<CardHeader>(R.id.headerComputers).setAction(btnRemoveAll)
+        else (btnPairNew.parent as LinearLayout).addView(btnRemoveAll, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         // Pairing lives on Main: it closes this screen and asks for the scanner
         btnPairNew.setOnClickListener {
             setResult(RESULT_PAIR_NEW)
@@ -126,7 +128,7 @@ class ManageActivity : LookActivity() {
             .setTitle(R.string.remove_all_title)
             .setMessage(R.string.remove_all_message)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.remove_all) { _, _ -> PairedComputers.removeAll(this) }
+            .setPositiveButton(R.string.remove_all) { _, _ -> PairedComputers.removeByHand(this, PairedComputers.list(this).computers.map { it.id }) }
             .showLook(LookButton.Role.DANGER)
     }
 
@@ -136,7 +138,7 @@ class ManageActivity : LookActivity() {
             .setTitle(getString(R.string.remove_computer_title, computer.name))
             .setMessage(R.string.remove_computer_message)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.remove) { _, _ -> PairedComputers.remove(this, computer.id) }
+            .setPositiveButton(R.string.remove) { _, _ -> PairedComputers.removeByHand(this, listOf(computer.id)) }
             .showLook(LookButton.Role.DANGER)
     }
 

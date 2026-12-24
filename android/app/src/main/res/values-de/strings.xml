@@ -7,7 +7,6 @@
     <string name="black_screen_description">Bildschirm schwarz schalten, ohne den Stream zu stoppen</string>
     <string name="black_screen_hint">Zum Aufwecken doppelt tippen</string>
     <string name="port_busy_title">Eine andere App nutzt Telescopes Port</string>
-    <string name="port_busy_text">Dein Computer erreicht dieses Smartphone nicht, weil eine andere App den Port belegt, den Telescope braucht. Wahrscheinlich ist es ein anderer Telescope-Build, zum Beispiel Telescope (dev). Schließe ihn und öffne diese App dann erneut.</string>
     <string name="old_computer_title">Computer-App ist veraltet</string>
     <string name="old_computer_text">Aktualisiere Telescope auf %1$s, damit du dieses Smartphone weiter nutzen kannst</string>
     <string name="old_computer_text_unnamed">Aktualisiere Telescope auf deinem Computer, damit du dieses Smartphone weiter nutzen kannst</string>
@@ -54,7 +53,6 @@
     <string name="allow">Erlauben</string>
     <string name="open_settings">Einstellungen öffnen</string>
     <string name="pairing_title">Kopplung</string>
-    <string name="pair_intro">Kopple das Smartphone mit Telescope auf deinem Computer, damit es dessen Kamera nutzen kann.</string>
     <string name="pair_a_computer">Computer koppeln</string>
     <string name="manage">Verwalten</string>
     <plurals name="computers_paired">
@@ -74,7 +72,6 @@
     <string name="remove_all_title">Alle Computer entfernen?</string>
     <string name="remove_all_message">Keiner davon kann die Kamera des Smartphones nutzen, bis du sie erneut koppelst.</string>
     <string name="scan_prompt">Richte die Kamera auf den Kopplungscode auf deinem Computer</string>
-    <string name="scan_download_link">Der Code lädt die App herunter. Den zum Koppeln findest du auf dem Computer unter Quelle hinzufügen, Android, Telescope-App.</string>
     <string name="scan_not_pairing_code">Das ist kein Kopplungscode von Telescope.</string>
     <string name="scan_other_version">Der Code stammt von einer anderen Telescope-Version. Aktualisiere das Programm auf deinem Computer und diese App auf dieselbe Version und versuche es erneut.</string>
     <string name="default_computer_name">Computer</string>
@@ -237,7 +234,6 @@
     <string name="preview_set_focus">Fokus am Computer eingestellt</string>
     <string name="preview_set_zoom">Zoom am Computer eingestellt</string>
     <string name="preview_set_lens">Objektiv am Computer gewechselt</string>
-    <string name="preview_update_computer">Aktualisiere Telescope auf dem Computer</string>
     <string name="preview_settings">Vorschau-Einstellungen</string>
     <string name="preview_peaking">Peaking</string>
     <string name="preview_magnify">Beim Fokussieren vergrößern</string>

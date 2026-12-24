@@ -305,6 +305,8 @@ pub struct SourceStats {
     delivered: AtomicU64,
     repeated: AtomicU64,
     drops: [AtomicU64; 7],
+    /// Time spent inside the decoder, with no wait for the feed in it.
+    decoder_busy_ns: AtomicU64,
     stages: [StageAcc; STAGES.len()],
     /// Meta's target_fps, for the frame path to read without the lock.
     fps: AtomicU32,
@@ -326,6 +328,7 @@ impl SourceStats {
             delivered: AtomicU64::new(0),
             repeated: AtomicU64::new(0),
             drops: [const { AtomicU64::new(0) }; 7],
+            decoder_busy_ns: AtomicU64::new(0),
             stages: std::array::from_fn(|_| StageAcc::default()),
             fps: AtomicU32::new(0),
             steps_on: AtomicU8::new(STEPS_UNKNOWN),
@@ -394,6 +397,11 @@ impl SourceStats {
         meta.transport = None;
     }
 
+    /// It goes to another virtual camera from now on.
+    pub fn set_slot(&self, slot: u32) {
+        self.meta.lock().unwrap_or_else(|p| p.into_inner()).slot = slot;
+    }
+
     pub fn set_target_fps(&self, fps: u32) {
         self.meta.lock().unwrap_or_else(|p| p.into_inner()).target_fps = fps;
         self.fps.store(fps, Ordering::Relaxed);
@@ -409,7 +417,8 @@ impl SourceStats {
         self.fps.load(Ordering::Relaxed)
     }
 
-    fn totals(&self) -> Counts {
+    /// What has been counted since the stream started.
+    pub fn totals(&self) -> Counts {
         Counts {
             received: self.received.load(Ordering::Relaxed),
             bytes: self.bytes.load(Ordering::Relaxed),
@@ -417,6 +426,11 @@ impl SourceStats {
             delivered: self.delivered.load(Ordering::Relaxed),
             repeated: self.repeated.load(Ordering::Relaxed),
         }
+    }
+
+    /// What went missing since the stream started, by why.
+    pub fn drops(&self) -> Drops {
+        Drops::from_counts(self.drop_counts())
     }
 
     fn drop_counts(&self) -> [u64; 7] {
@@ -469,6 +483,13 @@ pub(crate) fn note_stage(index: usize, ns: u64) {
 /// The decoder finished this many frames on this thread's stream.
 pub fn note_decoded(frames: u64) {
     with_current(|s| s.decoded(frames));
+}
+
+/// The decoder worked this long on this thread's stream, the wait for more to decode left out.
+pub fn note_decoder_busy(ns: u64) {
+    with_current(|s| {
+        s.decoder_busy_ns.fetch_add(ns, Ordering::Relaxed);
+    });
 }
 
 /// How many new frames this thread's stream has sent to the virtual camera so far, or None on a thread no stream is bound to.
@@ -524,6 +545,9 @@ pub struct SourceSeries {
     pub dropped_fps: Vec<f32>,
     pub mbps: Vec<f32>,
     pub decode_ms: Vec<f32>,
+    /// The share of each second the decoder was at work, 0 to 1 (0 for a feed whose pictures are decoded side by side).
+    #[serde(default)]
+    pub decoder_busy: Vec<f32>,
     pub step_ms: Vec<f32>,
     pub camera_ms: Vec<f32>,
     /// The drop totals at the end of each of those seconds and of the one before, so what was dropped lately can be told from the whole run.
@@ -533,6 +557,15 @@ pub struct SourceSeries {
 
 /// A stream sheds more than this share of its frames when the computer is the slow part.
 pub const SHED_BEHIND: f32 = 0.10;
+/// A decoder at work for more than this share of the time has no room left.
+const DECODER_FULL: f32 = 0.9;
+/// A stream under this share of its rate is behind, as the worker's warning has it.
+const RATE_BEHIND: f32 = 0.85;
+/// How many seconds the decoder is judged over, so one late picture says nothing.
+const DECODER_SECONDS: usize = 3;
+/// A slow decoder has clear room again under this share of the time at work, or at this share of the rate.
+const DECODER_ROOM: f32 = 0.8;
+const RATE_KEPT: f32 = 0.95;
 
 impl SourceSnapshot {
     /// The share of the last `seconds` seconds' frames that were thinned out because the next stage hadn't taken the one before (the frame steps or the
@@ -548,9 +581,44 @@ impl SourceSnapshot {
         (frames >= 5.0 * seconds as f32).then(|| (paced / frames.max(paced)).min(1.0))
     }
 
-    /// Whether the computer is the slow part: it has been shedding more than `SHED_BEHIND` of the frames for a few seconds.
+    /// Whether the computer is the slow part: it has been shedding more than `SHED_BEHIND` of the frames for a few seconds, or its decoder can't keep up.
     pub fn computer_is_slow(&self) -> bool {
-        self.shed_share(4).is_some_and(|share| share > SHED_BEHIND)
+        self.shed_share(4).is_some_and(|share| share > SHED_BEHIND) || self.decoder_is_slow()
+    }
+
+    /// Whether the stream is too much for this computer and lighter effects can't help: they are as light as they go, or the decoder is the slow part.
+    pub fn out_of_room(&self, effort: &EffortSnapshot) -> bool {
+        self.decoder_is_slow() || (effort.at_the_limit() && self.computer_is_slow())
+    }
+
+    /// The share of the last second the busiest of this stream's threads was at work, or the processor's cores together if that is more, 0 to 1.
+    pub fn busy_share(&self, cores: usize) -> f32 {
+        let stage = |name: &str| self.stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.mean_ms * s.timing.count as f32 / 1000.0);
+        let decoder = match self.series.decoder_busy.last() {
+            Some(&busy) if busy > 0.0 => busy,
+            // Pictures decoded side by side
+            _ => stage("decode") / cores.max(1) as f32,
+        };
+        let (steps, camera) = (stage("pipeline"), stage("camera"));
+        ((decoder + steps + camera) / cores.max(1) as f32).max(decoder).max(steps).max(camera).min(1.0)
+    }
+
+    /// Whether the decoder is the slow part: at work all the time and still under the stream's rate. Over TCP the phone then waits, so nothing is shed.
+    pub fn decoder_is_slow(&self) -> bool {
+        let (busy, fps) = (&self.series.decoder_busy, &self.series.decoded_fps);
+        let rate = self.target_fps as f32;
+        // Newest first: slow since some seconds were behind on average, until as many each had clear room, so it can't flap
+        for end in (DECODER_SECONDS..=busy.len().min(fps.len())).rev() {
+            let last = end - DECODER_SECONDS..end;
+            if last.clone().all(|i| busy[i] < DECODER_ROOM || fps[i] >= rate * RATE_KEPT) {
+                return false;
+            }
+            let mean = |series: &[f32]| series[last.clone()].iter().sum::<f32>() / DECODER_SECONDS as f32;
+            if mean(busy) > DECODER_FULL && mean(fps) < rate * RATE_BEHIND {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -644,6 +712,7 @@ struct Prev {
     ns: u64,
     totals: Counts,
     dropped: u64,
+    decoder_busy_ns: u64,
 }
 
 struct Entry {
@@ -899,8 +968,7 @@ fn take_models() -> Vec<NamedTiming> {
 
 fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
     let totals = e.stats.totals();
-    let counts = e.stats.drop_counts();
-    let drops = Drops::from_counts(counts);
+    let drops = e.stats.drops();
     let dt = (now_ns.saturating_sub(e.prev.ns)).max(1) as f64 / SECOND as f64;
     let per_second = |now: u64, before: u64| (now.saturating_sub(before) as f64 / dt) as f32;
     let rates = Rates {
@@ -911,7 +979,10 @@ fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
         dropped_fps: per_second(drops.total(), e.prev.dropped),
         mbps: (totals.bytes.saturating_sub(e.prev.totals.bytes) as f64 * 8.0 / dt / 1e6) as f32,
     };
-    e.prev = Prev { ns: now_ns, totals, dropped: drops.total() };
+    let decoder_busy_ns = e.stats.decoder_busy_ns.load(Ordering::Relaxed);
+    // Noted as each picture is done, so a slow one can put more than a second into one reading
+    let decoder_busy = (per_second(decoder_busy_ns, e.prev.decoder_busy_ns) / SECOND as f32).min(1.0);
+    e.prev = Prev { ns: now_ns, totals, dropped: drops.total(), decoder_busy_ns };
     let stages: Vec<NamedTiming> = STAGES.iter().zip(&e.stats.stages).map(|(name, acc)| NamedTiming { name: (*name).into(), timing: acc.0.take() }).collect();
     let slowest = |name: &str| stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.max_ms);
     let (decode, step, camera) = (slowest("decode"), slowest("pipeline"), slowest("camera"));
@@ -923,6 +994,7 @@ fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
     keep(&mut s.dropped_fps, rates.dropped_fps);
     keep(&mut s.mbps, rates.mbps);
     keep(&mut s.decode_ms, decode);
+    keep(&mut s.decoder_busy, decoder_busy);
     keep(&mut s.step_ms, step);
     keep(&mut s.camera_ms, camera);
     // One more than the other series: a window of KEPT seconds is counted from the total just before it

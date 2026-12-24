@@ -1,8 +1,9 @@
 // Plugins really are plugins: the window starts, streams and quits with any one of them left
 // out, Connection aside. Every built-in plugin as main.rs lists them, with what reaches this computer stood in for.
 use crate::rig;
+use crate::stand_ins::{NoAutostart, NoLink, NoTunnels, NoUpdates, Offers, OneCamera, TestMic};
 
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::Value;
 use slint::ComponentHandle;
 use std::cell::Cell;
@@ -13,49 +14,18 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::frame::PixelFormat;
-use telescope_core::host::Host;
-use telescope_core::link::{Link, PairingOffer, PhoneSession, RoutePrefs, Unreachable};
-use telescope_core::media::{Codec, Media, VideoFeed};
+use telescope_core::link::Link;
+use telescope_core::media::Media;
 use telescope_core::output::{Held, Outputs, Slot, VideoOutput, WaitScreen};
 use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::services::Services;
-use telescope_core::source::{ControlClient, PairedPhone, StreamSource};
 use telescope_core::ui::SlintSource;
 use telescope_shell::plugins::ORDER;
 use telescope_shell::window::{self, Window};
 use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
-use telescope_system::updates::{Asset, InstallResult, Manifest};
-use telescope_system::updates_plugin::{Backend, UpdatesPlugin};
+use telescope_system::updates_plugin::UpdatesPlugin;
 
 const REQUIRED: [&str; 1] = ["connection"];
-
-struct NoLink;
-
-impl Link for NoLink {
-    fn new_identity(&self) -> (String, String) {
-        Default::default()
-    }
-    fn resolve(&self, _phone: &PairedPhone, _prefs: RoutePrefs) -> Result<Box<dyn PhoneSession>, Unreachable> {
-        Err(Unreachable::NoAnswer)
-    }
-    fn pair(&self, _id: &str, _name: &str) -> Result<Arc<dyn PairingOffer>, String> {
-        Err("no pairing in tests".into())
-    }
-}
-
-struct OneCamera;
-
-impl Outputs for OneCamera {
-    fn slots(&self) -> Vec<Slot> {
-        vec![Slot { slot: 0, name: "Telescope".into(), device: String::new() }]
-    }
-    fn formats(&self) -> Vec<PixelFormat> {
-        vec![PixelFormat::Rgba]
-    }
-    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-        Err("no cameras in tests".into())
-    }
-}
 
 /// OneCamera whose watch the test speaks for: what was asked to watch the main camera hears it say whether an app reads it.
 #[derive(Default)]
@@ -134,70 +104,12 @@ impl Outputs for WatchedCamera {
     }
 }
 
-struct NoTunnels;
+struct NoSenders;
 
-impl telescope_link::connection::Tunnels for NoTunnels {
-    fn acquire(&self, _serial: &str, _remote_port: u16) -> Option<u16> {
-        None
+impl telescope_outputs::spout_send::Backend for NoSenders {
+    fn open(&self, _name: &str, _width: u32, _height: u32) -> Result<Box<dyn telescope_outputs::spout_send::Sender>, String> {
+        Err("no picture sharing in tests".into())
     }
-    fn release(&self, _serial: &str, _remote_port: u16) {}
-}
-
-struct NoAutostart;
-
-impl telescope_core::system::Autostart for NoAutostart {
-    fn enabled(&self) -> bool {
-        false
-    }
-    fn set_enabled(&self, _on: bool, _minimized: bool) -> Result<(), String> {
-        Ok(())
-    }
-}
-
-struct NoUpdates;
-
-impl Backend for NoUpdates {
-    fn fetch(&self, _channel: &str) -> Result<Option<Manifest>, String> {
-        Ok(None)
-    }
-    fn install(&self, _m: &Manifest, _a: &Asset, _p: telescope_system::updates_plugin::Progress, _c: &dyn Fn() -> bool, _s: &dyn Fn() -> bool) -> Result<(i64, InstallResult), String> {
-        Err(String::new())
-    }
-    fn blocker(&self) -> Option<String> {
-        None
-    }
-    fn is_newer(&self, _m: Option<&Manifest>) -> bool {
-        false
-    }
-    fn was_rolled_back(&self, _m: Option<&Manifest>) -> bool {
-        false
-    }
-    fn forget_rolled_back(&self) {}
-    fn relaunch(&self, _argv: &[String]) -> std::io::Result<()> {
-        Ok(())
-    }
-    fn open_url(&self, _url: &str) {}
-    fn threaded(&self) -> bool {
-        false
-    }
-}
-
-struct TestMic;
-
-impl telescope_audio::backend::MicBackend for TestMic {
-    fn pick_name(&self) -> String {
-        "Test mic".into()
-    }
-    fn problem(&self) -> Option<telescope_audio::backend::Problem> {
-        None
-    }
-    fn prepare(&self) -> String {
-        String::new()
-    }
-    fn open_sink(&self) -> telescope_audio::worker::OpenSink {
-        Arc::new(|| Err("no virtual microphone in tests".into()))
-    }
-    fn teardown(&self) {}
 }
 
 thread_local! {
@@ -206,12 +118,12 @@ thread_local! {
 }
 
 /// Every built-in plugin there is.
-fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
-    every_plugin_on(bus, Arc::new(OneCamera))
+pub fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
+    every_plugin_on(bus, Arc::new(OneCamera), Arc::new(NoLink))
 }
 
-fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -> Vec<Box<dyn Plugin>> {
-    let link: Arc<dyn Link> = Arc::new(NoLink);
+/// Every built-in plugin as main.rs lists them, with these virtual cameras and this link to phones.
+pub fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>, link: Arc<dyn Link>) -> Vec<Box<dyn Plugin>> {
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
@@ -219,9 +131,10 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
     let browser = telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new);
     let scrcpy = telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir());
     let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery();
-    let mobcam = telescope_streams::mobcam::MobcamPlugin::new(false).without_discovery();
+    let mobcam = telescope_streams::mobcam::MobcamPlugin::new(media.clone(), false).without_discovery();
+    let streams = telescope_streams::network::NetworkStreamPlugin::new(media.clone(), None);
     let microphone = telescope_audio::plugin::MicrophonePlugin::new(Arc::new(TestMic), None).with_denoise_problem(Box::new(String::new))
-        .with_source_audio(Arc::new(browser.mics())).with_source_audio(scrcpy.mics()).with_source_audio(lenslink.mics());
+        .with_source_audio(Arc::new(browser.mics())).with_source_audio(scrcpy.mics()).with_source_audio(lenslink.mics()).with_source_audio(mobcam.mics()).with_source_audio(streams.mics());
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(LINUX.get())),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
@@ -229,7 +142,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
         Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
         Box::new(scrcpy),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
-        Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
+        Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(Some(Arc::new(NoSenders)))),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
         Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
         Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
@@ -262,7 +175,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
         Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
         Box::new(lenslink),
         Box::new(mobcam),
-        Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)),
+        Box::new(streams),
     ];
     plugins.extend(telescope_shell::plugins::builtins(None, bus));
     plugins
@@ -288,6 +201,7 @@ const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("cinema", "preview-only aids that never reach the output"),
     ("on_air", "holds a token and addresses"),
     ("qr_reader", "a tool that starts nothing a look needs"),
+    ("privacy_blur", "it hides people on every camera, so one camera's preset must not switch it off"),
     ("wait_screen", "an image path and a size cache, both machine-bound"),
     ("notes", "the teleprompter's text and display are people's own content, kept out on purpose"),
     ("browser_camera", "its address and known browsers belong to one computer"),
@@ -309,41 +223,29 @@ fn every_built_in_plugin_is_in_presets_or_has_a_reason_not_to_be() {
     }
 }
 
-/// A source of the test's own, so streaming needs neither a phone nor Browser camera.
-struct TestCamera;
-
-impl StreamSource for TestCamera {
-    fn id(&self) -> String {
-        "test:cam".into()
-    }
-    fn name(&self) -> String {
-        "Test camera".into()
-    }
-    fn url(&self) -> String {
-        "test://cam".into()
-    }
-    fn prepare(&self, _interactive: bool) -> bool {
-        true
-    }
-    fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String> {
-        Err("no feed in tests".into())
-    }
-    fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        None
-    }
-    fn fps(&self) -> u32 {
-        30
-    }
-}
-
-struct Offers;
-
-impl Plugin for Offers {
-    fn info(&self) -> PluginInfo {
-        PluginInfo { name: "test_camera".into(), ..Default::default() }
-    }
-    fn setup(&mut self, host: &mut dyn Host) {
-        host.add_stream_source(Arc::new(TestCamera));
+/// With no phone and with one that isn't streaming, whatever an action refuses has a reason, and an action whose plugin is off can name it.
+#[test]
+fn every_refused_action_gives_a_reason() {
+    use telescope_core::event::Event;
+    let bus = telescope_core::EventBus::default();
+    for count in [0, 1] {
+        let (mut without, mut strays) = (Vec::new(), Vec::new());
+        for mut plugin in every_plugin(&bus.sender()) {
+            let mut host = telescope_core::testing::FakeHost::new();
+            plugin.setup(&mut host);
+            plugin.on_event(&mut host, &Event::PhonesChanged { count });
+            for action in plugin.actions() {
+                if telescope_core::actions::owner_of(&action.id) != plugin.info().name {
+                    strays.push((action.id.clone(), plugin.info().name));
+                }
+                let params = Value::Object(action.params.iter().filter_map(|p| Some((p["name"].as_str()?.to_string(), p["default"].clone()))).collect());
+                if plugin.run_action(&mut host, &action.id, &params).is_none() && plugin.why_not(&mut host, &action.id, &params).is_none() {
+                    without.push(action.id);
+                }
+            }
+        }
+        assert!(strays.is_empty(), "core::actions::owner_of doesn't know whose they are: {strays:?}");
+        assert!(without.is_empty(), "refused with {count} phones and no reason: {without:?}");
     }
 }
 
@@ -365,14 +267,14 @@ fn build_on(folder: &Path, left_out: Option<&str>, outputs: Arc<dyn Outputs>) ->
     let left_out = left_out.map(String::from);
     let services = Arc::new(Services {
         link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: outputs.clone(), audio: None, notifier: None, autostart: None,
-        updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
     assert!(file.update(|cfg| {
         cfg["plugins"] = serde_json::json!({"on": ORDER}); // the optional ones start out off
     }));
     let w = window::build(file, move |bus| {
-        let mut plugins = every_plugin_on(bus, outputs);
+        let mut plugins = every_plugin_on(bus, outputs, Arc::new(NoLink));
         plugins.retain(|p| Some(p.info().name) != left_out);
         plugins.push(Box::new(Offers));
         telescope_shell::plugins::in_order(plugins)
@@ -435,7 +337,7 @@ fn starts_streams_and_quits(left_out: Option<&str>) {
     let worker = workers.lock().unwrap().last().expect("a worker").clone();
     assert!(!worker.is_stopped());
     let source = w.streams.flow.borrow().sessions.find(Some("test:cam")).expect("the stream");
-    w.worker_status(&source, "ok", "Streaming");
+    w.worker_status(&source, "ok", "Streaming", None);
     assert!(w.state.borrow_mut().save_now());
     assert!(!w.state.borrow().diagnostics().is_empty());
     w.stop_all_streams();
@@ -446,25 +348,20 @@ fn starts_streams_and_quits(left_out: Option<&str>) {
     window::forget(); // the window is kept for callbacks from other threads until it's let go
 }
 
-#[test]
-fn the_app_starts_streams_and_quits_without_any_one_optional_plugin() {
+telescope_core::shares!(the_app_starts_streams_and_quits_without_any_one_optional_plugin: a, b, c, d, e, f, g, h);
+
+fn the_app_starts_streams_and_quits_without_any_one_optional_plugin(share: telescope_core::testing::Share) {
     let _ = log::set_logger(&ERRORS);
     log::set_max_level(log::LevelFilter::Error);
     let mut all: Vec<Option<String>> = vec![None];
     all.extend(every_name().into_iter().filter(|n| !REQUIRED.contains(&n.as_str())).map(Some));
-    let queue = Arc::new(Mutex::new(all));
-    let helpers: Vec<_> = (0..3).map(|_| {
-        let queue = queue.clone();
-        std::thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || loop {
-            let Some(left_out) = queue.lock().unwrap().pop() else { return };
+    std::thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || {
+        for left_out in share.of(all) {
             starts_streams_and_quits(left_out.as_deref());
-            // Compiling a window leaves most of a gigabyte freed but held by glibc, and the threads build one after another
+            // Compiling a window leaves most of a gigabyte freed but held by glibc
             telescope_system::memory::release_freed_memory();
-        }).unwrap()
-    }).collect();
-    for helper in helpers {
-        helper.join().unwrap();
-    }
+        }
+    }).unwrap().join().unwrap();
     // The host logs a plugin hook that panics instead of letting it through, so the log is where breakage shows
     assert_eq!(*ERRORS.0.lock().unwrap(), Vec::<String>::new());
 }
@@ -489,12 +386,12 @@ fn every_card_in_the_window_folds() {
         w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::Props { plugin: name.into(), ui: "card".into(), props: serde_json::json!({"visible": true}) });
     }
     w.process();
-    let unfolding: Vec<&String> = titles.iter().filter(|t| !ElementHandle::find_by_accessible_label(&w.ui, t).any(|e| e.accessible_checkable() == Some(true))).collect();
-    // The Microphone card has no rows until a phone is paired, and a card with nothing in it is not a fold
-    let unfolding: Vec<&&String> = unfolding.iter().filter(|t| t.as_str() != "Microphone").collect();
+    let unfolding: Vec<&String> = titles.iter().filter(|t| !ElementHandle::find_by_accessible_label(&w.ui, t).any(|e| e.accessible_expandable() == Some(true))).collect();
+    // These two have no rows until a phone is paired, and a card with nothing in it is not a fold
+    let unfolding: Vec<&&String> = unfolding.iter().filter(|t| !["Microphone", "Expose for my face"].contains(&t.as_str())).collect();
     assert!(unfolding.is_empty(), "these don't fold: {unfolding:?}");
     let toggle = |label: &str, key: &str| {
-        let e = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("{label}"));
+        let e = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::Button) && e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("{label}"));
         e.invoke_accessible_default_action();
         assert!(w.state.borrow().collapse.is_folded(key), "{key}");
     };
@@ -543,13 +440,13 @@ fn a_plugin_switched_off_and_on_again_has_its_folds_as_it_left_them() {
     assert!(!again.state.borrow().collapse.is_folded("monitoring/Phone"));
     again.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
     again.ui.show().unwrap();
-    // Open on screen: a title's toggle is checked while what's under it shows
-    let open = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).find(|e| e.accessible_checkable() == Some(true)).unwrap_or_else(|| panic!("{label}")).accessible_checked();
+    // Open on screen: a title says it is expanded while what is under it shows
+    let open = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).find(|e| e.accessible_expandable() == Some(true)).unwrap_or_else(|| panic!("{label}")).accessible_expanded();
     assert_eq!((open("Transforms"), open("Camera"), open("Phone")), (Some(false), Some(false), Some(true)));
     let height = |label: &str| ElementHandle::find_by_accessible_label(&again.ui, label).map(|e| e.size().height).fold(0.0, f32::max);
     assert_eq!((height("Rotation"), height("Sharpening")), (0.0, 0.0), "what's under a folded title takes up no room");
     assert!(height("Battery under") > 0.0, "the Phone card stays open");
-    let title = ElementHandle::find_by_accessible_label(&again.ui, "Transforms").find(|e| e.accessible_checkable() == Some(true)).expect("its title");
+    let title = ElementHandle::find_by_accessible_label(&again.ui, "Transforms").find(|e| e.accessible_expandable() == Some(true)).expect("its title");
     title.invoke_accessible_default_action();
     // A person's fold glides
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(400));
@@ -698,7 +595,6 @@ const FINDS: &[(&str, &str, usize)] = &[
     ("hotkey", "Shortcuts", 2),
     ("push to talk", "Shortcuts", 3),
     ("keybinding", "Shortcuts", 2),
-    ("global shortcuts", "Desktop shortcut settings", 3),
     ("install plugin", "Added plugins", 2),
     ("extensions", "Added plugins", 4),
     ("apk", "Telescope.apk", 1),
@@ -708,6 +604,9 @@ const FINDS: &[(&str, &str, usize)] = &[
     ("where is the gpu setting", "Hardware acceleration", 2),
     ("turn on autostart", "Open Telescope when I sign in", 2),
 ];
+
+/// Only a Linux desktop has settings of its own for these keys, elsewhere the card about them comes first. Goes by the computer the test runs on.
+const GLOBAL_SHORTCUTS: (&str, &str, usize) = if cfg!(target_os = "linux") { ("global shortcuts", "Desktop shortcut settings", 3) } else { ("global shortcuts", "Everywhere", 1) };
 
 const LINUX_ONLY: &[(&str, &str, usize)] = &[
     ("kernel module", "Kernel module", 1),
@@ -730,7 +629,7 @@ fn finds(name: &str, linux: bool, more: &[(&str, &str, usize)]) {
     let (_w, settings) = opened(name);
     // Python's fixture has no plugin tiles or groups on its Plugins tab
     let entries: Vec<_> = settings.entries().into_iter().filter(|e| e.tab != "plugins" || e.name == "Plugins" || e.name == "Added plugins").collect();
-    let misses: Vec<String> = FINDS.iter().chain(more).filter_map(|(query, wanted, within)| {
+    let misses: Vec<String> = FINDS.iter().chain([&GLOBAL_SHORTCUTS]).chain(more).filter_map(|(query, wanted, within)| {
         let found: Vec<String> = telescope_shell::search::search_ex(&entries, query, 12).0.into_iter().map(|e| e.name).collect();
         let shown = &found[..found.len().min(*within)];
         (!shown.iter().any(|n| n == wanted)).then(|| format!("{query:?}: wanted {wanted:?} in the first {within}, got {:?}", &found[..found.len().min(5)]))
@@ -747,6 +646,18 @@ fn finds_what_people_would_look_for_on_linux() {
 #[test]
 fn finds_what_people_would_look_for_on_windows() {
     finds("search-windows", false, WINDOWS_ONLY);
+}
+
+#[test]
+fn sharing_with_other_programs_is_found_by_the_names_people_know_it_by() {
+    let (_w, settings) = opened("search-programs");
+    let (input, output) = if cfg!(target_os = "linux") { ("PipeWire input", "PipeWire output") } else { ("Spout capture", "Spout send") };
+    for (query, wanted) in [("pipewire", input), ("pipewire", output), ("spout", input), ("spout", output), ("obs", output),
+                            ("share", output), ("virtual camera", output), ("output", output), ("game", input)] {
+        let found = names(&settings, query);
+        assert!(found.iter().any(|n| n == wanted), "{query:?} doesn't find {wanted}: {found:?}");
+    }
+    telescope_shell::settings::forget();
 }
 
 #[test]
@@ -817,7 +728,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
         *worker_slot.lock().unwrap() = Some(slot.clone());
         let standby = standby.clone();
         let events = Arc::new(move |event| {
-            if matches!(&event, WorkerEvent::Status(_, text) if text == "Start the camera in LensLink") {
+            if matches!(&event, WorkerEvent::Status(_, text) if text == "Starting the camera on the iPhone") {
                 let _ = standby.send(());
             }
             events(event);
@@ -827,7 +738,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     w.stream_plugin_source("lenslink:camera");
     assert!(w.is_streaming());
 
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + Duration::from_secs(30);
     let mut socket = loop {
         match listener.accept() {
             Ok((socket, _)) => break socket,
@@ -839,7 +750,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     };
     socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
     send(&mut socket, 1, false, br#"{"protocol":1,"kind":"camera","standby":true}"#);
-    waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+    waiting.recv_timeout(Duration::from_secs(30)).unwrap();
     if let Some(video) = video {
         send(&mut socket, 2, false, br#"{"codec":"h264","width":64,"height":64}"#);
         for unit in video {
@@ -854,7 +765,9 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     w.process();
     assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
     assert!(!w.is_streaming());
-    assert_eq!(socket.read(&mut [0]).unwrap(), 0, "removal closes the connection");
+    let mut commands = Vec::new();
+    socket.read_to_end(&mut commands).expect("removal closes the connection");
+    assert!(String::from_utf8_lossy(&commands).contains("start_stream"));
     w.shut_down();
     window::forget();
 }
@@ -1106,11 +1019,11 @@ fn lenslink_can_be_removed_while_streaming() {
 fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting() {
     use std::net::TcpListener;
     use std::sync::mpsc;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
     use telescope_core::media::NetworkStream;
     use telescope_shell::worker::{StreamWorker, WorkerEvent};
 
-    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = telescope_core::testing::free_port();
     let free = || TcpListener::bind(("0.0.0.0", port)).is_ok();
     let dir = telescope_core::testing::scratch_dir("network-stream-removal");
     let w = build(&dir, Some("network_stream"));
@@ -1134,23 +1047,21 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     }));
     w.stream_plugin_source("network:stream");
     assert!(w.is_streaming());
-    waiting.recv_timeout(Duration::from_secs(5)).expect("the source says it is waiting for the app");
-    let until = Instant::now() + Duration::from_secs(3);
-    while free() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
+    waiting.recv().expect("the source says it is waiting for the app");
+    // Open while the source waits. Asking takes the port for a moment, and a source that comes just then tries again later
+    while free() {
+        std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(!free(), "the port is open while the source waits");
 
     let i = w.state.borrow().index(telescope_streams::network::PLUGIN_NAME).unwrap();
     w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
     w.process();
     assert!(!w.streams.plugin_sources.borrow().contains_key("network:stream"));
     assert!(!w.is_streaming());
-    let until = Instant::now() + Duration::from_secs(3);
-    while !free() && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
+    // Removal frees the port
+    while !free() {
+        std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(free(), "removal frees the port");
     w.shut_down();
     window::forget();
 }

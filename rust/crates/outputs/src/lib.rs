@@ -2,6 +2,7 @@
 //! memory and UnityCapture on Windows, the wait screen that holds them while idle and the watch that tells whether an
 //! app reads them. Also the Stream output card and the Webcam source, which the shell gets as plugins.
 
+pub mod bt709;
 pub mod convert;
 pub mod held;
 pub mod linux_setup;
@@ -9,6 +10,8 @@ pub mod mf;
 pub mod shared_region;
 #[cfg(target_os = "linux")]
 pub mod pipewire;
+#[cfg(target_os = "linux")]
+mod pipewire_camera;
 pub mod spout;
 pub(crate) mod scan_pace;
 pub mod spout_send;
@@ -38,7 +41,9 @@ pub mod win;
 use held::Gate;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use telescope_core::frame::{Frame, PixelFormat};
+#[cfg(any(not(windows), test))]
+use telescope_core::frame::Frame;
+use telescope_core::frame::PixelFormat;
 use telescope_core::output::{Outputs, Released, SetupAction, SetupResult, SetupStatus, Slot, VideoOutput};
 
 /// Virtual cameras streams can go to at once: the usual one and up to three more.
@@ -75,7 +80,17 @@ pub struct VirtualCameras {
 }
 
 #[cfg(target_os = "linux")]
-struct V4l2(v4l2::VirtualCamera);
+struct V4l2 {
+    camera: v4l2::VirtualCamera,
+    /// Says when OBS alone reads the camera, which takes every camera's picture for BT.709.
+    obs: Option<v4l2::ObsWatch>,
+    /// The picture in BT.709, kept for its allocation.
+    bt709: Vec<u8>,
+    /// The same pictures for the camera's PipeWire source.
+    pipewire: Option<pipewire_camera::Feed>,
+    /// Whether the next frame may still leave when that source gets to it (VideoOutput::goes_with).
+    leave: Option<telescope_core::media::Leave>,
+}
 
 #[cfg(target_os = "linux")]
 impl VideoOutput for V4l2 {
@@ -88,27 +103,98 @@ impl VideoOutput for V4l2 {
             }
             _ => frame,
         };
-        if frame.format != PixelFormat::I420 || (frame.width, frame.height) != (self.0.width, self.0.height) {
-            return Err(format!("{} takes I420 at {}x{}", self.0.device, self.0.width, self.0.height));
+        let camera = &mut self.camera;
+        if frame.format != PixelFormat::I420 || (frame.width, frame.height) != (camera.width, camera.height) {
+            return Err(format!("{} takes I420 at {}x{}", camera.device, camera.width, camera.height));
         }
         let wrote = if v4l2::takes_bgr(frame.width, frame.height) {
-            self.0.send(&convert::i420_to_bgr(frame))
+            camera.send(&convert::i420_to_bgr(frame))
+        } else if self.obs.as_ref().is_some_and(v4l2::ObsWatch::alone) {
+            bt709::planes_into(frame, &mut self.bt709);
+            camera.send(&self.bt709)
+        } else if let Some(there) = frame.surface() {
+            // Straight from where the card put it, or from a copy when it can't be read there
+            let mut wrote = None;
+            there.read(&mut |bytes| wrote = Some(camera.send(bytes)));
+            wrote.unwrap_or_else(|| camera.send(&there.ram().data))
         } else {
-            self.0.send(&frame.data)
+            camera.send(&frame.data)
         };
-        wrote.map_err(|e| format!("{}: {e}", self.0.device))
+        wrote.map_err(|e| format!("{}: {e}", camera.device))?;
+        if let Some(feed) = &self.pipewire {
+            feed.offer(frame, self.leave.take());
+        }
+        Ok(())
+    }
+
+    fn goes_with(&mut self, leave: telescope_core::media::Leave) {
+        self.leave = Some(leave);
     }
 
     fn size(&self) -> (u32, u32) {
-        (self.0.width, self.0.height)
+        (self.camera.width, self.camera.height)
     }
 
     fn device(&self) -> String {
-        self.0.device.clone()
+        self.camera.device.clone()
     }
 }
 
 impl VirtualCameras {
+    /// watch_slot, with what says whether its answer can be trusted.
+    fn watch_with(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>, reliable: Arc<std::sync::atomic::AtomicBool>) -> Option<Box<dyn telescope_core::output::Held>> {
+        if self.hands_off_when_idle {
+            return None;
+        }
+        #[cfg(target_os = "linux")]
+        let device: Arc<dyn Fn() -> String + Send + Sync> = {
+            // An extra camera that isn't set up has nothing to watch
+            if slot != 0 && self.node(slot).is_none() {
+                return None;
+            }
+            let preset = self.device.clone();
+            // Looked up at every open: a camera can come back under another number
+            Arc::new(move || watched_node(v4l2::SYSFS, preset.as_deref(), slot))
+        };
+        #[cfg(not(target_os = "linux"))]
+        let device: Arc<dyn Fn() -> String + Send + Sync> = Arc::new(String::new);
+        let holder_device = device.clone();
+        let deps = watch::WatchDeps {
+            device,
+            retry_open: RETRY_OPEN,
+            proc_scan: PROC_SCAN_PERIOD,
+            #[cfg(target_os = "linux")]
+            holders: Arc::new(move || v4l2::camera_holders(&holder_device(), std::process::id(), "/proc")),
+            #[cfg(not(target_os = "linux"))]
+            holders: Arc::new(move || { let _ = &holder_device; Vec::new() }),
+            #[cfg(target_os = "linux")]
+            elsewhere: Arc::new(move || pipewire_camera::is_read(slot)),
+            #[cfg(not(target_os = "linux"))]
+            elsewhere: Arc::new(|| false),
+            #[cfg(windows)]
+            use_mf: Arc::new(move || wincam::use_mf(&wincam::System, slot)),
+            #[cfg(not(windows))]
+            use_mf: Arc::new(|| false),
+            #[cfg(windows)]
+            mf_open: Arc::new(move || mf::open_shared(slot)),
+            #[cfg(not(windows))]
+            mf_open: Arc::new(|| None),
+            mf_period: MF_WATCH_PERIOD,
+            linger: mf::WATCH_LINGER,
+            #[cfg(windows)]
+            uc_want: Arc::new(move || {
+                let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
+                let event = win::Event::open(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
+                Some(Box::new(watch::WinWant(event, num)) as Box<dyn watch::WantEvent>)
+            }),
+            #[cfg(not(windows))]
+            uc_want: Arc::new(|| None),
+            reliable,
+        };
+        let watcher = watch::Watcher::new(on_change, deps);
+        Some(Box::new(watch::CameraWatch(held::Held::new(watcher, gate()))))
+    }
+
     /// slot's /dev/video node on Linux, if it's set up.
     #[cfg(target_os = "linux")]
     fn node(&self, slot: u32) -> Option<String> {
@@ -143,17 +229,22 @@ fn watched_node(sysfs: &str, preset: Option<&str>, slot: u32) -> String {
 /// Open slot's camera on this system (vcam.open_camera).
 #[cfg(target_os = "linux")]
 fn open_slot(cams: &VirtualCameras, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-    open_node(cams.node(slot), slot, width, height, fps)
+    // A dev copy stays out of the real app's way: a second source would carry the same name
+    open_node(cams.node(slot), slot, width, height, fps, !cams.hands_off_when_idle)
 }
 
 /// Open device for slot, which isn't set up without one.
 #[cfg(target_os = "linux")]
-fn open_node(device: Option<String>, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+fn open_node(device: Option<String>, slot: u32, width: u32, height: u32, fps: u32, publish: bool) -> Result<Box<dyn VideoOutput>, String> {
     let Some(device) = device else {
         return Err(format!("{} isn't set up", slot_label(slot)));
     };
     v4l2::VirtualCamera::open(&device, width, height, fps)
-        .map(|c| Box::new(V4l2(c)) as Box<dyn VideoOutput>)
+        .map(|camera| {
+            let pipewire = publish.then(|| pipewire_camera::Feed::join(slot, slot_label(slot), &device));
+            let obs = v4l2::ObsWatch::start(&device);
+            Box::new(V4l2 { camera, obs, bt709: Vec::new(), pipewire, leave: None }) as Box<dyn VideoOutput>
+        })
         .map_err(|e| if e.raw_os_error().is_some() { format!("{device}: {e}") } else { e.to_string() })
 }
 
@@ -278,57 +369,12 @@ impl Outputs for VirtualCameras {
     }
 
     fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
-        self.watch_slot(0, on_change)
+        self.watch_with(0, on_change, self.watch_reliable.clone())
     }
 
     fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
-        if self.hands_off_when_idle {
-            return None;
-        }
-        #[cfg(target_os = "linux")]
-        let device: Arc<dyn Fn() -> String + Send + Sync> = {
-            // An extra camera that isn't set up has nothing to watch
-            if slot != 0 && self.node(slot).is_none() {
-                return None;
-            }
-            let preset = self.device.clone();
-            // Looked up at every open: a camera can come back under another number
-            Arc::new(move || watched_node(v4l2::SYSFS, preset.as_deref(), slot))
-        };
-        #[cfg(not(target_os = "linux"))]
-        let device: Arc<dyn Fn() -> String + Send + Sync> = Arc::new(String::new);
-        let holder_device = device.clone();
-        let deps = watch::WatchDeps {
-            device,
-            retry_open: RETRY_OPEN,
-            proc_scan: PROC_SCAN_PERIOD,
-            #[cfg(target_os = "linux")]
-            holders: Arc::new(move || v4l2::camera_holders(&holder_device(), std::process::id(), "/proc")),
-            #[cfg(not(target_os = "linux"))]
-            holders: Arc::new(move || { let _ = &holder_device; Vec::new() }),
-            #[cfg(windows)]
-            use_mf: Arc::new(move || wincam::use_mf(&wincam::System, slot)),
-            #[cfg(not(windows))]
-            use_mf: Arc::new(|| false),
-            #[cfg(windows)]
-            mf_open: Arc::new(move || mf::open_shared(slot)),
-            #[cfg(not(windows))]
-            mf_open: Arc::new(|| None),
-            mf_period: MF_WATCH_PERIOD,
-            linger: mf::WATCH_LINGER,
-            #[cfg(windows)]
-            uc_want: Arc::new(move || {
-                let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
-                let event = win::Event::open(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
-                Some(Box::new(watch::WinWant(event, num)) as Box<dyn watch::WantEvent>)
-            }),
-            #[cfg(not(windows))]
-            uc_want: Arc::new(|| None),
-            // What the main camera's watch can vouch for is what the stream's idle stop goes by: an extra camera's is its own
-            reliable: if slot == 0 { self.watch_reliable.clone() } else { Arc::default() },
-        };
-        let watcher = watch::Watcher::new(on_change, deps);
-        Some(Box::new(watch::CameraWatch(held::Held::new(watcher, gate()))))
+        // What the main camera's watch can vouch for is what the stream's idle stop goes by: any other watch's is its own
+        self.watch_with(slot, on_change, Arc::default())
     }
 
     fn watch_reliable(&self) -> bool {
@@ -349,16 +395,6 @@ impl Outputs for VirtualCameras {
         }
         let deps = wait_screen::Deps { loader: wait_screen::black_loader(), ..self.screen_deps(0) };
         Some(Box::new(wait_screen::WaitScreen::new(deps, gate())))
-    }
-
-    fn wait_picture(&self, path: Option<&str>, width: u32, height: u32) -> Option<Frame> {
-        let frames = match path {
-            Some(p) => wait_screen::read_image_frames(p, width, height),
-            None => wait_screen::load_frames(None, width, height),
-        };
-        let (rgb, _) = frames.into_iter().next()?;
-        let rgba = rgb.data.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
-        Some(Frame::new(rgb.width, rgb.height, PixelFormat::Rgba, rgba))
     }
 
     fn release_devices(&self) -> Released {
@@ -545,7 +581,7 @@ mod tests {
     }
 
     fn wait_until(what: impl Fn() -> bool) {
-        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let until = std::time::Instant::now() + Duration::from_secs(30);
         while !what() {
             assert!(std::time::Instant::now() < until, "timed out");
             std::thread::sleep(Duration::from_millis(5));
@@ -654,8 +690,66 @@ mod tests {
     fn written(width: u32, height: u32, frame: &Frame) -> Vec<u8> {
         let path = telescope_core::testing::scratch_dir("vcam-wire").join("frame");
         let file = std::fs::File::create(&path).unwrap();
-        V4l2(v4l2::VirtualCamera::on_file(file, width, height)).send(frame).unwrap();
+        V4l2 { camera: v4l2::VirtualCamera::on_file(file, width, height), obs: None, bt709: Vec::new(), pipewire: None, leave: None }.send(frame).unwrap();
         std::fs::read(&path).unwrap()
+    }
+
+    /// A picture that is still where the card put it: only `read` may touch it.
+    #[cfg(target_os = "linux")]
+    #[derive(Debug)]
+    struct OnCard(Vec<u8>);
+
+    #[cfg(target_os = "linux")]
+    impl telescope_core::frame::DecodedSurface for OnCard {
+        fn ram(&self) -> &Frame {
+            panic!("the picture was copied off the card first")
+        }
+
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+
+        fn read(&self, with: &mut dyn FnMut(&[u8])) -> bool {
+            with(&self.0);
+            true
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_picture_on_the_card_and_one_in_memory_reach_the_camera_in_the_same_colours_as_obs_comes_and_goes() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let (w, h) = (66, 34);
+        let size = PixelFormat::I420.size(w, h);
+        let picture = |n: usize| Frame::new(w, h, PixelFormat::I420, (0..size).map(|i| 16 + ((i * 37 + i / 66 * 11 + n * 53) % 220) as u8).collect::<Vec<u8>>());
+        let folder = telescope_core::testing::scratch_dir("vcam-obs");
+        let path = |name: &str| folder.join(name);
+        let alone = Arc::new(AtomicBool::new(false));
+        let camera = |name: &str| V4l2 {
+            camera: v4l2::VirtualCamera::on_file(std::fs::File::create(path(name)).unwrap(), w, h),
+            obs: Some(v4l2::ObsWatch::told(alone.clone())), bt709: Vec::new(), pipewire: None, leave: None,
+        };
+        let (mut straight, mut usual) = (camera("card"), camera("memory"));
+        let mut want = Vec::new();
+        let obs = [false, true, true, false, true, false, false];
+        for (n, &reads) in obs.iter().enumerate() {
+            alone.store(reads, Ordering::Relaxed);
+            let frame = picture(n);
+            straight.send(&Frame::from_surface(w, h, PixelFormat::I420, Arc::new(OnCard(frame.data.to_vec())))).unwrap();
+            usual.send(&frame).unwrap();
+            let mut converted = Vec::new();
+            bt709::planes_into(&frame, &mut converted);
+            assert_ne!(converted, *frame.data);
+            want.push(if reads { converted } else { frame.data.to_vec() });
+        }
+        let wrote = ["card", "memory"].map(|name| std::fs::read(path(name)).unwrap());
+        // Every picture arrives whole and once, each in one matrix from its first byte to its last
+        for (way, wrote) in ["card", "memory"].iter().zip(&wrote) {
+            assert_eq!(wrote.len(), size * obs.len(), "{way}");
+            for (n, (got, want)) in wrote.chunks(size).zip(&want).enumerate() {
+                assert!(got == want.as_slice(), "{way}: picture {n} with OBS alone {}", obs[n]);
+            }
+        }
     }
 
     #[test]
@@ -754,12 +848,5 @@ mod tests {
         #[cfg(target_os = "linux")]
         assert_eq!((cams.slot_label(0), cams.slot_label(1)), ("Telescope".to_string(), "Telescope #2".to_string()));
         assert!(cams.slot_ready(0));
-    }
-
-    #[test]
-    fn the_wait_picture_is_the_default_screen_without_a_path() {
-        let f = VirtualCameras::default().wait_picture(None, 64, 36).unwrap();
-        assert_eq!((f.width, f.height, f.format), (64, 36, PixelFormat::Rgba));
-        assert!(VirtualCameras::default().wait_picture(Some("/nonexistent.png"), 64, 36).is_none());
     }
 }

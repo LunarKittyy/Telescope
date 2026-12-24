@@ -62,8 +62,12 @@ impl PresenceSearch {
         self.last_udp.filter(|at| now - at < 120.0).and(Some(self.version.as_str())).filter(|v| !v.is_empty())
     }
 
+    fn heard_lately(&self, now: f64) -> bool {
+        self.last_udp.is_some_and(|at| now - at < 120.0)
+    }
+
     fn udp_recent(&self, now: f64) -> bool {
-        self.capable && self.last_udp.is_some_and(|at| now - at < 120.0)
+        self.capable && self.heard_lately(now)
     }
 
     fn recovery_due(&mut self, now: f64) -> bool {
@@ -81,9 +85,31 @@ impl LinkService {
         LinkService::with_discovery(LanDiscovery::start())
     }
 
+    /// One that never listens for phones on the network, for runs that only write something down.
+    pub fn quiet() -> LinkService {
+        LinkService::with_discovery(LanDiscovery::default())
+    }
+
     /// After the plugins have shut down and the window has gone: what quitting left to finish over USB.
     pub fn finish_quitting(&self) {
         self.tunnels.finish_quitting();
+    }
+
+    /// Removes the adb forwards a killed Telescope left behind, on a thread.
+    pub fn remove_left_forwards(folder: std::path::PathBuf) {
+        telescope_core::forwards::keep_in(folder.clone());
+        std::thread::spawn(move || telescope_core::forwards::remove_left(&folder, &Adb::ask));
+    }
+
+    /// The app is being ended by the system: removes every adb forward it has open, without the rest of a shutdown.
+    pub fn remove_forwards_now(&self) {
+        self.tunnels.shutdown();
+        telescope_core::forwards::remove_mine(Arc::new(Adb::ask));
+    }
+
+    /// Keeps where the photos on their way belong in this folder, for the ones still on a phone when Telescope closes.
+    pub fn keep_photo_notes_in(&self, folder: &std::path::Path) {
+        self.stills.keep_notes_in(folder.join("photos-waiting.json"));
     }
 
     pub fn with_desktop_version(self, version: &str) -> Self {
@@ -160,6 +186,16 @@ impl LinkService {
         resolver.resolve(phone, RoutePreference::Usb).status == PhoneStatus::NotPaired
     }
 
+    /// forgotten_over_cable over Wi-Fi. A phone paired before TLS can't be asked, since there's nothing to know it by.
+    fn forgotten_over_network(resolver: &RouteResolver, phone: &PairedPhone) -> Option<bool> {
+        let found = resolver.resolve(phone, RoutePreference::Wifi);
+        match found.status {
+            PhoneStatus::NotPaired => (!found.before_tls).then_some(true),
+            PhoneStatus::Unreachable => None,
+            _ => Some(false),
+        }
+    }
+
     /// The model the Connection plugin and the stream flow's route calls share.
     pub fn shared(&self) -> Arc<Shared> {
         self.shared.clone()
@@ -179,7 +215,21 @@ impl LinkService {
             discover: Box::new(move |id| lan.lookup(id)),
             client: RouteResolver::real_client(),
             wifi_timeout: Duration::from_millis(1500),
+            heard: Vec::new(),
+            heard_timeout: Duration::from_secs(5),
         }
+    }
+
+    /// The phone with the addresses it announced lately, and a resolver that waits longer for those.
+    fn with_what_was_heard(&self, phone: &PairedPhone) -> (PairedPhone, RouteResolver) {
+        let (mut hinted, mut resolver) = (phone.clone(), self.resolver());
+        if let Some(search) = self.searches.lock().unwrap().get(&phone.id).filter(|s| s.token == phone.token) {
+            for ip in search.addresses.iter().rev() {
+                if !hinted.ips.contains(ip) { hinted.ips.insert(0, ip.clone()); }
+            }
+            if search.heard_lately(self.shared.now()) { resolver.heard = search.addresses.clone(); }
+        }
+        (hinted, resolver)
     }
 
     /// Opens a session on route with this video path; controls is a running stream's, carried over.
@@ -292,6 +342,11 @@ impl Link for LinkService {
     fn network_up(&self) -> bool { crate::net::network_present() }
 
     #[cfg(target_os = "linux")]
+    fn cable_keeps_dropping(&self, serial: &str) -> bool {
+        self.cable.as_ref().is_some_and(|c| c.keeps_dropping(serial))
+    }
+
+    #[cfg(target_os = "linux")]
     fn cable_access(&self) -> Option<CableAccess> {
         crate::adb::REAL_DEVICES.then(crate::aoa::access)
     }
@@ -349,7 +404,8 @@ impl Link for LinkService {
         let cable = self.cable.clone().filter(|c| c.linked(serial)).ok_or(Unreachable)?;
         let forward = crate::net_pair::CableForward::open(self.tunnels.clone(), serial).ok_or(Unreachable)?;
         let serial = serial.to_string();
-        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, computer_id, computer_name, Box::new(move || cable.linked(&serial)))?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&hello.phone_id) };
+        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, &us, Box::new(move || cable.linked(&serial)))?))
     }
 
     fn presence_wake(&self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.presence.set_wake(wake); }
@@ -388,7 +444,8 @@ impl Link for LinkService {
     fn ask_to_pair(&self, phone: &telescope_core::link::FoundPhone, computer_id: &str, computer_name: &str)
                    -> Result<Arc<dyn telescope_core::link::NetworkPairing>, telescope_core::link::PairRefused> {
         let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
-        Ok(Arc::new(crate::net_pair::ask(phone, computer_id, computer_name, &addresses)?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&phone.id) };
+        Ok(Arc::new(crate::net_pair::ask(phone, &us, &addresses)?))
     }
 
     fn usb_hello(&self, serial: &str) -> Option<telescope_core::link::UsbHello> {
@@ -403,11 +460,8 @@ impl Link for LinkService {
         self.tunnels.release(serial, port);
         let (hello, cert_sha256) = answer.ok()?;
         let phone_id = hello["phoneId"].as_str().filter(|id| !id.is_empty())?.to_string();
-        // Every app that pairs over the cable says whether it's in front when asked over USB, as this is
-        let outdated = hello.get("pairable").is_none();
         Some(telescope_core::link::UsbHello { phone_id, name: crate::util::clean_name(hello["phoneName"].as_str().unwrap_or_default()),
-                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated, accessory: hello["accessory"].as_i64() == Some(1),
-                                              pairs_over_cable: hello["accessoryPairing"].as_bool() == Some(true),
+                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256,
                                               protocol: hello["protocol"].as_i64().unwrap_or_default() })
     }
 
@@ -415,26 +469,27 @@ impl Link for LinkService {
         Self::forgotten_over_cable(&self.resolver(), phone)
     }
 
+    fn network_unpaired(&self, phone: &PairedPhone) -> Option<bool> {
+        Self::forgotten_over_network(&self.resolver(), phone)
+    }
+
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         self.presence.hint();
-        Ok(Arc::new(Offer::start(computer_id, computer_name, Arc::new(Adb::system))?))
+        let offer = Offer::start(computer_id, computer_name, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn pair_over_usb(&self, computer_id: &str, computer_name: &str, hello: &telescope_core::link::UsbHello) -> Result<Arc<dyn PairingOffer>, String> {
         let only = crate::pairing::OnlyPhone { phone_id: hello.phone_id.clone(), cert_sha256: hello.cert_sha256.clone() };
-        Ok(Arc::new(Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?))
+        let offer = Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
-        let mut hinted = phone.clone();
-        if let Some(search) = self.searches.lock().unwrap().get(&phone.id) {
-            if search.token == phone.token {
-                for ip in search.addresses.iter().rev() {
-                    if !hinted.ips.contains(ip) { hinted.ips.insert(0, ip.clone()); }
-                }
-            }
-        }
-        let res = self.with_announced_version(phone, mark_offline(self.resolver().resolve(&hinted, preference), || self.network_up()));
+        let (hinted, resolver) = self.with_what_was_heard(phone);
+        let res = self.with_announced_version(phone, mark_offline(resolver.resolve(&hinted, preference), || self.network_up()));
         self.presence.checked(phone, res.status == PhoneStatus::Unreachable);
         self.checked_capability(phone, &res);
         res
@@ -565,6 +620,14 @@ impl Link for LinkService {
 
     fn picked_source(&self) -> Option<String> {
         self.shared.picked_source()
+    }
+
+    fn source_name(&self, source_id: &str) -> Option<String> {
+        self.shared.conn().source_names.get(source_id).cloned()
+    }
+
+    fn source_hidden(&self, source_id: &str) -> bool {
+        self.shared.conn().is_hidden(source_id)
     }
 
     fn stills(&self) -> Option<Arc<dyn telescope_core::link::PhoneStills>> {
@@ -753,15 +816,9 @@ impl Offer {
 
     /// start, advertising these addresses in place of the adapter scan.
     pub(crate) fn start_on(computer_id: &str, computer_name: &str, advertise: Option<Vec<crate::net::PairingAddress>>, adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> Result<Offer, String> {
-        Offer::start_with(Some(crate::pairing::OLD_PAIRING_PORT), computer_id, computer_name, advertise, adb)
-    }
-
-    /// start_on, also listening on old_port (when given) for phones from before the port move.
-    pub(crate) fn start_with(old_port: Option<u16>, computer_id: &str, computer_name: &str, advertise: Option<Vec<crate::net::PairingAddress>>,
-                             adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> Result<Offer, String> {
         let (tx, rx) = mpsc::channel::<PairingResult>();
         let tx = Mutex::new(tx);
-        let server = PairingServer::start(old_port, computer_id, computer_name, advertise, move |r| {
+        let server = PairingServer::start(computer_id, computer_name, advertise, move |r| {
             let _ = tx.lock().unwrap().send(r);
         }).map_err(|e| e.to_string())?;
         Ok(Offer { server, paired: Mutex::new(rx), reversed: Mutex::new(Some(HashSet::new())), adb, cable_only: false })
@@ -770,40 +827,29 @@ impl Offer {
     /// An offer for the one plugged-in phone that answered as `only`, reached through adb reverse and nothing else.
     pub(crate) fn start_for_usb(computer_id: &str, computer_name: &str, only: crate::pairing::OnlyPhone,
                                 adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> Result<Offer, String> {
-        let mut offer = Offer::start_with(None, computer_id, computer_name, Some(Vec::new()), adb)?;
+        let mut offer = Offer::start_on(computer_id, computer_name, Some(Vec::new()), adb)?;
         offer.server.only_for(only);
         offer.cable_only = true;
         Ok(offer)
     }
 
-    /// What a phone on a cable reaches through adb reverse: the pairing port, and the old one for phones that still use it.
-    fn usb_ports(&self) -> Vec<u16> {
-        let offer = &self.server.offer;
-        std::iter::once(offer.port).chain(offer.old_port).collect()
-    }
-
     /// Sends the USB offer to one phone (again: the broadcast only lands while the app is on screen).
     fn offer_to(&self, adb: &Adb, serial: &str, package: &str) -> bool {
         let b64 = crate::util::base64(self.server.offer.usb_payload.as_bytes());
-        let ports = self.usb_ports();
+        let port = self.server.offer.port;
         match self.reversed.lock().unwrap().as_mut() {
             Some(reversed) => reversed.insert(serial.to_string()),
             None => return false,
         };
         // Every time, not only the first: unplugging makes adb drop the tunnel, and a first reverse can fail
         let owner = &self.server.offer.nonce;
-        let mut tunnelled = true;
-        for port in &ports {
-            tunnelled &= reverse_for(owner, adb, serial, *port);
-        }
+        let tunnelled = reverse_for(owner, adb, serial, port);
         if self.cable_only && !tunnelled {
             return false; // nothing else would reach this computer, and nothing else may
         }
         if self.reversed.lock().unwrap().is_none() {
             // Revoked during that reverse: its removal may have gone first
-            for port in &ports {
-                unreverse_for(owner, adb, serial, *port);
-            }
+            unreverse_for(owner, adb, serial, port);
             return false;
         }
         adb.broadcast_pair(&b64, Some(serial), package).0
@@ -832,27 +878,18 @@ impl PairingOffer for Offer {
         self.paired.lock().unwrap().try_recv().ok().map(|r| r.phone())
     }
 
-    fn poll_old_phone(&self) -> Option<String> {
-        self.server.take_old_phone()
-    }
-
     fn offer_to(&self, serial: &str, package: &str) -> bool {
         Offer::offer_to(self, &(self.adb)(), serial, package)
     }
 
     fn revoke(&self) {
         self.server.stop();
-        let ports = self.usb_ports();
+        let port = self.server.offer.port;
         let serials = self.reversed.lock().unwrap().take().unwrap_or_default();
         for serial in serials {
             let adb = self.adb.clone();
-            let ports = ports.clone();
             let owner = self.server.offer.nonce.clone();
-            std::thread::spawn(move || {
-                for port in ports {
-                    unreverse_for(&owner, &adb(), &serial, port);
-                }
-            });
+            std::thread::spawn(move || unreverse_for(&owner, &adb(), &serial, port));
         }
     }
 }
@@ -886,7 +923,7 @@ fn stop_over(tunnels: &dyn connection::Tunnels, phone: &PairedPhone, route: &Rou
 mod tests {
     use super::*;
     use std::io::{Read, Write};
-    use std::net::{TcpListener, TcpStream};
+    use std::net::TcpStream;
 
     #[test]
     fn an_old_offers_cleanup_leaves_a_newer_offers_tunnel_alone() {
@@ -976,6 +1013,24 @@ mod tests {
     }
 
     #[test]
+    fn a_check_waits_longer_for_a_phone_that_was_just_heard() {
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let phone = PairedPhone { id: "p".into(), name: "Phone".into(), token: "token".into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
+        link.configure_presence("desktop", "5.2.0", std::slice::from_ref(&phone));
+        assert!(link.with_what_was_heard(&phone).1.heard.is_empty());
+        link.apply_presence_events(vec![crate::presence::PresenceEvent::Reachable {
+            phone_id: "p".into(), address: "192.168.1.2".into(), addresses: vec![], version: "5.2.1".into(),
+        }]);
+        let (hinted, resolver) = link.with_what_was_heard(&phone);
+        assert_eq!((hinted.ips, resolver.heard), (vec!["192.168.1.2".to_string()], vec!["192.168.1.2".to_string()]));
+        assert!(resolver.heard_timeout > resolver.wifi_timeout);
+        // Quiet for a while: the address is still tried, for as long as any other
+        link.searches.lock().unwrap().get_mut("p").unwrap().last_udp = Some(link.shared.now() - 121.0);
+        let (hinted, resolver) = link.with_what_was_heard(&phone);
+        assert_eq!((hinted.ips.len(), resolver.heard.len()), (1, 0));
+    }
+
+    #[test]
     fn a_delayed_check_cannot_change_a_repaired_phones_capability() {
         let link = LinkService::with_discovery(LanDiscovery::default());
         let mut phone = PairedPhone { id: "p".into(), name: "Phone".into(), token: "old".into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
@@ -1009,6 +1064,23 @@ mod tests {
     }
 
     #[test]
+    fn only_a_phone_that_turns_the_token_down_has_forgotten_this_computer() {
+        use crate::phones::tests::{answers, phone, resolver, FakeNet};
+        use crate::session_client::PingStatus;
+        let wifi = "https://192.168.1.40:7480";
+        let paired = PairedPhone { token: "tok".into(), ..phone() };
+        let cases = [(vec![(wifi, answers("ph-1", PingStatus::NotPaired, false))], Some(true)),
+                     (vec![(wifi, answers("ph-1", PingStatus::Paired, false))], Some(false)),
+                     (vec![], None)];
+        for (list, forgot) in cases {
+            let (resolver, _) = resolver(&FakeNet::new(&list), &[], false, &["192.168.1.40"]);
+            assert_eq!(LinkService::forgotten_over_network(&resolver, &paired), forgot);
+        }
+        let (resolver, _) = resolver(&FakeNet::new(&[]), &[], false, &[]);
+        assert_eq!(LinkService::forgotten_over_network(&resolver, &PairedPhone { cert_sha256: String::new(), ..paired }), None);
+    }
+
+    #[test]
     fn a_check_that_found_nothing_on_a_computer_with_no_network_says_so() {
         let nothing = || Resolution::new(PhoneStatus::Unreachable);
         assert!(mark_offline(nothing(), || false).no_network);
@@ -1028,7 +1100,7 @@ mod tests {
     fn recovery_uses_presence_generations_and_keeps_https_fallback_when_udp_is_blocked() {
         let mut search = PresenceSearch::default();
         assert!(search.recovery_due(0.0));
-        assert!(search.recovery_due(3.0), "unknown and legacy phones retain their old retry timer");
+        assert!(search.recovery_due(3.0), "a phone not heard over presence is checked on the timer");
         search.capable = true;
         assert!(search.recovery_due(3.5), "capability alone does not disable the UDP-blocked fallback");
         search.last_udp = Some(4.0);
@@ -1042,6 +1114,26 @@ mod tests {
         assert!(search.recovery_due(127.0));
         search.capable = false;
         assert!(search.recovery_due(128.0));
+    }
+
+    #[test]
+    fn a_saved_phone_that_scans_the_code_again_hears_who_this_is() {
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let saved = |token: &str| PairedPhone { id: "phone-1".into(), name: "Phone".into(), token: token.into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
+        link.configure_presence("computer", "5.5.0", &[saved("old-token")]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        let new = crate::util::sha256_hex(offer.server.offer.token.as_bytes());
+        let proof = crate::util::same_pairing_proof("old-token", "phone-1", &"ab".repeat(32), "computer", &new);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+        // The new token is saved by the time a phone that missed the answer asks again
+        link.configure_presence("computer", "5.5.0", &[saved(&offer.server.offer.token)]);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+
+        link.configure_presence("computer", "5.5.0", &[]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        assert!(post_offer(&offer).ends_with(r#"{"ok":true}"#));
     }
 
     #[test]
@@ -1067,29 +1159,6 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         };
         assert_eq!((phone.name.as_str(), phone.token.as_str(), phone.active_ip), ("Pixel 8", token, None));
-    }
-
-    #[test]
-    fn the_old_port_is_reversed_for_usb_and_a_knock_on_it_names_the_phone() {
-        let (adb, seen, _free) = stalling_adb("never");
-        let old = TcpListener::bind(("0.0.0.0", 0)).unwrap().local_addr().unwrap().port();
-        let offer = Offer::start_with(Some(old), "computer", "desk", None, adb).unwrap();
-        assert!(Offer::offer_to(&offer, &(offer.adb)(), "serial-1", "app"));
-        let reversed: Vec<String> = seen.try_iter().filter(|c| c.iter().any(|a| a == "reverse")).map(|c| c[c.len() - 1].clone()).collect();
-        assert_eq!(reversed, [format!("tcp:{}", offer.port()), format!("tcp:{old}")]);
-        let payload: Value = serde_json::from_str(&offer.payload()).unwrap();
-        let (nonce, token) = (payload["nonce"].as_str().unwrap(), payload["token"].as_str().unwrap());
-        let cert = "ab".repeat(32);
-        let proof = crate::util::pairing_proof(token, nonce, "phone-1", &cert);
-        let body = serde_json::json!({"name": "Pixel 8", "phone_id": "phone-1", "cert_sha256": cert, "proof": proof, "ips": []}).to_string();
-        let mut conn = TcpStream::connect(("127.0.0.1", old)).unwrap();
-        write!(conn, "POST /pair/{nonce} HTTP/1.1\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
-        let mut reply = String::new();
-        conn.read_to_string(&mut reply).unwrap();
-        assert!(reply.starts_with("HTTP/1.1 426"), "{reply}");
-        assert_eq!(PairingOffer::poll_old_phone(&offer).as_deref(), Some("Pixel 8"));
-        assert_eq!(PairingOffer::poll_old_phone(&offer), None);
-        assert!(offer.poll().is_none());
     }
 
     /// adb that logs each command and stalls in the first one holding `stalls` until the sender goes.
@@ -1132,13 +1201,12 @@ mod tests {
     #[test]
     fn revoking_during_a_stalled_broadcast_shuts_the_offer_at_once() {
         let (adb, seen, free) = stalling_adb("shell");
-        let offer = Arc::new(Offer::start_with(None, "computer", "desk", None, adb).unwrap());
+        let offer = Arc::new(Offer::start_on("computer", "desk", None, adb).unwrap());
         let sending = offer.clone();
         let thread = std::thread::spawn(move || sending.offer_to(&(sending.adb)(), "serial-1", "app"));
         assert!(seen.iter().any(|cmd| cmd.iter().any(|a| a == "shell")));
-        let started = std::time::Instant::now();
+        // adb answers once `free` goes, so a revoke that waited for it would never return
         PairingOffer::revoke(&*offer);
-        assert!(started.elapsed() < Duration::from_millis(300), "revoke waited {:?} for adb", started.elapsed());
         // The broadcast is still stuck, holding the offer, and neither of these waits for it
         assert!(!post_offer(&offer).starts_with("HTTP/1.1 200"));
         assert!(seen.recv_timeout(Duration::from_secs(2)).is_ok_and(|cmd| removes_reverse(&cmd)));
@@ -1150,7 +1218,7 @@ mod tests {
     #[test]
     fn a_reverse_that_comes_back_after_the_revoke_is_taken_down_and_nothing_is_sent() {
         let (adb, seen, free) = stalling_adb("reverse");
-        let offer = Arc::new(Offer::start_with(None, "computer", "desk", None, adb).unwrap());
+        let offer = Arc::new(Offer::start_on("computer", "desk", None, adb).unwrap());
         let sending = offer.clone();
         let thread = std::thread::spawn(move || sending.offer_to(&(sending.adb)(), "serial-1", "app"));
         assert!(seen.recv().is_ok_and(|cmd| !removes_reverse(&cmd)));
@@ -1166,7 +1234,7 @@ mod tests {
     #[test]
     fn every_usb_offer_puts_the_reverse_back_in_case_the_cable_was_replugged() {
         let (adb, seen, _free) = stalling_adb("never");
-        let offer = Offer::start_with(None, "computer", "desk", None, adb).unwrap();
+        let offer = Offer::start_on("computer", "desk", None, adb).unwrap();
         assert!(Offer::offer_to(&offer, &(offer.adb)(), "serial-1", "app"));
         assert!(Offer::offer_to(&offer, &(offer.adb)(), "serial-1", "app"));
         let reversed = seen.try_iter().filter(|c| c.iter().any(|a| a == "reverse") && !removes_reverse(c)).count();
@@ -1209,7 +1277,7 @@ mod tests {
         link.shared.conn().on_phone_paired(phone.clone(), |_| false);
         let usb = RouteSpec::Usb { serial: "serial-1".into() };
         let ready = Resolution { route: Some(usb.clone()), ..Resolution::new(PhoneStatus::Ready) };
-        let format = crate::connection::StreamFormat { h264: true, dynamic: false };
+        let format = crate::connection::StreamFormat { h264: true };
         let target = link.shared.start_route(Some("p"), format, &|_, _| ready.clone()).unwrap();
         let session = link.session(&phone, &usb, VIDEO_H264, None).unwrap();
         assert_eq!(session.video_url, target.video_url);
@@ -1226,20 +1294,21 @@ mod tests {
     fn a_forward_goes_without_waiting_for_adb() {
         let (tx, rx) = mpsc::channel::<Vec<String>>();
         let tx = Mutex::new(tx);
+        let (free, stalled) = mpsc::channel::<()>();
+        let stalled = Arc::new(Mutex::new(stalled));
         let tunnels = adb_tunnels(Arc::new(move || {
-            let tx = Mutex::new(tx.lock().unwrap().clone());
+            let (tx, stalled) = (Mutex::new(tx.lock().unwrap().clone()), stalled.clone());
             Adb { exe: Some("adb".into()), runner: Box::new(move |cmd, _, _| {
                 if cmd.iter().any(|a| a == "--remove") {
-                    std::thread::sleep(Duration::from_millis(800)); // a stalled adb
+                    let _ = stalled.lock().unwrap().recv(); // until `free` goes
                 }
                 let _ = tx.lock().unwrap().send(cmd.to_vec());
                 (0, "41000\n".into(), String::new())
             }) }
         }), #[cfg(target_os = "linux")] Arc::new(crate::aoa::Accessories::system()));
         assert_eq!(tunnels.acquire("serial-1", STREAM_PORT), Some(41000));
-        let started = std::time::Instant::now();
-        tunnels.release("serial-1", STREAM_PORT);
-        assert!(started.elapsed() < Duration::from_millis(300), "release waited {:?} for adb", started.elapsed());
+        tunnels.release("serial-1", STREAM_PORT); // never returns if it waits for adb
+        drop(free);
         let removed = rx.iter().find(|cmd| cmd.iter().any(|a| a == "--remove"));
         assert!(removed.is_some_and(|cmd| cmd.contains(&"tcp:41000".to_string())));
     }

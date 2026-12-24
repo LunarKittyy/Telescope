@@ -575,8 +575,36 @@ fn cloexec_pipe(ends: &mut [libc::c_int; 2]) -> bool {
     }
 }
 
+type LastAct = Box<dyn FnOnce() + Send>;
+static BEFORE_TERMINATE: std::sync::Mutex<Option<LastAct>> = std::sync::Mutex::new(None);
+/// How long that last act may take before the system goes on. Windows names an app that needs 5 s as holding up the shutdown.
+const LAST_ACT_WAIT: Duration = Duration::from_secs(if cfg!(windows) { 3 } else { 5 });
+
+/// What to tidy up when the system ends the app (a signal, a Windows logout or shutdown), which skips everything a normal quit does.
+pub fn before_terminate(act: impl FnOnce() + Send + 'static) {
+    *BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(act));
+}
+
+/// The system is ending the app: the last act, once the graphics card is cleared, as a logout early in a start is no crash of it.
+#[cfg(any(unix, windows))]
+pub(crate) fn ending() {
+    telescope_core::gpu_marker::clear();
+    last_act();
+}
+
+/// Runs it once, for at most LAST_ACT_WAIT.
+#[cfg(any(unix, windows))]
+fn last_act() {
+    let act = BEFORE_TERMINATE.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let Some(act) = act else { return };
+    let (done, wait) = std::sync::mpsc::channel();
+    if std::thread::Builder::new().name("last-act".into()).spawn(move || { act(); let _ = done.send(()); }).is_ok() {
+        let _ = wait.recv_timeout(LAST_ACT_WAIT);
+    }
+}
+
 /// A logout or shutdown (SIGTERM, SIGHUP) before confirm() is the system's doing, not a failed start: confirm, then die the way the signal would have.
-/// A handler rather than a blocked mask, which every program this one starts would inherit. Not on Windows, where a shutdown closes the window instead.
+/// A handler rather than a blocked mask, which every program this one starts would inherit. Not on Windows, where the tray's window hears of a shutdown.
 #[cfg(unix)]
 pub fn confirm_on_terminate(directory: PathBuf) {
     confirm_on_terminate_as(directory, crate::version::build());
@@ -611,8 +639,7 @@ pub fn confirm_on_terminate_as(directory: PathBuf, build: i64) {
         // read_exact retries a read that a signal interrupted
         if (&read).read_exact(&mut byte).is_ok() {
             confirm_build(&directory, build);
-            // A logout while the window waits to be confirmed is no crash of its graphics card
-            telescope_core::gpu_marker::clear();
+            ending();
             let signal = libc::c_int::from(byte[0]);
             // SAFETY: back to the default action, then that action
             unsafe {
@@ -918,10 +945,14 @@ mod appimage_tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_backup_that_cant_be_finished_stops_the_update_with_the_current_file_whole() {
+        // The size limit is the whole process's
+        if telescope_core::testing::on_its_own(module_path!(), "a_backup_that_cant_be_finished_stops_the_update_with_the_current_file_whole") {
+            return;
+        }
         let (dir, current, new) = placed("full-disk");
         let old = image(&"old".repeat(4000));
         std::fs::write(&current, &old).unwrap();
-        // A size limit makes the copy stop part-way, like a full disk; nextest gives each test a process of its own
+        // A size limit makes the copy stop part-way, like a full disk
         let small = SmallFiles::new(4096);
         let result = install_appimage(&new, &current, false, 131, &mut rename, &|_| true);
         drop(small);
@@ -973,6 +1004,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_logout_early_in_a_start_isnt_put_on_the_graphics_card() {
+        let folder = root("logout-marker");
+        telescope_core::gpu_marker::begin_start(&folder);
+        telescope_core::gpu_marker::mark(&telescope_core::gpu_marker::Card::new("A card", "dx12", "1"));
+        let marker = folder.join(telescope_core::gpu_marker::MARKER_FILE);
+        assert!(marker.exists());
+        ending();
+        assert!(!marker.exists());
+        assert!(telescope_core::gpu_marker::begin_start(&folder).is_none(), "the next start opens the card as usual");
     }
 
     fn write(path: &Path, data: &str) {
@@ -1817,7 +1861,7 @@ mod tests {
 
     #[test]
     fn a_linux_install_that_fails_outright_is_undone_but_not_blamed_on_the_build() {
-        let base = root("lin-fail");
+        let base = root("lin-refused");
         let app = linux_app(&base);
         let staging = app.join(STAGING_DIR);
         let mut flaky = |s: &Path, d: &Path| {

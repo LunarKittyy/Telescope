@@ -10,7 +10,7 @@ hint = "What your phone shares with other apps"
 h1 = "Which lenses and controls your phone shares"
 lede = "Phone makers decide which lenses and controls other apps get. Telescope shows everything your phone shares with it."
 covers = ["docs/device-compatibility.md", "android/app/src/main/kotlin/com/telescope"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}

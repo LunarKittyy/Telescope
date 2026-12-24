@@ -7,6 +7,7 @@ use serde_json::json;
 use slint::ComponentHandle;
 use std::collections::BTreeMap;
 use telescope_core::event::Event;
+use telescope_core::host::HostShell;
 use telescope_core::plugin::Plugin;
 use telescope_core::stats::Hub;
 use telescope_core::ui::UiEvent;
@@ -46,8 +47,8 @@ fn settle(r: &Rig) {
 /// A stream's footer reports: its camera sentence, frame rate and throughput.
 fn reports(r: &Rig, worker: usize, camera: &str, fps: u32, mbps: &str) {
     let w = r.worker(worker);
-    w.says("ok", &format!("Streaming 1920 \u{d7} 1080 at 30 fps to {camera}"));
-    w.says("fps", &format!("{fps} fps  1920x1080"));
+    w.running(camera, (1920, 1080), 30);
+    w.rate(f64::from(fps), (1920, 1080));
     w.says("net", mbps);
     r.pump();
     settle(r);
@@ -95,7 +96,7 @@ fn the_camera_the_frame_rate_and_the_throughput_are_pinned_to_begin_with() {
     assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"]);
     let (camera, fps, net) = (pin(&r, "camera"), pin(&r, "fps"), pin(&r, "throughput"));
     assert_eq!((camera["value"].as_str(), camera["sub"].as_str(), camera["side"].as_str()), ("Telescope", "1920 \u{d7} 1080", "0"));
-    assert_eq!((fps["value"].as_str(), fps["side"].as_str(), net["value"].as_str(), net["side"].as_str()), ("30 fps", "1", "12.4 Mbps", "1"));
+    assert_eq!((fps["value"].as_str(), fps["side"].as_str(), net["value"].as_str(), net["side"].as_str()), ("30.0 fps", "1", "12.4 Mbps", "1"));
     let x = |p: &Row| p["x"].parse::<f32>().unwrap();
     assert!(x(&camera) < x(&fps) && x(&fps) < x(&net), "left side from the left edge, right side from the right");
     assert!(x(&net) + net["w"].parse::<f32>().unwrap() <= 900.0 - 15.9, "the right edge is the bar's padding");
@@ -116,11 +117,11 @@ fn per_stream_pins_follow_the_focused_stream_and_never_the_one_that_reported_las
     reports(&r, 1, "Camera B", 24, "5 Mbps");
     // The panels show the second stream it was added last? Whatever they show is what the bar shows
     let shown = r.shown().expect("a focused stream");
-    let (name, fps, net) = if shown == "pixel" { ("Camera A", "30 fps", "10 Mbps") } else { ("Camera B", "24 fps", "5 Mbps") };
+    let (name, fps, net) = if shown == "pixel" { ("Camera A", "30.0 fps", "10 Mbps") } else { ("Camera B", "24.0 fps", "5 Mbps") };
     assert_eq!((pin(&r, "camera")["value"].as_str(), pin(&r, "fps")["value"].as_str(), pin(&r, "throughput")["value"].as_str()), (name, fps, net));
     // The other stream reports again: the bar does not move
     let other = if shown == "pixel" { 1 } else { 0 };
-    r.worker(other).says("fps", "99 fps  1920x1080");
+    r.worker(other).rate(99.0, (1920, 1080));
     r.worker(other).says("net", "99 Mbps");
     r.pump();
     settle(&r);
@@ -129,7 +130,7 @@ fn per_stream_pins_follow_the_focused_stream_and_never_the_one_that_reported_las
     let to = if shown == "pixel" { "oneplus" } else { "pixel" };
     focus(&r, to);
     // Each stream's own last numbers: the other one's report of 99 was kept for it, as the number alone
-    let (name, fps, net) = if to == "pixel" { ("Camera A", "99 fps", "99 Mbps") } else { ("Camera B", "24 fps", "5 Mbps") };
+    let (name, fps, net) = if to == "pixel" { ("Camera A", "99.0 fps", "99 Mbps") } else { ("Camera B", "24.0 fps", "5 Mbps") };
     assert_eq!((pin(&r, "camera")["value"].as_str(), pin(&r, "fps")["value"].as_str(), pin(&r, "throughput")["value"].as_str()), (name, fps, net));
     focus(&r, &shown);
     assert_eq!(pin(&r, "camera")["value"], if shown == "pixel" { "Camera A" } else { "Camera B" });
@@ -503,7 +504,7 @@ fn folding_and_unfolding_are_motions_both_ways() {
 #[test]
 fn the_cameras_size_goes_before_its_name_is_cut() {
     let r = full_bar("bar-camera-size");
-    let size = |r: &Rig| i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, "1920 \u{d7} 1080").count();
+    let size = |r: &Rig| i_slint_backend_testing::ElementHandle::find_by_element_id(&r.w.ui, "PinReadout::sized").count();
     resize(&r, 1400.0);
     assert_eq!(size(&r), 1, "room for both");
     let camera = pin(&r, "camera");
@@ -539,7 +540,7 @@ fn the_status_word_starts_after_the_pins_on_its_left() {
     let r = Rig::seeded("bar-status-left", json!({"bar_pins": {"left": ["fps"], "right": ["throughput"]}}), |_, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>]);
     shown(&r);
     r.start();
-    r.worker(0).says("fps", "30 fps  1920x1080");
+    r.worker(0).rate(30.0, (1920, 1080));
     r.worker(0).says("net", "12.4 Mbps");
     r.worker(0).says("reconnecting", "Reconnecting");
     r.pump();
@@ -548,4 +549,28 @@ fn the_status_word_starts_after_the_pins_on_its_left() {
     let fps = pin(&r, "fps");
     let number = |name: &str| match r.w.ui.get_property(name) { Ok(slint_interpreter::Value::Number(n)) => n as f32, other => panic!("{name} {other:?}") };
     assert!(number("bar-status-x") >= num(&fps, "x") + num(&fps, "w"), "the status starts after the frame rate: {} against {fps:?}", number("bar-status-x"));
+}
+
+#[test]
+fn why_a_key_did_nothing_shows_in_the_status_s_place_for_a_few_seconds() {
+    let r = with_stats("bar-said");
+    let said = "Torch: This lens has no flash to use as a torch";
+    let ask = |r: &Rig| {
+        telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "stats".into() }.tell(said);
+        r.w.process();
+        settle(r);
+    };
+    ask(&r);
+    assert_eq!(r.text("said"), said);
+    assert_eq!(r.text("status"), "Not streaming", "it only covers the status");
+    let heard = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, said).count();
+    assert_eq!(heard, 2, "the footer and what a screen reader reads out");
+    r.start();
+    reports(&r, 0, "Telescope", 30, "12.4 Mbps");
+    ask(&r);
+    let room = match r.w.ui.get_property("bar-status-room") { Ok(slint_interpreter::Value::Number(n)) => n, other => panic!("{other:?}") };
+    assert!(room > 300.0, "it fits beside the pins: {room}");
+    r.skip(6000);
+    settle(&r);
+    assert_eq!(r.text("said"), "");
 }

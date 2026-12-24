@@ -63,8 +63,7 @@ class CoarseOrientation {
         takenAtMs = atMs
         var reading = v
         if (accelerometer) {
-            val prev = smoothedAccel
-            reading = if (prev == null) v.copyOf() else FloatArray(3) { prev[it] + ACCEL_ALPHA * (v[it] - prev[it]) }
+            reading = smooth(smoothedAccel, v)
             smoothedAccel = reading
         }
         val deg = tracker.update(reading[0], reading[1], reading[2])
@@ -75,6 +74,12 @@ class CoarseOrientation {
 
     companion object {
         private const val MIN_GAP_MS = 180L  // a little under 200, for a sensor that's early
-        private const val ACCEL_ALPHA = 0.25f
+        private const val ACCEL_ALPHA = 0.5f  // a turn shows after 2 readings, and a shake stays inside the hysteresis
+
+        // Android's own stand-in for a missing gravity sensor runs the gyroscope and compass far faster than the 5 readings a second asked for
+        internal fun isSoftware(vendor: String?): Boolean = vendor == "AOSP"
+
+        internal fun smooth(before: FloatArray?, now: FloatArray): FloatArray =
+            FloatArray(3) { if (before == null) now[it] else before[it] + ACCEL_ALPHA * (now[it] - before[it]) }
     }
 }

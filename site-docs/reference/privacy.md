@@ -12,13 +12,13 @@ lede = "Video goes straight from the phone to your computer, encrypted. There's 
 describes = "5.4"
 next = ["reference/connection.md", "troubleshooting/report-a-bug.md", "reference/updates.md"]
 covers = ["android/app/src/main/AndroidManifest.xml", "rust/crates/core/src/diagnostics.rs", "rust/crates/link/src/https.rs", "rust/crates/link/src/discovery.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## What the apps send where {#network}
 
-- The stream and controls are encrypted and go directly from phone to computer.
-- The apps go online to check GitHub for updates. On Windows Telescope also gets `adb` from Google and VB-Cable from VB-Audio after you click to get them.
+- The stream and controls are encrypted and go directly from phone to computer. That's for the phone app and Browser camera. LensLink over Wi-Fi, RTSP, SRT and RTMP aren't encrypted.
+- The apps go online to check GitHub for updates. After you click to get them, Telescope also downloads the part that finds people from GitHub and, on Windows, `adb` from Google and VB-Cable from VB-Audio.
 - The apps don't track you.
 - This website counts visits with Cloudflare Web Analytics.
 
@@ -62,6 +62,10 @@ Phone and computer send each other small "I'm here" packets to find new addresse
 - **Browser camera** (port 7481) is only there while it's picked or a browser is streaming. Anyone on your network can open the page. Sending video needs the secret in the code, which changes on every start and with **New link**. The phone can't check the computer's certificate here the way the Telescope app does. Use the app on a network you don't trust.
 - **On Air sign** (7482) is only there while it's switched on. Anyone on your network can open the page. Whether you're on air is only shown with the secret in the link.
 - **3D headset viewer** (7484, or another port shown in the link) lets anyone open the page. The picture needs the secret in the link. **New link** replaces it.
+
+{% <upcoming version="5.5.0"> %}
+Browser camera links now work until you press **New link** or remove the camera, also after a restart. Anyone who has a camera's link can send video to your computer. After one of its links has been copied or used, the page is there for as long as Telescope runs. Wrong guesses get slower answers. If the computer doesn't answer for its `.local` name, Telescope does that on your private network while the page is there.
+{% </upcoming> %}
 
 ## On the computer {#computer}
 

@@ -27,6 +27,10 @@ pub trait Tray: Send {
     fn set_wake(&mut self, _wake: std::sync::Arc<dyn Fn() + Send + Sync>) -> bool {
         false
     }
+    /// Whether the desktop shows the icon right now. A Linux panel can come after Telescope and restart under it.
+    fn shown(&self) -> bool {
+        true
+    }
 }
 
 pub trait Notifier: Send + Sync {
@@ -38,47 +42,6 @@ pub trait Autostart: Send + Sync {
     fn enabled(&self) -> bool;
     /// minimized: start hidden in the tray.
     fn set_enabled(&self, on: bool, minimized: bool) -> Result<(), String>;
-}
-
-/// What a second copy asked the first for.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum InstanceMessage {
-    /// Someone started Telescope again: bring the window up.
-    Show,
-    /// --action NAME: run that shortcut action.
-    Action { name: String },
-}
-
-/// Being the one running copy, and hearing from later ones.
-pub trait SingleInstance: Send {
-    /// Messages later copies sent since last asked.
-    fn poll(&mut self) -> Vec<InstanceMessage>;
-}
-
-/// Registering global shortcuts with the desktop.
-pub trait GlobalShortcuts: Send {
-    /// (action id, key sequence like "Ctrl+Alt+S") pairs; returns the ones the desktop refused.
-    fn register(&mut self, bindings: &[(String, String)]) -> Vec<String>;
-    /// Action ids pressed since last asked.
-    fn poll(&mut self) -> Vec<String>;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Release {
-    pub version: String,
-    pub channel: String,
-    pub notes: String,
-}
-
-pub trait Updater: Send + Sync {
-    fn check(&self, channel: &str) -> Result<Option<Release>, String>;
-    /// Downloads and swaps it in; the app restarts after.
-    fn install(&self, release: &Release) -> Result<(), String>;
-    /// The update guard's start-up step (update_guard.py): finish a cut-short swap, roll back one that never started.
-    fn on_start(&self) -> Result<(), String>;
-    /// The window is up, so a trial update counts as good.
-    fn confirm_started(&self);
 }
 
 /// A local file or folder as a link (QUrl.fromLocalFile), for the system to open.
@@ -217,6 +180,56 @@ mod free_space_tests {
         let here = free_space(&dir).expect("the temp folder's volume");
         assert!(here > 0);
         assert!(free_space(&dir.join("telescope-free-space-not-made").join("deeper")).is_some());
+    }
+}
+
+/// Makes this folder for this user alone, or uses it when it's that already: a real folder of theirs that nobody else can open. For names in the
+/// temp folder, which everyone on the computer can share. Windows gives each user a temp folder of their own.
+pub fn private_folder(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+        match std::fs::DirBuilder::new().mode(0o700).create(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
+        let found = std::fs::symlink_metadata(path)?;
+        // SAFETY: getuid has no failure mode
+        if !found.file_type().is_dir() || found.uid() != unsafe { libc::getuid() } || found.mode() & 0o077 != 0 {
+            return Err(std::io::Error::other(format!("{} isn't a private folder of this user's", path.display())));
+        }
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(path)
+}
+
+#[cfg(all(test, unix))]
+mod private_folder_tests {
+    use super::private_folder;
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    #[test]
+    fn a_folder_is_made_private_and_used_again() {
+        let folder = crate::testing::scratch_dir("private-folder").join("own");
+        for _ in 0..2 {
+            private_folder(&folder).unwrap();
+            assert_eq!(std::fs::metadata(&folder).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+    }
+
+    #[test]
+    fn an_open_folder_a_link_and_a_file_are_refused() {
+        let dir = crate::testing::scratch_dir("private-folder-not");
+        let (own, open, link, file) = (dir.join("own"), dir.join("open"), dir.join("link"), dir.join("file"));
+        private_folder(&own).unwrap();
+        private_folder(&open).unwrap();
+        std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
+        symlink(&own, &link).unwrap();
+        std::fs::write(&file, "").unwrap();
+        for refused in [open, link, file, dir.join("not").join("there")] {
+            assert!(private_folder(&refused).is_err(), "{}", refused.display());
+        }
     }
 }
 

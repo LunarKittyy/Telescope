@@ -32,11 +32,17 @@ data class LensStop(val zoom: Float, val mm: Int)
 data class ZoomReading(val ratio: Float, val min: Float, val max: Float, val stops: List<LensStop>, val mainMm: Int = 0)
 
 interface CameraControls {
-    /** False while the computer's Telescope is too old to follow phone changes: the row shows disabled. */
-    val available: Boolean
-
     // True when the phone has both a back and a front camera to flip between.
     val canFlip: Boolean
+
+    /** True when the lens on has a flash to use as a torch. */
+    val canTorch: Boolean get() = false
+
+    /** Whether the torch is on. */
+    fun torch(): Boolean = false
+
+    /** Turns the torch on or off. Nothing happens on a lens without a flash. */
+    fun setTorch(on: Boolean) {}
 
     fun reading(control: CameraControl): ControlReading
     // White balance green/magenta tint (-150..150), neutral 0 while auto or held.
@@ -71,5 +77,8 @@ interface CameraControls {
     fun interface Listener {
         /** A group changed, from either side; the UI reads the new values. */
         fun changed(group: ControlGroup, origin: ControlOrigin)
+
+        /** The torch went on or off, from either side. */
+        fun torchChanged() {}
     }
 }

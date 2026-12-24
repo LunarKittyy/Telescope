@@ -348,7 +348,7 @@ fn a_registration_in_the_app_folder_asks_for_a_reinstall_and_says_why() {
 
 #[test]
 fn install_driver_shows_progress_then_ready() {
-    let mut r = Rig::with(false, FakeOutputs { progress: Some("Registering (admin access required)...".into()), ..FakeOutputs::default() });
+    let mut r = Rig::with(false, FakeOutputs { progress: Some("Installing…".into()), ..FakeOutputs::default() });
     r.plugin.install_uc(&mut r.host);
     let (token, data) = {
         let mut posts = r.host.posted.lock().unwrap();
@@ -356,7 +356,7 @@ fn install_driver_shows_progress_then_ready() {
     };
     assert_eq!(token, "uc-msg");
     r.plugin.on_event(&mut r.host, &Event::Posted { owner: NAME.into(), token, data });
-    assert_eq!(r.plugin.panel.uc.text, "Registering (admin access required)...", "on screen while it runs");
+    assert_eq!(r.plugin.panel.uc.text, "Installing…", "on screen while it runs");
     r.deliver();
     assert_eq!(r.plugin.panel.uc.text, "Ready");
     assert_eq!(r.plugin.panel.uc_button, "Reinstall");
@@ -658,7 +658,7 @@ fn extra_cameras_show_up_and_can_be_removed() {
     let mut r = Rig::with(true, FakeOutputs { ready: Mutex::new(vec![1, 2]), ..FakeOutputs::default() });
     r.ui("devices", "shown", vec![]);
     assert!(r.plugin.panel.extras_shown && r.plugin.panel.extras_enabled);
-    assert_eq!(r.plugin.panel.extras.text, "Telescope 2, Telescope 3");
+    assert_eq!(r.plugin.panel.extras.text, "Telescope #2, Telescope #3");
 
     r.ui("virtual-camera", "extras-clicked", vec![]);
     assert!(r.host.calls.contains(&"remove_extra_cameras".to_string()));
@@ -819,6 +819,11 @@ fn hardware_decoding_follows_the_card_until_a_choice_is_made() {
     ]);
     r.media.status.lock().unwrap().stream_colours = Some("BT.709, limited range (converted)".into());
     assert_eq!(r.plugin.diagnostics()[1].1, "BT.709, limited range (converted)");
+    r.media.status.lock().unwrap().backends = vec!["processor".into()];
+    r.media.status.lock().unwrap().decoded_pictures = Some("stay on the card".into());
+    r.media.status.lock().unwrap().backends = vec!["vaapi".into()];
+    assert_eq!(r.plugin.diagnostics()[0].1, "graphics card (vaapi), decoded pictures stay on the card");
+    r.media.status.lock().unwrap().decoded_pictures = None;
     r.media.status.lock().unwrap().backends = vec!["processor".into()];
     r.media.status.lock().unwrap().hardware_failed = true;
     assert_eq!(r.plugin.diagnostics()[0].1, "processor (graphics card failed; processor until restart)");

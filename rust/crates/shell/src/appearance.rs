@@ -3,7 +3,7 @@
 //! Theme, Tips and Motion globals. The look and the card colours have their own calls (Effect::Look, Effect::PluginHues).
 
 use crate::motion::{self, Motion};
-use slint_interpreter::{ComponentInstance, Value};
+use slint_interpreter::{ComponentHandle, ComponentInstance, Value};
 use std::sync::Mutex;
 use telescope_core::host::{Appearance, MotionChoice};
 
@@ -64,4 +64,69 @@ pub fn apply_to(ui: &ComponentInstance, appearance: &Appearance) {
 pub fn apply(ui: &ComponentInstance) {
     apply_to(ui, &current());
     wire_commands(ui);
+}
+
+/// `apply` for a side window that's about to open. Its first picture is the settled one: nothing moves until that's drawn.
+pub fn apply_opening(ui: &ComponentInstance) {
+    apply(ui);
+    let weak = ui.as_weak();
+    let first = std::cell::Cell::new(true);
+    let pace = Pace::default();
+    let noted = ui.window().set_rendering_notifier(move |state, _| {
+        if !matches!(state, slint::RenderingState::AfterRendering) {
+            return;
+        }
+        if first.replace(false) {
+            let_move(weak.clone());
+        }
+        if let Some(ui) = weak.upgrade() {
+            pace.drawn(ui.window());
+        }
+    });
+    if noted.is_ok() {
+        motion::set(ui, Motion::Off);
+    } else if UNTOLD.get() {
+        keep_still(ui);
+    }
+}
+
+/// Keeps a window that's being resized from drawing faster than the screen shows it. Pictures of one size wait in a short queue, but a new size starts an
+/// empty one, so a fast computer would send many too many and then stand still until the screen has caught up.
+#[derive(Default)]
+pub struct Pace(std::cell::Cell<Option<slint::PhysicalSize>>);
+
+impl Pace {
+    /// A picture is about to be shown: after the first one of a new size the next waits until the screen has taken it (only Wayland can say so).
+    pub fn drawn(&self, window: &slint::Window) {
+        use slint::winit_030::WinitWindowAccessor;
+        let size = window.size();
+        if self.0.replace(Some(size)).is_some_and(|last| last != size) {
+            window.with_winit_window(|w| w.pre_present_notify());
+        }
+    }
+}
+
+/// Lets a window that has just drawn its first picture move things, once that picture is done.
+pub fn let_move(ui: slint::Weak<ComponentInstance>) {
+    let_move_after(std::time::Duration::ZERO, ui);
+}
+
+thread_local! {
+    /// The app's renderer can't tell when a picture is drawn (the processor's can't).
+    static UNTOLD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The still opening of the app's window with such a renderer. Its side windows do the same from now on.
+pub fn keep_still(ui: &ComponentInstance) {
+    UNTOLD.set(true);
+    motion::set(ui, Motion::Off);
+    let_move_after(std::time::Duration::from_millis(300), ui.as_weak());
+}
+
+fn let_move_after(time: std::time::Duration, ui: slint::Weak<ComponentInstance>) {
+    slint::Timer::single_shot(time, move || {
+        if let Some(ui) = ui.upgrade() {
+            motion::set(&ui, motion_of(&current()));
+        }
+    });
 }

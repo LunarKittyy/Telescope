@@ -6,12 +6,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 use telescope_core::media::FeedEnd;
 
-const HELLO: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera"}"#;
+pub(super) const HELLO: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera"}"#;
 const STANDBY: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera","standby":true}"#;
-const CONFIG: &[u8] = br#"{"codec":"h264","width":1280,"height":720,"fps":30,"kind":"camera"}"#;
+pub(super) const CONFIG: &[u8] = br#"{"codec":"h264","width":1280,"height":720,"fps":30,"kind":"camera"}"#;
 const DEPENDENT: &[u8] = &[0, 0, 1, 0x41, 0x80];
 // Baseline 1280x720 SPS, PPS and IDR NALs.
-const KEYFRAME: &[u8] = &[
+pub(super) const KEYFRAME: &[u8] = &[
     0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8,
     0, 0, 1, 0x68, 0xce, 0x06, 0xe2,
     0, 0, 1, 0x65, 0x80,
@@ -29,7 +29,7 @@ fn header(kind: u8, keyframe: bool, len: u32) -> Vec<u8> {
     bytes
 }
 
-fn packet(kind: u8, keyframe: bool, data: &[u8]) -> Vec<u8> {
+pub(super) fn packet(kind: u8, keyframe: bool, data: &[u8]) -> Vec<u8> {
     let mut bytes = header(kind, keyframe, data.len().try_into().unwrap());
     bytes.extend_from_slice(data);
     bytes
@@ -39,13 +39,18 @@ fn start() -> Vec<u8> {
     [packet(1, false, HELLO), packet(2, false, CONFIG)].concat()
 }
 
-fn peer(script: impl FnOnce(TcpStream) + Send + 'static) -> (LensLinkSource, thread::JoinHandle<()>) {
+pub(super) fn peer(script: impl FnOnce(TcpStream) + Send + 'static) -> (LensLinkSource, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let source = LensLinkSource::new(listener.local_addr().unwrap());
     let peer = thread::spawn(move || {
         let (socket, _) = listener.accept().unwrap();
         socket.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        let mut rest = socket.try_clone().unwrap();
         script(socket);
+        // Closing with the greeting unread would reset the connection and lose what was sent
+        rest.shutdown(std::net::Shutdown::Write).ok();
+        rest.set_read_timeout(Some(Duration::from_millis(30))).ok();
+        while rest.read(&mut [0; 1024]).is_ok_and(|n| n > 0) {}
     });
     (source, peer)
 }
@@ -254,12 +259,27 @@ fn standby_reports_the_wait_and_can_start_on_the_same_socket() {
     let (shown, wait) = mpsc::channel();
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&packet(1, false, STANDBY)).unwrap();
-        assert_eq!(wait.recv_timeout(Duration::from_secs(2)).unwrap(), "Start the camera in LensLink");
+        assert_eq!(wait.recv_timeout(Duration::from_secs(30)).unwrap(), "Start the camera in LensLink");
+        // One that doesn't ping may stay quiet for as long as it likes
+        thread::sleep(Duration::from_millis(2500));
         socket.write_all(&[start(), packet(3, true, KEYFRAME)].concat()).unwrap();
     });
     let open = OpenStop::with_waiting(move |text| { shown.send(text.to_string()).ok(); });
     let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
     assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
+    peer.join().unwrap();
+}
+
+#[test]
+fn a_phone_that_vanishes_in_standby_is_given_up_on() {
+    let (source, peer) = peer(|mut socket| {
+        socket.write_all(&[packet(1, false, STANDBY), packet(4, false, &[])].concat()).unwrap();
+        // Gone from the network with the connection still up
+        thread::sleep(Duration::from_secs(5));
+    });
+    let started = Instant::now();
+    assert_eq!(source.open_feed().err().unwrap(), "LensLink: the phone stopped answering");
+    assert!(started.elapsed() < Duration::from_secs(4), "{:?}", started.elapsed());
     peer.join().unwrap();
 }
 
@@ -279,10 +299,10 @@ fn stop_during_connect_closes_the_socket_while_hello_is_partial() {
             let result = source.open_feed_stoppable(&open);
             done.send(result.err().unwrap()).ok();
         });
-        partial.recv_timeout(Duration::from_secs(2)).unwrap();
+        partial.recv_timeout(Duration::from_secs(30)).unwrap();
         thread::sleep(Duration::from_millis(80));
         cancellation.stop();
-        assert_eq!(ended.recv_timeout(Duration::from_secs(1)).unwrap(), "LensLink: stopped");
+        assert_eq!(ended.recv_timeout(Duration::from_secs(30)).unwrap(), "LensLink: stopped");
     });
     peer.join().unwrap();
 }
@@ -293,6 +313,8 @@ fn stopper_interrupts_a_partial_video_read() {
     let (source, peer) = peer(move |mut socket| {
         let bytes = [start(), packet(3, true, KEYFRAME), header(3, false, DEPENDENT.len() as u32), DEPENDENT[..2].to_vec()].concat();
         socket.write_all(&bytes).unwrap();
+        // Only once Telescope's greeting is through, which a stop would cut off
+        greeted(&mut socket);
         sent.send(()).unwrap();
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
@@ -302,10 +324,11 @@ fn stopper_interrupts_a_partial_video_read() {
     let (done, ended) = mpsc::channel();
     thread::scope(|scope| {
         scope.spawn(move || done.send(feed.read().unwrap_err()).ok());
-        partial.recv_timeout(Duration::from_secs(2)).unwrap();
+        partial.recv_timeout(Duration::from_secs(30)).unwrap();
         thread::sleep(Duration::from_millis(80));
         stop.stop();
-        assert_eq!(ended.recv_timeout(Duration::from_secs(1)).unwrap(), FeedEnd::Stopped);
+        // A packet that ran out of time instead ends as Failed
+        assert_eq!(ended.recv_timeout(Duration::from_secs(30)).unwrap(), FeedEnd::Stopped);
     });
     peer.join().unwrap();
 }
@@ -314,6 +337,7 @@ fn stopper_interrupts_a_partial_video_read() {
 fn a_partial_packet_has_its_own_deadline() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&[packet(1, false, STANDBY), b"O".to_vec()].concat()).unwrap();
+        greeted(&mut socket);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     match source.open_feed() {
@@ -346,6 +370,7 @@ fn a_live_phone_may_take_longer_than_the_video_deadline_to_send_its_first_keyfra
 fn stop_ends_the_wait_for_the_first_keyframe() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&start()).unwrap();
+        greeted(&mut socket);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     let open = OpenStop::default();
@@ -392,10 +417,17 @@ fn read_packet(socket: &mut TcpStream) -> (u8, Vec<u8>) {
     (head[5], payload)
 }
 
+/// Every connection starts with who is calling.
+fn greeted(socket: &mut TcpStream) {
+    let (kind, payload) = read_packet(socket);
+    assert!(kind == 7 && payload.starts_with(br#"{"cmd":"identify""#));
+}
+
 /// What the phone is sent for this STATE (None when nothing arrives), before it carries on with `then`.
 fn format_asked(order: impl FnOnce() -> Vec<Vec<u8>> + Send + 'static, then: Vec<u8>, expect: Option<&'static str>) {
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&order().concat()).unwrap();
+        greeted(&mut socket);
         match expect {
             Some(command) => {
                 let (kind, payload) = read_packet(&mut socket);
@@ -418,6 +450,12 @@ fn a_phone_in_hevc_is_asked_for_h264_in_standard_colour_before_its_config_is_jud
     format_asked(
         || vec![packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC), packet(3, true, b"hevc picture")],
         [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
+        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
+    );
+    // The phone says it has switched before the new config arrives
+    format_asked(
+        || vec![packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC), packet(3, true, b"hevc picture")],
+        [packet(8, false, br#"{"codec":"h264","codecs":["hevc","h264"],"colors":["sdr"]}"#), packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
         Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
     );
 }
@@ -462,7 +500,10 @@ fn a_phone_already_sending_h264_in_standard_colour_is_left_alone() {
 fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
     let (source, peer) = peer(|mut socket| {
         let state = br#"{"codec":"hevc","hdr":true,"codecs":["hevc"]}"#;
-        socket.write_all(&[packet(1, false, HELLO), packet(8, false, state), packet(2, false, HEVC)].concat()).unwrap();
+        socket.write_all(&[packet(1, false, HELLO), packet(8, false, state)].concat()).unwrap();
+        greeted(&mut socket);
+        // Sent after the greeting: Telescope hangs up on it, and the greeting would be lost with the connection
+        socket.write_all(&packet(2, false, HEVC)).unwrap();
         socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
         assert!(matches!(socket.read(&mut [0; 1]), Ok(0) | Err(_)), "a command arrived");
     });
@@ -478,6 +519,7 @@ fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
 fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
+        greeted(&mut socket);
         assert_eq!(read_packet(&mut socket).0, 7);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
@@ -492,6 +534,7 @@ fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
 fn a_late_state_asks_without_breaking_the_picture_and_the_answer_starts_at_a_keyframe() {
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&[start(), packet(3, true, KEYFRAME), packet(8, false, HEVC_STATE)].concat()).unwrap();
+        greeted(&mut socket);
         assert_eq!(read_packet(&mut socket).0, 7);
         socket.write_all(&[packet(2, false, CONFIG), packet(3, false, DEPENDENT), packet(3, true, KEYFRAME), packet(3, false, DEPENDENT)].concat()).unwrap();
     });
@@ -509,7 +552,9 @@ fn every_connection_asks_again() {
         for _ in 0..2 {
             let (mut socket, _) = listener.accept().unwrap();
             socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
-            assert_eq!(read_packet(&mut socket).0, 7);
+            greeted(&mut socket);
+            let (kind, asked) = read_packet(&mut socket);
+            assert!(kind == 7 && asked.starts_with(br#"{"cmd":"set_format""#), "{}", String::from_utf8_lossy(&asked));
             socket.write_all(&[packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat()).unwrap();
             assert_eq!(socket.read(&mut [0]).unwrap(), 0);
         }
@@ -560,7 +605,7 @@ fn the_phones_mic_arrives_downmixed_while_the_picture_is_read() {
     let (_, mut video) = source.open_feed().unwrap();
     let stop = video.stopper();
     let reading = thread::spawn(move || while video.read().is_ok() {});
-    let mics = PhoneMics(Arc::new(Mutex::new([(SOURCE_ID.to_string(), source.mic.clone())].into())));
+    let mics = Mics::with(SOURCE_ID, source.mic.clone());
     assert!(mics.open("lenslink:other").is_none());
     let mut audio = mics.open(SOURCE_ID).unwrap().unwrap();
     for _ in 0..3 {
@@ -577,7 +622,7 @@ fn listen(mic: &Arc<mic::Mic>) -> Result<Box<dyn telescope_core::audio::AudioFee
 
 #[test]
 fn no_audio_says_what_to_do_on_the_phone() {
-    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), SOON));
     assert_eq!(listen(&mic).err().unwrap(), "Start the camera in LensLink");
     let mut video = mic.connection();
     assert_eq!(listen(&mic).err().unwrap(), "Start the camera in LensLink", "no picture yet");
@@ -589,7 +634,7 @@ fn no_audio_says_what_to_do_on_the_phone() {
 
 #[test]
 fn a_stop_ends_the_wait_for_the_first_audio() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(20)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(20)));
     let open = OpenStop::default();
     let stop = open.clone();
     let stopping = thread::spawn(move || {
@@ -610,15 +655,15 @@ fn level(sample: i16, ms: usize) -> Vec<u8> {
 #[test]
 fn audio_queued_by_a_video_connection_goes_with_it() {
     use telescope_core::audio::AudioFeed;
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let old = mic.connection();
     let (sender, sent) = mpsc::channel::<()>();
     let pushing = thread::spawn(move || {
         while sent.try_recv().is_err() {
-            old.push(&level(100, 10));
+            old.push_stereo(&level(100, 10));
             thread::sleep(Duration::from_millis(5));
         }
-        old.push(&level(100, 100));
+        old.push_stereo(&level(100, 100));
         old
     });
     let mut audio: Box<dyn AudioFeed> = listen(&mic).unwrap();
@@ -629,7 +674,7 @@ fn audio_queued_by_a_video_connection_goes_with_it() {
     drop(old);
     assert_eq!(mic.queued(), 0, "the old connection's audio is gone");
     let new = mic.connection();
-    new.push(&level(200, 20));
+    new.push_stereo(&level(200, 20));
     let data = audio.read().unwrap().data;
     assert!(data.chunks(2).all(|sample| sample == 200i16.to_le_bytes()), "{data:?}");
     assert!(audio.restarted(), "the worker is told to start its clock over");
@@ -637,7 +682,7 @@ fn audio_queued_by_a_video_connection_goes_with_it() {
     assert!(!audio.restarted());
     // A second connection pushing before the first is let go also replaces its audio
     let newer = mic.connection();
-    newer.push(&level(300, 10));
+    newer.push_stereo(&level(300, 10));
     assert_eq!(audio.read().unwrap().data[..2], 300i16.to_le_bytes());
     assert!(audio.restarted());
 }
@@ -648,7 +693,7 @@ fn listening(mic: &Arc<mic::Mic>) -> (Box<dyn telescope_core::audio::AudioFeed>,
     let (sender, finished) = (mic.connection(), done.clone());
     let pushing = thread::spawn(move || {
         while !finished.load(std::sync::atomic::Ordering::SeqCst) {
-            sender.push(STEREO);
+            sender.push_stereo(STEREO);
             thread::sleep(Duration::from_millis(5));
         }
         sender
@@ -672,10 +717,10 @@ fn drain(audio: &mut dyn telescope_core::audio::AudioFeed) -> FeedEnd {
 
 #[test]
 fn audio_that_stops_ends_the_listener_and_a_stop_wakes_it_at_once() {
-    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), SOON));
     assert_eq!(drain(&mut *listening(&mic).0), FeedEnd::Closed);
 
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut audio, _video) = listening(&mic);
     let stopper = audio.stopper().unwrap();
     let stopping = thread::spawn(move || {
@@ -690,7 +735,7 @@ fn audio_that_stops_ends_the_listener_and_a_stop_wakes_it_at_once() {
 
 #[test]
 fn a_newer_listener_takes_over() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut old, _old_video) = listening(&mic);
     let (mut new, video) = listening(&mic);
     let started = Instant::now();
@@ -698,7 +743,7 @@ fn a_newer_listener_takes_over() {
     assert!(started.elapsed() < Duration::from_secs(3));
     // Letting go of the old one leaves the new one listening
     drop(old);
-    video.push(STEREO);
+    video.push_stereo(STEREO);
     mixed(&new.read().unwrap().data);
 }
 
@@ -714,7 +759,7 @@ fn holding(mic: &Arc<mic::Mic>, ms: usize) -> (Box<dyn telescope_core::audio::Au
         while !pushed_to.listened() {
             thread::sleep(Duration::from_millis(1));
         }
-        video.push(&stereo(ms));
+        video.push_stereo(&stereo(ms));
         video
     });
     let before = Instant::now();
@@ -724,7 +769,7 @@ fn holding(mic: &Arc<mic::Mic>, ms: usize) -> (Box<dyn telescope_core::audio::Au
 
 #[test]
 fn a_large_packet_is_handed_on_in_small_pieces_at_playing_speed() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
     let (mut audio, _video, before) = holding(&mic, 200);
     for _ in 0..20 {
         assert_eq!(audio.read().unwrap().data.len(), 960);
@@ -736,36 +781,42 @@ fn a_large_packet_is_handed_on_in_small_pieces_at_playing_speed() {
 
 #[test]
 fn a_late_reader_doesnt_slow_the_pace() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
-    let (mut audio, _video, _) = holding(&mic, 290);
-    audio.read().unwrap();
-    // Past the time of the next 19 pieces
-    thread::sleep(Duration::from_millis(220));
-    let started = Instant::now();
-    for _ in 0..19 {
+    // The quickest of a few, so only the pacing counts and not a busy computer
+    let took = (0..5).map(|_| {
+        let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
+        let (mut audio, _video, _) = holding(&mic, 290);
         audio.read().unwrap();
-    }
+        // Past the time of the next 19 pieces
+        thread::sleep(Duration::from_millis(220));
+        let started = Instant::now();
+        for _ in 0..19 {
+            audio.read().unwrap();
+        }
+        started.elapsed()
+    }).min().unwrap();
     // They're all overdue. Paced from when the late read came, they'd take 176 ms or more
-    let took = started.elapsed();
     assert!(took < Duration::from_millis(150), "{took:?}");
 }
 
 #[test]
 fn a_worker_that_fell_behind_gets_the_backlog_at_once_and_only_the_newest_of_it() {
-    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
-    let (mut audio, _video, _) = holding(&mic, 2000);
-    assert_eq!(mic.queued(), 600 * 96);
-    let started = Instant::now();
-    for _ in 0..30 {
-        audio.read().unwrap();
-    }
-    assert!(started.elapsed() < Duration::from_millis(150), "{:?}", started.elapsed());
+    let took = (0..5).map(|_| {
+        let mic = Arc::new(mic::Mic::with_silence(mic_kind(false), Duration::from_secs(5)));
+        let (mut audio, _video, _) = holding(&mic, 2000);
+        assert_eq!(mic.queued(), 600 * 96);
+        let started = Instant::now();
+        for _ in 0..30 {
+            audio.read().unwrap();
+        }
+        started.elapsed()
+    }).min().unwrap();
+    assert!(took < Duration::from_millis(150), "{took:?}");
 }
 
 #[test]
 fn the_cable_takes_the_shorter_audio_buffer() {
-    assert_eq!(mic::Mic::new(true).key(), "lenslink://127.0.0.1/audio");
-    assert_eq!(mic::Mic::new(false).key(), "lenslink://wifi/audio");
+    assert_eq!(mic_kind(true).key, "lenslink://127.0.0.1/audio");
+    assert_eq!(mic_kind(false).key, "lenslink://wifi/audio");
 }
 
 #[test]

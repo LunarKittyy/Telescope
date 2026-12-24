@@ -11,9 +11,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 use telescope_core::balance::{Balance, Lane, Place};
 use telescope_core::image::SparePool;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
+use telescope_core::frame::{Composition, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PersonCut, PixelFormat, Touch};
 use crate::surface_fit::{self, SurfacePicture};
 use telescope_core::media::{unpack_camera_fit, FramePipeline, PipelineFrame, StagedStep};
+use telescope_core::orientation::Orientation;
 use telescope_core::stats::{SourceStats, Timer};
 use telescope_core::time::{monotonic_ns, span};
 
@@ -94,6 +95,8 @@ struct Entry {
     stage: FrameStage,
     kind: Kind,
     fails: u32,
+    /// It said it has nothing to do for now (CpuStep::idle), asked at the start of each frame.
+    idle: bool,
     /// Its shader won't build here, so a step with a CPU way stays on that.
     no_shader: bool,
     /// Its CPU half has no pictures for the shader (it said so on the first ask), so it isn't asked again.
@@ -107,9 +110,37 @@ struct Entry {
 }
 
 impl Entry {
-    fn new(owner: String, stage: FrameStage, step: FrameStep, timer: Option<Arc<Timer>>) -> Entry {
+    fn new(owner: String, stage: FrameStage, step: FrameStep, timer: Option<Arc<Timer>>, source: Option<&str>) -> Entry {
         let kind = Kind::of(step);
-        Entry { owner, stage, sig: kind.slot_ref().map(|s| s.signature()), kind, fails: 0, no_shader: false, no_textures: false, has_textures: false, timer }
+        let mut entry = Entry { owner, stage, sig: kind.slot_ref().map(|s| s.signature()), kind, fails: 0, idle: false, no_shader: false, no_textures: false, has_textures: false, timer };
+        entry.idle = entry.idle_on(source, false);
+        entry
+    }
+
+    /// What it answers for this stream and a frame that carries a cut-out or not.
+    fn idle_on(&self, source: Option<&str>, cut_out: bool) -> bool {
+        match &self.kind {
+            Kind::Cpu(step) | Kind::Either(_, step) => catch_unwind(AssertUnwindSafe(|| step.idle(source, cut_out))).unwrap_or(false),
+            Kind::Shader(_) => false,
+        }
+    }
+
+    /// Whether frames go by without this step: it failed too often, or has nothing to do for now.
+    fn left_out(&self) -> bool {
+        self.idle || self.skipped()
+    }
+
+    /// How it turns the picture when that is all it does, for a decoder's picture that stays on the card (Linux, where the card's passes can read it turned).
+    fn turns(&self) -> Option<Orientation> {
+        match &self.kind {
+            Kind::Cpu(step) if cfg!(target_os = "linux") => step.turns(),
+            _ => None,
+        }
+    }
+
+    /// Left out of what decides where the picture is worked on: no part of this frame, or a turn that comes with whatever the next step or the card's own pass does.
+    fn passes_through(&self) -> bool {
+        self.left_out() || self.turns().is_some()
     }
 
     fn skipped(&self) -> bool {
@@ -137,6 +168,11 @@ impl Entry {
     fn textures_from_memory(&self) -> bool {
         let Kind::Either(_, cpu) = &self.kind else { return false };
         !self.no_textures && (self.has_textures || catch_unwind(AssertUnwindSafe(|| cpu.card_textures_offered())).ok().flatten() == Some(true))
+    }
+
+    /// Whether this step lays other streams' pictures into this one's (CpuStep::composes), which the card can do for it.
+    fn composes(&self, source_id: &str) -> bool {
+        matches!(&self.kind, Kind::Cpu(step) if catch_unwind(AssertUnwindSafe(|| step.composes(source_id))).unwrap_or(false))
     }
 
     /// Whether this step puts a picture of its own over the whole frame, so what runs before it on this frame is thrown away.
@@ -175,9 +211,38 @@ const SPARE_POOL_FRAMES: usize = 2;
 /// Frames between two looks at what a frame costs.
 const TALLY_FRAMES: u32 = 300;
 
+/// How long a stream's shader clock runs before it goes back, past the first lap.
+const SHADER_LAP_NS: u64 = 2 * 3600 * 1_000_000_000;
+
+/// A stream's age as the f32 seconds a shader gets. An f32 moves in steps of a 60 fps frame after a day and a half, so from four hours on it repeats the hours from two to four.
+fn shader_seconds(age_ns: u64) -> f32 {
+    let ns = if age_ns < 2 * SHADER_LAP_NS { age_ns } else { SHADER_LAP_NS + age_ns % SHADER_LAP_NS };
+    (ns as f64 / 1e9) as f32
+}
+
+/// This stream's own picture on the card before it was laid out.
+enum Own {
+    /// What this stream's steps made of it.
+    Held(Box<Held>),
+    /// The decoder's, read where it was.
+    Decoders(Box<PipelineFrame>),
+}
+
+/// What came of a step that lays pictures out (CpuStep::compose) on this frame.
+struct Laid {
+    step: usize,
+    /// This stream's own picture from before, as the card holds it and as the frame in hand was; None when the step left the frame alone.
+    own: Option<(Own, Frame)>,
+    /// What stands in for the own picture when it can't be read back: dark once something was hidden in it on the card.
+    fallback: gpu::LandingFailure,
+    /// A later step changed the picture, so what goes out isn't the step's any more.
+    changed: bool,
+}
+
 /// What one frame is doing on the card while the steps run.
 #[derive(Default)]
 struct Chain {
+    laid: Option<Laid>,
     held: Option<Held>,
     /// Shader steps recorded on held that nobody has read back yet, so the frame in hand is behind.
     ahead: Vec<usize>,
@@ -282,6 +347,8 @@ pub struct Pipeline {
     balance: Lane,
     /// The size of the last picture through the steps.
     size: (u32, u32),
+    /// The stream the frames come from, None before the first one.
+    source: Option<String>,
     /// The card failed a frame: steps that can run on the CPU stay there until the next stream, whatever the balance says.
     card_lost: bool,
     deferred_failed: Arc<AtomicBool>,
@@ -313,6 +380,8 @@ pub struct Pipeline {
     trial: Option<(std::thread::JoinHandle<()>, Arc<AtomicBool>)>,
     /// Whether the stream's decoder has left pictures on the card this card can take in.
     card_decoder: bool,
+    /// What laying pictures out on the card keeps from one frame to the next.
+    composed: gpu::Composed,
 }
 
 impl Drop for Pipeline {
@@ -343,7 +412,7 @@ impl Pipeline {
 
     /// One that listens to this balance instead of the app's, so tests of the card don't move each other's steps.
     pub fn with_balance(balance: Arc<Balance>) -> Pipeline {
-        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false };
+        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false, composed: gpu::Composed::default() };
         // Asked before the first picture, which sizes the decoder's pool: a stream with no steps yet takes them in on the card
         pipeline.note_surface_wish();
         pipeline
@@ -377,13 +446,21 @@ impl Pipeline {
         // What the CPU does this frame that the card would have done, for the balance: the decoder's copy off the card (noted on the frame
         // when the card's way would have spared it) and making a surface's picture ready in memory, when the first step would have taken
         // the picture on the card
-        let card_takes_it = self.steps.iter().find(|e| !e.skipped()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory());
+        self.note_idle(ctx.source_id());
+        let card_takes_it = self.steps.iter().find(|e| !e.passes_through()).is_none_or(|e| matches!(e.kind, Kind::Either(..)) && !e.textures_from_memory() || self.lays_on_card(e));
         let mut cpu_ns = frame.copied_off_card().filter(|_| card_takes_it).unwrap_or(0);
         // A picture of another size costs the CPU something else
-        if (frame.width, frame.height) != self.size {
-            self.size = (frame.width, frame.height);
+        let size = (frame.width, frame.height);
+        if size != self.size {
+            let pixels = |(w, h): (u32, u32)| u64::from(w) * u64::from(h);
+            let smaller = pixels(size) < pixels(self.size);
+            self.size = size;
             self.balance.work_changed();
+            if smaller {
+                self.balance.ask_again();
+            }
         }
+        let planar = frame.format == PixelFormat::I420;
         // A plain stream's picture stays on the card for a smaller camera, which takes it scaled there (surface_fit)
         let keep_fit = matches!(finish, Finish::Card) && self.fit_wanted() && self.camera_size().is_some_and(|(w, h)| frame.surface().is_some_and(|s| s.can_fit(w, h)));
         if frame.surface().is_some() && !self.starts_on_card() && !keep_fit {
@@ -397,7 +474,7 @@ impl Pipeline {
             self.balance.set_interval(1_000_000_000 / fps as u64);
         }
         let started = *self.started_ns.get_or_insert_with(monotonic_ns);
-        let time = monotonic_ns().saturating_sub(started) as f32 / 1e9;
+        let time = shader_seconds(monotonic_ns().saturating_sub(started));
         // A step that builds a new frame stays on this one: person masks are worked out once per number, and the camera's time is the same picture's
         let (number, capture_ns) = (frame.number, frame.capture_ns);
         let began = monotonic_ns();
@@ -422,6 +499,10 @@ impl Pipeline {
                 self.drop_card_work(&mut chain);
                 break;
             }
+            // One that hides may have woken up since this frame began, so only what it says now counts
+            if self.steps[i].idle && !self.steps[i].hides() || self.steps[i].idle_on(Some(ctx.source_id()), frame.alpha().is_some()) {
+                continue;
+            }
             if self.steps[i].skipped() {
                 if self.steps[i].hides() {
                     // Skipped for failing too often, which can't mean the room shows: the card's copy goes with the picture
@@ -443,19 +524,36 @@ impl Pipeline {
             let mut mask_space = frame.mask_space;
             let step_began = timing.then(monotonic_ns);
             let down_before = chain.down_ns;
-            let either = matches!(self.steps[i].kind, Kind::Either(..)) && !self.steps[i].no_shader && !self.card_lost;
-            if either && !(on_card && self.gpu().is_some()) {
-                self.ready_on_card(i);
+            // The decoder's picture stays where it is and is read turned from now on
+            let turned = self.steps[i].turns().filter(|_| chain.held.is_none() && Gpu::importable(&frame));
+            // Any other format is the processor's, and opening the card for it would only hold the picture up
+            let lays = frame.format == PixelFormat::I420 && self.lays_on_card(&self.steps[i]);
+            let either = (lays || matches!(self.steps[i].kind, Kind::Either(..)) && !self.steps[i].no_shader) && !self.card_lost;
+            if let (Some(way), Kind::Cpu(step)) = (turned, &mut self.steps[i].kind) {
+                frame = way.of_surface(&frame);
+                step.card_frame(&mut frame);
+            } else if either && !(on_card && self.gpu().is_some()) {
+                if !lays {
+                    self.ready_on_card(i);
+                }
                 let began = monotonic_ns();
                 self.run_cpu(i, &mut frame, &mut chain, ctx);
                 // Bringing down what a step that only runs on the card made is the card's, whichever way this one runs
                 cpu_ns += monotonic_ns().saturating_sub(began).saturating_sub(chain.down_ns - down_before);
                 off_card = true;
+            } else if lays && either {
+                chain.movable = true;
+                self.lay_out(i, &mut frame, &mut chain, ctx);
             } else if either || matches!(self.steps[i].kind, Kind::Shader(_)) {
                 chain.movable |= either;
                 self.run_shader(i, &mut frame, &mut chain, ctx, time);
             } else {
+                let began = monotonic_ns();
                 self.run_cpu(i, &mut frame, &mut chain, ctx);
+                // The card would have turned the picture on its way
+                if card_takes_it && self.card_decoder && self.steps[i].turns().is_some() {
+                    cpu_ns += monotonic_ns().saturating_sub(began).saturating_sub(chain.down_ns - down_before);
+                }
             }
             if let (Some(began), Some(timer)) = (step_began, &self.steps[i].timer) {
                 // Bringing the picture down from the card is the card's cost (the readback figure), not this step's
@@ -486,26 +584,61 @@ impl Pipeline {
             frame.mask_space = mask_space;
         }
         // No step took the decoder's picture: it is converted on the card into the camera's format, and only that comes down
-        if chain.held.is_none() && !chain.withheld && !ctx.stopped() && Gpu::importable(&frame) && self.plain_on_card() {
-            self.lift_plain(&frame, &mut chain);
-            chain.movable |= chain.plain;
-        }
         let mut picture = None;
-        if matches!(finish, Finish::Card) && chain.pending() && !ctx.stopped() {
+        if chain.held.is_none() && !chain.withheld && !ctx.stopped() && Gpu::importable(&frame) && self.plain_on_card() {
+            // Whole and at the camera's size, it goes there from where the card puts it
+            if matches!(finish, Finish::Card) && self.camera_size() == Some((frame.width, frame.height)) {
+                picture = self.pack_plain(&frame, ctx);
+            }
+            // One that may stay on the card waits there until somebody uses it
+            match self.gpu().filter(|gpu| picture.is_none() && matches!(finish, Finish::Card) && !gpu.is_lost() && !gpu.is_software()) {
+                Some(gpu) => picture = self.later(&gpu, &frame).picture().cloned(),
+                None if picture.is_none() => {
+                    self.lift_plain(&frame, &mut chain);
+                    chain.movable |= chain.plain;
+                }
+                None => {}
+            }
+        }
+        if picture.is_none() && matches!(finish, Finish::Card) && chain.pending() && !ctx.stopped() {
             let gpu = self.gpu.clone().flatten().unwrap();
-            match gpu.submit_held(chain.held.as_mut().unwrap(), &mut self.pacing, &|| ctx.stopped()) {
-                Ok(()) => {
+            // A layout at the camera's size goes there from where the card puts it, made in the same go
+            let to_camera = matches!(&chain.laid, Some(Laid { own: Some(_), .. })) && frame.alpha().is_none() && self.camera_size() == Some((frame.width, frame.height));
+            let held = chain.held.as_mut().unwrap();
+            let sent = if to_camera { gpu.pack_held(held, &|| ctx.stopped()) } else { Ok(None) };
+            let packed = sent.and_then(|packed| match packed {
+                Some(packed) => Ok(Some(packed)),
+                None => gpu.submit_held(held, &mut self.pacing, &|| ctx.stopped()).map(|()| None),
+            });
+            match packed {
+                Ok(packed) => {
                     let waited = chain.held.as_mut().unwrap().take_waited();
                     if chain.movable {
                         self.balance.note_wait(waited);
                     }
                     let hides = chain.ahead.iter().any(|&i| self.steps[i].hides());
                     let fallback = if hides { gpu::LandingFailure::Dark } else { gpu::LandingFailure::LastGood };
+                    // The last good picture of a layout that never came down is the stream's own from before it
+                    let before = match &chain.laid {
+                        Some(Laid { step, own: Some((_, before)), .. }) if chain.ahead.contains(step) => {
+                            let mut before = before.clone();
+                            before.clear_alpha();
+                            before
+                        }
+                        _ => frame.clone(),
+                    };
                     for i in chain.ahead.drain(..) {
                         self.steps[i].fails = 0;
                     }
                     chain.plain = false;
-                    picture = Some(Arc::new(gpu::CardFrame::new(gpu, chain.held.take().unwrap(), frame.clone(), fallback, self.deferred_failed.clone(), chain.movable.then(|| self.balance.clone()))) as Arc<dyn telescope_core::media::CardPicture>);
+                    let held = chain.held.take().unwrap();
+                    picture = Some(match packed {
+                        Some(packed) => {
+                            gpu.put_down(held);
+                            packed
+                        }
+                        None => Arc::new(gpu::CardFrame::new(gpu, held, before, fallback, self.deferred_failed.clone(), chain.movable.then(|| self.balance.clone()))),
+                    });
                 }
                 Err(why) => self.card_failed(&why, &mut chain, &mut frame, ctx, &gpu),
             }
@@ -526,7 +659,7 @@ impl Pipeline {
             self.balance.note_wait(chain.waited_ns);
         }
         // A plain stream that would convert on the card but was moved off it tries the card again like a step with both ways
-        off_card |= !on_card && self.card_decoder && !self.card_lost && plain_allowed() && self.no_steps_run();
+        off_card |= !on_card && self.card_decoder && !self.card_lost && plain_allowed() && self.only_turned();
         if off_card {
             self.balance.note_cpu(cpu_ns);
             if !self.was_off_card && ON_THE_CARD.load(Ordering::SeqCst) <= 1 {
@@ -534,14 +667,129 @@ impl Pipeline {
                     gpu.release_idle();
                 }
             }
-            self.try_card(&frame);
+            self.try_card(&frame, planar, ctx);
         }
         self.was_off_card = off_card;
         self.count(chain.ups, chain.downs);
         self.applied = self.hiding.clone();
         self.note_surface_wish();
         span("pipeline", began);
-        PipelineFrame::new(frame, picture)
+        let out = PipelineFrame::new(frame, picture);
+        if !ctx.stopped() {
+            self.tell_laid(chain.laid.take(), &out);
+            self.tell_finished(&out, ctx);
+        }
+        out
+    }
+
+    /// The decoder's picture, to be made into the camera's format on the card once somebody uses it.
+    fn later(&self, gpu: &Arc<Gpu>, frame: &Frame) -> PipelineFrame {
+        PipelineFrame::new(frame.clone(), Some(Arc::new(gpu::LaterFrame::new(gpu.clone(), frame.clone(), self.deferred_failed.clone(), Some(self.balance.clone())))))
+    }
+
+    /// Whether this step's layouts are drawn on the card when the balance has work there.
+    fn lays_on_card(&self, entry: &Entry) -> bool {
+        let card = match &self.gpu {
+            Some(Some(gpu)) => !gpu.is_lost() && !gpu.is_software(),
+            Some(None) => false,
+            None => true,
+        };
+        card && !self.card_lost && plain_allowed() && !entry.skipped() && self.source.as_deref().is_some_and(|source| entry.composes(source))
+    }
+
+    /// Runs a step that lays pictures out on the card, which keeps the result at the layout's size; what the card can't draw the same goes through the step on the processor.
+    fn lay_out(&mut self, i: usize, frame: &mut Frame, chain: &mut Chain, ctx: &dyn FrameContext) {
+        let Some(gpu) = self.gpu().filter(|gpu| !gpu.is_lost() && !gpu.is_software()) else { return self.run_cpu(i, frame, chain, ctx) };
+        let step = self.steps[i].kind.cpu();
+        let (scene, size, mut pictures) = match catch_unwind(AssertUnwindSafe(|| step.compose(frame, ctx))).unwrap_or(Composition::Process) {
+            Composition::Draw { scene, size, pictures } => (scene, size, pictures),
+            Composition::Leave => {
+                chain.laid = Some(Laid { step: i, own: None, fallback: gpu::LandingFailure::LastGood, changed: false });
+                return;
+            }
+            Composition::Process => return self.run_cpu(i, frame, chain, ctx),
+        };
+        // The decoder's picture with no step on it is read where it is, like the other streams' are
+        let decoders = (chain.held.is_none() && Gpu::importable(frame)).then(|| self.later(&gpu, frame));
+        if let Some(own) = &decoders {
+            pictures.push((ctx.source_id().to_string(), own.clone()));
+        } else if chain.held.is_none() {
+            match gpu.lift_with(frame, false) {
+                Ok(held) => {
+                    chain.ups += !held.was_imported() as u32;
+                    chain.held = Some(held);
+                }
+                Err(why) => {
+                    self.lost_card(&why);
+                    return self.run_cpu(i, frame, chain, ctx);
+                }
+            }
+        }
+        let composed = gpu.compose(&scene, size, frame, chain.held.as_mut().map(|held| (ctx.source_id(), held)), &pictures, &mut self.composed);
+        match composed {
+            Ok(laid) => {
+                let own = match (chain.held.replace(laid), decoders) {
+                    (Some(held), _) => Own::Held(Box::new(held)),
+                    (None, Some(picture)) => Own::Decoders(Box::new(picture)),
+                    (None, None) => unreachable!("a layout has this stream's picture"),
+                };
+                let mut now = frame.without_pixels();
+                (now.width, now.height, now.phone_share, now.phone_lens) = (size.0, size.1, None, None);
+                now.clear_alpha();
+                let hidden = chain.ahead.iter().any(|&i| self.steps[i].hides());
+                let fallback = if hidden { gpu::LandingFailure::Dark } else { gpu::LandingFailure::LastGood };
+                chain.laid = Some(Laid { step: i, own: Some((own, std::mem::replace(frame, now))), fallback, changed: false });
+                chain.plain = false;
+                chain.ahead.push(i);
+            }
+            Err(why) => {
+                self.card_failed(&why, chain, frame, ctx, &gpu);
+                self.run_cpu(i, frame, chain, ctx);
+            }
+        }
+    }
+
+    /// Hands the step that laid pictures out this stream's own picture from before, and the one that goes out while it is still the step's.
+    fn tell_laid(&mut self, laid: Option<Laid>, out: &PipelineFrame) {
+        let Some(Laid { step, own, fallback, changed }) = laid else { return };
+        let own = match (own, self.gpu.clone().flatten()) {
+            (Some((Own::Decoders(picture), _)), _) => *picture,
+            (Some((Own::Held(held), before)), Some(gpu)) => PipelineFrame::new(before.clone(), Some(Arc::new(gpu::CardFrame::new(gpu, *held, before, fallback, self.deferred_failed.clone(), None)))),
+            // Left alone, it is the stream's own as long as nothing else changed it
+            _ if changed => return,
+            _ => out.clone(),
+        };
+        let step = self.steps[step].kind.cpu();
+        let _ = catch_unwind(AssertUnwindSafe(|| step.composed(own, (!changed).then_some(out))));
+    }
+
+    /// Shows the finished picture to the steps that take it as it goes out (CpuStep::finished).
+    fn tell_finished(&mut self, out: &PipelineFrame, ctx: &dyn FrameContext) {
+        for entry in self.steps.iter_mut().filter(|e| !e.skipped()) {
+            if let Kind::Cpu(step) = &mut entry.kind {
+                let _ = catch_unwind(AssertUnwindSafe(|| step.finished(out, ctx)));
+            }
+        }
+    }
+
+    /// Asks every step whether it has something to do on this stream. One that woke up or went idle changes what a frame costs, as new steps would.
+    fn note_idle(&mut self, source: &str) {
+        if self.source.as_deref() != Some(source) {
+            self.source = Some(source.to_string());
+        }
+        let mut changed = false;
+        for entry in &mut self.steps {
+            let idle = entry.idle_on(Some(source), false);
+            changed |= std::mem::replace(&mut entry.idle, idle) != idle;
+        }
+        if changed {
+            self.balance.work_changed();
+        }
+    }
+
+    /// Whether the card reads chroma the way the CPU does: when any step that runs has a CPU way that takes it by its block, so both ways see the same colours.
+    fn block_chroma(&self) -> bool {
+        self.steps.iter().any(|e| !e.idle && matches!(&e.kind, Kind::Either(_, cpu) if cpu.card_block_chroma()))
     }
 
     fn timer_of(&self, owner: &str) -> Option<Arc<Timer>> {
@@ -614,6 +862,7 @@ impl Pipeline {
         if ctx.stopped() {
             // Stop is waiting on this frame: it isn't worth the CPU's work, the card isn't to blame, and what it was missing mustn't go out as it is
             chain.ahead.clear();
+            chain.laid = None;
             chain.plain = false;
             if let Some(held) = chain.held.take() {
                 gpu.put_down(held);
@@ -628,6 +877,15 @@ impl Pipeline {
     /// The card failed what it was doing for this frame: the frame in hand is the last good one, and what the card did after it is lost with it.
     fn card_failed(&mut self, why: &str, chain: &mut Chain, frame: &mut Frame, ctx: &dyn FrameContext, gpu: &Gpu) {
         let lost: Vec<usize> = std::mem::take(&mut chain.ahead);
+        // A layout lost with the card is drawn again below, from the stream's own picture
+        let laid = chain.laid.take_if(|l| lost.contains(&l.step));
+        let laid_by = laid.as_ref().map(|l| l.step);
+        if let Some((own, before)) = laid.and_then(|l| l.own) {
+            if let Own::Held(held) = own {
+                gpu.put_down(*held);
+            }
+            *frame = before;
+        }
         // A plain picture still has the decoder's in hand, which comes down the CPU's way
         chain.plain = false;
         for &i in &lost {
@@ -641,7 +899,11 @@ impl Pipeline {
         }
         // Steps with a CPU half do their work on the frame in hand now, in order, so this frame isn't missing them; card-only steps stay lost
         for &i in &lost {
-            if matches!(self.steps[i].kind, Kind::Either(..)) {
+            if matches!(self.steps[i].kind, Kind::Either(..)) || laid_by == Some(i) {
+                // The layout keeps the picture it is given, so one that went without a step that hides is dark before it gets there
+                if laid_by == Some(i) && lost.iter().take_while(|&&l| l != i).any(|&l| matches!(self.steps[l].kind, Kind::Shader(_)) && self.steps[l].hides()) {
+                    *frame = neutral((frame.width, frame.height), frame.format, frame);
+                }
                 self.run_cpu(i, frame, chain, ctx);
             }
         }
@@ -676,6 +938,7 @@ impl Pipeline {
     fn drop_card_work(&mut self, chain: &mut Chain) {
         chain.ahead.clear();
         chain.plain = false;
+        chain.laid = None;
         if let (Some(held), Some(gpu)) = (chain.held.take(), self.gpu.clone().flatten()) {
             gpu.put_down(held);
         }
@@ -703,12 +966,12 @@ impl Pipeline {
             None => true,
         };
         let on_card = card && self.balance.place() == Place::Card && !self.card_lost;
-        match self.steps.iter().find(|e| !e.skipped()) {
+        match self.steps.iter().find(|e| !e.passes_through()) {
             None => self.plain_on_card(),
             Some(e) => match &e.kind {
                 Kind::Shader(_) => card,
                 Kind::Either(..) => on_card && !e.no_shader,
-                Kind::Cpu(_) => false,
+                Kind::Cpu(_) => on_card && self.lays_on_card(e),
             },
         }
     }
@@ -724,12 +987,41 @@ impl Pipeline {
             Some(None) => false,
             None => true,
         };
-        card && !self.card_lost && allowed && self.balance.place() == Place::Card && self.no_steps_run()
+        card && !self.card_lost && allowed && self.balance.place() == Place::Card && self.only_turned()
     }
 
-    /// Whether every step is left out (none, or all skipped for failing).
+    /// Whether the picture goes out as it came but for being turned, which the card's own pass does.
+    fn only_turned(&self) -> bool {
+        self.steps.iter().all(Entry::passes_through)
+    }
+
+    /// Whether every step is left out (none, or all skipped for failing or idle).
     fn no_steps_run(&self) -> bool {
-        self.steps.iter().all(Entry::skipped)
+        self.steps.iter().all(Entry::left_out)
+    }
+
+    /// The decoder's picture laid out for the camera on the card (gpu_pack.rs), None when that isn't possible or failed.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    fn pack_plain(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
+        let gpu = self.gpu().filter(|gpu| !gpu.is_lost() && !gpu.is_software())?;
+        match gpu.pack(frame, &|| ctx.stopped()) {
+            Ok(packed) => {
+                self.balance.note_wait(packed.waited_ns);
+                Some(Arc::new(packed))
+            }
+            // The picture goes the usual way instead, and that says when the card itself has failed
+            Err(why) => {
+                log::debug!("A picture wasn't packed on the card: {why}");
+                #[cfg(test)]
+                eprintln!("a picture wasn't packed on the card: {why}");
+                None
+            }
+        }
+    }
+
+    #[cfg(not(all(target_os = "linux", ffmpeg)))]
+    fn pack_plain(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
+        None
     }
 
     /// Takes the decoder's picture in on the card, converted there into I420; anything that stops that leaves it to come down the CPU's way.
@@ -873,6 +1165,7 @@ impl Pipeline {
         }
         // A step that said it only reads and then didn't: the frame in hand wins
         if !std::ptr::eq(Weak::as_ptr(&was), Arc::as_ptr(&frame.data)) {
+            chain.laid.as_mut().into_iter().for_each(|l| l.changed = true);
             self.bring_down(chain, frame, ctx, false);
         }
     }
@@ -884,7 +1177,10 @@ impl Pipeline {
             return self.off_the_card(i, "the graphics card was lost", frame, chain, ctx);
         }
         // A step with a CPU half may have pictures for its shader that it works out on the frame, so that comes first
-        let textures = self.card_textures(i, frame, chain, ctx);
+        let (cut, textures) = match self.card_person(i, frame, ctx, &gpu) {
+            Some((cut, textures)) => (cut, Some(textures)),
+            None => (None, self.card_textures(i, frame, chain, ctx)),
+        };
         // Bringing the picture down for that failed: this frame goes on the CPU from here, with no second wait on the card
         if self.card_lost {
             return self.off_the_card(i, "the graphics card failed a frame", frame, chain, ctx);
@@ -913,6 +1209,7 @@ impl Pipeline {
             entry.fails = STEP_FAILS_BEFORE_SKIP;
             return self.withhold_if_hiding(i, frame, chain, ctx);
         }
+        slot.set_person(cut.map(|cut| (cut, ctx.effort())));
         if let Some(textures) = textures {
             if let Err(why) = slot.set_textures(&gpu, &textures) {
                 // The shader never draws with a picture of the last frame's in place of this one's
@@ -943,8 +1240,7 @@ impl Pipeline {
                 None => {}
             }
         }
-        // Read the way the CPU reads it if any step here has a CPU way that takes chroma by its block, so both ways see the same colours
-        let block_chroma = self.steps.iter().any(|e| matches!(&e.kind, Kind::Either(_, cpu) if cpu.card_block_chroma()));
+        let block_chroma = self.block_chroma();
         let entry = &mut self.steps[i];
         if chain.held.is_none() {
             match gpu.lift_with(frame, block_chroma) {
@@ -962,6 +1258,7 @@ impl Pipeline {
         // A frame that went dark has nothing of the room in it, and the step's last frame has: it starts again from this one
         let shaded = gpu.shade_with(chain.held.as_mut().unwrap(), entry.kind.slot(), time, self.mask.as_ref().filter(|_| masked), !chain.withheld);
         chain.ahead.push(i);
+        chain.laid.as_mut().into_iter().for_each(|l| l.changed = true);
         // What the CPU way would have changed besides the pixels (the view's geometry) goes onto the frame in hand, which lands with the card's picture
         if let Kind::Either(_, cpu) = &mut self.steps[i].kind {
             let _ = catch_unwind(AssertUnwindSafe(|| cpu.card_frame(frame)));
@@ -993,6 +1290,21 @@ impl Pipeline {
             self.run_cpu(i, frame, chain, ctx);
         } else {
             self.shader_failed(i, why, frame, chain, ctx);
+        }
+    }
+
+    /// How the card itself cuts the person out for this step, and the step's other pictures. No cut in it while the card is still getting ready, which leaves the whole picture as the room. None where the CPU half has to find the person.
+    fn card_person(&mut self, i: usize, frame: &Frame, ctx: &dyn FrameContext, gpu: &Arc<Gpu>) -> Option<(Option<PersonCut>, Vec<(String, Frame)>)> {
+        // Only an I420 picture is laid over its room by planes, which the cutout is made for
+        if !vision_on_card() || frame.format != PixelFormat::I420 || frame.width < 2 || frame.height < 2 {
+            return None;
+        }
+        let Kind::Either(_, cpu) = &mut self.steps[i].kind else { return None };
+        let (cut, textures) = catch_unwind(AssertUnwindSafe(|| cpu.card_person(frame, ctx))).ok().flatten()?;
+        match gpu.finds_people() {
+            Some(true) => Some((Some(cut), textures)),
+            Some(false) => None,
+            None => Some((None, textures)),
         }
     }
 
@@ -1071,8 +1383,7 @@ impl Pipeline {
             if !Gpu::importable(frame) {
                 return Small::Whole;
             }
-            let block_chroma = self.steps.iter().any(|e| matches!(&e.kind, Kind::Either(_, cpu) if cpu.card_block_chroma()));
-            match gpu.lift_with(frame, block_chroma) {
+            match gpu.lift_with(frame, self.block_chroma()) {
                 Ok(held) if held.was_imported() => chain.held = Some(held),
                 Ok(held) => {
                     gpu.put_down(held);
@@ -1110,10 +1421,29 @@ impl Pipeline {
         }
     }
 
+    /// How the card would cut the person out for the first step that has it do that, were frames there (see card_person).
+    fn card_cut(&mut self, frame: &Frame, planar: bool, ctx: &dyn FrameContext) -> Option<PersonCut> {
+        if !planar || !vision_on_card() || frame.width < 2 || frame.height < 2 {
+            return None;
+        }
+        self.steps.iter_mut().filter(|e| !e.left_out() && !e.no_shader).find_map(|e| match &mut e.kind {
+            Kind::Either(_, cpu) => catch_unwind(AssertUnwindSafe(|| cpu.card_person(frame, ctx))).ok().flatten().map(|(cut, _)| cut),
+            _ => None,
+        })
+    }
+
     /// While frames stay off the card, sends one of them there now and then to see what it would have waited.
-    fn try_card(&mut self, frame: &Frame) {
+    fn try_card(&mut self, frame: &Frame, planar: bool, ctx: &dyn FrameContext) {
         let Some(gpu) = self.gpu() else { return };
-        let Some(ticket) = self.balance.trial_due() else { return };
+        let Some((ticket, whole)) = self.balance.trial_due() else { return };
+        // Finding the person takes the card far longer than the rest, which a card too slow for it does in no time
+        let cut = self.card_cut(frame, planar, ctx).filter(|_| gpu.finds_people() != Some(false));
+        self.balance.set_heavy(cut.is_some());
+        let cut = cut.filter(|_| whole);
+        if cut.is_some() && gpu.finds_people().is_none() {
+            // Still being made ready, so it is asked again
+            return self.balance.trial_called_off(ticket);
+        }
         let frame = frame.clone();
         let stop = Arc::new(AtomicBool::new(false));
         let done = Trial(self.balance.clone(), ticket, None, stop.clone());
@@ -1121,7 +1451,12 @@ impl Pipeline {
         let trial = move || {
             // Taken whole here: a closure would only capture the field it writes, and the rest would drop now
             let mut done = done;
-            match gpu.trial(&frame, &|| called_off.load(Ordering::SeqCst)) {
+            let cancel = || called_off.load(Ordering::SeqCst);
+            let tried = match &cut {
+                Some(cut) => gpu.trial_with_person(&frame, cut, &cancel),
+                None => gpu.trial(&frame, &cancel),
+            };
+            match tried {
                 Ok(waited) => done.2 = Some(waited),
                 Err(why) if called_off.load(Ordering::SeqCst) => log::debug!("The graphics card trial was called off: {why}"),
                 Err(why) => log::warn!("Couldn't try the graphics card: {why}"),
@@ -1247,6 +1582,9 @@ impl FrameContext for SmallVision<'_> {
     fn entry_epoch(&self) -> Option<u64> {
         self.inner.entry_epoch()
     }
+    fn leave(&self) -> Option<telescope_core::media::Leave> {
+        self.inner.leave()
+    }
     fn stopped(&self) -> bool {
         self.inner.stopped()
     }
@@ -1267,6 +1605,9 @@ impl FrameContext for SmallVision<'_> {
     }
     fn background_mask_at(&self, _frame: &Frame, w: usize, h: usize, high_quality: bool) -> Option<Arc<Vec<u8>>> {
         self.inner.background_mask_at(self.small, w, h, high_quality)
+    }
+    fn small_picture(&self) -> Option<&Frame> {
+        Some(self.small)
     }
     fn colour_preview(&self, frame: &Frame) -> Frame {
         self.inner.colour_preview(frame)
@@ -1301,7 +1642,7 @@ fn sound(frame: &Frame) -> bool {
 
 impl FramePipeline for Pipeline {
     fn set_steps(&mut self, steps: Vec<StagedStep>) {
-        let mut entries: Vec<Entry> = steps.into_iter().map(|s| Entry::new(s.owner.clone(), s.stage, s.step, self.timer_of(&s.owner))).collect();
+        let mut entries: Vec<Entry> = steps.into_iter().map(|s| Entry::new(s.owner.clone(), s.stage, s.step, self.timer_of(&s.owner), self.source.as_deref())).collect();
         // A step that keeps its last frame (denoising over time) and comes again with other settings goes on from it
         let mut old: Vec<Option<&Entry>> = self.steps.iter().map(Some).collect();
         for entry in &entries {
@@ -1323,13 +1664,18 @@ impl FramePipeline for Pipeline {
         let (mut old, kept): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut self.steps).into_iter().partition(|e| e.owner == owner);
         self.steps = kept;
         let timer = self.timer_of(owner);
-        let mut fresh: Vec<Entry> = steps.into_iter().map(|step| Entry::new(owner.to_string(), stage, step, timer.clone())).collect();
+        let mut fresh: Vec<Entry> = steps.into_iter().map(|step| Entry::new(owner.to_string(), stage, step, timer.clone(), self.source.as_deref())).collect();
         adopt_shaders(&mut fresh, &mut old);
         // First within the stage, where the window's own steps go
         let at = self.steps.iter().position(|e| e.stage >= stage).unwrap_or(self.steps.len());
         self.steps.splice(at..at, fresh);
         self.steps_changed();
         self.note_geometry();
+    }
+
+    fn set_source(&mut self, source_id: &str) {
+        self.note_idle(source_id);
+        self.note_surface_wish();
     }
 
     fn surface_wish(&self) -> Option<Arc<AtomicBool>> {
@@ -1359,7 +1705,7 @@ impl FramePipeline for Pipeline {
         let mut applied = (*self.applied).clone();
         let (number, capture_ns) = (frame.number, frame.capture_ns);
         let started = *self.started_ns.get_or_insert_with(monotonic_ns);
-        let time = monotonic_ns().saturating_sub(started) as f32 / 1e9;
+        let time = shader_seconds(monotonic_ns().saturating_sub(started));
         for i in 0..self.steps.len() {
             let stage = self.steps[i].stage;
             if !matches!(stage, FrameStage::Background | FrameStage::Privacy | FrameStage::Cover) {
@@ -1426,6 +1772,9 @@ impl FramePipeline for Pipeline {
             frame.number = number;
             frame.capture_ns = capture_ns;
             self.tap_final(&mut frame, &mut chain, ctx);
+            if !ctx.stopped() {
+                self.tell_finished(&frame.clone().into(), ctx);
+            }
             // A hurried pass left the shaders undone, and a dark frame says nothing of what was done: a step that failed is still to be tried
             if !ctx.hurried() && !self.steps.iter().any(|e| e.fails > 0 && e.hides()) {
                 self.applied = self.hiding.clone();
@@ -1436,6 +1785,18 @@ impl FramePipeline for Pipeline {
 
     fn is_empty(&self) -> bool {
         self.steps.is_empty()
+    }
+
+    fn hiding(&self, ctx: &dyn FrameContext) -> Vec<(String, FrameStage)> {
+        let hides = |e: &&Entry| e.hides() && !e.idle_on(Some(ctx.source_id()), false) && (e.skipped() || match &e.kind {
+            Kind::Cpu(step) | Kind::Either(_, step) => catch_unwind(AssertUnwindSafe(|| step.touch(ctx))).unwrap_or(Touch::Changes) != Touch::Nothing,
+            Kind::Shader(_) => true,
+        });
+        self.steps.iter().filter(hides).map(|e| (e.owner.clone(), e.stage)).collect()
+    }
+
+    fn shows_others(&self, source_id: &str) -> bool {
+        !self.steps.iter().any(Entry::covers) && self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
     }
 
     fn forget_history(&mut self) {
@@ -1457,7 +1818,7 @@ impl FramePipeline for Pipeline {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
     use telescope_core::frame::{Alpha, PixelFormat, ShaderStep};
 
     pub(crate) struct NoContext;
@@ -1532,6 +1893,20 @@ pub(crate) mod tests {
     impl CpuStep for Rebuilds {
         fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
             *frame = grey(frame.width, frame.height, 1);
+        }
+    }
+
+    #[test]
+    fn a_shader_that_moves_is_as_smooth_after_a_week_as_in_the_first_minute() {
+        const FRAME_NS: u64 = 16_666_667;
+        for hours in [0, 1, 4, 24, 24 * 7, 24 * 365] {
+            let start = hours * 3600 * 1_000_000_000 + 60_000_000_000;
+            for i in 0..600 {
+                let step = shader_seconds(start + (i + 1) * FRAME_NS) - shader_seconds(start + i * FRAME_NS);
+                assert!((step - 0.016_667).abs() < 0.001, "{step} s from one frame to the next after {hours} h");
+            }
+            // What a shader does once at the start of a stream never comes again
+            assert!(hours == 0 || shader_seconds(start) >= 3600.0);
         }
     }
 
@@ -1807,6 +2182,37 @@ pub(crate) mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "linux")]
+    fn a_turn_or_flip_goes_along_with_what_the_card_does_next_and_any_other_step_doesnt() {
+        use telescope_core::host::View;
+        let turned = || telescope_core::view_step::steps(&View { rotation: Some(90), flip_h: true, ..View::default() }).into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect::<Vec<_>>();
+        let mut p = Pipeline::new();
+        p.set_steps(turned());
+        assert_eq!(p.steps.len(), 1);
+        assert!(p.only_turned());
+        p.set_steps(turned().into_iter().chain([step("tag", FrameStage::Overlay, Idle)]).collect());
+        assert!(!p.only_turned(), "a step that isn't a turn runs the usual way");
+        p.set_steps(turned().into_iter().chain([step("blur", FrameStage::Privacy, Hides)]).collect());
+        assert!(!p.only_turned());
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_turned_stream_moved_off_the_card_is_measured_so_it_can_go_back() {
+        use telescope_core::host::View;
+        let mut p = Pipeline::new();
+        p.balance = Arc::new(Balance::free()).lane();
+        p.card_decoder = true;
+        p.set_steps(telescope_core::view_step::steps(&View { rotation: Some(90), ..View::default() }).into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect());
+        (0..8).for_each(|_| p.balance.note_wait(50_000_000));
+        assert_eq!((p.balance.place(), p.balance.cpu_cost()), (Place::Cpu, None));
+        for _ in 0..8 {
+            p.process(grey(8, 8, 100).with_copied_off_card(3_000_000), &NoContext);
+        }
+        assert!(p.balance.cpu_cost().is_some_and(|ns| ns >= 3_000_000), "what it costs off the card was heard: {:?}", p.balance.cpu_cost());
+    }
+
+    #[test]
     fn a_background_step_that_is_new_hides_the_frame_a_stalled_feed_keeps_sending() {
         let mut p = Pipeline::new();
         let went_out = grey(4, 2, 200);
@@ -2075,7 +2481,7 @@ pub(crate) mod tests {
         assert_eq!(costs.down, 1);
         assert!(picture.landed().is_none(), "the whole picture stayed on the card");
         assert_eq!((fitted.width, fitted.height, fitted.number), (40, 40, 9));
-        assert_eq!(fitted.data.as_slice(), gpu::cpu_fit(&picture.land(), 40, 40).as_slice());
+        assert_eq!(fitted.data.as_slice(), telescope_core::image::fit_frame(&picture.land(), 40, 40).data.as_slice());
         // At the camera's own size there's nothing to fit, and a cut-out goes over the camera's background first, which the card doesn't do
         assert!(picture.land_fitted_until(64, 36, &|| false).is_none());
         let mut keep = shader(INVERT);
@@ -2262,6 +2668,122 @@ pub(crate) mod tests {
         assert_eq!(picture.land().data, out.data);
     }
 
+    /// How a card fails a layout: while it is drawn (lost, or the other stream's picture won't go up) or when the finished one is read back.
+    #[derive(Clone, Copy, Debug)]
+    enum Breaks {
+        Lost,
+        Upload,
+        Readback(gpu::Fault),
+    }
+
+    const BREAKS: [Breaks; 5] = [Breaks::Lost, Breaks::Upload, Breaks::Readback(gpu::Fault::RefusedSubmit), Breaks::Readback(gpu::Fault::PollPanic), Breaks::Readback(gpu::Fault::Lost)];
+
+    /// Lays this stream's picture out beside another one's, and keeps its own from before as the layout's clock does.
+    struct Beside {
+        gpu: Arc<Gpu>,
+        other: PipelineFrame,
+        breaks: Option<Breaks>,
+        own: Arc<std::sync::Mutex<Option<PipelineFrame>>>,
+    }
+
+    impl CpuStep for Beside {
+        fn composes(&self, _source_id: &str) -> bool {
+            true
+        }
+        fn compose(&mut self, frame: &Frame, _ctx: &dyn FrameContext) -> Composition {
+            use telescope_core::compose::{Backdrop, Drawing, Scene, Tile};
+            match self.breaks.take() {
+                Some(Breaks::Lost) => self.gpu.lose(),
+                Some(Breaks::Upload) => self.gpu.inject(gpu::Fault::BadUpload),
+                Some(Breaks::Readback(fault)) => self.gpu.inject(fault),
+                None => {}
+            }
+            let (w, h) = (frame.width as usize, frame.height as usize);
+            let tile = |source: &str, x| Tile { source: source.into(), crop: (0, 0, w, h), outer: ((x, 0, w, h), 0), inner: ((x, 0, w, h), 0), border: None, share: 256 };
+            let scene = Scene::Drawn(Drawing { backdrop: Backdrop::Colour([16, 128, 128]), over: Vec::new(), tiles: vec![tile("", 0), tile("b", w)] });
+            Composition::Draw { scene, size: (frame.width * 2, frame.height), pictures: vec![("b".into(), self.other.clone())] }
+        }
+        fn composed(&mut self, own: PipelineFrame, _out: Option<&PipelineFrame>) {
+            *self.own.lock().unwrap() = Some(own);
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            *self.own.lock().unwrap() = Some(frame.clone().into());
+            let (other, w) = (self.other.land(), frame.width as usize);
+            let mut out = grey(frame.width * 2, frame.height, 128);
+            for (row, (a, b)) in out.data_mut().chunks_exact_mut(w * 2).zip(frame.data.chunks_exact(w).zip(other.data.chunks_exact(w))) {
+                row.copy_from_slice(&[a, b].concat());
+            }
+            *frame = out;
+        }
+    }
+
+    /// A step that hides on the processor, on the card with a processor half, or only on the card.
+    fn hiding(way: usize) -> StagedStep {
+        const BLACK: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }";
+        let step = ShaderStep { keeps_geometry: false, wgsl: BLACK.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+        let step = match way {
+            0 => FrameStep::Cpu(Box::new(HidesDark)),
+            1 => FrameStep::Either(step, Box::new(HidesDark)),
+            _ => FrameStep::Shader(step),
+        };
+        StagedStep { owner: "privacy".into(), stage: FrameStage::Privacy, step }
+    }
+
+    /// Whether any brightness of a picture is within a few of `clear`.
+    fn shows(frame: &Frame, clear: u8) -> bool {
+        frame.data[..frame.width as usize * frame.height as usize].iter().any(|y| y.abs_diff(clear) <= 4)
+    }
+
+    const CLEAR: [u8; 2] = [200, 100];
+
+    #[test]
+    fn a_layout_the_card_fails_never_shows_what_its_own_stream_hides() {
+        if Gpu::shared().is_none_or(|g| g.is_software()) {
+            return eprintln!("no graphics card; skipped");
+        }
+        for (way, before, breaks, in_memory) in (0..3).flat_map(|way| [false, true].into_iter().flat_map(move |before| BREAKS.into_iter().flat_map(move |b| [false, true].map(|m| (way, before, b, m))))) {
+            let case = format!("hidden way {way}, a shader before it {before}, {breaks:?}, read in memory {in_memory}");
+            let gpu = Arc::new(Gpu::open().unwrap());
+            let own = Arc::new(std::sync::Mutex::new(None));
+            let mut p = card_pipeline(gpu.clone());
+            p.set_source("");
+            // One that changes nothing, so the picture is on the card before the hiding too
+            let plain = before.then(|| shader("fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }"));
+            let layout = Beside { gpu: gpu.clone(), other: grey(32, 16, CLEAR[1]).into(), breaks: Some(breaks), own: own.clone() };
+            p.set_steps(plain.into_iter().chain([hiding(way), step("layout", FrameStage::Combine, layout)]).collect());
+            for round in 0..3 {
+                let out = quietly(|| if in_memory { p.process(grey(32, 16, CLEAR[0]), &NoContext) } else { p.process_picture(grey(32, 16, CLEAR[0]), &NoContext).land() });
+                assert!(!shows(&out, CLEAR[0]), "{case}: the clear picture went out in picture {round}");
+                let own = own.lock().unwrap().take().expect("the layout keeps its stream's own picture");
+                assert!(!shows(&quietly(|| own.land()), CLEAR[0]), "{case}: the picture a stalled layout is drawn from is clear");
+            }
+            assert!(p.card_lost || gpu.is_lost(), "{case}: nothing failed");
+        }
+    }
+
+    #[test]
+    fn a_layout_the_card_fails_never_shows_what_another_stream_hides() {
+        if Gpu::shared().is_none_or(|g| g.is_software()) {
+            return eprintln!("no graphics card; skipped");
+        }
+        for (way, breaks, in_memory) in (0..3).flat_map(|way| BREAKS.into_iter().flat_map(move |b| [false, true].map(|m| (way, b, m)))) {
+            let case = format!("hidden way {way}, {breaks:?}, read in memory {in_memory}");
+            let gpu = Arc::new(Gpu::open().unwrap());
+            let mut other = card_pipeline(gpu.clone());
+            other.set_steps(vec![hiding(way)]);
+            let hidden = other.process_picture(grey(32, 16, CLEAR[1]), &NoContext);
+            assert_eq!(hidden.landed().is_none(), way > 0, "{case}: a picture hidden on the card is still there");
+            let mut p = card_pipeline(gpu.clone());
+            p.set_source("");
+            p.set_steps(vec![step("layout", FrameStage::Combine, Beside { gpu: gpu.clone(), other: hidden, breaks: Some(breaks), own: Arc::default() })]);
+            for round in 0..3 {
+                let out = quietly(|| if in_memory { p.process(grey(32, 16, CLEAR[0]), &NoContext) } else { p.process_picture(grey(32, 16, CLEAR[0]), &NoContext).land() });
+                assert!(!shows(&out, CLEAR[1]), "{case}: the other stream's clear picture went out in picture {round}");
+                assert!(shows(&out, CLEAR[0]), "{case}: this stream's own shows");
+            }
+        }
+    }
+
     /// Only looks, and notes the luma it was shown.
     struct Looks(Arc<std::sync::Mutex<Vec<u8>>>);
 
@@ -2271,6 +2793,143 @@ pub(crate) mod tests {
         }
         fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
             self.0.lock().unwrap().push(frame.data[0]);
+        }
+    }
+
+    /// Nothing to do on any stream until it's woken.
+    struct Asleep(Arc<AtomicBool>);
+
+    impl CpuStep for Asleep {
+        fn idle(&self, _source_id: Option<&str>, _cut_out: bool) -> bool {
+            !self.0.load(Ordering::SeqCst)
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            frame.data_mut()[0] = 99;
+        }
+    }
+
+    #[test]
+    fn an_idle_step_counts_as_not_there_until_it_wakes() {
+        let awake = Arc::new(AtomicBool::new(false));
+        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        p.set_steps(vec![StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Cpu(Box::new(Asleep(awake.clone()))) }]);
+        assert!(p.no_steps_run(), "a decoder's picture can stay on the card");
+        let picture = || Frame::new(2, 2, PixelFormat::I420, vec![7; 6]);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 7);
+        awake.store(true, Ordering::SeqCst);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 99, "from the next frame, with no new steps");
+        assert!(!p.no_steps_run());
+        awake.store(false, Ordering::SeqCst);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 7);
+        assert!(p.no_steps_run());
+    }
+
+    /// Asleep, but there to hide something.
+    struct AsleepGuard(Asleep);
+
+    impl CpuStep for AsleepGuard {
+        fn hides(&self) -> bool {
+            true
+        }
+        fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+            self.0.idle(source_id, cut_out)
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            frame.data_mut().fill(9);
+        }
+    }
+
+    /// Wakes another step while a frame is on its way to it.
+    struct Wakes(Arc<AtomicBool>);
+
+    impl CpuStep for Wakes {
+        fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn an_idle_step_that_hides_and_wakes_halfway_through_a_frame_hides_that_frame() {
+        let awake = Arc::new(AtomicBool::new(false));
+        let guard = || step("blur", FrameStage::Privacy, AsleepGuard(Asleep(awake.clone())));
+        let picture = || Frame::new(2, 2, PixelFormat::I420, vec![7; 6]);
+        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        p.set_steps(vec![guard()]);
+        assert_eq!(p.process(picture(), &NoContext).data[0], 7);
+        assert!(p.no_steps_run() && p.hiding(&NoContext).is_empty(), "a decoder's picture can stay on the card");
+        p.set_steps(vec![step("reader", FrameStage::Reading, Wakes(awake.clone())), guard()]);
+        assert!(p.process(picture(), &NoContext).data.iter().all(|v| *v == 9));
+        assert!(!p.hiding(&NoContext).is_empty());
+    }
+
+    /// The CPU half of an Either that only works on the streams in its list, and not on a frame that has a cut-out.
+    struct OnlyOn(Arc<Mutex<Vec<&'static str>>>);
+
+    impl CpuStep for OnlyOn {
+        fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+            let on = self.0.lock().unwrap();
+            cut_out || source_id.map_or(on.is_empty(), |id| !on.contains(&id))
+        }
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            frame.data_mut()[0] = 99;
+        }
+        fn card_block_chroma(&self) -> bool {
+            true
+        }
+    }
+
+    fn only_on(on: &Arc<Mutex<Vec<&'static str>>>) -> StagedStep {
+        let dim = ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+        StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Either(dim, Box::new(OnlyOn(on.clone()))) }
+    }
+
+    /// NoContext for the stream with this id.
+    struct From(&'static str);
+
+    impl FrameContext for From {
+        fn source_id(&self) -> &str {
+            self.0
+        }
+        fn person_mask(&self, _frame: &Frame) -> Option<Arc<Vec<u8>>> {
+            None
+        }
+        fn colour_preview(&self, frame: &Frame) -> Frame {
+            frame.clone()
+        }
+    }
+
+    #[test]
+    fn a_step_with_two_ways_is_left_out_of_the_streams_it_has_nothing_to_do_on() {
+        let on = Arc::new(Mutex::new(Vec::new()));
+        for place in [Place::Card, Place::Cpu] {
+            on.lock().unwrap().clear();
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
+            p.set_steps(vec![only_on(&on)]);
+            assert!(p.no_steps_run() && !p.block_chroma(), "nothing to do on any stream, before one is known");
+            on.lock().unwrap().push("other");
+            assert_eq!(p.process(grey(8, 8, 100), &From("mine")).data, grey(8, 8, 100).data);
+            assert!(p.no_steps_run() && !p.block_chroma(), "only the other stream has it");
+            assert!(p.gpu.is_none(), "no card was opened and no shader built for it");
+            p.set_steps(vec![only_on(&on)]);
+            assert!(p.no_steps_run(), "new steps are asked about the stream the frames come from");
+            on.lock().unwrap().push("mine");
+            assert_ne!(p.process(grey(8, 8, 100), &From("mine")).data[0], 100, "from the next frame, with the step it has");
+            assert!(!p.no_steps_run() && p.block_chroma());
+            on.lock().unwrap().clear();
+            assert_eq!(p.process(grey(8, 8, 100), &From("mine")).data[0], 100);
+            assert!(p.no_steps_run());
+        }
+    }
+
+    #[test]
+    fn a_step_is_asked_again_once_the_frame_has_a_cut_out() {
+        let on = Arc::new(Mutex::new(vec!["mine"]));
+        for place in [Place::Card, Place::Cpu] {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
+            p.set_steps(vec![step("chroma_key", FrameStage::Background, Cuts), only_on(&on)]);
+            let out = p.process(grey(8, 8, 100), &From("mine"));
+            assert_eq!(out.data, grey(8, 8, 100).data, "an earlier step made it already");
+            assert_eq!(out.alpha().map(|a| a.data[0]), Some(128));
         }
     }
 
@@ -2791,6 +3450,44 @@ pub(crate) mod tests {
         (p, balance)
     }
 
+    /// A busy card is left, and a step the card finds the person for only comes back after a try with that in it.
+    #[test]
+    fn a_step_that_finds_the_person_on_the_card_is_tried_whole_beside_the_frames() {
+        struct Cuts;
+        impl CpuStep for Cuts {
+            fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
+            fn card_person(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
+                Some((PersonCut::default(), Vec::new()))
+            }
+        }
+        let Some(gpu) = Gpu::shared().filter(|gpu| !gpu.is_software()) else { return eprintln!("no graphics card; skipped") };
+        while gpu.finds_people().is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        if gpu.finds_people() == Some(false) {
+            return eprintln!("the card doesn't find people; skipped");
+        }
+        let mut p = Pipeline::with_balance(Arc::new(Balance::free()));
+        let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+        p.set_steps(vec![StagedStep { owner: "cuts".into(), stage: FrameStage::Effects, step: FrameStep::Either(step, Box::new(Cuts)) }]);
+        p.balance.set_interval(1_000_000_000);
+        (0..4).for_each(|_| p.balance.note_wait(900_000_000));
+        assert_eq!(p.balance.place(), Place::Cpu);
+        let frame = || Frame::dark(64, 36, PixelFormat::I420);
+        let run_until_tried = |p: &mut Pipeline| {
+            while p.trial.is_none() {
+                p.process(frame(), &NoContext);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let _ = p.trial.take().unwrap().0.join();
+        };
+        run_until_tried(&mut p);
+        assert_eq!(p.balance.place(), Place::Cpu, "the first try is a small one");
+        p.balance.ask_again();
+        run_until_tried(&mut p);
+        assert_eq!(p.balance.place(), Place::Card, "in time with the person in it, on a stream with no hurry");
+    }
+
     #[test]
     fn a_step_with_two_ways_goes_where_the_balance_says() {
         let (mut p, _) = either(Place::Cpu);
@@ -3116,6 +3813,10 @@ pub(crate) mod tests {
         let mut p = with_pictures(cpu, Place::Cpu, Vec::new());
         let out = p.process(grey(8, 8, 100), &NoContext);
         assert_eq!((out.data[0], p.last_transfers, asked.load(Ordering::SeqCst)), (99, (0, 0), 0));
+        // The step's own picture went up without anyone waiting for it, and a software card still drawing at exit crashes
+        if let Some(gpu) = Gpu::shared() {
+            gpu.wait_until_idle();
+        }
     }
 
     /// Asks for a mask the way Background does for its picture, and notes the luma of the frame it was shown.
@@ -4024,7 +4725,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_plugin_shader_drops_the_cut_out_unless_it_is_known_to_keep_pixels_in_place() {
-        let owned = |stage, keeps| Entry::new("p".into(), stage, FrameStep::Shader(ShaderStep { keeps_geometry: keeps, wgsl: String::new(), uniforms: serde_json::json!({}), textures: Vec::new() }), None);
+        let owned = |stage, keeps| Entry::new("p".into(), stage, FrameStep::Shader(ShaderStep { keeps_geometry: keeps, wgsl: String::new(), uniforms: serde_json::json!({}), textures: Vec::new() }), None, None);
         for stage in [FrameStage::Effects, FrameStage::Colour, FrameStage::Privacy, FrameStage::Overlay, FrameStage::Combine, FrameStage::Cover, FrameStage::Final] {
             assert!(owned(stage, false).drops_alpha(), "{stage:?}");
             assert!(!owned(stage, true).drops_alpha(), "{stage:?}");

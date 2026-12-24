@@ -2,7 +2,6 @@ package com.telescope
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
-import android.text.TextUtils
 import android.view.Gravity
 import android.widget.TextView
 import androidx.annotation.ColorInt
@@ -18,10 +17,8 @@ fun Context.lookTag(text: String, @ColorInt tint: Int): TextView {
         typeface = ResourcesCompat.getFont(context, R.font.ibm_plex_sans_semibold)
         setTextColor(ColorUtils.blendARGB(tint, 0xFFFFFFFF.toInt(), 0.08f))
         gravity = Gravity.CENTER_VERTICAL
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
         minHeight = (24 * d).toInt()
-        setPadding((9 * d).toInt(), 0, (9 * d).toInt(), 0)
+        setPadding((9 * d).toInt(), (3 * d).toInt(), (9 * d).toInt(), (3 * d).toInt())
         background = GradientDrawable().apply {
             cornerRadius = 8 * d
             setColor(ColorUtils.setAlphaComponent(tint, 36))

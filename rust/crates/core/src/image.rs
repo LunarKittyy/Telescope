@@ -577,35 +577,58 @@ fn small_yuv_rgb(y: &[u8], u: &[u8], v: &[u8], (w, h): (usize, usize), (cw, ch):
     out
 }
 
+/// A YUV frame's planes shrunk to w x h, chroma to the same size. None for a frame in other colours.
+fn small_planes(frame: &Frame, w: usize, h: usize) -> Option<[Vec<u8>; 3]> {
+    let (fw, fh) = (frame.width as usize, frame.height as usize);
+    let (cw, ch) = (fw.div_ceil(2), fh.div_ceil(2));
+    if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Nv12) || frame.data.len() < fw * fh + 2 * cw * ch {
+        return None;
+    }
+    let (luma, rest) = frame.data.split_at(fw * fh);
+    let y = shrunk(luma, fw, fh, 1, w, h);
+    // chroma shrunk to the colour picture's own size, so it isn't averaged down a second time
+    if frame.format == PixelFormat::I420 {
+        return Some([y, shrunk(&rest[..cw * ch], cw, ch, 1, w, h), shrunk(&rest[cw * ch..cw * ch * 2], cw, ch, 1, w, h)]);
+    }
+    let uv = shrunk(&rest[..cw * ch * 2], cw, ch, 2, w, h);
+    let (u, v) = (uv.iter().step_by(2).copied().collect(), uv.iter().skip(1).step_by(2).copied().collect());
+    keep_bytes(uv);
+    Some([y, u, v])
+}
+
+/// The frame's Y, U and V (BT.601 limited) shrunk to w x h, chroma at the same size.
+pub fn small_yuv(frame: &Frame, w: usize, h: usize) -> Option<[Vec<u8>; 3]> {
+    if frame.width == 0 || frame.height == 0 || w == 0 || h == 0 {
+        return None;
+    }
+    small_planes(frame, w, h).or_else(|| Some(yuv_of(&small_rgb(frame, w, h, false)?)))
+}
+
+/// Y, U and V planes of one size as R, G, B, with luma under black as it comes.
+pub fn yuv_to_rgb([y, u, v]: &[Vec<u8>; 3], w: usize, h: usize) -> Vec<u8> {
+    small_yuv_rgb(y, u, v, (w, h), (w, h), -16.0)
+}
+
+/// R, G, B as three planes of Y, U and V.
+fn yuv_of(rgb: &[u8]) -> [Vec<u8>; 3] {
+    let plane = |offset: f32, by: [f32; 3]| rgb.as_chunks::<3>().0.iter().map(|p| (offset + by[0] * f32::from(p[0]) + by[1] * f32::from(p[1]) + by[2] * f32::from(p[2]) + 0.5) as u8).collect();
+    [plane(16.0, [0.256788, 0.504129, 0.097906]), plane(128.0, [-0.148223, -0.290993, 0.439216]), plane(128.0, [0.439216, -0.367788, -0.071427])]
+}
+
 /// The frame as R, G, B shrunk by area to w x h, with luma under black counting as black when `floored` (frame_rgb's way; Rgb::from_frame's isn't). The shrinking is done on the planes (or the RGBA) before the colours are worked out, so a big frame costs a read of its pixels and a small conversion, not a full-size picture; the colours can differ from converting first by a level or so. That goes for a frame with its decoder's BGR too: making that BGR at full size and shrinking its three channels costs several times what the planes do, so it's only used when there are no planes to shrink.
 pub fn small_rgb(frame: &Frame, w: usize, h: usize, floored: bool) -> Option<Vec<u8>> {
     let (fw, fh) = (frame.width as usize, frame.height as usize);
     if (w, h) == (fw, fh) {
         return frame_rgb(frame);
     }
-    let (cw, ch) = (fw.div_ceil(2), fh.div_ceil(2));
     let d = &frame.data;
     if w > 0 && h > 0 {
+        if let Some([y, u, v]) = small_planes(frame, w, h) {
+            let out = small_yuv_rgb(&y, &u, &v, (w, h), (w, h), if floored { 0.0 } else { -16.0 });
+            [y, u, v].into_iter().for_each(keep_bytes);
+            return Some(out);
+        }
         match frame.format {
-            PixelFormat::I420 | PixelFormat::Nv12 if d.len() >= fw * fh + 2 * cw * ch => {
-                let (luma, rest) = d.split_at(fw * fh);
-                let y = shrunk(luma, fw, fh, 1, w, h);
-                // chroma shrunk to the colour picture's own size, so it isn't averaged down a second time
-                let size = (w, h);
-                let (u, v) = if frame.format == PixelFormat::I420 {
-                    (shrunk(&rest[..cw * ch], cw, ch, 1, size.0, size.1), shrunk(&rest[cw * ch..cw * ch * 2], cw, ch, 1, size.0, size.1))
-                } else {
-                    let uv = shrunk(&rest[..cw * ch * 2], cw, ch, 2, size.0, size.1);
-                    let pair = (uv.iter().step_by(2).copied().collect(), uv.iter().skip(1).step_by(2).copied().collect());
-                    keep_bytes(uv);
-                    pair
-                };
-                let out = small_yuv_rgb(&y, &u, &v, (w, h), size, if floored { 0.0 } else { -16.0 });
-                keep_bytes(y);
-                keep_bytes(u);
-                keep_bytes(v);
-                return Some(out);
-            }
             PixelFormat::Rgba | PixelFormat::Bgra if d.len() >= fw * fh * 4 => {
                 let small = shrunk(&d[..fw * fh * 4], fw, fh, 4, w, h);
                 let (r, b) = if frame.format == PixelFormat::Rgba { (0, 2) } else { (2, 0) };
@@ -752,6 +775,57 @@ fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
 #[cfg(not(target_arch = "x86_64"))]
 fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
     blend_across(row, xs, 3, into);
+}
+
+/// A small plane shown at another size a piece at a time, scaled as resize_linear_into scales it, for a picture that isn't needed everywhere.
+pub struct Enlarged<'a> {
+    src: &'a [u8],
+    w: usize,
+    xs: Vec<Across>,
+    ys: Vec<Tap>,
+}
+
+/// One thread's place in an Enlarged: rows next to each other share what was blended across.
+pub struct EnlargedRows<'a> {
+    of: &'a Enlarged<'a>,
+    top: (usize, Vec<i16>),
+    bottom: (usize, Vec<i16>),
+    weights: (i16, i16),
+}
+
+impl<'a> Enlarged<'a> {
+    pub fn new(src: &'a [u8], (w, h): (usize, usize), (w2, h2): (usize, usize)) -> Enlarged<'a> {
+        assert!(w > 0 && h > 0 && src.len() >= w * h);
+        let xs = linear_taps(w, w2, false).iter().map(|t| Across { first: t.0 as u32, second: t.1 as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
+        Enlarged { src, w, xs, ys: linear_taps(h, h2, true) }
+    }
+
+    pub fn rows(&'a self) -> EnlargedRows<'a> {
+        let none = || (usize::MAX, vec![0; self.xs.len()]);
+        EnlargedRows { of: self, top: none(), bottom: none(), weights: (0, 0) }
+    }
+}
+
+impl EnlargedRows<'_> {
+    /// Goes to row y; `write` gives pieces of it.
+    pub fn go_to(&mut self, y: usize) {
+        let (y0, y1, p, q) = self.of.ys[y];
+        self.weights = (p as i16, q as i16);
+        if self.bottom.0 == y0 {
+            std::mem::swap(&mut self.top, &mut self.bottom);
+        }
+        for (row, y) in [(&mut self.top, y0), (&mut self.bottom, y1)] {
+            if row.0 != y {
+                blend_across(&self.of.src[y * self.of.w..][..self.of.w], &self.of.xs, 1, &mut row.1);
+                row.0 = y;
+            }
+        }
+    }
+
+    /// The row from pixel `from` on, as much as fits `out`.
+    pub fn write(&self, from: usize, out: &mut [u8]) {
+        blend_down(&self.top.1[from..], &self.bottom.1[from..], self.weights.0, self.weights.1, out);
+    }
 }
 
 avx2_too! {
@@ -1067,6 +1141,54 @@ pub fn fit_box(w: u32, h: u32, width: u32, height: u32) -> (u32, u32, u32, u32) 
     let scale = (width as f64 / w as f64).min(height as f64 / h as f64);
     let (nw, nh) = ((w as f64 * scale) as u32, (h as f64 * scale) as u32);
     ((width - nw.min(width)) / 2, (height - nh.min(height)) / 2, nw, nh)
+}
+
+/// frame scaled to fit width x height, keeping its shape, with black bars as needed (the same frame if it fits).
+/// Black in the camera's video range is Y 16, as Python's bars come out.
+pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
+    if (frame.width, frame.height) == (width, height) || frame.format != PixelFormat::I420 {
+        return frame.clone();
+    }
+    let (x, y, nw, nh) = fit_box(frame.width, frame.height, width, height);
+    let mut out = vec![0u8; PixelFormat::I420.size(width, height)];
+    let (sy, su, sv) = frame.i420_planes().unwrap();
+    let (cw, ch) = (width.div_ceil(2) as usize, height.div_ceil(2) as usize);
+    let (oy, rest) = out.split_at_mut((width * height) as usize);
+    let (ou, ov) = rest.split_at_mut(cw * ch);
+    oy.fill(16);
+    ou.fill(128);
+    ov.fill(128);
+    let (fw, fh) = (frame.width as usize, frame.height as usize);
+    fit_plane(sy, (fw, fh), oy, width as usize, (x as usize, y as usize, nw as usize, nh as usize));
+    let (fcw, fch) = (fw.div_ceil(2), fh.div_ceil(2));
+    let chroma = ((x / 2) as usize, (y / 2) as usize, nw.div_ceil(2) as usize, nh.div_ceil(2) as usize);
+    fit_plane(su, (fcw, fch), ou, cw, chroma);
+    fit_plane(sv, (fcw, fch), ov, cw, chroma);
+    let mut fitted = Frame::new(width, height, PixelFormat::I420, out);
+    fitted.number = frame.number;
+    fitted.time_ns = frame.time_ns;
+    fitted.capture_ns = frame.capture_ns;
+    fitted.phone_share = frame.phone_share;
+    fitted.phone_lens = frame.phone_lens.clone();
+    fitted
+}
+
+/// How many samples a side each pixel of a plane shrunk from `from` to `to` averages: 1 up to half size, where a two-tap blend still reaches every
+/// pixel, and enough to skip none past it. The graphics card's fit uses the same.
+pub fn fit_samples(from: (usize, usize), to: (usize, usize)) -> usize {
+    let times = |n: usize, m: usize| (n * 10 + m) / (m * 10).max(1);
+    if from.0 <= 2 * to.0 || from.1 <= 2 * to.1 { 1 } else { times(from.0, to.0).min(times(from.1, to.1)).max(1) }
+}
+
+/// One plane scaled into the (x, y, w, h) box of dst: blended to a whole multiple of the box and averaged down when it shrinks past half.
+fn fit_plane(src: &[u8], (w, h): (usize, usize), dst: &mut [u8], stride: usize, (x, y, w2, h2): (usize, usize, usize, usize)) {
+    let k = fit_samples((w, h), (w2, h2));
+    if k == 1 || w2 == 0 || h2 == 0 {
+        return resize_linear_into(src, w, h, 1, dst, stride, (x, y, w2, h2));
+    }
+    let blended = ((w2 * k, h2 * k) != (w, h)).then(|| resize_linear_fixed(src, w, h, 1, w2 * k, h2 * k));
+    let small = resize_area(blended.as_deref().unwrap_or(&src[..w * h]), w2 * k, h2 * k, 1, w2, h2);
+    resize_linear_into(&small, w2, h2, 1, dst, stride, (x, y, w2, h2));
 }
 
 /// resize_linear_fixed into the (x, y, w, h) box of dst, whose rows are `stride` bytes long; what falls outside dst is left off.
@@ -1780,5 +1902,17 @@ mod tests {
             crate::workers::each_part(&mut [(); 64], |_, _| assert_eq!(std::thread::current().id(), here));
         });
         assert_eq!(avx2_wanted(), std::arch::is_x86_feature_detected!("avx2"));
+    }
+
+    #[test]
+    fn a_frame_fitted_past_half_its_size_averages_every_pixel() {
+        // One bright column in three: a third of the light, wherever the columns fall
+        let (w, h) = (1920u32, 1080u32);
+        for at in 0..3 {
+            let mut data: Vec<u8> = (0..w * h).map(|i| if i % w % 3 == at { 220 } else { 40 }).collect();
+            data.resize(PixelFormat::I420.size(w, h), 128);
+            let small = fit_frame(&Frame::new(w, h, PixelFormat::I420, data), 640, 360);
+            assert!(small.data[..640 * 360].iter().all(|&y| y == 100), "bright column {at}: {:?}", &small.data[..4]);
+        }
     }
 }

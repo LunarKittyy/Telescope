@@ -10,7 +10,7 @@ hint = "Keys that do nothing, plugins that won't switch on"
 h1 = "Shortcuts or plugins don't work"
 lede = "Keys that do nothing, cards that vanished and downloads that fail."
 covers = ["rust/crates/system/src", "rust/crates/shell/src/plugins_tab.rs", "rust/crates/vision/src/pack.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 {% <first> %}
@@ -28,7 +28,15 @@ Its plugin is switched off. Click the settings button{{ <button_icon name="slide
 
 Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute**{{ <button_icon name="mic" /> }} while the mic is off.
 
-To see the exact reason, right-click the shortcut, pick **Copy command line** and run that in a terminal.
+{% <upcoming version="5.5.0"> %}
+**Mute** is the exception: it mutes the live mic whichever camera is on screen.
+{% </upcoming> %}
+
+Hover a greyed out control on the **Camera** card to see why.
+
+{% <upcoming version="5.5.0"> %}
+The bar at the bottom of the window shows the reason, like "Torch: This lens has no flash to use as a torch". With another app in front you get a notification too, unless something is full screen. On Linux that notification needs Plasma or GNOME.
+{% </upcoming> %}
 
 ## "Another app already uses this key" (Windows) {#key-taken}
 
@@ -54,11 +62,21 @@ Other desktops
 
 Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
 
+{% <upcoming version="5.5.0"> %}
+Background doesn't need the download any more.
+{% </upcoming> %}
+
 If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins**{{ <button_icon name="plug" /> }} tab.
 
-## "MediaPipe didn't load on this computer." {#mediapipe}
+## "This doesn't work on this computer's processor." {#processor}
 
-It needs a 64-bit Intel or AMD processor.
+Plugins that find people need a 64-bit Intel or AMD processor. On Linux it also needs AVX and AES, which many Celeron, Pentium and Atom ones and most from before 2011 don't have. If `grep avx /proc/cpuinfo | grep aes` prints nothing, yours doesn't. Background still works there with **High quality cutout** on.
+
+{% <upcoming version="5.5.0"> %}
+Background works on any processor.
+{% </upcoming> %}
+
+## "MediaPipe didn't load on this computer." {#mediapipe}
 
 On Linux a graphics library can be missing too. If the diagnostics (**Copy** in **Updates & About**{{ <button_icon name="download" /> }}) show `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
 

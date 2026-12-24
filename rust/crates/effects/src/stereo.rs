@@ -76,8 +76,8 @@ pub struct Pair<T> {
 }
 
 /// Picks the frames of the two eyes from the newest of each. With capture times on both, the eye that runs behind (the older newest frame) keeps its
-/// frame and the other eye gives the frame of its recent history nearest to it (`near`), or its newest where it has none. Without them (an old phone
-/// app, a webcam) the newest of each go together, and `by_time` says so. `offset_ns` is how much later the right eye's moment is than the left's
+/// frame and the other eye gives the frame of its recent history nearest to it (`near`), or its newest where it has none. Without them (Heavy, a
+/// webcam) the newest of each go together, and `by_time` says so. `offset_ns` is how much later the right eye's moment is than the left's
 /// (Timing): the two line up when the right capture time is the left's plus the offset.
 pub fn pair_frames<T: Clone>(left: &T, right: &T, capture: impl Fn(&T) -> Option<u64>, near: impl Fn(Eye, u64) -> Option<T>, offset_ns: i64) -> Pair<T> {
     match (capture(left), capture(right)) {

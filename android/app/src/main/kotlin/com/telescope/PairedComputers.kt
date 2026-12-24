@@ -12,19 +12,37 @@ import java.util.UUID
 // One desktop this phone has paired with. Each gets its own bearer token, so removing one leaves the others working.
 @Serializable
 data class PairedComputer(
+    // This phone's own name for the pairing, which its photos and the running stream go by
     val id: String,
     val name: String,
     val token: String,
     val pairedAtMs: Long,
     val addresses: List<PairingCandidate> = emptyList(),
     val desktopVersion: String? = null,
-    val presence: Boolean? = null,
-)
+    // The id the computer sent, which is only its word. Null in pairings from before 5.5.0, which have it as their id
+    val sentId: String? = null,
+) {
+    val computerId: String get() = sentId ?: id
+}
+
+// What a computer says when it pairs: its id, the new token's hash and, from one that was paired before, the proof of that
+data class PairClaim(val computerId: String, val tokenSha256: String, val proof: String = "")
 
 // The paired-computer list as a value; Android-free so it's unit-testable on the JVM.
 class PairedComputerList(val computers: List<PairedComputer> = emptyList()) {
 
-    // Re-pairing the same computer replaces its entry (and so revokes its old token) rather than adding a second one.
+    // The pairing the claiming computer already has here, when its proof shows it holds that pairing's token. An offer taken twice
+    // brings that very token
+    fun provenBy(claim: PairClaim, phoneId: String, certSha256: String): PairedComputer? = computers.find {
+        it.computerId == claim.computerId && (PairCode.same(PairCode.tokenHash(it.token), claim.tokenSha256) ||
+            PairCode.same(samePairingProof(it.token, phoneId, certSha256, claim.computerId, claim.tokenSha256), claim.proof))
+    }
+
+    // Pairs a computer. Its pairing from before is replaced and keeps its id, any other stays as it is next to the new one
+    fun withPaired(computer: PairedComputer, before: PairedComputer?): PairedComputerList =
+        withAdded(computer.copy(id = before?.id ?: computer.id, sentId = computer.computerId))
+
+    // An entry takes the place of the one with its id, whose token stops working
     fun withAdded(computer: PairedComputer): PairedComputerList =
         PairedComputerList(computers.filter { it.id != computer.id && it.token != computer.token } + computer)
 
@@ -68,6 +86,7 @@ class PairedComputerList(val computers: List<PairedComputer> = emptyList()) {
 object PairedComputers {
     private const val PREFS = "telescope_pairing"
     private const val KEY_COMPUTERS = "computers"
+    private const val KEY_REMOVED = "removed"
     private const val KEY_PHONE_ID = "phone_id"
     // LEGACY MIGRATION PATH: remove with the line in list() once the next stable release has been out a while.
     // Single-token storage from pairing protocol v2. Dropped on first read: v3 pairings carry a
@@ -92,40 +111,60 @@ object PairedComputers {
 
     fun tokens(context: Context): List<String> = list(context).computers.map { it.token }
 
-    fun add(context: Context, computer: PairedComputer) = update(context) { it.withAdded(computer) }
+    fun add(context: Context, claim: PairClaim, token: String, name: String, addresses: List<PairingCandidate>) {
+        val certSha256 = PhoneTls.identity(context).fingerprint
+        synchronized(this) {
+            val before = list(context).provenBy(claim, phoneId(context), certSha256)
+            val computer = PairedComputer(id = UUID.randomUUID().toString(), name = name, token = token, pairedAtMs = System.currentTimeMillis(),
+                addresses = addresses, sentId = claim.computerId)
+            setRemoved(context, removed(context) - claim.computerId)
+            update(context) { it.withPaired(computer, before) }
+        }
+    }
 
     fun remove(context: Context, id: String) = update(context) { it.without(id) }
 
-    fun removeAll(context: Context) = update(context) { PairedComputerList() }
+    /** Removed by the person on this phone: such a computer doesn't pair by itself again. */
+    @Synchronized
+    fun removeByHand(context: Context, ids: List<String>) {
+        setRemoved(context, removed(context) + list(context).computers.filter { it.id in ids }.map { it.computerId })
+        update(context) { list -> ids.fold(list) { left, id -> left.without(id) } }
+    }
+
+    fun removed(context: Context): Set<String> = prefs(context).getStringSet(KEY_REMOVED, null).orEmpty()
+
+    private fun setRemoved(context: Context, ids: Set<String>) = prefs(context).edit().putStringSet(KEY_REMOVED, ids).apply()
 
     fun authenticatedContact(context: Context, computer: PairedComputer, headers: Map<String, String>, address: String?) {
         val addresses = headers["x-telescope-addresses"].orEmpty().split(',') + listOfNotNull(address)
-        contact(context, computer, headers["x-telescope-version"]?.take(64) ?: "", headers["x-telescope-presence"] == "1", addresses)
+        contact(context, computer, headers["x-telescope-version"]?.take(64) ?: "", addresses)
     }
 
     internal fun presenceContact(context: Context, update: PresenceContact) =
-        contact(context, update.computer, update.version, true, listOf(update.address) + update.addresses)
+        contact(context, update.computer, update.version, listOf(update.address) + update.addresses)
 
-    private fun contact(context: Context, computer: PairedComputer, version: String, capable: Boolean, addresses: List<String>) {
+    private fun contact(context: Context, computer: PairedComputer, version: String, addresses: List<String>) {
         val first = synchronized(this) { heardThisRun.add(computer.id) }
         val before = list(context)
-        updateContact(context, computer, version, capable, addresses)
+        updateContact(context, computer, version, addresses)
         if (first && list(context).computers == before.computers) synchronized(this) { listeners.toList() }.forEach { it() }
     }
 
-    private fun updateContact(context: Context, computer: PairedComputer, version: String, capable: Boolean, addresses: List<String>) = update(context) { list ->
+    private fun updateContact(context: Context, computer: PairedComputer, version: String, addresses: List<String>) = update(context) { list ->
         PairedComputerList(list.computers.map { current ->
             if (current.id != computer.id || current.token != computer.token) current
-            else current.copy(desktopVersion = version, presence = capable, addresses = mergeComputerAddresses(addresses, current.addresses))
+            else current.copy(desktopVersion = version, addresses = mergeComputerAddresses(addresses, current.addresses))
         })
     }
 
     @Synchronized
     private fun update(context: Context, change: (PairedComputerList) -> PairedComputerList) {
-        val next = change(list(context))
-        if (next.computers == list(context).computers) return
+        val before = list(context)
+        val next = change(before)
+        if (next.computers == before.computers) return
         prefs(context).edit().putString(KEY_COMPUTERS, next.encode()).apply()
         cache = next
+        KeptPhotos.removed(context, before, next)
         listeners.toList().forEach { it() }
     }
 
@@ -142,10 +181,19 @@ object PairedComputers {
         return id
     }
 
+    // A phone that was paired and has a new certificate gets a new id with it: computers keep the old one's under the old id
+    @Synchronized
+    fun newIdentity(context: Context) {
+        if (list(context).computers.isNotEmpty()) prefs(context).edit().remove(KEY_PHONE_ID).apply()
+    }
+
     // The name the user gave the phone in Android settings ("Pixel 8 Pro"), else the model.
     fun phoneName(context: Context): String =
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
             ?.takeIf { it.isNotBlank() } ?: Build.MODEL
+
+    // Whether everything here is in the file by now; what the full storage refused before is written again
+    fun save(context: Context): Boolean = prefs(context).edit().commit()
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

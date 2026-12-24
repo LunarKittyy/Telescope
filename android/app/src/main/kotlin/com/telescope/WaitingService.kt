@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -18,7 +19,7 @@ import androidx.core.content.ContextCompat
 // screen, so this one takes those types then and the stream runs under it (StreamLauncher starts CameraStreamService as
 // a plain service). It never opens the camera or mic itself and holds no wake lock. Opt-in and off by default, and only
 // ever started while MainActivity is visible, never from the background or at boot. Not sticky: if Android kills it, it
-// comes back the next time the app is opened.
+// comes back the next time the app is opened. After a restart or an update a notification asks for that (WaitAgainReceiver).
 class WaitingService : Service() {
 
     private var holdsEndpoint = false
@@ -28,16 +29,15 @@ class WaitingService : Service() {
     override fun onCreate() {
         super.onCreate()
         RecentRuns.recordCrashes(this)
-        val ch = NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_waiting), NotificationManager.IMPORTANCE_LOW)
-            .apply { description = getString(R.string.notif_channel_waiting_desc) }
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+        KeptPhotos.tidy(this)
+        createChannel(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             // "Stop waiting" on the notification: the same as switching it off in the app.
             StreamPrefs.setWaitForComputer(this, false)
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         try {
@@ -46,7 +46,14 @@ class WaitingService : Service() {
         } catch (e: Exception) {
             android.util.Log.w(TAG, "Could not start waiting in the foreground", e)
             covering = false
-            stopSelf()
+            starts.arrived()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        starts.arrived()
+        // Switched off again while this was starting
+        if (!StreamPrefs.waitForComputer(this)) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         if (!holdsEndpoint) {
@@ -84,6 +91,8 @@ class WaitingService : Service() {
         private const val NOTIF_ID = 2  // CameraStreamService uses 1; both can show at once
         private const val ACTION_STOP = "com.telescope.action.STOP_WAITING"
 
+        private val starts = ForegroundStarts()
+
         // True while this runs in the foreground with the camera type: a stream can then run under it.
         @Volatile
         var covering = false
@@ -93,6 +102,25 @@ class WaitingService : Service() {
         @Volatile
         var hasMic = false
             private set
+
+        private fun createChannel(context: Context): NotificationManager {
+            val ch = NotificationChannel(CHANNEL_ID, context.getString(R.string.notif_channel_waiting), NotificationManager.IMPORTANCE_LOW)
+                .apply { description = context.getString(R.string.notif_channel_waiting_desc) }
+            return (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).apply { createNotificationChannel(ch) }
+        }
+
+        // The real notification takes this one's place once the tap has opened the app
+        fun askToWaitAgain(context: Context) {
+            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            createChannel(context).notify(NOTIF_ID, NotificationCompat.Builder(context, CHANNEL_ID)
+                .setContentTitle("Telescope")
+                .setContentText(context.getString(R.string.notif_wait_again))
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(context.lookColor(R.attr.tsAccent))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
+        }
 
         private fun buildNotification(context: Context, streaming: Boolean, cameraOff: Boolean = false, micOn: Boolean = true): android.app.Notification {
             val open = PendingIntent.getActivity(context, 0,
@@ -127,14 +155,21 @@ class WaitingService : Service() {
         fun start(context: Context) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
             try {
-                ContextCompat.startForegroundService(context, Intent(context, WaitingService::class.java))
+                starts.start { ContextCompat.startForegroundService(context, Intent(context, WaitingService::class.java)) }
             } catch (e: Exception) {
                 android.util.Log.w(TAG, "Could not start waiting", e)
             }
         }
 
-        fun stop(context: Context) {
-            context.stopService(Intent(context, WaitingService::class.java))
-        }
+        fun stop(context: Context) = starts.stop { context.stopService(Intent(context, WaitingService::class.java)) }
+    }
+}
+
+// Android lets the app start waiting only while it's on screen, never by itself after a restart or an update
+class WaitAgainReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val ended = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        // Android can send this long after the phone started, with the app opened and waiting already
+        if (ended && !WaitingService.covering && StreamPrefs.waitForComputer(context)) WaitingService.askToWaitAgain(context)
     }
 }

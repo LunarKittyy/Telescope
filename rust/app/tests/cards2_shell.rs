@@ -269,7 +269,7 @@ impl Link for StillsLink {
 }
 
 fn phone_state() -> Value {
-    json!({"stills": 1, "cameras": [{"id": "0", "current": true, "stills": {
+    json!({"cameras": [{"id": "0", "current": true, "stills": {
         "formats": ["jpeg", "raw"], "width": 4000, "height": 3000, "burstMax": 10, "noiseReductionHq": true}}]})
 }
 
@@ -302,7 +302,7 @@ fn a_photo_is_taken_through_the_shell_and_every_plugin_hears_what_became_of_it()
         _ => None,
     }).expect("the window is asked to take it");
     assert_eq!((taken.0.as_str(), taken.2.as_str(), taken.4.as_str()), ("photos", "p1", "/tmp/shots"));
-    assert_eq!(taken.3, json!({"format": "jpeg", "rotation": 0, "raw": 1, "quality": 80, "nr_hq": 1, "use_zoom": false,
+    assert_eq!(taken.3, json!({"format": "jpeg", "rotation": 0, "raw": 1, "quality": 80, "nr_hq": 1, "use_zoom": false, "at_once": true,
         "desktop_transforms": true, "_photo_lens_ratio": 1.0, "_photo_transform": {"flip_h": false, "flip_v": false, "rotation": 0, "zoom": 1.0, "pan_x": 0.0, "pan_y": 0.0}}));
     assert_eq!(props_of(&state, "photos", "card")["status"], "Taking the photo…");
 
@@ -359,7 +359,7 @@ fn photo_options_follow_a_lens_switch() {
     state.streams.live = vec!["p1".into()];
     let full = json!({"formats": ["jpeg"], "width": 4000, "height": 3000, "maxResWidth": 8000, "maxResHeight": 6000});
     let tele = json!({"id": "4", "current": false, "stills": {"formats": ["jpeg"], "width": 1920, "height": 1440}});
-    stills.note_state(Some("p1"), &json!({"stills": 1, "cameras": [{"id": "1", "current": true, "stills": full}, tele]}));
+    stills.note_state(Some("p1"), &json!({"cameras": [{"id": "1", "current": true, "stills": full}, tele]}));
     assert_eq!(PhoneStills::caps(&*stills, Some("p1")).unwrap()["max_res"], json!([8000, 6000]));
     state.bus.emit(Event::CameraSwitched { camera: tele });
     state.deliver_events();

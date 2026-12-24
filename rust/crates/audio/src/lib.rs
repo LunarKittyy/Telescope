@@ -23,7 +23,7 @@ pub struct VirtualMic {
 
 impl Default for VirtualMic {
     fn default() -> Self {
-        VirtualMic { backend: backend::default_backend() }
+        VirtualMic { backend: backend::default_backend(None) }
     }
 }
 
@@ -44,7 +44,7 @@ impl Audio for VirtualMic {
         }
         let once = Arc::new(Mutex::new(Some(feed)));
         let open: worker::Opener = Arc::new(move |_| {
-            once.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or_else(|| telescope_core::i18n::tr("The phone's microphone stopped."))
+            once.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or_else(|| telescope_core::i18n::tr("The microphone stopped."))
         });
         let mut w = worker::AudioWorker::new("", open, self.backend.open_sink(), Arc::new(|kind, text| {
             if kind == "err" {

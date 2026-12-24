@@ -99,14 +99,17 @@ mod item_tree_vtable;
 pub mod json;
 mod popup;
 mod public_api;
+#[cfg(feature = "internal")]
+mod saved;
 mod value_model;
 
 #[doc(inline)]
 pub use api::*;
+pub use component::{let_go_of_idle_code, packed_windows};
 
 #[cfg(feature = "internal")]
 #[doc(hidden)]
-pub use eval::{default_value_for_struct_field, default_value_for_type};
+pub use eval::{default_value_for_struct_field, default_value_for_type, evaluations};
 
 #[cfg(test)]
 mod tests;

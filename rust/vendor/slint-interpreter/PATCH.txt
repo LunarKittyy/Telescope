@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with nine changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with twelve changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -123,3 +123,35 @@ Ninth change, in component.rs (search for shrink_lists): build_from_document shr
 Why: the compiler fills them by pushing, and the unit is kept for as long as the window lives, spare room included.
 
 Measured (nightly profile, idle main window with every built-in plugin, headless KWin, malloc_stats, two runs each, Linux): heap in use 107.4 and 107.9 -> 94.5 and 95.0 MB. The shrink takes under 1 ms. crates/shell/src/compile.rs has the test.
+
+Tenth change, in saved.rs, api.rs and component.rs (search for "Telescope patch"): ComponentDefinition::save writes a compiled document to bytes and ComponentDefinition::load reads it back without the compiler.
+
+Why: most of a start is Slint's compiler making the same document as the start before. What comes out of it (llr::CompilationUnit) is plain data and all the interpreter runs on, so a window made from the bytes is the
+same window. crates/shell/src/saved.rs decides when the bytes still hold. Saving works until the first instance, which moves expressions out of the document (Unit::shared_slot).
+
+On a Slint update:
+  1. Copy saved.rs over as it is, with its `mod saved` in lib.rs, save and load in api.rs and Unit::untouched in component.rs.
+  2. Build. Every field and variant is listed by name in saved.rs, so the compiler names each one that's new or gone. Add or remove it in that list.
+     A field goes after the `|` with an empty value only if nothing in this folder reads it (grep for its name), else before it.
+  3. Look at `translated` in saved.rs: it takes the arguments of an @tr call by their order, which BuiltinFunction::Translate in i-slint-compiler decides.
+  4. Run the tests called saved_windows and saved. They fail when a window can't be read back or looks different.
+  5. Draw the scenes with TELESCOPE_SAVED_WINDOWS=off and with a folder, and compare them (automation/site-media/compare.py).
+Short of time? Take telescope_shell::saved::use_usual_folder() out of app/src/main.rs and let ComponentDefinition::save return None. Every window is then compiled like before.
+
+Drop it when Slint can save a compiled document itself.
+
+Eleventh change, in saved.rs, component.rs, bindings.rs, globals.rs, popup.rs, eval.rs, instance.rs, item_tree_vtable.rs and api.rs (search for Packed and Code): a document that was read from bytes keeps its expressions in them.
+
+Why: unpacked, the main window's expressions were about 60 MB of small blocks for 1.7 MB of bytes, and most run once, when the window is made, or never.
+
+What it does now: saved::load reads every expression once, for the texts and types later ones refer to, and leaves only its place in the slot (an argument number with the top bit set, Packed::place). Unit::unpack reads
+it again when it runs and keeps it from the second time on. let_go_of_idle_code() drops the ones that didn't run since the last call; the window calls it every ten seconds. Closures hold a Code (the place) instead
+of the expression, and what runs an expression straight from its slot goes through Unit::read. A document that was only compiled works as before, which is also what Slint's own tests run on.
+
+On a Slint update: a new reader of a MutExpression has to go through Unit::code or Unit::read. One that borrows the slot itself finds the place instead. eval_expression still runs what is there (Unit::misread), logs that
+once and fails a debug assertion, which the tests hit. Code that looks at an expression without running it isn't helped.
+Every borrow of a MutExpression in this crate was gone through on 23 Dec 2026: none reads an expression without looking for its place first. They are in Unit itself, plus saved.rs and make_static, which only get documents that were just compiled.
+
+Twelfth change, in eval.rs and lib.rs (search for evaluations): a count of the bindings, geometries and handlers a thread has worked out.
+
+Why: app/tests/smooth_motion.rs counts what a step of an animation costs, because times are too noisy on CI. Drop it with that test.

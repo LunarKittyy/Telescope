@@ -12,7 +12,7 @@ lede = "Whoever holds the phone can change zoom, focus, exposure and white balan
 describes = "5.4"
 next = ["reference/camera.md", "guides/look-better-on-calls.md"]
 covers = ["android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt", "android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt", "android/app/src/main/kotlin/com/telescope/CogPanel.kt", "rust/crates/effects/src/transforms.rs"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Preview controls {#preview}
@@ -33,6 +33,11 @@ Zoom
 
 Flip camera{{ <button_icon name="flip_camera" app="phone" /> }}
 : Hold the button beside the zoom pill for a second. **Hold to flip camera** in the cog turns this into one tap.
+
+{% <upcoming version="5.5.0"> %}
+Torch{{ <button_icon name="torch" app="phone" /> }}
+: The round button on the other side of the zoom pill turns the flash on. It only shows on lenses that have one.
+{% </upcoming> %}
 
 Tap to focus
 : Tap the picture to focus and measure light there. Focus reads **Tap** until you press **A** for auto or drag the dial.

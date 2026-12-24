@@ -11,7 +11,7 @@ h1 = "Several cameras in one picture"
 lede = "Put your face and your desk on screen at once, show two angles, or send up to four cameras to OBS separately."
 next = ["guides/desk-and-whiteboard.md", "guides/presets-and-shortcuts.md", "guides/obs.md", "reference/layouts.md"]
 covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*"]
-checked = "e4e9dc258"
+checked = "48c6c1683"
 +++
 
 {% <needs> %}
@@ -35,7 +35,19 @@ Start the first one as usual. Then click the plus button{{ <button_icon name="pl
 
 The first time, Telescope adds a virtual camera for each extra one (**Telescope #2** to **#4**) and shows a password prompt on Linux or a permission prompt on Windows.
 
+{% <upcoming version="5.6.0"> %}
+**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button and is there before you start. It opens a window with a place for each virtual camera. Click an empty one to pick what goes to it and press **Start streaming** to start them all. Your picks are saved.
+
+When a camera can't start, its place shows why and the others start anyway. Drag one picture onto another to swap them, or select it with Tab and press an arrow key.
+
+The switch for the combined picture and **Edit picture** are at the bottom.
+{% </upcoming> %}
+
 A row of small tiles shows every stream and where it goes. Click a tile to get that camera's settings. Its **x** stops only that one.
+
+{% <upcoming version="5.5.0"> %}
+OBS can also get each camera [as its own video source](@/guides/obs.md#spout-send), without the extra virtual cameras. Use **PipeWire output** on Linux or **Spout send** on Windows and switch on **Share this stream** for each camera.
+{% </upcoming> %}
 
 {% <trouble> %}
 The phone won't join
@@ -44,15 +56,15 @@ The phone won't join
 
 ## Arrange them {#arrange .step}
 
-Turn on the switch on the **One picture** card. **Start from** gives you **Side by side**, **Big and small** or a **Grid** of your running cameras. For face and desk, take **Big and small** and put your face in the big one.
+Turn on the switch on the **One picture** card and click **Edit picture**{{ <button_icon name="pencil" /> }}. **Start from** at the top gives you **Side by side**, **Big and small** or a **Grid** of your running cameras. For face and desk, take **Big and small** and put your face in the big one.
 
-Click **Edit picture…**{{ <button_icon name="pencil" /> }} to fine-tune it. Drag a stream to move it and pull its corners or sides to resize it. Scroll over it to zoom in. There's more in [the editor's controls](@/reference/layouts.md#editor).
+Then fine-tune it. Drag a stream to move it and pull its corners or sides to resize it. Scroll over it to zoom in. There's more in [the editor's controls](@/reference/layouts.md#editor).
 
 The combined picture goes out on the **Telescope** camera, the one your apps already use.
 
 ## Save layouts and switch between them {#layouts .step}
 
-Save a layout under a name on the card, then make another. Picking one plays a **Transition**, and you can choose which. A [keyboard shortcut](@/guides/presets-and-shortcuts.md) can switch layouts while you're in another app.
+**Save as** in the same window saves the layout under a name. Make another, then switch between them on the card. Pick the **Transition** it plays there too. A [keyboard shortcut](@/guides/presets-and-shortcuts.md) can switch layouts while you're in another app.
 
 With two saved layouts you can also turn on **Auto director**, which switches to your desk when it sees your hands there.
 

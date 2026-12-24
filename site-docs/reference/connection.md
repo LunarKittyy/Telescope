@@ -13,7 +13,7 @@ describes = "5.4"
 meta = "Stuck? [Pairing fails](@/troubleshooting/pairing-fails.md)."
 next = ["guides/away-from-home.md", "reference/privacy.md", "troubleshooting/pairing-fails.md"]
 covers = ["rust/crates/link/src"]
-checked = "6beabcc61"
+checked = "48c6c1683"
 +++
 
 ## Pairing {#pairing}
@@ -36,7 +36,7 @@ What's saved for each phone
 : Camera, output, transform, alert and effect settings. The canvas and the connection settings are the same for all of them.
 
 Removing a phone
-: **Remove** deletes the phone and its settings after asking. A phone that dropped the pairing or was reinstalled gets its old settings back when you pair it again, as long as it's still in the list. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
+: **Remove** deletes the phone and its settings after asking. A phone that dropped the pairing or was reinstalled gets its old settings back when you pair it again, as long as it's still in the list. A computer you remove on the phone stays removed, also with the cable in, until you pair it again. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
 
 A browser camera or webcam you picked
 : Telescope picks it again at the next start. You see a phone until it turns up. Picking something else cancels that.
@@ -65,11 +65,11 @@ On Linux there's a second way over the cable for a phone with USB debugging off,
 | Port | Who listens | For | When |
 |---|---|---|---|
 | 7479 TCP | Computer | Pairing with the QR code | While the pairing window is open |
-| 7480 TCP | Phone | Control connection | Always |
+| 7480 TCP | Phone | Control connection | While the app is on screen, streaming or waiting for the computer |
 | 8080 TCP | Phone | Video | While streaming |
 | 7481 TCP | Computer | Browser camera | While it's picked or streaming |
 | 7482 TCP | Computer | On Air sign page | While the sign is on |
-| 7483 UDP | Both | Finding each other again | Always |
+| 7483 UDP | Both | Finding each other again | On the computer while Telescope runs, on the phone like 7480 |
 | 7484 TCP | Computer | 3D headset viewer | While **Headset** and 3D are on |
 
 {% <pictures> %}
@@ -77,6 +77,12 @@ On Linux there's a second way over the cable for a phone with USB debugging off,
 {% </pictures> %}
 
 If 7481 is taken, Browser camera uses another free port and its link shows which. Its video also uses random UDP ports.
+
+{% <upcoming version="5.5.0"> %}
+On Wi-Fi the phone's microphone uses a random UDP port too. If a firewall blocks it, the sound comes through 8080 like the video, with more dropouts on a bad connection.
+
+A Browser camera link no longer changes, and 7481 is also open once one is in use. If the port is taken, the code and the links on the card show another one for as long as that lasts. Your bookmarks still point to 7481 and work again when it's free. If the computer doesn't answer for its `.local` name, Telescope does that on port 5353 UDP while Browser camera is there.
+{% </upcoming> %}
 
 If 7479 is taken, pairing uses another port that's only in the QR code. Allow Telescope itself in the firewall then instead of a port.
 

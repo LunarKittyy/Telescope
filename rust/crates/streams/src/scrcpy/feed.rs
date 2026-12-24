@@ -1,9 +1,10 @@
 //! One running server on the phone and the socket to it, for the camera's picture or the microphone's sound.
 
 use super::adb::Server;
+use super::control::Live;
 use super::protocol::{self, Message};
 use crate::feed::{Protocol, SocketFeed};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::{Duration, Instant};
@@ -26,11 +27,16 @@ pub(super) struct ScrcpyFeed {
 
 impl ScrcpyFeed {
     /// Connects through the forward and waits for the first picture.
-    pub(super) fn open(mut server: Server, open: &OpenStop) -> Result<SocketFeed<Self>, String> {
+    pub(super) fn open(mut server: Server, open: &OpenStop, live: &Live) -> Result<SocketFeed<Self>, String> {
         let mut socket = match connect(&mut server, open) {
             Ok(socket) => socket,
             Err(error) => return Err(failure(&mut server, open, error)),
         };
+        // The server holds the picture back until its control socket has connected too. One that doesn't leaves the torch and zoom out
+        live.detach();
+        if let Ok(control) = connect_control(&server) {
+            live.attach(control);
+        }
         if let Err(error) = protocol::read_greeting(&mut socket.until(Instant::now() + FIRST_PICTURE_TIME)) {
             return Err(failure(&mut server, open, error));
         }
@@ -82,7 +88,7 @@ impl ScrcpyMic {
 impl AudioFeed for ScrcpyMic {
     fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
         match protocol::read_sound(&mut self.socket.until(Instant::now() + STALL_TIME)) {
-            Ok(data) => Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns() }),
+            Ok(data) => Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns(), at: None }),
             Err(_) if self.socket.stopped() => Err(FeedEnd::Stopped),
             Err(error) => {
                 let reason = format!("scrcpy: microphone: {}", failure(&mut self.server, &OpenStop::default(), error));
@@ -116,6 +122,13 @@ fn connect(server: &mut Server, open: &OpenStop) -> Result<DeadlineSocket, Strin
         std::thread::sleep(Duration::from_millis(100));
     }
     Err("the server didn't answer".into())
+}
+
+/// The second socket to the server, which sends nothing back and takes no dummy byte.
+fn connect_control(server: &Server) -> std::io::Result<std::net::TcpStream> {
+    let socket = std::net::TcpStream::connect_timeout(&SocketAddr::new(Ipv4Addr::LOCALHOST.into(), server.port), Duration::from_secs(3))?;
+    socket.set_nodelay(true)?;
+    Ok(socket)
 }
 
 /// Adds what the server said, when it gave up and said why.

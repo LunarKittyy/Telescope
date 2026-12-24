@@ -1,5 +1,5 @@
 // The Plugins tab in the real settings window, driven through Slint's testing backend: nothing reaches the desktop.
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{ElementHandle, ElementRoot};
 use slint::ComponentHandle;
 use slint_interpreter::Value;
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
@@ -16,6 +16,12 @@ fn built(label: &str) -> (std::rc::Rc<window::Window>, std::path::PathBuf) {
 
 fn labelled(ui: &slint_interpreter::ComponentInstance, label: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_accessible_label(ui, label).collect()
+}
+
+/// The banners with this title: each is called by its title and then its text.
+fn banners(ui: &slint_interpreter::ComponentInstance, title: &str) -> Vec<ElementHandle> {
+    let title = format!("{title}. ");
+    ui.root_element().query_descendants().match_predicate(move |e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Groupbox) && e.accessible_label().is_some_and(|l| l.starts_with(&title))).find_all()
 }
 
 struct Named(PluginInfo);
@@ -57,14 +63,14 @@ fn a_built_in_plugin_switched_off_isnt_loaded_and_the_window_says_so_once() {
     drop(s);
     // The banner opens over a third of a second (it is made when it is first laid out)
     for _ in 0..30 {
-        let _ = labelled(&w.ui, "Presets is turned off");
+        let _ = banners(&w.ui, "Presets is turned off");
         i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
     }
-    assert!(!labelled(&w.ui, "Presets is turned off").is_empty(), "the banner says so");
+    assert!(!banners(&w.ui, "Presets is turned off").is_empty(), "the banner says so");
     assert!(!labelled(&w.ui, "Plugins…").is_empty(), "with a way there");
     w.ui.invoke("banner-dismissed", &[Value::String("plugins_off".into())]).unwrap();
     w.process();
-    assert!(labelled(&w.ui, "Presets is turned off").is_empty());
+    assert!(banners(&w.ui, "Presets is turned off").is_empty());
     let again = open();
     again.process();
     assert!(again.state.borrow().banners.issue("plugins_off").is_none(), "seen: not again until another one goes off");
@@ -91,7 +97,7 @@ fn the_plugins_tab_opens_without_blocking_and_a_second_open_reuses_the_window() 
     assert!(first.ui.window().is_visible());
     assert_eq!(first.current_tab(), "plugins");
     // The main window still takes a click while it's up
-    let title = labelled(&w.ui, "Camera").into_iter().find(|e| e.accessible_checkable() == Some(true)).expect("a folding title");
+    let title = labelled(&w.ui, "Camera").into_iter().find(|e| e.accessible_expandable() == Some(true)).expect("a folding title");
     let (p, size) = (title.absolute_position(), title.size());
     let position = slint::LogicalPosition::new(p.x + size.width / 2.0, p.y + size.height / 2.0);
     let button = slint::platform::PointerEventButton::Left;

@@ -1,12 +1,93 @@
 // What both cards of this crate are built from. The plugins join this file and their card into one source (Rust's concat!),
 // so it holds the only import line.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, TouchRing, Button, IconButton, Card, FormRow, Slider, RangeSlider, Switch, Segmented, ChoiceField, Stepper, SwitchTile, ToggleTile, PictureSegmented, Dial, ShotControls, RailRow, SwitchRow, TextField, NumberField, FlickBar, Tip, TipBody, TipUse, QrCode, DialogFrame, ShortcutEntry, ShortcutMenu, Reveal, ColourField, WindowBox, TipLayer, Pad, PadMark, ColourWheel, Motion, Settle, Tone, Status, Tag, SectionHeading, UnfoldGroup, Unfolding, Page, PageGroup, PictureField, FineAxis, Grip, Hold } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, FocusRing, KeyFocus, TouchRing, Button, IconButton, Card, FormRow, Slider, RangeSlider, RailSlider, StatusLine, StatusUnfold, VisionStatus, Switch, Segmented, ChoiceField, Stepper, SwitchTile, ToggleTile, PictureSegmented, Dial, ShotControls, RailRow, SwitchRow, TextField, NumberField, FlickBar, Tip, TipBody, TipUse, QrCode, DialogFrame, ShortcutEntry, ShortcutMenu, Reveal, ColourField, WindowBox, TipLayer, Announce, Voice, Pad, PadMark, ColourWheel, Motion, Settle, Tone, Status, Tag, SectionHeading, UnfoldGroup, Unfolding, Page, PageGroup, PictureField, FineAxis, Grip, Hold } from "@ui-kit/ui-kit.slint";
 
 global StatusInk {
     public pure function color(kind: string) -> color {
         kind == "status_ok" ? Theme.ok : kind == "status_warn" ? Theme.warn : kind == "status_err" ? Theme.err
             : kind == "status_dim" ? Theme.ink2 : Theme.ink
+    }
+}
+
+// The row that opens a card's camera settings, saying what they are now
+component CustomiseRow inherits RailRow {
+    in property <string> summary;
+    in property <bool> open;
+    /// Whether it can be opened now, which a card can hold back while the row stays lit
+    in property <bool> can-open: self.enabled;
+    /// A narrow card can drop the title, or wrap both texts onto more lines
+    in property <bool> titled: true;
+    in property <bool> wraps;
+    callback toggled(bool);
+    icon: Icons.camera;
+    label: @tr("Customise camera");
+    Rectangle {
+        horizontal-stretch: 1;
+        preferred-width: 1000px;
+        height: max(Theme.row, disclosure.preferred-height);
+        Button {
+            width: parent.width;
+            height: parent.height;
+            shrinks: true;
+            enabled: root.can-open;
+            tip: @tr("Customise camera");
+            tip-detail: root.summary;
+            accessible-label: @tr("Customise camera");
+            accessible-value: root.summary;
+            accessible-expandable: true;
+            accessible-expanded: root.open;
+            clicked => { root.toggled(!root.open); }
+        }
+        disclosure := HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            padding-left: Theme.u(6);
+            padding-right: Theme.u(6);
+            spacing: Theme.gap;
+            if root.titled: Text {
+                text: @tr("Customise camera");
+                font-family: Theme.font;
+                font-size: Theme.body;
+                font-weight: Theme.w-label;
+                color: root.can-open ? Theme.ink : Theme.dis;
+                vertical-alignment: center;
+                wrap: root.wraps ? word-wrap : no-wrap;
+                overflow: root.wraps ? clip : elide;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            Text {
+                text: root.summary;
+                font-family: Theme.font;
+                font-size: Theme.body;
+                font-weight: Theme.w-value;
+                color: root.can-open ? Theme.ink : Theme.dis;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                wrap: root.wraps ? word-wrap : no-wrap;
+                overflow: root.wraps ? clip : elide;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            Rectangle {
+                width: Theme.u(8);
+                Path {
+                    width: Theme.u(8);
+                    height: Theme.u(8);
+                    y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+                    viewbox-x: Theme.stroke / 2 / 1px;
+                    viewbox-y: Theme.stroke / 2 / 1px;
+                    viewbox-width: 16 - Theme.stroke / 1px;
+                    viewbox-height: 16 - Theme.stroke / 1px;
+                    commands: root.open ? "M 4.5 9.5 L 8 6 L 11.5 9.5" : "M 4.5 6.5 L 8 10 L 11.5 6.5";
+                    stroke: root.can-open ? Theme.ink : Theme.dis;
+                    stroke-width: Theme.stroke;
+                }
+            }
+        }
     }
 }
 
@@ -17,49 +98,6 @@ component Note inherits Text {
     font-size: Theme.body;
     color: StatusInk.color(kind);
     wrap: word-wrap;
-}
-
-// One line of status for a plugin's own kinds ("status_warn"...): the kit's Status, a short word with its sentence as the tooltip
-component StatusLine inherits Rectangle {
-    in property <string> text;
-    in property <string> kind: "status_dim";
-    in property <string> detail;
-    height: Theme.row;
-    horizontal-stretch: 1;
-    Status {
-        width: parent.width;
-        text: root.text;
-        detail: root.detail;
-        kind: root.kind == "status_ok" ? "ok" : root.kind == "status_warn" ? "warn" : root.kind == "status_err" ? "err" : "";
-    }
-}
-
-// The red mark that says something is wrong with a control (the Microphone's Noise reduction has the same one): the reason is its tooltip
-// A line of status that unfolds in and out with its words (never `if status != ""`), and keeps its last words while it shuts. Put it in an
-// UnfoldGroup after the row it hangs from.
-component StatusUnfold inherits Unfolding {
-    in property <string> text;
-    in property <string> kind: "status_dim";
-    in property <string> detail;
-    property <string> held-text;
-    property <string> held-kind;
-    property <string> held-detail;
-    function keep() {
-        if (root.text != "") {
-            held-text = root.text;
-            held-kind = root.kind;
-            held-detail = root.detail;
-        }
-    }
-    open: text != "";
-    init => { keep(); }
-    changed text => { keep(); }
-    changed kind => { keep(); }
-    changed detail => { keep(); }
-    RailRow {
-        has-icon: false;
-        StatusLine { text: held-text; kind: held-kind; detail: held-detail; }
-    }
 }
 
 // control_row with a slider and its readout, and the tooltip the slider has in Qt
@@ -145,88 +183,6 @@ component SliderRow inherits LabelRow {
     }
 }
 
-// A slider on the card's icon rail: the icon is the label, its word the tooltip. The row marks itself changed when the value is off its default.
-component RailSlider inherits Rectangle {
-    in property <image> icon;
-    in property <string> label;
-    in property <string> tip;
-    in property <float> minimum: 0;
-    in property <float> maximum: 100;
-    in property <float> value: 0;
-    in property <float> step: 1;
-    in property <string> readout;
-    in property <length> readout-width: Theme.readout-w;
-    in property <color> hue: Theme.accent;
-    in property <bool> enabled: true;
-    in property <bool> has-default;
-    in property <float> default-value;
-    // The tick at the slider's neutral point: where it is by default is the middle, or 0 when the range crosses it. A slider whose default sits elsewhere
-    // (Size at 100 %) turns it on and says where.
-    in property <bool> two-way: minimum < 0 && maximum > 0;
-    in property <float> centre: minimum < 0 && maximum > 0 ? 0 : (minimum + maximum) / 2;
-    in property <[float]> marks;
-    in property <string> fill: "plain";
-    in property <color> grad-a: Theme.ink2;
-    in property <color> grad-b: Theme.ink2;
-    in property <color> grad-c: Theme.ink2;
-    // The tooltip's body under the title (tip, or the label when tip is empty) and its hint line; either one switches the tip to title, body and hint
-    in property <string> tip-detail;
-    in property <string> tip-hint;
-    in property <string> shortcut;
-    in property <string> setting;
-    in property <string> peek;
-    in property <image> peek-picture;
-    callback moved(float);
-    callback peek-changed(bool);
-    height: Theme.row;
-    horizontal-stretch: 1;
-    RailRow {
-        width: parent.width;
-        height: parent.height;
-        icon: root.icon;
-        label: root.label;
-        tip: root.tip-detail != "" || root.tip-hint != "" ? root.tip : "";
-        tip-detail: root.tip-detail;
-        hue: root.hue;
-        enabled: root.enabled;
-        changed: root.has-default && abs(root.value - root.default-value) > root.step / 2;
-        Rectangle {
-            horizontal-stretch: 1;
-            Slider {
-                peek: root.peek;
-                peek-picture: root.peek-picture;
-                peek-changed(o) => { root.peek-changed(o); }
-                setting: root.setting;
-                tip: root.tip != "" ? root.tip : root.tip-detail != "" || root.tip-hint != "" || root.has-default ? root.label : "";
-                tip-detail: root.tip-detail;
-                tip-hint: root.has-default ? root.tip-hint : "";
-                shortcut: root.shortcut;
-                width: parent.width;
-                height: parent.height;
-                hue: root.hue;
-                enabled: root.enabled;
-                label: root.label;
-                minimum: root.minimum;
-                maximum: root.maximum;
-                step: root.step;
-                value: root.value;
-                readout: root.readout;
-                readout-width: root.readout-width;
-                has-default: root.has-default;
-                default-value: root.default-value;
-                two-way: root.two-way;
-                centre: root.centre;
-                marks: root.marks;
-                fill: root.fill;
-                grad-a: root.grad-a;
-                grad-b: root.grad-b;
-                grad-c: root.grad-c;
-                moved(v) => { root.moved(v); }
-            }
-        }
-    }
-}
-
 // The keys the two hand-drawn controls understand, by the names editors.rs knows
 global Keys {
     public pure function name(text: string) -> string {
@@ -295,6 +251,7 @@ component CurveBox inherits Rectangle {
     property <bool> shift-now;
     forward-focus: focus;
     accessible-role: slider;
+    accessible-enabled: enabled;
     accessible-label: label;
     accessible-value: Spoken.curve(points.length, picked, picked >= 0 && picked < points.length ? points[picked].x : 0, picked >= 0 && picked < points.length ? points[picked].y : 0);
     accessible-description: @tr("Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve.");

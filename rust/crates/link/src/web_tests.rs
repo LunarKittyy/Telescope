@@ -55,9 +55,9 @@ fn the_private_key_is_for_this_user_only() {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&cert.key).unwrap().permissions().mode() & 0o777, 0o600);
     }
-    assert!(std::fs::read_to_string(&cert.key).unwrap().starts_with("-----BEGIN PRIVATE KEY-----\n"));
-    assert!(std::fs::read_to_string(&cert.cert).unwrap().starts_with("-----BEGIN CERTIFICATE-----\n"));
-    assert!(cert.cert.ends_with("browser_camera_cert.pem") && cert.key.ends_with("browser_camera_key.pem"));
+    let text = std::fs::read_to_string(&cert.cert).unwrap();
+    assert!(text.starts_with("-----BEGIN CERTIFICATE-----\n") && text.contains("-----BEGIN PRIVATE KEY-----\n"));
+    assert!(cert.cert.ends_with("browser_camera_cert.pem") && cert.key == cert.cert, "one file, written in one step");
 }
 
 #[test]
@@ -102,13 +102,30 @@ fn an_unreadable_certificate_is_replaced() {
     std::fs::write(&cert.cert, "not a certificate").unwrap();
     ensure_certificate(&folder, &[], unix_now()).unwrap();
     assert!(std::fs::read_to_string(&cert.cert).unwrap().contains("BEGIN CERTIFICATE"));
-    // A key that isn't this certificate's counts as unreadable too
+    // An earlier version's two files with a key that isn't the certificate's count as unreadable too
+    std::fs::copy(fixture("python_cert.pem"), folder.join(CERT_FILE)).unwrap();
     let other = ensure_certificate(&scratch_dir("cert"), &[], unix_now()).unwrap();
-    std::fs::copy(&other.key, &cert.key).unwrap();
-    let before = std::fs::read(&cert.cert).unwrap();
-    ensure_certificate(&folder, &[], unix_now()).unwrap();
+    std::fs::write(folder.join(KEY_FILE), std::fs::read_to_string(&other.key).unwrap().split("-----BEGIN PRIVATE KEY-----").nth(1)
+        .map(|key| format!("-----BEGIN PRIVATE KEY-----{key}")).unwrap()).unwrap();
+    let before = std::fs::read(folder.join(CERT_FILE)).unwrap();
+    let cert = ensure_certificate(&folder, &[], unix_now()).unwrap();
     assert!(tls_config(&cert.cert, &cert.key).is_ok());
     assert_ne!(std::fs::read(&cert.cert).unwrap(), before);
+    assert!(!folder.join(KEY_FILE).exists(), "the old key goes with its certificate");
+}
+
+/// Making the temporary file's name a folder stops the write, as a full disk would.
+#[test]
+fn a_renewal_that_fails_leaves_the_pair_that_was_there() {
+    let folder = scratch_dir("cert-stuck");
+    std::fs::copy(fixture("python_cert.pem"), folder.join(CERT_FILE)).unwrap();
+    std::fs::copy(fixture("python_key.pem"), folder.join(KEY_FILE)).unwrap();
+    let read = || (std::fs::read(folder.join(CERT_FILE)).unwrap(), std::fs::read(folder.join(KEY_FILE)).unwrap());
+    let before = read();
+    std::fs::create_dir(folder.join(format!("{CERT_FILE}.tmp"))).unwrap();
+    let end = days_from_civil(2027, 11, 30) * 86400 + 12 * 3600;
+    assert!(ensure_certificate(&folder, &[], end - 10 * 86400).is_err());
+    assert!(read() == before, "neither half of the pair was touched");
 }
 
 #[test]
@@ -544,6 +561,32 @@ fn no_address_has_more_than_six_connections_busy() {
 }
 
 #[test]
+fn devices_that_gave_the_code_keep_places_of_their_own() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let tcp = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let open = Arc::new(Open::default());
+    let enter = |last: u8| open.enter(IpAddr::from([192, 0, 2, last]), &tcp);
+    let phone = enter(1).unwrap();
+    phone.known.store(true, Ordering::SeqCst);
+    drop(phone);
+    // Ten devices nobody knows, all busy: an eleventh gets no place, the phone still gets as many as one address may have
+    let mut others: Vec<Place> = (10..10 + MAX_NEW as u8).map(|n| enter(n).unwrap()).collect();
+    assert!(enter(99).is_none());
+    let phones: Vec<Place> = (0..MAX_PER_ADDRESS).map(|_| enter(1).unwrap()).collect();
+    assert!(enter(1).is_none());
+    // One of the ten gives the code: it leaves a place for a new device, once there is one at all
+    others[0].known.store(true, Ordering::SeqCst);
+    assert!(enter(99).is_none(), "all sixteen are taken");
+    drop(phones);
+    assert!(enter(99).is_some());
+    // A quiet one makes room for a new device
+    others.push(enter(98).unwrap());
+    others[1].idle.store(true, Ordering::SeqCst);
+    assert!(enter(97).is_some());
+    assert!(!others[1].idle.load(Ordering::SeqCst), "the quiet one was closed");
+}
+
+#[test]
 fn a_seventh_connection_closes_the_oldest_idle_one_instead_of_being_refused() {
     let run = start(0);
     let mut kept: Vec<Client> = (0..MAX_PER_ADDRESS).map(|_| Client::connect(&run)).collect();
@@ -608,6 +651,10 @@ fn cpu_seconds(file: &std::fs::File) -> f64 {
 #[cfg(target_os = "linux")]
 #[test]
 fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
+    // The limit is the whole process's, and so is the processor time
+    if telescope_core::testing::on_its_own(module_path!(), "running_out_of_file_handles_doesnt_spin_the_accept_loop") {
+        return;
+    }
     let run = start(0);
     let port = run.server.port();
     let stat = std::fs::File::open("/proc/self/stat").unwrap(); // opened now: none will be left to open it with
@@ -625,7 +672,7 @@ fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
     assert_eq!(unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut was) }, 0);
     let was = Limit(was);
     let limit = libc::rlimit { rlim_cur: open + 8, rlim_max: was.0.rlim_max };
-    // SAFETY: a plain call with a valid struct; nextest runs each test in a process of its own
+    // SAFETY: a plain call with a valid struct; this test has a process of its own
     assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0);
     let mut held = Vec::new();
     for _ in 0..40 {
@@ -638,4 +685,17 @@ fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
     let used = cpu_seconds(&stat) - before;
     drop(held);
     assert!(used < 0.3, "the accept loop used {used:.2} s of CPU in one second while it couldn't accept");
+}
+
+#[test]
+fn a_server_started_right_after_it_stopped_gets_its_port_back() {
+    let mut running = start(0);
+    let port = running.server.port();
+    // About 1 restart in 200 lands on another port
+    let moved = (0..10_000).find(|_| {
+        running.server.stop();
+        running = start(port);
+        running.server.stats().fell_back
+    });
+    assert_eq!(moved, None, "this restart ended up on another port");
 }

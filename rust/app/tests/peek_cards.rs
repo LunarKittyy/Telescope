@@ -70,7 +70,7 @@ const FRAMING: Kind = Kind {
 const NOTES: Kind = Kind { group: "on_screen", extra: &[], images: &[], callbacks: &[("size-moved", "float"), ("text-edited", "string")] };
 const BACKGROUND: Kind = Kind {
     group: "look",
-    extra: &[("blur-peek", "string"), ("vision-text", "string"), ("vision-download", "bool")],
+    extra: &[("blur-peek", "string")],
     images: &["blur-picture", "picture-thumb"],
     callbacks: &[("blur-moved", "float"), ("blur-peek-open", "bool"), ("mode-picked", "int")],
 };
@@ -133,6 +133,9 @@ impl Wrap {
         let mut first: Map<String, Json> = props;
         wrap.hand_over(&mut first);
         wrap.feed();
+        // The card settles before anything is pressed
+        wrap.draw();
+        offscreen::skip(std::time::Duration::from_millis(600));
         wrap
     }
 

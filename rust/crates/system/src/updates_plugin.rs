@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
+use telescope_core::admin_start::{self, Download};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr};
@@ -158,10 +159,10 @@ impl RealBackend {
         f(&Updates { opener: self.opener.as_ref(), build: self.build, directory: self.directory.clone() })
     }
 
-    /// Downloads into a folder of its own and hands the file and the build it turned out to be to put_in.
+    /// Downloads into a folder of its own and hands the file, the build it turned out to be and that one's asset to put_in.
     fn download_and(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool,
-                    put_in: impl FnOnce(&Path, i64) -> Result<InstallResult, UpdateError>) -> Result<(i64, InstallResult), String> {
-        let folder = download_folder().map_err(|_| tr("The update failed."))?;
+                    put_in: impl FnOnce(&Path, i64, &Asset) -> Result<InstallResult, UpdateError>) -> Result<(i64, InstallResult), String> {
+        let folder = download_folder().map_err(|e| updates::not_saved(&e).0)?;
         let done = self.with(|u| u.download_update(manifest, asset, &folder, &mut |d, t| progress(Some((d, t))), cancelled)).and_then(|(selected, file)| {
             progress(None);
             // A stream started meanwhile may run over USB; platform-tools can wait
@@ -170,13 +171,9 @@ impl RealBackend {
                     stop();
                 }
             }
-            put_in(&file, selected.build).map(|r| (selected.build, r))
+            put_in(&file, selected.build, selected.assets.get(&asset.name).unwrap_or(asset)).map(|r| (selected.build, r))
         });
-        // A setup started as admin runs from this folder after this copy has gone: updates::sweep_downloads clears it later
-        let running = matches!(&done, Ok((_, r)) if r.relaunch.is_empty());
-        if !running {
-            let _ = std::fs::remove_dir_all(&folder);
-        }
+        let _ = std::fs::remove_dir_all(&folder);
         done.map_err(|e| e.0)
     }
 }
@@ -188,7 +185,7 @@ impl Backend for RealBackend {
 
     fn install(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool)
         -> Result<(i64, InstallResult), String> {
-        self.download_and(manifest, asset, progress, cancelled, streaming, |archive, build| updates::install(archive, &self.directory, build))
+        self.download_and(manifest, asset, progress, cancelled, streaming, |archive, build, _| updates::install(archive, &self.directory, build))
     }
 
     fn no_updates_yet(&self) -> bool {
@@ -217,7 +214,7 @@ impl Backend for RealBackend {
 
     fn install_via_setup(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool)
         -> Result<(i64, InstallResult), String> {
-        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, build| {
+        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, build, _| {
             let run = |argv: &[String]| (self.run_setup)(argv);
             let locate = || (self.locate)();
             let folders = setup_move::desktop_folders();
@@ -233,13 +230,13 @@ impl Backend for RealBackend {
     fn install_as_admin(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool)
         -> Result<(i64, InstallResult), String> {
         self.admin_refused.store(false, Ordering::SeqCst);
-        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, _build| {
-            let start = |program: &Path, args: &str| {
-                let started = setup_move::start_as_admin(program, args);
+        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, _, asset| {
+            let start = |setup: &Download| {
+                let started = admin_start::start(setup);
                 self.admin_refused.store(started.is_err(), Ordering::SeqCst);
                 started
             };
-            setup_move::update_as_admin(setup, &self.directory, &setup_move::AdminEnv { start: &start, streaming })
+            setup_move::update_as_admin(setup, &asset.sha256, &self.directory, &setup_move::AdminEnv { start: &start, streaming })
         })
     }
 
@@ -546,6 +543,8 @@ impl UpdatesPlugin {
         }
         self.switch_channel(channel);
         host.schedule_save();
+        // One under way asks for the other channel's version, so its answer isn't waited for
+        self.checking = false;
         self.check(host, true);
     }
 
@@ -723,7 +722,7 @@ impl UpdatesPlugin {
         }
         if result.relaunch.is_empty() {
             // The setup, started as admin, restarts Telescope itself once it has replaced the files
-            host.quit_app();
+            host.quit_app(&self.quit_reason());
             return;
         }
         if in_use(host) {
@@ -746,6 +745,10 @@ impl UpdatesPlugin {
         self.refresh(host);
     }
 
+    fn quit_reason(&self) -> String {
+        format!("Restarting to finish the update to build {}", self.install_build)
+    }
+
     fn restart_into(&mut self, host: &mut dyn Host, argv: &[String]) {
         if let Err(e) = self.backend.relaunch(argv) {
             // The new version is in place; staying open beats quitting with nothing to replace us
@@ -759,7 +762,7 @@ impl UpdatesPlugin {
             // The installed copy is starting now
             self.backend.started_elsewhere(self.install_build);
         }
-        host.quit_app();
+        host.quit_app(&self.quit_reason());
     }
 }
 
@@ -808,7 +811,11 @@ impl Plugin for UpdatesPlugin {
                 self.maybe_auto_check(host);
             }
             Event::TimerFired { token, .. } if token == "restart" => {
-                if let Some(argv) = self.relaunch_argv.take() {
+                if self.relaunch_argv.is_some() && in_use(host) {
+                    // A stream began since the stop that brought this: its own stop brings it again
+                    self.phase = Phase::RestartPending;
+                    self.refresh(host);
+                } else if let Some(argv) = self.relaunch_argv.take() {
                     self.restart_into(host, &argv);
                 }
             }
@@ -902,6 +909,12 @@ impl Plugin for UpdatesPlugin {
         self.last_check = cfg.get("last_check").and_then(Value::as_f64).unwrap_or(0.0);
         Ok(())
     }
+
+    fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.set_config(cfg)?;
+        self.refresh(host);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -909,6 +922,14 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
     use telescope_core::testing::FakeHost;
+
+    #[test]
+    fn default_channel_follows_the_build() {
+        assert_eq!(UpdatesPlugin::default_channel_for("nightly"), "nightly");
+        assert_eq!(UpdatesPlugin::default_channel_for("dev"), "stable");
+        assert_eq!(UpdatesPlugin::default_channel_for("stable"), "stable");
+        assert_eq!(crate::version::channel(), "dev");
+    }
 
     fn asset(name: &str) -> Asset {
         Asset { name: name.into(), url: "https://x".into(), sha256: "a".repeat(64), size: 10 }
@@ -1052,7 +1073,7 @@ mod tests {
     }
 
     fn quits(host: &FakeHost) -> usize {
-        host.calls.iter().filter(|c| *c == "quit_app").count()
+        host.calls.iter().filter(|c| c.starts_with("quit_app")).count()
     }
 
     #[test]
@@ -1065,6 +1086,22 @@ mod tests {
         assert_eq!(*fake.channels.lock().unwrap(), vec!["nightly"]);
         assert!(button_shown(&host));
         assert!(last_props(&host, "header")["tip"].as_str().unwrap().contains("0.6.0 nightly 200"));
+    }
+
+    #[test]
+    fn a_channel_picked_during_a_check_doesnt_offer_the_other_channels_version() {
+        let (mut plugin, mut host, fake) = env();
+        // Stable has nothing newer
+        *fake.result.lock().unwrap() = Some(Ok(None));
+        // A check of nightly is on its way
+        plugin.check_id += 1;
+        plugin.checking = true;
+        let id = plugin.check_id;
+        plugin.set_channel(&mut host, "stable");
+        plugin.on_checked(&mut host, id, Ok(Some(newer())));
+        assert_eq!(plugin.channel, "stable");
+        assert_eq!(*fake.channels.lock().unwrap(), vec!["stable"]);
+        assert!(plugin.available.is_none(), "on stable, {:?} is offered", plugin.status_text(&host));
     }
 
     #[test]
@@ -1200,6 +1237,7 @@ mod tests {
         assert!(fake.asked_for.lock().unwrap().is_empty(), "nothing was swapped in place");
         // The setup restarts Telescope itself
         assert_eq!(quits(&host), 1);
+        assert!(host.calls.contains(&"quit_app Restarting to finish the update to build 200".to_string()), "the log says what for");
         assert!(fake.relaunched.lock().unwrap().is_empty());
     }
 
@@ -1381,6 +1419,24 @@ mod tests {
         plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
         assert_eq!(*fake.relaunched.lock().unwrap(), vec![vec!["start.sh".to_string()]]);
         assert_eq!(quits(&host), 1);
+    }
+
+    #[test]
+    fn a_stream_begun_just_before_the_restart_isnt_cut_off_by_it() {
+        let (mut plugin, mut host, fake) = env();
+        plugin.check(&mut host, false);
+        plugin.phase = Phase::Downloading;
+        host.streaming = true;
+        plugin.on_installed(&mut host, Ok((200, InstallResult { relaunch: vec!["start.sh".into()], skipped: vec![] })));
+        host.streaming = false;
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        host.streaming = true;
+        plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
+        assert!(fake.relaunched.lock().unwrap().is_empty() && quits(&host) == 0);
+        host.streaming = false;
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "restart".into() });
+        assert_eq!((fake.relaunched.lock().unwrap().len(), quits(&host)), (1, 1), "it restarts once that one stops");
     }
 
     #[test]

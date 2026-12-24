@@ -1,6 +1,7 @@
 use super::protocol::{self, Message};
+use super::sound::Sound;
 use crate::feed::{Protocol, SocketFeed};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::pace::EvenTiming;
 use std::time::{Duration, Instant};
 use telescope_core::h264::{self, Config, Converter};
@@ -23,12 +24,13 @@ pub(super) struct MobcamFeed {
     pace: EvenTiming,
     /// When the picture read last should be shown, so ones that came bunched up leave as far apart as they were taken.
     show_at: Option<u64>,
+    sound: Sound,
 }
 
 impl MobcamFeed {
     /// Takes a fresh connection to the phone's Mobcam port, however it was made, up to the first picture.
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket).and_then(|mut feed| {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, sound: Sound) -> Result<SocketFeed<Self>, String> {
+        let result = Self::handshake(socket, sound).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             Ok(SocketFeed::new(feed, first))
@@ -36,7 +38,7 @@ impl MobcamFeed {
         result.map_err(|error| if open.stopped() { "Mobcam: stopped".into() } else { format!("Mobcam: {error}") })
     }
 
-    fn handshake(mut socket: DeadlineSocket) -> Result<Self, String> {
+    fn handshake(mut socket: DeadlineSocket, mut sound: Sound) -> Result<Self, String> {
         let deadline = Instant::now() + HANDSHAKE_TIME;
         socket.write_all(&protocol::CLIENT_HELLO, deadline).map_err(|error| format!("sending hello failed: {error}"))?;
         let mut hello = false;
@@ -49,10 +51,12 @@ impl MobcamFeed {
                 Message::Config { .. } | Message::Video { .. } if !hello => return Err("video arrived before the phone's hello".into()),
                 Message::Config { h264, width, height, record } => {
                     let config = configure(h264, width, height, &record)?;
-                    return Ok(Self { socket, video: Converter::new(config), video_by: Instant::now() + KEYFRAME_TIME, pace: EvenTiming::new(), show_at: None });
+                    return Ok(Self { socket, video: Converter::new(config), video_by: Instant::now() + KEYFRAME_TIME, pace: EvenTiming::new(), show_at: None, sound });
                 }
-                // A picture before its configuration can't be read
-                Message::Video { .. } | Message::Skipped => {}
+                // Moblin starts its sound first
+                Message::SoundConfig(format) => sound.configure(format),
+                // A picture before its configuration can't be read, and sound has no picture to go with yet
+                Message::Video { .. } | Message::Sound { .. } | Message::Skipped => {}
             }
         }
     }
@@ -71,6 +75,7 @@ impl MobcamFeed {
                     }
                     self.video_by = Instant::now() + VIDEO_TIME;
                     self.show_at = Some(self.pace.due(captured_ns, arrived_ns));
+                    self.sound.picture(captured_ns, arrived_ns);
                     return Ok(Packet { data: unit.data, time_ns: arrived_ns });
                 }
                 Message::Config { h264, width, height, record } => {
@@ -84,6 +89,8 @@ impl MobcamFeed {
                         }
                     }
                 }
+                Message::SoundConfig(format) => self.sound.configure(format),
+                Message::Sound { data, captured_ns, arrived_ns } => self.sound.take(&data, captured_ns, arrived_ns),
                 Message::Hello(_) | Message::Skipped => {}
             }
         }
@@ -109,6 +116,10 @@ impl Protocol for MobcamFeed {
 
     fn next_packet(&mut self) -> Result<Packet, String> {
         self.next_video()
+    }
+
+    fn ended(&mut self) {
+        self.sound.end();
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {

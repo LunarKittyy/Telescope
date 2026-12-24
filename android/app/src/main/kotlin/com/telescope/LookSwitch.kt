@@ -24,7 +24,6 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
     private val margin = 3 * d
     private val stroke = 2 * d
     private var hue = context.attrColor(R.attr.tsAccent)
-    private var danger = false
     // The room the layout left after the track, which sits at the end of the row
     private var endInset = 0f
 
@@ -48,6 +47,7 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
     init {
         buttonDrawable = null
+        if (resources.configuration.fontScale >= LARGE_FONT) hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NORMAL
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         minHeight = (48 * d).toInt()
         minimumHeight = minHeight
@@ -56,16 +56,9 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
         isClickable = true
         val a = context.obtainStyledAttributes(attrs, R.styleable.LookSwitch)
         hue = a.getColor(R.styleable.LookSwitch_switchHue, hue)
-        danger = a.getBoolean(R.styleable.LookSwitch_switchDanger, false)
         a.recycle()
         tone.snap(if (isChecked) 1f else 0f)
         place.snap(if (isChecked) 1f else 0f)
-    }
-
-    // The card's colour, for a switch made in code
-    fun setHue(colour: Int) {
-        hue = colour
-        invalidate()
     }
 
     override fun setChecked(checked: Boolean) {
@@ -104,7 +97,6 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
         val y0 = (height - trackH) / 2f
         val on = tone.value.coerceIn(0f, 1f)
         val held = isEnabled && isPressed
-        val lit = if (danger) ctx.attrColor(R.attr.tsErr) else hue
         val card = ctx.attrColor(R.attr.tsCard)
 
         // The surface
@@ -113,7 +105,7 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
             held -> ctx.attrColor(R.attr.tsPress)
             else -> ctx.attrColor(R.attr.tsRaise)
         }
-        val onFill = ColorUtils.blendARGB(card, lit, if (held) 0.34f else 0.16f)
+        val onFill = ColorUtils.blendARGB(card, hue, if (held) 0.34f else 0.16f)
         val fill = if (!isEnabled) offFill else ColorUtils.blendARGB(offFill, onFill, on)
         rect.set(x0, y0, x0 + trackW, y0 + trackH)
         paint.style = Paint.Style.FILL
@@ -136,10 +128,10 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
         }
         val edgeW = if (!isEnabled) offW else offW + (stroke - offW) * on
         if (edgeW > 0.01f) {
-            val from = if (ColorUtils.setAlphaComponent(offEdge, 0) == offEdge) ColorUtils.setAlphaComponent(lit, 0) else offEdge
+            val from = if (ColorUtils.setAlphaComponent(offEdge, 0) == offEdge) ColorUtils.setAlphaComponent(hue, 0) else offEdge
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = edgeW
-            paint.color = if (!isEnabled) offEdge else ColorUtils.blendARGB(from, lit, on)
+            paint.color = if (!isEnabled) offEdge else ColorUtils.blendARGB(from, hue, on)
             val half = edgeW / 2f
             rect.set(x0 + half, y0 + half, x0 + trackW - half, y0 + trackH - half)
             canvas.drawRoundRect(rect, radius - half, radius - half, paint)
@@ -154,7 +146,7 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
         val handleColour = when {
             !isEnabled -> ctx.attrColor(R.attr.tsSel)
             else -> ColorUtils.blendARGB(
-                if (held) ctx.attrColor(R.attr.tsInk2) else ctx.attrColor(R.attr.tsLineHover), lit, on)
+                if (held) ctx.attrColor(R.attr.tsInk2) else ctx.attrColor(R.attr.tsLineHover), hue, on)
         }
         rect.set(hx, hy, hx + size, hy + size)
         paint.style = Paint.Style.FILL

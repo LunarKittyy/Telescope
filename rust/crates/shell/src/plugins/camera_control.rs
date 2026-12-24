@@ -10,8 +10,10 @@ use telescope_core::event::Event;
 use telescope_core::i18n::{n_, number, tr, tr_ctx};
 use telescope_core::lens::{lens_label, lens_name, shorten_lens_label};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, StreamsBehind};
+use telescope_core::source::{ZoomSteps, CONTROLS, MISSING_CONTROLS, OWN_ZOOM};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
+use telescope_core::host::PickKind;
 use telescope_core::{FrameStage, Host};
 
 const FOCUS_STEPS: i64 = 1000;
@@ -26,6 +28,11 @@ const MODES: [(&str, i64); 3] = [("Off", 0), ("Fast", 1), ("High Quality", 2)];
 /// What the modes are called on the card, in English.
 const MODE_NAMES: [&str; 3] = [n_("Off"), n_("Fast"), n_("High quality")];
 const OIS_TIP: &str = n_("Reduce shake with optical stabilisation in the lens.");
+/// What to pick first to use the values of a mode.
+const EXPOSURE_FIRST: &str = n_("Set Exposure to Manual to use this");
+const WB_FIRST: &str = n_("Set White balance to Manual to use this");
+const FOCUS_FIRST: &str = n_("Set Focus to Manual to use this");
+const AUTO_ONLY: &str = n_("Only used in Auto exposure.");
 const BLACK_LEVEL_LOCK_TIP: &str = n_("Keep the black level from changing as the light changes.");
 const TORCH_TIP: &str = n_("Keep the phone's flash on as a light.");
 const NOISE_FAST_TIP: &str = n_("Reduce noise without lowering the frame rate.");
@@ -49,16 +56,13 @@ const WB_MAX_K: i64 = 10000;
 const WB_NEUTRAL: i64 = 5500;
 /// Values the segmented rows keep in saved shortcuts, whatever their text says in a language.
 const EXPOSURE_VALUES: [&str; 2] = ["Auto", "Manual"];
+/// The exposure modes of a phone that takes ISO and shutter apart: the two above and one of the halves by hand.
+const HALF_VALUES: [&str; 4] = ["Auto", "Manual", "ISO", "Shutter"];
+/// What a phone with stabilisation and anti-flicker modes calls them.
+const STABILIZATION_MODES: [&str; 3] = ["off", "standard", "cinematic"];
+const ANTI_FLICKER_MODES: [&str; 3] = ["auto", "50", "60"];
+const ANTI_FLICKER_NAMES: [&str; 3] = [n_("Auto"), n_("50 Hz"), n_("60 Hz")];
 const FOCUS_VALUES: [&str; 3] = ["Auto", "Point", "Manual"];
-
-/// _kelvin_to_rggb: Camera2 channel gains (red, both greens, blue) for a temperature and a tint from -150 (green) to +150 (magenta).
-pub fn kelvin_to_rggb(kelvin: f64, tint: f64) -> (f64, f64, f64, f64) {
-    let t = ((kelvin - WB_NEUTRAL as f64) / WB_NEUTRAL as f64).clamp(-1.0, 1.0);
-    let r = (2.0 * 2f64.powf(t)).max(0.3);
-    let b = (2.0 * 2f64.powf(-t)).max(0.3);
-    let g = (1.0 - tint / 500.0).clamp(0.5, 2.5);
-    (r, g, g, b)
-}
 
 /// _diopters_to_label: the focus as the phone numbers it (see focus_label), or infinity.
 pub fn diopters_to_label(d: f64) -> String {
@@ -127,6 +131,15 @@ fn get_bool(map: &Value, key: &str, default: bool) -> bool {
 
 fn get_f64(map: &Value, key: &str, default: f64) -> f64 {
     map.get(key).and_then(Value::as_f64).unwrap_or(default)
+}
+
+fn text_of(map: &Value, key: &str) -> String {
+    map.get(key).and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+/// A mode's name if it is one of `modes`, "" otherwise.
+fn mode_of(map: &Value, key: &str, modes: &[&str]) -> String {
+    Some(text_of(map, key)).filter(|mode| modes.contains(&mode.as_str())).unwrap_or_default()
 }
 
 /// `cam.get(key) is True`, as the point checks read the phone's flags.
@@ -219,12 +232,12 @@ pub struct CameraControlView {
     pub black_level_lock: bool,
     pub torch: bool,
     pub low_light: bool,
-    /// The phone takes low_light (older apps don't).
-    pub low_light_available: bool,
     /// Camera2's locks, which a lens without manual control uses to hold what auto has now.
     pub ae_lock: bool,
     pub awb_lock: bool,
     pub af_lock: bool,
+    /// "iso" or "shutter" when only that one is set by hand.
+    pub exposure_half: String,
 }
 
 /// derive_camera_control_view: None for an empty state, so the card says "Unavailable" instead.
@@ -255,10 +268,10 @@ pub fn derive_camera_control_view(state: &Value) -> Option<CameraControlView> {
         black_level_lock: get_bool(state, "black_level_lock", false),
         torch: get_bool(state, "torch", false),
         low_light: get_bool(state, "low_light", false),
-        low_light_available: get_bool(state, "low_light_toggle", false),
         ae_lock: get_bool(state, "ae_lock", false),
         awb_lock: get_bool(state, "awb_lock", false),
         af_lock: get_bool(state, "af_lock", false),
+        exposure_half: text_of(state, "exposure_half"),
     })
 }
 
@@ -551,12 +564,14 @@ struct Tile {
     checked: bool,
     enabled: bool,
     tip: String,
+    /// Why it's greyed out, which its tooltip says then. Empty without a reason.
+    why: String,
     visible: bool,
 }
 
 impl Tile {
     fn new(checked: bool) -> Tile {
-        Tile { checked, enabled: true, tip: String::new(), visible: true }
+        Tile { checked, enabled: true, tip: String::new(), why: String::new(), visible: true }
     }
 }
 
@@ -674,6 +689,8 @@ pub struct CameraControl {
     /// The lens takes meter_point.
     meter_ok: bool,
     torch_on: bool,
+    /// The step the card shows for a camera that zooms by itself.
+    own_zoom: i32,
     /// Where each switch was when a held key began (stabilization, black level lock, low light, torch).
     held: [Option<bool>; 4],
     /// What the handlers sent and said since the host last heard (refresh hands it over).
@@ -682,14 +699,28 @@ pub struct CameraControl {
     last_edit: Option<std::time::Instant>,
     /// The revisions the phone's last state showed, to tell what it changed itself since: None before the stream's first state.
     revs: Option<Revs>,
-    /// The phone's state came with neither revisions nor a white balance mode: a phone from before `exposure`, `exposure_hold`, `wb_hold` and `wb_kelvin`.
-    older_phone: bool,
     /// The phone was asked to hold its white balance and nothing sent since: the temperature it holds is in the states it reports.
     wb_holding: bool,
     /// What the person set (and what is saved), as the card's settings. What the phone shows live is on the card too but isn't this.
     person: Value,
     /// The card's settings as of the last look, so what changed since is told apart: the person's edits join `person`, the phone's don't.
     live: Value,
+    /// The newest state of each source that isn't our own app's phone, by source id: it lists the controls the source hasn't got.
+    /// A source that isn't here has no controls at all.
+    theirs: std::collections::HashMap<String, Value>,
+    /// The half of the exposure set by hand ("iso" or "shutter") while the other is automatic, "" for both or neither.
+    half: String,
+    /// The phone takes the halves apart.
+    halves: bool,
+    /// It can set the white balance from a spot in the picture.
+    wb_point: bool,
+    /// The card's settings as a start sent them, until the phone's first state: what differs by then was changed in between.
+    sent_at_start: Option<Value>,
+    /// Modes only some phones have, "" until the phone or the person says one.
+    stabilization: String,
+    anti_flicker: String,
+    /// Groups this card asked the phone to freeze, whose values it then says: those are the person's, so they are saved.
+    freezing: Vec<&'static str>,
 }
 
 /// Bodies for the phone, events for the bus and saves asked for, in order.
@@ -719,7 +750,7 @@ impl CameraControl {
             lenses: Lenses::new(),
             info_text: String::new(),
             info_tip: String::new(),
-            exp: Segments::new(2),
+            exp: Segments::new(4),
             iso: LogRow::new(50.0, 6400.0, 1.0, false, false),
             shutter: LogRow::new(100_000.0, 1_000_000_000.0, 1e-6, true, true),
             ae: IntSlider { min: -8, max: 8, value: 0, enabled: true },
@@ -756,14 +787,22 @@ impl CameraControl {
             latest: Default::default(),
             meter_ok: false,
             torch_on: false,
+            own_zoom: 0,
             held: [None; 4],
             out: Outbox::default(),
             last_edit: None,
             revs: None,
-            older_phone: false,
             wb_holding: false,
             person: Value::Null,
+            sent_at_start: None,
             live: Value::Null,
+            theirs: Default::default(),
+            half: String::new(),
+            halves: false,
+            wb_point: false,
+            stabilization: String::new(),
+            anti_flicker: String::new(),
+            freezing: Vec::new(),
         };
         card.person = card.config();
         card.live = card.person.clone();
@@ -772,7 +811,7 @@ impl CameraControl {
     }
 
     fn send(&mut self, body: Value) {
-        if matches!(body.get("action").and_then(Value::as_str), Some("wb_auto" | "wb_kelvin" | "wb_gains")) {
+        if matches!(body.get("action").and_then(Value::as_str), Some("wb_auto" | "wb_kelvin")) {
             self.wb_holding = false;
         }
         if self.stream.is_some() {
@@ -789,6 +828,54 @@ impl CameraControl {
 
     fn card_on(&self) -> bool {
         self.phones > 0 || !self.source.is_empty()
+    }
+
+    /// The source picked is a phone, or one that has told its controls and has some.
+    fn has_controls(&self) -> bool {
+        self.source.is_empty() || self.theirs.contains_key(&self.source) && (self.zoom_steps().is_some() || CONTROLS.iter().any(|c| !self.lacks(c)))
+    }
+
+    fn lacks(&self, control: &str) -> bool {
+        self.theirs.get(&self.source).and_then(|s| s[MISSING_CONTROLS].as_array()).is_some_and(|missing| missing.iter().any(|m| m == control))
+    }
+
+    /// The zoom of a camera that has its own here. Other phones zoom with the framing.
+    fn zoom_steps(&self) -> Option<ZoomSteps> {
+        serde_json::from_value(self.theirs.get(&self.source)?.get(OWN_ZOOM)?.clone()).ok()
+    }
+
+    /// The torch, which a source without lenses has whenever its camera runs.
+    fn torch_tile(&self) -> Tile {
+        let mut tile = self.torch.clone();
+        if self.lacks("lens") {
+            (tile.enabled, tile.why) = (self.stream.is_some(), String::new());
+        }
+        tile
+    }
+
+    /// Takes in the torch and zoom of a source without lenses, whose state is no whole phone's. What the person is moving right now is left alone.
+    fn show_theirs(&mut self, force: bool) {
+        if !self.lacks("lens") || !force && self.edited_lately() {
+            return;
+        }
+        self.torch_on = get_bool(&self.theirs[&self.source], "torch", false);
+        self.torch.checked = self.torch_on;
+        self.own_zoom = self.zoom_steps().map_or(0, |z| z.now);
+    }
+
+    /// A drag of the zoom slider: the nearest step, sent when it changed.
+    fn on_zoom(&mut self, value: f64) {
+        let Some(zoom) = self.zoom_steps() else { return };
+        let step = (value.round() as i32).clamp(zoom.min, zoom.max);
+        if step != self.own_zoom {
+            self.own_zoom = step;
+            self.send(json!({"action": "camera_zoom", "step": step}));
+        }
+    }
+
+    /// The stream's phone runs another app than ours.
+    fn theirs(&self) -> bool {
+        self.last_state.as_ref().is_some_and(|s| s.get(MISSING_CONTROLS).is_some())
     }
 
     // ── Widgets changed as Qt changes them: a new value runs its handler unless signals are blocked ──
@@ -882,8 +969,18 @@ impl CameraControl {
 
     fn set_manual_exp_widgets(&mut self, manual: bool) {
         self.manual_exp = manual;
-        self.iso.enabled = manual;
-        self.shutter.enabled = manual;
+        self.iso.enabled = manual && self.half != "shutter";
+        self.shutter.enabled = manual && self.half != "iso";
+    }
+
+    /// Both halves by hand or automatic (""), or only one by hand.
+    fn set_half(&mut self, half: &str) {
+        self.half = half.into();
+        self.set_manual_exp_widgets(self.manual_exp || !half.is_empty());
+        if !half.is_empty() {
+            self.exp.index = if half == "iso" { 2 } else { 3 };
+            self.ae.enabled = self.ae.min != self.ae.max; // the automatic half still follows it
+        }
     }
 
     fn set_manual_wb_widgets(&mut self, manual: bool) {
@@ -899,7 +996,29 @@ impl CameraControl {
         self.revs = None;
         self.lenses.set_placeholder(tr("Loading lenses..."));
         self.push_settings_to_phone();
+        self.sent_at_start = Some(self.config());
         self.publish_focus_mode(true);
+    }
+
+    /// What was changed after a start sent the settings and before the phone's first state, which may be from before the change.
+    fn changed_since_start(&mut self) -> Vec<(String, Value)> {
+        let Some(Value::Object(sent)) = self.sent_at_start.take() else { return Vec::new() };
+        let Value::Object(now) = self.config() else { return Vec::new() };
+        now.into_iter().filter(|(key, value)| key != "lens" && sent.get(key) != Some(value)).collect()
+    }
+
+    /// Puts those changes back over the phone's state, and sends them again.
+    fn keep_changes(&mut self, changes: Vec<(String, Value)>) {
+        let mut cfg = self.config();
+        if changes.iter().all(|(key, value)| cfg.get(key) == Some(value)) {
+            return;
+        }
+        for (key, value) in changes {
+            cfg[key] = value;
+        }
+        let person = self.person.clone();
+        let _ = self.preset(&cfg);
+        self.person = person; // the phone's own values on the card aren't what the person set
     }
 
     /// Re-applies what the card holds to the phone (a new stream doesn't know the saved settings).
@@ -910,7 +1029,7 @@ impl CameraControl {
             self.send(json!({"action": "auto"}));
         }
         if self.manual_wb {
-            self.send_wb_gains();
+            self.send_wb();
         } else {
             self.send(json!({"action": "wb_auto"}));
         }
@@ -926,18 +1045,25 @@ impl CameraControl {
         self.send(json!({"action": "edge_mode", "value": MODES[self.edge].1}));
         self.send(json!({"action": "black_level_lock", "value": if self.bll.checked { "1" } else { "0" }}));
         if self.low_light.checked {
-            // off is every stream's start, and an older phone doesn't know it
+            // off is every stream's start
             self.send(json!({"action": "low_light", "value": "1"}));
+        }
+        for (action, mode) in [("stabilization", self.stabilization.clone()), ("anti_flicker", self.anti_flicker.clone())] {
+            if !mode.is_empty() {
+                self.send(json!({"action": action, "value": mode}));
+            }
         }
     }
 
     fn leave_stream(&mut self) {
         self.last_state = None;
+        self.sent_at_start = None;
         self.revs = None;
-        self.older_phone = false;
         self.wb_holding = false;
+        self.freezing.clear();
         self.stream = None;
         self.session = None;
+        self.own_zoom = 0;
         self.set_point_available(false, Some(false));
         if self.point_focus {
             // the point was for that session; the next one starts continuous
@@ -947,16 +1073,12 @@ impl CameraControl {
         self.lenses.clear();
         self.info_text.clear();
         self.info_tip.clear();
-        self.place_switch_tiles(false); // the next phone says whether it takes it
-    }
-
-    fn place_switch_tiles(&mut self, low_light: bool) {
-        self.low_light.visible = low_light;
+        self.low_light.visible = false;
     }
 
     /// Whether a phone's state has a different exposure (automatic or manual, ISO, shutter) from the one the card last loaded.
     fn exposure_moved(&self, state: &Value) -> bool {
-        let exposure = |s: &Value| [s.get("auto"), s.get("iso"), s.get("shutter_ns"), s.get("ae_lock")].map(|v| v.cloned());
+        let exposure = |s: &Value| [s.get("auto"), s.get("iso"), s.get("shutter_ns"), s.get("ae_lock"), s.get("exposure_half")].map(|v| v.cloned());
         self.last_state.as_ref().is_some_and(|last| exposure(last) != exposure(state))
     }
 
@@ -966,18 +1088,9 @@ impl CameraControl {
             return;
         };
         self.last_state = Some(state.clone());
-        let newly_older = self.take_in_groups(state);
-        let mut resent_wb = false;
-        if newly_older && self.stream.is_some() {
-            // The new commands went out before the phone showed its age, and it didn't know them
-            if self.manual_exp {
-                self.send_exposure(None, None);
-            }
-            if self.manual_wb {
-                self.send_wb_gains();
-                resent_wb = true;
-            }
-        }
+        self.halves = get_bool(state, "exposure_halves", false);
+        self.wb_point = get_bool(state, "wb_point", false);
+        self.take_in_groups(state);
         self.lenses.load(&view.lenses);
         let cur = view.current_camera.clone();
         let lens = self.pending_lens.take();
@@ -994,10 +1107,7 @@ impl CameraControl {
         }
         self.show_lens(&view);
         self.show_exposure(&view);
-        // An older phone's state has no white balance to show; the gains just sent are what it has now
-        if !resent_wb {
-            self.show_wb(&view, state);
-        }
+        self.show_wb(&view, state);
         // What the phone shows, and nothing sent back: the card is where the phone is, not the other way round
         self.ois.checked = view.ois;
         self.show_focus(&view);
@@ -1008,9 +1118,10 @@ impl CameraControl {
         self.set_bll(view.black_level_lock, true);
         self.set_torch(view.torch, true);
         self.torch_on = view.torch;
+        self.take_modes(state);
 
-        self.place_switch_tiles(view.low_light_available);
-        if view.low_light_available {
+        self.low_light.visible = !self.theirs();
+        if self.low_light.visible {
             self.set_low_light(view.low_light, true);
         }
         self.live = self.config();
@@ -1018,19 +1129,17 @@ impl CameraControl {
 
     /// A stream's whole state, as the newest the card knows of it.
     fn keep_latest(&mut self, source_id: &str, session: Option<u64>, state: &Value) {
+        if state.get(MISSING_CONTROLS).is_some() {
+            self.theirs.insert(source_id.into(), state.clone());
+        }
         if state.get("cameras").is_some() {
             self.latest.insert(source_id.to_string(), (session, state.clone()));
         }
     }
 
     /// The revisions of a state, as what later polls are told apart from.
-    /// True when this state is the first to show the phone is an older one.
-    fn take_in_groups(&mut self, state: &Value) -> bool {
-        let revs = revs_of(state);
-        let was_older = self.older_phone;
-        self.older_phone = revs.is_empty() && state.get("wb_mode").is_none() && state.get("cameras").is_some();
-        self.revs = (!revs.is_empty()).then_some(revs);
-        self.older_phone && !was_older
+    fn take_in_groups(&mut self, state: &Value) {
+        self.revs = Some(revs_of(state)).filter(|revs| !revs.is_empty());
     }
 
     fn show_lens(&mut self, view: &CameraControlView) {
@@ -1041,9 +1150,18 @@ impl CameraControl {
         }
     }
 
+    /// The stabilisation and anti-flicker the phone shows. True if the card had others.
+    fn take_modes(&mut self, state: &Value) -> bool {
+        let modes = (mode_of(state, "stabilization", &STABILIZATION_MODES), mode_of(state, "anti_flicker", &ANTI_FLICKER_MODES));
+        let moved = modes != (self.stabilization.clone(), self.anti_flicker.clone());
+        (self.stabilization, self.anti_flicker) = modes;
+        moved
+    }
+
     fn show_exposure(&mut self, view: &CameraControlView) {
         self.set_exp(view.manual_exposure || view.ae_lock);
-        self.set_manual_exp_widgets(view.manual_exposure);
+        self.manual_exp = view.manual_exposure;
+        self.set_half(&view.exposure_half);
         if let Some(iso) = view.iso.filter(|v| *v != 0.0) {
             self.iso.set_value(iso);
         }
@@ -1102,8 +1220,8 @@ impl CameraControl {
         // The lens first: what it can do (Hold in place of Manual) resets the modes, and the values the phone shows with it come after
         let mut groups = groups.to_vec();
         groups.sort_by_key(|g| *g != "lens");
-        for group in groups {
-            match group {
+        for group in &groups {
+            match *group {
                 "exposure" => {
                     self.show_exposure(&view);
                     self.set_ae(view.ae_comp, true);
@@ -1118,7 +1236,13 @@ impl CameraControl {
                 _ => {} // the zoom is the window's framing
             }
         }
-        self.live = self.config();
+        let frozen = self.freezing.len();
+        self.freezing.retain(|g| !groups.contains(g));
+        if self.freezing.len() == frozen {
+            self.live = self.config();
+        } else {
+            self.out.saves += 1; // what it froze is what the person asked for
+        }
     }
 
     /// A poll of the shown stream: what the phone changed itself is taken in. True when the card shows something new.
@@ -1130,16 +1254,23 @@ impl CameraControl {
         let exposure = !groups.contains(&"exposure") && self.exposure_moved(state);
         // The torch has no revision either, and another program can switch it through the phone
         let mut torch = state.get("torch").and_then(Value::as_bool).filter(|on| *on != self.torch.checked);
-        if (exposure || torch.is_some()) && self.edited_lately() {
+        let mut modes = state.get(MISSING_CONTROLS).is_some()
+            && (mode_of(state, "stabilization", &STABILIZATION_MODES), mode_of(state, "anti_flicker", &ANTI_FLICKER_MODES)) != (self.stabilization.clone(), self.anti_flicker.clone());
+        if (exposure || torch.is_some() || modes) && self.edited_lately() {
             // The answer may be from before the person's own edit; asked for again once the quiet is over
             let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
             host.schedule(left + 100, REPOLL);
             torch = None;
+            modes = false;
         } else if exposure {
             groups.push("exposure");
         }
         if !groups.is_empty() {
             self.adopt(state, &groups);
+        }
+        if modes {
+            self.take_modes(state);
+            self.live = self.config();
         }
         // Readings from before the hold are of whatever the phone showed then, so the card's guess at Manual is put right from the
         // held gains. After adopt, so it counts as the person's own and is saved
@@ -1149,7 +1280,7 @@ impl CameraControl {
             self.torch_on = on;
         }
         self.take_in_groups(state);
-        !groups.is_empty() || torch.is_some() || held
+        !groups.is_empty() || torch.is_some() || modes || held
     }
 
     /// The temperature the phone holds, once it says so. True when the card changed.
@@ -1190,7 +1321,7 @@ impl CameraControl {
     }
 
     /// A lens that can't go manual holds with Camera2's lock, and some have no lock either: Hold is then greyed out, not left to be ignored.
-    /// A phone that doesn't say (the keys are always there on this version) is taken to hold.
+    /// One that isn't said to have no lock is taken to hold.
     fn update_hold_caps(&mut self, cam: &Value) {
         let can = |key: &str| get_bool(cam, key, true);
         if self.hold_exp && !can("supportsAeLock") {
@@ -1316,10 +1447,10 @@ impl CameraControl {
         }
 
         self.torch.enabled = caps.flash;
-        self.torch.tip = if caps.flash { tr(TORCH_TIP) } else { tr("This lens has no flash to use as a torch") };
+        self.torch.why = if caps.flash { String::new() } else { tr("This lens has no flash to use as a torch") };
         // Greyed out but stays checked across lens switches
         self.ois.enabled = caps.ois;
-        self.ois.tip = if caps.ois { tr(OIS_TIP) } else { tr("This lens has no optical stabilisation") };
+        self.ois.why = if caps.ois { String::new() } else { tr("This lens has no optical stabilisation") };
     }
 
     // ── Handlers ──
@@ -1345,22 +1476,40 @@ impl CameraControl {
         self.set_point_available(is_true(cam, "supportsFocusPoint"), Some(is_true(cam, "supportsMeterPoint")));
     }
 
+    fn pick_exposure(&mut self, i: usize) {
+        self.set_exp(i != 0);
+        self.exp.index = i;
+        self.on_exp_mode();
+    }
+
     fn on_exp_mode(&mut self) {
-        let manual = self.exp.index == 1;
-        self.set_manual_exp_widgets(manual && !self.hold_exp);
+        let manual = self.exp.index != 0;
+        self.manual_exp = manual && !self.hold_exp;
+        self.set_half(match self.exp.index { 2 => "iso", 3 => "shutter", _ => "" });
         if self.hold_exp {
             self.send(json!({"action": "ae_lock", "value": if manual { "1" } else { "0" }}));
         } else if manual {
             self.start_from_frame();
-            if self.older_phone {
-                self.send_exposure(None, None);
-            } else {
-                self.send(json!({"action": "exposure_hold"}));
-            }
+            self.send(self.halved(json!({"action": "exposure_hold"})));
+            self.freeze("exposure");
         } else {
             self.send(json!({"action": "auto"}));
         }
         self.out.saves += 1;
+    }
+
+    /// The body with which half it is for, if it's for one.
+    fn halved(&self, mut body: Value) -> Value {
+        if !self.half.is_empty() {
+            body["half"] = json!(self.half);
+        }
+        body
+    }
+
+    fn freeze(&mut self, group: &'static str) {
+        if self.theirs() && !self.freezing.contains(&group) {
+            self.freezing.push(group);
+        }
     }
 
     /// Manual starts where auto has the picture now: the dials take the last frame's ISO and shutter (and the focus the lens's).
@@ -1401,25 +1550,14 @@ impl CameraControl {
         self.out.saves += 1;
     }
 
-    /// Manual white balance goes to a phone as a temperature and tint (it works out the gains for its sensor), to an older one as gains.
-    fn send_wb_gains(&mut self) {
-        if self.older_phone {
-            let (r, ge, go, b) = kelvin_to_rggb(self.kelvin.value as f64, self.tint.value as f64);
-            self.send(json!({"action": "wb_gains", "r": r, "ge": ge, "go": go, "b": b}));
-        } else {
-            self.send(json!({"action": "wb_kelvin", "kelvin": self.kelvin.value, "tint": self.tint.value}));
-        }
+    /// Manual white balance goes to a phone as a temperature and tint (it works out the gains for its sensor).
+    fn send_wb(&mut self) {
+        self.send(json!({"action": "wb_kelvin", "kelvin": self.kelvin.value, "tint": self.tint.value}));
     }
 
-    /// An older phone takes ISO and shutter one at a time, as the 5.2 desktop sent them.
     fn send_exposure(&mut self, iso: Option<i64>, shutter: Option<i64>) {
         let (iso, shutter) = (iso.unwrap_or(self.iso.get_value() as i64), shutter.unwrap_or(self.shutter.get_value() as i64));
-        if self.older_phone {
-            self.send(json!({"action": "iso", "value": iso}));
-            self.send(json!({"action": "shutter", "value": shutter}));
-        } else {
-            self.send(json!({"action": "exposure", "iso": iso, "shutter": shutter}));
-        }
+        self.send(self.halved(json!({"action": "exposure", "iso": iso, "shutter": shutter})));
     }
 
     fn on_wb_mode(&mut self) {
@@ -1432,12 +1570,9 @@ impl CameraControl {
             if let Some(state) = self.last_state.clone() {
                 self.estimate_wb_from(&state);
             }
-            if self.older_phone {
-                self.send_wb_gains();
-            } else {
-                self.send(json!({"action": "wb_hold"}));
-                self.wb_holding = true;
-            }
+            self.send(json!({"action": "wb_hold"}));
+            self.freeze("wb");
+            self.wb_holding = true;
         } else {
             self.send(json!({"action": "wb_auto"}));
         }
@@ -1447,7 +1582,7 @@ impl CameraControl {
     fn on_wb_changed(&mut self, k: i64) {
         self.kelvin_text = format!("{k} K");
         if self.manual_wb {
-            self.send_wb_gains();
+            self.send_wb();
         }
         self.out.saves += 1;
     }
@@ -1455,7 +1590,7 @@ impl CameraControl {
     fn on_tint_changed(&mut self, t: i64) {
         self.tint_text = signed(t);
         if self.manual_wb {
-            self.send_wb_gains();
+            self.send_wb();
         }
         self.out.saves += 1;
     }
@@ -1463,6 +1598,16 @@ impl CameraControl {
     fn on_ois(&mut self, on: bool) {
         self.send(json!({"action": "ois", "value": if on { "1" } else { "0" }}));
         self.out.saves += 1;
+    }
+
+    /// One of the modes only some phones have was picked.
+    fn pick_mode(&mut self, action: &str, mode: &str) {
+        let held = if action == "stabilization" { &mut self.stabilization } else { &mut self.anti_flicker };
+        if held != mode {
+            *held = mode.into();
+            self.send(json!({"action": action, "value": mode}));
+            self.out.saves += 1;
+        }
     }
 
     fn set_point_available(&mut self, available: bool, meter: Option<bool>) {
@@ -1539,8 +1684,13 @@ impl CameraControl {
             if let Some(d) = self.last_state.as_ref().and_then(|s| s.get("lens_focus")).and_then(Value::as_f64).filter(|d| *d >= 0.0) {
                 self.set_focus_slider_value(d.min(self.focus_max_diopters));
             }
-            self.send(json!({"action": "focus_distance", "value": self.slider_to_diopters(self.focus_slider.value)}));
-            self.send(json!({"action": "focus_mode", "value": "manual"}));
+            if self.theirs() {
+                self.send(json!({"action": "focus_hold"}));
+                self.freeze("focus");
+            } else {
+                self.send(json!({"action": "focus_distance", "value": self.slider_to_diopters(self.focus_slider.value)}));
+                self.send(json!({"action": "focus_mode", "value": "manual"}));
+            }
         } else {
             self.send(json!({"action": "focus_mode", "value": "continuous"}));
         }
@@ -1614,7 +1764,8 @@ impl CameraControl {
         self.config_in = cfg.clone();
         let manual_exp = get_bool(cfg, "exp_manual", false);
         self.set_exp(manual_exp);
-        self.set_manual_exp_widgets(manual_exp);
+        self.manual_exp = manual_exp;
+        self.set_half(&Some(text_of(cfg, "exp_half")).filter(|half| manual_exp && (half == "iso" || half == "shutter")).unwrap_or_default());
         if let Some(iso) = num("iso")?.filter(|v| *v != 0.0) {
             self.iso.set_value(iso);
         }
@@ -1642,6 +1793,10 @@ impl CameraControl {
             self.tint_text = signed(t as i64);
         }
         if let Some(ae) = num("ae_comp")? {
+            if self.last_state.is_none() {
+                // The lens says its range later, and another phone's may be wider than the one here until then
+                (self.ae.min, self.ae.max) = (self.ae.min.min(ae as i64), self.ae.max.max(ae as i64));
+            }
             self.set_ae(ae as i64, false);
             self.ae_text = ev_text(ae as i64, self.ae_step);
         }
@@ -1653,6 +1808,8 @@ impl CameraControl {
         }
         self.set_bll(get_bool(cfg, "bll", false), false);
         self.set_low_light(get_bool(cfg, "low_light", false), false);
+        self.stabilization = mode_of(cfg, "stabilization", &STABILIZATION_MODES);
+        self.anti_flicker = mode_of(cfg, "anti_flicker", &ANTI_FLICKER_MODES);
         self.lens_id = cfg.get("lens").and_then(Value::as_str).map(str::to_string);
         self.pending_lens = None;
         self.person = self.config();
@@ -1661,7 +1818,7 @@ impl CameraControl {
     }
 
     fn config(&self) -> Value {
-        json!({
+        let mut config = json!({
             "exp_manual": self.manual_exp,
             "iso": self.iso.saved_number(),
             "shutter_ns": self.shutter.get_value(),
@@ -1677,7 +1834,14 @@ impl CameraControl {
             "bll": self.bll.checked,
             "low_light": self.low_light.checked,
             "lens": self.lens_id,
-        })
+        });
+        // Only where there is one, so our own phones' settings stay as they were
+        for (key, value) in [("exp_half", &self.half), ("stabilization", &self.stabilization), ("anti_flicker", &self.anti_flicker)] {
+            if !value.is_empty() {
+                config[key] = json!(value);
+            }
+        }
+        config
     }
 
     /// Load a preset's settings and, while streaming, send all of them, the lens first: it sets the slider ranges, so
@@ -1694,7 +1858,12 @@ impl CameraControl {
                 self.on_lens_selected(cam);
             }
         }
-        let loaded = self.load_config(cfg);
+        let mut cfg = cfg.clone();
+        // A phone that doesn't take ISO and shutter apart gets both by hand
+        if let (Some(_), false, Value::Object(cfg)) = (&self.last_state, self.halves, &mut cfg) {
+            cfg.shift_remove("exp_half");
+        }
+        let loaded = self.load_config(&cfg);
         self.point_focus = false;
         if self.stream.is_none() {
             self.pending_lens = lens;
@@ -1711,12 +1880,28 @@ impl CameraControl {
     const RESET_KEPT: &'static [&'static str] = &["lens"];
 
     fn reset_shown(&self) -> bool {
-        off_default(&self.config(), &CameraControl::new().config(), Self::RESET_KEPT)
+        let modes = !matches!(self.stabilization.as_str(), "" | "standard") || !matches!(self.anti_flicker.as_str(), "" | "auto");
+        modes || off_default(&self.without_modes(), &CameraControl::new().config(), Self::RESET_KEPT)
+    }
+
+    /// The settings every phone has, for the Reset: the modes have their own defaults.
+    fn without_modes(&self) -> Value {
+        let mut config = self.config();
+        if let Value::Object(config) = &mut config {
+            config.shift_remove("stabilization");
+            config.shift_remove("anti_flicker");
+        }
+        config
     }
 
     /// Back to the phone's automatic exposure, focus and white balance and the defaults for the rest, sent like a preset.
     fn reset(&mut self) {
-        let cfg = reset_config(&self.config(), &CameraControl::new().config(), Self::RESET_KEPT);
+        let mut cfg = reset_config(&self.without_modes(), &CameraControl::new().config(), Self::RESET_KEPT);
+        for (key, mode, default) in [("stabilization", &self.stabilization, "standard"), ("anti_flicker", &self.anti_flicker, "auto")] {
+            if !mode.is_empty() {
+                cfg[key] = json!(default);
+            }
+        }
         // The lens the phone is on is where it is now, not what the person picked: that stays what is saved
         let picked = self.person.get("lens").cloned();
         let _ = self.preset(&cfg);
@@ -1728,17 +1913,59 @@ impl CameraControl {
 
     // ── What the card shows ──
 
-    /// Low light is always on the card: greyed out, with the reason, until a streaming phone says it takes it.
+    /// Low light is always on the card: greyed out, with the reason, until a phone streams.
     fn low_light_tile(&self) -> Value {
         let t = &self.low_light;
-        let (enabled, tip) = if t.visible {
-            (t.enabled, t.tip.clone())
-        } else if self.stream.is_some() {
-            (false, tr("This phone's app is too old for low light"))
+        let why = self.low_light_why();
+        json!({"checked": t.checked, "enabled": t.enabled && why.is_empty(), "tip": if why.is_empty() { t.tip.clone() } else { why }})
+    }
+
+    fn low_light_why(&self) -> String {
+        if self.low_light.visible {
+            String::new()
         } else {
-            (false, tr("Start streaming to use low light"))
+            tr("Start streaming to use low light")
+        }
+    }
+
+    /// Why a mode's values (ISO, temperature, focus distance) are greyed out: what the lens can't do, or the mode to pick first.
+    fn values_why(lens: &str, pick: &str) -> String {
+        if lens.is_empty() { tr(pick) } else { lens.to_string() }
+    }
+
+    /// Why a control on the card can't be used now, as its tooltip says it where that has a reason. Empty when it can.
+    fn why(&self, id: &str, params: &Value) -> String {
+        // The lens list and Low light have a reason of their own without a phone
+        match id {
+            "camera.lens" if self.lenses.cameras.is_empty() => return self.lenses.placeholder.clone(),
+            "camera.low_light" => return self.low_light_why(),
+            _ if !self.card_on() => return tr("Add a phone to stream from."),
+            _ if !self.has_controls() || self.action_missing(id) => return tr("This camera doesn't have this control"),
+            _ => {}
+        }
+        // The one choice asked for, where that is what's greyed out
+        let choice = |values: &[&str], row: &Segments| {
+            let asked = params.get("option").and_then(Value::as_str).and_then(|want| values.iter().position(|v| *v == want));
+            let off = |i: &usize| row.enabled.get(*i) == Some(&false);
+            // With every choice off, Next has nowhere to go and the first reason is as good as any
+            let none = || (0..row.enabled.len()).all(|i| off(&i)).then(|| row.tips.iter().position(|t| !t.is_empty())).flatten();
+            asked.filter(off).or_else(none).and_then(|i| row.tips.get(i).cloned()).unwrap_or_default()
         };
-        json!({"checked": t.checked, "enabled": enabled, "tip": tip})
+        match id {
+            "camera.exposure_mode" => choice(&EXPOSURE_VALUES, &self.exp),
+            "camera.wb_mode" => choice(&EXPOSURE_VALUES, &self.wb),
+            "camera.focus_mode" => choice(&FOCUS_VALUES, &self.focus),
+            "camera.iso" if !self.iso.enabled => Self::values_why(&self.exp.tips[1], EXPOSURE_FIRST),
+            "camera.shutter" if !self.shutter.enabled => Self::values_why(&self.exp.tips[1], EXPOSURE_FIRST),
+            "camera.compensation" if !self.ae.enabled => tr(AUTO_ONLY),
+            "camera.temperature" | "camera.tint" if !self.kelvin.enabled => Self::values_why(&self.wb.tips[1], WB_FIRST),
+            "camera.focus" if !self.focus_slider.enabled => Self::values_why(&self.focus.tips[2], FOCUS_FIRST),
+            "camera.stabilization" => self.ois.why.clone(),
+            // A camera that isn't a phone has its torch only while it streams
+            "camera.torch" if self.lacks("lens") && self.stream.is_none() => tr("Not streaming"),
+            "camera.torch" => self.torch_tile().why,
+            _ => String::new(),
+        }
     }
 
     fn props(&self) -> Value {
@@ -1748,10 +1975,10 @@ impl CameraControl {
             json!({"id": cam.get("id").and_then(Value::as_str).unwrap_or(""), "number": number, "unit": unit, "rest": rest,
                    "name": lens_name(&label)})
         }).collect();
-        let tile = |t: &Tile| json!({"checked": t.checked, "enabled": t.enabled, "tip": t.tip});
+        let tile = |t: &Tile| json!({"checked": t.checked, "enabled": t.enabled, "tip": if t.why.is_empty() { &t.tip } else { &t.why }});
         let mut props = json!({
-            "active": self.card_on(),
-            "phone-only-hidden": !self.source.is_empty(),
+            "active": if self.lacks("lens") { self.stream.is_some() } else { self.card_on() },
+            "phone-only-hidden": !self.has_controls(),
             "lenses": lenses,
             "lens-names": lenses.iter().map(|l| l["name"].clone()).collect::<Vec<_>>(),
             "current-lens": self.lenses.checked.map_or(-1, |i| i as i64),
@@ -1759,7 +1986,7 @@ impl CameraControl {
             "info": self.info_text,
             "info-tip": self.info_tip,
             "exposure-mode": self.exp.index,
-            "exposure-disabled": self.exp.enabled.iter().map(|e| !e).collect::<Vec<_>>(),
+            "exposure-disabled": self.exp.enabled.iter().take(if self.halves { 4 } else { 2 }).map(|e| !e).collect::<Vec<_>>(),
             "show-manual-exposure": self.manual_exp,
             "exposure-hold": self.hold_exp || (self.exp.index == 1 && !self.manual_exp),
             "wb-hold": self.hold_wb,
@@ -1787,13 +2014,29 @@ impl CameraControl {
             "ois": tile(&self.ois),
             "low-light": self.low_light_tile(),
             "black-level-lock": tile(&self.bll),
-            "torch": tile(&self.torch),
+            "torch": tile(&self.torch_tile()),
             "noise-reduction": self.nr,
             "sharpening": self.edge,
             "reset-shown": self.reset_shown(),
         });
         // Apart from the rest: json! gives up on one this long
         props["ae-enabled"] = json!(self.ae.enabled);
+        for control in CONTROLS {
+            props[format!("has-{}", control.replace('_', "-"))] = json!(!self.lacks(control));
+        }
+        if let Some(zoom) = self.zoom_steps() {
+            let tip = tr("Zoom in with the phone's own camera. The picture stays sharp.");
+            props["zoom"] = json!({"min": zoom.min, "max": zoom.max, "value": self.own_zoom.clamp(zoom.min, zoom.max), "text": ZoomSteps::text(self.own_zoom), "tip": tip});
+        }
+        props["has-zoom"] = json!(self.zoom_steps().is_some());
+        let place = |modes: &[&str], mode: &str| modes.iter().position(|m| *m == mode).map_or(-1, |i| i as i64);
+        let modes = !self.source.is_empty() && self.has_controls();
+        props["exposure-halves"] = json!(modes && self.halves && !self.hold_exp);
+        props["has-wb-point"] = json!(modes && self.wb_point && !self.lacks("white_balance"));
+        props["stabilization-modes"] = json!(modes);
+        props["stabilization-mode"] = json!(place(&STABILIZATION_MODES, &self.stabilization));
+        props["has-anti-flicker"] = json!(modes && !self.lacks("anti_flicker"));
+        props["anti-flicker"] = json!(place(&ANTI_FLICKER_MODES, &self.anti_flicker));
         props["lens-columns"] = json!(lens_columns(self.lenses.cameras.len()));
         for (key, row) in [("iso", &self.iso), ("shutter", &self.shutter)] {
             let stops = dial_stops(row.shutter, row.v_min, row.v_max);
@@ -1812,6 +2055,10 @@ impl CameraControl {
         props["exposure-tips"] = json!(self.exp.tips);
         props["wb-tips"] = json!(self.wb.tips);
         props["focus-tips"] = json!(self.focus.tips);
+        props["exposure-off-tip"] = json!(Self::values_why(&self.exp.tips[1], EXPOSURE_FIRST));
+        props["ae-off-tip"] = json!(tr(AUTO_ONLY));
+        props["wb-off-tip"] = json!(Self::values_why(&self.wb.tips[1], WB_FIRST));
+        props["focus-off-tip"] = json!(Self::values_why(&self.focus.tips[2], FOCUS_FIRST));
         props
     }
 
@@ -1823,6 +2070,11 @@ impl CameraControl {
             for (key, value) in now {
                 if live.get(key) != Some(value) {
                     person.insert(key.clone(), value.clone());
+                }
+            }
+            for key in ["exp_half", "stabilization", "anti_flicker"] {
+                if live.contains_key(key) && !now.contains_key(key) {
+                    person.shift_remove(key);
                 }
             }
             // A value is only used in the mode it was set in, so an edit saves that mode with it (the phone may have changed the mode itself)
@@ -1870,14 +2122,30 @@ impl CameraControl {
     /// What the shortcut actions are made from, besides what never changes.
     fn actions_key(&self) -> String {
         let lenses: Vec<String> = self.lenses.cameras.iter().map(|c| format!("{}={}", lens_value(c), lens_name(&lens_label(c)))).collect();
-        format!("{} {} {} {} {} {} {} {lenses:?}", self.iso.v_min, self.iso.v_max, self.shutter.v_min, self.shutter.v_max, self.ae.min, self.ae.max, self.ae_step)
+        format!("{} {} {} {} {} {} {} {} {lenses:?}", self.iso.v_min, self.iso.v_max, self.shutter.v_min, self.shutter.v_max, self.ae.min, self.ae.max, self.ae_step, self.offers_anti_flicker())
     }
 
     // ── Shortcuts ──
 
+    /// Only an app other than ours has it, so it is only listed while one is there.
+    fn offers_anti_flicker(&self) -> bool {
+        self.theirs() && !self.lacks("anti_flicker")
+    }
+
     /// control_ready for a control the card shows only in some modes: the card on and the control there and enabled.
     fn ready(&self, shown: bool, enabled: bool) -> bool {
-        self.card_on() && self.source.is_empty() && shown && enabled
+        self.card_on() && self.has_controls() && shown && enabled
+    }
+
+    /// The card has no such control for this source, so a shortcut to it does nothing.
+    fn action_missing(&self, id: &str) -> bool {
+        self.lacks(match id {
+            "camera.exposure_mode" | "camera.iso" | "camera.shutter" => "exposure",
+            "camera.compensation" => "brightness",
+            "camera.wb_mode" | "camera.temperature" | "camera.tint" => "white_balance",
+            "camera.focus_mode" | "camera.focus" => "focus",
+            other => other.strip_prefix("camera.").unwrap_or(other),
+        })
     }
 
     fn choose(&mut self, id: &str, params: &Value) -> Option<String> {
@@ -1889,10 +2157,14 @@ impl CameraControl {
                 self.lenses.checked,
                 vec![true; self.lenses.cameras.len()],
             ),
+            "camera.exposure_mode" if self.halves && !self.hold_exp => (tr("Exposure mode"), HALF_VALUES.map(String::from).to_vec(),
+                                       vec![tr("Auto"), tr("Manual"), "ISO".into(), tr("Shutter")], Some(self.exp.index), self.exp.enabled.clone()),
             "camera.exposure_mode" => (tr("Exposure mode"), EXPOSURE_VALUES.map(String::from).to_vec(),
                                        vec![tr("Auto"), tr("Manual")], Some(self.exp.index), self.exp.enabled.clone()),
             "camera.wb_mode" => (tr("White balance mode"), EXPOSURE_VALUES.map(String::from).to_vec(),
                                  vec![tr("Auto"), tr("Manual")], Some(self.wb.index), self.wb.enabled.clone()),
+            "camera.anti_flicker" => (tr("Anti-flicker"), ANTI_FLICKER_MODES.map(String::from).to_vec(), ANTI_FLICKER_NAMES.iter().map(|n| tr(n)).collect(),
+                                      ANTI_FLICKER_MODES.iter().position(|m| *m == self.anti_flicker), vec![self.offers_anti_flicker(); 3]),
             "camera.focus_mode" => (tr("Focus mode"), FOCUS_VALUES.map(String::from).to_vec(),
                                     vec![tr("Auto"), tr("Tap a point"), tr_ctx("focus", "Manual")], Some(self.focus.index),
                                     self.focus.enabled.clone()),
@@ -1902,7 +2174,7 @@ impl CameraControl {
                  vec![true; 3])
             }
         };
-        let enabled: Vec<bool> = enabled.iter().map(|e| *e && self.card_on() && self.source.is_empty()).collect();
+        let enabled: Vec<bool> = enabled.iter().map(|e| *e && self.card_on() && self.has_controls()).collect();
         if !enabled.iter().any(|e| *e) {
             return None;
         }
@@ -1920,8 +2192,7 @@ impl CameraControl {
         match id {
             "camera.lens" => self.on_ui_lens(i),
             "camera.exposure_mode" => {
-                self.set_exp(i == 1);
-                self.on_exp_mode();
+                self.pick_exposure(i);
             }
             "camera.wb_mode" => {
                 self.set_wb_mode(i == 1);
@@ -1929,6 +2200,7 @@ impl CameraControl {
             }
             "camera.focus_mode" => self.click_focus(i),
             "camera.noise_reduction" => self.set_nr(i, false),
+            "camera.anti_flicker" => self.pick_mode("anti_flicker", ANTI_FLICKER_MODES[i.min(2)]),
             _ => self.set_edge(i, false),
         }
     }
@@ -1951,16 +2223,17 @@ impl CameraControl {
     }
 
     fn toggle(&mut self, id: &str, params: &Value) -> Option<String> {
+        let torch = self.torch_tile();
         let (which, label, tile) = match id {
             "camera.stabilization" => (0, tr("Stabilisation"), &self.ois),
             "camera.black_level_lock" => (1, tr("Black level lock"), &self.bll),
             "camera.low_light" => (2, tr("Low light"), &self.low_light),
-            _ => (3, tr("Torch"), &self.torch),
+            _ => (3, tr("Torch"), &torch),
         };
         if !self.ready(tile.visible, tile.enabled) {
             return None;
         }
-        let is_on = tile.checked;
+        let is_on = if which == 0 && !self.stabilization.is_empty() { self.stabilization != "off" } else { tile.checked };
         let want = actions::toggle_wanted(params, is_on, &mut self.held[which]);
         self.flip(which, want);
         Some(actions::toggle_text(&label, want))
@@ -1968,6 +2241,8 @@ impl CameraControl {
 
     fn flip(&mut self, which: usize, on: bool) {
         match which {
+            // A phone with modes: on is the usual one
+            0 if !self.stabilization.is_empty() => self.pick_mode("stabilization", if on { "standard" } else { "off" }),
             0 => self.set_ois(on),
             1 => self.set_bll(on, false),
             2 => self.set_low_light(on, false),
@@ -2118,6 +2393,10 @@ impl Plugin for CameraControl {
         match event {
             Event::StreamState { source_id, state } => {
                 self.keep_latest(source_id, None, state);
+                if *source_id == self.source && self.lacks("lens") {
+                    self.show_theirs(false);
+                    self.refresh(host);
+                }
                 return;
             }
             Event::PhonePolled { source_id, session, state, .. } => self.keep_latest(source_id, Some(*session), state),
@@ -2125,9 +2404,19 @@ impl Plugin for CameraControl {
         }
         match event {
             Event::PhonesChanged { count } => self.phones = *count,
-            Event::SourceSelected { source_id } => self.source = source_id.clone(),
+            Event::SourceSelected { source_id } => {
+                self.source = source_id.clone();
+                self.show_theirs(true);
+            }
             Event::FocusPoint { x, y } => self.on_focus_point(f64::from(*x), f64::from(*y)),
             Event::MeterPoint { x, y } => self.on_meter_point(f64::from(*x), f64::from(*y)),
+            Event::PreviewPicked { owner, pick: Some(pick) } if owner == "camera_control" => {
+                if let Some([x, y]) = pick.shown.first() {
+                    host.emit(Event::WbPointPicked { x: *x, y: *y });
+                }
+            }
+            // Manual from then on, at what the phone measures there
+            Event::WbPoint { x, y } if self.wb_point => self.send(point_body("wb_point_hold", f64::from(*x), f64::from(*y))),
             Event::CameraSwitched { camera } => {
                 let id = camera.get("id").and_then(Value::as_str);
                 if id.is_some() && id != self.lens_id.as_deref() {
@@ -2173,6 +2462,7 @@ impl Plugin for CameraControl {
         let again = self.session == Some(stream.session);
         self.start(&stream.url);
         self.session = Some(stream.session);
+        self.show_theirs(true);
         // A preset saved without a lens, or a profile loaded since, leaves none to switch to. A reconnect keeps what was asked for
         if self.pending_lens.is_none() && !again {
             host.hold_for_lens(None);
@@ -2227,7 +2517,9 @@ impl Plugin for CameraControl {
     }
 
     fn on_phone_state(&mut self, host: &mut dyn Host, state: &Value) {
+        let changes = self.changed_since_start();
         self.phone_state(state);
+        self.keep_changes(changes);
         self.refresh(host);
     }
 
@@ -2242,8 +2534,7 @@ impl Plugin for CameraControl {
             "reset-clicked" => self.reset(),
             "exposure-picked" => {
                 if self.exp.enabled.get(n(0) as usize) == Some(&true) {
-                    self.set_exp(n(0) as usize == 1);
-                    self.on_exp_mode();
+                    self.pick_exposure(n(0) as usize);
                 }
             }
             "iso-picked" | "shutter-picked" => {
@@ -2273,6 +2564,7 @@ impl Plugin for CameraControl {
                     }
                 }
             }
+            "zoom-moved" => self.on_zoom(n(0)),
             "ae-moved" => self.set_ae(n(0).round() as i64, false),
             "ae-typed" => {
                 let text = event.args.first().and_then(Value::as_str).unwrap_or("");
@@ -2307,6 +2599,11 @@ impl Plugin for CameraControl {
             "low-light-toggled" => self.set_low_light(b(0), false),
             "bll-toggled" => self.set_bll(b(0), false),
             "torch-toggled" => self.set_torch(b(0), false),
+            "stabilization-picked" => self.pick_mode("stabilization", STABILIZATION_MODES[(n(0) as usize).min(2)]),
+            "wb-point-clicked" => {
+                host.pick_on_preview("camera_control", PickKind::Point, None, &tr("Click something white or grey on the preview. Esc cancels."));
+            }
+            "anti-flicker-picked" => self.pick_mode("anti_flicker", ANTI_FLICKER_MODES[(n(0) as usize).min(2)]),
             "nr-picked" => self.set_nr((n(0) as usize).min(2), false),
             "edge-picked" => self.set_edge((n(0) as usize).min(2), false),
             _ => return,
@@ -2333,7 +2630,7 @@ impl Plugin for CameraControl {
             actions::slider_action(&SliderSpec { id, label, group: &g, keywords, minimum: min, maximum: max, step, decimals, suffix, has_default }, current)
         };
         let s = self.ae_step;
-        vec![
+        let mut actions = vec![
             actions::choice_action("camera.lens", &tr("Lens"), &g, "", &lens_refs),
             actions::choice_action("camera.exposure_mode", &tr("Exposure mode"), &g, "", &two),
             actions::log_slider_action(&iso, self.iso.get_value()),
@@ -2354,12 +2651,20 @@ impl Plugin for CameraControl {
             actions::toggle_action("camera.black_level_lock", &tr("Black level lock"), &g, "", &[]),
             actions::toggle_action("camera.low_light", &tr("Low light"), &g, &search("dark night brightness"), &[]),
             actions::toggle_action("camera.torch", &tr("Torch"), &g, &search("flash light"), &[]),
-        ]
+        ];
+        if self.offers_anti_flicker() {
+            let rates: Vec<(&str, String)> = ANTI_FLICKER_MODES.iter().zip(ANTI_FLICKER_NAMES).map(|(value, name)| (*value, tr(name))).collect();
+            actions.push(actions::choice_action("camera.anti_flicker", &tr("Anti-flicker"), &g, &search("banding mains"), &rates));
+        }
+        actions
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        if self.action_missing(id) {
+            return None;
+        }
         let said = match id {
-            "camera.lens" | "camera.exposure_mode" | "camera.wb_mode" | "camera.focus_mode" | "camera.noise_reduction" | "camera.sharpening" => {
+            "camera.lens" | "camera.exposure_mode" | "camera.wb_mode" | "camera.focus_mode" | "camera.noise_reduction" | "camera.sharpening" | "camera.anti_flicker" => {
                 self.choose(id, params)
             }
             "camera.stabilization" | "camera.black_level_lock" | "camera.low_light" | "camera.torch" => self.toggle(id, params),
@@ -2370,6 +2675,10 @@ impl Plugin for CameraControl {
         };
         self.refresh(host);
         said
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        Some(self.why(id, params)).filter(|why| !why.is_empty())
     }
 
     fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {

@@ -30,26 +30,14 @@
       "00000000-0000-4000-8000-000000000001": {
         "plugin_configs": {
           "name_tag": {
-            "name": "Phone"
-          }
-        }
-      },
-      "browser:aaaaaaaaaaaaaaaaaaaaaaaa": {
-        "plugin_configs": {
-          "name_tag": {
-            "name": "Tablet"
-          }
-        }
-      },
-      "spout:OBS": {
-        "plugin_configs": {
-          "name_tag": {
-            "name": "Stream"
-          }
-        }
-      },
-      "webcam:usb-046d:082d-FAKE0001": {
-        "plugin_configs": {
+            "name": "Phone",
+            "on": false,
+            "position": "bottom_left",
+            "pronouns": "",
+            "second": "",
+            "size": "medium",
+            "style": "bar"
+          },
           "camera_control": {
             "ae_comp": 0,
             "bll": false,
@@ -81,15 +69,6 @@
             "temp_notify": true,
             "temp_stop": false
           },
-          "name_tag": {
-            "name": "Desk",
-            "on": false,
-            "position": "bottom_left",
-            "pronouns": "",
-            "second": "",
-            "size": "medium",
-            "style": "bar"
-          },
           "presets": {
             "presets": []
           },
@@ -110,6 +89,27 @@
             "zoom": 1.0
           }
         }
+      },
+      "browser:aaaaaaaaaaaaaaaaaaaaaaaa": {
+        "plugin_configs": {
+          "name_tag": {
+            "name": "Tablet"
+          }
+        }
+      },
+      "spout:OBS": {
+        "plugin_configs": {
+          "name_tag": {
+            "name": "Stream"
+          }
+        }
+      },
+      "webcam:usb-046d:082d-FAKE0001": {
+        "plugin_configs": {
+          "name_tag": {
+            "name": "Desk"
+          }
+        }
       }
     },
     "output_slots": {
@@ -128,8 +128,8 @@
       },
       "browser_camera": {
         "address": "",
+        "cameras": [],
         "fps": 30,
-        "known": {},
         "size": "720p"
       },
       "composite": {
@@ -225,7 +225,7 @@
         "browser_camera"
       ]
     },
-    "selected_device": "webcam:usb-046d:082d-FAKE0001",
+    "selected_device": "00000000-0000-4000-8000-000000000001",
     "version": 3
   },
   "set_aside": false

@@ -1,7 +1,7 @@
 //! Fitting a card picture into the virtual camera's size before it comes back (shaders/fit.wgsl), the same bytes as the camera's fit on the CPU.
 
 use super::*;
-use telescope_core::image::{fit_box, linear_taps, Tap};
+use telescope_core::image::{fit_box, fit_samples, linear_taps, Tap};
 
 const FIT: &str = include_str!("shaders/fit.wgsl");
 /// The levels the bars around a fitted picture have: black in video range, no colour.
@@ -27,22 +27,24 @@ fn taps_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-/// One plane's part of a fit: the box it's scaled into and the taps along each side.
+/// One plane's part of a fit: the box it's scaled into, the samples a side each of its pixels averages and the taps for them along each side.
 struct PlaneFit {
     size: (u32, u32),
     area: (u32, u32, u32, u32),
+    samples: u32,
     xs: Vec<Tap>,
     ys: Vec<Tap>,
 }
 
-/// The three planes of an I420 picture of `from` fitted into `to`, as the camera's fit_frame lays them out.
+/// The three planes of an I420 picture of `from` fitted into `to`, as telescope_core::image::fit_frame lays them out.
 fn plane_fits(from: (u32, u32), to: (u32, u32)) -> [PlaneFit; 3] {
     let (x, y, nw, nh) = fit_box(from.0, from.1, to.0, to.1);
-    let luma = PlaneFit { size: to, area: (x, y, nw, nh), xs: linear_taps(from.0 as usize, nw as usize, false), ys: linear_taps(from.1 as usize, nh as usize, true) };
-    let chroma = || {
-        let (cw, ch) = (chroma(nw), chroma(nh));
-        PlaneFit { size: (chroma(to.0), chroma(to.1)), area: (x / 2, y / 2, cw, ch), xs: linear_taps(chroma(from.0) as usize, cw as usize, false), ys: linear_taps(chroma(from.1) as usize, ch as usize, true) }
+    let plane = |size, (w, h): (u32, u32), area: (u32, u32, u32, u32)| {
+        let k = fit_samples((w as usize, h as usize), (area.2 as usize, area.3 as usize));
+        PlaneFit { size, area, samples: k as u32, xs: linear_taps(w as usize, area.2 as usize * k, false), ys: linear_taps(h as usize, area.3 as usize * k, true) }
     };
+    let luma = plane(to, from, (x, y, nw, nh));
+    let chroma = || plane((chroma(to.0), chroma(to.1)), (chroma(from.0), chroma(from.1)), (x / 2, y / 2, chroma(nw), chroma(nh)));
     [luma, chroma(), chroma()]
 }
 
@@ -67,7 +69,7 @@ impl Gpu {
         let rows: Vec<&Vec<Tap>> = fits.iter().flat_map(|f| [&f.xs, &f.ys]).collect();
         let width = rows.iter().map(|r| r.len()).max().unwrap_or(1).max(1) as u32;
         if width > self.device.limits().max_texture_dimension_2d {
-            return Err(format!("a camera {width} pixels across is wider than the card's textures"));
+            return Err(format!("a fit with {width} samples across is wider than the card's textures"));
         }
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("fit taps"),
@@ -103,6 +105,7 @@ impl Gpu {
         #[cfg(test)]
         let _timing = transfers::measurement::time(transfers::measurement::Stage::Land);
         self.card_ok()?;
+        self.send_decoders(held)?;
         if held.format != PixelFormat::I420 || width == 0 || height == 0 || held.width == 0 || held.height == 0 {
             return Err(format!("can't fit a {:?} picture into {width}x{height} on the card", held.format));
         }
@@ -134,7 +137,7 @@ impl Gpu {
             for (i, (fit, plane)) in fits.iter().zip(&planes).enumerate() {
                 let target = self.texture(fit.size.0, fit.size.1, wgpu::TextureFormat::R8Unorm);
                 let (x, y, bw, bh) = fit.area;
-                let settings = self.uniform(bytemuck::cast_slice(&[x, y, bw, bh, BARS[i], 2 * i as u32, 2 * i as u32 + 1, 0]));
+                let settings = self.uniform(bytemuck::cast_slice(&[x, y, bw, bh, BARS[i], 2 * i as u32, 2 * i as u32 + 1, fit.samples]));
                 let source = plane.create_view(&Default::default());
                 let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("fit"),
@@ -167,30 +170,10 @@ impl Gpu {
     }
 }
 
-/// The camera's fit on the CPU, as shell's fit_frame does it (which the media crate can't reach): the same box, bars and taps.
-#[cfg(test)]
-pub(crate) fn cpu_fit(frame: &Frame, width: u32, height: u32) -> Vec<u8> {
-    let (x, y, nw, nh) = fit_box(frame.width, frame.height, width, height);
-    let mut out = vec![0u8; PixelFormat::I420.size(width, height)];
-    let (sy, su, sv) = frame.i420_planes().unwrap();
-    let (cw, ch) = (chroma(width) as usize, chroma(height) as usize);
-    let (oy, rest) = out.split_at_mut((width * height) as usize);
-    let (ou, ov) = rest.split_at_mut(cw * ch);
-    oy.fill(16);
-    ou.fill(128);
-    ov.fill(128);
-    let (fw, fh) = (frame.width as usize, frame.height as usize);
-    telescope_core::image::resize_linear_into(sy, fw, fh, 1, oy, width as usize, (x as usize, y as usize, nw as usize, nh as usize));
-    let (fcw, fch) = (fw.div_ceil(2), fh.div_ceil(2));
-    let in_chroma = ((x / 2) as usize, (y / 2) as usize, chroma(nw) as usize, chroma(nh) as usize);
-    telescope_core::image::resize_linear_into(su, fcw, fch, 1, ou, cw, in_chroma);
-    telescope_core::image::resize_linear_into(sv, fcw, fch, 1, ov, cw, in_chroma);
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telescope_core::image::fit_frame;
 
     fn noisy(w: u32, h: u32, seed: u32) -> Frame {
         let size = PixelFormat::I420.size(w, h);
@@ -214,11 +197,13 @@ mod tests {
         let Some(gpu) = Gpu::shared() else { return };
         // Down from 4K and from odd sizes, letterboxed and pillarboxed, up from a small one, and a shape that needs no scaling but bars
         for (from, to) in [((3840, 2160), (1920, 1080)), ((1920, 1080), (1280, 720)), ((1921, 1079), (1280, 720)), ((1080, 1920), (1920, 1080)),
-                           ((1920, 800), (1920, 1080)), ((2560, 1440), (1280, 960)), ((640, 360), (1920, 1080)), ((1279, 723), (853, 481))] {
+                           ((1920, 800), (1920, 1080)), ((2560, 1440), (1280, 960)), ((640, 360), (1920, 1080)), ((1279, 723), (853, 481)),
+                           // Past half size, where each pixel averages several samples
+                           ((1920, 1080), (640, 360)), ((3840, 2160), (1280, 720)), ((1920, 1080), (640, 480)), ((3840, 2160), (640, 360)), ((1080, 1920), (640, 360)), ((3840, 2160), (854, 480))] {
             let frame = noisy(from.0, from.1, from.0 ^ to.1);
             let mut held = gpu.lift(&frame).unwrap();
             let fitted = gpu.land_fitted(&mut held, to.0, to.1, &|| false).unwrap();
-            let expected = cpu_fit(&frame, to.0, to.1);
+            let expected = fit_frame(&frame, to.0, to.1).data;
             assert_eq!((fitted.width, fitted.height, fitted.data.len()), (to.0, to.1, expected.len()), "{from:?} into {to:?}");
             assert_eq!(worst(&fitted.data, &expected), 0, "{from:?} into {to:?}");
             gpu.put_down(held);
@@ -238,7 +223,7 @@ mod tests {
         // Landing after the fit still gives the whole picture, which the CPU's fit agrees with
         let landed = gpu.land(&mut held).unwrap();
         assert_eq!((landed.width, landed.height), (1920, 1080));
-        assert_eq!(worst(&fitted.data, &cpu_fit(&landed, 1280, 720)), 0);
+        assert_eq!(worst(&fitted.data, &fit_frame(&landed, 1280, 720).data), 0);
         gpu.put_down(held);
     }
 
@@ -258,7 +243,7 @@ mod tests {
         assert!(gpu.land_fitted(&mut held, to.0, to.1, &|| false).is_err());
         assert!(kit.taps.lock().unwrap().is_none(), "a refused upload was shared");
         let fitted = gpu.land_fitted(&mut held, to.0, to.1, &|| false).unwrap();
-        assert_eq!(worst(&fitted.data, &cpu_fit(&frame, to.0, to.1)), 0);
+        assert_eq!(worst(&fitted.data, &fit_frame(&frame, to.0, to.1).data), 0);
         assert!(kit.taps.lock().unwrap().is_some(), "taps that went through are kept for the next picture");
         gpu.put_down(held);
     }

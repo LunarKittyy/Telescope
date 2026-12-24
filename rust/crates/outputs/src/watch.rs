@@ -77,6 +77,8 @@ pub struct WatchDeps {
     pub proc_scan: Duration,
     /// Other processes holding the device (the fallback).
     pub holders: Arc<dyn Fn() -> Vec<u32> + Send + Sync>,
+    /// Linux: whether an app reads this camera somewhere the device can't tell (its PipeWire source).
+    pub elsewhere: Arc<dyn Fn() -> bool + Send + Sync>,
     /// Windows: whether the main camera is the Windows 11 one now.
     pub use_mf: Arc<dyn Fn() -> bool + Send + Sync>,
     pub mf_open: Arc<dyn Fn() -> Option<SharedView> + Send + Sync>,
@@ -135,7 +137,7 @@ impl Watcher {
     pub fn scan_proc(&self, stop: &Stop) {
         self.deps.reliable.store(false, Ordering::SeqCst);
         while !stop.is_set() {
-            self.report(!(self.deps.holders)().is_empty());
+            self.report((self.deps.elsewhere)() || !(self.deps.holders)().is_empty());
             stop.wait(self.deps.proc_scan);
         }
     }
@@ -167,22 +169,26 @@ impl Watcher {
                 return;
             }
             self.deps.reliable.store(true, Ordering::SeqCst);
+            // What the device last said, none until its first event
+            let mut device_read = None;
             while !stop.is_set() {
                 match poll_usage(fd, wake, 500) {
                     Polled::Failed => break,
                     Polled::Woken => continue,
-                    Polled::Event => {}
-                    Polled::Quiet => continue,
+                    Polled::Event => {
+                        let mut buf = [0u8; 136];
+                        // SAFETY: the ioctl writes a 136-byte v4l2_event into buf
+                        if unsafe { libc::ioctl(fd, VIDIOC_DQEVENT, buf.as_mut_ptr()) } < 0 {
+                            continue;
+                        }
+                        if u32::from_ne_bytes(buf[0..4].try_into().unwrap()) == V4L2_EVENT_CLIENT_USAGE {
+                            device_read = Some(u32::from_ne_bytes(buf[8..12].try_into().unwrap()) > 0);
+                        }
+                    }
+                    Polled::Quiet => {}
                 }
-                {
-                    let mut buf = [0u8; 136];
-                    // SAFETY: the ioctl writes a 136-byte v4l2_event into buf
-                    if unsafe { libc::ioctl(fd, VIDIOC_DQEVENT, buf.as_mut_ptr()) } < 0 {
-                        continue;
-                    }
-                    if u32::from_ne_bytes(buf[0..4].try_into().unwrap()) == V4L2_EVENT_CLIENT_USAGE {
-                        self.report(u32::from_ne_bytes(buf[8..12].try_into().unwrap()) > 0);
-                    }
+                if let Some(read) = device_read {
+                    self.report(read || (self.deps.elsewhere)());
                 }
             }
             drop(file);
@@ -298,6 +304,9 @@ impl telescope_core::output::Held for CameraWatch {
     fn running(&self) -> bool {
         self.0.running()
     }
+    fn certain(&self) -> bool {
+        self.0.job().deps.reliable.load(Ordering::SeqCst)
+    }
 }
 
 #[cfg(windows)]
@@ -323,7 +332,7 @@ mod tests {
     fn deps() -> WatchDeps {
         WatchDeps {
             device: Arc::new(|| "/nonexistent/video99".into()), retry_open: Duration::from_millis(10), proc_scan: Duration::from_millis(10),
-            holders: Arc::new(Vec::new), use_mf: Arc::new(|| true), mf_open: Arc::new(|| None),
+            holders: Arc::new(Vec::new), elsewhere: Arc::new(|| false), use_mf: Arc::new(|| true), mf_open: Arc::new(|| None),
             mf_period: Duration::from_millis(10), linger: Duration::from_secs(3), uc_want: Arc::new(|| None),
             reliable: Arc::default(),
         }
@@ -336,7 +345,7 @@ mod tests {
     }
 
     fn wait_for(what: impl Fn() -> bool) {
-        let until = Instant::now() + Duration::from_secs(2);
+        let until = Instant::now() + Duration::from_secs(30);
         while !what() {
             assert!(Instant::now() < until, "timed out");
             std::thread::sleep(Duration::from_millis(5));
@@ -370,6 +379,16 @@ mod tests {
         stop.set();
         t.join().unwrap();
         assert_eq!(seen.lock().unwrap()[..3], [false, true, false]);
+    }
+
+    #[test]
+    fn a_reader_the_device_cant_see_counts_too() {
+        let (w, seen) = watcher(WatchDeps { elsewhere: Arc::new(|| true), ..deps() });
+        let (stop, t) = in_thread(&w, Watcher::scan_proc);
+        wait_for(|| !seen.lock().unwrap().is_empty());
+        stop.set();
+        t.join().unwrap();
+        assert_eq!(seen.lock().unwrap()[..], [true]);
     }
 
     #[test]

@@ -72,9 +72,11 @@ pub fn hardware_slow() -> bool {
 }
 
 pub fn status() -> DecodingStatus {
+    let backends: Vec<String> = LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect();
     DecodingStatus {
         hardware_device: hardware_device().map(|h| h.name().to_string()),
-        backends: LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect(),
+        decoded_pictures: crate::transfers::last_path().filter(|_| backends.iter().any(|b| b != backend(None))),
+        backends,
         hardware_failed: hardware_failed(),
         hardware_slow: hardware_slow(),
         stream_colours: crate::yuv::last_tags(),
@@ -187,7 +189,7 @@ pub struct H264 {
     ask_keyframe: Option<Box<dyn Fn() + Send>>,
     /// The phone's clock offset, which turns the capture times in the stream into this computer's clock.
     clock: Option<Arc<PhoneClock>>,
-    /// The crops a newer phone tags its pictures with, until each picture comes out.
+    /// The crops our phone app tags its pictures with, until each picture comes out.
     crops: stamp::CropTags,
     /// When the card gave up, until software has a picture.
     swapped_at: Option<Instant>,
@@ -348,6 +350,8 @@ struct Rig {
     crops: stamp::CropTags,
     #[cfg(test)]
     hold: Option<Arc<Mutex<()>>>,
+    /// Last, so it's let go of once the decoder is closed. The thread of one that was given up on is not joined.
+    _card: telescope_core::busy::Held,
 }
 
 impl Rig {
@@ -683,7 +687,9 @@ impl H264 {
             }
             Ok(fed) => {
                 self.silent = if fed.count > 0 { 0 } else { self.silent + fed.units };
-                self.hw_proven |= fed.count > 0;
+                if fed.count > 0 && !std::mem::replace(&mut self.hw_proven, true) {
+                    log::info!("Hardware decode runs on {}", backend(self.codec.hw));
+                }
                 if self.silent >= SILENT_UNITS {
                     let why = format!("no picture from the last {} pieces of the stream", self.silent);
                     return self.fall_back(why, &data);
@@ -821,6 +827,7 @@ impl H264 {
             crops: stamp::CropTags::default(),
             #[cfg(test)]
             hold: self.hold.clone(),
+            _card: telescope_core::busy::CARD.hold(),
         };
         let engine = Engine::start(rig, #[cfg(test)] self.threaded)?;
         // Without this the picture waits for the phone's next keyframe, up to ten seconds with intra refresh
@@ -1364,6 +1371,20 @@ impl Decoder for H264 {
         Decoded { newest: None, count }
     }
 
+    fn decode_overdue(&mut self, packet: &Packet) -> Decoded {
+        // Two decoders being compared are judged by the pictures they hand over
+        if self.candidate.is_some() || self.trial.is_some() {
+            return self.decode(packet);
+        }
+        #[cfg(surfaces)]
+        self.apply_wish();
+        let (newest, count) = self.feed_running(&packet.data, false);
+        if let Some(total) = delivered_total() {
+            self.rate.record(slow::now(), total);
+        }
+        Decoded { newest, count }
+    }
+
     fn hardware(&self) -> bool {
         self.codec.hw.is_some()
     }
@@ -1706,6 +1727,20 @@ pub(crate) mod tests {
         let mut codec = Codec::h264(None).unwrap();
         codec.hw = Some(Hw::Cuda);
         H264::with_codec(codec, tap)
+    }
+
+    #[test]
+    fn the_log_says_the_card_decodes_once_it_does() {
+        let Some(packets) = testenc::h264(&[60, 120, 180], 64, 48, 5) else { return };
+        let _turn = card_test();
+        crate::packets::tests::catch_log();
+        let said = || crate::packets::tests::LOGGED.lock().unwrap().iter().filter(|l| *l == "Hardware decode runs on cuda").count();
+        let mut dec = pretend_hardware(None);
+        let before = said();
+        for p in &packets {
+            dec.feed(p);
+        }
+        assert_eq!(said() - before, 1, "nothing while it was only opened, then once");
     }
 
     #[test]
@@ -2437,7 +2472,7 @@ pub(crate) mod tests {
     }
 
     fn rig() -> Rig {
-        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::default() }, crops: stamp::CropTags::default(), hold: None }
+        Rig { codec: Codec::h264(None).unwrap(), steps: None, step_generation: 0, gate: Gate { waiting: true, headers: Headers::default() }, crops: stamp::CropTags::default(), hold: None, _card: telescope_core::busy::CARD.hold() }
     }
 
     fn named(report: &Report) -> &'static str {
@@ -2900,7 +2935,7 @@ pub(crate) mod tests {
             let frame = tagged.chunks(97).filter_map(|c| dec.feed(c).0).last().or_else(|| dec.feed(AUD).0).expect("a frame for every packet");
             assert_eq!((which(&frame, &GREYS), frame.phone_share), (i, Some(crop(i))));
         }
-        // An older phone tags nothing
+        // Another app tags nothing
         let mut dec = software();
         let frame = dec.feed(&stamped(&packets[0], 0, phone_ns(0))).0.expect("a frame");
         assert_eq!(frame.phone_share, None);
@@ -2956,7 +2991,7 @@ pub(crate) mod tests {
         let mut waiting = software();
         waiting.set_phone_clock(Arc::new(PhoneClock::default()));
         assert!(waiting.feed(&packets[0]).0.unwrap().capture_ns.is_none());
-        // An older phone: no stamps at all
+        // Another app: no stamps at all
         let mut old = software();
         old.set_phone_clock(known_clock());
         assert!(plain.iter().all(|p| old.feed(p).0.unwrap().capture_ns.is_none()));

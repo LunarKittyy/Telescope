@@ -19,7 +19,9 @@ Desktop  (Rust, Slint)
       +-- plugins            one per card (connection, camera control, transforms, ...)
 ```
 
-- **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS
+The desktop lists its open adb forwards and reverses in `adb-forwards/` in the settings folder, one locked file for each running copy (`core/src/forwards.rs`). Quitting and SIGTERM remove them. A killed copy's are removed at the next start, as far as adb still lists them unchanged.
+
+- **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS. Each camera is also a PipeWire video source (`outputs/src/pipewire_camera.rs`) for apps that look for cameras there, such as Firefox on Fedora. It goes away while WirePlumber lists the device itself, which keeps the camera listed once. Frames are BT.601, which browsers assume. OBS reads every camera as BT.709. While it's the only app reading, the frames are BT.709 (`v4l2::ObsWatch`). The choice is made again for every frame. A picture the card laid out for the camera goes through the same step
 - **Windows 11:** Telescope's own camera, a Media Foundation media source (`rust/windows/virtualcamera/`) that every app can see. See [The Windows 11 camera](#the-windows-11-camera) below
 - **Windows 10:** a standalone DirectShow filter (UnityCapture), no OBS needed. Windows 11 falls back to it when its own camera can't be installed
 
@@ -48,9 +50,9 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | Pairing and reaching the phone | `link/src/plugin.rs` (Connection), `pairing.rs`, `phones.rs` (`RouteResolver`) |
 | Receiving and decoding video | `link/src/feeds.rs`, `core/src/h264.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
 | LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
-| Moblin (an iPhone as the source) | `streams/src/mobcam/`, with a stand-in sender in `fake_phone.rs` for its tests |
+| Moblin (an iPhone as the source) | `streams/src/mobcam/`, where `sound.rs` keeps its sound in time with the picture and `fake_phone.rs` is a stand-in sender for the tests |
 | An iPhone's USB cable (LensLink and Moblin) | `streams/src/usbmux/`, and `cable.rs` for what the two plugins share |
-| The virtual camera | `outputs/src/v4l2.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
+| The virtual camera | `outputs/src/v4l2.rs`, `pipewire_camera.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
 | Cameras that behave differently (webcams and DSLRs) | `outputs/src/webcam_capture/quirks.rs`, one table the rest of the code asks by kind of quirk and never by model. Add a camera by its name as `gphoto2 --auto-detect` lists it, with a note of where you saw it, only once confirmed on the real camera. A new kind of quirk is a new variant with a test against the fake camera |
 | The microphone | `audio/src/` (`worker.rs`, `denoise.rs`, `virtual_mic.rs`, `plugin.rs`) |
 | Saved settings | `core/src/config.rs` |
@@ -70,6 +72,7 @@ Windows 11 added `MFCreateVirtualCamera`, which registers a camera backed by a m
 
 - **Registering:** `regsvr32 /n /i:<count> TelescopeCamera.dll` as admin registers one COM class per camera slot (`MF_CLSIDS` in `crates/outputs/src/wincam.rs`) and calls `MFCreateVirtualCamera` for each. The cameras last across restarts and are there for every account. If Windows refuses one (Frame Server switched off, for example) the DLL removes them all again and Telescope sets up UnityCapture instead. `regsvr32 /u` removes them. Camera access switched off for the whole computer is a different case. Adding a camera fails but still makes it and Windows won't remove any camera. The DLL then leaves the COM class of each camera it couldn't remove registered, to avoid leaving any camera without its media source. regsvr32 fails as well. The app prompts you to turn camera access on rather than adding UnityCapture on top. The uninstaller leaves `VirtualCamera` in place and offers to try again. `wininstall.rs` does it from the first-run checklist or Settings with the same Program Files checks as UnityCapture. The uninstaller unregisters it
 - **Frames:** Frame Server runs as Local Service in session 0 where the DLL can't see into the signed-in user's session. When an app starts reading a camera the DLL creates the shared memory `Global\TelescopeCamera<slot>` (a normal account can open a Global name but not create one) and writes the size and frame rate the app picked into its header. Telescope's `MfCamera` (`mf.rs`) opens it, fits each frame to that size, converts it to NV12 and writes it after the header. A frame counter that's odd while a write is under way lets the DLL skip a half-written frame. The header layout is in `shared_frame.h`
+- **Colours:** frames are BT.709 (`outputs/src/bt709.rs`), and the camera's media types are tagged with it. OBS, Chrome and Windows take an untagged camera for BT.709 too. Firefox takes every camera for BT.601
 - **Pacing:** while Telescope is sending, the DLL hands each one to the app as soon as it lands in the shared memory, no sooner than three quarters of a frame after the last. Telescope sets the event `Global\TelescopeCameraFrame<slot>` after each frame it writes and the DLL sleeps on it. A frame that arrives without its signal (an older Telescope never sends one) switches the DLL back to looking every millisecond until a signal shows up again. Waiting for a clock of its own instead left a frame half a frame old on average. If no new frame comes within one and a half frames, or Telescope isn't sending, the last picture repeats at the app's frame rate
 - **In use:** that shared memory only exists while an app reads the camera and the DLL bumps a heartbeat for every frame it hands over. `CameraWatch` (`watch.rs`) reads both to feed `camera_watched` on the bus, which Automatic streaming, the wait screen and the idle pause of the frame steps use
 - **Without Telescope:** the camera remains listed and shows the default wait screen until frames arrive and again once no frame has come for 3 seconds. `telescope-rs camera-wait-screen` renders it (`wait_screen.rs`) and `rust/tools/build_windows.ps1` builds it into the DLL as the lens in NV12 and the name as a mask, which `wait_screen.cpp` resizes for the size an app picks. It has no "Waiting for camera" line, as the camera can't know the user's language
@@ -77,11 +80,11 @@ Windows 11 added `MFCreateVirtualCamera`, which registers a camera backed by a m
 
 ## The phone app
 
-On first launch the top card is **Get set up**: camera access, notifications and the battery exemption, each with its reason and an Allow button (plus Local network on Android 17 and newer while **Local only** is off, and Microphone once a desktop asks for it). The app doesn't ask for any of them unprompted.
+On first launch the top card is **Connect to your computer** with one button, **Scan the code**. It asks for the camera (and Local network on Android 17 and newer while **Local only** is off) and opens the scanner. Once a computer is paired, or one of those was refused, **Get set up** lists what is left: camera access, notifications and the battery exemption, each with its reason and an Allow button (plus Microphone once a desktop asks for it). A phone that paired without scanning is asked for the camera right after.
 
 ### Servers
 
-A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/state` and `/v1/control`) are in [protocol.md](protocol.md).
+A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/audio.udp`, `/v1/state` and `/v1/control`) are in [protocol.md](protocol.md).
 
 A second responder, `SessionServer` on port 7480, runs independently so the desktop can reach the phone while it is idle. It answers `/v1/hello`, `/v1/ping`, `/v1/session` (start or stop the camera) and `/v1/unpair`. That's why the desktop's Start button is the only one that has to be pressed and why a stream can be stopped and restarted from the desktop after the phone's screen went dark.
 
@@ -94,7 +97,7 @@ The app also enumerates the **physical sub-cameras** of logical multi-camera gro
 ### Pairing and TLS
 
 - Both servers speak TLS with a self-signed P-256 certificate made on first run and stored in no-backup storage. A restored or reinstalled phone gets a new one and pairs again. Each server lets at most 4 connections per address (32 in total) sit sending a request. A request has 5 seconds to arrive
-- Each paired computer has its own token. Pairing again from the same computer replaces only that token. Pairing another computer doesn't disturb a running stream
+- Each paired computer has its own token. Pairing again from the same computer replaces only that token, once the computer has proved it with the old one. Pairing another computer doesn't disturb a running stream
 - **QR:** the code contains a list of desktop address candidates ([protocol](protocol.md#qr-pairing-payload)). LAN candidates are tried first over the phone's actual Wi-Fi network (`Network.openConnection()`, to stop a VPN owning the default route swallowing them), then all of them again over the default network. Attempts are capped at 2 seconds each and 12 in total. A dialog lists every address and how it failed if no address answers. The pairing POST is plain HTTP (`usesCleartextTraffic`) but none of it is secret. The logic that doesn't need Android is in `Pairing.kt` and unit tested
 - **USB:** no scan. While the Telescope app step of Add a source is open the desktop pushes the same payload with `adb shell am broadcast` to an intent gated on the `DUMP` permission, which `adb shell` holds and ordinary apps can't get. It resends every few seconds since the broadcast only lands while the app is on screen
 - While port 7480 is up and **Local only** is off, the app announces `_telescope._tcp` over mDNS with its phone id so the desktop finds its current address. The announcement proves nothing since every connection still authenticates
@@ -131,7 +134,8 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 | UI | Slint, with the cards interpreted at start-up |
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
 | H.264 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
-| RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. Without FFmpeg the Network stream source can't open |
+| RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. RTMP senders connect to `media/src/rtmp.rs`, which passes them on to FFmpeg and limits the memory a stream may take. Their sound (AAC, Opus or G.711) becomes 48 kHz mono in `media/src/sound.rs` and `netfeed.rs` keeps it in time with the picture. Without FFmpeg the Network stream source can't open |
+| MJPEG over HTTP and HTTPS | `streams/src/network/http.rs` with ureq and the multipart reader in `multipart.rs`, which caps part and header sizes. FFmpeg isn't involved. The JPEGs go to the same decoder as the phone's MJPEG |
 | Frame steps and the preview | wgpu |
 | Virtual camera | v4l2loopback on Linux, the Windows 11 camera's shared memory and UnityCapture on Windows |
 | Browser camera | str0m (WebRTC) |

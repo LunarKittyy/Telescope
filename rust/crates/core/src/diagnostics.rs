@@ -260,10 +260,6 @@ impl EventLog {
         self.lock().path.clone()
     }
 
-    pub fn previous_path(&self) -> Option<PathBuf> {
-        self.lock().path.as_deref().map(previous_of)
-    }
-
     /// Something the user saw (a status or banner), not a log record.
     pub fn note(&self, text: &str) {
         // Drop the seconds counter and unify the ellipsis so ticking statuses collapse into one count
@@ -377,8 +373,8 @@ fn make_log_file(path: &Path) -> std::io::Result<File> {
                 _ => {}
             }
             // SAFETY: getuid has no preconditions and can't fail
-            if parent.metadata()?.uid() != unsafe { libc::getuid() } {
-                return Err(std::io::Error::other("someone else's folder in a shared /tmp"));
+            if fs::symlink_metadata(parent)?.uid() != unsafe { libc::getuid() } || parent.is_symlink() {
+                return Err(std::io::Error::other("not a folder of this user's in a shared /tmp"));
             }
         }
         #[cfg(not(unix))]

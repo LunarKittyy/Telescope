@@ -15,6 +15,7 @@ pub const PW_STREAM_FLAG_ALLOC_BUFFERS: u32 = 256;
 pub const PW_VERSION_REGISTRY: u32 = 3;
 pub const PW_VERSION_NODE: u32 = 3;
 pub const PW_TYPE_NODE: &str = "PipeWire:Interface:Node";
+pub const PW_TYPE_CLIENT: &str = "PipeWire:Interface:Client";
 
 /// Buffer memory kinds (spa_data_type).
 pub const SPA_DATA_MEM_PTR: u32 = 1;
@@ -194,10 +195,24 @@ pub struct RegistryEvents {
     pub global_remove: Option<unsafe extern "C" fn(*mut c_void, u32)>,
 }
 
+/// pw_node_info up to its properties; what follows them isn't read.
+#[repr(C)]
+pub struct NodeInfo {
+    id: u32,
+    max_input_ports: u32,
+    max_output_ports: u32,
+    change_mask: u64,
+    n_input_ports: u32,
+    n_output_ports: u32,
+    state: c_int,
+    error: *const c_char,
+    pub props: *const SpaDict,
+}
+
 #[repr(C)]
 pub struct NodeEvents {
     pub version: u32,
-    pub info: *const c_void,
+    pub info: Option<unsafe extern "C" fn(*mut c_void, *const NodeInfo)>,
     pub param: Option<unsafe extern "C" fn(*mut c_void, c_int, u32, u32, u32, *const u8)>,
 }
 
@@ -429,7 +444,6 @@ lib_functions! {
     thread_loop_get_loop: "pw_thread_loop_get_loop" = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
     context_new: "pw_context_new" = unsafe extern "C" fn(*mut c_void, *mut c_void, usize) -> *mut c_void;
     context_connect: "pw_context_connect" = unsafe extern "C" fn(*mut c_void, *mut c_void, usize) -> *mut c_void;
-    context_connect_fd: "pw_context_connect_fd" = unsafe extern "C" fn(*mut c_void, c_int, *mut c_void, usize) -> *mut c_void;
     context_destroy: "pw_context_destroy" = unsafe extern "C" fn(*mut c_void);
     core_disconnect: "pw_core_disconnect" = unsafe extern "C" fn(*mut c_void) -> c_int;
     proxy_destroy: "pw_proxy_destroy" = unsafe extern "C" fn(*mut c_void);

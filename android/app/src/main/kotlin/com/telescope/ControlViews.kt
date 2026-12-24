@@ -38,7 +38,6 @@ internal class Ink(context: Context) {
     val dis = context.attrColor(R.attr.tsDis)
     val accent = context.attrColor(R.attr.tsAccent)
     val overlay = context.attrColor(R.attr.tsOverlay)
-    val overlayEdge = context.attrColor(R.attr.tsOverlayEdge)
     val card = context.attrColor(R.attr.tsCard)
     val scrim = context.attrColor(R.attr.tsScrim)
     val popOutline = context.attrColor(R.attr.tsPopOutline)
@@ -101,6 +100,7 @@ internal class ControlCell(context: Context, private val ink: Ink, private val i
     init {
         isClickable = true
         isFocusable = true
+        speaksAsButton { open }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -154,6 +154,7 @@ internal class AutoButton(context: Context, private val ink: Ink) : View(context
     init {
         isClickable = true
         isFocusable = true
+        speaksAsButton { on }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -199,6 +200,7 @@ internal class WbSwitch(
     init {
         isClickable = true
         isFocusable = true
+        speaksAsButton()
         updateDescription()
     }
 
@@ -358,6 +360,20 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     val inset get() = 26 * ink.d
     private val pitch get() = TICK_PITCH * ink.d
     private val sign get() = if (reversed) -1f else 1f
+
+    init { speaksAsSlider({ valueText }, { isEnabled && movable && scale != null }, ::step) }
+
+    // One stop up or down without a finger, giving the stop's name
+    private fun step(by: Int): CharSequence? {
+        val s = scale ?: return null
+        stopGlide()
+        val to = (strip.target.roundToInt() + by).coerceIn(0, s.last)
+        strip.target = to.toFloat()
+        picked = -1
+        pickAt(to.toFloat())
+        if (Motion.on() && isAttachedToWindow) frames.start() else { strip.snap(strip.target); invalidate() }
+        return nameAt(s, to)
+    }
 
     /** Slides the strip to [value] (at once on the first placement). Ignored while a finger or a fling moves it. */
     fun show(value: Double, animate: Boolean) {

@@ -64,6 +64,29 @@ impl SharedTextureInfo {
     }
 }
 
+/// A program's path as SharedTextureInfo::description holds it, cut at a character to leave room for the end.
+pub fn description_of(program: &str) -> [u8; 256] {
+    let mut end = program.len().min(255);
+    while !program.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut description = [0u8; 256];
+    description[..end].copy_from_slice(&program.as_bytes()[..end]);
+    description
+}
+
+impl SharedTextureInfo {
+    /// Whether the program at this path made the sender, or another copy of it (a second Telescope, a build next to the installed one).
+    pub fn made_by(&self, program: &str) -> bool {
+        fn file(description: &[u8]) -> &[u8] {
+            let path = description.split(|b| *b == 0).next().unwrap_or_default();
+            path.rsplit(|b| matches!(b, b'\\' | b'/')).next().unwrap_or_default()
+        }
+        let ours = description_of(program);
+        !file(&ours).is_empty() && file(&self.description).eq_ignore_ascii_case(file(&ours))
+    }
+}
+
 /// The names in the sender list's bytes, in list order. A name that isn't UTF-8 is left out, since it can't be named again exactly.
 pub fn parse_names(list: &[u8]) -> Vec<String> {
     list.chunks(NAME_LEN)
@@ -97,6 +120,16 @@ impl ChannelOrder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sender_of_any_copy_of_the_program_is_told_from_another_programs() {
+        let by = |path: &str| SharedTextureInfo { share_handle: 1, width: 2, height: 2, format: 87, usage: 0, description: description_of(path), partner_id: 0 };
+        let ours = r"C:\Programs\Telescope\Telescope.exe";
+        assert!(by(ours).made_by(ours) && by(r"D:\build\telescope.exe").made_by(ours));
+        assert!(!by(r"C:\obs\obs64.exe").made_by(ours) && !by("").made_by(ours) && !by("").made_by(""));
+        let long = format!(r"C:\{}\Telescope.exe", "é".repeat(200));
+        assert!(by(&long).made_by(&long), "a path too long to fit is cut the same way for both");
+    }
 
     #[test]
     fn a_sender_info_reads_back_as_written() {

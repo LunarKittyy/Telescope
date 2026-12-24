@@ -1,11 +1,12 @@
-use super::{mic, protocol::{self, Message}};
+use super::{control::{self, Control}, protocol::{self, Message}};
+use crate::mic;
 use crate::feed::{Protocol, SocketFeed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::h264;
 use telescope_core::i18n::tr;
 use telescope_core::media::{OpenStop, Packet, ACCESS_UNIT_DELIMITER};
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::Value;
 
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
@@ -15,6 +16,8 @@ const FIRST_PICTURE_IDLE: Duration = Duration::from_secs(10);
 
 // A phone's VIDEO_CONFIG may be on its way in a format we have asked it to leave, or its STATE may not have arrived yet.
 const FORMAT_GRACE: Duration = Duration::from_secs(2);
+/// A phone in standby that has pinged and then says nothing this long is gone.
+const SILENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 10 });
 
 pub(super) struct LensLinkFeed {
     socket: DeadlineSocket,
@@ -26,13 +29,19 @@ pub(super) struct LensLinkFeed {
     usable: bool,
     /// This connection's audio.
     mic: mic::Connection,
+    /// And its camera controls.
+    control: control::Connection,
+    state_logged: bool,
     /// The rate the phone's VIDEO_CONFIG says.
     stated: Option<f64>,
 }
 
 impl LensLinkFeed {
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket, open, mic.connection()).and_then(|mut feed| {
+    /// `expected` is the name the phone was added by, when only its last address led here.
+    pub(super) fn open(
+        socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>, usb: bool, expected: Option<&str>,
+    ) -> Result<SocketFeed<Self>, String> {
+        let result = Self::handshake(socket, open, mic.connection(), control, usb, expected).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             feed.mic.shown();
@@ -43,26 +52,41 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection) -> Result<Self, String> {
+    fn handshake(
+        socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>, usb: bool, expected: Option<&str>,
+    ) -> Result<Self, String> {
+        let control = control.connected(socket.writer());
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, synced: false, asked: None, usable: false, mic, stated: None,
+            socket, video_by: Instant::now() + VIDEO_TIME, synced: false, asked: None, usable: false, mic, control, state_logged: false, stated: None,
         };
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
         let mut waiting = false;
+        let mut starting = false;
         let mut state_seen = false;
         let mut unusable = false;
+        let mut pinged = false;
         loop {
-            let message = match protocol::receive(&mut feed.socket, progress) {
+            // Standby has no time limit of its own, so a phone that left without closing shows only as silence
+            let until = progress.or_else(|| pinged.then(|| (Instant::now() + SILENCE, "the phone stopped answering")));
+            let message = match protocol::receive(&mut feed.socket, until) {
                 // A phone that sends a format we can't show and then goes quiet or away is explained by that format
                 Err(_) if unusable => return Err(protocol::UNSUPPORTED.into()),
                 received => received?,
             };
             match message {
-                Message::Hello { standby } => {
-                    hello = true;
+                Message::Hello { name, .. } if expected.is_some_and(|announced| protocol::other_phone(announced, &name)) => return Err(protocol::OTHER_PHONE.into()),
+                Message::Hello { standby, armed, name } => {
+                    if !std::mem::replace(&mut hello, true) {
+                        feed.control.set_phone_name(name);
+                        feed.control.greet(usb);
+                    }
                     if standby {
-                        if !waiting {
+                        // A phone that won't start says it's in standby again
+                        let refused = std::mem::replace(&mut starting, armed && feed.control.start_camera());
+                        if starting {
+                            open.report_waiting(&tr("Starting the camera on the iPhone"));
+                        } else if !waiting || refused {
                             open.report_waiting(&tr("Start the camera in LensLink"));
                         }
                         progress = None;
@@ -73,6 +97,7 @@ impl LensLinkFeed {
                 }
                 Message::Config { usable, fps } if hello => {
                     if usable {
+                        feed.control.camera_runs();
                         feed.usable = true;
                         feed.stated = fps;
                         feed.video_by = Instant::now() + FIRST_PICTURE_IDLE;
@@ -88,26 +113,31 @@ impl LensLinkFeed {
                 Message::Video { .. } => return Err("VIDEO arrived before VIDEO_CONFIG".into()),
                 Message::State(state) => {
                     state_seen = true;
-                    if feed.ask_for_h264(&state)? && unusable {
+                    if feed.take_state(&state) && unusable {
                         progress = Some((Instant::now() + HANDSHAKE_TIME, protocol::UNSUPPORTED));
-                    } else if unusable {
+                    } else if unusable && !feed.expecting_format() {
                         return Err(protocol::UNSUPPORTED.into());
                     }
                 }
-                Message::Audio(data) => feed.mic.push(&data),
+                Message::Audio(data) => feed.mic.push_stereo(&data),
+                Message::Ping => pinged = true,
                 Message::Skipped => {}
             }
         }
     }
 
-    /// Once per connection, asks a phone that shows another codec or colour for H.264 in standard colour. True if it asked.
-    fn ask_for_h264(&mut self, state: &Value) -> Result<bool, String> {
-        log_state(state);
-        let Some(command) = protocol::format_request(state).filter(|_| self.asked.is_none()) else { return Ok(false) };
+    /// What the phone says about its camera. Once per connection, one that shows another codec or colour is asked for H.264 in standard
+    /// colour. True if it was.
+    fn take_state(&mut self, state: &Value) -> bool {
+        if !std::mem::replace(&mut self.state_logged, true) {
+            log_state(state);
+        }
+        self.control.state(state);
+        let Some(command) = protocol::format_request(state).filter(|_| self.asked.is_none()) else { return false };
         telescope_core::diagnostics::events().add("INFO", &format!("LensLink: asking the phone for H.264 in standard colour ({command})"));
-        protocol::send(&mut self.socket, &command)?;
+        self.control.send(command);
         self.asked = Some(Instant::now());
-        Ok(true)
+        true
     }
 
     /// Whether a VIDEO_CONFIG now may be the phone's answer to the request.
@@ -153,11 +183,11 @@ impl LensLinkFeed {
                     self.video_by = Instant::now() + FIRST_PICTURE_IDLE;
                 }
                 Message::Hello { .. } => return Err("HELLO received after VIDEO_CONFIG".into()),
-                Message::Skipped => {}
+                Message::Ping | Message::Skipped => {}
                 Message::State(state) => {
-                    self.ask_for_h264(&state)?;
+                    self.take_state(&state);
                 }
-                Message::Audio(data) => self.mic.push(&data),
+                Message::Audio(data) => self.mic.push_stereo(&data),
             }
         }
     }

@@ -183,6 +183,9 @@ fn damaged(folder: &Path, what: &str) -> LoadError {
 /// The backend from `load` for this version's pack or an older one it still runs, hashed again first: the marker only says the files matched once, and the library is native code that runs as the user.
 /// A pack that can't be used (damaged, or a file locked for a moment) leaves the next older one to be tried.
 fn find_pack(dir: &Path, info: &PackInfo, load: &dyn Fn(&Path) -> Result<Arc<dyn Backend>, LoadError>) -> Result<Arc<dyn Backend>, LoadError> {
+    if info.id.is_none() {
+        return Err(LoadError::Missing("there's no vision pack for this computer or its processor".into()));
+    }
     let mut first = None;
     for pack in info.installed_packs(dir) {
         let folder = pack.folder(dir);
@@ -287,8 +290,9 @@ impl VisionHost {
             emit(&progress_bus, Event::VisionDownloadProgress { done, size });
         };
         let cancel = shared.cancel.clone();
-        let opener = |url: &str, t: Duration| (shared.opener)(url, t);
-        let result = pack::download(&shared.info, &shared.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), &opener, None);
+        let web = shared.clone();
+        let opener = move |url: &str, t: Duration| (web.opener)(url, t);
+        let result = pack::download(&shared.info, &shared.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), opener, None);
         let error = result.err().map(|e| e.0).unwrap_or_default();
         VisionHost::finish_download(&shared, error);
     }
@@ -354,8 +358,9 @@ impl VisionHost {
             emit(&progress_bus, Event::VisionDownloadProgress { done, size });
         };
         let cancel = cutout.cancel.clone();
-        let opener = |url: &str, t: Duration| (shared.opener)(url, t);
-        let result = pack::download(&cutout.info, &cutout.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), &opener, None);
+        let web = shared.clone();
+        let opener = move |url: &str, t: Duration| (web.opener)(url, t);
+        let result = pack::download(&cutout.info, &cutout.dir, &mut progress, &|| cancel.load(Ordering::SeqCst), opener, None);
         let error = result.err().map(|e| e.0).unwrap_or_default();
         VisionHost::finish_cutout(&shared, &cutout, error);
     }
@@ -378,7 +383,7 @@ impl VisionHost {
             self.shared.vision.newest_normal_snapshot_with_look(source_id, false, frame.number, w, h, Some(Box::new(move || people_look(&look_frame))), Box::new(move || model_rgb(&shared)), epoch, view)
         };
         // While the cutout gives the masks the normal model still gets a frame now and then, so it has a fresh mask to fall back on the moment the cutout is late
-        let now = service::monotonic();
+        let now = self.shared.vision.now();
         let due = {
             let mut warmed = self.shared.warmed.lock().unwrap();
             let last = warmed.entry(source_id.to_string()).or_insert(f64::NEG_INFINITY);
@@ -432,15 +437,15 @@ impl VisionService for VisionHost {
     }
 
     fn person_mask(&self, source_id: &str, frame: &Frame) -> Option<Arc<Vec<u8>>> {
-        self.mask_normal(source_id, frame, (frame.width as usize, frame.height as usize), self.view_epoch(), false)
+        self.mask_normal(source_id, frame, (frame.width as usize, frame.height as usize), self.view_epoch(source_id), false)
     }
 
     fn person_mask_at(&self, source_id: &str, frame: &Frame, w: usize, h: usize) -> Option<Arc<Vec<u8>>> {
-        self.mask_normal(source_id, frame, (w, h), self.view_epoch(), false)
+        self.mask_normal(source_id, frame, (w, h), self.view_epoch(source_id), false)
     }
 
-    fn view_epoch(&self) -> u64 {
-        self.shared.vision.view_epoch()
+    fn view_epoch(&self, source_id: &str) -> u64 {
+        self.shared.vision.view_epoch(source_id)
     }
 
     fn person_mask_in(&self, source_id: &str, frame: &Frame, w: usize, h: usize, epoch: u64) -> Option<Arc<Vec<u8>>> {
@@ -472,11 +477,11 @@ impl VisionService for VisionHost {
         (tracks.iter().map(|t| t.to_value()).collect(), count)
     }
 
-    fn view_turned(&self, old: Turn, new: Turn) {
+    fn view_turned(&self, source_id: &str, old: Turn, new: Turn) {
         if old != new {
-            self.shared.tracking.lock().unwrap().remap(&turned(old, new));
+            self.shared.tracking.lock().unwrap().remap(source_id, &turned(old, new));
             // A mask kept from before says where people were in the picture as it was
-            self.shared.vision.drop_masks();
+            self.shared.vision.drop_masks(source_id);
         }
     }
 

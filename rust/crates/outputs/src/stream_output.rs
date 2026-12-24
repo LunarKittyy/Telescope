@@ -2,15 +2,17 @@
 //! JPEG quality or bitrate the phone sends at. It tells the phone through host.phone_control while a stream runs, and
 //! the window reads its format and bitrate from its settings when a stream starts.
 
+use self::trim::Trim;
 use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+use telescope_core::actions;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, OutputChange};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
-use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
+use telescope_core::ui::{ActionSpec, CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "stream_output";
 const UI: &str = include_str!("../ui/stream_output.slint");
@@ -27,12 +29,14 @@ const MAX_BITRATE_MBPS: i64 = 100;
 const DYNAMIC_POS: i64 = MAX_BITRATE_MBPS + 1;
 const DYNAMIC: i64 = -1;
 const BITRATE_TIP: &str = n_("All the way right is Dynamic, which adjusts to your connection.");
-const NO_DYNAMIC_TIP: &str = n_("The phone app is too old for Dynamic and uses Auto until the app is updated.");
 const LIGHT_TIP: &str = n_("H.264 from the phone's hardware encoder, with much less data than Heavy.");
 const HEAVY_TIP: &str = n_("Send every frame as a full JPEG (MJPEG). Sharper in fast motion but uses several times more data than Light.");
 
 pub const FORMAT_MJPEG: &str = "mjpeg";
 pub const FORMAT_H264: &str = "h264";
+/// What a source with a picture of its own (LensLink) sends at, as (config value, name).
+const QUALITIES: [(&str, &str); 2] = [("balanced", n_("Balanced")), ("maximum", n_("Maximum"))];
+const QUALITY_TIP: &str = n_("How much data the phone sends. Balanced is safer on ordinary Wi-Fi.");
 
 const COMMON_ASPECT_RATIOS: [(u32, u32); 2] = [(16, 9), (4, 3)];
 const PREFERRED_DEFAULTS: [(u32, u32); 2] = [(1920, 1080), (1280, 720)];
@@ -48,26 +52,16 @@ const A_HEAVY: &str = "switch_heavy";
 const A_LIGHT: &str = "switch_light";
 const A_DYNAMIC: &str = "switch_dynamic";
 
-/// Why the phone went back from H.264, in the current language. A phone sends a code and the size next to its English
-/// text; one that sends neither, or a code this app doesn't know, gets the English as it is.
+/// Why the phone went back from H.264, in the current language.
 pub fn codec_error_text(state: &Value) -> String {
     let code = state.get("codec_error_code").and_then(Value::as_str);
-    let dim = |k: &str| state.get(k).and_then(Value::as_i64).filter(|v| *v > 0);
-    let size = match (dim("codec_error_width"), dim("codec_error_height")) {
-        (Some(w), Some(h)) => format!("{w}x{h}"),
-        _ => String::new(),
-    };
+    let dim = |k: &str| state.get(k).and_then(Value::as_i64).unwrap_or_default();
+    let size = format!("{}x{}", dim("codec_error_width"), dim("codec_error_height"));
     match code {
-        Some("encoder_stopped") => return tr("The phone's H.264 encoder stopped"),
-        Some("h264_unavailable") if !size.is_empty() => return tr("H.264 isn't available at {size} on this phone").field("size", &size),
-        Some("camera_cant_feed") if !size.is_empty() => return tr("The camera can't feed H.264 at {size} on this phone").field("size", &size),
-        Some("camera_stopped") if !size.is_empty() => return tr("H.264 at {size} stopped the camera on this phone").field("size", &size),
-        _ => {}
-    }
-    match state.get("codec_error") {
-        Some(Value::String(s)) => s.clone(),
-        Some(Value::Null) | None => "None".into(),
-        Some(other) => other.to_string(),
+        Some("h264_unavailable") => tr("H.264 isn't available at {size} on this phone").field("size", &size),
+        Some("camera_cant_feed") => tr("The camera can't feed H.264 at {size} on this phone").field("size", &size),
+        Some("camera_stopped") => tr("H.264 at {size} stopped the camera on this phone").field("size", &size),
+        _ => tr("The phone's H.264 encoder stopped"),
     }
 }
 
@@ -181,7 +175,45 @@ impl Sizes {
     }
 }
 
+/// A source that runs its own picture format (its state says `own_format`): nothing goes to it unless someone picks it.
+#[derive(Default)]
+struct Own {
+    rates: Vec<u32>,
+    fps: Option<u32>,
+    size: Option<(u32, u32)>,
+    quality: Option<&'static str>,
+}
+
+/// What someone picked for such a source; kept apart from the phone settings, which are always all there.
+#[derive(Clone, Default)]
+struct Picks {
+    resolution: Option<String>,
+    fps: Option<u32>,
+    quality: Option<&'static str>,
+}
+
+impl Picks {
+    fn from_config(cfg: &Value) -> Self {
+        let text = |key: &str| cfg.get(key).and_then(Value::as_str);
+        Picks {
+            resolution: text("own_resolution").and_then(parse_size_label).map(|(w, h)| size_label(w, h)),
+            fps: cfg.get("own_fps").and_then(Value::as_u64).and_then(|f| u32::try_from(f).ok()).filter(|f| (1..=240).contains(f)),
+            quality: text("phone_quality").and_then(quality_of),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.resolution.is_none() && self.fps.is_none() && self.quality.is_none()
+    }
+}
+
+fn quality_of(value: &str) -> Option<&'static str> {
+    QUALITIES.iter().map(|(v, _)| *v).find(|v| *v == value)
+}
+
 pub struct StreamOutputPlugin {
+    own: Option<Own>,
+    picks: Picks,
     h264_available: bool,
     /// The stream the panels show while one runs (Python's ctrl).
     stream: Option<String>,
@@ -190,9 +222,10 @@ pub struct StreamOutputPlugin {
     pending_resolution_text: Option<String>,
     had_saved_resolution: bool,
     saved_resolution_text: Option<String>,
+    /// The size picked, while only the other format has it and the card shows the nearest one.
+    other_format_pick: Option<String>,
     format: &'static str,
     phone_codecs: Vec<String>,
-    phone_dynamic: Option<bool>,
     h264_profile: Option<String>,
     intra_refresh: bool,
     wifi: (Option<String>, Option<i64>, Option<i64>),
@@ -210,13 +243,15 @@ pub struct StreamOutputPlugin {
     stop_for: Option<Option<String>>,
     /// Adjustments asked for a fixed bitrate in place of Dynamic, for now.
     fixed_bitrate: bool,
-    /// The shown stream's frame steps or decoder are shedding frames, so the slowdown isn't the network's.
+    /// The shown stream's frame steps or decoder can't keep up, so the slowdown isn't the network's.
     computer_slow: bool,
     /// The stream that is behind while the banner is held back or showing.
     behind: Option<String>,
     /// A smaller size is sent than the one picked, while frames run late (trim.rs).
     trim: Option<trim::Trim>,
-    /// Adjustments asked to keep the picked size, for now.
+    /// What this computer can hold while the size and rate picked are too much for it (pace.rs).
+    pace: pace::Pace,
+    /// Adjustments asked to keep the picked size and rate, for now.
     trim_held: bool,
     /// What the shown stream's camera fits frames to.
     fit: Option<(u32, u32)>,
@@ -226,6 +261,8 @@ pub struct StreamOutputPlugin {
     view_taken: bool,
     /// A photo or a stack of video frames is under way, which belongs to one size.
     still_busy: bool,
+    /// Pictures of the video are being stacked, which ends when their size changes.
+    one_size: bool,
     /// When Telescope last changed the size itself (monotonic ns).
     trim_at: Option<u64>,
     /// The pick was asked of the phone again after a trim and the phone hasn't shown it yet: the size and when it was sent. Until it does, a size the phone still
@@ -239,12 +276,12 @@ impl StreamOutputPlugin {
     /// h264_available: whether this computer can decode H.264 (h264_reader.available()).
     pub fn new(h264_available: bool) -> StreamOutputPlugin {
         let mut p = StreamOutputPlugin {
-            h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None,
-            had_saved_resolution: false, saved_resolution_text: None, format: FORMAT_H264, phone_codecs: Vec::new(),
-            phone_dynamic: None, h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
+            own: None, picks: Picks::default(), h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None,
+            had_saved_resolution: false, saved_resolution_text: None, other_format_pick: None, format: FORMAT_H264, phone_codecs: Vec::new(),
+            h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
-            trim: None, trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, trim_at: None, restoring: None, no_retrim: None,
+            trim: None, pace: pace::Pace::default(), trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
         };
         p.show_fps();
         p
@@ -301,7 +338,7 @@ impl StreamOutputPlugin {
     }
 
     fn push_initial_settings(&self, host: &mut dyn Host) {
-        if self.stream.is_some() {
+        if self.stream.is_some() && self.own.is_none() {
             self.send(host, &json!({"action": "jpeg_quality", "value": self.quality}));
             self.send(host, &json!({"action": "bitrate", "value": self.bitrate_bps()}));
             self.send(host, &json!({"action": "fps_target", "value": self.fps()}));
@@ -332,7 +369,8 @@ impl StreamOutputPlugin {
     const RESET_KEPT: &'static [&'static str] = &["resolution"];
 
     fn reset_shown(&self) -> bool {
-        off_default(&self.get_config(), &StreamOutputPlugin::new(self.h264_available).get_config(), Self::RESET_KEPT)
+        // A source with its own format keeps running as it is, so there is nothing a Reset could put back
+        self.own.is_none() && off_default(&self.get_config(), &StreamOutputPlugin::new(self.h264_available).get_config(), Self::RESET_KEPT)
     }
 
     pub fn props(&self) -> Value {
@@ -342,16 +380,16 @@ impl StreamOutputPlugin {
             (self.sizes.res.iter().map(|(w, h)| size_label(*w, *h)).collect(),
              self.sizes.ratios.iter().map(|(a, b)| format!("{a}:{b}")).collect())
         };
-        let mut bitrate_tip = tr(BITRATE_TIP);
-        if self.phone_dynamic == Some(false) {
-            bitrate_tip = format!("{bitrate_tip} {}", tr(NO_DYNAMIC_TIP));
-        }
+        let bitrate_tip = tr(BITRATE_TIP);
+        let (rates, current) = self.rates();
+        let quality = self.own.as_ref().and_then(|own| own.quality).and_then(|q| QUALITIES.iter().position(|(v, _)| *v == q));
         json!({
-            "active": self.phones > 0 || !self.phone_picked, "phone-only-hidden": !self.phone_picked,
+            "active": self.phones > 0 || !self.phone_picked, "phone-only-hidden": !self.phone_picked && self.own.is_none(),
+            "own-format": self.own.is_some(), "phone-quality": quality.map_or(-1, |i| i as i64), "phone-quality-tip": tr(QUALITY_TIP),
             "res-items": res_items, "res-current": self.sizes.res_current, "res-enabled": self.sizes.enabled,
             "ar-items": ar_items, "ar-current": self.sizes.ar, "ar-enabled": self.sizes.enabled,
-            "fps-items": FPS_CHOICES.iter().map(|f| format!("{f} fps")).collect::<Vec<_>>(), "fps-current": self.fps_current,
-            "fps-gone": FPS_CHOICES.iter().map(|f| self.camera_max_fps != 0 && *f > self.camera_max_fps).collect::<Vec<_>>(),
+            "fps-items": rates.iter().map(|f| format!("{f} fps")).collect::<Vec<_>>(), "fps-current": current,
+            "fps-gone": rates.iter().map(|f| self.own.is_none() && self.camera_max_fps != 0 && *f > self.camera_max_fps).collect::<Vec<_>>(),
             "fps-tip": tr("Frames per second for both the phone's capture and the virtual camera. Lower saves data and battery."),
             "h264": self.stream_format() == FORMAT_H264, "h264-enabled": self.h264_offered(),
             "light-tip": self.light_tip(), "heavy-tip": tr(HEAVY_TIP),
@@ -365,21 +403,107 @@ impl StreamOutputPlugin {
         host.set_ui_props("card", &self.props());
     }
 
+    // ── A source with its own format ──────────────────────────────────────
+
+    /// The rates the frame rate choice lists, and the one it shows.
+    fn rates(&self) -> (Vec<u32>, usize) {
+        match &self.own {
+            None => (FPS_CHOICES.to_vec(), self.fps_current),
+            Some(own) => {
+                let shown = own.fps.or(self.picks.fps);
+                (own.rates.clone(), own.rates.iter().position(|f| Some(*f) == shown).unwrap_or(0))
+            }
+        }
+    }
+
+    /// Sends one thing someone picked. `picked` tells the source apart from a default being pushed.
+    fn send_pick(&self, host: &mut dyn Host, mut body: Value) {
+        body["picked"] = true.into();
+        self.send(host, &body);
+    }
+
+    /// Everything picked that the source offers and isn't at. It skips what already matches.
+    fn push_picks(&mut self, host: &mut dyn Host) {
+        let Some(own) = self.own.as_ref().filter(|_| self.stream.is_some()) else { return };
+        let (live, fps, quality) = (own.size, own.fps, own.quality);
+        if let Some(wh) = self.picks.resolution.as_deref().and_then(|t| self.sizes.find_by_label(t)) {
+            if live != Some(wh) {
+                self.sizes.select(Some(wh));
+                self.send_pick(host, json!({"action": "resolution", "width": wh.0, "height": wh.1}));
+                host.emit(Event::ResolutionChangeRequested { width: wh.0, height: wh.1 });
+            }
+        }
+        let rate = self.picks.fps.filter(|f| fps != Some(*f) && self.own.as_ref().is_some_and(|o| o.rates.contains(f)));
+        if let Some(rate) = rate {
+            self.send_pick(host, json!({"action": "fps_target", "value": rate}));
+        }
+        if let Some(q) = self.picks.quality.filter(|q| quality.is_some() && quality != Some(*q)) {
+            self.send_pick(host, json!({"action": "phone_quality", "value": q}));
+        }
+    }
+
+    fn pick_rate(&mut self, host: &mut dyn Host, i: usize) {
+        let Some(&rate) = self.own.as_ref().and_then(|own| own.rates.get(i)) else { return };
+        self.picks.fps = Some(rate);
+        if let Some(own) = &mut self.own {
+            own.fps = Some(rate);
+        }
+        self.send_pick(host, json!({"action": "fps_target", "value": rate}));
+        host.schedule_save();
+    }
+
+    fn pick_quality(&mut self, host: &mut dyn Host, i: usize) {
+        let Some(&(quality, _)) = QUALITIES.get(i) else { return };
+        let Some(own) = self.own.as_mut().filter(|own| own.quality.is_some()) else { return };
+        own.quality = Some(quality);
+        self.picks.quality = Some(quality);
+        self.send_pick(host, json!({"action": "phone_quality", "value": quality}));
+        host.schedule_save();
+    }
+
+    /// Takes in the state of a source with its own format. The first one of a stream gets what was picked for this device.
+    fn apply_own(&mut self, host: &mut dyn Host, state: &Value, cam: &Value) {
+        let rates: Vec<u32> = state.get("frame_rates").and_then(Value::as_array).into_iter().flatten()
+            .filter_map(Value::as_u64).filter_map(|f| u32::try_from(f).ok()).collect();
+        let live = dim(state, "stream_width").zip(dim(state, "stream_height"));
+        let quality = state.get("phone_quality").and_then(Value::as_str).and_then(quality_of);
+        self.own = Some(Own { rates, fps: dim(state, "stream_fps"), size: live, quality });
+        let sizes: Vec<(u32, u32)> = cam.get("supportedSizes").and_then(Value::as_array).map(|a| a.iter().filter_map(size_of).collect()).unwrap_or_default();
+        let first = self.current_camera_id.is_none();
+        if sizes.is_empty() {
+            self.sizes.clear();
+        } else {
+            let listed = self.sizes.listed();
+            if first || listed.len() != sizes.len() || !sizes.iter().all(|s| listed.contains(s)) {
+                self.sizes.rebuild(&sizes);
+                self.sizes.select(live);
+                self.sizes.enabled = true;
+            } else if live.is_some() && self.sizes.current() != live {
+                self.sizes.select(live);
+            }
+        }
+        self.current_camera_id = Some("own".into());
+        if first {
+            self.push_picks(host);
+        }
+    }
+
     // ── Sizes ─────────────────────────────────────────────────────────────
 
     fn forget_sizes(&mut self) {
         self.h264_sizes = None;
         self.good_size = None;
+        self.other_format_pick = None;
         self.camera_max_fps = 0;
         self.show_fps();
         self.sizes.clear();
         // So the next phone's report of the same lens id rebuilds the list
         self.current_camera_id = None;
+        self.own = None;
     }
 
-    fn light_sizes(cam: &Value) -> Option<HashSet<(u32, u32)>> {
-        let listed = cam.get("h264Sizes")?.as_array()?;
-        Some(listed.iter().filter_map(size_of).collect())
+    fn listed_sizes(cam: &Value, field: &str) -> Option<Vec<(u32, u32)>> {
+        Some(cam.get(field)?.as_array()?.iter().filter_map(size_of).collect())
     }
 
     fn default_resolution(&self) -> Option<(u32, u32)> {
@@ -398,14 +522,13 @@ impl StreamOutputPlugin {
     }
 
     fn apply_camera(&mut self, host: &mut dyn Host, cam: &Value, live: (Option<u32>, Option<u32>)) {
-        let mut sizes: Vec<(u32, u32)> = cam.get("supportedSizes").and_then(Value::as_array).map(|a| a.iter().filter_map(size_of).collect()).unwrap_or_default();
-        self.h264_sizes = Self::light_sizes(cam);
+        let mut sizes = Self::listed_sizes(cam, "supportedSizes").unwrap_or_default();
+        let light = Self::listed_sizes(cam, "h264Sizes");
+        let either: Vec<(u32, u32)> = sizes.iter().chain(light.iter().flatten()).copied().collect();
+        self.h264_sizes = light.as_ref().map(|s| s.iter().copied().collect());
         if self.stream_format() == FORMAT_H264 {
-            if let Some(light) = self.h264_sizes.as_ref().filter(|s| !s.is_empty()) {
-                let can: Vec<(u32, u32)> = sizes.iter().copied().filter(|s| light.contains(s)).collect();
-                if !can.is_empty() {
-                    sizes = can; // leave out what Light can't do
-                }
+            if let Some(light) = light.filter(|s| !s.is_empty()) {
+                sizes = light; // a list of its own: it leaves out what Light can't do and can have smaller sizes than Heavy
             }
         }
         if sizes.is_empty() {
@@ -438,7 +561,10 @@ impl StreamOutputPlugin {
                 self.on_resolution(host);
             }
             self.sizes.enabled = true;
-            self.pending_resolution_text = None;
+            if let Some(pending) = self.pending_resolution_text.take() {
+                let only_other = target_wh.is_none() && parse_size_label(&pending).is_some_and(|size| either.contains(&size));
+                self.other_format_pick = only_other.then_some(pending);
+            }
         } else if let (Some(w), Some(h)) = live {
             // The phone may still show the size from before a restore it hasn't taken yet: that isn't the pick
             let pending = self.restoring.filter(|(_, at)| telescope_core::time::monotonic_ns().saturating_sub(*at) < trim::RESTORE_GRACE_NS);
@@ -453,9 +579,19 @@ impl StreamOutputPlugin {
 
     fn on_resolution(&mut self, host: &mut dyn Host) {
         self.end_trim(host); // a size picked now is the new pick
+        self.other_format_pick = None;
         self.restoring = None;
         self.no_retrim = None;
         let Some((w, h)) = self.sizes.current() else { return };
+        if let Some(live) = self.own.as_ref().map(|own| own.size) {
+            self.picks.resolution = Some(size_label(w, h));
+            if self.stream.is_some() && live != Some((w, h)) {
+                self.send_pick(host, json!({"action": "resolution", "width": w, "height": h}));
+                host.emit(Event::ResolutionChangeRequested { width: w, height: h });
+            }
+            host.schedule_save();
+            return;
+        }
         if self.stream.is_none() {
             // Picked while stopped: the next start opens at it
             self.saved_resolution_text = Some(self.sizes.current_text());
@@ -470,49 +606,95 @@ impl StreamOutputPlugin {
 
     // ── Sending less than was picked ──────────────────────────────────────
 
-    /// The size picked, which isn't what the card shows while a smaller one is sent.
+    /// The size picked, which isn't what the card shows while a smaller one is sent or the format doesn't have it.
     fn picked_text(&self) -> String {
+        if let Some(pick) = &self.other_format_pick {
+            return pick.clone();
+        }
         self.trim.map_or_else(|| self.sizes.current_text(), |t| size_label(t.picked.0, t.picked.1))
     }
 
+    /// The pick is what is sent from now on: whatever was sent in its place is over, and the rate goes back up.
     fn end_trim(&mut self, host: &mut dyn Host) {
-        if let Some(t) = self.trim.take() {
-            host.emit(Event::StreamSizeTrimmed { trimmed: false, width: t.picked.0, height: t.picked.1, picked_width: t.picked.0, picked_height: t.picked.1 });
+        let paced = std::mem::take(&mut self.pace).level().is_some();
+        let trim = self.trim.take();
+        if self.show_fps() && self.stream.is_some() {
+            self.apply_fps(host);
+        }
+        if let Some(picked) = trim.map(|t| t.picked).or(self.sizes.current().filter(|_| paced)) {
+            self.tell_sent(host, picked, picked);
         }
     }
 
-    /// Frames run late and the camera can't use all of the picture: ask the phone for the smallest size that still fills it. Goes back up
-    /// when the camera, a crop or the person wants the pick, at once. Going down waits for the phone to settle and never repeats for the
-    /// same pick and camera once it went back up for a crop, so it can't flap. A photo under way keeps the size it began at.
+    /// Says what is sent in place of what was picked, for Adjustments.
+    fn tell_sent(&self, host: &mut dyn Host, sent: (u32, u32), picked: (u32, u32)) {
+        let (fps, picked_fps) = (self.fps(), self.usable_fps(None));
+        host.emit(Event::StreamSizeTrimmed {
+            trimmed: sent != picked || fps != picked_fps, width: sent.0, height: sent.1, picked_width: picked.0, picked_height: picked.1,
+            fps, picked_fps, slow: self.pace.level().is_some(),
+        });
+    }
+
+    /// Works out the size to send. Frames that run late while the camera can't use all of the picture ask the phone for the smallest size that still
+    /// fills it, and a computer that can't hold that either (pace) for a smaller one. It goes back up when the camera, a crop or the person wants the
+    /// pick, at once. Going down waits for the phone to settle and never repeats for the same pick and camera once it went back up for a crop, so it
+    /// can't flap. A photo under way keeps the size it began at.
     fn reconsider_size(&mut self, host: &mut dyn Host) {
-        let (Some(_), Some(live), Some(fit)) = (&self.stream, self.sizes.current(), self.fit) else { return };
-        if !self.phone_picked || self.still_busy {
+        let (Some(_), Some(live)) = (&self.stream, self.sizes.current()) else { return };
+        if !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() {
             return;
         }
         let now = telescope_core::time::monotonic_ns();
-        let whole = self.zoomed || self.view_taken || self.trim_held;
-        let turned = matches!(host.view().rotation, Some(90 | 270));
         let area = |s: (u32, u32)| s.0 as u64 * s.1 as u64;
-        match self.trim {
-            None => {
-                let settling = self.trim_at.is_some_and(|at| now.saturating_sub(at) < trim::SETTLE_NS);
-                if self.computer_slow && !whole && !settling && self.no_retrim != Some((live, fit)) {
-                    if let Some(to) = trim::smallest_enough(&self.sizes.res, live, fit, turned) {
-                        self.trim = Some(trim::Trim { picked: live });
-                        self.send_trimmed(host, to, live, now);
-                    }
+        let Trim { picked, mut enough } = self.trim.unwrap_or(Trim { picked: live, enough: live });
+        if let Some(fit) = self.fit {
+            let whole = self.zoomed || self.view_taken || self.trim_held;
+            let turned = matches!(host.view().rotation, Some(90 | 270));
+            let want = if whole { picked } else { trim::smallest_enough(&self.sizes.res, picked, fit, turned).unwrap_or(picked) };
+            let settling = self.trim_at.is_some_and(|at| now.saturating_sub(at) < trim::SETTLE_NS);
+            if area(want) > area(enough) {
+                if whole {
+                    self.no_retrim = Some((picked, fit));
                 }
-            }
-            Some(t) => {
-                let want = if whole { t.picked } else { trim::smallest_enough(&self.sizes.res, t.picked, fit, turned).unwrap_or(t.picked) };
-                if area(want) > area(live) {
-                    if whole && want == t.picked {
-                        self.no_retrim = Some((t.picked, fit));
-                    }
-                    self.send_trimmed(host, want, t.picked, now);
-                }
+                enough = want;
+            } else if self.computer_slow && !whole && !settling && self.no_retrim != Some((picked, fit)) {
+                enough = want;
             }
         }
+        let held = self.pace.level().map(|l| l.size).filter(|size| area(*size) < area(enough));
+        let to = held.unwrap_or(enough);
+        self.trim = (to != picked).then_some(Trim { picked, enough });
+        if to != live {
+            self.send_trimmed(host, to, picked, now);
+        }
+    }
+
+    /// Goes by how the stream does at the size and rate sent now: settles on ones this computer can hold, and back up when there is room.
+    fn reconsider_pace(&mut self, host: &mut dyn Host, source: &telescope_core::stats::SourceSnapshot, effort: &telescope_core::effort::EffortSnapshot) {
+        let Some(live) = self.sizes.current() else { return };
+        if self.stream.is_none() || !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() || self.trim_held {
+            return;
+        }
+        let now = telescope_core::time::monotonic_ns();
+        let top = pace::Level { size: self.trim.map_or(live, |t| t.enough), fps: self.usable_fps(None) };
+        let delivered = &source.series.delivered_fps;
+        let last = &delivered[delivered.len().saturating_sub(3)..];
+        let reading = pace::Reading {
+            slow: source.out_of_room(effort),
+            kept: (last.iter().sum::<f32>() / last.len().max(1) as f32 / source.target_fps.max(1) as f32) as f64,
+            busy: source.busy_share(std::thread::available_parallelism().map_or(2, |n| n.get())) as f64,
+        };
+        let Some(level) = self.pace.read(&pace::levels(&self.sizes.res, top), reading, now) else { return };
+        log::info!("Stream: {} x {} at {} fps from now on, {}", level.size.0, level.size.1, level.fps,
+                   if reading.slow { "this computer couldn't keep up" } else { "there is room for it" });
+        if self.show_fps() {
+            self.send_fps(host, true); // a recording or a call goes on, as the camera stays open
+        }
+        self.reconsider_size(host);
+        if self.sizes.current() == Some(live) {
+            self.tell_sent(host, live, self.trim.map_or(live, |t| t.picked)); // only the rate changed
+        }
+        self.render(host);
     }
 
     fn send_trimmed(&mut self, host: &mut dyn Host, to: (u32, u32), picked: (u32, u32), now: u64) {
@@ -524,7 +706,7 @@ impl StreamOutputPlugin {
             self.trim = None;
             self.restoring = Some((picked, now));
         }
-        host.emit(Event::StreamSizeTrimmed { trimmed: to != picked, width: to.0, height: to.1, picked_width: picked.0, picked_height: picked.1 });
+        self.tell_sent(host, to, picked);
     }
 
     /// The phone still has to be at the pick after a restore that may not have arrived (the link was down): sends it again, once.
@@ -547,19 +729,23 @@ impl StreamOutputPlugin {
         let label = size_label(good.0, good.1);
         self.saved_resolution_text = Some(label.clone());
         self.pending_resolution_text = Some(label.clone());
+        self.other_format_pick = None;
         host.schedule_save();
         Some(label)
     }
 
     // ── Frame rate ────────────────────────────────────────────────────────
 
-    /// Picks the wanted rate, or the fastest the lens can below. True if the rate in use changed.
+    /// The wanted rate, or the fastest below it that the lens can do and `most` allows.
+    fn usable_fps(&self, most: Option<u32>) -> u32 {
+        let lens = Some(self.camera_max_fps).filter(|max| *max > 0);
+        FPS_CHOICES.iter().copied().filter(|f| *f <= self.wanted_fps && lens.into_iter().chain(most).all(|max| *f <= max)).max().unwrap_or(FPS_CHOICES[0])
+    }
+
+    /// Shows the rate to use: the usable one, or less while the computer can't hold it. True if that changed it.
     fn show_fps(&mut self) -> bool {
         let before = self.fps_current;
-        let limit = self.camera_max_fps;
-        let usable: Vec<u32> = FPS_CHOICES.iter().copied().filter(|f| limit == 0 || *f <= limit).collect();
-        let usable = if usable.is_empty() { vec![FPS_CHOICES[0]] } else { usable };
-        let use_ = usable.iter().copied().filter(|f| *f <= self.wanted_fps).max().unwrap_or(usable[0]);
+        let use_ = self.usable_fps(self.pace.level().map(|l| l.fps));
         self.fps_current = FPS_CHOICES.iter().position(|f| *f == use_).unwrap_or(3);
         use_ != FPS_CHOICES[before]
     }
@@ -576,8 +762,13 @@ impl StreamOutputPlugin {
     }
 
     fn apply_fps(&self, host: &mut dyn Host) {
+        self.send_fps(host, false);
+    }
+
+    fn send_fps(&self, host: &mut dyn Host, keep_camera: bool) {
         let fps = self.fps();
-        host.update_stream_output(OutputChange { fps: Some(Some(fps)), ..OutputChange::default() }, None);
+        // By its id: the panels may be on another camera by the time this is done
+        host.update_stream_output(OutputChange { fps: Some(Some(fps)), keep_camera, ..OutputChange::default() }, self.stream.as_deref());
         self.send(host, &json!({"action": "fps_target", "value": fps}));
     }
 
@@ -632,6 +823,20 @@ impl StreamOutputPlugin {
         self.show_behind(host);
     }
 
+    /// What can still be picked lower once Dynamic has done its part.
+    fn less_to_send(&self) -> String {
+        let area = |s: (u32, u32)| s.0 as u64 * s.1 as u64;
+        let smaller = |sizes: &[(u32, u32)]| self.sizes.current().is_none_or(|now| sizes.iter().any(|s| area(*s) < area(now)));
+        let slower = self.fps_current > 0;
+        match (smaller(&self.sizes.res), smaller(&self.sizes.listed()), slower) {
+            (true, _, true) => tr("Try a lower resolution or FPS."),
+            (true, _, false) => tr("Try a lower resolution."),
+            (false, true, _) => tr("Try an aspect ratio with lower resolutions."),
+            (false, false, true) => tr("Try a lower FPS."),
+            (false, false, false) => tr("The resolution and FPS are already at their lowest."),
+        }
+    }
+
     /// The banner for a stream that is behind, unless the computer is the slow part: Adjustments says that, and its advice isn't about the network.
     fn show_behind(&mut self, host: &mut dyn Host) {
         if self.behind.is_none() {
@@ -646,8 +851,8 @@ impl StreamOutputPlugin {
         let (mut text, action) = if !on_light && self.h264_offered() {
             (tr("Try Light or lower quality."), Some(plugin(tr("Switch to Light"), A_LIGHT)))
         } else if on_light && self.dynamic() {
-            (tr("Try a lower resolution or FPS."), None) // Dynamic already lowered what it could
-        } else if on_light && self.phone_dynamic != Some(false) {
+            (self.less_to_send(), None) // Dynamic already lowered what it could
+        } else if on_light {
             (tr("Try Dynamic or lower quality."), Some(plugin(tr("Switch to Dynamic"), A_DYNAMIC)))
         } else {
             (tr("Try lower quality."), None)
@@ -657,18 +862,22 @@ impl StreamOutputPlugin {
             text = format!("{hint} {text}");
         }
         host.show_issue("behind", Issue { title: tr("Can't keep up"), text, actions: action.into_iter().collect(), kind: "warn".into(),
-                                          details: String::new(), tell_dismiss: false });
+                                          details: String::new(), tell_dismiss: false }, Until::Connected);
     }
 
     /// The shown stream's own numbers: whether the computer is the one falling behind, which turns the network advice off and back on.
     fn on_stats(&mut self, host: &mut dyn Host, snapshot: &telescope_core::stats::Snapshot) {
         let shown = host.focused_source_id().unwrap_or_default();
-        let slow = snapshot.sources.iter().find(|s| s.source_id == shown).is_some_and(|s| s.computer_is_slow());
+        let source = snapshot.sources.iter().find(|s| s.source_id == shown);
+        let slow = source.is_some_and(|s| s.computer_is_slow());
         if slow != self.computer_slow {
             self.computer_slow = slow;
             self.show_behind(host);
         }
         self.reconsider_size(host);
+        if let Some(source) = source {
+            self.reconsider_pace(host, source, &snapshot.app.effort);
+        }
     }
 
     fn on_phone_state_inner(&mut self, host: &mut dyn Host, state: &Value) {
@@ -685,7 +894,6 @@ impl StreamOutputPlugin {
             self.phone_codecs = codecs.clone();
         }
         if has_cameras {
-            self.phone_dynamic = Some(truthy(state.get("dynamic_bitrate")));
             self.h264_profile = state.get("h264_profile").and_then(Value::as_str).map(String::from);
             self.intra_refresh = state.get("intra_refresh") == Some(&Value::Bool(true));
             self.wifi = (state.get("wifi_band").and_then(Value::as_str).map(String::from),
@@ -693,7 +901,7 @@ impl StreamOutputPlugin {
                          state.get("wifi_mbps").filter(|v| v.is_i64()).and_then(Value::as_i64));
         }
         let mut back = None;
-        let codec_error = truthy(state.get("codec_error"));
+        let codec_error = truthy(state.get("codec_error_code"));
         if self.format == FORMAT_H264 && !codecs.is_empty() && !codecs.iter().any(|c| c == FORMAT_H264) {
             // Light is the default, and a phone without an encoder sends nothing on its route: Heavy for this phone
             self.set_format(host, FORMAT_MJPEG);
@@ -715,14 +923,14 @@ impl StreamOutputPlugin {
                 tr("{error}. Try a lower resolution or FPS, or switch to Heavy.").field("error", &error)
             };
             host.show_issue("encoder", Issue { title: tr("Too much for the phone's H.264 encoder"), text, actions, kind: "warn".into(),
-                                               details: String::new(), tell_dismiss: false });
+                                               details: String::new(), tell_dismiss: false }, Until::Connected);
         } else if self.format == FORMAT_H264 && codec_error {
             // The phone went back to MJPEG; so does the stream, or it would keep asking for H.264
             host.show_issue("h264", Issue {
                 title: tr("Switched to Heavy"),
                 text: tr("{error}. You can try Light again in Stream output.").field("error", codec_error_text(state)),
                 actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
-            });
+            }, Until::Cleared);
             self.set_format(host, FORMAT_MJPEG);
         }
         let Some(cams) = state.get("cameras").and_then(Value::as_array) else { return };
@@ -736,6 +944,11 @@ impl StreamOutputPlugin {
                 self.good_size = Some((w, h));
             }
         }
+        if state.get("own_format") == Some(&Value::Bool(true)) {
+            self.apply_own(host, state, cur);
+            return;
+        }
+        self.own = None;
         self.set_camera_max_fps(host, cur.get("maxFps").filter(|v| v.is_i64()).and_then(Value::as_i64));
         self.apply_camera(host, cur, live);
     }
@@ -893,8 +1106,8 @@ impl Plugin for StreamOutputPlugin {
         if let Some(t) = self.trim {
             self.sizes.select(Some(t.picked)); // the next start opens at the pick, whatever the last one was sent at
         }
-        self.end_trim(host);
         self.stream = None;
+        self.end_trim(host);
         self.fit = None;
         self.trim_at = None;
         self.restoring = None;
@@ -907,6 +1120,7 @@ impl Plugin for StreamOutputPlugin {
         if let Some(t) = self.trim {
             self.send_trimmed(host, t.picked, t.picked, telescope_core::time::monotonic_ns());
         }
+        self.end_trim(host);
         self.on_stream_stop(host);
     }
 
@@ -932,16 +1146,37 @@ impl Plugin for StreamOutputPlugin {
     fn actions(&mut self) -> Vec<ActionSpec> {
         let ratios: Vec<(String, String)> = self.sizes.ratios.iter().map(|(a, b)| (format!("{a}:{b}"), format!("{a}:{b}"))).collect();
         let sizes: Vec<(String, String)> = self.sizes.res.iter().map(|(w, h)| (format!("{w} x {h}"), size_label(*w, *h))).collect();
-        let fps: Vec<(String, String)> = FPS_CHOICES.iter().map(|f| (format!("{f} fps"), format!("{f} fps"))).collect();
+        let fps: Vec<(String, String)> = self.rates().0.iter().map(|f| (format!("{f} fps"), format!("{f} fps"))).collect();
         let formats = vec![("Light".to_string(), tr("Light")), ("Heavy".to_string(), tr("Heavy"))];
-        vec![
+        let mut out = vec![
             Self::choice_spec("stream.aspect_ratio", tr("Aspect ratio"), ratios, true),
             Self::choice_spec("stream.resolution", tr("Resolution"), sizes, true),
             Self::choice_spec("stream.fps", tr("FPS"), fps, false),
             Self::choice_spec("stream.format", tr("Format"), formats, true),
             Self::slider_spec("stream.quality", tr("JPEG quality"), 5.0, MAX_QUALITY as f64, "", self.quality, true),
             Self::slider_spec("stream.bitrate", tr("Bitrate"), 1.0, DYNAMIC_POS as f64, " Mbps", self.bitrate, true),
-        ]
+        ];
+        if self.own.as_ref().is_some_and(|own| own.quality.is_some()) {
+            let qualities = QUALITIES.iter().map(|(v, name)| (v.to_string(), tr(name))).collect();
+            out.push(Self::choice_spec("stream.phone_quality", tr("Quality"), qualities, true));
+        }
+        out
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        let light = self.stream_format() == FORMAT_H264;
+        match id {
+            "stream.aspect_ratio" | "stream.resolution" if !self.sizes.enabled => Some(tr("Not streaming")),
+            "stream.format" | "stream.quality" | "stream.bitrate" if self.own.is_some() => Some(tr("Phone only")),
+            "stream.format" if params["option"] == "Light" && !self.h264_offered() => Some(self.light_tip()),
+            "stream.quality" if light => Some(actions::pick_first(&[&tr("Heavy")])),
+            "stream.bitrate" if !light => Some(actions::pick_first(&[&tr("Light")])),
+            "stream.fps" if self.own.is_none() => {
+                let asked = params["option"].as_str().and_then(|o| o.strip_suffix(" fps")?.parse::<u32>().ok());
+                asked.filter(|f| self.camera_max_fps != 0 && *f > self.camera_max_fps).map(|_| tr("This lens goes up to {n} fps").field("n", self.camera_max_fps))
+            }
+            _ => None,
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
@@ -974,6 +1209,15 @@ impl Plugin for StreamOutputPlugin {
         if let Some(text) = saved.filter(|t| !t.is_empty()) {
             cfg["resolution"] = json!(text.replace(" × ", " x ")); // saved the way older versions read it
         }
+        if let Some(text) = &self.picks.resolution {
+            cfg["own_resolution"] = json!(text.replace(" × ", " x "));
+        }
+        if let Some(fps) = self.picks.fps {
+            cfg["own_fps"] = json!(fps);
+        }
+        if let Some(quality) = self.picks.quality {
+            cfg["phone_quality"] = json!(quality);
+        }
         cfg
     }
 
@@ -991,6 +1235,7 @@ impl Plugin for StreamOutputPlugin {
         }
         self.pending_resolution_text = res.clone();
         self.saved_resolution_text = res.clone();
+        self.other_format_pick = None;
         self.had_saved_resolution = res.is_some();
         if let Some(fps) = cfg.get("fps").filter(|v| truthy(Some(v))) {
             self.wanted_fps = Self::nearest_fps(fps);
@@ -1008,6 +1253,7 @@ impl Plugin for StreamOutputPlugin {
                 .ok_or_else(|| ConfigRejected("bitrate_mbps isn't a number".into()))?,
         };
         self.bitrate = if mbps == DYNAMIC { DYNAMIC_POS } else { mbps.clamp(0, MAX_BITRATE_MBPS) };
+        self.picks = Picks::from_config(cfg);
         Ok(())
     }
 
@@ -1025,8 +1271,7 @@ impl Plugin for StreamOutputPlugin {
             ("Phone codecs".into(), if self.phone_codecs.is_empty() { "unknown".into() } else { self.phone_codecs.join(", ") }),
             ("Resolution".into(), self.sizes.current_text()),
             ("FPS".into(), format!("{}{}", self.fps(), if self.fps() != self.wanted_fps { format!(" ({} chosen)", self.wanted_fps) } else { String::new() })),
-            ("Bitrate".into(), format!("{}{}", if self.dynamic() { "Dynamic".to_string() } else if self.bitrate > 0 { format!("{} Mbps", self.bitrate) } else { "Auto".into() },
-                                      if self.dynamic() && self.phone_dynamic == Some(false) { " (phone uses Auto)" } else { "" })),
+            ("Bitrate".into(), if self.dynamic() { "Dynamic".into() } else if self.bitrate > 0 { format!("{} Mbps", self.bitrate) } else { "Auto".into() }),
         ];
         if let Some(profile) = self.h264_profile.as_ref().filter(|p| !p.is_empty()) {
             out.push(("H.264 profile".into(), profile.clone()));
@@ -1041,12 +1286,12 @@ impl Plugin for StreamOutputPlugin {
 
 impl StreamOutputPlugin {
     /// The sizes and ratios the shortcut choices list, to tell when the shell's copy of the actions is stale.
-    fn sizes_key(&self) -> (Vec<(u32, u32)>, Vec<(u32, u32)>) {
-        (self.sizes.res.clone(), self.sizes.ratios.clone())
+    fn sizes_key(&self) -> (Vec<(u32, u32)>, Vec<(u32, u32)>, Vec<u32>, bool) {
+        (self.sizes.res.clone(), self.sizes.ratios.clone(), self.rates().0, self.own.as_ref().is_some_and(|own| own.quality.is_some()))
     }
 
     /// The shell lists the actions once and keeps them, so the size choices are asked for again when the sizes move.
-    fn refresh_if_sizes_moved(&mut self, host: &mut dyn Host, before: (Vec<(u32, u32)>, Vec<(u32, u32)>)) {
+    fn refresh_if_sizes_moved(&mut self, host: &mut dyn Host, before: (Vec<(u32, u32)>, Vec<(u32, u32)>, Vec<u32>, bool)) {
         if self.sizes_key() != before {
             host.refresh_actions();
         }
@@ -1066,13 +1311,22 @@ impl StreamOutputPlugin {
                 let Some(i) = arg(0).as_u64().map(|i| i as usize).filter(|i| *i < self.sizes.ratios.len()) else { return };
                 self.pick_ratio(host, i);
             }
+            "phone-quality-picked" => {
+                let Some(i) = arg(0).as_u64() else { return };
+                self.pick_quality(host, i as usize);
+            }
             "fps-picked" => {
-                let Some(i) = arg(0).as_u64().map(|i| i as usize).filter(|i| *i < FPS_CHOICES.len()) else { return };
+                let Some(i) = arg(0).as_u64().map(|i| i as usize) else { return };
+                if self.own.is_some() {
+                    self.pick_rate(host, i);
+                    self.render(host);
+                    return;
+                }
+                if i >= FPS_CHOICES.len() {
+                    return;
+                }
                 if self.camera_max_fps == 0 || FPS_CHOICES[i] <= self.camera_max_fps {
-                    self.fps_current = i;
-                    self.wanted_fps = self.fps();
-                    self.apply_fps(host);
-                    host.schedule_save();
+                    self.pick_fps(host, FPS_CHOICES[i]);
                 }
             }
             "format-picked" => {
@@ -1099,6 +1353,26 @@ impl StreamOutputPlugin {
         self.render(host);
     }
 
+
+    /// A rate someone picked, which gets its turn even where the computer was sent a lower one.
+    fn pick_fps(&mut self, host: &mut dyn Host, fps: u32) {
+        self.wanted_fps = fps;
+        let paced = std::mem::take(&mut self.pace).level().is_some();
+        self.show_fps();
+        self.apply_fps(host);
+        if paced {
+            self.back_from_pace(host);
+        }
+        host.schedule_save();
+    }
+
+    /// The size goes back up too after a pick, a preset or a hold ended what the computer was sent in its place.
+    fn back_from_pace(&mut self, host: &mut dyn Host) {
+        self.reconsider_size(host);
+        if let Some(live) = self.sizes.current() {
+            self.tell_sent(host, live, self.trim.map_or(live, |t| t.picked));
+        }
+    }
 
     fn on_issue_action_inner(&mut self, host: &mut dyn Host, _key: &str, id: &str) {
         match id {
@@ -1141,15 +1415,37 @@ impl StreamOutputPlugin {
                     Err(()) => said(tr("Resolution"), opts.get(self.sizes.res_current)?.1.clone()),
                 }
             }
+            "stream.phone_quality" => {
+                let current = self.own.as_ref().and_then(|own| own.quality).and_then(|q| QUALITIES.iter().position(|(v, _)| *v == q))?;
+                let opts: Vec<(String, String)> = QUALITIES.iter().map(|(v, name)| (v.to_string(), tr(name))).collect();
+                match Self::choice_target(params, &opts, &[true, true], current, true) {
+                    Ok(i) => {
+                        self.pick_quality(host, i);
+                        said(tr("Quality"), opts[i].1.clone())
+                    }
+                    Err(()) if params["op"] == "set" => return None,
+                    Err(()) => said(tr("Quality"), opts[current].1.clone()),
+                }
+            }
+            "stream.format" | "stream.quality" | "stream.bitrate" if self.own.is_some() => return None,
+            "stream.fps" if self.own.is_some() => {
+                let (rates, current) = self.rates();
+                let opts: Vec<(String, String)> = rates.iter().map(|f| (format!("{f} fps"), format!("{f} fps"))).collect();
+                match Self::choice_target(params, &opts, &vec![true; opts.len()], current, false) {
+                    Ok(i) => {
+                        self.pick_rate(host, i);
+                        said(tr("FPS"), opts[i].1.clone())
+                    }
+                    Err(()) if params["op"] == "set" => return None,
+                    Err(()) => said(tr("FPS"), opts.get(current)?.1.clone()),
+                }
+            }
             "stream.fps" => {
                 let opts: Vec<(String, String)> = FPS_CHOICES.iter().map(|f| (format!("{f} fps"), format!("{f} fps"))).collect();
                 let enabled: Vec<bool> = FPS_CHOICES.iter().map(|f| self.camera_max_fps == 0 || *f <= self.camera_max_fps).collect();
                 match Self::choice_target(params, &opts, &enabled, self.fps_current, false) {
                     Ok(i) => {
-                        self.fps_current = i;
-                        self.wanted_fps = self.fps();
-                        self.apply_fps(host);
-                        host.schedule_save();
+                        self.pick_fps(host, FPS_CHOICES[i]);
                         said(tr("FPS"), opts[i].1.clone())
                     }
                     Err(()) if params["op"] == "set" => return None,
@@ -1195,7 +1491,18 @@ impl StreamOutputPlugin {
 
     fn apply_preset_inner(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         let old_format = self.stream_format();
+        let picked = self.picks.clone();
+        let paced = std::mem::take(&mut self.pace).level().is_some();
         self.set_config(cfg)?;
+        // A preset that says nothing about this device's picture leaves what was picked
+        if self.picks.is_empty() {
+            self.picks = picked;
+        }
+        if self.own.is_some() {
+            self.push_picks(host);
+            self.render(host);
+            return Ok(());
+        }
         if !self.phone_codecs.is_empty() && !self.phone_codecs.iter().any(|c| c == FORMAT_H264) {
             self.format = FORMAT_MJPEG; // a preset without a format can't ask this phone for Light
         }
@@ -1212,7 +1519,6 @@ impl StreamOutputPlugin {
             self.render(host);
             return Ok(());
         }
-        host.emit(Event::StreamTransportChanged);
         self.push_initial_settings(host);
         host.update_stream_output(OutputChange { fps: Some(Some(self.fps())), ..OutputChange::default() }, None);
         if wh.is_some() && wh != self.sizes.current() {
@@ -1226,12 +1532,23 @@ impl StreamOutputPlugin {
         if wh.is_some() {
             self.pending_resolution_text = None;
         }
+        if paced {
+            self.back_from_pace(host);
+        }
         self.render(host);
         Ok(())
     }
 
     fn on_event_inner(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
+            // Changes after a source's first state only come this way, and the card follows what it did with a pick
+            Event::PhonePolled { shown: true, state, .. } if self.own.is_some() && state.get("own_format") == Some(&Value::Bool(true)) => {
+                let Some(cam) = state.get("cameras").and_then(Value::as_array).and_then(|c| c.iter().find(|c| truthy(c.get("current")))) else { return };
+                self.apply_own(host, state, cam);
+                self.render(host);
+            }
+            // Its sizes are the phone's to say in its next state, and nothing is sent for a lens switch
+            Event::CameraSwitched { .. } if self.own.is_some() => {}
             Event::CameraSwitched { camera } => {
                 // A lens switch reuses the phone's reader, so the size carries over
                 let live = self.sizes.current().map_or((None, None), |(w, h)| (Some(w), Some(h)));
@@ -1241,7 +1558,6 @@ impl StreamOutputPlugin {
             Event::DeviceChanged { .. } => {
                 self.forget_sizes();
                 self.phone_codecs.clear();
-                self.phone_dynamic = None;
                 self.h264_profile = None;
                 self.intra_refresh = false;
                 self.wifi = (None, None, None);
@@ -1268,6 +1584,12 @@ impl StreamOutputPlugin {
                 self.trim_held = *on;
                 if !*on {
                     self.no_retrim = None; // asking for trimming again is asking for it now
+                } else if std::mem::take(&mut self.pace).level().is_some() {
+                    if self.show_fps() {
+                        self.apply_fps(host);
+                    }
+                    self.back_from_pace(host);
+                    self.render(host);
                 }
                 self.reconsider_size(host);
             }
@@ -1286,6 +1608,10 @@ impl StreamOutputPlugin {
             }
             Event::StillBusyChanged { busy, .. } => {
                 self.still_busy = *busy;
+                self.reconsider_size(host);
+            }
+            Event::OneSizeWanted { on } => {
+                self.one_size = *on;
                 self.reconsider_size(host);
             }
             Event::SourceSelected { source_id } => {
@@ -1341,10 +1667,10 @@ impl StreamOutputPlugin {
         self.bitrate = b;
         self.send(host, &json!({"action": "bitrate", "value": self.bitrate_bps()}));
         host.schedule_save();
-        host.emit(Event::StreamTransportChanged);
     }
 }
 
+mod pace;
 mod trim;
 #[cfg(test)]
 mod tests;

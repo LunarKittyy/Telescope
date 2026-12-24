@@ -6,12 +6,13 @@ use crate::host::*;
 use crate::plugin::Plugin;
 use crate::settings::{get_path, merge_changes, same_value, SettingKind, SettingSpec};
 use crate::source::{RouteSpec, StreamSource};
-use crate::ui::{ActionSpec, Issue, TrayAction};
+use crate::ui::{ActionSpec, Issue, TrayAction, Until};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 #[cfg(unix)]
 use std::sync::Once;
 
@@ -46,18 +47,67 @@ pub fn scratch_dir(label: &str) -> PathBuf {
     dir
 }
 
-struct NoFrames;
+/// Runs a test that changes or measures its whole process again in one of its own: true once that passed, false inside that rerun. `module` is the test's `module_path!()`.
+pub fn on_its_own(module: &str, test: &str) -> bool {
+    const ALONE: &str = "TELESCOPE_TEST_ALONE";
+    if std::env::var_os(ALONE).is_some() {
+        return false;
+    }
+    let name = format!("{}::{test}", module.split_once("::").map_or("", |(_, inside)| inside));
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    command.args(["--exact", &name, "--nocapture"]).env(ALONE, "1").stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    // As long as nextest gives a hung test
+    let limits = crate::adb::Limits { time: Duration::from_secs(900), drain: Duration::from_secs(5), output: 1 << 20, stop: None };
+    let out = crate::adb::run(command, None, &limits).unwrap();
+    let said = String::from_utf8_lossy(&out.out);
+    assert!(out.status.is_some_and(|s| s.success()) && said.contains("1 passed"), "{said}\n{}", String::from_utf8_lossy(&out.err));
+    true
+}
 
-impl FrameStore for NoFrames {
-    fn stream_frames(&self) -> Vec<StreamFrame> {
-        Vec::new()
+/// A port free over TCP and UDP that stays this test's until its process ends. It is below the ones a system hands out by itself,
+/// and the port next to it is held, so no other test gets it between here and its use.
+pub fn free_port() -> u16 {
+    static HELD: Mutex<Vec<std::net::TcpListener>> = Mutex::new(Vec::new());
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    loop {
+        // Every process starts somewhere else, which only saves it some tries
+        let turn = u64::from(std::process::id()) * 7 + NEXT.fetch_add(1, Ordering::SeqCst);
+        let port = 20_000 + (turn % 5_000) as u16 * 2;
+        let Ok(held) = std::net::TcpListener::bind(("127.0.0.1", port + 1)) else { continue };
+        if std::net::TcpListener::bind(("0.0.0.0", port)).is_ok() && std::net::UdpSocket::bind(("0.0.0.0", port)).is_ok() {
+            HELD.lock().unwrap().push(held);
+            return port;
+        }
     }
-    fn stream_frame(&self, _source_id: Option<&str>) -> Option<StreamFrame> {
-        None
+}
+
+/// One test's part of a long check whose cases are dealt out over several tests (`shares!`).
+#[derive(Clone, Copy, Debug)]
+pub struct Share {
+    pub part: usize,
+    pub of: usize,
+}
+
+impl Share {
+    /// The cases that are this part's.
+    pub fn of<T>(self, cases: impl IntoIterator<Item = T>) -> impl Iterator<Item = T> {
+        cases.into_iter().skip(self.part).step_by(self.of)
     }
-    fn replace_frame(&self, _source_id: Option<&str>, _frame: Frame, _number: u64) -> bool {
-        false
-    }
+}
+
+/// Makes a check that takes a `Share` into one test per name, so a long one runs on several cores and CI runners: `shares!(check: a, b, c);`
+#[macro_export]
+macro_rules! shares {
+    ($check:ident: $($name:ident),+ $(,)?) => {
+        mod $check {
+            const NAMES: &[&str] = &[$(stringify!($name)),+];
+            $(#[test]
+            fn $name() {
+                let part = NAMES.iter().position(|n| *n == stringify!($name)).unwrap();
+                super::$check($crate::testing::Share { part, of: NAMES.len() });
+            })+
+        }
+    };
 }
 
 /// The frames FakeHost::stream_frames holds.
@@ -75,12 +125,6 @@ impl FrameStore for HeldFrames {
     }
 }
 
-impl SensorReader for NoFrames {
-    fn reading(&self, _source_id: Option<&str>) -> Option<Value> {
-        None
-    }
-}
-
 /// The reading FakeHost::sensor_reading holds.
 struct HeldReading(Arc<Mutex<Option<Value>>>);
 
@@ -93,6 +137,8 @@ impl SensorReader for HeldReading {
 /// A host with nothing streaming that writes down every call (calls) and event (events), for testing a plugin on its own.
 #[derive(Default)]
 pub struct FakeHost {
+    /// Every source added, in order.
+    pub stream_sources: Vec<Arc<dyn StreamSource>>,
     pub calls: Vec<String>,
     pub events: Vec<Event>,
     /// Every pick_file, in order.
@@ -137,6 +183,12 @@ pub struct FakeHost {
     pub actions: Vec<(String, ActionSpec)>,
     /// What run_action answers for an action id instead of "ran": a text, or None for a control that's off.
     pub action_answers: HashMap<String, Option<String>>,
+    /// What plugin_off answers for a plugin's name.
+    pub plugins_off: HashMap<String, String>,
+    /// Every tell().
+    pub told: Vec<String>,
+    /// What why_not answers for an action id.
+    pub action_reasons: HashMap<String, String>,
     /// What an action does to a plugin's config when it runs, by action id: the plugin and the config it is left with.
     pub action_effects: HashMap<String, (String, Value)>,
     /// How often toggle_window ran: it shows, then hides.
@@ -210,7 +262,7 @@ pub struct FakeHost {
     pub sensor_reading: Arc<Mutex<Option<Value>>>,
     /// What still_caps() answers: the lens's photo options as JSON, or None for a stream that can't take photos.
     pub still_caps: Option<Value>,
-    /// What still_busy() answers.
+    /// What still_busy() answers; take_still() then refuses, as it does for a camera that went.
     pub still_busy: bool,
     /// The photos asked for, as (options, folder) in order.
     pub stills_taken: Vec<(Value, String)>,
@@ -427,8 +479,8 @@ impl HostStreams for FakeHost {
     fn make_main(&mut self, _source_id: &str) -> bool {
         false
     }
-    fn update_stream_output(&mut self, change: OutputChange, _source_id: Option<&str>) {
-        self.note(format!("update_stream_output {change:?}"));
+    fn update_stream_output(&mut self, change: OutputChange, source_id: Option<&str>) {
+        self.note(format!("update_stream_output {change:?} for {}", source_id.unwrap_or("the shown stream")));
     }
     fn canvas_size(&self) -> (Option<u32>, Option<u32>) {
         self.canvas
@@ -478,6 +530,7 @@ impl HostCamera for FakeHost {
 impl HostSources for FakeHost {
     fn add_stream_source(&mut self, source: Arc<dyn StreamSource>) {
         self.note(format!("add_stream_source {}", source.id()));
+        self.stream_sources.push(source);
     }
     fn remove_stream_source(&mut self, source_id: &str) {
         self.note(format!("remove_stream_source {source_id}"));
@@ -488,7 +541,7 @@ impl HostSources for FakeHost {
 }
 
 impl HostShell for FakeHost {
-    fn show_issue(&mut self, key: &str, issue: Issue) {
+    fn show_issue(&mut self, key: &str, issue: Issue, _until: Until) {
         self.note(format!("show_issue {key} {}", issue.title));
         self.issues.retain(|(k, _)| k != key);
         self.issues.push((key.to_string(), issue));
@@ -513,8 +566,8 @@ impl HostShell for FakeHost {
         self.window_toggles += 1;
         self.window_toggles % 2 == 1
     }
-    fn quit_app(&mut self) {
-        self.note("quit_app");
+    fn quit_app(&mut self, reason: &str) {
+        self.note(format!("quit_app {reason}"));
     }
     fn restart_app(&mut self) -> bool {
         self.note("restart_app");
@@ -525,6 +578,9 @@ impl HostShell for FakeHost {
     }
     fn open_settings(&mut self, tab: &str) {
         self.note(format!("open_settings {tab}"));
+    }
+    fn switch_on_plugin(&mut self, name: &str) {
+        self.note(format!("switch_on_plugin {name}"));
     }
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.actions.clone()
@@ -539,6 +595,15 @@ impl HostShell for FakeHost {
             return answer.clone();
         }
         self.actions.iter().any(|(p, a)| p == plugin && a.id == id).then(|| format!("{id} ran"))
+    }
+    fn why_not(&mut self, _plugin: &str, id: &str, _params: &Value) -> Option<String> {
+        self.action_reasons.get(id).cloned()
+    }
+    fn plugin_off(&self, name: &str) -> Option<String> {
+        self.plugins_off.get(name).cloned()
+    }
+    fn tell(&mut self, text: &str) {
+        self.told.push(text.into());
     }
     fn release_action(&mut self, plugin: &str, id: &str, params: &Value) {
         self.note(format!("release_action {plugin} {id} {params}"));
@@ -969,6 +1034,8 @@ pub struct FakeWeb {
     /// Every folder and set of hosts a certificate was asked for.
     pub certificates: Mutex<Vec<(PathBuf, Vec<String>)>>,
     pub served: Mutex<Vec<FakeServed>>,
+    /// What device_name() finds, by address.
+    pub device_names: Mutex<Vec<(std::net::IpAddr, String)>>,
 }
 
 impl crate::web::Web for FakeWeb {
@@ -993,6 +1060,9 @@ impl crate::web::Web for FakeWeb {
         self.served.lock().unwrap().push(FakeServed { serve: serve.clone(), handler, stats: stats.clone(), stopped: stopped.clone() });
         Ok(Box::new(FakeServer { stats, stopped }))
     }
+    fn device_name(&self, address: std::net::IpAddr) -> Option<String> {
+        self.device_names.lock().unwrap().iter().find(|(at, _)| *at == address).map(|(_, name)| name.clone())
+    }
 }
 
 /// A value the setting takes that is not `now`.
@@ -1007,6 +1077,11 @@ fn other(spec: &SettingSpec, now: &Value) -> Value {
         }
         SettingKind::Choice(options) => json!(options.iter().map(|(v, _)| v).find(|v| Some(v.as_str()) != now.as_str()).expect("a choice has two options")),
     }
+}
+
+/// Whether a plugin lists this action now, and as actions::PHONE_ACTIONS has it.
+pub fn is_phone_action(plugin: &str, listed: &[crate::ui::ActionSpec], id: &str) -> bool {
+    listed.iter().any(|a| a.id == id && crate::actions::PHONE_ACTIONS.iter().any(|p| (p.plugin, p.id, p.label) == (plugin, id, a.label.as_str())))
 }
 
 /// Every declared key is in get_config() at its default, the default passes its own check, and a changed value goes in through apply_preset and comes back out.
@@ -1032,3 +1107,16 @@ pub fn settings_round_trip(plugin: &mut dyn Plugin, host: &mut dyn Host) {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::Share;
+
+    #[test]
+    fn shares_deal_out_every_case_once() {
+        for (cases, of) in [(0, 3), (1, 3), (26, 8), (6, 6)] {
+            let mut dealt: Vec<i32> = (0..of).flat_map(|part| Share { part, of }.of(0..cases)).collect();
+            dealt.sort();
+            assert_eq!(dealt, (0..cases).collect::<Vec<_>>());
+        }
+    }
+}

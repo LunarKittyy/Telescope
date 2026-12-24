@@ -1,5 +1,6 @@
 //! What the .slint files of an added plugin may reach: their own plugin folder and the ui-kit, nothing else. compile.rs asks this before
 //! its file loader reads a file, because Slint reads imports, and `@image-url` images when they're drawn, from wherever a path points.
+//! Opening a web address and reading the clipboard aren't a card's to do either: an added plugin asks for a link with a banner's button.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -8,7 +9,7 @@ use std::path::{Component, Path, PathBuf};
 /// The file every plugin folder has at its top (plugin-host's MANIFEST); the shell doesn't depend on that crate.
 const PLUGIN_MANIFEST: &str = "plugin.json";
 
-/// A name of a file that a .slint text gives as a string.
+/// A file that a .slint text names in a string, or something it asks of the system.
 #[derive(Debug, PartialEq)]
 pub enum Named {
     /// After `from` or `import`: another .slint file (or a font).
@@ -17,6 +18,10 @@ pub enum Named {
     Image(String),
     /// One of those, but built with a `\{...}` in it, so there is no telling what it is.
     Dynamic,
+    /// `Platform.open-url`, or `Platform` given another name.
+    OpenUrl,
+    /// A text field's `paste()`.
+    Paste,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -24,6 +29,7 @@ enum Tok {
     None,
     Word(WordKind),
     Open,
+    Dot,
     Other,
 }
 
@@ -32,6 +38,7 @@ enum WordKind {
     From,
     Import,
     ImageUrl,
+    Platform,
     Plain,
 }
 
@@ -42,7 +49,7 @@ struct Open {
     depth: usize,
 }
 
-/// Every string in a .slint text that names a file, read the way Slint's lexer reads comments and strings.
+/// Every string in a .slint text that names a file and every use of what a card can't do, read the way Slint's lexer reads comments and strings.
 pub fn named_files(text: &str) -> Vec<Named> {
     let b = text.as_bytes();
     let mut out = Vec::new();
@@ -117,15 +124,27 @@ pub fn named_files(text: &str) -> Vec<Named> {
             while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] == b'-') {
                 i += 1;
             }
-            let kind = match &text[start..i] {
+            // Slint reads _ and - in a name as the same letter
+            let word = text[start..i].replace('_', "-");
+            match (prev2, prev, word.as_str()) {
+                (Tok::Word(WordKind::Platform), Tok::Dot, "open-url") | (_, Tok::Word(WordKind::Platform), "as") => out.push(Named::OpenUrl),
+                (_, Tok::Dot, "paste") => out.push(Named::Paste),
+                _ => {}
+            }
+            let kind = match word.as_str() {
                 "from" => WordKind::From,
                 "import" => WordKind::Import,
                 "image-url" => WordKind::ImageUrl,
+                "Platform" => WordKind::Platform,
                 _ => WordKind::Plain,
             };
             (prev2, prev) = (prev, Tok::Word(kind));
         } else {
-            (prev2, prev) = (prev, if c == b'(' { Tok::Open } else { Tok::Other });
+            (prev2, prev) = (prev, match c {
+                b'(' => Tok::Open,
+                b'.' => Tok::Dot,
+                _ => Tok::Other,
+            });
             i += 1;
         }
     }
@@ -252,6 +271,11 @@ impl Reach {
         reach
     }
 
+    /// The folders everything readable is in: the kit's and each plugin's.
+    pub fn folders(&self) -> std::collections::BTreeSet<PathBuf> {
+        self.allowed.borrow().values().cloned().chain([self.kit.clone()]).collect()
+    }
+
     pub fn in_kit(&self, path: &Path) -> bool {
         normalise(path).starts_with(&self.kit)
     }
@@ -263,7 +287,7 @@ impl Reach {
     }
 
     /// Checks the text of the plugin file at `file` (in the plugin folder `root`): every file it names has to be inside the plugin or
-    /// the ui-kit, and the .slint files it imports become readable. The error says which one isn't.
+    /// the ui-kit, and the .slint files it imports become readable. The error says which one isn't, or what else a card can't do.
     pub fn vet(&self, file: &Path, root: &Path, text: &str) -> Result<(), String> {
         let here = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let mut imports = Vec::new();
@@ -272,6 +296,8 @@ impl Reach {
                 Named::Import(name) => (name, true),
                 Named::Image(name) => (name, false),
                 Named::Dynamic => return Err(format!("{here} builds a file name from an expression, which plugins can't do")),
+                Named::OpenUrl => return Err(format!("{here} uses Platform.open-url, which plugins can't do. Show a banner with a button that opens the link instead")),
+                Named::Paste => return Err(format!("{here} calls paste(), which plugins can't do")),
             };
             if ["data:", "http://", "https://"].iter().any(|scheme| name.starts_with(scheme)) {
                 continue;
@@ -334,6 +360,21 @@ mod tests {
         assert_eq!(named_files("component C { Image { source: @image-url(\"a\\{ {1} }b.png\"); } }"), [Named::Dynamic]);
     }
 
+    #[test]
+    fn names_with_underscores_and_dashes_are_the_same() {
+        assert_eq!(named_files("component C { Image { source: @image_url(\"x.png\"); } }"), [image("x.png")]);
+        assert_eq!(named_files("Platform.open_url(\"\"); Platform /* c */ . open-url(\"\");"), [Named::OpenUrl, Named::OpenUrl]);
+    }
+
+    #[test]
+    fn only_what_asks_the_system_is_refused_in_a_card() {
+        assert_eq!(named_files("import { Platform as Other } from \"a.slint\"; field.paste();"), [Named::OpenUrl, import("a.slint"), Named::Paste]);
+        // A card's own names, and what else Platform says
+        let own = "component C { callback open-url(string); callback paste(); property <bool> mac: Platform.os == OperatingSystemType.macos; \
+                   clicked => { root.open-url(\"x\"); } Text { text: \"Platform.open-url field.paste()\"; } }";
+        assert_eq!(named_files(own), []);
+    }
+
     fn plugin_folders() -> (PathBuf, PathBuf, PathBuf) {
         let root = scratch_dir("reach");
         let (mine, other, kit) = (root.join("mine"), root.join("other"), root.join("kit"));
@@ -367,6 +408,9 @@ mod tests {
             assert!(error.contains("outside the plugin") || error.contains("isn't a library"), "{bad}: {error}");
         }
         assert!(reach.vet(&card, &mine, "component D { Image { source: @image-url(\"a\\{x}.png\"); } }").is_err());
+        assert!(reach.vet(&card, &mine, "component D { Image { source: @image_url(\"../other/x.png\"); } }").unwrap_err().contains("outside the plugin"));
+        assert!(reach.vet(&card, &mine, "component D { init => { Platform.open-url(\"https://example.com\"); } }").unwrap_err().contains("banner with a button"));
+        assert!(reach.vet(&card, &mine, "component D { init => { t.paste(); } t := TextInput { } }").unwrap_err().contains("paste()"));
     }
 
     #[cfg(unix)]

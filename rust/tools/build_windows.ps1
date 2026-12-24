@@ -60,5 +60,8 @@ if ($LASTEXITCODE) { throw 'fetch_rnnoise failed' }
 foreach ($dll in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', 'msvcp140_1.dll') { Copy-Item "$env:SystemRoot\System32\$dll" $Out }
 python tools\write_notices.py windows $env:FFMPEG_DIR "$Out\THIRD_PARTY_NOTICES.txt"
 if ($LASTEXITCODE) { throw 'write_notices failed' }
+# A fresh start's windows, compiled by the program itself (crates/shell/README.md, "Saved windows"). It's a window program, so PowerShell has to be told to wait
+$p = Start-Process -FilePath "$Out\TelescopeDesktop.exe" -ArgumentList 'save-windows' -Wait -PassThru -NoNewWindow
+if ($p.ExitCode) { throw "The first start's windows couldn't be made: TelescopeDesktop.exe save-windows failed with $($p.ExitCode)" }
 Pop-Location
 Write-Host "Telescope $Channel $Build is in $Out"

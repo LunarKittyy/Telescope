@@ -131,7 +131,7 @@ struct Handler {
     negotiated: Option<Negotiated>,
 }
 
-fn format_offer(format: VideoFormat, modifiers: bool) -> Pod {
+fn format_offer(format: VideoFormat, modifiers: bool, only: Option<(u32, u32)>) -> Pod {
     let mut props = vec![
         Prop { key: pod::FORMAT_MEDIA_TYPE, flags: 0, value: Value::One(Scalar::Id(pod::MEDIA_TYPE_VIDEO)) },
         Prop { key: pod::FORMAT_MEDIA_SUBTYPE, flags: 0, value: Value::One(Scalar::Id(pod::MEDIA_SUBTYPE_RAW)) },
@@ -141,14 +141,24 @@ fn format_offer(format: VideoFormat, modifiers: bool) -> Pod {
         // A producer that fixes the modifier itself (libfunnel does) wants the list not fixed here, and the list is linear only
         props.push(Prop { key: pod::FORMAT_VIDEO_MODIFIER, flags: pod::PROP_MANDATORY | pod::PROP_DONT_FIXATE, value: Value::Choice(Choice::Enum, vec![Scalar::Long(MODIFIER_LINEAR), Scalar::Long(MODIFIER_LINEAR)]) });
     }
-    props.push(Prop { key: pod::FORMAT_VIDEO_SIZE, flags: 0, value: Value::Choice(Choice::Range, vec![Scalar::Rect(1280, 720), Scalar::Rect(1, 1), Scalar::Rect(16384, 16384)]) });
+    let any = Value::Choice(Choice::Range, vec![Scalar::Rect(1280, 720), Scalar::Rect(1, 1), Scalar::Rect(16384, 16384)]);
+    props.push(Prop { key: pod::FORMAT_VIDEO_SIZE, flags: 0, value: only.map_or(any, |(w, h)| Value::One(Scalar::Rect(w, h))) });
     props.push(Prop { key: pod::FORMAT_VIDEO_FRAMERATE, flags: 0, value: Value::Choice(Choice::Range, vec![Scalar::Frac(30, 1), Scalar::Frac(0, 1), Scalar::Frac(1000, 1)]) });
     Pod::object(pod::OBJECT_FORMAT, pod::PARAM_ENUM_FORMAT, &props)
 }
 
 /// The formats offered: the DMA-BUF kind first, since a producer that can only share DMA-BUFs wants it, then plain memory.
-fn format_offers() -> Vec<Pod> {
-    [true, false].into_iter().flat_map(|modifiers| VideoFormat::ALL.map(|f| format_offer(f, modifiers))).collect()
+fn format_offers(only: Option<(u32, u32)>) -> Vec<Pod> {
+    [true, false].into_iter().flat_map(|modifiers| VideoFormat::ALL.map(|f| format_offer(f, modifiers, only))).collect()
+}
+
+/// Whether a format a node offers is one format_offers takes: raw pictures in a byte order that's read, in memory the CPU can read.
+pub(super) fn reads(offered: &ObjectPod) -> bool {
+    let has = |key: u32, wanted: &dyn Fn(Scalar) -> bool| offered.prop(key).is_none_or(|p| p.value.options().iter().any(|v| wanted(*v)));
+    has(pod::FORMAT_MEDIA_TYPE, &|v| v == Scalar::Id(pod::MEDIA_TYPE_VIDEO))
+        && has(pod::FORMAT_MEDIA_SUBTYPE, &|v| v == Scalar::Id(pod::MEDIA_SUBTYPE_RAW))
+        && has(pod::FORMAT_VIDEO_FORMAT, &|v| matches!(v, Scalar::Id(id) if VideoFormat::from_spa_id(id).is_some()))
+        && has(pod::FORMAT_VIDEO_MODIFIER, &|v| v == Scalar::Long(MODIFIER_LINEAR))
 }
 
 fn buffers_request(negotiated: Negotiated, dma_buf: bool) -> Pod {
@@ -762,11 +772,16 @@ impl VideoConsumer {
 
     /// Starts reading the video node `node` of `connection`. `client` names the stream in PipeWire's graph tools.
     pub fn open(connection: &Arc<Connection>, node: u32, client: &str) -> Result<VideoConsumer, String> {
+        VideoConsumer::open_offering(connection, node, client, None)
+    }
+
+    /// open, taking pictures of one size only when `only` says it.
+    pub(crate) fn open_offering(connection: &Arc<Connection>, node: u32, client: &str, only: Option<(u32, u32)>) -> Result<VideoConsumer, String> {
         let slot = Arc::new(Slot::default());
         let handler = Handler { slot: slot.clone(), negotiated: None };
         let props = [("media.type", "Video"), ("media.category", "Capture"), ("media.role", "Production"), ("media.class", "Stream/Input/Video"), ("node.dont-reconnect", "true")];
         let config = StreamConfig { name: client, props: &props, direction: PW_DIRECTION_INPUT, target: node, flags: PW_STREAM_FLAG_AUTOCONNECT };
-        let stream = Stream::connect(connection, &config, &format_offers(), Box::new(handler))?;
+        let stream = Stream::connect(connection, &config, &format_offers(only), Box::new(handler))?;
         Ok(VideoConsumer { connection: connection.clone(), node, watch_node: connection.node(node).is_some(), slot, stream, skipped: 0, stop: None, worker: None, copying: None, owner: format!("node {node}"), copying_since: Instant::now(), kept: std::cell::Cell::new(true) })
     }
 

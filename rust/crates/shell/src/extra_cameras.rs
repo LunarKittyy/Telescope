@@ -5,15 +5,16 @@ use telescope_core::i18n::Fields;
 use crate::window::{with_window, Window};
 use slint::ComponentHandle;
 use slint_interpreter::{ComponentInstance, Value as SValue};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use telescope_core::i18n::tr;
 use telescope_core::output::{SetupAction, SetupResult, SETUP_CANCELLED};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
 const QUESTION: &str = r#"
 import { Ask } from "shell/settings.slint";
-export { Theme, Motion } from "@ui-kit/ui-kit.slint";
+import { Theme, Motion } from "@ui-kit/ui-kit.slint";
+export { Theme, Motion }
 
 export component SlotsQuestion inherits Window {
     in property <string> window-title;
@@ -23,6 +24,7 @@ export component SlotsQuestion inherits Window {
     title: window-title;
     width: 460px;
     height: 220px;
+    background: Theme.ground;
     Ask {
         width: root.width;
         height: root.height;
@@ -38,20 +40,24 @@ export component SlotsQuestion inherits Window {
 pub(crate) struct SlotSetup {
     /// While the question is open or the cameras are being set up: the ids that start after.
     waiting: RefCell<Option<Vec<String>>>,
+    /// The person said no, so a camera picked while nothing streams doesn't ask again: its place has a Set up button.
+    refused: Cell<bool>,
     question: RefCell<Option<ComponentInstance>>,
+    /// While the extra cameras are being removed nothing starts on one: the ids that asked for one meanwhile.
+    removing: RefCell<Option<Vec<String>>>,
 }
 
 impl SlotSetup {
-    /// source_id wants an extra camera; true when that's the first and it's time to ask.
-    fn want(&self, source_id: &str) -> bool {
+    /// An extra camera is wanted, by source_id if that starts after; true when that's the first and it's time to ask.
+    fn want(&self, source_id: Option<&str>) -> bool {
         let mut waiting = self.waiting.borrow_mut();
         match waiting.as_mut() {
             Some(ids) => {
-                ids.push(source_id.to_string());
+                ids.extend(source_id.map(String::from));
                 false
             }
             None => {
-                *waiting = Some(vec![source_id.to_string()]);
+                *waiting = Some(source_id.map(String::from).into_iter().collect());
                 true
             }
         }
@@ -63,8 +69,10 @@ impl SlotSetup {
 
     /// source_id is gone, so it isn't started once the cameras are ready.
     pub(crate) fn forget(&self, source_id: &str) {
-        if let Some(ids) = self.waiting.borrow_mut().as_mut() {
-            ids.retain(|id| id != source_id);
+        for queue in [&self.waiting, &self.removing] {
+            if let Some(ids) = queue.borrow_mut().as_mut() {
+                ids.retain(|id| id != source_id);
+            }
         }
     }
 
@@ -74,11 +82,40 @@ impl SlotSetup {
 }
 
 impl Window {
-    /// Sets up the extra cameras (asking first), and starts source_id after. Already under way: it goes after the others.
-    pub(crate) fn set_up_slots(self: &Rc<Self>, source_id: &str) {
+    /// Sets up the extra cameras (asking first), and starts source_id after if there is one. Already under way: it goes after the others.
+    pub(crate) fn set_up_slots(self: &Rc<Self>, source_id: Option<&str>) {
+        if let Some(after) = self.streams.slots.removing.borrow_mut().as_mut() {
+            return after.extend(source_id.map(String::from));
+        }
         if self.streams.slots.want(source_id) {
             self.ask_slots();
         }
+    }
+
+    /// The extra cameras are about to be removed, off this thread; `extras_removed` ends it.
+    pub(crate) fn removing_extras(&self) {
+        self.streams.slots.removing.borrow_mut().get_or_insert_default();
+    }
+
+    /// They are gone, or weren't removed after all: what asked for one meanwhile starts, or asks for them again.
+    pub(crate) fn extras_removed(self: &Rc<Self>) {
+        let after = self.streams.slots.removing.borrow_mut().take().unwrap_or_default();
+        self.with_flow(move |flow, host| {
+            flow.announce_idle_outputs(host, &[]);
+            after.iter().for_each(|id| flow.start_next_to(host, id));
+        });
+    }
+
+    /// The same for a camera that was only picked: asked for once.
+    pub(crate) fn ask_once_for_slots(self: &Rc<Self>) {
+        if !self.streams.slots.refused.get() {
+            self.set_up_slots(None);
+        }
+    }
+
+    /// Whether this virtual camera is set up to stream to.
+    pub(crate) fn slot_is_ready(&self, slot: u32) -> bool {
+        slot == 0 || self.streams.slots.removing.borrow().is_none() && self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
     }
 
     /// The question about more virtual cameras, while it's open.
@@ -107,7 +144,7 @@ impl Window {
                 let _ = ui.set_global_property("Theme", name, value);
             }
         }
-        crate::appearance::apply(&ui);
+        crate::appearance::apply_opening(&ui);
         let string = |t: &str| SValue::String(t.into());
         let _ = ui.set_property("window-title", string(&tr("Set up more virtual cameras")));
         let _ = ui.set_property("text", string(&text));
@@ -132,19 +169,30 @@ impl Window {
         let _ = ui.show();
         crate::frame::dress(&ui);
         crate::parent::attach(&ui, &self.ui);
+        // Windows opens an owned window in the corner
+        let place = crate::screen::Placement::new(crate::screen::Limits::new((460.0, 220.0)));
+        crate::screen::centre_over(&ui, &self.ui, &place);
         *self.streams.slots.question.borrow_mut() = Some(ui);
+    }
+
+    /// Nothing that waited for the extra cameras starts, now or with a banner's action of today when it's added some other day.
+    fn slots_refused(&self) {
+        self.streams.slots.refused.set(true);
+        for id in self.streams.slots.finish() {
+            self.streams.flow.borrow_mut().forget_before(&id);
+        }
     }
 
     fn slots_answered(self: &Rc<Self>, yes: bool) {
         let Some(question) = self.streams.slots.question.borrow_mut().take() else { return };
         let _ = question.hide();
         let Some(outputs) = self.services.as_ref().map(|s| s.outputs.clone()).filter(|_| yes) else {
-            return self.streams.slots.cancel();
+            return self.slots_refused();
         };
         self.set_status(&tr("Setting up more virtual cameras…"), "dim");
         std::thread::spawn(move || {
             let run = || outputs.set_up(SetupAction::AddSlots, &|_| {});
-            // Still reports back, so a later Add camera can try again
+            // Still reports back, so the next camera picked can try again
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_or_else(|_| {
                 log::error!("Setting up more virtual cameras failed");
                 SetupResult { ok: false, message: tr("Couldn't add more virtual cameras"), command: None }
@@ -154,24 +202,24 @@ impl Window {
     }
 
     fn on_slots_ready(self: &Rc<Self>, result: SetupResult) {
-        let waiting = self.streams.slots.finish();
         let focus = self.streams.flow.borrow().sessions.focus.clone();
         if let Some(focus) = focus {
-            let (msg, kind) = focus.state.borrow().status.clone();
-            self.set_status(&msg, &kind);
+            self.show_status(&focus);
         }
         if result.ok {
+            let waiting = self.streams.slots.finish();
             self.state.borrow_mut().banners.clear(Some("vcam"), None);
             self.with_flow(move |flow, host| flow.slots_ready(host, waiting));
             return;
         }
+        self.slots_refused();
         if result.message != SETUP_CANCELLED {
             let command = result.command.unwrap_or_default();
             let actions = (!command.is_empty()).then(|| IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: crate::host::copy_url(&command) } });
             self.state.borrow_mut().banners.show("vcam", Issue {
                 title: tr("Couldn't add more virtual cameras"), text: result.message, actions: actions.into_iter().collect(),
                 kind: "warn".into(), details: command, tell_dismiss: false,
-            });
+            }, Until::Connected);
         }
         self.process();
     }
@@ -195,7 +243,7 @@ mod tests {
         let w = crate::window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap();
         w.state.borrow_mut().effects.push(crate::shell::Effect::Look(Look::Light));
         w.process();
-        w.set_up_slots("b");
+        w.set_up_slots(Some("b"));
         let question = w.slots_question().expect("the question is up");
         assert_eq!(look_of(&question), SValue::Number(Look::Light.index() as f64), "it starts in the app's look");
         w.state.borrow_mut().effects.push(crate::shell::Effect::Look(Look::Oled));
@@ -209,7 +257,7 @@ mod tests {
         i_slint_backend_testing::init_no_event_loop();
         let dir = telescope_core::testing::scratch_dir("slots-question-motion");
         let w = crate::window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap();
-        w.set_up_slots("b");
+        w.set_up_slots(Some("b"));
         let question = w.slots_question().expect("the question is up");
         let reduced = question.get_global_property("Motion", "reduced").expect("its Motion is reachable");
         assert_eq!(reduced, SValue::Bool(crate::motion::current() != crate::motion::Motion::Full), "it starts in the mode the app is in");
@@ -219,11 +267,11 @@ mod tests {
     #[test]
     fn whoever_asks_while_the_cameras_are_set_up_waits_behind_the_first() {
         let setup = SlotSetup::default();
-        assert!(setup.want("b"), "the first one asks");
-        assert!(!setup.want("c"));
+        assert!(setup.want(Some("b")), "the first one asks");
+        assert!(!setup.want(Some("c")));
         assert_eq!(setup.finish(), ["b", "c"]);
-        assert!(setup.want("d"), "and after that it can ask again");
+        assert!(setup.want(Some("d")), "and after that it can ask again");
         setup.cancel();
-        assert!(setup.want("e"));
+        assert!(setup.want(Some("e")));
     }
 }

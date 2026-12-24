@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use telescope_core::adb::{self, Device, Limits};
+use telescope_core::forwards;
 use telescope_core::media::OpenStop;
 
 const SERVER: &[u8] = include_bytes!("../../scrcpy/scrcpy-server-v5.1");
@@ -129,24 +130,26 @@ impl Adb {
     pub fn start(&self, serial: &str, local: &Path, options: &[String], open: &OpenStop) -> Result<Server, String> {
         let mut all = vec!["audio=false".to_string(), "video_source=camera".into()];
         all.extend_from_slice(options);
-        self.launch(serial, local, CAMERA_FILE, &all, open)
+        self.launch(serial, local, CAMERA_FILE, true, &all, open)
     }
 
     /// Starts a server that sends the phone's microphone, uncompressed, and nothing else.
     pub fn start_mic(&self, serial: &str, local: &Path, open: &OpenStop) -> Result<Server, String> {
         let options = ["video=false", "audio=true", "audio_source=mic", "audio_codec=raw"].map(String::from);
-        self.launch(serial, local, MIC_FILE, &options, open)
+        self.launch(serial, local, MIC_FILE, false, &options, open)
     }
 
-    fn launch(&self, serial: &str, local: &Path, remote: &str, options: &[String], open: &OpenStop) -> Result<Server, String> {
+    fn launch(&self, serial: &str, local: &Path, remote: &str, control: bool, options: &[String], open: &OpenStop) -> Result<Server, String> {
         let scid = session_id();
         self.push(serial, local, remote, open)?;
-        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| format!("no free port: {e}"))?.port();
+        let port = free_port().map_err(|e| format!("no free port: {e}"))?;
         // Made before the forward: adb can have made it even when its command was stopped before saying so
         let mut server = Server { adb: *self, serial: serial.into(), port, forwarded: true, child: None, log: Arc::default() };
-        self.run(Some(serial), &["forward", &format!("tcp:{port}"), &format!("localabstract:scrcpy_{scid:08x}")], SHORT_TIME, open)?;
+        let (listen, target) = (format!("tcp:{port}"), format!("localabstract:scrcpy_{scid:08x}"));
+        forwards::made(serial, false, &listen, &target);
+        self.run(Some(serial), &["forward", &listen, &target], SHORT_TIME, open)?;
         let mut args = server_args(remote);
-        args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), "control=false".into()]);
+        args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), format!("control={control}")]);
         args.extend_from_slice(options);
         let mut words = vec!["shell"];
         words.extend(args.iter().map(String::as_str));
@@ -157,6 +160,19 @@ impl Adb {
         Ok(server)
     }
 }
+
+/// A port nothing listens on, for adb to take.
+fn free_port() -> std::io::Result<u16> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let port = listener.local_addr()?.port();
+    #[cfg(test)]
+    KEPT.lock().unwrap().insert(port, listener);
+    Ok(port)
+}
+
+/// In tests a port stays taken until the stand-in for adb's forward asks for it, or another program could get it first.
+#[cfg(test)]
+pub(super) static KEPT: Mutex<std::collections::BTreeMap<u16, TcpListener>> = Mutex::new(std::collections::BTreeMap::new());
 
 /// A name for one run's socket, apart from any other run's.
 fn session_id() -> u32 {
@@ -225,7 +241,10 @@ impl Server {
     pub fn close_forward(&mut self) {
         // A phone that's gone takes its forwards along. This tidies up after one that's still there
         if std::mem::take(&mut self.forwarded) {
-            let _ = self.adb.run(Some(&self.serial), &["forward", "--remove", &format!("tcp:{}", self.port)], SHORT_TIME, &OpenStop::default());
+            let listen = format!("tcp:{}", self.port);
+            if self.adb.run(Some(&self.serial), &["forward", "--remove", &listen], SHORT_TIME, &OpenStop::default()).is_ok() {
+                forwards::gone(&self.serial, false, &listen);
+            }
         }
     }
 

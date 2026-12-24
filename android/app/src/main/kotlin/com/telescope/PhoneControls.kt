@@ -14,7 +14,6 @@ enum class ControlGroup(val wire: String) {
     LENS("lens");
 
     companion object {
-        fun fromWire(name: String): ControlGroup? = entries.firstOrNull { it.wire == name }
         fun zeroRevsWire(): Map<String, Int> = entries.associate { it.wire to 0 }
         fun defaultOriginWire(): Map<String, String> = entries.associate { it.wire to ControlOrigin.COMPUTER.wire }
     }
@@ -48,8 +47,8 @@ data class PhoneControlState(
     val revs: Map<ControlGroup, Int>,
     val origin: Map<ControlGroup, ControlOrigin>,
     val orientation: Int,
-    val enabled: Boolean,
     val focusPoint: Pair<Float, Float>? = null,
+    val torch: Boolean = false,
 ) {
     /** Exposure is by hand: both halves set on a lens that takes them. One half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -75,6 +74,7 @@ data class TargetSnapshot(
     val hasMeterPoint: Boolean,
     val zoom: ZoomRequest,
     val focusPoint: Pair<Float, Float>? = null,
+    val torch: Boolean = false,
 ) {
     /** Same predicate the camera requests use: both halves set on a lens that takes them. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -99,7 +99,6 @@ interface ControlTarget {
     fun setAeLock(on: Boolean)
     fun setMeterPoint(x: Float, y: Float, size: Float): Boolean
     fun setWbAuto()
-    fun setWbGains(r: Float, ge: Float, go: Float, b: Float)
     fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray)
     fun holdWb(): Boolean
     fun holdExposure(): ExposureHold
@@ -146,7 +145,6 @@ internal data class ChangesQuery(val revs: IntArray?, val orientation: Int?) {
 // Serialized control handler shared by HTTP /v1/control and the phone UI; last change wins, revs are for adoption only.
 class PhoneControls(
     private val target: ControlTarget,
-    initialEnabled: Boolean = true,
     private val clock: () -> Long = IntervalClock::nowMs,
     appliedBefore: Pair<String, Long> = "" to 0L,
     private val onApplied: (String, Long) -> Unit = { _, _ -> },
@@ -160,7 +158,6 @@ class PhoneControls(
     private var pendingExposureOrigin = ControlOrigin.PHONE
     // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
     private var orientation: Int? = null
-    private var enabled = initialEnabled
     private var closed = false
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
     // Inside transaction(): listeners hear the last change once, after it, not each step with the lock held
@@ -210,23 +207,10 @@ class PhoneControls(
     // Current quantized orientation (0, 90, 180 or 270 degrees clockwise from upright).
     fun orientation(): Int? = lock.withLock { orientation }
 
-    // Update whether phone UI controls are enabled for this stream; notifies listeners on change.
-    fun setEnabled(isEnabled: Boolean) {
-        val snapshot: PhoneControlState
-        val notify: List<(PhoneControlState) -> Unit>
-        lock.withLock {
-            if (enabled == isEnabled) return
-            enabled = isEnabled
-            snapshot = stateLocked()
-            notify = listeners.toList()
-        }
-        notify.forEach { it(snapshot) }
-    }
-
-    // Read the current values, revisions, origins, orientation and enabled flag.
+    // Read the current values, revisions, origins and orientation.
     fun state(): PhoneControlState = lock.withLock { stateLocked() }
 
-    // Register a listener called when control values, revisions, orientation or enabled state change.
+    // Register a listener called when control values, revisions or orientation change.
     fun addListener(listener: (PhoneControlState) -> Unit) {
         lock.withLock { listeners += listener }
     }
@@ -316,8 +300,6 @@ class PhoneControls(
             val outcome = try {
                 // A copy that arrives late mustn't undo what came after it
                 if (session == applied.first && seq != null && seq <= applied.second) ControlResult(ok = true)
-                // The row greys out, but a tap or open ruler can still arrive: the computer's old version can't follow the phone
-                else if (origin == ControlOrigin.PHONE && !enabled) err("controls_disabled")
                 else applyLocked(params, origin, ::bump)
             } catch (e: Exception) {
                 err(e.message ?: "exception")
@@ -327,8 +309,9 @@ class PhoneControls(
                 applied = session to seq
                 onApplied(session, seq)
             }
-            if (bumped) {
-                changed.signalAll()
+            if (bumped) changed.signalAll()
+            // The torch belongs to no group, so only the phone's own listeners hear of it
+            if (bumped || (params["action"] == "torch" && outcome.ok)) {
                 if (transactionDepth > 0) {
                     transactionSnapshot = stateLocked()
                 } else {
@@ -378,7 +361,7 @@ class PhoneControls(
                 val h = params["height"]?.toIntOrNull() ?: return err("bad height")
                 if (w <= 0 || h <= 0) return err("bad size")
                 val cam = snap.camera ?: return err("camera not ready")
-                val (fw, fh) = CameraRequestSelection.closestSize(w, h, cam.supportedSizes.map { it.width to it.height })
+                val (fw, fh) = cam.pickSize(w, h)
                 target.switchResolution(fw, fh)
                 ControlResult(ok = true)
             }
@@ -438,16 +421,6 @@ class PhoneControls(
                 val y = params["y"].finite() ?: return err("bad y")
                 val size = params["size"].finite() ?: 0.1f
                 if (!target.setMeterPoint(x, y, size)) return err("this lens can't meter on a point")
-                ControlResult(ok = true)
-            }
-            "wb_gains" -> {
-                val r = params["r"].finite() ?: return err("bad r")
-                val ge = params["ge"].finite() ?: return err("bad ge")
-                val go = params["go"].finite() ?: return err("bad go")
-                val b = params["b"].finite() ?: return err("bad b")
-                if (!listOf(r, ge, go, b).all(CameraRequestSelection::validWbGain)) return err("bad gains")
-                target.setWbGains(r, ge, go, b)
-                bump(ControlGroup.WB)
                 ControlResult(ok = true)
             }
             "wb_kelvin" -> {
@@ -633,8 +606,8 @@ class PhoneControls(
             revs = ControlGroup.entries.associateWith { revs[it.ordinal] },
             origin = ControlGroup.entries.associateWith { origins[it.ordinal] },
             orientation = orientation ?: 0,
-            enabled = enabled,
             focusPoint = if (snap.focusMode == "point") snap.focusPoint else null,
+            torch = snap.torch,
         )
     }
 
@@ -645,7 +618,6 @@ class PhoneControls(
         const val WB_MODE_AUTO = "auto"
         const val WB_MODE_KELVIN = "kelvin"
         const val WB_MODE_HOLD = "hold"
-        const val WB_MODE_GAINS = "gains"
 
         const val WB_MIN_K = 2000
         const val WB_MAX_K = 10000
@@ -656,7 +628,7 @@ class PhoneControls(
         const val CHANGES_TIMEOUT_MS = 20_000L
         private const val POLL_SLICE_MS = 1_000L
 
-        // Camera2 RGGB channel gains for a temperature (K) and tint (-150 green to +150 magenta); matches Rust kelvin_to_rggb.
+        // Camera2 RGGB channel gains for a temperature (K) and tint (-150 green to +150 magenta).
         fun kelvinToRggb(kelvin: Double, tint: Double): FloatArray {
             val t = ((kelvin - WB_NEUTRAL_K.toDouble()) / WB_NEUTRAL_K.toDouble()).coerceIn(-1.0, 1.0)
             val r = maxOf(2.0 * 2.0.pow(t), 0.3)

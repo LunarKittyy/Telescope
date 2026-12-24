@@ -105,7 +105,7 @@ component PictureView inherits Rectangle {
         width: area-w;
         height: area-h;
         clip: true;
-        Image { width: parent.width; height: parent.height; source: picture; image-fit: fill; }
+        Image { width: parent.width; height: parent.height; source: picture; image-fit: fill; accessible-role: none; }
         for t in tiles: Rectangle {
             x: t.x * parent.width;
             y: t.y * parent.height;
@@ -228,12 +228,23 @@ component SwatchRow inherits HorizontalLayout {
         border-color: touch.has-hover ? Theme.line-hover : Theme.line-strong;
         background: root.colour;
         accessible-role: button;
-        accessible-label: label + ": " + code;
+        accessible-label: label;
+        accessible-value: code;
+        accessible-action-default => { root.clicked(); }
+        forward-focus: focus;
+        focus := FocusScope {
+            key-pressed(e) => {
+                if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+                reject
+            }
+        }
+        FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
         touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-        Tip { says: root.label; hover: touch.has-hover; }
+        Tip { says: root.label; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     }
     Text {
         text: code;
+        accessible-role: none;
         font-family: Theme.font;
         font-size: Theme.body;
         color: Theme.ink2;
@@ -257,7 +268,15 @@ component LayerToggle inherits Rectangle {
     accessible-label: label;
     accessible-checkable: true;
     accessible-checked: active;
+    accessible-description: tip-detail;
     accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
     Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -271,11 +290,13 @@ component LayerToggle inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         clicked => { root.clicked(); }
     }
-    Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; }
+    FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
+    Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
 }
 
 // One row of the Streams list. A stream in the layout is held and dragged up and down to another layer (the front one is on top), as in the Card order
-// dialog: the held row follows the pointer and the others make room, and let go it glides into its place.
+// dialog: the held row follows the pointer and the others make room, and let go it glides into its place. With the keyboard Enter picks it and
+// Up and Down move it.
 component LayerRow inherits Rectangle {
     in property <string> title;
     in property <string> status;
@@ -298,6 +319,8 @@ component LayerRow inherits Rectangle {
     callback drag-started(length);
     callback drag-moved(length, length);
     callback drag-ended;
+    // One layer up (-1) or down (1)
+    callback nudge(int);
     place := Settle { to: (root.held ? root.held-y : root.to) / 1px; snap: root.held; }
     y: round(place.value * 1px / 1phx) * 1phx;
     z: root.held ? 10 : 0;
@@ -314,6 +337,19 @@ component LayerRow inherits Rectangle {
     accessible-label: root.title + " (" + root.status + ")";
     accessible-item-selectable: true;
     accessible-item-selected: root.picked;
+    accessible-description: root.layer ? @tr("Enter picks this stream. Up and down arrows move it to another layer.") : "";
+    accessible-action-default => { if (root.layer) { root.pick-clicked(); } }
+    forward-focus: focus;
+    focus := FocusScope {
+        enabled: root.layer;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.pick-clicked(); return accept; }
+            if (e.text == Key.UpArrow) { root.nudge(-1); return accept; }
+            if (e.text == Key.DownArrow) { root.nudge(1); return accept; }
+            reject
+        }
+    }
+    FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     touch := TouchArea {
         property <length> grab;
         property <bool> down;
@@ -347,6 +383,7 @@ component LayerRow inherits Rectangle {
         clicked => { if (root.layer && !was-dragged && self.mouse-x < root.width - root.grip-w - root.inset) { root.pick-clicked(); } }
     }
     Tip { says: root.status; hover: touch.has-hover && touch.mouse-x < Theme.u(18) && !root.any-held; }
+    Tip { cut: title-text.preferred-width > title-text.width + 0.5px ? root.title : ""; hover: touch.has-hover && touch.mouse-x >= Theme.u(18) && !root.any-held; }
     HorizontalLayout {
         // one rhythm: the same inset from the row's edge on the left, top and bottom, and the same gap between the parts
         padding-left: root.inset;
@@ -369,7 +406,7 @@ component LayerRow inherits Rectangle {
                 accessible-role: none;
             }
         }
-        Text {
+        title-text := Text {
             text: root.title;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -395,7 +432,7 @@ component LayerRow inherits Rectangle {
                     border-radius: 0px;
                     icon: root.on ? Icons.eye : Icons.eye-off;
                     active: root.on;
-                    label: root.title;
+                    label: @tr("In the picture");
                     tip: root.on ? @tr("In the picture") : @tr("Not in the picture");
                     tip-detail: root.on ? @tr("Take this stream out of the picture.") : @tr("Put this stream in the picture.");
                     clicked => { root.eye-clicked(!root.on); }
@@ -455,6 +492,7 @@ component PlaceField inherits Rectangle {
         width: Theme.u(8);
         height: parent.height;
         text: root.short;
+        accessible-role: none;
         font-family: Theme.font;
         font-size: Theme.body;
         color: Theme.ink2;
@@ -470,6 +508,9 @@ export component CompositeEditor inherits Window {
         WindowBox.height = self.height;
     }
     changed width => { WindowBox.width = self.width; }
+    // A question that has gone gives the focus back to the row it was asked from
+    property <bool> asks: asking-name || confirming;
+    changed asks => { if (!asks) { layout-field.focus(); } }
     changed height => { WindowBox.height = self.height; }
     background: Theme.ground;
     min-width: Theme.u(480);
@@ -525,11 +566,13 @@ export component CompositeEditor inherits Window {
     in property <color> background-swatch;
     in property <string> picture-name;
     in property <bool> has-picture;
+    in property <string> picture-problem;
     in property <string> colour-target;
     in property <[int]> channels: [0, 0, 0];
     in property <bool> asking-name;
     in property <string> ask-title;
     in property <string> ask-start;
+    in property <string> ask-problem;
     in property <bool> confirming;
     in property <string> confirm-text;
     callback pointer(string, length, length, length, length, bool, bool, bool, bool);
@@ -550,8 +593,6 @@ export component CompositeEditor inherits Window {
     callback cut-out-toggled(bool);
     callback fit-clicked;
     callback stream-picked(int);
-    // Up or down in the Streams list: the pick moves one row (-1 up, 1 down)
-    callback stream-step(int);
     callback stream-locked(int, bool);
     callback stream-moved(int, int);
     callback box-committed(string, string);
@@ -643,7 +684,7 @@ export component CompositeEditor inherits Window {
                         action => { root.save-clicked(); }
                         HorizontalLayout {
                             spacing: Theme.u(3);
-                            ChoiceField {
+                            layout-field := ChoiceField {
                                 compact: true;
                                 y: (parent.height - self.height) / 2;
                                 caption: @tr("Layout");
@@ -673,14 +714,6 @@ export component CompositeEditor inherits Window {
                                 let shift = held < 0 ? 0 : (held < drop && i > held && i <= drop) ? -1 : (held > drop && i >= drop && i < held) ? 1 : 0;
                                 return (i + shift) * pitch;
                             }
-                            // Not focused by a pick on the preview: the preview takes the arrow keys to nudge the picked picture
-                            keys := FocusScope {
-                                key-pressed(e) => {
-                                    if (e.text == Key.UpArrow) { root.stream-step(-1); return accept; }
-                                    if (e.text == Key.DownArrow) { root.stream-step(1); return accept; }
-                                    reject
-                                }
-                            }
                             for row[i] in streams: LayerRow {
                                 x: 0px;
                                 width: parent.width;
@@ -699,7 +732,8 @@ export component CompositeEditor inherits Window {
                                 any-held: list.held >= 0;
                                 eye-clicked(on) => { root.stream-toggled(i, on); }
                                 lock-clicked(locked) => { root.stream-locked(i, locked); }
-                                pick-clicked => { keys.focus(); root.stream-picked(i); }
+                                pick-clicked => { root.stream-picked(i); }
+                                nudge(by) => { if (i + by >= 0 && i + by < layer-count) { root.stream-moved(i, i + by); } }
                                 drag-started(top) => {
                                     list.held = i;
                                     list.drop = i;
@@ -951,9 +985,10 @@ export component CompositeEditor inherits Window {
                             label-width: Theme.u(36);
                             label: @tr("Picture");
                             shown-picture-name := Text { text: picture-name; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; Tip { says: shown-picture-name.text; enabled: shown-picture-name.preferred-width > shown-picture-name.width; inert: true; } }
-                            Button { y: Theme.u(1); text: @tr("Picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture behind the streams instead of the colour."); clicked => { root.picture-clicked(); } }
+                            Button { y: Theme.u(1); text: @tr("Picture"); accessible-label: @tr("Choose picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture behind the streams instead of the colour."); clicked => { root.picture-clicked(); } }
                             if has-picture: IconButton { raised: true; y: Theme.u(1.5); icon: Icons.x; label: @tr("No picture"); clicked => { root.no-picture(); } }
                         }
+                        if picture-problem != "": Status { text: picture-problem; kind: "err"; }
                     }
                 }
                 }
@@ -983,6 +1018,11 @@ export component CompositeEditor inherits Window {
             width: Theme.u(210);
             height: self.preferred-height;
             title: asking-name ? ask-title : @tr("Replace layout");
+            dismissable: true;
+            holds-tab: true;
+            says: ask-problem;
+            urgent: true;
+            dismissed => { if (asking-name) { root.name-cancelled(); } else { root.replace-answered(false); } }
             if asking-name: VerticalLayout {
                 spacing: Theme.u(6);
                 Text { text: @tr("Name:"); font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; }
@@ -990,8 +1030,9 @@ export component CompositeEditor inherits Window {
                     label: @tr("Name:");
                     accepted => { root.name-entered(self.text); }
                     // Set once, not bound: the plugin clears ask-start as it answers, while the box is still being taken down
-                    init => { self.text = root.ask-start; self.focus(); }
+                    init => { self.text = root.ask-start; self.focus-all(); }
                 }
+                if ask-problem != "": Note { text: ask-problem; kind: "status_err"; }
                 HorizontalLayout {
                     spacing: Theme.u(4);
                     alignment: end;
@@ -1011,5 +1052,7 @@ export component CompositeEditor inherits Window {
             }
         }
     }
+    Announce { says: picture-problem; urgent: true; }
     TipLayer { }
+    Voice { }
 }

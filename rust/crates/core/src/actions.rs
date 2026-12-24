@@ -221,6 +221,61 @@ pub fn choice_action(id: &str, label: &str, group: &str, keywords: &str, options
     }
 }
 
+/// An action its plugin only lists while a phone or camera that has it is there.
+pub struct PhoneAction {
+    pub plugin: &'static str,
+    pub id: &'static str,
+    /// Its label's English text.
+    pub label: &'static str,
+}
+
+/// Every such action, so a global shortcut for one can be given to the system before the phone or camera is there.
+pub const PHONE_ACTIONS: &[PhoneAction] = &[
+    PhoneAction { plugin: "camera_control", id: "camera.anti_flicker", label: "Anti-flicker" },
+    PhoneAction { plugin: "microphone", id: "microphone.input", label: "Phone mic input" },
+    PhoneAction { plugin: "stream_output", id: "stream.phone_quality", label: "Quality" },
+    PhoneAction { plugin: "webcam", id: "webcam.exposure_auto", label: "Exposure mode" },
+    PhoneAction { plugin: "webcam", id: "webcam.exposure_time", label: "Exposure time" },
+    PhoneAction { plugin: "webcam", id: "webcam.gain", label: "Gain" },
+    PhoneAction { plugin: "webcam", id: "webcam.brightness", label: "Brightness" },
+    PhoneAction { plugin: "webcam", id: "webcam.backlight", label: "Backlight compensation" },
+    PhoneAction { plugin: "webcam", id: "webcam.anti_flicker", label: "Anti-flicker" },
+    PhoneAction { plugin: "webcam", id: "webcam.frame_rate_drop", label: "Slow down in the dark" },
+    PhoneAction { plugin: "webcam", id: "webcam.white_balance_auto", label: "White balance mode" },
+    PhoneAction { plugin: "webcam", id: "webcam.white_balance", label: "Temperature" },
+    PhoneAction { plugin: "webcam", id: "webcam.saturation", label: "Saturation" },
+    PhoneAction { plugin: "webcam", id: "webcam.hue", label: "Hue" },
+    PhoneAction { plugin: "webcam", id: "webcam.contrast", label: "Contrast" },
+    PhoneAction { plugin: "webcam", id: "webcam.gamma", label: "Gamma" },
+    PhoneAction { plugin: "webcam", id: "webcam.sharpness", label: "Sharpness" },
+    PhoneAction { plugin: "webcam", id: "webcam.focus_auto", label: "Focus mode" },
+    PhoneAction { plugin: "webcam", id: "webcam.focus", label: "Focus position" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_focus", label: "Focus" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_aperture", label: "Aperture" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_exposure_comp", label: "Exposure" },
+    PhoneAction { plugin: "webcam", id: "webcam.dslr_white_balance", label: "White balance" },
+    PhoneAction { plugin: "webcam", id: "webcam.zoom", label: "Zoom" },
+    PhoneAction { plugin: "webcam", id: "webcam.pan", label: "Pan" },
+    PhoneAction { plugin: "webcam", id: "webcam.tilt", label: "Tilt" },
+];
+
+/// The built-in plugin an action belongs to. Most ids start with its name, and these are the others.
+pub fn owner_of(id: &str) -> &str {
+    match id.split_once('.').map_or(id, |(start, _)| start) {
+        "camera" => "camera_control",
+        "stream" => "stream_output",
+        "phone" => "connection",
+        "streaming" | "window" => "shortcuts",
+        "show_hide" | "lens_outlines" | "skeleton" | "pop_out" => "preview",
+        name => name,
+    }
+}
+
+/// Why a control that only comes with some choices (an effect, a page) can't be used: which to pick for it.
+pub fn pick_first(options: &[&str]) -> String {
+    tr("Pick {option} to use this").field("option", options.join(" / "))
+}
+
 /// One choice as a key sees it.
 pub struct Choice<'a> {
     pub value: &'a str,
@@ -243,7 +298,8 @@ pub fn choice_target(params: &Value, options: &[Choice], current: Option<usize>,
     let n = options.len() as i64;
     let step: i64 = if op == "next" { 1 } else { -1 };
     let cur = current.map_or(-1, |c| c as i64);
-    let mut i = cur;
+    // With none of them on, "previous" comes round to the last one
+    let mut i = if current.is_none() && step < 0 && wrap { n } else { cur };
     for _ in 0..n {
         i += step;
         if !wrap && !(0..n).contains(&i) {
@@ -322,6 +378,7 @@ mod tests {
         assert_eq!(go(json!({"op": "next"}), Some(3), true), Some((0, true)));
         assert_eq!(go(json!({"op": "next"}), Some(3), false), Some((3, false)));
         assert_eq!(go(json!({"op": "previous"}), Some(0), true), Some((3, true)));
+        assert_eq!((go(json!({"op": "previous"}), None, true), go(json!({"op": "next"}), None, true)), (Some((3, true)), Some((0, true))));
         assert_eq!(go(json!({"op": "set", "option": "90 CW"}), Some(0), true), Some((1, true)));
         assert_eq!(go(json!({"op": "set", "option": "270\u{b0}"}), Some(3), true), Some((3, false)), "by what it shows too");
         assert_eq!(go(json!({"op": "set", "option": "180"}), Some(0), true), None);

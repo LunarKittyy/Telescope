@@ -113,6 +113,7 @@ Type: filesandordirs; Name: "{app}\lib-*"
 #ifdef Rust
 ; An in-app update can bring FFmpeg's next major version and new ui-kit files, which the uninstall log doesn't know
 Type: files; Name: "{app}\avcodec-*.dll"
+Type: files; Name: "{app}\avformat-*.dll"
 Type: files; Name: "{app}\avutil-*.dll"
 Type: files; Name: "{app}\swresample-*.dll"
 Type: files; Name: "{app}\swscale-*.dll"
@@ -138,6 +139,8 @@ Type: filesandordirs; Name: "{localappdata}\Telescope\.adb-*"
 ; The vision and matting downloads (rust/crates/vision/src/pack.rs), which can be fetched again
 Type: filesandordirs; Name: "{localappdata}\Telescope\vision"
 Type: filesandordirs; Name: "{localappdata}\Telescope\matting"
+; Compiled windows (rust/crates/shell/src/saved.rs)
+Type: filesandordirs; Name: "{localappdata}\Telescope\cache"
 Type: dirifempty; Name: "{localappdata}\Telescope"
 Type: filesandordirs; Name: "{app}\unitycapture"
 Type: dirifempty; Name: "{app}"
@@ -224,6 +227,32 @@ begin
       RegDeleteValue(HKCU, RunKey, RunValue);
 end;
 
+function FindWindowEx(Parent, After: HWND; ClassName: String; Title: LongInt): HWND;
+  external 'FindWindowExW@user32.dll stdcall uninstallonly';
+function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: DWORD): DWORD;
+  external 'GetWindowThreadProcessId@user32.dll stdcall uninstallonly';
+function SendMessageTimeout(Wnd: HWND; Msg, WParam, LParam, Flags, Timeout: LongInt; var Answer: LongInt): LongInt;
+  external 'SendMessageTimeoutW@user32.dll stdcall uninstallonly';
+
+// Tells a running Telescope what Windows tells it at a logout, so it quits properly: On Air says goodbye and the stream ends
+procedure AskToQuit(ProcessId: DWORD);
+var
+  Tray: HWND;
+  Owner: DWORD;
+  Answer: LongInt;
+begin
+  Tray := FindWindowEx(0, 0, 'TelescopeTray', 0);
+  while Tray <> 0 do
+  begin
+    if (GetWindowThreadProcessId(Tray, Owner) <> 0) and (Owner = ProcessId) then
+    begin
+      SendMessageTimeout(Tray, $0016, 1, 1, 2, 5000, Answer);  // WM_ENDSESSION; 2: not when it hangs
+      Exit;
+    end;
+    Tray := FindWindowEx(0, Tray, 'TelescopeTray', 0);
+  end;
+end;
+
 // The processes running from Exe (a full path), through WMI; Stop ends them. -1 when WMI can't be asked.
 function RunningFrom(Exe: String; Stop: Boolean): Integer;
 var
@@ -242,7 +271,12 @@ begin
       for I := 0 to Procs.Count - 1 do
       begin
         Proc := Procs.ItemIndex(I);
-        Proc.Terminate(0);
+        AskToQuit(Proc.ProcessId);
+        try
+          Proc.Terminate(0);
+        except
+          Log('Already closed: ' + GetExceptionMessage);
+        end;
       end;
   except
     Log('Couldn''t look for running processes: ' + GetExceptionMessage);
@@ -332,12 +366,16 @@ begin
       '$r = Start-Process $rs -ArgumentList ''/s'', ''/u'', ([char]34 + $d + [char]34) -Wait -PassThru; ' +
       'if ($r.ExitCode -and $n -like ''VirtualCamera\*'') { $keep = Split-Path $d } } }; ' +
       '$gone = if ($keep) { @(Get-ChildItem -LiteralPath $uc -Force | Where-Object { $_.FullName -ne $keep }) } else { @(Get-Item -LiteralPath $uc) }; ' +
+      // Windows' camera service lets go of the camera about 20 seconds after it was last used
+      'for ($n = 0; $n -lt 80; $n++) { ' +
       'foreach ($g in $gone) { Remove-Item -LiteralPath $g.FullName -Recurse -Force -ErrorAction SilentlyContinue }; ' +
+      'if (-not @($gone | Where-Object { Test-Path -LiteralPath $_.FullName }).Count) { break }; Start-Sleep -Milliseconds 500 }; ' +
       '$left = @(foreach ($g in $gone) { if (Test-Path -LiteralPath $g.FullName) { ' +
       '@(Get-ChildItem -LiteralPath $g.FullName -Recurse -Force | Sort-Object { $_.FullName.Length } -Descending) + @(Get-Item -LiteralPath $g.FullName) } }); ' +
       'if ($left) { ' +
       '$k = ''HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager''; $p = @(); ' +
-      '$old = (Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).PendingFileRenameOperations; if ($old) { $p += $old }; ' +
+      // The list is in pairs: another program's that ended halfway is made whole, so ours don't become its other half
+      '$old = (Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).PendingFileRenameOperations; if ($old) { $p += $old; if ($p.Count % 2) { $p += '''' } }; ' +
       'foreach ($i in $left) { $p += ''\??\'' + $i.FullName; $p += '''' }; ' +
       'Set-ItemProperty -LiteralPath $k -Name PendingFileRenameOperations -Type MultiString -Value ([string[]]$p) }; ';
   if Camera then

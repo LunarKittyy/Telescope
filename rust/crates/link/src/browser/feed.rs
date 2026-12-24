@@ -6,12 +6,14 @@
 //! too far behind drops the queue and waits for the next keyframe, which the connection is asked for. Each frame carries
 //! the time the sender's own timestamps give it (Firefox sends in bursts); the reader shows it then, after decoding it.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::audio::{AudioFeed, AudioPacket};
+use telescope_core::i18n::{tr, Fields};
 use telescope_core::media::{Codec, FeedEnd, FeedStopper, Packet, VideoFeed};
 use telescope_core::pace::EvenTiming;
 
@@ -32,6 +34,39 @@ pub struct Sent {
     pub height: Option<u32>,
     pub fps: Option<u32>,
     pub limit: String,
+}
+
+/// What the page is on, in the browser's own words.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Device {
+    pub browser: String,
+    pub system: String,
+    /// The phone's model, which only Chrome and its relatives tell.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub model: String,
+}
+
+impl Device {
+    /// The model when it's a name people know ("Slab 4") and not a code ("SM-A000B").
+    fn known_model(&self) -> Option<&str> {
+        Some(self.model.as_str()).filter(|m| m.contains(|c: char| c.is_lowercase()) && m.chars().filter(|c| c.is_alphabetic()).count() >= 3)
+    }
+
+    /// "Firefox on Android", or "Chrome on Slab 4" where the model is known. "" for a page that says nothing.
+    pub fn shown(&self) -> String {
+        match (self.browser.as_str(), self.known_model().unwrap_or(&self.system)) {
+            ("", "") => String::new(),
+            ("", system) => tr("Browser on {system}").field("system", system),
+            (browser, "") => browser.to_string(),
+            (browser, system) => tr("{browser} on {system}").field("browser", browser).field("system", system),
+        }
+    }
+
+    /// What tells it from another device with the same browser: a model that isn't in the name already.
+    pub fn hints(&self) -> Vec<String> {
+        if self.known_model().is_some() || self.model.is_empty() { Vec::new() } else { vec![self.model.clone()] }
+    }
 }
 
 /// One encoded frame, in the order it came.
@@ -65,7 +100,7 @@ struct State {
     /// Dropped frames for falling behind: the next one taken is a keyframe.
     resync: bool,
     frame_bytes: u64,
-    device: String,
+    device: Device,
     mic_error: String,
     codec: String,
     rtc_error: String,
@@ -83,6 +118,8 @@ pub struct BrowserFeed {
     changed: Condvar,
     /// The stream lost its place: the connection asks the browser for a keyframe.
     keyframe: AtomicBool,
+    /// A stream is on it, which keeps its virtual camera while the browser is away.
+    held: AtomicBool,
 }
 
 impl Default for BrowserFeed {
@@ -94,7 +131,7 @@ impl Default for BrowserFeed {
 impl BrowserFeed {
     pub fn new() -> BrowserFeed {
         let state = State { settings: (1280, 720, 30), ..State::default() };
-        BrowserFeed { state: Mutex::new(state), changed: Condvar::new(), keyframe: AtomicBool::new(false) }
+        BrowserFeed { state: Mutex::new(state), changed: Condvar::new(), keyframe: AtomicBool::new(false), held: AtomicBool::new(false) }
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -109,7 +146,7 @@ impl BrowserFeed {
         s.connected = true;
         s.frames.clear();
         s.resync = false;
-        s.device.clear();
+        s.device = Device::default();
         s.mic_error.clear();
         s.codec.clear();
         s.rtc_error.clear();
@@ -124,6 +161,7 @@ impl BrowserFeed {
             return;
         }
         s.connected = false;
+        s.gen += 1; // what that connection still delivers is dropped from here on
         s.frames.clear();
         self.changed.notify_all();
     }
@@ -178,6 +216,15 @@ impl BrowserFeed {
         }
     }
 
+    /// The browser sends another codec than it did, so the next open is for that one and needs a keyframe.
+    fn note_switch(&self, gen: u64, codec: Codec) {
+        let mut s = self.lock();
+        if gen == s.gen {
+            s.codec = if codec == Codec::Vp8 { "VP8" } else { "H264" }.into();
+            self.ask_keyframe();
+        }
+    }
+
     /// A keyframe, soon: the stream lost its place.
     pub fn ask_keyframe(&self) {
         self.keyframe.store(true, Ordering::SeqCst);
@@ -188,10 +235,10 @@ impl BrowserFeed {
         self.keyframe.swap(false, Ordering::SeqCst)
     }
 
-    pub fn note_hello(&self, gen: u64, device: &str, mic_error: &str) {
+    pub fn note_hello(&self, gen: u64, device: Device, mic_error: &str) {
         let mut s = self.lock();
         if gen == s.gen {
-            (s.device, s.mic_error) = (device.into(), mic_error.into());
+            (s.device, s.mic_error) = (device, mic_error.into());
         }
     }
 
@@ -230,6 +277,15 @@ impl BrowserFeed {
 
     // The desktop's side
 
+    pub fn set_held(&self, held: bool) {
+        self.held.store(held, Ordering::SeqCst);
+    }
+
+    /// Whether a stream is on it, connected or not.
+    pub fn held(&self) -> bool {
+        self.held.load(Ordering::SeqCst)
+    }
+
     pub fn connected(&self) -> bool {
         self.lock().connected
     }
@@ -239,7 +295,7 @@ impl BrowserFeed {
         self.lock().gen
     }
 
-    pub fn device(&self) -> String {
+    pub fn device(&self) -> Device {
         self.lock().device.clone()
     }
 
@@ -382,16 +438,15 @@ impl BrowserHub {
         if let Some(feed) = &self.single {
             return Some((feed.clone(), connect.then(|| feed.connect())));
         }
-        if self.feed(bid).is_none() && !(self.can_join)(bid) {
+        // A camera a stream is on, or one taking over its own connection, has its place already
+        if !self.feed(bid).is_some_and(|f| f.held() || f.connected()) && !(self.can_join)(bid) {
             return None;
         }
         let mut feeds = self.feeds_lock();
         let feed = match feeds.iter().find(|(id, _)| id == bid) {
             Some((_, feed)) => feed.clone(),
             None => {
-                let feed = Arc::new(BrowserFeed::new());
-                let (w, h, fps) = *self.capture.lock().unwrap_or_else(|e| e.into_inner());
-                feed.set_capture(w, h, fps);
+                let feed = Arc::new(self.new_feed());
                 feeds.push((bid.into(), feed.clone()));
                 feed
             }
@@ -414,6 +469,34 @@ impl BrowserHub {
             return vec![(DEFAULT_ID.into(), feed.clone())];
         }
         self.feeds_lock().clone()
+    }
+
+    /// The feed for bid, made now if there is none: a saved camera has one before anything connects to it.
+    pub fn ensure(&self, bid: &str) -> Arc<BrowserFeed> {
+        if let Some(feed) = &self.single {
+            return feed.clone();
+        }
+        let mut feeds = self.feeds_lock();
+        match feeds.iter().find(|(id, _)| id == bid) {
+            Some((_, feed)) => feed.clone(),
+            None => {
+                let feed = Arc::new(self.new_feed());
+                feeds.push((bid.into(), feed.clone()));
+                feed
+            }
+        }
+    }
+
+    /// Forget a camera that was removed, connected or not.
+    pub fn remove(&self, bid: &str) {
+        self.feeds_lock().retain(|(id, _)| id != bid);
+    }
+
+    fn new_feed(&self) -> BrowserFeed {
+        let feed = BrowserFeed::new();
+        let (w, h, fps) = *self.capture.lock().unwrap_or_else(|e| e.into_inner());
+        feed.set_capture(w, h, fps);
+        feed
     }
 
     /// Forget a browser that left, so it needs room to join again.
@@ -493,7 +576,7 @@ impl AudioFeed for BrowserAudio {
         if data.is_empty() {
             return Err(FeedEnd::Stopped);
         }
-        Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns() })
+        Ok(AudioPacket { data, time_ns: telescope_core::time::monotonic_ns(), at: None })
     }
 
     fn stopper(&self) -> Option<Box<dyn FeedStopper>> {
@@ -548,6 +631,11 @@ impl VideoFeed for BrowserVideo {
             }
             // In short waits, so a stop is noticed soon
             if let Some(frame) = self.feed.next_frame(self.gen, Duration::from_millis(200)) {
+                // A browser may change codec mid-stream. This decoder can't take it, so the feed ends and opens again
+                if frame.codec != self.codec {
+                    self.feed.note_switch(self.gen, frame.codec);
+                    return Err(FeedEnd::Closed);
+                }
                 self.show_at = Some(self.pace.due(frame.made_ns, frame.arrived_ns));
                 if self.pace.hold_ns() > 0 && !std::mem::replace(&mut self.told, true) {
                     log::info!("Browser camera: frames come in bursts, holding them back a little to even them out");
@@ -650,6 +738,21 @@ mod tests {
         assert!(!feed.take_keyframe_wish());
         assert!(video.request_keyframe());
         assert!(feed.take_keyframe_wish());
+        // The browser changes codec mid-stream: the feed ends, and the next one is for the new codec
+        feed.put_video(gen, Codec::H264, h264(true, 0), 0, 0);
+        assert_eq!(video.read().unwrap_err(), FeedEnd::Closed);
+        assert_eq!(BrowserVideo::open(feed.clone()).unwrap().0, Codec::H264);
+        assert!(feed.take_keyframe_wish());
+    }
+
+    #[test]
+    fn nothing_from_a_connection_that_was_cut_off_gets_in() {
+        let feed = BrowserFeed::new();
+        let gen = feed.connect();
+        feed.disconnect(gen);
+        assert!(!feed.current(gen));
+        feed.put_video_at(gen, Codec::H264, h264(true, 0), 0, 0, 0);
+        assert!(feed.lock().frames.is_empty());
     }
 
     #[test]

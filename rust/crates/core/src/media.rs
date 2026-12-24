@@ -3,8 +3,9 @@
 use crate::frame::{Frame, FrameContext, FrameStage, FrameStep};
 use crate::host::{FrameStore, PacketStepFactory};
 use serde::{Deserialize, Serialize};
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -116,7 +117,7 @@ pub trait VideoFeed: Send {
         crate::h264::has_idr_or_sps(data)
     }
     /// Whether each packet read is a whole picture (or a unit the decoder can start at), so a reader may drop whole packets to catch up.
-    /// A byte stream cut into chunks (TCP's H.264) isn't: dropping chunks cuts pictures in half.
+    /// A byte stream cut into chunks (TCP's H.264) isn't, so the reader cuts it into pictures itself.
     fn packetized(&self) -> bool {
         true
     }
@@ -128,6 +129,10 @@ pub trait VideoFeed: Send {
     /// and waits for this afterwards, so the wait hides behind the decoding instead of adding to it.
     fn show_at_ns(&mut self) -> Option<u64> {
         None
+    }
+    /// Where the sound that comes in the same stream goes from now on; a feed that carries none ignores it.
+    fn send_sound_to(&mut self, sink: Box<dyn crate::audio::SoundSink>) {
+        let _ = sink;
     }
 }
 
@@ -182,6 +187,10 @@ pub trait Decoder: Send {
     fn decode_unseen(&mut self, packet: &Packet) -> Decoded {
         Decoded { newest: None, count: self.decode(packet).count }
     }
+    /// decode, for a picture that newer ones already wait behind: a decoder that can leaves it where it is and gives only the count, others give it.
+    fn decode_overdue(&mut self, packet: &Packet) -> Decoded {
+        self.decode(packet)
+    }
 }
 
 /// What a Decoder's timing_probe gives: callable from another thread while the decoder runs.
@@ -224,6 +233,8 @@ pub enum NetworkStream {
     SrtListen { port: u16 },
     /// Telescope listens on the port for one RTMP publish, whatever the application path and stream key, until the feed is closed.
     RtmpListen { port: u16 },
+    /// An `http://` or `https://` address of an MJPEG camera. The streams crate reads it itself and FFmpeg never gets it.
+    Http { url: String },
 }
 
 /// Why a network stream didn't open.
@@ -241,9 +252,22 @@ pub enum NetworkError {
     Failed(String),
 }
 
-/// What a network stream leaves for the source's card besides an error: a picture too large, even one that grows while it runs.
+/// What a network stream leaves for the source's card besides an error (a picture too large, even one that grows while it runs) and what
+/// it remembers for its next open: whether its RTSP camera has to be read over UDP, and which senders were refused and until when.
 #[derive(Clone, Default)]
-pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>);
+pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>, Arc<std::sync::atomic::AtomicBool>, Arc<Mutex<Vec<(IpAddr, Instant)>>>, Arc<Mutex<StreamOrigin>>);
+
+/// What a network stream says about where it comes from. The texts are the sender's own words, cut to a length and not cleaned.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StreamOrigin {
+    pub title: String,
+    pub encoder: String,
+    /// Who sends it, for a stream that comes to this computer.
+    pub sender: Option<IpAddr>,
+}
+
+/// How long a refused sender leaves the port to others.
+const REFUSED_FOR: Duration = Duration::from_secs(60);
 
 impl NetworkNotes {
     pub fn too_large(&self, width: u64, height: u64) {
@@ -254,9 +278,42 @@ impl NetworkNotes {
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
+    pub fn set_sender(&self, sender: IpAddr) {
+        self.3.lock().unwrap_or_else(|e| e.into_inner()).sender = Some(sender);
+    }
+
+    pub fn set_title(&self, title: String, encoder: String) {
+        let mut origin = self.3.lock().unwrap_or_else(|e| e.into_inner());
+        (origin.title, origin.encoder) = (title, encoder);
+    }
+
+    pub fn origin(&self) -> StreamOrigin {
+        self.3.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
     /// The size of the picture that was refused for being too large.
     pub fn refused_size(&self) -> Option<(u64, u64)> {
         *self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The camera refused TCP and the last open that worked used UDP; the next one starts there.
+    pub fn rtsp_udp(&self) -> bool {
+        self.1.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn set_rtsp_udp(&self, udp: bool) {
+        self.1.store(udp, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Takes nothing from this sender for a while.
+    pub fn refuse(&self, sender: IpAddr) {
+        self.2.lock().unwrap_or_else(|e| e.into_inner()).push((sender, Instant::now() + REFUSED_FOR));
+    }
+
+    pub fn refused(&self, sender: IpAddr) -> bool {
+        let mut refused = self.2.lock().unwrap_or_else(|e| e.into_inner());
+        refused.retain(|(_, until)| *until > Instant::now());
+        refused.iter().any(|(ip, _)| *ip == sender)
     }
 }
 
@@ -267,6 +324,10 @@ pub trait Media: Send + Sync {
     /// Opus as WebRTC carries it (the Browser camera's mic).
     fn opus_decoder(&self) -> Result<Box<dyn AudioDecoder>, String> {
         Err("Opus decoding isn't in this build".into())
+    }
+    /// AAC-LC in packets of one frame, as its AudioSpecificConfig describes it.
+    fn aac_decoder(&self, _config: &[u8]) -> Result<Box<dyn AudioDecoder>, String> {
+        Err("AAC decoding isn't in this build".into())
     }
 
     /// A decoder whose H.264 goes through tap's packet steps first (StreamWorker.packets); other codecs ignore the tap.
@@ -300,7 +361,7 @@ pub trait Media: Send + Sync {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
     }
-    /// The H.264 of a network stream as Annex B access units, with its audio left out. A listening stream waits for its sender until `open` stops it.
+    /// The H.264 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
     fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))
@@ -398,6 +459,10 @@ pub trait CardPicture: Send + Sync {
     fn keeps_fitted(&self) -> bool {
         false
     }
+    /// The whole picture's bytes where the card put them, for a reader that only passes them on (DecodedSurface::read). None when it has to be landed.
+    fn in_place(&self) -> Option<Arc<dyn crate::frame::DecodedSurface>> {
+        None
+    }
     /// What stands in for the picture, once its landing failed; None while it is the real one (or not landed yet).
     fn stood_in(&self) -> Option<StandIn> {
         None
@@ -423,6 +488,25 @@ impl PipelineFrame {
         &self.frame
     }
 
+    /// How long ago (in ns) the picture was published, at now.
+    pub fn age(&self, now_ns: u64) -> u64 {
+        now_ns.saturating_sub(self.frame.time_ns)
+    }
+
+    /// Whether this is the same picture as other, whatever their stamps.
+    pub fn same_picture(&self, other: &PipelineFrame) -> bool {
+        match (&self.picture, &other.picture) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => Arc::ptr_eq(&self.frame.data, &other.frame.data),
+            _ => false,
+        }
+    }
+
+    /// Frame::set_layout_at, for a picture that may still be on the card.
+    pub fn set_layout_at(&mut self, hidings: Option<u64>) {
+        self.frame.set_layout_at(hidings);
+    }
+
     pub fn picture(&self) -> Option<&Arc<dyn CardPicture>> {
         self.picture.as_ref()
     }
@@ -438,6 +522,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         frame
     }
 
@@ -449,6 +534,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         Some(frame)
     }
 
@@ -459,6 +545,7 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         Some(frame)
     }
 
@@ -470,6 +557,17 @@ impl PipelineFrame {
     /// Whether the picture keeps the fitted copy the card makes (CardPicture::keeps_fitted).
     pub fn keeps_fitted(&self) -> bool {
         self.picture.as_ref().is_some_and(|p| p.keeps_fitted())
+    }
+
+    /// The picture as a frame whose pixels stay where the card put them (CardPicture::in_place), with the publication's stamps.
+    pub fn in_place(&self) -> Option<Frame> {
+        let mut frame = Frame::from_surface(self.frame.width, self.frame.height, self.frame.format, self.picture.as_ref()?.in_place()?);
+        frame.number = self.frame.number;
+        frame.time_ns = self.frame.time_ns;
+        frame.capture_ns = self.frame.capture_ns;
+        frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
+        Some(frame)
     }
 
     /// What stands in for the picture when the card failed to land it (CardPicture::stood_in).
@@ -487,16 +585,8 @@ impl PipelineFrame {
         frame.time_ns = self.frame.time_ns;
         frame.capture_ns = self.frame.capture_ns;
         frame.phone_share = self.frame.phone_share;
+        frame.set_layout_at(self.frame.layout_at());
         Some(frame)
-    }
-
-    /// The RAM picture if it is there, else a dark one with the same size and stamps standing in for it, for a thread that can't wait for the card.
-    pub fn landed_or_dark(&self) -> Frame {
-        self.landed().unwrap_or_else(|| {
-            let mut dark = Frame::dark(self.frame.width, self.frame.height, self.frame.format);
-            (dark.number, dark.time_ns, dark.capture_ns) = (self.frame.number, self.frame.time_ns, self.frame.capture_ns);
-            dark
-        })
     }
 
     pub fn stamp(&mut self, number: u64, time_ns: u64) {
@@ -529,6 +619,14 @@ pub trait FramePipeline: Send {
         None
     }
     fn is_empty(&self) -> bool;
+    /// The steps that would hide something in the next frame, by plugin and stage.
+    fn hiding(&self, _ctx: &dyn FrameContext) -> Vec<(String, crate::frame::FrameStage)> {
+        Vec::new()
+    }
+    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result.
+    fn shows_others(&self, _source_id: &str) -> bool {
+        false
+    }
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.
     fn forget_history(&mut self) {}
     /// Where to count what each step costs while the stats ask for it (Timers::on); a pipeline that can't just doesn't.
@@ -543,9 +641,28 @@ pub trait FramePipeline: Send {
     fn camera_fit(&self) -> Option<Arc<std::sync::atomic::AtomicU64>> {
         None
     }
+    /// Which stream this is, before its first frame: what its steps answer can depend on it (CpuStep::idle).
+    fn set_source(&mut self, _source_id: &str) {}
     /// Set while no step needs the picture and nothing converts it on the card, so the stream may let pictures wait for the card to scale them. None for a pipeline that never does.
     fn plain_steps(&self) -> Option<Arc<std::sync::atomic::AtomicBool>> {
         None
+    }
+}
+
+/// Goes with a stream's picture to whatever keeps it for a while before it leaves the app, which asks `ok` right before it sends it.
+#[derive(Clone)]
+pub struct Leave {
+    pub slot: Arc<dyn FrameSlot>,
+    /// The epoch the picture was made under, as FrameSlot::publish_at has it.
+    pub entered: u64,
+    /// FrameSlot::hidings when its steps began, for a picture that can show other streams.
+    pub layout: Option<u64>,
+}
+
+impl Leave {
+    /// Whether nothing began hiding since the picture was made.
+    pub fn ok(&self) -> bool {
+        !self.slot.owes_hiding(Some(self.entered)) && self.layout.is_none_or(|at| at == self.slot.hidings())
     }
 }
 
@@ -577,6 +694,31 @@ pub trait FrameSlot: Send + Sync {
     }
     /// The frame for the virtual camera and a count that goes up whenever it changes.
     fn latest(&self) -> Option<(Frame, u64)>;
+    /// The newest picture the stream itself made, as kept (see latest_picture).
+    fn published_picture(&self) -> Option<PipelineFrame> {
+        self.published().map(PipelineFrame::from)
+    }
+    /// The stream's frame steps pause because nobody needs its picture, or go on (FrameStore::resting).
+    fn set_resting(&self, _resting: bool) {}
+    fn resting(&self) -> bool {
+        false
+    }
+    /// Something began hiding and the picture out is from before it: whoever asks for the stream's pictures gets a dark one until the next is published, or until this is taken back.
+    fn withhold(&self, _on: bool) {}
+    /// Something began hiding a moment ago and the hidden picture isn't out yet: a layout with this stream waits for it (FrameStore::wait_for_hidden).
+    fn hidden_soon(&self) -> bool {
+        false
+    }
+    /// Something began hiding in this stream, and its picture from before is out of reach (FrameStore::hidings).
+    fn began_hiding(&self) {}
+    /// FrameStore::hidings as this slot sees it.
+    fn hidings(&self) -> u64 {
+        0
+    }
+    /// wait_newer that also ends once hidings isn't `hidings` any more.
+    fn wait_newer_or_hiding(&self, seen: u64, _hidings: u64, timeout: Duration) -> bool {
+        self.wait_newer(seen, timeout)
+    }
     /// Waits until latest's count passes seen, or timeout; true if it did.
     fn wait_newer(&self, seen: u64, timeout: Duration) -> bool;
     /// The stream's phone clock, which is what its frames' capture times were read against (None for a stream with no phone clock), so
@@ -603,6 +745,18 @@ pub trait FrameSlot: Send + Sync {
     /// every stream (FrameStore::pipeline_epoch), so one that went out before a Blur came on is never handed to a plugin that puts stream
     /// frames together afterwards, and frames published from now on are told from the ones before.
     fn forget_history(&self) {}
+    /// Pictures whose steps began under an epoch before `epoch` owe a hiding that has begun since (StreamFrames::hiding_began).
+    fn hide_from(&self, _epoch: u64) {}
+    /// Whether the picture made under `entered`, None for the newest, is one of those.
+    fn owes_hiding(&self, _entered: Option<u64>) -> bool {
+        false
+    }
+    /// The epoch last given to hide_from, 0 before any.
+    fn hiding_epoch(&self) -> u64 {
+        0
+    }
+    /// The steps found nothing to hide on the newest picture in a run that began under `entered`, so it owes nothing that began before.
+    fn hiding_done(&self, _entered: u64) {}
 }
 
 /// The FrameStore plugins read, plus what the window tells it (Frames.set_streams).
@@ -614,6 +768,8 @@ pub trait StreamFrames: FrameStore {
     /// How many of each stream's newest frames are kept for FrameStore::stream_frame_near; 0, the default, keeps none (the stream's newest
     /// frame is the only one held). Takes effect from the next frame each stream publishes.
     fn set_history(&self, _frames: usize) {}
+    /// A plugin began hiding something on source_id's stream, None for every stream: pictures from before this owe it (FrameStore::owes_hiding).
+    fn hiding_began(&self, _source_id: Option<&str>) {}
 }
 
 /// What Setup's saved settings say about decoding on the graphics card: Some for a choice made there, None for one never made. Older
@@ -645,6 +801,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// Where a card decoder's pictures go, like "stay on the card" or "are copied through memory (why)", or None with no card decoding.
+    #[serde(default)]
+    pub decoded_pictures: Option<String>,
     /// The colour tags of the last stream picture, like "BT.709, limited range (converted)", or None before one arrived.
     #[serde(default)]
     pub stream_colours: Option<String>,
@@ -835,8 +994,6 @@ mod tests {
         assert!(picture.metadata().data.is_empty(), "the input's pixels aren't kept beside a picture made from them");
         assert_eq!((picture.metadata().number, picture.metadata().capture_ns), (7, Some(3)));
         assert!(picture.landed().is_none());
-        let dark = picture.landed_or_dark();
-        assert_eq!((dark.width, dark.number, dark.data[3]), (2, 7, 255), "a dark stand-in of the same size and number");
         picture.stamp(8, 100);
         let landed = picture.land();
         assert_eq!((landed.data[0], landed.number, landed.time_ns), (9, 8, 100), "landed with the publication's stamps");

@@ -67,10 +67,14 @@ object HttpWire {
     // Reads and parses request line/headers, bounded by MAX_HEADER_BYTES; returns null on error. The buffered read can overshoot into the body, so leftoverBody carries those bytes forward for readBody() to prepend.
     fun readRequest(socket: Socket, deadlineMs: Int = REQUEST_DEADLINE_MS): Request? {
         val deadlineAtMs = IntervalClock.nowMs() + deadlineMs
-        // The read timeout restarts with every byte of a TLS handshake or record, so the deadline also closes the socket.
-        val guard = deadlines.schedule({ try { socket.close() } catch (_: Exception) {} }, deadlineMs.toLong(), TimeUnit.MILLISECONDS)
+        return closingAfter(socket, deadlineMs.toLong()) { readRequestUntil(socket, deadlineAtMs) }
+    }
+
+    // The read timeout restarts with every byte of a TLS handshake or record, so the deadline also closes the socket.
+    private fun <T> closingAfter(socket: Socket, ms: Long, read: () -> T): T {
+        val guard = deadlines.schedule({ try { socket.close() } catch (_: Exception) {} }, ms, TimeUnit.MILLISECONDS)
         try {
-            return readRequestUntil(socket, deadlineAtMs)
+            return read()
         } finally {
             guard.cancel(false)
         }
@@ -146,14 +150,19 @@ object HttpWire {
         val fromLeftover = minOf(request.leftoverBody.size, length)
         System.arraycopy(request.leftoverBody, 0, out, 0, fromLeftover)
         var read = fromLeftover
-        val inp = socket.getInputStream()
-        while (read < length) {
-            if (!armTimeout(socket, request.deadlineAtMs)) { sendError(socket.getOutputStream(), 408, "Request Timeout"); return null }
-            val n = inp.read(out, read, length - read)
-            if (n <= 0) { sendError(socket.getOutputStream(), 400, "Bad Request"); return null }
-            read += n
+        if (read == length) return out
+        val remaining = request.deadlineAtMs - IntervalClock.nowMs()
+        if (remaining <= 0) { sendError(socket.getOutputStream(), 408, "Request Timeout"); return null }
+        return closingAfter(socket, remaining) {
+            val inp = socket.getInputStream()
+            while (read < length) {
+                if (!armTimeout(socket, request.deadlineAtMs)) { sendError(socket.getOutputStream(), 408, "Request Timeout"); return@closingAfter null }
+                val n = inp.read(out, read, length - read)
+                if (n <= 0) { sendError(socket.getOutputStream(), 400, "Bad Request"); return@closingAfter null }
+                read += n
+            }
+            out
         }
-        return out
     }
 
     fun isJsonBody(request: Request): Boolean =

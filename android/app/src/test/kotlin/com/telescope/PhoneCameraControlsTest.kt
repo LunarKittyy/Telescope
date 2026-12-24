@@ -18,6 +18,8 @@ class PhoneCameraControlsTest {
     private class Heard : CameraControls.Listener {
         val calls = mutableListOf<Pair<ControlGroup, ControlOrigin>>()
         override fun changed(group: ControlGroup, origin: ControlOrigin) { calls += group to origin }
+        var torchChanges = 0
+        override fun torchChanged() { torchChanges++ }
     }
 
     @Test
@@ -277,23 +279,6 @@ class PhoneCameraControlsTest {
     }
 
     @Test
-    fun `controls grey out when the computer can't follow and come back`() {
-        val (_, controls, cc) = make()
-        val heard = Heard()
-        cc.addListener(heard)
-
-        // Every row hears it, so each can grey out or come back
-        controls.setEnabled(false)
-        assertFalse(cc.available)
-        assertEquals(ControlGroup.entries.toSet(), heard.calls.map { it.first }.toSet())
-
-        heard.calls.clear()
-        controls.setEnabled(true)
-        assertTrue(cc.available)
-        assertEquals(ControlGroup.entries.toSet(), heard.calls.map { it.first }.toSet())
-    }
-
-    @Test
     fun `white balance reads kelvin from the ruler's own value and the measured one on auto`() {
         val target = FakeTarget(cameras, TestCameras.backFull)
         val controls = PhoneControls(target)
@@ -422,6 +407,51 @@ class PhoneCameraControlsTest {
             assertEquals(1, state.revs[group])
             assertEquals(ControlOrigin.PHONE, state.origin[group])
         }
+    }
+
+    @Test
+    fun `the torch is offered on a lens with a flash and turns on and off there`() {
+        val (target, _, cc) = make()
+        assertTrue(cc.canTorch)
+        assertFalse(cc.torch())
+        cc.setTorch(true)
+        assertTrue(target.torch)
+        assertTrue(cc.torch())
+        cc.setTorch(false)
+        assertFalse(target.torch)
+        assertFalse(cc.torch())
+    }
+
+    @Test
+    fun `the phone's torch button follows the computer and a tap switches the light once`() {
+        val (target, controls, cc) = make()
+        val heard = Heard()
+        cc.addListener(heard)
+        // As Preview's button: it shows what the torch is whenever it hears of a change, and a tap asks for the opposite
+        val fromComputer = { on: Boolean -> controls.handleHttp(mapOf("action" to "torch", "value" to if (on) "1" else "0")) }
+
+        fromComputer(true)
+        assertEquals(1, heard.torchChanges)
+        assertTrue(cc.torch())
+        fromComputer(true) // sent again
+        assertEquals(1, heard.torchChanges)
+
+        cc.setTorch(!cc.torch())
+        assertEquals(2, heard.torchChanges)
+        assertFalse(target.torch)
+        fromComputer(true)
+        assertEquals(3, heard.torchChanges)
+        // The torch has no revision, so the computer isn't told to read the controls again
+        assertTrue(heard.calls.isEmpty())
+        assertTrue(controls.state().revs.values.all { it == 0 })
+    }
+
+    @Test
+    fun `a lens without a flash has no torch to offer and ignores one`() {
+        val (target, _, cc) = make(TestCameras.frontFixedNoLocks)
+        assertFalse(cc.canTorch)
+        cc.setTorch(true)
+        assertFalse(target.torch)
     }
 
     @Test

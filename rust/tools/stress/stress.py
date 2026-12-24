@@ -644,16 +644,6 @@ def header() -> str:
     return " ".join(name.ljust(width) if i == 0 else name.rjust(width) for i, (name, width) in enumerate(COLUMNS))
 
 
-def alone_numbers(results) -> dict:
-    out = {}
-    for r in results:
-        if r["scenario"] == "none":
-            for key in ("gpu_load", "cpu_load", "obs_load"):
-                if r.get(key) and (r["load"] != "all" or key not in out):
-                    out[key] = r[key]
-    return out
-
-
 def alone_for(r, results) -> dict:
     """The load's numbers without Telescope, from the cell with the same loads running."""
     for other in results:

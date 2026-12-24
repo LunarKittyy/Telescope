@@ -11,7 +11,8 @@ import java.net.UnknownHostException
 // Version bumped in lockstep with desktop; mismatch means one is stale.
 // 3: the offer names the computer (computer_id/computer_name) so the phone can keep one token per computer.
 // 4: the phone answers with its TLS certificate's fingerprint and a proof of the token, never the token itself.
-const val PAIRING_PROTOCOL_VERSION = 4
+// 5: port is the pairing server's, and automatic is there.
+const val PAIRING_PROTOCOL_VERSION = 5
 
 @Serializable
 enum class PairingKind {
@@ -33,21 +34,15 @@ data class PairingCandidate(
 @Serializable
 data class PairingOffer(
     val version: Int,
-    /** Where phones from before the port move connect, so a new offer still reaches them (and tells them to update). */
     val port: Int,
-    /** Where the desktop's pairing server is; an offer from an older desktop doesn't have it and pairs on [port]. */
-    @SerialName("pairing_port") val pairingPort: Int? = null,
     val candidates: List<PairingCandidate>,
     val nonce: String,
     val token: String,
     @SerialName("computer_id") val computerId: String,
     @SerialName("computer_name") val computerName: String,
-) {
-    val connectPort: Int get() = pairingPort ?: port
-
-    /** An older desktop made it: its session port isn't the one this phone listens on, so pairing would only look like it worked. */
-    val fromOlderComputer: Boolean get() = pairingPort == null
-}
+    /** The desktop sent it to a phone on a cable by itself, nobody asked for it. */
+    val automatic: Boolean = false,
+)
 
 sealed interface PairingParse {
     data class Ok(val offer: PairingOffer) : PairingParse
@@ -82,18 +77,40 @@ fun parsePairingOffer(raw: String): PairingParse {
             PairingParse.Invalid
     }
     if (offer.version != PAIRING_PROTOCOL_VERSION) return PairingParse.UnsupportedVersion
-    if (offer.port !in 1..65535 || offer.pairingPort?.let { it !in 1..65535 } == true) return PairingParse.Invalid
+    if (offer.port !in 1..65535) return PairingParse.Invalid
     if (offer.nonce.isBlank() || offer.token.isBlank() || offer.computerId.isBlank()) return PairingParse.Invalid
     if (offer.candidates.isEmpty()) return PairingParse.Invalid
     if (offer.candidates.any { !isValidIpv4(it.ip) }) return PairingParse.Invalid
     return PairingParse.Ok(offer)
 }
 
+// Of the offers pushed over the cable. A computer removed on this phone only pairs again when somebody asks for it, however often
+// it offers. One of another version says so elsewhere (the main screen's card, the computer), not again with every push.
+fun ignoresOffer(raw: String, removed: Set<String>): Boolean = when (val parsed = parsePairingOffer(raw)) {
+    is PairingParse.Ok -> parsed.offer.automatic && parsed.offer.computerId in removed
+    PairingParse.UnsupportedVersion -> true
+    PairingParse.Invalid -> false
+}
+
 // HMAC-SHA256 under the QR's token over what the phone claims: proves it read the QR without sending the token.
-fun pairingProof(token: String, nonce: String, phoneId: String, certSha256: String): String {
+fun pairingProof(token: String, nonce: String, phoneId: String, certSha256: String): String =
+    hmacHex(token, "telescope-pair-v4\n$nonce\n$phoneId\n$certSha256")
+
+// What a computer paired before sends when it pairs again, made with the token it has. Mirrors the desktop's util.rs
+fun samePairingProof(oldToken: String, phoneId: String, certSha256: String, computerId: String, newTokenSha256: String): String =
+    hmacHex(oldToken, "telescope-same-computer-v1\n$phoneId\n$certSha256\n$computerId\n$newTokenSha256")
+
+// The proof in the computer's answer to a scanned code, "" when it has none
+fun proofInAnswer(answer: String): String = try {
+    (Json.parseToJsonElement(answer) as? kotlinx.serialization.json.JsonObject)?.get("proof")
+        ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
+} catch (_: Exception) {
+    ""
+}
+
+private fun hmacHex(token: String, message: String): String {
     val mac = javax.crypto.Mac.getInstance("HmacSHA256")
     mac.init(javax.crypto.spec.SecretKeySpec(token.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-    val message = "telescope-pair-v4\n$nonce\n$phoneId\n$certSha256"
     return mac.doFinal(message.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }
 
@@ -197,6 +214,8 @@ fun pairingFailureMessage(failures: List<PairingAttemptFailure>, strings: String
     }
     return buildString {
         append(strings.get(R.string.pairing_unreachable)).append("\n\n")
+        // What to do comes before what was tried
+        append(strings.get(R.string.pairing_advice)).append("\n\n")
         if (failures.isEmpty()) {
             append(strings.get(R.string.pairing_no_address)).append("\n\n")
         } else {
@@ -205,8 +224,6 @@ fun pairingFailureMessage(failures: List<PairingAttemptFailure>, strings: String
                 append(strings.plural(R.plurals.pairing_untried, untried, untried, PAIR_TOTAL_BUDGET_MS / 1000))
                 append("\n")
             }
-            append("\n")
         }
-        append(strings.get(R.string.pairing_advice))
-    }
+    }.trimEnd()
 }

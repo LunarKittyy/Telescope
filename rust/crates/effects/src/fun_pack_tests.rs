@@ -489,11 +489,15 @@ fn a_sideways_head_and_a_zoomed_view_keep_their_figure() {
 fn the_shortcuts_pick_the_effect_and_run_the_buttons() {
     let mut r = Rig::new();
     let run = |r: &mut Rig, id: &str, p: Value| r.plugin.run_action(&mut r.host, id, &p);
+    let why = |r: &mut Rig, id: &str| r.plugin.why_not(&mut r.host, id, &json!({}));
+    assert_eq!(why(&mut r, "fun_pack.plate").as_deref(), Some("Pick Clone party / Invisibility cloak / Stick figure to use this"));
     assert_eq!(run(&mut r, "fun_pack.effect", json!({"op": "set", "option": "Clone party"})).as_deref(), Some("Fun pack effect: Clone party"));
     assert_eq!(r.plugin.effect(), "clones");
     assert_eq!(run(&mut r, "fun_pack.plate", json!({})).as_deref(), Some("Take the empty room"));
     // counting already: not again
     assert_eq!(run(&mut r, "fun_pack.clone", json!({})), None);
+    assert_eq!(why(&mut r, "fun_pack.clone").map(Value::from), Some(r.plugin.all_props(None)["plate-text"].clone()), "the button counts down");
+    assert_eq!(why(&mut r, "fun_pack.smear").as_deref(), Some("Pick Datamosh to use this"));
     // the datamosh ones only work with datamosh on
     assert_eq!(run(&mut r, "fun_pack.clean", json!({})), None);
     assert_eq!(run(&mut r, "fun_pack.smear", json!({"op": "set", "value": 2})), None);
@@ -503,7 +507,9 @@ fn the_shortcuts_pick_the_effect_and_run_the_buttons() {
     assert_eq!(run(&mut r, "fun_pack.clean", json!({})).as_deref(), Some("Clean up the datamosh"));
     let ids: Vec<String> = r.plugin.actions().into_iter().map(|a| a.id).collect();
     assert_eq!(ids, ["fun_pack.effect", "fun_pack.plate", "fun_pack.clone", "fun_pack.clean", "fun_pack.smear"]);
-    assert_eq!(FunPackPlugin::new().run_action(&mut r.host, "fun_pack.plate", &json!({})), None);
+    let mut unpaired = FunPackPlugin::new();
+    assert_eq!(unpaired.run_action(&mut r.host, "fun_pack.plate", &json!({})), None);
+    assert_eq!(unpaired.why_not(&mut r.host, "fun_pack.plate", &json!({})).as_deref(), Some("Add a phone to stream from."));
 }
 
 #[test]
@@ -513,7 +519,6 @@ fn it_says_what_it_is() {
     assert!(info.optional && info.in_presets && info.device_local);
     assert_eq!(FunPackPlugin::new().card().unwrap().region, "right");
     assert_eq!(FunPackPlugin::new().diagnostics(), vec![("Fun pack".to_string(), "off".to_string())]);
-    assert_eq!(english_name("mosh"), "Datamosh");
 }
 
 #[test]

@@ -49,7 +49,6 @@ const camera = track([
   [8.15, [770, 300, 1.27], E.io5], [8.5, [770, 300, 1.27]], [9.6, [655, 368, 1.24], E.io5],
   [10.5, [1018, 418, 1.36], E.io5], [13.6, [1018, 418, 1.36]], [14.7, BASE, E.io5], [STORY, BASE],
 ]);
-const worldToScreen = (cam, x, y) => [(x - cam[0]) * cam[2] + 960, (y - cam[1]) * cam[2] + 540];
 const screenToWorld = (cam, x, y) => [(x - 960) / cam[2] + cam[0], (y - 540) / cam[2] + cam[1]];
 
 // ── stars: a fixed field that twinkles on periods that divide the loop ──

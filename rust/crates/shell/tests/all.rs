@@ -39,7 +39,6 @@ mod preview_appearance;
 mod ring_motion;
 mod settings_close;
 mod settings_order;
-mod settings_prepare;
 mod shortcut_menu;
 mod slider_keys;
 mod specimen;

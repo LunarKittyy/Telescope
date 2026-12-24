@@ -50,8 +50,11 @@ class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed
 
     private fun has(type: Int): Boolean = manager?.getDefaultSensor(type) != null
 
-    // Gravity, or the accelerometer on a phone without it
-    private val directionType: Int by lazy { if (has(Sensor.TYPE_GRAVITY)) Sensor.TYPE_GRAVITY else Sensor.TYPE_ACCELEROMETER }
+    // Gravity, or the accelerometer on a phone without it or with only a costly stand-in
+    private val directionType: Int by lazy {
+        val gravity = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+        if (gravity == null || CoarseOrientation.isSoftware(gravity.vendor) && has(Sensor.TYPE_ACCELEROMETER)) Sensor.TYPE_ACCELEROMETER else Sensor.TYPE_GRAVITY
+    }
 
     // Reports how the phone is held, in quarter turns, until stopAll(); asking again starts over
     fun watchDirection(onChanged: (Int) -> Unit) {
@@ -75,7 +78,7 @@ class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed
 
     private fun lookUp(kind: String): List<Int> {
         val type = when (kind) {
-            SensorKinds.ORIENTATION -> directionType
+            SensorKinds.ORIENTATION -> if (has(Sensor.TYPE_GRAVITY)) Sensor.TYPE_GRAVITY else Sensor.TYPE_ACCELEROMETER
             SensorKinds.ACCELEROMETER -> Sensor.TYPE_ACCELEROMETER
             SensorKinds.GYROSCOPE -> Sensor.TYPE_GYROSCOPE
             SensorKinds.MAGNETOMETER -> Sensor.TYPE_MAGNETIC_FIELD

@@ -26,7 +26,7 @@ function makePage() {
     id, hidden: false, disabled: false, textContent: "", className: "", srcObject: null, videoWidth: 0, videoHeight: 0,
     listeners: {}, classes: new Set(), play: async () => {},
     get classList() { const c = this.classes; return { toggle: (name, on) => (on ?? !c.has(name)) ? c.add(name) : c.delete(name) }; },
-    addEventListener(type, fn) { this.listeners[type] = fn; },
+    addEventListener(type, fn) { this.listeners[type] = fn; }, setAttribute() {},
   });
   element("screen-light").hidden = true;  // hidden in index.html
   const track = (kind, settings) => ({
@@ -50,7 +50,7 @@ function makePage() {
   };
 
   class FakeSocket {
-    constructor(url) { this.url = url; this.readyState = 0; this.sent = []; world.sockets.push(this); }
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; this.readyState = 0; this.sent = []; world.sockets.push(this); }
     send(data) { this.sent.push(JSON.parse(data)); }
     close() { this.readyState = 3; }
     open() { this.readyState = 1; this.onopen(); }
@@ -140,13 +140,13 @@ function makePage() {
                                                                 getContext: () => ({ fillRect() {} }) }),
       body: { appendChild() {} },
     },
-    fetch: async (url) => {
-      world.fetched = url;
+    fetch: async (url, options) => {
+      world.fetched = { url, headers: options.headers };
       if (world.fetchFails) throw new TypeError("Load failed");
       return { status: world.fetchStatus || 400 };
     },
     WebSocket: FakeSocket, RTCPeerConnection: FakePeer, RTCRtpSender: FakeRtpSender,
-    MediaStream: class { constructor(tracks) { this.tracks = tracks; } },
+    MediaStream: class { constructor(tracks) { this.tracks = tracks; } }, AbortController,
     setTimeout: timer, clearTimeout: clear, setInterval: timer, clearInterval: clear,
   };
   sandbox.window = sandbox;
@@ -227,6 +227,31 @@ const scenarios = {
     assert.strictEqual(videoSender(peer).set.degradationPreference, "maintain-resolution", "Firefox steps the size down without it");
     assert.strictEqual(page.element("status").className, "");
     assert.ok(page.element("status").textContent.startsWith("Connected"));
+  },
+
+  // The computer names the camera by these, so each browser has to be told from the ones it pretends to be
+  async the_page_says_which_browser_and_system_it_runs_on() {
+    const page = makePage();
+    const on = (userAgent, more = {}) => {
+      Object.assign(page.value("navigator"), { userAgent, maxTouchPoints: 0, brave: undefined }, more);
+      const { browser, system } = page.value("whoami()");
+      return `${browser} on ${system}`;
+    };
+    const chrome = "(Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    const mac = "(Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+    const iphone = "(iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    assert.strictEqual(on("(Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0"), "Firefox on Android");
+    assert.strictEqual(on(chrome), "Chrome on Android");
+    assert.strictEqual(on(chrome, { brave: {} }), "Brave on Android");
+    assert.strictEqual(on(chrome.replace("Chrome", "SamsungBrowser/27.0 Chrome")), "Samsung Internet on Android");
+    assert.strictEqual(on(`${chrome} EdgA/131.0`), "Edge on Android");
+    assert.strictEqual(on("(Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36 OPR/116.0"), "Opera on Windows");
+    assert.strictEqual(on("(X11; CrOS x86_64 14541.0.0) Chrome/131.0.0.0 Safari/537.36"), "Chrome on ChromeOS");
+    assert.strictEqual(on(`${iphone} Version/18.1 Mobile/15E148 Safari/604.1`), "Safari on iPhone");
+    assert.strictEqual(on(`${iphone} FxiOS/133.0 Mobile/15E148 Safari/605.1.15`), "Firefox on iPhone");
+    assert.strictEqual(on(`${iphone} EdgiOS/131.0 Mobile/15E148 Safari/605.1.15`), "Edge on iPhone");
+    assert.strictEqual(on(mac), "Safari on Mac");
+    assert.strictEqual(on(mac, { maxTouchPoints: 5 }), "Safari on iPad");
   },
 
   // An offer whose addresses are still being gathered when a newer one starts is never sent
@@ -422,6 +447,44 @@ const scenarios = {
   },
 
   // Any other drop reconnects and offers again
+  async a_connect_or_offer_that_hangs_is_given_up() {
+    const page = makePage();
+    await page.click("start");
+    const hung = page.socket();  // the computer's address changed: this one never opens
+    page.runTimers();
+    assert.strictEqual(hung.readyState, 3);
+    page.runTimers();
+    assert.notStrictEqual(page.socket(), hung, "it connects again");
+
+    const socket = page.socket();
+    socket.open();
+    await page.flush();
+    assert.strictEqual(socket.of("offer").length, 1);
+    page.runTimers();  // no answer comes
+    assert.strictEqual(socket.readyState, 3);
+    page.runTimers();
+    assert.notStrictEqual(page.socket(), socket);
+
+    const good = await connectedPage();
+    good.runTimers();
+    assert.strictEqual(good.socket().readyState, 1, "an answered one is left alone");
+  },
+
+  async a_slow_answer_that_the_link_is_gone_still_stops_the_page() {
+    const page = await connectedPage();
+    const answer = deferred();
+    page.value("globalThis").fetch = () => answer.promise;
+    for (let n = 0; n < 4; n++) {
+      page.socket().closed(1006);
+      page.runTimers();
+    }
+    page.socket().closed(1006);  // the next try has been and gone before the answer comes
+    answer.resolve({ status: 403 });
+    await page.flush();
+    assert.match(page.element("status").textContent, /link doesn't work any more/);
+    assert.strictEqual(page.element("start").hidden, true);
+  },
+
   async a_dropped_socket_reconnects() {
     const page = await connectedPage();
     page.socket().closed(1006);
@@ -474,6 +537,48 @@ const scenarios = {
     await page.flush();
     assert.strictEqual(page.element("screen-light").hidden, true, "the screen stayed white for the back camera");
     assert.strictEqual(page.element("light").hidden, true);
+  },
+
+  // The zoom shows where the camera has one, keeps the flash and survives a new size
+  async a_camera_that_zooms_gets_a_slider() {
+    const plain = await connectedPage();
+    assert.strictEqual(plain.element("zoom-row").hidden, true);
+    const page = await connectedPage((w) => {
+      w.capabilities = { torch: true, zoom: { min: 1, max: 4, step: 0.1 } };
+      w.cameraSettings = { width: 1280, height: 720, frameRate: 30, facingMode: "user", zoom: 1 };
+    });
+    assert.strictEqual(page.world.gum[0].video.zoom, true);
+    assert.strictEqual(page.element("zoom-row").hidden, false);
+    await page.click("light");
+    page.element("zoom").value = 50;
+    page.element("zoom").listeners.input();
+    await page.flush();
+    assert.deepStrictEqual({ ...page.world.applied.advanced[0] }, { torch: true, zoom: 2 });
+    assert.strictEqual(page.element("zoom-text").textContent, "2.0×");
+    page.socket().message({ type: "config", width: 854, height: 480, fps: 30, audio: false, max_kbps: 1800 });
+    await page.flush();
+    assert.strictEqual(page.world.applied.advanced[0].zoom, 2, "a new size lost the zoom");
+    await page.click("flip");
+    assert.strictEqual(page.value("zoomAt"), null, "the other camera got this one's zoom");
+  },
+
+  // Asking for the zoom made the browser take the other camera, or it said no: opened again without asking
+  async asking_for_the_zoom_never_costs_the_camera() {
+    const page = await connectedPage((w) => { w.cameraSettings = { ...w.cameraSettings, facingMode: "environment" }; });
+    assert.deepStrictEqual(page.world.gum.map((c) => c.video.zoom), [true, undefined]);
+    assert.strictEqual(page.value("camera.readyState"), "live");
+    for (const [state, zoom] of [["denied", undefined], ["granted", true]]) {
+      const refused = makePage();
+      const media = refused.value("navigator.mediaDevices"), open = media.getUserMedia;
+      refused.value("navigator").permissions = { query: async () => ({ state }) };
+      media.getUserMedia = async (c) => {
+        media.getUserMedia = open;
+        throw Object.assign(new Error("no"), { name: "NotAllowedError" });
+      };
+      await refused.click("start");
+      assert.strictEqual(refused.world.gum[0].video.zoom, zoom, `with the zoom ${state}`);
+      assert.strictEqual(refused.value("running"), true);
+    }
   },
 
   // A camera with a flash turns it on, keeping the size it was asked for, and keeps it on through a new size
@@ -791,14 +896,43 @@ const scenarios = {
     assert.strictEqual(page.element("resume").hidden, true);
   },
 
-  // A page that can't reach the computer says why: a lost certificate, an old code, or a link that works
+  // A camera that didn't open again is named, also after a reconnect, until Resume or a new page view gets it back
+  async a_camera_that_did_not_reopen_is_not_called_streaming() {
+    const page = await connectedPage();
+    page.world.gumFails = "NotReadableError";
+    page.value("camera").end();
+    await page.flush();
+    const failed = () => {
+      assert.match(page.element("status").textContent, /Couldn't open the camera \(NotReadableError\)/);
+      assert.strictEqual(page.element("status").className, "err");
+      assert.strictEqual(page.element("resume").hidden, false);
+    };
+    failed();
+    page.socket().closed(1006);
+    page.runTimer(page.value("retryTimer"));
+    page.socket().open();
+    await page.flush();
+    page.socket().message({ type: "config", width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000, camera: "Desk" });
+    page.socket().message({ type: "answer", sdp: "answer" });
+    await page.flush();
+    page.peer().state("connected");
+    failed();
+    page.world.gumFails = null;
+    await page.click("resume");
+    await page.flush();
+    assert.strictEqual(page.element("status").textContent, "Streaming as Desk");
+    assert.strictEqual(page.element("resume").hidden, true);
+    assert.strictEqual(videoSender(page.peer()).track, page.value("camera"));
+  },
+
+  // A page that can't reach the computer says why: it waits for Telescope, its link ended, or the link works
   async the_page_tells_a_lost_certificate_from_an_old_code() {
     const cases = [
-      [{ fetchFails: true }, /security certificate/],
-      [{ fetchStatus: 403 }, /code is old/],
-      [{ fetchStatus: 400 }, /video link keeps failing/],
+      [{ fetchFails: true }, /connects by itself.*security certificate/, "warn", true],
+      [{ fetchStatus: 403 }, /link doesn't work any more/, "err", false],
+      [{ fetchStatus: 400 }, /video link keeps failing/, "err", true],
     ];
-    for (const [world, said] of cases) {
+    for (const [world, said, kind, goesOn] of cases) {
       const page = await connectedPage();
       Object.assign(page.world, world);
       for (let i = 0; i < 4; i++) {
@@ -806,9 +940,14 @@ const scenarios = {
         if (i < 3) page.runTimer(page.value("retryTimer"));
       }
       await page.flush();
-      assert.ok(page.world.fetched.includes("token=token"), page.world.fetched);
+      // The secret is never in an address
+      assert.strictEqual(page.socket().url, "wss://computer:7481/ws");
+      assert.deepStrictEqual([...page.socket().protocols], ["telescope", "token"]);
+      assert.strictEqual(page.world.fetched.url, "/ws");
+      assert.strictEqual(page.world.fetched.headers.Authorization, "Bearer token");
       assert.match(page.element("status").textContent, said);
-      assert.strictEqual(page.element("status").className, "err");
+      assert.strictEqual(page.element("status").className, kind);
+      assert.strictEqual(page.value("running"), goesOn, "it retries for as long as its link can come to work");
     }
   },
 };

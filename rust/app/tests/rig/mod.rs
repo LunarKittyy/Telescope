@@ -7,7 +7,7 @@ use slint::{Model, ModelRc};
 use slint_interpreter::Value as SValue;
 use std::collections::BTreeMap;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
@@ -20,12 +20,13 @@ use telescope_core::output::{Outputs, SetupAction, SetupResult, SetupStatus, Slo
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::services::Services;
 use telescope_core::system::{Notifier, Tray, TrayItem};
-use telescope_core::ui::Issue;
+use telescope_core::ui::{Issue, Until};
+use telescope_core::BusSender;
 use telescope_core::control_groups::CommandOrder;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_shell::offscreen;
 use telescope_shell::session::SourceRef;
-use telescope_shell::sources::Report;
+use telescope_shell::sources::{Answer, Report, Run};
 use telescope_shell::window::{self, Window, WindowOptions};
 use telescope_shell::worker::{Events, Opener, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
 
@@ -198,6 +199,13 @@ pub struct FakeLink {
     pub stops_hang: AtomicBool,
     /// The video URLs of the next USB routes opened, each on a forward of its own.
     pub usb_forwards: Mutex<std::collections::VecDeque<String>>,
+    /// Recovery's next moves wait here to hear whether their route opens.
+    pub held_moves: Mutex<std::collections::VecDeque<std::sync::mpsc::Receiver<bool>>>,
+    /// The real Connection's pick, in a test that has one.
+    pub picks: Mutex<Option<Box<dyn Fn() -> Option<String> + Send>>>,
+    /// Names given in the Sources tab, and the sources its eye hides.
+    pub given_names: Mutex<BTreeMap<String, String>>,
+    pub hidden: Mutex<Vec<String>>,
 }
 
 impl FakeLink {
@@ -222,6 +230,13 @@ impl FakeLink {
         }
         drop(phones);
         self.release.notify_all();
+    }
+
+    /// One of recovery's next moves waits until it's told whether its route opens.
+    pub fn hold_move(&self) -> std::sync::mpsc::Sender<bool> {
+        let (says, opens) = std::sync::mpsc::channel();
+        self.held_moves.lock().unwrap().push_back(opens);
+        says
     }
 
     /// This phone paired again.
@@ -266,7 +281,16 @@ impl Link for FakeLink {
         self.phones.lock().unwrap().clone()
     }
     fn picked_source(&self) -> Option<String> {
-        self.picked.lock().unwrap().clone()
+        match &*self.picks.lock().unwrap() {
+            Some(picked) => picked(),
+            None => self.picked.lock().unwrap().clone(),
+        }
+    }
+    fn source_name(&self, source_id: &str) -> Option<String> {
+        self.given_names.lock().unwrap().get(source_id).cloned()
+    }
+    fn source_hidden(&self, source_id: &str) -> bool {
+        self.hidden.lock().unwrap().iter().any(|h| h == source_id)
     }
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         note(&self.log, format!("start_route {}", source_id.unwrap_or("")));
@@ -351,6 +375,10 @@ impl Link for FakeLink {
     }
     fn adopt_route(&self, source_id: Option<&str>, route: &RouteSpec) -> Option<String> {
         note(&self.log, format!("adopt {} {route:?}", source_id.unwrap_or("")));
+        let held = self.held_moves.lock().unwrap().pop_front();
+        if held.is_some_and(|opens| !opens.recv().unwrap_or(false)) {
+            return None;
+        }
         Some("https://moved:8080/v1/video.h264".to_string())
     }
     fn show_problem(&self, source_id: Option<&str>, res: &Resolution) {
@@ -393,12 +421,30 @@ pub struct FakeWorker {
     pub after_the_others: bool,
     /// stop() waits here until it's false, as a stalled read does.
     pub hang_stop: AtomicBool,
+    /// When it last got steps and last hid behind the panels, counted over every worker (0: never).
+    pub steps_at: AtomicU64,
+    pub hid_at: AtomicU64,
+}
+
+/// The next number in the order things happen to workers.
+fn tick() -> u64 {
+    static TICKS: AtomicU64 = AtomicU64::new(0);
+    TICKS.fetch_add(1, Ordering::SeqCst) + 1
 }
 
 impl FakeWorker {
     /// The worker says something, as its thread would.
     pub fn says(&self, kind: &str, msg: &str) {
         (self.events)(WorkerEvent::Status(kind.into(), msg.into()));
+    }
+
+    /// The camera opened: the status a running stream reports.
+    pub fn running(&self, camera: &str, size: (u32, u32), fps: u32) {
+        self.event(WorkerEvent::Running(telescope_shell::worker::Running { size, fps, camera: camera.into() }));
+    }
+
+    pub fn rate(&self, fps: f64, size: (u32, u32)) {
+        self.event(WorkerEvent::Rate { fps, size });
     }
 
     pub fn event(&self, event: WorkerEvent) {
@@ -437,7 +483,11 @@ impl VideoWorker for FakeWorker {
     fn slot(&self) -> Arc<dyn FrameSlot> {
         self.slot.clone()
     }
+    fn hide_behind(&self) {
+        self.hid_at.store(tick(), Ordering::SeqCst);
+    }
     fn set_steps(&self, steps: Vec<StagedStep>) {
+        self.steps_at.store(tick(), Ordering::SeqCst);
         self.steps.lock().unwrap().push(steps.iter().map(|s| s.owner.clone()).collect());
         *self.staged.lock().unwrap() = steps;
     }
@@ -449,6 +499,11 @@ impl VideoWorker for FakeWorker {
     }
     fn settle(&self) {
         self.settled.fetch_add(1, Ordering::SeqCst);
+    }
+    fn next_picture(&self) -> std::sync::mpsc::Receiver<telescope_core::Frame> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = tx.send(telescope_core::Frame::new(16, 16, telescope_core::frame::PixelFormat::Rgba, vec![90; 16 * 16 * 4]));
+        rx
     }
     fn hold_for_photo(&self, seconds: f32) {
         note(&self.log, format!("hold_for_photo {seconds}"));
@@ -579,6 +634,7 @@ impl Plugin for Listener {
             Event::FocusModeChanged { mode } => note(&self.heard, format!("{} focus mode {mode}", self.name)),
             Event::SensorsChanged { source_id } => note(&self.heard, format!("{} sensors {source_id}", self.name)),
             Event::StillBusyChanged { source_id, busy } => note(&self.heard, format!("{} busy {source_id} {busy}", self.name)),
+            Event::RequestProgress { data, .. } if data["state"] == "late" => note(&self.heard, format!("{} late {}", self.name, data["files"])),
             Event::StillSaved { source_id, paths } => note(&self.heard, format!("{} saved {source_id} {paths:?}", self.name)),
             Event::StillCapsChanged { source_id } => note(&self.heard, format!("{} caps {source_id}", self.name)),
             _ => {}
@@ -609,6 +665,7 @@ impl Outputs for Cameras {
         (0..=self.extras.load(Ordering::SeqCst)).map(|slot| Slot { slot, name: format!("Telescope {slot}"), device: String::new() }).collect()
     }
     fn set_up(&self, action: SetupAction, _progress: &dyn Fn(&str)) -> SetupResult {
+        let extras = if matches!(action, SetupAction::RemoveSlots) { 0 } else { 3 };
         self.asked.lock().unwrap().push(action);
         while self.held.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(1));
@@ -617,7 +674,7 @@ impl Outputs for Cameras {
         if let Some((message, command)) = self.fails.lock().unwrap().clone() {
             return SetupResult { ok: false, message, command: Some(command) };
         }
-        self.extras.store(3, Ordering::SeqCst);
+        self.extras.store(extras, Ordering::SeqCst);
         SetupResult { ok: true, message: String::new(), command: None }
     }
     fn formats(&self) -> Vec<PixelFormat> {
@@ -700,7 +757,7 @@ pub fn worker_maker(made: Arc<Mutex<Vec<Arc<FakeWorker>>>>) -> WorkerMaker {
             parked_now: AtomicBool::new(false), tries: AtomicU32::new(0), arrival: Mutex::new(0.0), settled: AtomicU32::new(0),
             steps: Mutex::default(), first_steps: setup.steps.iter().map(|s| s.owner.clone()).collect(), staged: Mutex::new(setup.steps), size: Mutex::new(None),
             refuses_hand_over: AtomicBool::new(false), declines_hand_over: AtomicBool::new(false), opener: Mutex::new(setup.opener), handed: Mutex::new(None), packets: telescope_media::packets::Tap::new(), after_the_others,
-            hang_stop: AtomicBool::new(false),
+            hang_stop: AtomicBool::new(false), steps_at: AtomicU64::new(0), hid_at: AtomicU64::new(0),
         });
         made.lock().unwrap().push(worker.clone());
         worker
@@ -743,14 +800,20 @@ impl Rig {
 
     /// A window with no phones, cameras or anything else from outside, as with no Connection.
     pub fn bare(name: &str) -> Rig {
-        Rig::made(name, false, |_, _| Vec::new(), false)
+        Rig::made(name, false, |_, _, _| Vec::new(), false)
     }
 
     fn built(name: &str, has_tray: bool, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>) -> Rig {
-        Rig::made(name, has_tray, plugins, true)
+        Rig::made(name, has_tray, |link, heard, _| plugins(link, heard), true)
     }
 
-    fn made(name: &str, has_tray: bool, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>, with_services: bool) -> Rig {
+    /// As seeded, with the window's own bus for the plugins that take it.
+    pub fn seeded_on_bus(name: &str, config: Value, plugins: impl FnOnce(&Arc<FakeLink>, &BusSender) -> Vec<Box<dyn Plugin>>) -> Rig {
+        SEED.with(|s| *s.borrow_mut() = Some(config));
+        Rig::made(name, false, |link, _, bus| plugins(link, bus), true)
+    }
+
+    fn made(name: &str, has_tray: bool, plugins: impl FnOnce(&Arc<FakeLink>, &Log, &BusSender) -> Vec<Box<dyn Plugin>>, with_services: bool) -> Rig {
         let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         offscreen::install();
         offscreen::drop_jobs();
@@ -767,13 +830,12 @@ impl Rig {
         let (tray, notes) = (Arc::<Mutex<TrayState>>::default(), Arc::<Notes>::default());
         let services = Arc::new(Services {
             link: link.clone(), media: Arc::new(telescope_media::FfmpegMedia), outputs: cameras.clone(), audio: None,
-            notifier: Some(notes.clone()), autostart: None, updater: None,
+            notifier: Some(notes.clone()), autostart: None, 
             tray: has_tray.then(|| Mutex::new(Box::new(FakeTray(tray.clone())) as Box<dyn Tray>)), plugins: Box::new(Vec::new), vision: None,
             plugin_problems: Default::default(), plugin_admin: None,
         });
         let heard: Log = Log::default();
-        let list = plugins(&link, &heard);
-        let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| list, with_services.then_some(services), Some(options())).unwrap();
+        let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |bus| plugins(&link, &heard, bus), with_services.then_some(services), Some(options())).unwrap();
         let workers: Arc<Mutex<Vec<Arc<FakeWorker>>>> = Arc::default();
         *w.streams.maker.borrow_mut() = Some(worker_maker(workers.clone()));
         Rig { w, link, cameras, workers, heard, dir, tray, notes, _turn: turn }
@@ -816,8 +878,8 @@ impl Rig {
     }
 
     /// A banner up, as a plugin would put it.
-    pub fn show_issue(&self, key: &str, title: &str) {
-        self.w.state.borrow_mut().banners.show(key, issue(title));
+    pub fn show_issue(&self, key: &str, title: &str, until: Until) {
+        self.w.state.borrow_mut().banners.show(key, issue(title), until);
         self.w.show_banners();
     }
 
@@ -864,6 +926,11 @@ impl Rig {
         self.w.source(Some(id))
     }
 
+    /// What one of the phone's threads found out reaches the window.
+    pub fn answers(&self, id: &str, run: Run, answer: Answer) {
+        self.w.phone_report(Report { source_id: id.into(), run, answer });
+    }
+
     pub fn session_id(&self, id: &str) -> u64 {
         self.source(id).session().expect("a stream").id
     }
@@ -871,7 +938,7 @@ impl Rig {
     /// The phone's state coming back for its stream.
     pub fn phone_says(&self, id: &str, state: Value) {
         let session_id = self.session_id(id);
-        self.w.phone_report(Report::State { source_id: id.into(), session_id, state });
+        self.answers(id, Run::Stream(session_id), Answer::State(state));
     }
 
     /// A window property's text, by name.

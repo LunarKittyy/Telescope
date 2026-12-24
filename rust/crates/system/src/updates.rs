@@ -73,15 +73,6 @@ impl Manifest {
     }
 }
 
-/// Nightly builds follow nightly; stable and source builds follow stable.
-pub fn default_channel() -> &'static str {
-    channel_after(version::channel())
-}
-
-fn channel_after(build_channel: &str) -> &'static str {
-    if build_channel == "nightly" { "nightly" } else { "stable" }
-}
-
 fn text(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
@@ -238,12 +229,12 @@ impl Updates<'_> {
         let partial = dest_dir.join(format!("{}.part", asset.name));
         let failed = || UpdateError(tr("The download failed. Check the internet connection and try again."));
         let fetched = (|| -> Result<u64> {
-            std::fs::create_dir_all(dest_dir).map_err(|_| failed())?;
+            std::fs::create_dir_all(dest_dir).map_err(|e| not_saved(&e))?;
             let mut reply = self.opener.open(&asset.url).map_err(|_| failed())?;
             if reply.status >= 400 {
                 return Err(failed());
             }
-            let mut file = std::fs::File::create(&partial).map_err(|_| failed())?;
+            let mut file = std::fs::File::create(&partial).map_err(|e| not_saved(&e))?;
             let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
             let mut buf = vec![0u8; CHUNK];
             let mut done = 0u64;
@@ -264,7 +255,7 @@ impl Updates<'_> {
                     return err("The download is bigger than it should be.");
                 }
                 digest.update(&buf[..n]);
-                file.write_all(&buf[..n]).map_err(|_| failed())?;
+                file.write_all(&buf[..n]).map_err(|e| not_saved(&e))?;
                 progress(done, asset.size);
             }
             if done < asset.size {
@@ -280,9 +271,9 @@ impl Updates<'_> {
             let _ = std::fs::remove_file(&partial);
             return Err(e);
         }
-        std::fs::rename(&partial, &final_path).map_err(|_| {
+        std::fs::rename(&partial, &final_path).map_err(|e| {
             let _ = std::fs::remove_file(&partial);
-            failed()
+            not_saved(&e)
         })?;
         Ok(final_path)
     }
@@ -417,31 +408,42 @@ pub fn extract(archive: &Path, staging: &Path) -> Result<()> {
     result
 }
 
-fn unpack(archive: &Path, staging: &Path) -> Result<()> {
-    let unpack_failed = || UpdateError(tr("The download couldn't be unpacked."));
-    if staging.exists() {
-        std::fs::remove_dir_all(staging).map_err(|_| unpack_failed())?;
+/// Why the update couldn't be unpacked: the system's reason when it gave one (a full disk), else the download is at fault.
+fn unpack_failed(error: &(dyn std::error::Error + 'static)) -> UpdateError {
+    let mut cause = Some(error);
+    while let Some(e) = cause {
+        if let Some(io) = e.downcast_ref::<io::Error>().filter(|io| io.raw_os_error().is_some()) {
+            return UpdateError(tr("The update couldn't be unpacked: {error}").field("error", strerror(io)));
+        }
+        cause = e.source();
     }
-    std::fs::create_dir_all(staging).map_err(|_| unpack_failed())?;
+    UpdateError(tr("The download couldn't be unpacked."))
+}
+
+fn unpack(archive: &Path, staging: &Path) -> Result<()> {
+    if staging.exists() {
+        std::fs::remove_dir_all(staging).map_err(|e| unpack_failed(&e))?;
+    }
+    std::fs::create_dir_all(staging).map_err(|e| unpack_failed(&e))?;
     if archive.extension().is_some_and(|e| e == "zip") {
-        let file = std::fs::File::open(archive).map_err(|_| unpack_failed())?;
-        let mut zip = zip::ZipArchive::new(file).map_err(|_| unpack_failed())?;
+        let file = std::fs::File::open(archive).map_err(|e| unpack_failed(&e))?;
+        let mut zip = zip::ZipArchive::new(file).map_err(|e| unpack_failed(&e))?;
         for i in 0..zip.len() {
-            let entry = zip.by_index_raw(i).map_err(|_| unpack_failed())?;
-            if !stays_inside(Path::new(&*entry.name().map_err(|_| unpack_failed())?)) {
+            let entry = zip.by_index_raw(i).map_err(|e| unpack_failed(&e))?;
+            if !stays_inside(Path::new(&*entry.name().map_err(|e| unpack_failed(&e))?)) {
                 return unexpected_paths();
             }
         }
-        zip.extract(staging).map_err(|_| unpack_failed())
+        zip.extract(staging).map_err(|e| unpack_failed(&e))
     } else {
         let open = || -> Result<tar::Archive<flate2::read::GzDecoder<std::fs::File>>> {
-            let file = std::fs::File::open(archive).map_err(|_| unpack_failed())?;
+            let file = std::fs::File::open(archive).map_err(|e| unpack_failed(&e))?;
             Ok(tar::Archive::new(flate2::read::GzDecoder::new(file)))
         };
         let mut checking = open()?;
-        for entry in checking.entries().map_err(|_| unpack_failed())? {
-            let entry = entry.map_err(|_| unpack_failed())?;
-            let path = entry.path().map_err(|_| unpack_failed())?.into_owned();
+        for entry in checking.entries().map_err(|e| unpack_failed(&e))? {
+            let entry = entry.map_err(|e| unpack_failed(&e))?;
+            let path = entry.path().map_err(|e| unpack_failed(&e))?.into_owned();
             if !stays_inside(&path) {
                 return unexpected_paths();
             }
@@ -451,10 +453,10 @@ fn unpack(archive: &Path, staging: &Path) -> Result<()> {
             }
         }
         let mut unpacking = open()?;
-        for entry in unpacking.entries().map_err(|_| unpack_failed())? {
-            let mut entry = entry.map_err(|_| unpack_failed())?;
+        for entry in unpacking.entries().map_err(|e| unpack_failed(&e))? {
+            let mut entry = entry.map_err(|e| unpack_failed(&e))?;
             entry.set_preserve_mtime(true);
-            entry.unpack_in(staging).map_err(|_| unpack_failed())?;
+            entry.unpack_in(staging).map_err(|e| unpack_failed(&e))?;
         }
         Ok(())
     }
@@ -466,6 +468,11 @@ pub struct InstallResult {
     pub relaunch: Vec<String>,
     /// Files in use that kept their old version.
     pub skipped: Vec<String>,
+}
+
+/// The download arrived but this computer couldn't keep it (a full disk, no rights to the temp folder), with the system's reason.
+pub(crate) fn not_saved(e: &io::Error) -> UpdateError {
+    UpdateError(tr("Can't save to the temp folder: {error}").field("error", strerror(e)))
 }
 
 /// io::Error's text without Rust's "(os error N)", like Python's strerror.
@@ -953,15 +960,6 @@ mod tests {
     }
 
     #[test]
-    fn default_channel_follows_the_build() {
-        assert_eq!(channel_after("nightly"), "nightly");
-        assert_eq!(channel_after("dev"), "stable");
-        assert_eq!(channel_after("stable"), "stable");
-        assert_eq!(version::channel(), "dev");
-        assert_eq!(default_channel(), "stable");
-    }
-
-    #[test]
     fn download_verifies_and_reports_progress() {
         let dir = tmp("download");
         let payload = vec![b'x'; 600_000];
@@ -985,6 +983,19 @@ mod tests {
             assert!(e.0.contains(message), "{e}");
             assert!(listing(&dir).is_empty());
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_full_disk_is_named_and_not_blamed_on_the_internet() {
+        let dir = tmp("full");
+        let asset = asset_for(b"abc", None);
+        // Every write to /dev/full fails the way one to a full disk does
+        std::os::unix::fs::symlink("/dev/full", dir.join(format!("{}.part", asset.name))).unwrap();
+        let fake = Fake::new(&[(&asset.url, 200, b"abc")]);
+        let e = updates(&fake, &dir).download(&asset, &dir, &mut |_, _| {}, &|| false).unwrap_err();
+        assert!(e.0.contains("No space left on device") && !e.0.contains("internet"), "{e}");
+        assert!(listing(&dir).is_empty());
     }
 
     #[test]
@@ -1056,7 +1067,7 @@ mod tests {
         use std::net::TcpListener;
         match behaviour {
             "refused" => {
-                let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+                let port = telescope_core::testing::free_port();
                 return format!("http://127.0.0.1:{port}/x");
             }
             "no dns" => return "http://telescope-update-test.invalid/x".into(),
@@ -1539,6 +1550,31 @@ mod tests {
         let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         names
+    }
+
+    /// A full disk mostly shows here on Windows, which lets the temp folder use space it keeps back from the app's.
+    #[test]
+    fn what_the_system_says_against_unpacking_is_passed_on() {
+        let dir = tmp("unpack-reason");
+        std::fs::write(dir.join("app"), "a file where the folder should go").unwrap();
+        let zip = zip_of(&dir.join("update.zip"), &[(EXE_NAME, b"new")]);
+        let error = extract(&zip, &dir.join("app").join(STAGING_DIR)).unwrap_err().0;
+        assert!(error.starts_with("The update couldn't be unpacked: ") && !error.contains("os error"), "{error}");
+        // As the archive readers hand on a full disk: inside errors of their own
+        let full = || io::Error::from_raw_os_error(if cfg!(windows) { 112 } else { 28 });
+        let words = format!("The update couldn't be unpacked: {}", strerror(&full()));
+        assert_eq!(unpack_failed(&zip::result::ZipError::Io(full())).0, words);
+        #[derive(Debug)]
+        struct Wrapped(io::Error);
+        impl std::fmt::Display for Wrapped {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("failed to unpack") }
+        }
+        impl std::error::Error for Wrapped {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> { Some(&self.0) }
+        }
+        assert_eq!(unpack_failed(&io::Error::other(Wrapped(full()))).0, words);
+        std::fs::write(dir.join("broken.zip"), "not a zip").unwrap();
+        assert_eq!(extract(&dir.join("broken.zip"), &dir.join("staging")).unwrap_err().0, "The download couldn't be unpacked.");
     }
 
     #[test]

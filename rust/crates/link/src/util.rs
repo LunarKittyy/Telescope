@@ -30,8 +30,16 @@ pub fn is_fingerprint(value: &str) -> bool {
 
 /// The HMAC the phone sends as `proof` when it pairs.
 pub fn pairing_proof(token: &str, nonce: &str, phone_id: &str, cert_sha256: &str) -> String {
+    hmac_hex(token, &format!("telescope-pair-v4\n{nonce}\n{phone_id}\n{cert_sha256}"))
+}
+
+/// What this computer sends a phone it's saved with when they pair again: made with the token it has, which the phone knows too.
+pub fn same_pairing_proof(old_token: &str, phone_id: &str, cert_sha256: &str, computer_id: &str, new_token_sha256: &str) -> String {
+    hmac_hex(old_token, &format!("telescope-same-computer-v1\n{phone_id}\n{cert_sha256}\n{computer_id}\n{new_token_sha256}"))
+}
+
+fn hmac_hex(token: &str, message: &str) -> String {
     let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, token.as_bytes());
-    let message = format!("telescope-pair-v4\n{nonce}\n{phone_id}\n{cert_sha256}");
     hex(ring::hmac::sign(&key, message.as_bytes()).as_ref())
 }
 
@@ -56,6 +64,32 @@ pub fn hostname() -> String {
     std::env::var("COMPUTERNAME").ok().filter(|n| !n.is_empty()).unwrap_or_else(|| "Computer".into())
 }
 
+/// The name the computer answers to on the network, which Windows may have cut short in hostname().
+pub fn dns_hostname() -> String {
+    #[cfg(windows)]
+    {
+        const COMPUTER_NAME_DNS_HOSTNAME: i32 = 1;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetComputerNameExW(kind: i32, buffer: *mut u16, size: *mut u32) -> i32;
+        }
+        let mut buf = [0u16; 256];
+        let mut size = buf.len() as u32;
+        // SAFETY: buf is valid for the size given, and size comes back as what was written
+        if unsafe { GetComputerNameExW(COMPUTER_NAME_DNS_HOSTNAME, buf.as_mut_ptr(), &mut size) } != 0 {
+            return String::from_utf16_lossy(&buf[..(size as usize).min(buf.len())]);
+        }
+    }
+    hostname()
+}
+
+/// A few bytes from the system's random source.
+pub fn random_bytes<const N: usize>() -> [u8; N] {
+    let mut buf = [0u8; N];
+    ring::rand::SystemRandom::new().fill(&mut buf).expect("system random");
+    buf
+}
+
 /// Standard base64 with padding, how the USB pairing offer travels through adb.
 pub fn base64(data: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(data)
@@ -76,6 +110,13 @@ pub fn python_json_utf8(value: &serde_json::Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_proof_of_an_earlier_pairing_is_the_one_the_phone_works_out() {
+        // The vector PairingTest.kt checks too
+        assert_eq!(same_pairing_proof("old-token", "phone-1", &"ab".repeat(32), "computer-1", &sha256_hex(b"token-0123456789abcdef")),
+                   "13cf9aad605eecafbc897c6cefb0de1bce65f232dff5d93cbd9157150623a846");
+    }
 
     #[test]
     fn proof_matches_python() {

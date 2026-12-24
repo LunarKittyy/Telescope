@@ -3,6 +3,7 @@
 // and its control key. The window is this test, which turns it over while the command waits.
 #![cfg(target_os = "linux")]
 
+use crate::stand_ins::{NoLink, NoTunnels, OneCamera};
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::io::{BufRead, BufReader, Write};
@@ -13,12 +14,10 @@ use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::config::{self, ConfigFile, CONFIG_FILENAME, DEV_PROFILE_ENV};
-use telescope_core::link::{Link, PairingOffer, PhoneSession, RoutePrefs, Unreachable};
-use telescope_core::output::{Outputs, Slot, VideoOutput};
+use telescope_core::link::Link;
+use telescope_core::output::Outputs;
 use telescope_core::plugin::Plugin;
 use telescope_core::services::Services;
-use telescope_core::source::PairedPhone;
-use telescope_core::PixelFormat;
 use telescope_shell::window::{self, Window};
 use telescope_system::mcp::{McpHandle, McpPlugin};
 use telescope_system::single_instance as si;
@@ -26,55 +25,43 @@ use telescope_system::single_instance as si;
 /// One at a time: the tests share a process-wide profile variable.
 static ONE: Mutex<()> = Mutex::new(());
 
-struct NoLink;
+/// A webcam with one setting, which is where `Gain` holds it.
+#[derive(Clone, Default)]
+struct Gain(Arc<Mutex<i64>>);
 
-impl Link for NoLink {
-    fn new_identity(&self) -> (String, String) {
-        Default::default()
+impl telescope_outputs::webcam_controls::Controls for Gain {
+    fn list(&mut self) -> Vec<telescope_outputs::webcam_controls::Control> {
+        vec![telescope_outputs::webcam_controls::Control::new("gain", "int", 0, 255, 1, 0, *self.0.lock().unwrap())]
     }
-    fn resolve(&self, _phone: &PairedPhone, _prefs: RoutePrefs) -> Result<Box<dyn PhoneSession>, Unreachable> {
-        Err(Unreachable::NoAnswer)
-    }
-    fn pair(&self, _id: &str, _name: &str) -> Result<Arc<dyn PairingOffer>, String> {
-        Err("no pairing in tests".into())
+    fn set(&mut self, _: &str, value: i64) -> bool {
+        *self.0.lock().unwrap() = value;
+        true
     }
 }
 
-struct OneCamera;
-
-impl Outputs for OneCamera {
-    fn slots(&self) -> Vec<Slot> {
-        vec![Slot { slot: 0, name: "Telescope".into(), device: String::new() }]
-    }
-    fn formats(&self) -> Vec<PixelFormat> {
-        vec![PixelFormat::Rgba]
-    }
-    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-        Err("no cameras in tests".into())
-    }
+fn webcam(gain: Gain) -> telescope_outputs::webcam::WebcamPlugin {
+    // The dot is in real webcams' keys too, which name the USB port
+    let cam = telescope_outputs::webcams::Device { key: "usb-1.2".into(), name: "Cam".into(), location: "/dev/none".into(), modes: Vec::new() };
+    let system = telescope_outputs::webcam::System { opener: Arc::new(|_, _| Err((false, "no camera in tests".into()))), users: Arc::new(|_| String::new()), exists: Arc::new(|_| true) };
+    telescope_outputs::webcam::WebcamPlugin::new(Box::new(move || Ok(vec![cam.clone()])), Box::new(move |_| Some(Box::new(gain.clone()))), system)
 }
 
-struct NoTunnels;
-
-impl telescope_link::connection::Tunnels for NoTunnels {
-    fn acquire(&self, _serial: &str, _remote_port: u16) -> Option<u16> {
-        None
-    }
-    fn release(&self, _serial: &str, _remote_port: u16) {}
-}
-
-/// A window with Connection, Colour grading, Transforms and the MCP server, all switched on.
+/// A window with Connection, Colour grading, Transforms, Webcams and the MCP server, all switched on.
 fn window_with(folder: &Path, handle: McpHandle) -> Rc<Window> {
+    window_and_webcam(folder, handle, Gain::default())
+}
+
+fn window_and_webcam(folder: &Path, handle: McpHandle, gain: Gain) -> Rc<Window> {
     thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
     if !DONE.replace(true) {
         i_slint_backend_testing::init_no_event_loop();
     }
     let services = Arc::new(Services {
         link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(OneCamera), audio: None, notifier: None, autostart: None,
-        updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
+        tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
-    assert!(file.update(|cfg| cfg["plugins"] = json!({"on": ["colour_grading", "transforms", "mcp"]})));
+    assert!(file.update(|cfg| cfg["plugins"] = json!({"on": ["colour_grading", "transforms", "webcam", "mcp"]})));
     let w = window::build(file, move |_bus| {
         let link: Arc<dyn Link> = Arc::new(NoLink);
         let outputs: Arc<dyn Outputs> = Arc::new(OneCamera);
@@ -82,6 +69,7 @@ fn window_with(folder: &Path, handle: McpHandle) -> Rc<Window> {
             Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs)),
             Box::new(telescope_effects::colour_grading::ColourGradingPlugin::new()),
             Box::new(telescope_effects::transforms::TransformsPlugin::new()),
+            Box::new(webcam(gain.clone())),
             Box::new(McpPlugin::new(handle.clone())),
         ];
         telescope_shell::plugins::in_order(plugins)
@@ -262,4 +250,32 @@ fn with_the_server_off_or_telescope_not_running_the_command_still_answers_and_sa
     assert_eq!(handle.clients(), 0);
     let listed = mcp.call(None, 2, "tools/list", json!({}));
     assert_eq!(listed["result"]["tools"], json!(telescope_system::mcp::tools()), "the tools are still offered while it's off, so a client that listed once keeps them");
+}
+
+#[test]
+fn an_ai_app_moves_a_webcams_setting_and_takes_it_back() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = telescope_core::testing::scratch_dir("mcp-webcam");
+    let (handle, gain) = (McpHandle::default(), Gain::default());
+    lock_for(&dir.join("profile"), &handle);
+    let w = window_and_webcam(&dir, handle.clone(), gain.clone());
+    let mut mcp = Command_::start(&dir.join("profile"));
+    mcp.call(Some(&w), 1, "initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}));
+    let up = json!({"action": "webcam.gain", "params": {"op": "set", "value": 40}});
+    let (failed, why) = mcp.tool(Some(&w), 2, "run_action", up.clone());
+    assert!(failed && why.contains("Pick a webcam to use this"), "{why}");
+
+    // No timers run in this window: the first look for webcams is started by hand
+    w.state.borrow_mut().bus.emit(telescope_core::Event::TimerFired { owner: "webcam".into(), token: "scan".into() });
+    w.process();
+    w.state.borrow_mut().bus.emit(telescope_core::Event::SourceSelected { source_id: "webcam:usb-1.2".into() });
+    w.process();
+    let (failed, said) = mcp.tool(Some(&w), 3, "run_action", up);
+    assert!(!failed && said.contains("Gain: 40"), "{said}");
+    assert_eq!(*gain.0.lock().unwrap(), 40);
+    let (failed, why) = mcp.tool(Some(&w), 4, "run_action", json!({"action": "webcam.zoom", "params": {"op": "reset"}}));
+    assert!(failed && why.contains("This camera doesn't have this control"), "{why}");
+    let (failed, back) = mcp.tool(Some(&w), 5, "revert", json!({}));
+    assert!(!failed, "{back}");
+    assert_eq!((*gain.0.lock().unwrap(), w.state.borrow().plugin_config("webcam").unwrap()), (0, json!({"cameras": {"usb-1.2": {}}})), "{back}");
 }

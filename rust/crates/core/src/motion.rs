@@ -25,7 +25,6 @@ pub const CUT: f64 = 0.6;
 pub const CUT_GRID: usize = 4;
 /// After a lens switch the background follows the picture this long, till the new lens is in
 pub const LENS_SETTLE_S: f64 = 1.5;
-pub const SENSITIVITY_DEFAULT: u32 = 5;
 /// At sensitivity 1 and 10: how many grey levels a pixel has to change by, and what share of a zone has to change
 const LEVELS: (f64, f64) = (40.0, 12.0);
 const SHARE: (f64, f64) = (0.05, 0.003);
@@ -283,20 +282,20 @@ struct Stream {
 /// Called from a stream's worker thread when an owner's moving zones change: (stream key, owner, zone indexes).
 pub type OnChange = Box<dyn Fn(&str, &str, &[u32]) + Send + Sync>;
 
-/// Watches the shown stream's frames for the owners that ask; every call is safe from its own thread.
+/// Watches the streams' frames for the owners that ask; every call is safe from its own thread.
 pub struct Motion {
     on_change: OnChange,
     /// owner: its zones and thresholds, swapped whole (read on worker threads)
     watches: Mutex<Arc<BTreeMap<String, Watch>>>,
     streams: Mutex<HashMap<String, Arc<Mutex<Stream>>>>,
-    /// Until this time frames only take over the background
-    quiet_until: Mutex<f64>,
+    /// Until when each stream's frames only take over the background
+    quiet_until: Mutex<HashMap<String, f64>>,
     ms: Mutex<Vec<f64>>,
 }
 
 impl Motion {
     pub fn new(on_change: OnChange) -> Motion {
-        Motion { on_change, watches: Mutex::new(Arc::new(BTreeMap::new())), streams: Mutex::default(), quiet_until: Mutex::new(f64::NEG_INFINITY), ms: Mutex::default() }
+        Motion { on_change, watches: Mutex::new(Arc::new(BTreeMap::new())), streams: Mutex::default(), quiet_until: Mutex::default(), ms: Mutex::default() }
     }
 
     /// Looks for motion in zones for owner, or stops with no zones. Each call starts owner over (nothing moving).
@@ -323,19 +322,21 @@ impl Motion {
         *watches = Arc::new(next);
     }
 
-    /// Every stream's background starts over (the picture turned, so everything is somewhere else), and keeps following the picture for
-    /// settle_s (another lens: its first frames are still on their way).
-    /// When changes count as motion again.
-    pub fn quiet_until(&self) -> f64 {
-        *self.quiet_until.lock().unwrap()
+    /// When changes on a stream count as motion again.
+    pub fn quiet_until(&self, key: &str) -> f64 {
+        self.quiet_until.lock().unwrap().get(key).copied().unwrap_or(f64::NEG_INFINITY)
     }
 
-    pub fn reset(&self, settle_s: f64, now: f64) {
+    /// A stream's background starts over (its picture turned, so everything is somewhere else), and keeps following the picture for
+    /// settle_s (another lens: its first frames are still on their way).
+    pub fn reset(&self, key: &str, settle_s: f64, now: f64) {
         if settle_s > 0.0 {
             let mut quiet = self.quiet_until.lock().unwrap();
-            *quiet = quiet.max(now + settle_s);
+            let until = quiet.entry(key.to_string()).or_insert(f64::NEG_INFINITY);
+            *until = until.max(now + settle_s);
         }
-        for stream in self.streams.lock().unwrap().values() {
+        let stream = self.streams.lock().unwrap().get(key).cloned();
+        if let Some(stream) = stream {
             stream.lock().unwrap().detector.reset();
         }
     }
@@ -377,7 +378,7 @@ impl Motion {
         if now - sv.at < EVERY_S {
             return;
         }
-        if now - sv.at > GAP_S || now < *self.quiet_until.lock().unwrap() {
+        if now - sv.at > GAP_S || now < self.quiet_until(key) {
             sv.detector.reset();
         }
         sv.at = now;
@@ -416,6 +417,7 @@ impl Motion {
 
     pub fn drop_stream(&self, key: &str) {
         self.streams.lock().unwrap().remove(key);
+        self.quiet_until.lock().unwrap().remove(key);
     }
 
     /// What goes in Copy diagnostics: how many watch and how long a look takes, or nothing while nobody does.

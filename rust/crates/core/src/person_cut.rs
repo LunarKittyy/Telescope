@@ -1,0 +1,718 @@
+//! The person cut out of a picture on the processor, step for step what media's person.wgsl does on the graphics card: person_net says where the person is at 256 x 144 (144 x 256 in a tall picture), and there the cutout is turned into straight lines of the picture's own Y, U and V, which draw its edge at any size.
+
+use crate::frame::{Frame, PersonCut};
+use crate::image::{keep_bytes, over_bands, resize_area, resize_linear_fixed, small_rgb, small_yuv, spare_bytes, yuv_to_rgb, Enlarged, EnlargedRows};
+use crate::avx2_too;
+use std::ops::Range;
+use crate::person_net::{grid, Runner, HEIGHT, WIDTH};
+
+const PIXELS: usize = WIDTH * HEIGHT;
+/// A last frame older than this isn't the same moment any more.
+const FOLLOWS_NS: u64 = 250_000_000;
+/// How long a picture that stands still goes with one cutout.
+const STILL_FRAMES: u32 = 5;
+/// A pixel of the small picture that changed by fewer levels than this, with its neighbours, stood still.
+const STILL: f32 = 3.0;
+/// One that changed by this many moved for sure.
+const MOVED: f32 = 9.0;
+/// With fewer of the pixels moving than this someone sits and talks, and every second picture is enough for the model.
+const CALM: f32 = 0.02;
+/// Keeps the lines level where the picture has no edge to follow.
+const LEVEL: f32 = 1e-4;
+/// Chroma counts this much more than luma in what makes an edge.
+const COLOUR: f32 = 2.0;
+
+/// The model's word up to the first is room and from the second on a person: half sure is what lets a room shine through.
+const DECIDED: (f32, f32) = (0.3, 0.7);
+/// An answer this certain is of a picture the right way up.
+const FINE: f32 = 0.9;
+/// How much more certain another way up has to be. Going back to upright takes none.
+const LEAD: f32 = 0.1;
+/// How long the ways up are left alone after none of the others was better.
+const REST_NS: u64 = 1_000_000_000;
+
+type Plane = Vec<f32>;
+
+/// Which way up the model gets a stream's pictures. It only knows people who are upright, and someone lying down or a turned phone's picture gives it a patchy answer, so while it isn't certain it gets a picture another way up now and then, in place of a normal run.
+#[derive(Clone, Debug, Default)]
+pub struct WayUp {
+    /// Quarter turns anticlockwise that stand the person up.
+    way: u8,
+    certain: f32,
+    /// How many others were tried since the last rest, and whether it's time for the next one.
+    tried: u8,
+    ready: bool,
+    rested: Option<u64>,
+}
+
+impl WayUp {
+    /// The way up to go by.
+    pub fn way(&self) -> u8 {
+        self.way
+    }
+
+    /// The way up the next run takes: way(), or another one to see if it is better.
+    pub fn next(&self, now_ns: u64) -> u8 {
+        let resting = self.rested.is_some_and(|at| now_ns.abs_diff(at) < REST_NS);
+        if self.ready && !resting && self.certain < FINE { (self.way + [1, 3, 2][usize::from(self.tried)]) % 4 } else { self.way }
+    }
+
+    /// Told how certain a run was. Whether its answer is the one to use.
+    pub fn heard(&mut self, way: u8, certain: f32, now_ns: u64) -> bool {
+        if way == self.way {
+            (self.certain, self.ready) = (certain, true);
+            return true;
+        }
+        self.ready = false;
+        let better = certain >= self.certain + if way == 0 { 0.0 } else { LEAD };
+        if better {
+            *self = WayUp { way, certain, ..WayUp::default() };
+        } else {
+            self.tried = (self.tried + 1) % 3;
+            if self.tried == 0 {
+                self.rested = Some(now_ns);
+            }
+        }
+        better
+    }
+}
+
+avx2_too! {
+    /// How certain the model is of its own answer, 0 to 1: what is plainly a person of all that might be one. Next to nothing in the picture counts as uncertain.
+    pub fn certainty(sure: &[u8]) -> f32 {
+        let (mut plain, mut all) = (0u32, 0u32);
+        for v in sure {
+            all += u32::from(*v);
+            plain += if *v >= 230 { u32::from(*v) } else { 0 };
+        }
+        plain as f32 / (all as f32 + 80.0 * 255.0)
+    }
+}
+
+/// A picture with C values a pixel, turned by quarter turns anticlockwise.
+fn turned<const C: usize>(picture: Vec<u8>, (w, h): (usize, usize), way: u8) -> Vec<u8> {
+    let from = picture.as_chunks::<C>().0;
+    let mut out = vec![0; picture.len()];
+    let to = out.as_chunks_mut::<C>().0;
+    match way {
+        0 => return picture,
+        2 => to.iter_mut().zip(from.iter().rev()).for_each(|(o, p)| *o = *p),
+        _ => for (i, line) in to.chunks_exact_mut(h).enumerate() {
+            // A row of the new picture is a column of the old one, the right one first or the left one from below
+            let x = if way == 1 { w - 1 - i } else { i };
+            let column = from[x..].iter().step_by(w);
+            if way == 1 { line.iter_mut().zip(column).for_each(|(o, p)| *o = *p) } else { line.iter_mut().rev().zip(column).for_each(|(o, p)| *o = *p) }
+        },
+    }
+    out
+}
+
+/// Finds and cuts out the person in one stream's pictures, one after the other.
+#[derive(Default)]
+pub struct PersonFinder {
+    runner: Runner,
+    way_up: WayUp,
+    /// The size the pictures are looked at in (person_net::grid).
+    grid: (usize, usize),
+    /// Y, U and V at the model's size and the mask, of this picture and the one before.
+    now: ([Vec<u8>; 3], Plane),
+    last: ([Vec<u8>; 3], Plane),
+    at: Option<(u64, (u32, u32), PersonCut)>,
+    /// What the model last said, and for how many pictures that has been used.
+    sure: Vec<u8>,
+    used: u32,
+    /// The last picture at a quarter of its size, for a blur to start from.
+    quarter: Option<([Vec<u8>; 3], (usize, usize))>,
+    /// How much of a pixel is person, as a line of Y, U and V (0 to 1 each) and an offset.
+    lines: Vec<[f32; 4]>,
+    /// The mask before the lines, for a blur that leaves the person out.
+    person: Plane,
+    /// Which pixels between four lines are all person, all room or in between, in runs along each row of them.
+    runs: Vec<Vec<Run>>,
+}
+
+/// Neighbouring gaps between lines, from `from` up to `to`, that are all room, all person or neither.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Run {
+    from: usize,
+    to: usize,
+    all: Option<bool>,
+}
+
+/// A picture's Y, U and V, chroma at the same size or half of it.
+#[derive(Clone, Copy)]
+pub struct Yuv<'a> {
+    pub planes: (&'a [u8], &'a [u8], &'a [u8]),
+    pub size: (usize, usize),
+    pub chroma: (usize, usize),
+}
+
+/// What goes behind the person, one for each plane of a picture.
+pub enum Behind<'a> {
+    /// A small plane, scaled up where it shows.
+    Small(Enlarged<'a>),
+    /// A plane of the picture's own size.
+    Whole(&'a [u8]),
+}
+
+/// One thread's place in a Behind.
+enum BehindRows<'a> {
+    Small(EnlargedRows<'a>),
+    Whole(&'a [u8], usize, usize),
+}
+
+impl BehindRows<'_> {
+    fn go_to(&mut self, y: usize) {
+        match self {
+            BehindRows::Small(rows) => rows.go_to(y),
+            BehindRows::Whole(_, w, at) => *at = y * *w,
+        }
+    }
+
+    fn write(&self, from: usize, out: &mut [u8]) {
+        match self {
+            BehindRows::Small(rows) => rows.write(from, out),
+            BehindRows::Whole(plane, _, at) => out.copy_from_slice(&plane[at + from..][..out.len()]),
+        }
+    }
+}
+
+/// Where the lines are for the pixels of a plane: how far each pixel is past the line before it, and the first pixel of each gap between two.
+struct Places {
+    size: (usize, usize),
+    /// How many lines there are across and down.
+    grid: (usize, usize),
+    along: Vec<f32>,
+    starts: Vec<usize>,
+}
+
+fn place(i: usize, n: usize, lines: usize) -> f32 {
+    (i as f32 + 0.5) * lines as f32 / n as f32 + 0.5
+}
+
+impl Places {
+    fn new((w, h): (usize, usize), grid: (usize, usize)) -> Places {
+        let mut starts = vec![w; grid.0 + 2];
+        (0..w).rev().for_each(|x| starts[place(x, w, grid.0) as usize] = x);
+        // A picture narrower than the lines leaves gaps with no pixel in them
+        (0..=grid.0).rev().for_each(|gap| starts[gap] = starts[gap].min(starts[gap + 1]));
+        Places { size: (w, h), grid, along: (0..w + LANES).map(|x| place(x, w, grid.0).fract()).collect(), starts }
+    }
+}
+
+/// A stretch of a row.
+enum Piece {
+    Person(Range<usize>),
+    Room(Range<usize>),
+    /// Along the person's edge, as gaps between lines and as pixels.
+    Edge(Run, Range<usize>),
+}
+
+/// How many pixels along the edge are worked out together.
+const LANES: usize = 8;
+
+/// A row's pixels along the edge: their colours, their lines and how much of each is person. A little longer than the row, so the last pixels go together too.
+struct EdgeRow {
+    colours: [Plane; 3],
+    lines: [Plane; 4],
+    share: Vec<u8>,
+}
+
+impl EdgeRow {
+    fn new(w: usize) -> EdgeRow {
+        EdgeRow { colours: std::array::from_fn(|_| vec![0.0; w + LANES]), lines: std::array::from_fn(|_| vec![0.0; w + LANES]), share: vec![0; w + LANES] }
+    }
+
+    fn colours(&mut self, at: &Range<usize>) -> [&mut [f32]; 3] {
+        self.colours.each_mut().map(|c| &mut c[at.clone()])
+    }
+}
+
+avx2_too! {
+    fn floats(from: &[u8], to: &mut [f32]) {
+        to.iter_mut().zip(from).for_each(|(o, v)| *o = f32::from(*v));
+    }
+}
+
+avx2_too! {
+    /// Each of a row's values twice, from pixel `start` on.
+    fn doubled(row: &[u8], start: usize, to: &mut [f32]) {
+        let odd = (start % 2).min(to.len());
+        let (first, to) = to.split_at_mut(odd);
+        first.fill(f32::from(row[start / 2]));
+        let row = &row[start.div_ceil(2)..];
+        let (pairs, last) = to.as_chunks_mut::<2>();
+        pairs.iter_mut().zip(row).for_each(|(pair, v)| *pair = [f32::from(*v); 2]);
+        if let ([last], Some(v)) = (last, row.get(pairs.len())) {
+            *last = f32::from(*v);
+        }
+    }
+}
+
+avx2_too! {
+    /// The lines between two rows of them, laid over the colours of a run of gaps.
+    fn shares(rows: [&[[f32; 4]]; 2], down: f32, run: Run, places: &Places, edge: &mut EdgeRow) {
+        let between = |i: usize| -> [f32; 4] { std::array::from_fn(|k| rows[0][i][k] + (rows[1][i][k] - rows[0][i][k]) * down) };
+        let mut after = between(run.from.saturating_sub(1));
+        for gap in run.from..run.to {
+            let before = after;
+            after = between(gap.min(places.grid.0 - 1));
+            for at in (places.starts[gap]..places.starts[gap + 1]).step_by(LANES) {
+                let along: &[f32; LANES] = places.along[at..].first_chunk().unwrap();
+                for (k, line) in edge.lines.iter_mut().enumerate() {
+                    let line: &mut [f32; LANES] = line[at..].first_chunk_mut().unwrap();
+                    for i in 0..LANES {
+                        line[i] = before[k] + (after[k] - before[k]) * along[i];
+                    }
+                }
+            }
+        }
+        let all = places.starts[run.from]..places.starts[run.to];
+        let [a, b, c, d] = edge.lines.each_ref().map(|l| &l[all.clone()]);
+        let [y, u, v] = edge.colours.each_ref().map(|l| &l[all.clone()]);
+        let share = &mut edge.share[all];
+        let n = share.len();
+        let (a, b, c, d, y, u, v) = (&a[..n], &b[..n], &c[..n], &d[..n], &y[..n], &u[..n], &v[..n]);
+        for i in 0..n {
+            share[i] = (d[i] * 255.0 + a[i] * y[i] + b[i] * u[i] + c[i] * v[i] + 0.5).clamp(0.0, 255.0) as i32 as u8;
+        }
+    }
+}
+
+avx2_too! {
+    /// The line's own pixels over the room's by how much person each is.
+    fn mix(line: &mut [u8], room: &[u8], share: &[u8]) {
+        for ((o, r), s) in line.iter_mut().zip(room).zip(share) {
+            let mixed = u16::from(*o) * u16::from(*s) + u16::from(*r) * (255 - u16::from(*s)) + 128;
+            *o = ((mixed + (mixed >> 8)) >> 8) as u8;
+        }
+    }
+}
+
+impl PersonFinder {
+    /// Finds the person in this picture. False when it's one that can't be read. `effort` is FrameContext's: with it raised the model looks at fewer pictures, while the cutout still follows the edges of every one.
+    pub fn find(&mut self, frame: &Frame, cut: &PersonCut, effort: u8) -> bool {
+        let quarter = (frame.width as usize / 4, frame.height as usize / 4);
+        let (gw, gh) = grid(frame.width as usize, frame.height as usize);
+        // One read of a big picture is enough for the model and the blur both
+        self.quarter = if quarter.0 >= gw && quarter.1 >= gh { small_yuv(frame, quarter.0, quarter.1).map(|planes| (planes, quarter)) } else { None };
+        let small = match &self.quarter {
+            Some((planes, (w, h))) => Some(planes.each_ref().map(|p| if *w < 2 * gw { resize_linear_fixed(p, *w, *h, 1, gw, gh) } else { resize_area(p, *w, *h, 1, gw, gh) })),
+            None => small_yuv(frame, gw, gh),
+        };
+        let Some(small) = small else { return false };
+        self.grid = (gw, gh);
+        std::mem::swap(&mut self.now, &mut self.last);
+        self.now.0 = small;
+        let size = (frame.width, frame.height);
+        let before = self.at.replace((frame.time_ns, size, *cut));
+        if before.is_some_and(|(_, of, _)| of != size) {
+            self.way_up = WayUp::default();
+        }
+        let follows = before.is_some_and(|(at, of, _)| of == size && frame.time_ns.checked_sub(at).is_some_and(|age| age < FOLLOWS_NS));
+        let moved = follows.then(|| self.moved());
+        self.used += 1;
+        if self.used < STILL_FRAMES && before.is_some_and(|(.., by)| by == *cut) && moved.as_ref().is_some_and(|m| m.iter().all(|m| *m < STILL)) {
+            self.now.1.clone_from(&self.last.1);
+            return true;
+        }
+        let calm = moved.as_ref().is_some_and(|m| (m.iter().filter(|m| **m >= MOVED).count() as f32) < CALM * PIXELS as f32);
+        if !follows || self.used > u32::from(effort.max(u8::from(calm))) {
+            self.look(frame.time_ns, follows);
+            self.used = 0;
+        }
+        self.now.1 = firm(&self.sure, self.grid.0);
+        if let Some(moved) = moved {
+            self.carry_over(&moved);
+        }
+        self.person = pulled_in(&decided(&self.now.1), self.grid.0, cut.pull_in);
+        self.fit(cut);
+        self.sort_runs();
+        true
+    }
+
+    /// Runs the model, the person stood up for it. A look at another way up that isn't better leaves the last answer, so the first picture gets none.
+    fn look(&mut self, now_ns: u64, follows: bool) {
+        let way = if follows { self.way_up.next(now_ns) } else { self.way_up.way() };
+        let (w, h) = self.grid;
+        let stood = if way % 2 == 1 { (h, w) } else { (w, h) };
+        let sure = self.runner.run(&turned::<3>(colours(&self.now.0), (w, h), way), stood);
+        if self.way_up.heard(way, certainty(&sure), now_ns) {
+            self.sure = turned::<1>(sure, stood, (4 - way) % 4);
+        }
+    }
+
+    /// By how many levels each pixel and its neighbours changed since the last picture, on average.
+    fn moved(&self) -> Plane {
+        let ([y, u, v], [ly, lu, lv]) = (&self.now.0, &self.last.0);
+        let luma = y.iter().zip(ly).map(|(a, b)| a.abs_diff(*b));
+        let colour = u.iter().zip(lu).zip(v.iter().zip(lv)).map(|((a, b), (c, d))| a.abs_diff(*b).max(c.abs_diff(*d)));
+        let own: Plane = luma.zip(colour).map(|(y, c)| f32::from(y).max(2.0 * f32::from(c))).collect();
+        let mut out = vec![0.0; PIXELS];
+        let (w, h) = self.grid;
+        let mut three = vec![0.0; w + 2];
+        for (row, line) in out.chunks_exact_mut(w).enumerate() {
+            let [above, at, below] = [row.saturating_sub(1), row, (row + 1).min(h - 1)].map(|r| &own[r * w..][..w]);
+            for ((o, a), (b, c)) in three[1..=w].iter_mut().zip(above).zip(at.iter().zip(below)) {
+                *o = a + b + c;
+            }
+            (three[0], three[w + 1]) = (three[1], three[w]);
+            for ((o, a), (b, c)) in line.iter_mut().zip(&three).zip(three[1..].iter().zip(&three[2..])) {
+                *o = (a + b + c) / 9.0;
+            }
+        }
+        out
+    }
+
+    /// The mask of the last picture stays where the picture stood still, so an edge doesn't shimmer.
+    fn carry_over(&mut self, moved: &[f32]) {
+        for ((now, last), moved) in self.now.1.iter_mut().zip(&self.last.1).zip(moved) {
+            *now += (last - *now) * 0.6 * (1.0 - (moved - STILL) / 6.0).clamp(0.0, 1.0);
+        }
+    }
+
+    /// The guided filter: around every pixel the mask as one line of the picture's Y, U and V.
+    fn fit(&mut self, cut: &PersonCut) {
+        let [y, u, v] = [(0, 1.0), (1, COLOUR), (2, COLOUR)].map(|(i, by)| self.now.0[i].iter().map(|p| f32::from(*p) * by / 255.0).collect::<Plane>());
+        let (m, w) = (&self.person, self.grid.0);
+        let mean = |a: &[f32]| mean(a, w);
+        let mean_of = |a: &[f32], b: &[f32]| mean_of(a, b, w);
+        let (my, mu, mv, mm) = (mean(&y), mean(&u), mean(&v), mean(m));
+        let with_mask = [mean_of(&y, m), mean_of(&u, m), mean_of(&v, m)];
+        let (yy, yu, yv) = (mean_of(&y, &y), mean_of(&y, &u), mean_of(&y, &v));
+        let (uu, uv, vv) = (mean_of(&u, &u), mean_of(&u, &v), mean_of(&v, &v));
+        let mut lines: [Plane; 4] = std::array::from_fn(|_| vec![0.0; PIXELS]);
+        for i in 0..PIXELS {
+            let share = mm[i];
+            // All person or all room around here: a level line
+            if share <= 1e-6 || share >= 1.0 - 1e-6 {
+                lines[3][i] = share;
+                continue;
+            }
+            let g = [my[i], mu[i], mv[i]];
+            let with: [f32; 3] = std::array::from_fn(|k| with_mask[k][i] - g[k] * share);
+            let (a, b, c) = ((yy[i] - g[0] * g[0]).max(0.0) + LEVEL, yu[i] - g[0] * g[1], yv[i] - g[0] * g[2]);
+            let (d, e, f) = ((uu[i] - g[1] * g[1]).max(0.0) + LEVEL, uv[i] - g[1] * g[2], (vv[i] - g[2] * g[2]).max(0.0) + LEVEL);
+            // The symmetric 3 x 3 inverse, by its cofactors
+            let (i0, i1, i2) = (d * f - e * e, c * e - b * f, b * e - c * d);
+            let det = (a * i0 + b * i1 + c * i2).max(1e-14);
+            let slope = [
+                i0 * with[0] + i1 * with[1] + i2 * with[2],
+                i1 * with[0] + (a * f - c * c) * with[1] + (b * c - a * e) * with[2],
+                i2 * with[0] + (b * c - a * e) * with[1] + (a * d - b * b) * with[2],
+            ].map(|s| s / det);
+            lines[3][i] = share - (0..3).map(|k| slope[k] * g[k]).sum::<f32>();
+            (lines[0][i], lines[1][i], lines[2][i]) = (slope[0], slope[1], slope[2]);
+        }
+        let [ly, lu, lv, lw] = lines.map(|l| mean(&l));
+        let soft = (cut.soft > 0.0).then(|| mean(&mm));
+        let steep = 1.0 / (cut.ramp.1 - cut.ramp.0);
+        // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
+        let (inner, outer) = range_near(m, w);
+        self.lines.clear();
+        self.lines.extend((0..PIXELS).map(|i| {
+            let line = if outer[i] <= 0.05 || inner[i] >= 0.95 {
+                [0.0, 0.0, 0.0, inner[i].round()]
+            } else {
+                [ly[i] * steep, lu[i] * COLOUR * steep, lv[i] * COLOUR * steep, (lw[i] - cut.ramp.0) * steep]
+            };
+            match &soft {
+                None => line,
+                Some(soft) => {
+                    let kept = line.map(|v| v * (1.0 - cut.soft));
+                    [kept[0], kept[1], kept[2], kept[3] + soft[i] * cut.soft]
+                }
+            }
+        }));
+    }
+
+    /// Sorts the gaps between the lines, so only the pixels along an edge are worked out one by one.
+    fn sort_runs(&mut self) {
+        // The least and most a line can give for any colour
+        let reach: Vec<(f32, f32)> = self.lines.iter().map(|l| l[..3].iter().fold((l[3], l[3]), |(low, high), s| (low + s.min(0.0), high + s.max(0.0)))).collect();
+        let (w, h) = self.grid;
+        self.runs.resize_with(h + 1, Vec::new);
+        for (row, runs) in self.runs.iter_mut().enumerate() {
+            runs.clear();
+            let rows = [row.saturating_sub(1), row.min(h - 1)].map(|r| &reach[r * w..][..w]);
+            for gap in 0..=w {
+                let corners = [gap.saturating_sub(1), gap.min(w - 1)];
+                let every = |test: fn(&(f32, f32)) -> bool| rows.iter().all(|r| corners.iter().all(|&c| test(&r[c])));
+                let all = if every(|r| r.1 <= 0.0) { Some(false) } else if every(|r| r.0 >= 1.0) { Some(true) } else { None };
+                match runs.last_mut().filter(|r| r.all == all) {
+                    Some(run) => run.to = gap + 1,
+                    None => runs.push(Run { from: gap, to: gap + 1, all }),
+                }
+            }
+        }
+    }
+
+    /// The last picture as R, G, B at w x h.
+    pub fn small_rgb(&self, frame: &Frame, w: usize, h: usize) -> Option<Vec<u8>> {
+        let Some((planes, (qw, qh))) = self.quarter.as_ref().filter(|(_, (qw, qh))| w <= *qw && h <= *qh) else { return small_rgb(frame, w, h, false) };
+        Some(yuv_to_rgb(&planes.each_ref().map(|p| resize_area(p, *qw, *qh, 1, w, h)), w, h))
+    }
+
+    /// Puts what goes behind the person into an I420 picture's own planes, wherever the last one found isn't in front. The person's own pixels aren't touched.
+    pub fn lay_behind(&self, frame: &mut Frame, behind: &[Behind; 3]) {
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+        let data = frame.data_mut();
+        let (luma, chroma) = data.split_at_mut(w * h);
+        // What the edges are told by, while the planes themselves change
+        let mut own = spare_bytes(cw * ch * 2);
+        own.copy_from_slice(&chroma[..cw * ch * 2]);
+        let (own_u, own_v) = own.split_at(cw * ch);
+        for (plane, behind) in chroma[..cw * ch * 2].chunks_exact_mut(cw * ch).zip(&behind[1..]) {
+            self.lay_plane(plane, &Places::new((cw, ch), self.grid), behind, |y, _, at, [oy, ou, ov]| {
+                let (top, below) = (y * 2 * w, (y * 2 + 1).min(h - 1) * w);
+                // An odd width's last pixel has no neighbour to its right
+                let pairs = |row: usize| luma[row + at.start * 2..(row + at.end * 2).min(row + w)].chunks(2).map(|p| u16::from(p[0]) + u16::from(p[p.len() - 1]));
+                oy.iter_mut().zip(pairs(top).zip(pairs(below))).for_each(|(o, (a, b))| *o = f32::from(a + b) / 4.0);
+                floats(&own_u[y * cw..][at.clone()], ou);
+                floats(&own_v[y * cw..][at], ov);
+            });
+        }
+        self.lay_plane(luma, &Places::new((w, h), self.grid), &behind[0], |y, line, at, [oy, ou, ov]| {
+            floats(&line[at.clone()], oy);
+            doubled(&own_u[y / 2 * cw..][..cw], at.start, ou);
+            doubled(&own_v[y / 2 * cw..][..cw], at.start, ov);
+        });
+        keep_bytes(own);
+    }
+
+    /// `lay_behind` for one plane; `colours` gives a stretch of a row's Y, U and V, told what the plane has in that row.
+    fn lay_plane(&self, plane: &mut [u8], places: &Places, behind: &Behind, colours: impl Fn(usize, &[u8], Range<usize>, [&mut [f32]; 3]) + Sync) {
+        let (w, _) = places.size;
+        over_bands(plane, w, |first, part| {
+            let mut rows = match behind {
+                Behind::Small(small) => BehindRows::Small(small.rows()),
+                Behind::Whole(plane) => BehindRows::Whole(plane, w, 0),
+            };
+            let (mut room, mut edge) = (vec![0; w], EdgeRow::new(w));
+            for (y, line) in (first..).zip(part.chunks_exact_mut(w)) {
+                rows.go_to(y);
+                self.along_row(places, y, |piece| match piece {
+                    Piece::Person(_) => {}
+                    Piece::Room(at) => rows.write(at.start, &mut line[at]),
+                    Piece::Edge(run, at) => {
+                        rows.write(at.start, &mut room[at.clone()]);
+                        colours(y, line, at.clone(), edge.colours(&at));
+                        self.edge_shares(places, y, run, &mut edge);
+                        mix(&mut line[at.clone()], &room[at.clone()], &edge.share[at]);
+                    }
+                });
+            }
+        });
+    }
+
+    /// Goes along a row of a plane from left to right.
+    fn along_row(&self, places: &Places, y: usize, mut each: impl FnMut(Piece)) {
+        for run in &self.runs[place(y, places.size.1, places.grid.1) as usize] {
+            let pixels = places.starts[run.from]..places.starts[run.to];
+            each(match run.all {
+                _ if pixels.is_empty() => continue,
+                Some(true) => Piece::Person(pixels),
+                Some(false) => Piece::Room(pixels),
+                None => Piece::Edge(*run, pixels),
+            });
+        }
+    }
+
+    /// How much person each pixel of a run along the edge is, by its colours in `edge`.
+    fn edge_shares(&self, places: &Places, y: usize, run: Run, edge: &mut EdgeRow) {
+        let (w, h) = places.grid;
+        let at = place(y, places.size.1, h);
+        let row = at as usize;
+        let rows = [row.saturating_sub(1), row.min(h - 1)].map(|r| &self.lines[r * w..][..w]);
+        shares(rows, at.fract(), run, places, edge);
+    }
+
+    /// How much of each pixel is person (0 to 255) in the last picture at any size, given its own colours there.
+    pub fn share(&self, picture: Yuv) -> Vec<u8> {
+        let ((ys, us, vs), (w, h), (cw, _)) = (picture.planes, picture.size, picture.chroma);
+        let mut out = spare_bytes(w * h);
+        let places = Places::new((w, h), self.grid);
+        over_bands(&mut out, w, |first, part| {
+            let mut edge = EdgeRow::new(w);
+            for (y, line) in (first..).zip(part.chunks_exact_mut(w)) {
+                self.along_row(&places, y, |piece| match piece {
+                    Piece::Person(at) => line[at].fill(255),
+                    Piece::Room(at) => line[at].fill(0),
+                    Piece::Edge(run, at) => {
+                        let [oy, ou, ov] = edge.colours(&at);
+                        floats(&ys[y * w..][at.clone()], oy);
+                        for (from, to) in [(us, ou), (vs, ov)] {
+                            if cw == w {
+                                floats(&from[y * cw..][at.clone()], to);
+                            } else {
+                                doubled(&from[y / 2 * cw..][..cw], at.start, to);
+                            }
+                        }
+                        self.edge_shares(&places, y, run, &mut edge);
+                        line[at.clone()].copy_from_slice(&edge.share[at]);
+                    }
+                });
+            }
+        });
+        out
+    }
+
+    /// `share` for the frame shrunk to w x h.
+    pub fn share_at(&self, frame: &Frame, w: usize, h: usize) -> Option<Vec<u8>> {
+        let [y, u, v] = small_yuv(frame, w, h)?;
+        Some(self.share(Yuv { planes: (&y, &u, &v), size: (w, h), chroma: (w, h) }))
+    }
+
+    /// How much of each pixel of the small picture is person, 0 to 255, and its size, for a blur that leaves the person out.
+    pub fn person(&self) -> (Vec<u8>, (usize, usize)) {
+        (self.person.iter().map(|m| (m * 255.0 + 0.5) as u8).collect(), self.grid)
+    }
+}
+
+/// R, G and B as BT.601 limited reads them.
+fn colours([y, u, v]: &[Vec<u8>; 3]) -> Vec<u8> {
+    let mut out = vec![0; y.len() * 3];
+    for (o, ((y, u), v)) in out.as_chunks_mut::<3>().0.iter_mut().zip(y.iter().zip(u).zip(v)) {
+        let (c, u, v) = (1.164383 * (f32::from(*y) - 16.0), f32::from(*u) - 128.0, f32::from(*v) - 128.0);
+        *o = [c + 1.596027 * v, c - 0.391762 * u - 0.812968 * v, c + 2.017232 * u].map(|v| (v + 0.5) as u8);
+    }
+    out
+}
+
+/// The model's word made solid inside a body and nothing where it is only guessing (vision's firm_mask), 0 to 1.
+fn firm(sure: &[u8], w: usize) -> Plane {
+    let marked = |least: u8| sure.iter().map(|&v| f32::from(u8::from(v >= least))).collect::<Plane>();
+    // Twice nine across reaches eight pixels each way
+    let near = nine(&nine(&marked(200), w, false), w, false);
+    let some = nine(&marked(40), w, false);
+    sure.iter().zip(near.iter().zip(&some)).map(|(&v, (&near, &some))| match v {
+        0..20 => 0.0,
+        40.. if near > 0.0 && some / 81.0 >= 0.85 => 1.0,
+        _ => f32::from(v) / 255.0,
+    }).collect()
+}
+
+avx2_too! {
+    /// The mask with what is only half sure made one or the other, softly.
+    fn decided(mask: &[f32]) -> Plane {
+        mask.iter().map(|m| ((m - DECIDED.0) / (DECIDED.1 - DECIDED.0)).clamp(0.0, 1.0)).map(|v| v * v * (3.0 - 2.0 * v)).collect()
+    }
+}
+
+avx2_too! {
+    /// The least and the most of each pixel and the eight around it.
+    fn range_near(mask: &[f32], w: usize) -> (Plane, Plane) {
+        let (mut least, mut most) = (vec![0.0f32; mask.len()], vec![0.0f32; mask.len()]);
+        let (mut low, mut high) = (vec![0.0f32; w + 2], vec![0.0f32; w + 2]);
+        let less = |a: f32, b: f32| if a < b { a } else { b };
+        let more = |a: f32, b: f32| if a > b { a } else { b };
+        let last = mask.len() / w - 1;
+        for (row, (least, most)) in least.chunks_exact_mut(w).zip(most.chunks_exact_mut(w)).enumerate() {
+            let [above, at, below] = [row.saturating_sub(1), row, (row + 1).min(last)].map(|r| &mask[r * w..][..w]);
+            for (((l, h), a), (b, c)) in low[1..=w].iter_mut().zip(&mut high[1..=w]).zip(above).zip(at.iter().zip(below)) {
+                (*l, *h) = (less(less(*a, *b), *c), more(more(*a, *b), *c));
+            }
+            (low[0], low[w + 1], high[0], high[w + 1]) = (low[1], low[w], high[1], high[w]);
+            for ((o, a), (b, c)) in least.iter_mut().zip(&low).zip(low[1..].iter().zip(&low[2..])) {
+                *o = less(less(*a, *b), *c);
+            }
+            for ((o, a), (b, c)) in most.iter_mut().zip(&high).zip(high[1..].iter().zip(&high[2..])) {
+                *o = more(more(*a, *b), *c);
+            }
+        }
+        (least, most)
+    }
+}
+
+/// The mask with its border `by` pixels further in.
+fn pulled_in(mask: &[f32], w: usize, by: f32) -> Plane {
+    if by <= 0.0 {
+        return mask.to_vec();
+    }
+    let whole = by.floor() as usize;
+    let inner = least(mask, w, whole);
+    if by.fract() == 0.0 {
+        return inner;
+    }
+    let past = 1.0 - by.fract();
+    inner.iter().zip(least(mask, w, whole + 1)).map(|(a, b)| a.min(b + (1.0 - b) * past)).collect()
+}
+
+/// The least of the pixels within `reach` each way.
+fn least(mask: &[f32], w: usize, reach: usize) -> Plane {
+    let mut across = mask.to_vec();
+    for (line, own) in across.chunks_exact_mut(w).zip(mask.chunks_exact(w)) {
+        for by in 1..=reach {
+            line[by..].iter_mut().zip(own).for_each(|(o, v)| *o = o.min(*v));
+            line.iter_mut().zip(&own[by..]).for_each(|(o, v)| *o = o.min(*v));
+        }
+    }
+    let mut out = across.clone();
+    for by in 1..=reach {
+        out[by * w..].iter_mut().zip(&across).for_each(|(o, v)| *o = o.min(*v));
+        out.iter_mut().zip(&across[by * w..]).for_each(|(o, v)| *o = o.min(*v));
+    }
+    out
+}
+
+avx2_too! {
+    /// The sum of the 9 x 9 pixels around each one; past the picture's edge its last pixels again, or nothing.
+    fn nine(of: &[f32], w: usize, repeat: bool) -> Plane {
+        let h = of.len() / w;
+        let mut across = vec![0.0; (h + 8) * w];
+        let mut wide = vec![0.0f32; w + 8];
+        let mut three = vec![0.0f32; w + 6];
+        for (line, own) in across[4 * w..].chunks_exact_mut(w).zip(of.chunks_exact(w)) {
+            wide[4..w + 4].copy_from_slice(own);
+            if repeat {
+                wide[..4].fill(own[0]);
+                wide[w + 4..].fill(own[w - 1]);
+            }
+            for ((o, a), (b, c)) in three.iter_mut().zip(&wide).zip(wide[1..].iter().zip(&wide[2..])) {
+                *o = a + b + c;
+            }
+            for ((o, a), (b, c)) in line.iter_mut().zip(&three).zip(three[3..].iter().zip(&three[6..])) {
+                *o = a + b + c;
+            }
+        }
+        if repeat {
+            for row in 0..4 {
+                across.copy_within(4 * w..5 * w, row * w);
+                across.copy_within((h + 3) * w..(h + 4) * w, (h + 4 + row) * w);
+            }
+        }
+        // Threes of rows, then threes of those, in the same memory: a sum only needs rows below it
+        for (apart, rows) in [(1, h + 6), (3, h)] {
+            for row in 0..rows {
+                let (own, below) = across[row * w..].split_at_mut(w);
+                let (one, two) = (&below[(apart - 1) * w..][..w], &below[(2 * apart - 1) * w..][..w]);
+                // Sixteen at a time, copied, so the compiler sees that the rows never overlap
+                for ((o, &a), &b) in own.as_chunks_mut::<16>().0.iter_mut().zip(one.as_chunks::<16>().0).zip(two.as_chunks::<16>().0) {
+                    *o = std::array::from_fn(|i| o[i] + a[i] + b[i]);
+                }
+            }
+        }
+        across.truncate(PIXELS);
+        across
+    }
+}
+
+avx2_too! {
+    /// The mean of a times b over the 9 x 9 pixels around each one.
+    fn mean_of(a: &[f32], b: &[f32], w: usize) -> Plane {
+        let mut sums = nine(&a.iter().zip(b).map(|(a, b)| a * b).collect::<Plane>(), w, true);
+        sums.iter_mut().for_each(|v| *v /= 81.0);
+        sums
+    }
+}
+
+fn mean(a: &[f32], w: usize) -> Plane {
+    let mut sums = nine(a, w, true);
+    sums.iter_mut().for_each(|v| *v /= 81.0);
+    sums
+}
+
+#[cfg(test)]
+#[path = "person_cut_tests.rs"]
+mod tests;

@@ -9,6 +9,7 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
+use telescope_core::testing::free_port;
 use telescope_media::FfmpegMedia;
 
 const PICTURES: usize = 12;
@@ -41,14 +42,6 @@ fn sender_ready(protocol: &str) -> Option<&'static str> {
         return None;
     }
     Some(encoder)
-}
-
-fn free_tcp_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}
-
-fn free_udp_port() -> u16 {
-    UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
 fn sender(encoder: &str, seconds: u32, codec_args: &[&str], output: &[&str]) -> Child {
@@ -290,6 +283,143 @@ fn rtsp_is_pulled_over_tcp_and_stops_cleanly() {
     server.join().unwrap();
 }
 
+/// An RTSP server for a camera that only does UDP: it answers a SETUP asking for TCP with 461 and one asking for UDP with the clip's
+/// pictures sent to the client's port. It serves connections until `stop` is set and counts the SETUPs of each kind.
+fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>, tcp_setups: Arc<AtomicUsize>, udp_setups: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        use std::io::{Read, Write};
+        listener.set_nonblocking(true).unwrap();
+        let sets: Vec<Vec<u8>> = nals(&units[0]).into_iter().filter(|n| matches!(n[0] & 0x1f, 7 | 8)).map(<[u8]>::to_vec).collect();
+        let sprop = sets.iter().map(|s| base64(s)).collect::<Vec<_>>().join(",");
+        let sdp = format!("v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=Test\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\n\
+                           a=fmtp:96 packetization-mode=1;sprop-parameter-sets={sprop}\r\na=control:track1\r\n");
+        let media = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let media_port = media.local_addr().unwrap().port();
+        let mut senders = Vec::new();
+        while !stop.load(Ordering::Acquire) {
+            let Ok((mut socket, _)) = listener.accept() else {
+                thread::sleep(Duration::from_millis(20));
+                continue;
+            };
+            socket.set_nonblocking(false).unwrap();
+            socket.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+            let mut pending = Vec::new();
+            let mut client_port = 0u16;
+            'connection: while !stop.load(Ordering::Acquire) {
+                let mut chunk = [0u8; 2048];
+                match socket.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => pending.extend_from_slice(&chunk[..n]),
+                    Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+                    Err(_) => break,
+                }
+                while let Some(at) = pending.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let request = String::from_utf8_lossy(&pending[..at]).into_owned();
+                    pending.drain(..at + 4);
+                    let cseq = request.lines().find_map(|l| l.strip_prefix("CSeq:")).unwrap_or("0").trim().to_string();
+                    let (mut status, mut extra, mut body) = ("200 OK", String::new(), String::new());
+                    match request.split(' ').next().unwrap_or("") {
+                        "OPTIONS" => extra.push_str("Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN\r\n"),
+                        "DESCRIBE" => {
+                            extra.push_str(&format!("Content-Type: application/sdp\r\nContent-Length: {}\r\n", sdp.len()));
+                            body = sdp.clone();
+                        }
+                        "SETUP" => {
+                            let transport = request.lines().find_map(|l| l.strip_prefix("Transport:")).unwrap_or("").to_string();
+                            if transport.contains("/TCP") {
+                                tcp_setups.fetch_add(1, Ordering::AcqRel);
+                                status = "461 Unsupported Transport";
+                            } else {
+                                udp_setups.fetch_add(1, Ordering::AcqRel);
+                                let ports = transport.split("client_port=").nth(1).unwrap_or("0-0");
+                                client_port = ports.split(['-', ';']).next().unwrap_or("0").trim().parse().unwrap_or(0);
+                                extra.push_str(&format!("Transport: RTP/AVP;unicast;client_port={client_port}-{};server_port={media_port}-{}\r\nSession: 4242\r\n", client_port + 1, media_port + 1));
+                            }
+                        }
+                        "PLAY" => {
+                            extra.push_str("Session: 4242\r\nRange: npt=0.000-\r\n");
+                            let (units, media, stop) = (units.clone(), media.try_clone().unwrap(), stop.clone());
+                            senders.push(thread::spawn(move || {
+                                let mut sequence = 0u16;
+                                for (n, unit) in units.iter().enumerate() {
+                                    if stop.load(Ordering::Acquire) {
+                                        return;
+                                    }
+                                    for packet in packetize(unit, n as u32 * 3000, &mut sequence) {
+                                        let _ = media.send_to(&packet[4..], ("127.0.0.1", client_port));
+                                    }
+                                    thread::sleep(FRAME);
+                                }
+                            }));
+                        }
+                        "TEARDOWN" => {
+                            let _ = socket.write_all(format!("RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\n\r\n").as_bytes());
+                            break 'connection;
+                        }
+                        _ => {}
+                    }
+                    if socket.write_all(format!("RTSP/1.0 {status}\r\nCSeq: {cseq}\r\n{extra}\r\n{body}").as_bytes()).is_err() {
+                        break 'connection;
+                    }
+                }
+            }
+        }
+        for sender in senders {
+            let _ = sender.join();
+        }
+    })
+}
+
+/// A camera that answers TCP with 461 is read over UDP after one more try, and the next open goes straight there.
+#[test]
+fn a_camera_that_refuses_tcp_is_read_over_udp_and_remembered() {
+    let Some(encoder) = sender_ready("rtp") else { return };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (stop, tcp, udp) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::default()), Arc::new(AtomicUsize::default()));
+    let server = udp_only_rtsp_server(listener, clip(encoder, 300), stop.clone(), tcp.clone(), udp.clone());
+    let notes = NetworkNotes::default();
+    let stream = NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") };
+    assert!(!notes.rtsp_udp());
+    let open = |notes: &NetworkNotes| open_in_thread_with(stream.clone(), OpenStop::default(), notes.clone());
+    read_pictures_then_stop(opened(&open(&notes), 30));
+    assert!(notes.rtsp_udp(), "UDP is remembered");
+    assert_eq!((tcp.load(Ordering::Acquire), udp.load(Ordering::Acquire)), (1, 1), "one TCP SETUP, then one over UDP");
+    // The second open doesn't ask for TCP again
+    read_pictures_then_stop(opened(&open(&notes), 30));
+    assert_eq!((tcp.load(Ordering::Acquire), udp.load(Ordering::Acquire)), (1, 2));
+    stop.store(true, Ordering::Release);
+    server.join().unwrap();
+}
+
+/// A camera that works over TCP is never asked for UDP, and a refused path doesn't count as refusing TCP.
+#[test]
+fn a_camera_that_takes_tcp_stays_on_tcp() {
+    let Some(encoder) = sender_ready("rtp") else { return };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let server = rtsp_server(listener, clip(encoder, 150), stop.clone(), FRAME, Arc::default());
+    let notes = NetworkNotes::default();
+    let rx = open_in_thread_with(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default(), notes.clone());
+    read_pictures_then_stop(opened(&rx, 20));
+    assert!(!notes.rtsp_udp());
+    stop.store(true, Ordering::Release);
+    server.join().unwrap();
+}
+
+/// A camera that takes the connection and never answers is asked once a try, not once for every way it could have refused.
+#[test]
+fn a_camera_that_never_answers_is_asked_once() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let rx = open_in_thread(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default());
+    assert!(rx.recv_timeout(Duration::from_secs(20)).expect("an answer in time").is_err());
+    listener.set_nonblocking(true).unwrap();
+    let asked = std::iter::from_fn(|| listener.accept().ok()).count();
+    assert_eq!(asked, 1);
+}
+
 /// The last coded slice, which tells one picture's packet from another's.
 fn last_slice(unit: &[u8]) -> &[u8] {
     nals(unit).into_iter().rfind(|n| matches!(n[0] & 0x1f, 1 | 5)).expect("a slice")
@@ -354,7 +484,7 @@ fn an_rtsp_server_that_hangs_up_ends_the_feed() {
 #[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn srt_is_listened_for_and_stops_cleanly() {
     let Some(encoder) = sender_ready("srt") else { return };
-    let port = free_udp_port();
+    let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, open.clone());
     let done = Arc::new(AtomicBool::new(false));
@@ -368,7 +498,7 @@ fn srt_is_listened_for_and_stops_cleanly() {
 #[test]
 fn rtmp_takes_one_publish_and_stops_cleanly() {
     let Some(encoder) = sender_ready("rtmp") else { return };
-    let port = free_tcp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let publisher = keep_sending(encoder, 20, &[], vec!["-f".into(), "flv".into(), format!("rtmp://127.0.0.1:{port}/anything/some-key")], done.clone());
@@ -378,11 +508,36 @@ fn rtmp_takes_one_publish_and_stops_cleanly() {
     publisher.join().unwrap();
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn programs_started_while_rtmp_opens_dont_make_its_port_look_taken() {
+    let done = AtomicBool::new(false);
+    thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| while !done.load(Ordering::Acquire) {
+                let _ = Command::new("true").status();
+            });
+        }
+        let ends: Vec<_> = (0..40).map(|_| {
+            let port = free_port();
+            // Any copy of the listener that found the port is gone by then
+            thread::sleep(Duration::from_millis(10));
+            let open = OpenStop::default();
+            let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
+            thread::sleep(Duration::from_millis(20));
+            open.stop();
+            rx.recv_timeout(Duration::from_secs(5)).expect("the stop ended the wait").map(|_| ())
+        }).collect();
+        done.store(true, Ordering::Release);
+        assert!(ends.iter().all(|end| *end == Err(NetworkError::Stopped)), "{ends:?}");
+    });
+}
+
 #[test]
 fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
     let Some(encoder) = sender_ready("rtmp") else { return };
     // The sender ends after 2 seconds of pictures
-    let port = free_tcp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let publisher = keep_sending(encoder, 2, &[], vec!["-f".into(), "flv".into(), format!("rtmp://127.0.0.1:{port}/live/key")], done.clone());
@@ -400,7 +555,7 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
     drop(feed);
 
     // Waiting for a sender that never comes: a stop ends it and the port is free again
-    let port = free_tcp_port();
+    let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
     thread::sleep(Duration::from_millis(500));
@@ -418,7 +573,7 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
 #[test]
 fn video_that_is_not_h264_is_refused_by_name() {
     let Some(encoder) = sender_ready("srt") else { return };
-    let port = free_udp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let caller = keep_sending(encoder, 20, &["-c:v", "mpeg2video", "-pix_fmt", "yuv420p"], vec!["-f".into(), "mpegts".into(), format!("srt://127.0.0.1:{port}?mode=caller")], done.clone());
@@ -432,7 +587,7 @@ fn video_that_is_not_h264_is_refused_by_name() {
 
 #[test]
 fn an_address_nobody_answers_fails_without_hanging() {
-    let port = free_tcp_port();
+    let port = free_port();
     let begin = Instant::now();
     let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/none") }, &OpenStop::default(), &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::Failed(_))), "{:?}", result.map(|_| ()));
@@ -497,7 +652,7 @@ fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNote
 #[test]
 fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
     let Some(encoder) = sender_ready("rtmp") else { return };
-    let port = free_tcp_port();
+    let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
     thread::sleep(Duration::from_millis(500));
@@ -516,7 +671,7 @@ fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
 #[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
     let Some(encoder) = sender_ready("srt") else { return };
-    let port = free_udp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     thread::sleep(Duration::from_millis(500));
     let noise = UdpSocket::bind("127.0.0.1:0").unwrap();
@@ -536,7 +691,7 @@ fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_wh
     // 2 seconds at 320x240 and then pictures wider than the limit, one stream the sender copies as it is
     let mut data = encoded_clip(encoder, "320x240", 2, "mpegts", &[]);
     data.extend(encoded_clip(encoder, "4112x64", 2, "mpegts", &[]));
-    let port = free_udp_port();
+    let port = free_port();
     let notes = NetworkNotes::default();
     let rx = open_in_thread_with(NetworkStream::SrtListen { port }, OpenStop::default(), notes.clone());
     let done = Arc::new(AtomicBool::new(false));
@@ -598,7 +753,7 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("two.flv");
     std::fs::write(&file, join_flv(&first, &second)).unwrap();
-    let port = free_tcp_port();
+    let port = free_port();
     let rx = open_in_thread(NetworkStream::RtmpListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
     let args = ["-i", file.to_str().unwrap(), "-c", "copy", "-an", "-f", "flv"].map(String::from).into_iter().chain([format!("rtmp://127.0.0.1:{port}/live/key")]).collect();
@@ -642,4 +797,166 @@ fn a_port_another_program_holds_is_said_so() {
     });
     let result = FfmpegMedia.open_network_stream(&NetworkStream::RtmpListen { port }, &stop, &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::PortInUse(p)) if p == port), "{:?}", result.map(|_| ()));
+}
+
+/// One transport packet of one picture never arrives: every picture shown is still right, and the ones up to the next keyframe are left out.
+#[test]
+#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
+fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
+    use std::io::Write;
+    let Some(encoder) = sender_ready("srt") else { return };
+    // A keyframe every 15 pictures, and one packet of number 50 missing
+    let units = clip(encoder, 100);
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let pictures: Vec<_> = units.iter().map(|unit| {
+        let ended = [unit, &ACCESS_UNIT_DELIMITER[..]].concat();
+        decoder.decode(&Packet { data: ended, time_ns: 0 }).newest.expect("a picture for every unit").data
+    }).collect();
+    let mut muxer = ffmpeg().args(["-loglevel", "error", "-framerate", "30", "-f", "h264", "-i", "-", "-c", "copy", "-f", "mpegts", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let (mut to_muxer, all) = (muxer.stdin.take().unwrap(), units.concat());
+    let writer = thread::spawn(move || to_muxer.write_all(&all));
+    let mut data = muxer.wait_with_output().unwrap().stdout;
+    writer.join().unwrap().unwrap();
+    // The video has the first id a track gets, and each picture's first packet a mark
+    let video: Vec<(usize, bool)> = data.chunks(188).enumerate().filter(|(_, p)| p[1] & 0x1f == 1 && p[2] == 0).map(|(n, p)| (n, p[1] & 0x40 != 0)).collect();
+    let first = video.iter().enumerate().filter(|(_, (_, starts))| *starts).nth(50).unwrap().0;
+    assert!(!video[first + 1].1, "picture 50 has a second packet");
+    let lost = video[first + 1].0 * 188;
+    data.drain(lost..lost + 188);
+
+    let port = free_port();
+    let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+    let sender = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(400));
+        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
+            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        // At the speed of a live stream, since SRT drops what comes late
+        for part in data.chunks(data.len() / 200 + 1) {
+            let _ = pipe.write_all(part);
+            thread::sleep(FRAME / 2);
+        }
+        drop(pipe);
+        child.wait().unwrap();
+    });
+    let mut feed = opened(&rx, 20);
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let mut shown = Vec::new();
+    // Not to the end, where the last picture may come in part
+    while shown.last() != Some(&90) {
+        let read = feed.read().expect("a picture");
+        let number = units.iter().position(|unit| last_slice(unit) == last_slice(&read.data)).unwrap_or_else(|| panic!("a damaged picture after {shown:?}"));
+        let picture = decoder.decode(&read).newest.expect("a picture").data;
+        assert!(picture == pictures[number], "picture {number} is shown wrong");
+        shown.push(number);
+    }
+    drop(feed);
+    sender.join().unwrap();
+    // Picture 49 goes too, since FFmpeg hands it on together with the damaged one
+    assert!((40..49).chain(60..=90).all(|n| shown.contains(&n)), "{shown:?}");
+    assert!((50..60).all(|n| !shown.contains(&n)), "{shown:?}");
+}
+
+/// Connects to the RTMP listener at `port` from this address and starts publishing `flv` at its speed, with no answer looked at.
+fn publish_by_hand(from: &str, port: u16, flv: &[u8], tags: usize) -> std::io::Result<std::net::TcpStream> {
+    use std::io::{Read, Write};
+    let socket = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None)?;
+    socket.bind(&format!("{from}:0").parse::<std::net::SocketAddr>().unwrap().into())?;
+    socket.connect(&format!("127.0.0.1:{port}").parse::<std::net::SocketAddr>().unwrap().into())?;
+    let mut s = std::net::TcpStream::from(socket);
+    s.write_all(&[&[3u8][..], &[0; 1536]].concat())?;
+    let mut answer = vec![0; 1 + 2 * 1536];
+    s.read_exact(&mut answer)?;
+    s.write_all(&answer[1..1537])?;
+    let mut answers = s.try_clone()?;
+    thread::spawn(move || std::io::copy(&mut answers, &mut std::io::sink()));
+    let text = |t: &str| [&[2u8][..], &(t.len() as u16).to_be_bytes(), t.as_bytes()].concat();
+    let number = |n: f64| [&[0u8][..], &n.to_be_bytes()].concat();
+    let connect = [text("connect"), number(1.0), vec![3, 0, 0, 9]].concat();
+    let create = [text("createStream"), number(2.0), vec![5]].concat();
+    let publish = [text("publish"), number(3.0), vec![5], text("telescope"), text("live")].concat();
+    s.write_all(&[rtmp_head(&[2], 0, 4, 1), (1u32 << 20).to_be_bytes().to_vec()].concat())?;
+    for command in [connect, create, publish] {
+        s.write_all(&[rtmp_head(&[3], 0, command.len(), 20), command].concat())?;
+        thread::sleep(Duration::from_millis(50));
+    }
+    // A moment of silence, since FFmpeg's probing waits for a sound track
+    s.write_all(&[rtmp_head(&[4], 0, 161, 8), vec![0x82], vec![0xff; 160]].concat())?;
+    let mut at = 13;
+    for _ in 0..tags {
+        let size = u32::from_be_bytes([0, flv[at + 1], flv[at + 2], flv[at + 3]]) as usize;
+        let time = u32::from_be_bytes([flv[at + 7], flv[at + 4], flv[at + 5], flv[at + 6]]);
+        s.write_all(&[&rtmp_head(&[6], time, size, flv[at])[..], &flv[at + 11..at + 11 + size]].concat())?;
+        at += 11 + size + 4;
+        thread::sleep(FRAME);
+    }
+    Ok(s)
+}
+
+/// A whole chunk header for the channel these bytes name.
+fn rtmp_head(channel: &[u8], time: u32, size: usize, kind: u8) -> Vec<u8> {
+    [channel, &time.to_be_bytes()[1..], &(size as u32).to_be_bytes()[1..], &[kind, 1, 0, 0, 0]].concat()
+}
+
+/// A stream over the memory limit ends, and its sender then leaves the port to another one.
+#[cfg(not(target_os = "macos"))] // which has no second loopback address
+#[test]
+fn an_rtmp_stream_over_the_memory_limit_ends_and_another_sender_gets_in() {
+    use std::io::Write;
+    let Some(encoder) = sender_ready("rtmp") else { return };
+    let flv = encoded_clip(encoder, "320x240", 3, "flv", &[]);
+    let port = free_port();
+    let notes = NetworkNotes::default();
+    let rx = open_in_thread_with(NetworkStream::RtmpListen { port }, OpenStop::default(), notes.clone());
+    thread::sleep(Duration::from_millis(300));
+    let first = thread::spawn(move || {
+        let mut first = publish_by_hand("127.0.0.2", port, &flv, 80).expect("the listener is up");
+        for channel in 0..3 {
+            let _ = first.write_all(&[rtmp_head(&[0, channel], 0, 0xff_ffff, 9), vec![0; 1 << 20]].concat());
+        }
+        first
+    });
+    let mut feed = opened(&rx, 20);
+    let (mut count, mut last) = (0, Instant::now());
+    while feed.read().is_ok() {
+        (count, last) = (count + 1, Instant::now());
+    }
+    assert!(count > 0 && last.elapsed() < Duration::from_secs(3), "{count} pictures, then it took {:?} to end", last.elapsed());
+    drop(first.join().unwrap());
+    drop(feed);
+
+    let rx = open_in_thread_with(NetworkStream::RtmpListen { port }, OpenStop::default(), notes);
+    let done = Arc::new(AtomicBool::new(false));
+    let again = done.clone();
+    let insists = thread::spawn(move || while !again.load(Ordering::Acquire) {
+        assert!(publish_by_hand("127.0.0.2", port, &[], 0).is_err(), "the refused sender got in");
+        thread::sleep(Duration::from_millis(5));
+    });
+    let publisher = keep_sending(encoder, 20, &[], vec!["-f".into(), "flv".into(), format!("rtmp://127.0.0.1:{port}/live/key")], done.clone());
+    read_pictures_then_stop(opened(&rx, 20));
+    done.store(true, Ordering::Release);
+    publisher.join().unwrap();
+    insists.join().unwrap();
+}
+
+/// A camera that announces a description larger than the memory limit is turned down before any of it arrives.
+#[test]
+fn a_camera_description_over_the_memory_limit_is_turned_down_at_once() {
+    use std::io::{Read, Write};
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    // Every try gets the same answer: Windows takes seconds to give up on a port nobody listens on
+    thread::spawn(move || for mut socket in listener.incoming().flatten() {
+        for number in 1.. {
+            let mut request = [0; 2048];
+            if !socket.read(&mut request).is_ok_and(|n| n > 0) {
+                break;
+            }
+            let _ = socket.write_all(format!("RTSP/1.0 200 OK\r\nCSeq: {number}\r\nContent-Type: application/sdp\r\nContent-Length: {}\r\n\r\n", if number == 1 { 0 } else { 2_000_000_000 }).as_bytes());
+        }
+    });
+    let begin = Instant::now();
+    let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, &OpenStop::default(), &NetworkNotes::default());
+    assert!(matches!(result, Err(NetworkError::Failed(_))));
+    assert!(begin.elapsed() < Duration::from_secs(3), "it took {:?}", begin.elapsed());
 }

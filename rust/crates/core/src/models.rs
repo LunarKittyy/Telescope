@@ -91,7 +91,6 @@ fn optional_numbers(raw: &serde_json::Map<String, Value>, key: &str) -> Result<V
 pub struct CameraCapabilities {
     pub id: String,
     pub logical_id: Option<String>,
-    pub label: String,
     pub current: bool,
     pub has_ois: bool,
     pub iso_min: i64,
@@ -107,10 +106,9 @@ pub struct CameraCapabilities {
     pub ae_comp_step: f64,
     pub supports_flash: bool,
     pub hw_level: String,
-    /// Newer phone apps only.
     pub supports_focus_point: bool,
     pub supports_meter_point: bool,
-    /// How far the lens zooms itself (CONTROL_ZOOM_RATIO), 1 for an older phone app.
+    /// How far the lens zooms itself (CONTROL_ZOOM_RATIO), 1 when it can't.
     pub zoom_ratio_max: f64,
     /// How far it crops on top of that (SCALER_CROP_REGION).
     pub crop_zoom_max: f64,
@@ -135,7 +133,6 @@ impl CameraCapabilities {
         Ok(CameraCapabilities {
             id: require_str(raw, "id", w)?,
             logical_id,
-            label: require_str(raw, "label", w)?,
             current: require_bool(raw, "current", w)?,
             has_ois: require_bool(raw, "hasOis", w)?,
             iso_min: require_int(raw, "isoMin", w)?,
@@ -220,6 +217,11 @@ impl PhoneState {
             Some(Value::Array(list)) => list.iter().map(CameraCapabilities::from_value).collect::<Result<_, _>>()?,
             Some(other) => return error(format!("{w}: 'cameras' has wrong type ({})", kind(other))),
         };
+        // Another app's phone may not say how its battery is
+        let theirs = map.contains_key(crate::source::MISSING_CONTROLS);
+        fn read<T>(optional: bool, get: impl FnOnce() -> Result<T, PhoneStateError>) -> Result<Option<T>, PhoneStateError> {
+            if optional { Ok(None) } else { get().map(Some) }
+        }
         Ok(PhoneState {
             cameras,
             auto: require_bool(map, "auto", w)?,
@@ -234,9 +236,9 @@ impl PhoneState {
             edge_mode: require_int(map, "edge_mode", w)?,
             black_level_lock: require_bool(map, "black_level_lock", w)?,
             torch: require_bool(map, "torch", w)?,
-            battery: Some(require_int(map, "battery", w)?),
-            charging: Some(require_bool(map, "charging", w)?),
-            battery_temp_c: Some(require_number(map, "battery_temp_c", w)?),
+            battery: read(theirs && !map.contains_key("battery"), || require_int(map, "battery", w))?,
+            charging: read(theirs && !map.contains_key("charging"), || require_bool(map, "charging", w))?,
+            battery_temp_c: read(theirs && !map.contains_key("battery_temp_c"), || require_number(map, "battery_temp_c", w))?,
             raw: raw.clone(),
         })
     }
@@ -318,11 +320,11 @@ mod tests {
     fn camera_capabilities_reads_phone_zoom_fields_and_defaults_them() {
         let cam = CameraCapabilities::from_value(&with(camera(), json!({"zoomRatioMax": 10.0, "cropZoomMax": 4, "freeformCrop": true, "lensZooms": [3.7]}))).unwrap();
         assert_eq!((cam.zoom_ratio_max, cam.crop_zoom_max, cam.freeform_crop, cam.lens_zooms), (10.0, 4.0, true, vec![3.7]));
-        let old = CameraCapabilities::from_value(&camera()).unwrap(); // an older phone app
+        let old = CameraCapabilities::from_value(&camera()).unwrap();
         assert_eq!((old.zoom_ratio_max, old.crop_zoom_max, old.freeform_crop, old.lens_zooms), (1.0, 1.0, false, vec![]));
         // A zero stands in for nothing, as Python's `or 1.0` has it
         assert_eq!(CameraCapabilities::from_value(&with(camera(), json!({"zoomRatioMax": 0}))).unwrap().zoom_ratio_max, 1.0);
-        // The newer phone apps' flags are only true when they say true
+        // Flags are only true when they say true
         let flags = CameraCapabilities::from_value(&with(camera(), json!({"supportsFocusPoint": true, "supportsMeterPoint": 1}))).unwrap();
         assert_eq!((flags.supports_focus_point, flags.supports_meter_point), (true, false));
     }

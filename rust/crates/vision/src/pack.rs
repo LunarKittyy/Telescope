@@ -5,6 +5,7 @@ use ring::digest::{Context, SHA256};
 use serde_json::Value;
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::mpsc;
 use std::time::Duration;
 use telescope_core::i18n::tr;
 
@@ -91,6 +92,15 @@ pub fn platform_key() -> Option<&'static str> {
     if cfg!(windows) { Some("windows") } else if cfg!(target_os = "linux") { Some("linux") } else { None }
 }
 
+/// Whether this processor runs MediaPipe's library: the Linux one is built for AVX and AES and ends the whole program without them, the Windows one looks first.
+fn runs_mediapipe(key: &str) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    let enough = is_x86_feature_detected!("avx") && is_x86_feature_detected!("aes") && is_x86_feature_detected!("pclmulqdq") && is_x86_feature_detected!("popcnt");
+    #[cfg(not(target_arch = "x86_64"))]
+    let enough = false;
+    key != "linux" || enough
+}
+
 /// This platform's entry in vision_pack.json.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackInfo {
@@ -104,10 +114,14 @@ pub struct PackInfo {
 }
 
 impl PackInfo {
-    /// The entry this build ships with, for this computer.
+    /// The entry this build ships with, for this computer. A processor that can't run MediaPipe has none, so an installed pack isn't loaded either.
     pub fn current() -> PackInfo {
+        PackInfo::current_if(runs_mediapipe)
+    }
+
+    pub(crate) fn current_if(runs: impl Fn(&str) -> bool) -> PackInfo {
         let info: Value = serde_json::from_str(PACK_INFO).unwrap_or(Value::Null);
-        PackInfo::from_json(&info, platform_key())
+        PackInfo::from_json(&info, platform_key().filter(|key| runs(key)))
     }
 
     /// The entry the high quality cutout's download ships with, for this computer.
@@ -220,8 +234,32 @@ pub fn tree_hash(folder: &Path) -> io::Result<String> {
     Ok(sha256_hex(lines.as_bytes()))
 }
 
-/// Opens a URL for reading (telescope.web.urlopen with a timeout).
-pub type Opener<'a> = &'a dyn Fn(&str, Duration) -> io::Result<Box<dyn Read>>;
+/// How often a download looks whether it was cancelled.
+const LOOK: Duration = Duration::from_millis(50);
+
+/// What url holds, in pieces read on a thread of its own: a read can hang for as long as its timeout, and Cancel doesn't wait for it.
+fn pieces(url: String, timeout: Duration, open: impl FnOnce(&str, Duration) -> io::Result<Box<dyn Read>> + Send + 'static) -> mpsc::Receiver<io::Result<Vec<u8>>> {
+    let (send, pieces) = mpsc::sync_channel(4);
+    std::thread::spawn(move || {
+        let mut body = match open(&url, timeout) {
+            Ok(body) => body,
+            Err(e) => return drop(send.send(Err(e))),
+        };
+        let mut buf = vec![0u8; CHUNK];
+        loop {
+            let piece = match body.read(&mut buf) {
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                read => read.map(|n| buf[..n].to_vec()),
+            };
+            // An empty one is the end
+            let last = !matches!(&piece, Ok(p) if !p.is_empty());
+            if send.send(piece).is_err() || last {
+                return;
+            }
+        }
+    });
+    pieces
+}
 
 /// The real web, through the system's certificate store.
 pub fn web(url: &str, timeout: Duration) -> io::Result<Box<dyn Read>> {
@@ -303,12 +341,12 @@ impl From<io::Error> for Failed {
 /// Download this version's pack, check it and unpack it; older packs go. The zip is LZMA since the packs were rebuilt that way, and deflate
 /// ones (older releases) unpack the same.
 pub fn download(info: &PackInfo, vision_dir: &Path, progress: &mut dyn FnMut(u64, u64), cancelled: &dyn Fn() -> bool,
-                opener: Opener, url: Option<&str>) -> Result<PathBuf, PackError> {
-    download_capped(info, vision_dir, progress, cancelled, opener, url, MAX_UNPACKED, TIMEOUT)
+                open: impl FnOnce(&str, Duration) -> io::Result<Box<dyn Read>> + Send + 'static, url: Option<&str>) -> Result<PathBuf, PackError> {
+    download_capped(info, vision_dir, progress, cancelled, open, url, MAX_UNPACKED, TIMEOUT)
 }
 
 fn download_capped(info: &PackInfo, vision_dir: &Path, progress: &mut dyn FnMut(u64, u64), cancelled: &dyn Fn() -> bool,
-                   opener: Opener, url: Option<&str>, max_unpacked: u64, timeout: Duration) -> Result<PathBuf, PackError> {
+                   open: impl FnOnce(&str, Duration) -> io::Result<Box<dyn Read>> + Send + 'static, url: Option<&str>, max_unpacked: u64, timeout: Duration) -> Result<PathBuf, PackError> {
     let (Some(id), Some(name), Some(pid)) = (info.id.clone(), info.asset_name(), info.pack_id()) else {
         return Err(PackError(tr("There's no download for this computer yet.")));
     };
@@ -316,26 +354,32 @@ fn download_capped(info: &PackInfo, vision_dir: &Path, progress: &mut dyn FnMut(
     let size = info.size;
     let archive = vision_dir.join(format!(".{pid}.zip.part"));
     let staging = vision_dir.join(format!(".{pid}.unpacking"));
-    let mut run = || -> Result<PathBuf, Failed> {
+    let run = || -> Result<PathBuf, Failed> {
         std::fs::create_dir_all(vision_dir)?;
-        let mut r = opener(&url, timeout)?;
+        let pieces = pieces(url, timeout, open);
         let mut f = std::fs::File::create(&archive)?;
-        let mut buf = vec![0u8; CHUNK];
-        let mut done = 0u64;
+        let (mut done, mut told) = (0u64, 0u64);
         loop {
             if cancelled() {
                 return Err(Failed::Pack(PackError(tr("Cancelled."))));
             }
-            let n = read_chunk(&mut *r, &mut buf)?;
-            if n == 0 {
+            let piece = match pieces.recv_timeout(LOOK) {
+                Ok(piece) => piece?,
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(e) => return Err(io::Error::other(e).into()),
+            };
+            if piece.is_empty() {
                 break;
             }
-            done += n as u64;
+            done += piece.len() as u64;
             if size > 0 && done as f64 > size as f64 * SLACK {
                 return Err(Failed::Pack(PackError(tr("The download is bigger than it should be."))));
             }
-            f.write_all(&buf[..n])?;
-            progress(done, size);
+            f.write_all(&piece)?;
+            if done - told >= CHUNK as u64 || done >= size {
+                told = done;
+                progress(done, size);
+            }
         }
         drop(f);
         place(&archive, &staging, vision_dir, &[&id], max_unpacked)
@@ -354,20 +398,6 @@ fn download_capped(info: &PackInfo, vision_dir: &Path, progress: &mut dyn FnMut(
             Err(PackError(tr("The download failed. Check the internet connection and try again.")))
         }
     }
-}
-
-/// Up to a chunk's worth (urllib's read(n) gives up to n bytes, fewer only at the end).
-fn read_chunk(r: &mut dyn Read, buf: &mut [u8]) -> io::Result<usize> {
-    let mut got = 0;
-    while got < buf.len() {
-        match r.read(&mut buf[got..]) {
-            Ok(0) => break,
-            Ok(n) => got += n,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(got)
 }
 
 /// A zip entry's path inside the staging folder, or None when it would land outside it (or on it).

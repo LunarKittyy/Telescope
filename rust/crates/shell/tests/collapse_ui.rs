@@ -117,7 +117,7 @@ impl Rig {
 
     /// The title that folds (the one that's a checkable button) with this name; the nth when a name repeats.
     fn title(&self, name: &str, nth: usize) -> ElementHandle {
-        ElementHandle::find_by_accessible_label(&self.ui, name).filter(|e| e.accessible_checkable() == Some(true)).nth(nth)
+        ElementHandle::find_by_accessible_label(&self.ui, name).filter(|e| e.accessible_expandable() == Some(true)).nth(nth)
             .unwrap_or_else(|| panic!("no folding title {name}"))
     }
 
@@ -173,7 +173,7 @@ fn clicking_a_card_title_hides_everything_under_it_and_again_shows_it() {
     r.click(&title);
     assert!(r.state.borrow().is_folded("p/Things"));
     assert!(open(&r) <= 70.0 && open(&r) > 40.0, "folded, only the header is left: {}", open(&r));
-    assert_eq!(title.accessible_checked(), Some(false));
+    assert_eq!(title.accessible_expanded(), Some(false));
     r.click(&title);
     assert!(!r.state.borrow().is_folded("p/Things"));
     assert_eq!(open(&r), whole);
@@ -187,8 +187,8 @@ fn a_section_folds_alone() {
     assert!(r.state.borrow().is_folded("p/Things/Light") && !r.state.borrow().is_folded("p/Things"));
     // Two 20px rows less (a 22px row and its 8px gap are the smallest it can be), and the header, loose row and Focus stay
     assert!(open(&r) < whole - 30.0 && open(&r) > whole - 80.0, "{} of {whole}", open(&r));
-    assert_eq!(r.title("Focus", 0).accessible_checked(), Some(true));
-    assert_eq!(r.title("Light", 0).accessible_checked(), Some(false));
+    assert_eq!(r.title("Focus", 0).accessible_expanded(), Some(true));
+    assert_eq!(r.title("Light", 0).accessible_expanded(), Some(false));
 }
 
 #[test]
@@ -240,14 +240,12 @@ fn card_and_section_titles_are_named_keyboard_toggles() {
     for key in [" ", "\n"] {
         let r = rig();
         let (title, section) = (r.title("Things", 0), r.title("Light", 0));
-        assert_eq!(title.accessible_checked(), Some(true));
-        assert_eq!(title.accessible_description().as_deref(), Some("Expanded. Press Space or Enter to collapse."));
+        assert_eq!(title.accessible_expanded(), Some(true));
         // Tab reaches the card's title first, then the section's
         r.key("\t");
         r.key(key);
         assert!(r.state.borrow().is_folded("p/Things") && !r.state.borrow().is_folded("p/Things/Light"), "key {key:?}");
-        assert_eq!(title.accessible_checked(), Some(false));
-        assert_eq!(title.accessible_description().as_deref(), Some("Collapsed. Press Space or Enter to expand."));
+        assert_eq!(title.accessible_expanded(), Some(false));
         r.key(key);
         assert!(!r.state.borrow().is_folded("p/Things"));
         // The section comes next in Tab order, after the control the card holds
@@ -255,7 +253,7 @@ fn card_and_section_titles_are_named_keyboard_toggles() {
         r.key("\t");
         r.key(key);
         assert!(r.state.borrow().is_folded("p/Things/Light") && !r.state.borrow().is_folded("p/Things/Focus"), "key {key:?}");
-        assert_eq!(section.accessible_checked(), Some(false));
+        assert_eq!(section.accessible_expanded(), Some(false));
     }
 }
 
@@ -297,7 +295,7 @@ fn everything_starts_open() {
         assert!(r.row_shown(row), "{row} starts folded away");
     }
     for title in ["Things", "Light", "Focus"] {
-        assert_eq!(r.title(title, 0).accessible_checked(), Some(true), "{title}");
+        assert_eq!(r.title(title, 0).accessible_expanded(), Some(true), "{title}");
     }
 }
 
@@ -325,7 +323,7 @@ fn loaded_state_is_applied_to_cards_already_there_and_to_ones_added_later() {
     r.set("second-card", Value::Bool(true));
     r.load(&["p/Things", "q/Other/Light"]);
     assert_eq!(r.other_height(), other);
-    assert_eq!(r.title("Light", 0).accessible_checked(), Some(false)); // Other's section, under the folded Things card
+    assert_eq!(r.title("Light", 0).accessible_expanded(), Some(false)); // Other's section, under the folded Things card
 }
 
 #[test]
@@ -345,9 +343,9 @@ fn a_card_that_goes_and_comes_back_is_folded_as_it_was() {
 fn widgets_without_a_card_header_are_left_alone() {
     let r = rig();
     r.set("plain-card", Value::Bool(true));
-    assert!(ElementHandle::find_by_accessible_label(&r.ui, "Other").all(|e| e.accessible_checkable() != Some(true)));
+    assert!(ElementHandle::find_by_accessible_label(&r.ui, "Other").all(|e| e.accessible_expandable() != Some(true)));
     let before = r.other_height();
-    let other = ElementHandle::find_by_accessible_label(&r.ui, "Other").next().unwrap();
+    let other = ElementHandle::find_by_element_id(&r.ui, "Card::fold-title").last().unwrap();
     r.click(&other);
     assert!(r.state.borrow().keys().is_empty() && r.other_height() == before);
 }
@@ -499,4 +497,49 @@ fn a_dimmed_cards_header_buttons_take_no_click() {
         }
         assert_eq!(ui.get_property("actions").unwrap(), Value::Number(heard), "dim: {dim}");
     }
+}
+
+const SHUT: &str = r#"
+import { Card, Section, Folds, Icons } from "@ui-kit/ui-kit.slint";
+export { Folds }
+export component Test inherits Window {
+    width: 420px;
+    height: 400px;
+    Card {
+        title: "Things";
+        icon: Icons.sun;
+        fold-key: "p/Things";
+        Text { text: "loose"; }
+        Section { scope: "p/Things"; key: "More"; title: "More"; starts-shut: true; Text { text: "More 0"; } }
+    }
+}
+"#;
+
+#[test]
+fn a_section_that_starts_shut_is_remembered_once_opened() {
+    INIT.with(|once| once.call_once(i_slint_backend_testing::init_no_event_loop));
+    let ui = telescope_shell::compile::compile("shut.slint", SHUT, vec![], "Test").expect("the document compiles").create().unwrap();
+    let state = Rc::new(RefCell::new(Collapsing::default()));
+    let s = state.clone();
+    ui.set_global_callback("Folds", "is-folded", move |args| match args.first() {
+        Some(Value::String(key)) => Value::Bool(s.borrow().is_folded(key)),
+        _ => Value::Bool(false),
+    }).unwrap();
+    let (s, weak) = (state.clone(), ui.as_weak());
+    ui.set_global_callback("Folds", "toggle", move |args| {
+        if let Some(Value::String(key)) = args.first() {
+            if s.borrow_mut().toggle(key) {
+                weak.unwrap().set_global_property("Folds", "version", Value::Number(1.0)).unwrap();
+            }
+        }
+        Value::Void
+    }).unwrap();
+    ui.show().unwrap();
+    let title = ElementHandle::find_by_accessible_label(&ui, "More").find(|e| e.accessible_expandable() == Some(true)).expect("its heading");
+    assert_eq!(title.accessible_expanded(), Some(false), "shut without anything saved");
+    assert_eq!(ElementHandle::find_by_accessible_label(&ui, "More 0").next().map_or(0.0, |e| e.size().height), 0.0);
+    title.invoke_accessible_default_action();
+    slint::platform::update_timers_and_animations();
+    assert_eq!(state.borrow().keys(), ["p/Things/More"], "what is saved is that it was opened");
+    assert_eq!(title.accessible_expanded(), Some(true));
 }

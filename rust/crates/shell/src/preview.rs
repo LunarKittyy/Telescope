@@ -169,7 +169,7 @@ pub fn use_gpu_painter(factory: GpuPainterFactory) {
 fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     let have = adapter.features();
     if cfg!(target_os = "linux") {
-        have & wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
+        have & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
     } else if cfg!(windows) {
         let wanted = if adapter.get_info().backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
         if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
@@ -246,6 +246,24 @@ fn adapters_to_try(instance: &wgpu::Instance, preference: Option<wgpu::PowerPref
     ordered
 }
 
+/// `limits` with what laying a picture out for the camera in one compute pass takes (media's gpu_pack.rs), where the device gets the feature for it.
+fn layout_limits(limits: wgpu::Limits, adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let has = adapter.limits();
+    if !surface_features(adapter).contains(wgpu::Features::MAPPABLE_PRIMARY_BUFFERS) || has.max_storage_buffers_per_shader_stage < 1 || has.max_compute_invocations_per_workgroup < 32 {
+        return limits;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage.max(1),
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_compute_invocations_per_workgroup: has.max_compute_invocations_per_workgroup,
+        max_compute_workgroup_size_x: has.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: has.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: has.max_compute_workgroup_size_z,
+        max_compute_workgroups_per_dimension: has.max_compute_workgroups_per_dimension,
+        ..limits
+    }
+}
+
 /// The card's limits, but with a small binding count: DX12 sizes its shader-visible descriptor heap from it.
 fn window_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
     let mut limits = adapter.limits();
@@ -274,7 +292,7 @@ fn open_wgpu(select: &mut dyn FnMut(slint::wgpu_30::WGPUConfiguration) -> Result
                 let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                     label: Some("telescope window"),
             required_features: surface_features(&adapter),
-                    required_limits: window_limits(&adapter),
+                    required_limits: layout_limits(window_limits(&adapter), &adapter),
                     memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
                     ..Default::default()
                 })).map_err(|e| e.to_string())?;
@@ -306,7 +324,7 @@ fn open_wgpu(select: &mut dyn FnMut(slint::wgpu_30::WGPUConfiguration) -> Result
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("telescope window"),
                     required_features: surface_features(&adapter),
-            required_limits: window_limits(&adapter),
+            required_limits: layout_limits(window_limits(&adapter), &adapter),
             memory_hints: wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: (4 << 20)..(8 << 20) },
             ..Default::default()
         })).map_err(|e| e.to_string())?;
@@ -639,28 +657,29 @@ pub fn wants_frames(popout_seen: bool, card: bool, window_seen: bool) -> bool {
     popout_seen || (card && window_seen)
 }
 
-/// Which of a stream's new frames the window's card paints: every second one, counted in frames so the gaps stay even at any
-/// rate, or all of them.
+/// One frame in how many the card paints while the stream is too much for the computer: never less than ten a second.
+pub fn sparse(fps: u32) -> u32 {
+    (fps / 10).max(1)
+}
+
+/// Which of a stream's new frames the window's card paints: one in every few, counted in frames so the gaps stay even at any rate.
 #[derive(Default)]
 pub struct Cadence {
     seen: u64,
-    skip_next: bool,
+    /// New frames to leave out before the next one is painted.
+    skip: u32,
 }
 
 impl Cadence {
-    /// Whether to paint the newest frame. `always` is for a frame that has to be shown whatever the count, or all of them.
-    pub fn due(&mut self, number: u64, every_frame: bool, always: bool) -> bool {
-        if every_frame || always {
-            self.seen = number;
-            self.skip_next = true;
+    /// Whether to paint the newest frame when one in `every` is. `always` is for a frame that has to be shown whatever the count.
+    pub fn due(&mut self, number: u64, every: u32, always: bool) -> bool {
+        let new = std::mem::replace(&mut self.seen, number) != number;
+        if always || every <= 1 || (new && self.skip == 0) {
+            self.skip = every.max(2) - 1;
             return true;
         }
-        if number == self.seen {
-            return false;
-        }
-        self.seen = number;
-        self.skip_next = !self.skip_next;
-        self.skip_next
+        self.skip = self.skip.min(every - 1).saturating_sub(new as u32);
+        false
     }
 }
 
@@ -669,38 +688,46 @@ mod tests {
     use super::*;
 
     // Frames as a timer that looks several times sees them: each new one a few times
-    fn painted(cadence: &mut Cadence, frames: std::ops::Range<u64>, every_frame: bool) -> Vec<u64> {
-        frames.filter(|&n| (0..3).map(|_| cadence.due(n, every_frame, false)).filter(|d| *d).count() > 0).collect()
+    fn painted(cadence: &mut Cadence, frames: std::ops::Range<u64>, every: u32) -> Vec<u64> {
+        frames.filter(|&n| (0..3).map(|_| cadence.due(n, every, false)).filter(|d| *d).count() > 0).collect()
     }
 
     #[test]
     fn the_card_paints_every_second_frame_however_often_it_looks() {
         let mut c = Cadence::default();
-        assert!(c.due(1, false, true), "a new stream's first frame shows at once");
-        assert_eq!(painted(&mut c, 2..10, false), [3, 5, 7, 9]);
+        assert!(c.due(1, 2, true), "a new stream's first frame shows at once");
+        assert_eq!(painted(&mut c, 2..10, 2), [3, 5, 7, 9]);
     }
 
     #[test]
     fn numbers_needn_t_be_neighbours() {
         // Frame numbers are shared by all the streams
         let mut c = Cadence::default();
-        let got: Vec<u64> = [10, 13, 14, 20, 21, 30].into_iter().filter(|&n| c.due(n, false, false)).collect();
+        let got: Vec<u64> = [10, 13, 14, 20, 21, 30].into_iter().filter(|&n| c.due(n, 2, false)).collect();
         assert_eq!(got.len(), 3, "{got:?}");
     }
 
     #[test]
     fn smooth_paints_every_frame_and_going_back_keeps_the_gaps_even() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..5, true), [1, 2, 3, 4]);
-        assert_eq!(painted(&mut c, 5..9, false), [6, 8]);
+        assert_eq!(painted(&mut c, 1..5, 1), [1, 2, 3, 4]);
+        assert_eq!(painted(&mut c, 5..9, 2), [6, 8]);
     }
 
     #[test]
     fn a_frame_that_has_to_show_doesn_t_upset_the_count() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..4, false), [1, 3]);
-        assert!(c.due(4, false, true));
-        assert_eq!(painted(&mut c, 5..8, false), [6]);
+        assert_eq!(painted(&mut c, 1..4, 2), [1, 3]);
+        assert!(c.due(4, 2, true));
+        assert_eq!(painted(&mut c, 5..8, 2), [6]);
+    }
+
+    #[test]
+    fn a_computer_that_is_behind_paints_ten_a_second_and_catches_up_at_once_after() {
+        assert_eq!([15, 24, 30, 48, 60].map(sparse), [1, 2, 3, 4, 6]);
+        let mut c = Cadence::default();
+        assert_eq!(painted(&mut c, 1..20, sparse(60)), [1, 7, 13, 19]);
+        assert_eq!(painted(&mut c, 20..25, 2), [21, 23], "not after the rest of the long gap");
     }
 
     #[test]
@@ -786,51 +813,90 @@ mod tests {
         (Box::new(Flat(std::time::Duration::from_millis(ms), runs.clone())), runs)
     }
 
+    /// A scaler that paints like Flat, but only when the test lets it: it says which frame it has, then waits.
+    struct Stepped(std::sync::mpsc::Sender<u64>, std::sync::mpsc::Receiver<()>, Flat);
+
+    impl Scaler for Stepped {
+        fn rgb(&mut self, frame: &Frame, width: u32, height: u32) -> Vec<u8> {
+            self.2.rgb(frame, width, height)
+        }
+        fn rgb_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
+            let _ = self.0.send(frame.number);
+            // Gives up so that a painter that waited for it fails the test instead of hanging
+            let _ = self.1.recv_timeout(std::time::Duration::from_secs(5));
+            self.2.rgb_into(frame, width, height, out)
+        }
+    }
+
+    struct Steps {
+        taken: std::sync::mpsc::Receiver<u64>,
+        go: std::sync::mpsc::Sender<()>,
+        made: std::sync::mpsc::Receiver<()>,
+        runs: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl Steps {
+        fn taken(&self) -> u64 {
+            self.taken.recv_timeout(std::time::Duration::from_secs(5)).expect("the painter's thread never took a frame")
+        }
+        fn finish(&self) {
+            self.go.send(()).unwrap();
+            self.made.recv_timeout(std::time::Duration::from_secs(5)).expect("the painter's thread never finished");
+        }
+    }
+
+    fn stepped() -> (ThreadedPainter, Steps) {
+        let (took, taken) = std::sync::mpsc::channel();
+        let (go, gate) = std::sync::mpsc::channel();
+        let (woke, made) = std::sync::mpsc::channel();
+        let runs = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let scaler = Stepped(took, gate, Flat(std::time::Duration::ZERO, runs.clone()));
+        let painter = ThreadedPainter::new(Box::new(scaler), Arc::new(move || {
+            let _ = woke.send(());
+        }));
+        (painter, Steps { taken, go, made, runs })
+    }
+
     #[test]
     fn the_threaded_painter_never_makes_the_caller_wait_and_hands_back_the_picture_for_the_same_frame() {
-        let woke = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let counter = woke.clone();
-        let mut painter = ThreadedPainter::new(flat(50).0, Arc::new(move || {
-            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        }));
+        let (mut painter, steps) = stepped();
         let frame = grey(90, 7);
-        let began = std::time::Instant::now();
+        // The scaler is held until finish(), so a picture here means the caller waited for it
         assert!(painter.paint(&frame, 2, 2).is_none(), "nothing yet for a frame it hasn't seen");
-        assert!(began.elapsed() < std::time::Duration::from_millis(40), "the caller waited for the scaler");
+        assert_eq!(steps.runs.load(std::sync::atomic::Ordering::SeqCst), 0, "the caller waited for the scaler");
         assert!(!painter.ready());
         assert!(painter.paint(&frame, 2, 2).is_none(), "still being made, and asked for once only");
-        until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 1);
+        steps.finish();
         assert!(painter.ready());
         let image = painter.paint(&frame, 2, 2).expect("the picture for the frame that asked");
         assert_eq!(image.to_rgb8().unwrap().as_slice()[0].r, 90);
         assert!(!painter.ready());
         // The same frame at another size is made afresh
         assert!(painter.paint(&frame, 4, 2).is_none());
-        until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 2);
+        steps.finish();
         assert_eq!(painter.paint(&frame, 4, 2).unwrap().to_rgb8().unwrap().width(), 4);
     }
 
     #[test]
     fn a_scaler_slower_than_the_frames_still_puts_pictures_up_at_a_steady_rate() {
-        let (scaler, runs) = flat(40);
-        let mut painter = ThreadedPainter::new(scaler, Arc::new(|| {}));
-        let began = std::time::Instant::now();
-        let (mut shown, mut times) = (Vec::new(), Vec::new());
-        let mut number = 0;
-        // 100 fps against a scaler that takes 40 ms: a picture is never for the newest frame
-        while began.elapsed() < std::time::Duration::from_millis(800) {
-            number += 1;
-            if let Some(image) = painter.paint(&grey(number as u8, number), 2, 2) {
+        let (mut painter, steps) = stepped();
+        let (mut shown, mut at) = (Vec::new(), Vec::new());
+        // A frame a tick and a scaler that takes four ticks: a picture is never for the newest frame
+        for tick in 1..=40u64 {
+            if let Some(image) = painter.paint(&grey(tick as u8, tick), 2, 2) {
                 shown.push(image.to_rgb8().unwrap().as_slice()[0].r as u64);
-                times.push(began.elapsed().as_millis());
+                at.push(tick);
             }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            if tick == 1 {
+                assert_eq!(steps.taken(), 1);
+            }
+            if tick % 4 == 0 {
+                steps.finish();
+                assert_eq!(steps.taken(), tick, "the newest frame replaces the ones still waiting");
+            }
         }
-        assert!(shown.len() >= 10, "{} pictures in 800 ms", shown.len());
-        assert!(shown.windows(2).all(|w| w[0] < w[1]), "pictures went back: {shown:?}");
-        let longest = times.windows(2).map(|t| t[1] - t[0]).max().unwrap();
-        assert!(longest < 200, "a gap of {longest} ms between pictures");
-        assert!(runs.load(std::sync::atomic::Ordering::SeqCst) >= shown.len());
+        assert_eq!(shown, [1, 4, 8, 12, 16, 20, 24, 28, 32], "each picture goes up although newer frames have come");
+        assert_eq!(at, [5, 9, 13, 17, 21, 25, 29, 33, 37], "one every four ticks");
     }
 
     #[test]
@@ -938,12 +1004,17 @@ mod tests {
 
     #[test]
     fn dropping_the_painter_waits_for_the_scaler_in_hand() {
-        let (scaler, runs) = flat(150);
-        let mut painter = ThreadedPainter::new(scaler, Arc::new(|| {}));
+        let (mut painter, steps) = stepped();
         assert!(painter.paint(&grey(60, 1), 2, 2).is_none());
-        std::thread::sleep(std::time::Duration::from_millis(30));
+        steps.taken();
+        let go = steps.go.clone();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let _ = go.send(());
+        });
         drop(painter);
-        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 1, "the scaler was still running when the painter went");
+        assert_eq!(steps.runs.load(std::sync::atomic::Ordering::SeqCst), 1, "the scaler was still running when the painter went");
+        release.join().unwrap();
     }
 
     #[test]

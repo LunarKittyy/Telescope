@@ -140,20 +140,6 @@ fn derive_camera_control_view_maps_nr_and_edge_mode_indices() {
 }
 
 #[test]
-fn kelvin_gains_are_symmetric_and_tint_is_clamped() {
-    let neutral = kelvin_to_rggb(5500.0, 0.0);
-    let cool = kelvin_to_rggb(2000.0, 0.0);
-    let warm = kelvin_to_rggb(10000.0, 0.0);
-    let magenta = kelvin_to_rggb(5500.0, 10_000.0);
-    let green = kelvin_to_rggb(5500.0, -10_000.0);
-    assert_eq!(neutral, (2.0, 1.0, 1.0, 2.0));
-    assert!(cool.0 < neutral.0 && cool.3 > neutral.3);
-    assert!(warm.0 > neutral.0 && warm.3 < neutral.3);
-    assert_eq!((magenta.1, magenta.2), (0.5, 0.5));
-    assert_eq!((green.1, green.2), (2.5, 2.5));
-}
-
-#[test]
 fn diopters_label() {
     // The phone's own focus number, since few phones get metres right
     for (d, expected) in [(0.0, "∞"), (0.004, "∞"), (0.5, "0.50"), (2.0, "2.00")] {
@@ -542,7 +528,7 @@ fn a_lens_that_can_only_meter_takes_a_meter_point_and_tap_a_point_stays_off() {
     r.clear();
     r.event(Event::FocusPoint { x: 0.25, y: 0.75 });
     assert!(r.sent().is_empty()); // Tap a point works as before: not on this lens
-    r.state(point_state("continuous", false, false)); // an older phone doesn't say
+    r.state(point_state("continuous", false, false));
     r.event(Event::MeterPoint { x: 0.5, y: 0.5 });
     assert!(r.sent().is_empty() && r.meter_available().last() == Some(&false));
     r.state(point_state("continuous", false, true));
@@ -600,39 +586,21 @@ fn manual_focus_at_infinity_loads_from_a_preset() {
 }
 
 #[test]
-fn low_light_shows_only_once_the_phone_says_it_takes_it() {
+fn low_light_waits_for_a_phone_and_then_follows_it() {
     let mut r = Rig::new();
-    let state = json!({"cameras": [{"id": "0", "label": "Main", "current": true}], "auto": true});
-    let with = |extra: Value| {
-        let mut s = state.clone();
-        s.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-        s
-    };
-    r.state(state.clone());
     let tile = |r: &Rig| (r.props()["low-light"]["enabled"].clone(), r.props()["low-light"]["tip"].as_str().unwrap().to_string());
-    assert_eq!(tile(&r).0, false); // an older phone app, or not streaming yet: greyed out, with why
-    assert!(!tile(&r).1.is_empty());
-    r.state(with(json!({"low_light_toggle": true})));
+    assert!(tile(&r).0 == false && !tile(&r).1.is_empty(), "greyed out, with why");
+    r.streaming();
+    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})), None);
+    r.state(one_lens_state(true));
+    r.clear();
     assert_eq!(tile(&r).0, true);
-    assert!(!r.cam.low_light.checked);
-    r.streaming();
-    r.clear();
-    r.state(with(json!({"low_light_toggle": true, "low_light": true})));
-    assert!(r.cam.low_light.checked);
-    assert!(r.sent().is_empty()); // following the phone isn't a new request
+    r.state(with(one_lens_state(true), json!({"low_light": true})));
+    assert!(r.cam.low_light.checked && r.sent().is_empty(), "following the phone isn't a new request");
+    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})).as_deref(), Some("Low light: off"));
+    assert_eq!(r.sent(), [json!({"action": "low_light", "value": "0"})]);
     r.cam.on_stream_stop(&mut r.host);
-    assert_eq!(tile(&r).0, false); // until the next phone says it takes it
-}
-
-#[test]
-fn low_light_shortcut_toggles_only_on_a_phone_that_takes_it() {
-    let mut r = Rig::new();
-    r.streaming();
-    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})), None); // hidden: an older phone app doesn't know it
-    r.state(json!({"cameras": [{"id": "0", "label": "Main", "current": true}], "auto": true, "low_light_toggle": true}));
-    r.clear();
-    assert_eq!(r.cam.run_action(&mut r.host, "camera.low_light", &json!({})).as_deref(), Some("Low light: on"));
-    assert_eq!(r.sent(), [json!({"action": "low_light", "value": "1"})]);
+    assert_eq!(tile(&r).0, false);
 }
 
 #[test]
@@ -658,6 +626,24 @@ fn low_light_is_saved_and_sent_at_stream_start_only_when_on() {
     r.clear();
     r.start();
     assert!(!r.actions_sent().contains(&"low_light".to_string()));
+}
+
+#[test]
+fn what_is_changed_before_the_phones_first_state_stays() {
+    let mut r = Rig::new();
+    r.start();
+    r.clear();
+    r.ui("ois-toggled", vec![json!(false)]);
+    r.ui("edge-picked", vec![json!(0.0)]);
+    // Asked for before the changes got there
+    r.state(json!({"cameras": [{"id": "0", "label": "Back", "current": true, "hasOis": true}], "auto": true, "ois": true, "edge_mode": 1, "nr_mode": 2}));
+    let config = r.cam.config();
+    assert_eq!((&config["ois"], &config["edge_mode"], &config["nr_mode"]), (&json!(false), &json!(0), &json!(2)));
+    assert_eq!(r.sent().iter().rfind(|b| b["action"] == "ois").unwrap()["value"], "0");
+    assert_eq!((&r.cam.get_config()["ois"], &r.cam.get_config()["nr_mode"]), (&json!(false), &json!(1)));
+    // The next state is the phone's again
+    r.state(json!({"cameras": [{"id": "0", "label": "Back", "current": true, "hasOis": true}], "auto": true, "ois": true, "edge_mode": 1, "nr_mode": 1}));
+    assert_eq!(r.cam.config()["ois"], true);
 }
 
 #[test]
@@ -813,10 +799,30 @@ fn the_card_compiles_and_has_every_property_the_plugin_sets() {
     }
     let callbacks: Vec<String> = def.callbacks().map(|c| c.replace('_', "-")).collect();
     for cb in ["lens-picked", "exposure-picked", "iso-picked", "shutter-picked", "ae-moved", "wb-picked", "kelvin-moved", "tint-moved",
-               "focus-picked", "focus-moved", "ois-toggled", "low-light-toggled", "bll-toggled", "torch-toggled", "nr-picked", "edge-picked",
-               "iso-fine", "shutter-fine", "iso-typed", "shutter-typed", "ae-typed", "focus-typed"] {
+               "focus-picked", "focus-moved", "zoom-moved", "ois-toggled", "low-light-toggled", "bll-toggled", "torch-toggled", "nr-picked", "edge-picked",
+               "iso-fine", "shutter-fine", "iso-typed", "shutter-typed", "ae-typed", "focus-typed", "anti-flicker-picked", "wb-point-clicked"] {
         assert!(callbacks.contains(&cb.to_string()), "camera.slint has no {cb}");
     }
+}
+
+#[test]
+fn another_apps_phone_has_an_anti_flicker_shortcut_and_a_spot_for_the_white_balance() {
+    let mut r = Rig::new();
+    let listed = |r: &mut Rig| r.cam.actions().iter().any(|a| a.id == "camera.anti_flicker");
+    r.streaming();
+    r.state(json!({"cameras": cams(), "wb_manual": false}));
+    assert!(!listed(&mut r) && r.props()["has-wb-point"] == false, "our own app has neither");
+    r.event(Event::SourceSelected { source_id: "lenslink:1".into() });
+    let theirs = json!({"missing_controls": [], "cameras": cams(), "anti_flicker": "auto", "wb_point": true});
+    r.event(Event::StreamState { source_id: "lenslink:1".into(), state: theirs.clone() });
+    r.state(theirs);
+    assert!(listed(&mut r) && r.props()["has-wb-point"] == true);
+    assert!(telescope_core::testing::is_phone_action("camera_control", &r.cam.actions(), "camera.anti_flicker"));
+    r.clear();
+    assert!(r.cam.run_action(&mut r.host, "camera.anti_flicker", &json!({"op": "set", "option": "50"})).is_some());
+    r.event(Event::WbPoint { x: 0.25, y: 0.75 });
+    r.flush();
+    assert_eq!(r.sent(), [json!({"action": "anti_flicker", "value": "50"}), json!({"action": "wb_point_hold", "x": 0.25, "y": 0.75})]);
 }
 
 // ── Presets, the ones about the Camera card ──
@@ -862,6 +868,13 @@ fn camera_saves_the_lens_and_applying_switches_it_before_sending_settings() {
     assert!(!sent.contains(&json!({"action": "auto"})));
     assert_eq!(r.cam.get_config()["lens"], "2");
     assert_eq!(r.cam.exp.index, 1);
+    // One saved with only the ISO by hand, on a phone that can't split the two
+    let halved = with(r.cam.get_config(), json!({"exp_manual": true, "exp_half": "iso"}));
+    r.clear();
+    preset(&mut r, halved);
+    assert!(r.sent().iter().all(|m| m.get("half").is_none()), "{:?}", r.sent());
+    assert_eq!(r.cam.props()["exposure-mode"], 1, "Manual shows as picked");
+    assert!(r.cam.iso.enabled && r.cam.shutter.enabled);
 }
 
 #[test]
@@ -990,6 +1003,78 @@ fn phone_only_cards_hide_while_a_source_is_picked() {
     assert_eq!(r.props()["phone-only-hidden"], true);
     r.event(Event::SourceSelected { source_id: String::new() });
     assert_eq!((r.props()["phone-only-hidden"].clone(), r.props()["active"].clone()), (json!(false), json!(false)));
+}
+
+/// scrcpy's state: every control but the torch is missing, and that too on a camera without one.
+fn controls(torch: Option<bool>, zoom: Option<(i32, i32, i32)>) -> Event {
+    let missing: Vec<&str> = CONTROLS.into_iter().filter(|c| *c != "torch" || torch.is_none()).collect();
+    let zoom = zoom.map(|(min, max, now)| ZoomSteps { min, max, now });
+    Event::StreamState { source_id: "scrcpy".into(), state: json!({"missing_controls": missing, "torch": torch == Some(true), "own_zoom": zoom}) }
+}
+
+/// A card with scrcpy's camera picked and streaming, told what it can do.
+fn scrcpy_rig(controls: Event) -> Rig {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    r.event(controls);
+    r.event(Event::SourceSelected { source_id: "scrcpy".into() });
+    r.cam.on_stream_start(&mut r.host, &StreamInfo { source_id: "scrcpy".into(), url: "scrcpy://".into(), session: 1 });
+    r.host.calls.clear();
+    r
+}
+
+#[test]
+fn a_source_with_a_torch_and_zoom_shows_only_those() {
+    let r = scrcpy_rig(controls(Some(false), Some((0, 34, 0))));
+    let props = r.props();
+    assert_eq!((&props["phone-only-hidden"], &props["active"], &props["torch"]["enabled"]), (&json!(false), &json!(true), &json!(true)));
+    let shown: Vec<&str> = CONTROLS.into_iter().filter(|c| props[format!("has-{}", c.replace('_', "-"))] == true).collect();
+    assert_eq!((shown, &props["has-zoom"]), (vec!["torch"], &json!(true)));
+    assert_eq!(props["zoom"], json!({"min": 0, "max": 34, "value": 0, "text": "1.0×", "tip": props["zoom"]["tip"]}));
+}
+
+#[test]
+fn a_source_with_neither_keeps_the_card_hidden() {
+    let r = scrcpy_rig(controls(None, None));
+    assert_eq!(r.props()["phone-only-hidden"], true);
+    // A source that never said anything is the same
+    let mut other = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    other.event(Event::SourceSelected { source_id: "webcam:1".into() });
+    assert_eq!(other.props()["phone-only-hidden"], true);
+}
+
+#[test]
+fn a_front_camera_offers_zoom_without_a_torch() {
+    let r = scrcpy_rig(controls(None, Some((0, 22, 0))));
+    let props = r.props();
+    assert_eq!((&props["phone-only-hidden"], &props["has-zoom"], &props["has-torch"]), (&json!(false), &json!(true), &json!(false)));
+}
+
+#[test]
+fn the_torch_and_zoom_of_a_source_go_to_its_camera() {
+    let mut r = scrcpy_rig(controls(Some(false), Some((0, 34, 0))));
+    r.ui("torch-toggled", vec![json!(true)]);
+    r.ui("zoom-moved", vec![json!(5.0)]);
+    r.ui("zoom-moved", vec![json!(5.2)]);
+    r.ui("zoom-moved", vec![json!(99.0)]);
+    r.flush();
+    assert_eq!(r.sent(), [json!({"action": "torch", "value": "1"}), json!({"action": "camera_zoom", "step": 5}),
+                          json!({"action": "camera_zoom", "step": 34})]);
+    assert_eq!(r.props()["zoom"]["text"], json!(ZoomSteps::text(34)));
+    // The torch's shortcut works like the card. The others have nothing to change
+    assert!(r.cam.run_action(&mut r.host, "camera.torch", &json!({"op": "off"})).is_some());
+    assert_eq!((r.props()["torch"]["checked"].clone(), r.cam.run_action(&mut r.host, "camera.lens", &json!({}))), (json!(false), None));
+    // The camera's own answer brings the card back to where it is once the person has stopped
+    r.cam.last_edit = None;
+    r.event(controls(Some(false), Some((0, 34, 0))));
+    assert_eq!((r.props()["zoom"]["value"].clone(), r.props()["torch"]["checked"].clone()), (json!(0), json!(false)));
+}
+
+#[test]
+fn what_a_source_offers_goes_when_its_stream_ends() {
+    let mut r = scrcpy_rig(controls(Some(true), Some((0, 34, 7))));
+    assert_eq!((r.props()["zoom"]["value"].clone(), r.props()["torch"]["checked"].clone()), (json!(7), json!(true)));
+    r.cam.on_stream_stop(&mut r.host);
+    assert_eq!((r.props()["torch"]["enabled"].clone(), r.props()["active"].clone()), (json!(false), json!(false)));
 }
 
 // Switched on while a webcam is in focus: the card is hidden from the start, not only after another stream is picked
@@ -1865,33 +1950,7 @@ fn reset_leaves_the_saved_lens_alone_when_the_phone_is_on_another() {
     assert!(!r.sent().iter().any(|b| b["action"] == "camera"), "and the phone isn't switched back");
 }
 
-// ── A phone from before the 5.3 controls ──
-/// What a 5.2.1 phone's state looks like: no `revs`, no `wb_mode`.
-fn old_phone_state() -> Value {
-    json!({"cameras": phone_cam(), "auto": true, "ois": true, "nr_mode": 1})
-}
-
-#[test]
-fn an_older_phone_gets_iso_shutter_and_wb_gains_for_manual() {
-    let mut r = Rig::new();
-    r.start();
-    r.state(old_phone_state());
-    r.clear();
-    r.ui("exposure-picked", vec![json!(1)]);
-    r.ui("wb-picked", vec![json!(1)]);
-    r.cam.on_iso_changed(321.9);
-    r.cam.on_wb_changed(6200);
-    r.flush();
-    let actions = r.actions_sent();
-    for new in ["exposure_hold", "exposure", "wb_hold", "wb_kelvin"] {
-        assert!(!actions.iter().any(|a| a == new), "{new} sent to an older phone: {actions:?}");
-    }
-    for old in ["iso", "shutter", "wb_gains"] {
-        assert!(actions.iter().any(|a| a == old), "{old} not sent: {actions:?}");
-    }
-}
-
-fn older_phone_state(auto: bool) -> Value {
+fn one_lens_state(auto: bool) -> Value {
     json!({
         "cameras": [{"id": "wide", "label": "Wide", "current": true, "isoMin": 100, "isoMax": 1600, "shutterMinNs": 200_000, "shutterMaxNs": 500_000_000,
             "supportsManualSensor": true, "supportsManualWB": true}],
@@ -1900,24 +1959,10 @@ fn older_phone_state(auto: bool) -> Value {
 }
 
 #[test]
-fn saved_manual_settings_reach_an_older_phone_once_it_is_known_to_be_older() {
-    let mut r = Rig::new();
-    r.cam.set_config(&json!({"exp_manual": true, "iso": 400, "shutter_ns": 5_000_000, "wb_manual": true, "wb_kelvin": 5000})).unwrap();
-    r.start();
-    r.clear();
-    r.state(older_phone_state(true));
-    let sent = r.sent();
-    let iso = sent.iter().find(|m| m["action"] == "iso").expect("iso in the old form");
-    assert!(close(iso["value"].as_f64().unwrap(), 400.0, 0.02));
-    assert!(sent.iter().any(|m| m["action"] == "shutter"));
-    assert!(sent.iter().any(|m| m["action"] == "wb_gains"));
-}
-
-#[test]
 fn an_iso_edit_made_while_the_phone_is_manual_saves_manual() {
     let mut r = Rig::new();
     r.start();
-    let mut state = older_phone_state(false);
+    let mut state = one_lens_state(false);
     state["wb_manual"] = json!(true);
     state["wb_mode"] = json!("kelvin");
     state["wb_kelvin"] = json!(5000);
@@ -1933,19 +1978,6 @@ fn an_iso_edit_made_while_the_phone_is_manual_saves_manual() {
     let saved = r.cam.get_config();
     assert_eq!(saved["exp_manual"], true);
     assert_eq!(saved["wb_manual"], true);
-}
-
-#[test]
-fn an_older_phone_keeps_showing_the_saved_manual_white_balance_it_was_sent() {
-    let mut r = Rig::new();
-    r.cam.set_config(&json!({"wb_manual": true, "wb_kelvin": 4200, "wb_tint": 12})).unwrap();
-    r.start();
-    r.clear();
-    r.state(older_phone_state(true));
-    assert!(r.sent().iter().any(|m| m["action"] == "wb_gains"));
-    assert_eq!(r.cam.wb.index, 1, "the card says Manual, not Auto");
-    assert!(r.cam.manual_wb && r.cam.kelvin.enabled && r.cam.tint.enabled);
-    assert_eq!((r.cam.kelvin.value, r.cam.tint.value), (4200, 12));
 }
 
 #[test]
@@ -1978,4 +2010,68 @@ fn a_tint_edit_on_a_phone_set_manual_saves_the_kelvin_that_went_out_with_it() {
     r.flush();
     let saved = r.cam.get_config();
     assert_eq!((saved["wb_manual"].clone(), saved["wb_kelvin"].clone(), saved["wb_tint"].clone()), (json!(true), json!(3300), json!(15)));
+}
+
+/// A LensLink phone's state, as its source tells it.
+fn other_app() -> Value {
+    json!({
+        "missing_controls": ["low_light", "black_level_lock", "noise_reduction", "sharpening"],
+        "cameras": [{"id": "Main (Wide)", "logicalId": null, "label": "1x Main", "current": true, "hwLevel": "", "isoMin": 34, "isoMax": 3264,
+                     "shutterMinNs": 100_000, "shutterMaxNs": 33_000_000, "aeCompMin": -30, "aeCompMax": 30, "aeCompStep": 0.1,
+                     "supportsManualSensor": true, "supportsAeLock": false, "supportsManualWB": true, "supportsAwbLock": false, "supportsManualFocus": true,
+                     "supportsAfLock": false, "minFocusDistance": 10.0, "supportsFlash": true, "hasOis": true}],
+        "auto": true, "exposure_half": "", "exposure_halves": true, "iso": null, "shutter_ns": null, "frame_iso": 320, "frame_shutter_ns": 10_000_000,
+        "wb_manual": false, "wb_mode": "auto", "focus_mode": "continuous", "focus_distance": 0.0, "lens_focus": 6.0, "ae_comp": 0, "ois": true,
+        "nr_mode": 1, "edge_mode": 1, "black_level_lock": false, "torch": false, "stabilization": "standard", "anti_flicker": "auto",
+        "revs": {"exposure": 1, "wb": 1, "focus": 1, "zoom": 1, "lens": 1}, "origin": {},
+    })
+}
+
+#[test]
+fn a_phone_with_another_app_gets_the_controls_it_has() {
+    let mut h = telescope_core::testing::FakeHost::new();
+    let mut c = CameraControl::new();
+    c.on_event(&mut h, &Event::SourceSelected { source_id: "lenslink:1".into() });
+    assert_eq!(c.props()["phone-only-hidden"], true, "nothing is known of it yet");
+    c.set_config(&json!({"ae_comp": 20, "anti_flicker": "50"})).unwrap();
+    c.stream = Some("lenslink://phone".into());
+    c.push_settings_to_phone();
+    assert!(c.out.bodies.contains(&json!({"action": "ae_comp", "value": 20})), "not held to another phone's range");
+    assert!(c.out.bodies.contains(&json!({"action": "anti_flicker", "value": "50"})));
+    let state = other_app();
+    c.on_event(&mut h, &Event::StreamState { source_id: "lenslink:1".into(), state: state.clone() });
+    c.on_phone_state(&mut h, &state);
+    let props = c.props();
+    for (prop, value) in [("phone-only-hidden", false), ("has-low-light", false), ("has-sharpening", false), ("has-exposure", true), ("has-torch", true),
+                          ("has-anti-flicker", true), ("stabilization-modes", true), ("exposure-halves", true)] {
+        assert_eq!(props[prop], value, "{prop}");
+    }
+    assert_eq!(c.run_action(&mut h, "camera.low_light", &json!({})), None);
+
+    // ISO by hand: what the phone froze is what the card shows and saves
+    c.out = Outbox::default();
+    c.pick_exposure(2);
+    assert_eq!(c.out.bodies, [json!({"action": "exposure_hold", "half": "iso"})]);
+    assert!(c.iso.enabled && !c.shutter.enabled && c.ae.enabled);
+    c.refresh(&mut h);
+    let mut frozen = state.clone();
+    for (key, value) in [("auto", json!(false)), ("exposure_half", json!("iso")), ("iso", json!(250)), ("revs", json!({"exposure": 2})), ("origin", json!({"exposure": "phone"}))] {
+        frozen[key] = value;
+    }
+    c.on_event(&mut h, &Event::PhonePolled { source_id: "lenslink:1".into(), session: 1, shown: true, state: frozen.clone() });
+    let saved = c.get_config();
+    assert_eq!((&saved["exp_manual"], &saved["exp_half"]), (&json!(true), &json!("iso")));
+    assert!((saved["iso"].as_f64().unwrap() - 250.0).abs() < 2.0);
+
+    // A change made on the phone shows, but isn't what the person set here
+    c.last_edit = None;
+    frozen["stabilization"] = json!("cinematic");
+    c.on_event(&mut h, &Event::PhonePolled { source_id: "lenslink:1".into(), session: 1, shown: true, state: frozen });
+    assert_eq!(c.props()["stabilization-mode"], 2);
+    assert_ne!(c.get_config()["stabilization"], "cinematic");
+
+    // Back on Auto the half is gone from the settings too
+    c.pick_exposure(0);
+    c.refresh(&mut h);
+    assert_eq!((c.get_config()["exp_manual"].clone(), c.get_config().get("exp_half")), (json!(false), None));
 }

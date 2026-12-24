@@ -2,10 +2,10 @@ mod added;
 mod cable;
 mod feed;
 pub mod lenslink;
+mod mic;
 pub mod mobcam;
 pub mod network;
 pub mod scrcpy;
-mod socket;
 pub mod usbmux;
 
 pub use cable::Cables;

@@ -12,7 +12,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use telescope_core::i18n::tr;
-use telescope_core::powershell;
+use telescope_core::powershell::{self, GET_SHA256, OWN_MODULES};
 
 /// UnityCapture at the commit whose DLLs the hashes below are of.
 pub const UC_URL_BASE: &str = "https://raw.githubusercontent.com/schellingb/UnityCapture/3ed54c325e0ad71afcf4f246c07e5e17b3d7f2d2/Install";
@@ -24,9 +24,11 @@ pub const EXIT_CHECKSUM: i32 = 2;
 pub const EXIT_REGSVR32: i32 = 3;
 pub const EXIT_UNSAFE_FOLDER: i32 = 4;
 pub const EXIT_ERROR: i32 = 5;
-/// How long a download may take to answer (urlopen's 30) and how long the admin run gets, prompt included.
+/// How long a download may take to answer (urlopen's 30) and how long the installer gets once Windows' admin prompt was answered.
 pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30);
-pub const ADMIN_TIMEOUT: Duration = Duration::from_secs(60);
+pub const ADMIN_TIMEOUT: Duration = Duration::from_secs(120);
+/// The line elevate_command prints once the prompt was answered with Yes.
+const GRANTED: &str = "granted";
 
 /// Why a process gave no exit code.
 #[derive(Debug)]
@@ -56,14 +58,36 @@ pub trait InstallSys {
     fn system_dir(&self) -> Option<PathBuf>;
     /// Starts fetching url, given at most timeout.
     fn open_url(&self, url: &str, timeout: Duration) -> std::io::Result<Box<dyn Read>>;
-    /// Runs program to the end, with no window and at most timeout: its exit code.
-    fn run(&self, program: &str, args: &[String], timeout: Duration) -> Result<i32, RunFailure>;
+    /// Runs program to the end, with no window: its exit code. It gets as long as it likes until it prints GRANTED, then calls granted and
+    /// gives it timeout.
+    fn run(&self, program: &str, args: &[String], timeout: Duration, granted: &dyn Fn()) -> Result<i32, RunFailure>;
 }
 
 /// The files a script checks, as a table of names and hashes.
 fn table(digests: &[(String, String)]) -> String {
     digests.iter().map(|(n, d)| format!("{} = {}", powershell::text(n), powershell::text(d))).collect::<Vec<_>>().join("; ")
 }
+
+/// Takes the deletions of $mine off Windows' list of what to rename or delete at the next restart, where an uninstall puts a camera that was
+/// still in use. Other programs share that list: pairs of a path and where it goes, empty for a deletion. Everything else in it stays as it
+/// is and in order, nothing is written when nothing in it is ours, and a list that isn't in pairs is left alone.
+const KEEP_AT_RESTART: &str = r#"function Stop-QueuedDeletion($hive, $path, $mine) {
+    $list = 'PendingFileRenameOperations'
+    $key = $hive.OpenSubKey($path, $true)
+    if (-not $key) { return }
+    try {
+        if ($key.GetValueNames() -notcontains $list -or $key.GetValueKind($list) -ne 'MultiString') { return }
+        $queued = [string[]]$key.GetValue($list)
+        if ($queued.Length % 2) { return }
+        $kept = New-Object 'Collections.Generic.List[string]'
+        for ($i = 0; $i -lt $queued.Length; $i += 2) {
+            $ours = $queued[$i + 1].Length -eq 0 -and @($mine | Where-Object { [string]::Equals('\??\' + $_, $queued[$i], 'OrdinalIgnoreCase') }).Count
+            if (-not $ours) { $kept.Add($queued[$i]); $kept.Add($queued[$i + 1]) }
+        }
+        if ($kept.Count -eq $queued.Length) { return }
+        if ($kept.Count) { $key.SetValue($list, $kept.ToArray(), 'MultiString') } else { $key.DeleteValue($list) }
+    } finally { $key.Dispose() }
+}"#;
 
 /// The script that runs as admin: find Program Files itself, refuse a Telescope folder there that isn't admin-only all
 /// the way down, copy the DLLs into folder in it, check their hashes there, then run register (PowerShell) on those
@@ -75,14 +99,9 @@ pub fn admin_install_script(src: &Path, folder: &str, digests: &[(String, String
     format!(r#"$ErrorActionPreference = 'Stop'
 # Anything unexpected gets its own exit code, so it isn't mistaken for a cancelled admin prompt
 trap {{ exit {EXIT_ERROR} }}
-# Started from PowerShell 7, this inherits its module path and can't load its own modules: use the system's
-$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
-# .NET directly rather than Get-FileHash and Get-Acl, so nothing here depends on loading a module
-function Get-Sha256($path) {{
-    $stream = [IO.File]::OpenRead($path)
-    try {{ return -join ([Security.Cryptography.SHA256]::Create().ComputeHash($stream) | ForEach-Object {{ $_.ToString('X2') }}) }}
-    finally {{ $stream.Dispose() }}
-}}
+{OWN_MODULES}
+# .NET directly rather than Get-Acl, so nothing here depends on loading a module
+{GET_SHA256}
 $src = {src}
 # Resolved here, as admin, from the system's settings: nothing the unelevated app passes decides where the DLLs go
 $telescope = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Telescope'
@@ -178,6 +197,10 @@ foreach ($name in $files.Keys) {{
         exit {EXIT_CHECKSUM}
     }}
 }}
+# The files are the right ones and staying, so a deletion an uninstall queued for them mustn't happen
+{KEEP_AT_RESTART}
+$mine = @($telescope, $dst) + @($files.Keys | ForEach-Object {{ Join-Path $dst $_ }})
+Stop-QueuedDeletion ([Microsoft.Win32.Registry]::LocalMachine) 'SYSTEM\CurrentControlSet\Control\Session Manager' $mine
 $regsvr32 = Join-Path ([Environment]::SystemDirectory) 'regsvr32.exe'
 {register}
 exit 0
@@ -228,13 +251,16 @@ foreach ($name in $uc.Keys) {{
     admin_install_script(src, "VirtualCamera", &[(MF_DLL.to_string(), digest.to_string())], &register)
 }
 
-/// The unelevated PowerShell command that starts script as admin and passes its exit code back (_run_as_admin).
+/// The unelevated PowerShell command that starts script as admin, prints GRANTED once Windows let it and passes its exit code back (_run_as_admin).
 pub fn elevate_command(script: &str) -> String {
     let encoded = powershell::encoded(script);
     format!("$ErrorActionPreference = 'Stop'; \
-             $ps = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\\v1.0\\powershell.exe'; \
-             $p = Start-Process $ps -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', '{encoded}' \
-             -Verb RunAs -Wait -PassThru -WindowStyle Hidden; exit $p.ExitCode")
+             $start = [Diagnostics.ProcessStartInfo]::new(); \
+             $start.FileName = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\\v1.0\\powershell.exe'; \
+             $start.Arguments = '-NoProfile -NonInteractive -EncodedCommand {encoded}'; \
+             $start.Verb = 'runas'; $start.UseShellExecute = $true; $start.WindowStyle = 'Hidden'; \
+             $p = [Diagnostics.Process]::Start($start); [Console]::Out.WriteLine('{GRANTED}'); \
+             $p.WaitForExit(); exit $p.ExitCode")
 }
 
 /// What an admin run's exit code means: (ok, what to say).
@@ -250,9 +276,10 @@ pub fn admin_result(code: i32) -> (bool, String) {
 }
 
 /// Runs script in PowerShell as admin, after Windows' prompt: (ok, what to say, exit code if it got one) (_run_as_admin).
-fn run_admin(sys: &dyn InstallSys, script: &str) -> (bool, String, Option<i32>) {
+fn run_admin(sys: &dyn InstallSys, script: &str, progress: &dyn Fn(&str)) -> (bool, String, Option<i32>) {
+    progress(&tr("Waiting for admin access. Pick Yes when Windows asks."));
     let args = ["-NoProfile".to_string(), "-Command".to_string(), elevate_command(script)];
-    match sys.run(&powershell_path(sys.system_dir().as_deref()), &args, ADMIN_TIMEOUT) {
+    match sys.run(&powershell_path(sys.system_dir().as_deref()), &args, ADMIN_TIMEOUT, &|| progress(&tr("Installing…"))) {
         Ok(code) => {
             let (ok, msg) = admin_result(code);
             (ok, msg, Some(code))
@@ -296,7 +323,7 @@ pub fn download_unitycapture(sys: &dyn InstallSys, progress: &dyn Fn(&str)) -> (
     (true, tr("Downloaded"))
 }
 
-fn register_unitycapture(sys: &dyn InstallSys, devices: u32, reset: bool) -> (bool, String) {
+fn register_unitycapture(sys: &dyn InstallSys, devices: u32, reset: bool, progress: &dyn Fn(&str)) -> (bool, String) {
     let dir = sys.uc_dir();
     let files = sys.uc_files();
     for (name, want) in &files {
@@ -307,21 +334,19 @@ fn register_unitycapture(sys: &dyn InstallSys, devices: u32, reset: bool) -> (bo
         }
     }
     // The check above is only for a quick, clear failure; the one that counts runs as admin on the protected copy
-    let (ok, msg, _) = run_admin(sys, &uc_install_script(&dir, &files, devices, reset));
+    let (ok, msg, _) = run_admin(sys, &uc_install_script(&dir, &files, devices, reset), progress);
     (ok, msg)
 }
 
 /// Sets up Telescope's camera as admin with devices cameras to stream to: the Windows 11 one where it can be, else
 /// UnityCapture (downloaded first if needed). reset: UnityCapture goes back to fewer cameras.
 pub fn install_camera(sys: &dyn InstallSys, devices: u32, reset: bool, progress: &dyn Fn(&str)) -> (bool, String) {
-    let registering = tr("Registering (admin access required)...");
     if sys.mf_installable() {
-        progress(&registering);
         let src = sys.mf_dir();
         // Hashed here and checked again as admin on the copy in Program Files, the one that gets registered
         let digest = sha256_file(&src.join(MF_DLL)).unwrap_or_default().to_uppercase();
         let user_folder = sys.uc_user_folder();
-        let (ok, msg, code) = run_admin(sys, &mf_install_script(&src, &digest, devices, user_folder.as_deref()));
+        let (ok, msg, code) = run_admin(sys, &mf_install_script(&src, &digest, devices, user_folder.as_deref()), progress);
         if ok || code != Some(EXIT_REGSVR32) {
             return (ok, msg);
         }
@@ -342,8 +367,7 @@ pub fn install_camera(sys: &dyn InstallSys, devices: u32, reset: bool, progress:
             return (false, msg);
         }
     }
-    progress(&registering);
-    register_unitycapture(sys, devices, reset)
+    register_unitycapture(sys, devices, reset, progress)
 }
 
 /// Where this copy of Telescope keeps the DLLs it would install: beside the executable, as the frozen Python app did.
@@ -392,17 +416,32 @@ pub fn powershell_path(system_dir: Option<&Path>) -> String {
     }
 }
 
-/// Starts command with nothing attached and waits for it, killing it past timeout (subprocess.run's timeout).
+/// Starts command and waits for it, killing it once timeout has passed since it printed GRANTED.
 #[cfg(any(windows, test))]
-fn run_process(mut command: std::process::Command, timeout: Duration) -> Result<i32, RunFailure> {
+fn run_process(mut command: std::process::Command, timeout: Duration, granted: &dyn Fn()) -> Result<i32, RunFailure> {
+    use std::io::BufRead;
     use std::process::Stdio;
-    let mut child = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(RunFailure::Failed)?;
-    let started = std::time::Instant::now();
+    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(RunFailure::Failed)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Some(out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
+                if line.trim() == GRANTED {
+                    let _ = tx.send(());
+                }
+            }
+        });
+    }
+    let mut since: Option<std::time::Instant> = None;
     loop {
+        if since.is_none() && rx.try_recv().is_ok() {
+            since = Some(std::time::Instant::now());
+            granted();
+        }
         if let Some(status) = child.try_wait().map_err(RunFailure::Failed)? {
             return Ok(status.code().unwrap_or(-1));
         }
-        if started.elapsed() > timeout {
+        if since.is_some_and(|since| since.elapsed() > timeout) {
             let _ = child.kill();
             let _ = child.wait();
             return Err(RunFailure::TimedOut);
@@ -454,10 +493,10 @@ mod real {
             let response = agent.get(url).call().map_err(std::io::Error::other)?;
             Ok(Box::new(response.into_body().into_reader()))
         }
-        fn run(&self, program: &str, args: &[String], timeout: Duration) -> Result<i32, RunFailure> {
+        fn run(&self, program: &str, args: &[String], timeout: Duration, granted: &dyn Fn()) -> Result<i32, RunFailure> {
             let mut command = std::process::Command::new(program);
             command.args(args).creation_flags(CREATE_NO_WINDOW);
-            run_process(command, timeout)
+            run_process(command, timeout, granted)
         }
     }
 }
@@ -552,10 +591,15 @@ mod tests {
                 _ => Err(std::io::Error::other("offline")),
             }
         }
-        fn run(&self, program: &str, args: &[String], timeout: Duration) -> Result<i32, RunFailure> {
+        fn run(&self, program: &str, args: &[String], timeout: Duration, granted: &dyn Fn()) -> Result<i32, RunFailure> {
             self.runs.borrow_mut().push(Run { program: program.to_string(), args: args.to_vec(), timeout });
             let mut exits = self.exits.borrow_mut();
-            if exits.is_empty() { Ok(0) } else { exits.remove(0) }
+            let exit = if exits.is_empty() { Ok(0) } else { exits.remove(0) };
+            // Windows says no with 1, before anything ran as admin
+            if !matches!(exit, Ok(1) | Err(RunFailure::Failed(_))) {
+                granted();
+            }
+            exit
         }
     }
 
@@ -583,7 +627,7 @@ mod tests {
     /// The script that reaches the admin PowerShell, out of the command line (_elevated_script).
     fn elevated_script(run: &Run) -> String {
         let ps = run.args.last().unwrap();
-        let marker = "'-EncodedCommand', '";
+        let marker = "-EncodedCommand ";
         let start = ps.find(marker).unwrap() + marker.len();
         decoded(ps[start..].split('\'').next().unwrap())
     }
@@ -650,8 +694,10 @@ mod tests {
     fn the_admin_script_starts_encoded() {
         let cmd = elevate_command("exit 0");
         // "exit 0" as UTF-16LE, base64
-        assert!(cmd.contains("'-EncodedCommand', 'ZQB4AGkAdAAgADAA'"), "{cmd}");
-        assert!(cmd.contains("-Verb RunAs -Wait -PassThru -WindowStyle Hidden; exit $p.ExitCode"));
+        assert!(cmd.contains("-EncodedCommand ZQB4AGkAdAAgADAA'"), "{cmd}");
+        let at = |part: &str| cmd.find(part).unwrap_or_else(|| panic!("{part}: {cmd}"));
+        assert!(at("$start.Verb = 'runas'") < at("::Start($start)") && at("::Start($start)") < at("WriteLine('granted')"), "it only says so once Windows let it");
+        assert!(at("WriteLine('granted')") < at("$p.WaitForExit(); exit $p.ExitCode"));
         let script = mf_install_script(Path::new("C:\\it's here"), "AB", 1, Some(Path::new("C:\\old")));
         assert!(script.starts_with("$ErrorActionPreference = 'Stop'\n# Anything unexpected"));
         assert!(script.trim_end().ends_with("exit 0"));
@@ -749,8 +795,8 @@ mod tests {
     #[test]
     fn going_back_to_one_camera_unregisters_them_all_first() {
         let fake = with_dlls(fake());
-        assert!(register_unitycapture(&fake, 1, false).0);
-        assert!(register_unitycapture(&fake, 1, true).0);
+        assert!(register_unitycapture(&fake, 1, false, &|_| {}).0);
+        assert!(register_unitycapture(&fake, 1, true, &|_| {}).0);
         let runs = fake.runs.borrow();
         assert!(!elevated_script(&runs[0]).contains("'/u'"));
         let script = elevated_script(&runs[1]);
@@ -761,8 +807,8 @@ mod tests {
     #[test]
     fn registering_more_cameras_asks_unitycapture_for_them() {
         let fake = with_dlls(fake());
-        register_unitycapture(&fake, 1, false);
-        register_unitycapture(&fake, 4, false);
+        register_unitycapture(&fake, 1, false, &|_| {});
+        register_unitycapture(&fake, 4, false, &|_| {});
         let runs = fake.runs.borrow();
         assert!(!elevated_script(&runs[0]).contains("UnityCaptureDevices"));
         assert!(elevated_script(&runs[1]).contains("'/s', '/i:UnityCaptureDevices=4', '\"/i:UnityCaptureName=Telescope\"'"));
@@ -782,15 +828,15 @@ mod tests {
         }
         assert_eq!(std::env::var("ProgramFiles").as_deref(), Ok(redirected));
         let fake = with_dlls(fake());
-        assert_eq!(register_unitycapture(&fake, 1, false), (true, "Installed".into()));
+        assert_eq!(register_unitycapture(&fake, 1, false, &|_| {}), (true, "Installed".into()));
         let runs = fake.runs.borrow();
         let run = &runs[0];
         assert_eq!(run.program, powershell_path(None));
         assert_eq!(run.args[..2], ["-NoProfile", "-Command"]);
         let ps = run.args.last().unwrap();
-        assert!(ps.contains("-Verb RunAs") && ps.contains("exit $p.ExitCode"));
+        assert!(ps.contains("$start.Verb = 'runas'") && ps.contains("exit $p.ExitCode"));
         assert!(ps.contains("[Environment]::SystemDirectory"), "the real PowerShell, not one found on PATH");
-        assert_eq!(run.timeout, Duration::from_secs(60));
+        assert_eq!(run.timeout, Duration::from_secs(120));
         let script = elevated_script(run);
         // The copy, the hash check that counts, and the registration all happen as admin, on the protected copy
         assert!(!script.contains(redirected));
@@ -821,7 +867,7 @@ mod tests {
         for name in ["O'Brien", "O\u{2019}Brien"] {
             let fake = fake();
             let fake = with_dlls(Fake { app: fake.app.join(name), ..fake });
-            register_unitycapture(&fake, 1, false);
+            register_unitycapture(&fake, 1, false, &|_| {});
             assert_eq!(text_after(&elevated_script(&fake.runs.borrow()[0]), "$src = "), fake.uc_dir().to_string_lossy());
         }
     }
@@ -832,14 +878,14 @@ mod tests {
         std::fs::create_dir_all(fake.uc_dir()).unwrap();
         let path = fake.uc_dir().join("UnityCaptureFilter32.dll");
         std::fs::write(&path, "half").unwrap();
-        assert!(!register_unitycapture(&fake, 1, false).0);
+        assert!(!register_unitycapture(&fake, 1, false, &|_| {}).0);
         assert!(!path.exists());
     }
 
     #[test]
     fn register_refuses_missing_or_tampered_files() {
         let fake = fake();
-        let (ok, msg) = register_unitycapture(&fake, 1, false);
+        let (ok, msg) = register_unitycapture(&fake, 1, false, &|_| {});
         assert!(!ok && msg.contains("checksum"), "{msg}");
         assert!(fake.runs.borrow().is_empty());
     }
@@ -848,7 +894,7 @@ mod tests {
     fn register_names_what_failed_as_admin() {
         for (code, words) in [(2, "checksum"), (3, "regsvr32"), (4, "delete that folder"), (5, "hit an error")] {
             let fake = with_dlls(Fake { exits: RefCell::new(vec![Ok(code)]), ..fake() });
-            let (ok, msg) = register_unitycapture(&fake, 1, false);
+            let (ok, msg) = register_unitycapture(&fake, 1, false, &|_| {});
             assert!(!ok && msg.contains(words), "{code}: {msg}");
         }
     }
@@ -862,7 +908,7 @@ mod tests {
         ];
         for (effect, expected) in cases {
             let fake = with_dlls(Fake { exits: RefCell::new(vec![effect]), ..fake() });
-            assert_eq!(register_unitycapture(&fake, 1, false), (false, expected.to_string()));
+            assert_eq!(register_unitycapture(&fake, 1, false, &|_| {}), (false, expected.to_string()));
         }
     }
 
@@ -872,21 +918,26 @@ mod tests {
     fn the_real_process_runner_reports_codes_timeouts_and_failures_to_start() {
         let mut exits = std::process::Command::new("sh");
         exits.args(["-c", "exit 7"]);
-        assert!(matches!(run_process(exits, Duration::from_secs(10)), Ok(7)));
-        let mut sleeps = std::process::Command::new("sleep");
-        sleeps.arg("30");
-        let started = std::time::Instant::now();
-        assert!(matches!(run_process(sleeps, Duration::from_millis(100)), Err(RunFailure::TimedOut)));
-        assert!(started.elapsed() < Duration::from_secs(10));
+        let never = || panic!("nothing was granted");
+        assert!(matches!(run_process(exits, Duration::from_secs(10), &never), Ok(7)));
+        // The prompt stays open for as long as it takes someone to answer it, and only the installer after it has a limit
+        let mut waits = std::process::Command::new("sh");
+        waits.args(["-c", "sleep 0.5; exit 1"]);
+        assert!(matches!(run_process(waits, Duration::from_millis(1), &never), Ok(1)));
+        let mut hangs = std::process::Command::new("sh");
+        hangs.args(["-c", "echo granted; exec sleep 30"]);
+        let (started, granted) = (std::time::Instant::now(), std::cell::Cell::new(0));
+        assert!(matches!(run_process(hangs, Duration::from_millis(100), &|| granted.set(granted.get() + 1)), Err(RunFailure::TimedOut)));
+        assert!(started.elapsed() < Duration::from_secs(10) && granted.get() == 1);
         let missing = std::process::Command::new("/nonexistent/powershell");
-        assert!(matches!(run_process(missing, Duration::from_secs(1)), Err(RunFailure::Failed(_))));
+        assert!(matches!(run_process(missing, Duration::from_secs(1), &never), Err(RunFailure::Failed(_))));
     }
 
     #[test]
     fn the_first_powershell_comes_from_the_system_folder() {
         let system = Path::new("C:/Windows/System32");
         let fake = with_dlls(Fake { system: Some(system.to_path_buf()), ..fake() });
-        register_unitycapture(&fake, 1, false);
+        register_unitycapture(&fake, 1, false, &|_| {});
         assert_eq!(fake.runs.borrow()[0].program, system.join("WindowsPowerShell").join("v1.0").join("powershell.exe").to_string_lossy());
         assert_eq!(powershell_path(None), "powershell");
     }
@@ -911,7 +962,7 @@ mod tests {
         let fake = Fake { served: good_downloads(), ..fake() };
         let progress = RefCell::new(Vec::new());
         assert_eq!(install_camera(&fake, 1, true, &|m| progress.borrow_mut().push(m.to_string())), (true, "Installed".into()));
-        assert_eq!(*progress.borrow(), ["Downloading driver files...", "Registering (admin access required)..."], "each file isn't named here");
+        assert_eq!(*progress.borrow(), ["Downloading driver files...", "Waiting for admin access. Pick Yes when Windows asks.", "Installing…"], "each file isn't named here");
         assert_eq!(fake.fetches.borrow().len(), 2);
         let runs = fake.runs.borrow();
         assert_eq!(runs.len(), 1);
@@ -923,11 +974,101 @@ mod tests {
         let fake = windows_11(vec![]);
         let progress = RefCell::new(Vec::new());
         assert_eq!(install_camera(&fake, 4, false, &|m| progress.borrow_mut().push(m.to_string())), (true, "Installed".into()));
-        assert_eq!(*progress.borrow(), ["Registering (admin access required)..."]);
+        assert_eq!(*progress.borrow(), ["Waiting for admin access. Pick Yes when Windows asks.", "Installing…"]);
         assert!(fake.fetches.borrow().is_empty(), "nothing downloaded");
         let runs = fake.runs.borrow();
         assert_eq!(runs.len(), 1);
         assert!(elevated_script(&runs[0]).contains("'/s', '/n', '/i:4'"));
+    }
+
+    /// An uninstall queues a camera still in use for deletion at the next restart, which would take a newly installed one with it.
+    #[test]
+    fn installing_a_camera_calls_off_its_queued_deletion_once_its_files_are_checked() {
+        let files = [("a.dll".to_string(), "AB".to_string())];
+        for script in [mf_install_script(Path::new("C:/app"), "AB", 1, None), uc_install_script(Path::new("C:/app"), &files, 1, false)] {
+            let stop = script.find("Stop-QueuedDeletion ([Microsoft.Win32.Registry]::LocalMachine)").unwrap();
+            assert!(script.rfind("exit 2").unwrap() < stop && stop < script.find("Start-Process $regsvr32").unwrap());
+            assert!(script.contains("$mine = @($telescope, $dst) + @($files.Keys | ForEach-Object { Join-Path $dst $_ })"), "nothing outside our folder");
+        }
+    }
+
+    /// Runs the real function on a list in a key of the test's own: the value's exact bytes after it, None if it is gone, and whether anything was written.
+    #[cfg(windows)]
+    fn after_stopping(name: &str, list: &[&str]) -> (Option<Vec<u8>>, bool) {
+        use windows::core::HSTRING;
+        use windows::Win32::System::Registry::{RegDeleteTreeW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_MULTI_SZ, RRF_NOEXPAND, RRF_RT_REG_MULTI_SZ};
+        let (path, value) = (format!(r"Software\TelescopeTest-{name}"), HSTRING::from("PendingFileRenameOperations"));
+        let key = HSTRING::from(&path);
+        let bytes = blob(list);
+        // SAFETY: NUL-terminated names, and bytes outlives the call
+        unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &key, &value, REG_MULTI_SZ.0, Some(bytes.as_ptr().cast()), bytes.len() as u32) }.ok().unwrap();
+        let script = format!(r#"$ErrorActionPreference = 'Stop'
+{KEEP_AT_RESTART}
+Stop-QueuedDeletion ([Microsoft.Win32.Registry]::CurrentUser) '{path}' @('C:\Program Files\Telescope', 'C:\Program Files\Telescope\VirtualCamera', 'C:\Program Files\Telescope\VirtualCamera\TelescopeCamera.dll')"#);
+        let before = written(&key);
+        std::thread::sleep(Duration::from_millis(30));
+        let ran = std::process::Command::new("powershell").args(powershell::arguments(&script)).output().unwrap();
+        assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+        let wrote = written(&key) != before;
+        let mut size = 0u32;
+        // SAFETY: the first call only asks the size, the second reads into a buffer that big; then the test's own key goes
+        let left = unsafe {
+            let found = RegGetValueW(HKEY_CURRENT_USER, &key, &value, RRF_RT_REG_MULTI_SZ | RRF_NOEXPAND, None, None, Some(&mut size)).is_ok();
+            let mut left = vec![0u8; size as usize];
+            let read = found && RegGetValueW(HKEY_CURRENT_USER, &key, &value, RRF_RT_REG_MULTI_SZ | RRF_NOEXPAND, None, Some(left.as_mut_ptr().cast()), Some(&mut size)).is_ok();
+            let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &key);
+            left.truncate(size as usize);
+            read.then_some(left)
+        };
+        (left, wrote)
+    }
+
+    /// When the key was last written.
+    #[cfg(windows)]
+    fn written(key: &windows::core::HSTRING) -> (u32, u32) {
+        use windows::Win32::Foundation::FILETIME;
+        use windows::Win32::System::Registry::{RegCloseKey, RegOpenKeyExW, RegQueryInfoKeyW, HKEY, HKEY_CURRENT_USER, KEY_READ};
+        let (mut open, mut time) = (HKEY::default(), FILETIME::default());
+        // SAFETY: a NUL-terminated name and live out values; the key is closed once
+        unsafe {
+            RegOpenKeyExW(HKEY_CURRENT_USER, key, None, KEY_READ, &mut open).ok().unwrap();
+            RegQueryInfoKeyW(open, None, None, None, None, None, None, None, None, None, None, Some(&mut time)).ok().unwrap();
+            let _ = RegCloseKey(open);
+        }
+        (time.dwHighDateTime, time.dwLowDateTime)
+    }
+
+    /// The list as Windows stores it: each text and a NUL, then one more.
+    #[cfg(windows)]
+    fn blob(list: &[&str]) -> Vec<u8> {
+        list.iter().flat_map(|s| s.encode_utf16().chain([0])).chain([0]).flat_map(u16::to_le_bytes).collect()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_telescopes_own_deletions_leave_windows_restart_list() {
+        const DLL: &str = r"\??\C:\Program Files\Telescope\VirtualCamera\TelescopeCamera.dll";
+        const CASED: &str = r"\??\c:\program files\TELESCOPE\VirtualCamera";
+        const FOLDER: &str = r"\??\C:\Program Files\Telescope";
+        let others = [
+            r"\??\C:\Windows\Temp\räksmörgås 望远镜.tmp", "",
+            r"\??\C:\Program Files\Telescope Pro\a.dll", "",
+            r"*1\??\C:\Windows\new.dll", r"!\??\C:\Windows\System32\old.dll",
+            r"\??\C:\Program Files\Telescope\VirtualCamera\other.dll", "",
+            DLL, r"!\??\C:\moved by someone else.dll",
+            r"\??\C:\last", "",
+        ];
+        // Ours before, between and after the others
+        let mut mixed = vec![DLL, ""];
+        mixed.extend(&others[..6]);
+        mixed.extend([CASED, "", FOLDER, ""]);
+        mixed.extend(&others[6..]);
+        mixed.extend([DLL, ""]);
+        assert_eq!(after_stopping("mixed", &mixed), (Some(blob(&others)), true), "every other entry, byte for byte and in order");
+        assert_eq!(after_stopping("foreign", &others), (Some(blob(&others)), false), "nothing of ours, nothing written");
+        assert_eq!(after_stopping("ours", &[DLL, "", FOLDER, ""]), (None, true), "no list at all, as Windows has it when nothing is queued");
+        let odd = [DLL, "", "half a pair"];
+        assert_eq!(after_stopping("odd", &odd), (Some(blob(&odd)), false), "a list that isn't in pairs is left alone");
     }
 
     #[test]

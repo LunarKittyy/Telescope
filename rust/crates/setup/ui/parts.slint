@@ -1,7 +1,7 @@
 // What this crate's cards are built from. The plugins join this file and their card into one source (Rust's concat!),
 // so it holds the only import line.
 
-import { Bubble, Tag, ListRow, Unfold, Motion, WindowBox, Theme, Icons, Icon, CommandWell, FocusRing, Button, Card, SearchWords, Section, SectionHeading, Switch, SwitchTile, ToggleTile, RailRow, Slider, Segmented, ChoiceField, TextField, NumberField, KeyFocus, Tip, TipBody, Reveal, LinkText, IconButton, SwitchRow, Unfolding, UnfoldGroup, Page, PageGroup, Tone, PinStar, RowHover, Status as KitStatus, TopBar } from "@ui-kit/ui-kit.slint";
+import { Bubble, Tag, ListRow, Unfold, Motion, WindowBox, Theme, Icons, Icon, CommandWell, FocusRing, Button, Card, SearchWords, Section, SectionHeading, Switch, SwitchTile, ToggleTile, RailRow, Slider, Segmented, ChoiceField, TextField, NumberField, KeyFocus, Tip, TipBody, Reveal, LinkText, IconButton, SwitchRow, Unfolding, UnfoldGroup, Page, PageGroup, Tone, PinStar, RowHover, Status as KitStatus, StatusUnfold, TopBar } from "@ui-kit/ui-kit.slint";
 
 global Status {
     public pure function color(kind: string) -> color {
@@ -20,37 +20,9 @@ component Note inherits Text {
     line-height-factor: Theme.line-factor(self.font-size);
 }
 
-// A line of status that is a row of its own, unfolding in and out with its words (never `if text != ""`), and keeping its last words
-// while it shuts. Put it in an UnfoldGroup after the row it hangs from. `text` is a plugin's own line, `kind` its own status kind.
-component StatusRow inherits Unfolding {
-    in property <string> text;
-    in property <string> kind: "status_dim";
-    // The sentence that goes with it (a line that can be long gives its words here)
-    in property <string> detail;
-    property <string> held-text;
-    property <string> held-kind;
-    property <string> held-detail;
-    function keep() {
-        if (text != "") {
-            held-text = text;
-            held-kind = kind;
-            held-detail = detail;
-        }
-    }
-    init => { keep(); }
-    changed text => { keep(); }
-    changed kind => { keep(); }
-    changed detail => { keep(); }
-    open: text != "";
-    RailRow {
-        has-icon: false;
-        KitStatus {
-            text: held-text;
-            detail: held-detail;
-            kind: held-kind == "status_ok" ? "ok" : held-kind == "status_warn" ? "warn" : held-kind == "status_err" ? "err" : "";
-            horizontal: "end";
-        }
-    }
+// The kit's unfolding status at the end of its row
+component StatusRow inherits StatusUnfold {
+    horizontal: "end";
 }
 
 // A command to run by hand, in monospace in a recessed well with a button that copies it. A row that unfolds in and out with the command.
@@ -70,43 +42,3 @@ component CommandRow inherits Unfolding {
     }
 }
 
-// A switch with its words before it (common.Switch with text): the whole row toggles it
-component LabelledSwitch inherits HorizontalLayout {
-    horizontal-stretch: 1;
-    in-out property <bool> checked;
-    in property <string> text;
-    // What it is about, said before its words to a screen reader when the words repeat ("Battery under: Notify me")
-    in property <string> within;
-    in property <string> tip;
-    in property <bool> enabled: true;
-    // The choices under a warning read quieter than the warning itself
-    in property <bool> dim;
-    callback toggled(bool);
-    spacing: 8px;
-    height: 32px;
-    Text {
-        horizontal-stretch: 1;
-        text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: !enabled ? Theme.dis : dim ? Theme.ink2 : Theme.ink;
-        vertical-alignment: center;
-        accessible-role: none;
-        TouchArea {
-            enabled: root.enabled;
-            mouse-cursor: MouseCursor.pointer;
-            clicked => {
-                sw.checked = !sw.checked;
-                root.toggled(sw.checked);
-            }
-        }
-    }
-    sw := Switch {
-        y: (parent.height - self.height) / 2;
-        checked <=> root.checked;
-        enabled: root.enabled;
-        label: root.within == "" ? root.text : root.within + ": " + root.text;
-        tip: root.tip;
-        toggled(on) => { root.toggled(on); }
-    }
-}

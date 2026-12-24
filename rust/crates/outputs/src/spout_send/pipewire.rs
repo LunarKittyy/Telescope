@@ -1,4 +1,4 @@
-//! Spout send on Linux: a PipeWire video source for each shared stream.
+//! PipeWire output (Spout send on Linux): a PipeWire video source for each shared stream.
 
 use super::{Backend, Resized, Sender};
 use crate::pipewire::{Connection, VideoSender};
@@ -147,20 +147,57 @@ mod tests {
             sender.send(&first).unwrap();
             assert!(Instant::now() < until, "no picture arrived");
         }
-        assert_eq!(sender.resize(32, 18), Ok(Resized::Yes));
-        let second = picture(32, 18);
-        let until = Instant::now() + Duration::from_secs(8);
-        let got = loop {
-            sender.send(&second).unwrap();
-            match consumer.next(Duration::from_millis(100)) {
-                Ok(Some(frame)) if frame.width == 32 => break frame,
-                Ok(_) => {}
-                Err(why) => panic!("the reader gave up: {why}"),
+        for (turn, (w, h)) in [(36, 64), (64, 36), (36, 64), (64, 36)].into_iter().enumerate() {
+            assert_eq!(sender.resize(w, h), Ok(Resized::Yes));
+            let sent = picture(w, h);
+            let until = Instant::now() + Duration::from_secs(8);
+            loop {
+                sender.send(&sent).unwrap();
+                match consumer.next(Duration::from_millis(100)) {
+                    Ok(Some(frame)) if (frame.width, frame.height) == (w, h) => break,
+                    Ok(_) => {}
+                    Err(why) => panic!("the reader gave up: {why}"),
+                }
+                assert!(Instant::now() < until, "turn {turn}: the reader never followed to {w}x{h}");
             }
-            assert!(Instant::now() < until, "the reader never followed the new size");
-        };
-        assert_eq!((got.width, got.height), (32, 18));
+        }
         assert!(connection.node(node.id).is_some(), "the node stays");
+    }
+
+    #[test]
+    fn a_reader_that_keeps_its_size_gets_a_turned_picture_between_bars() {
+        let Ok(connection) = Connection::shared() else { return eprintln!("skipped: PipeWire isn't running") };
+        let name = format!("Telescope send turn test {}", std::process::id());
+        let mut sender = backend().unwrap().open(&name, 64, 36).expect("the source should open");
+        let until = Instant::now() + Duration::from_secs(8);
+        let node = loop {
+            if let Some(node) = connection.nodes().into_iter().find(|n| n.props.iter().any(|(k, v)| k == "node.description" && *v == name)) {
+                break node;
+            }
+            assert!(Instant::now() < until, "the source never showed in PipeWire");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let mut consumer = crate::pipewire::VideoConsumer::open_offering(&connection, node.id, "Telescope send turn reader", Some((64, 36))).expect("the source should open for reading");
+        let pixel = [40, 90, 200, 255];
+        for (turn, (w, h)) in [(64, 36), (36, 64), (64, 36)].into_iter().enumerate() {
+            if turn > 0 {
+                assert_eq!(sender.resize(w, h), Ok(Resized::Yes));
+            }
+            let sent = pixel.repeat(w as usize * h as usize);
+            // Upright, 36 x 64 fits 64 x 36 as a 20 pixel wide column in the middle
+            let left = if w < h { [0, 0, 0, 255] } else { pixel };
+            let until = Instant::now() + Duration::from_secs(8);
+            loop {
+                sender.send(&sent).unwrap();
+                if let Some(frame) = consumer.next(Duration::from_millis(100)).expect("the reader shouldn't be cut off") {
+                    assert_eq!((frame.width, frame.height), (64, 36));
+                    if frame.data[..4] == left && frame.data[32 * 4..33 * 4] == pixel {
+                        break;
+                    }
+                }
+                assert!(Instant::now() < until, "turn {turn} never arrived");
+            }
+        }
     }
 
     #[test]

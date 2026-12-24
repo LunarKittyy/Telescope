@@ -25,7 +25,7 @@ pub struct SourceName {
     pub about: SourceAbout,
 }
 
-/// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundSources) and
+/// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundKindSources) and
 /// hears FoundSourceAdded when the person presses Add.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FoundSource {
@@ -42,7 +42,7 @@ pub struct FoundSource {
 }
 
 /// A kind of source a plugin offers in Add a source (SourceKindOffered), whose own step asks for an address unless it names a source. Every
-/// text is in the person's language already. The ids of its sources, and of what it finds on the network (FoundSources), start with "<id>:".
+/// text is in the person's language already. The ids of its sources, and of what it finds on the network (FoundKindSources), start with "<id>:".
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceKindOffer {
     pub id: String,
@@ -56,6 +56,9 @@ pub struct SourceKindOffer {
     /// A source its plugin offers already, picked as soon as this kind is; "" for a kind with a step.
     #[serde(default)]
     pub source: String,
+    /// Picked with no source named, its plugin makes one and announces it (it hears SourceKindStepOpened): there's no step to show.
+    #[serde(default)]
+    pub instant: bool,
     /// An icon's name (Icons.named).
     pub icon: String,
     /// One short line on getting the other end ready, on the kind's step.
@@ -87,6 +90,9 @@ pub struct SourceKindOffer {
     /// of the ones above.
     #[serde(default)]
     pub choices: Vec<KindChoice>,
+    /// The ids of its sources whose address can be changed in place (SourceAddressRequested); their rows in Sources get a button for it.
+    #[serde(default)]
+    pub addressable: Vec<String>,
 }
 
 /// One choice on a SourceKindOffer's step.
@@ -123,6 +129,12 @@ pub struct RememberedSource {
 
 /// The custom event Presets emits (data {"old", "new"}) when a preset is renamed, so a shortcut for it follows the new name.
 pub const PRESET_RENAMED: &str = "presets.renamed";
+
+/// The same from One picture for a renamed layout.
+pub const LAYOUT_RENAMED: &str = "composite.layout_renamed";
+
+/// Event::Custom name for a phone that has a new source id ({"old", "new"}), so what names it by id follows.
+pub const SOURCE_MOVED: &str = "connection.source_moved";
 
 macro_rules! events {
     ($( $(#[doc = $doc:literal])* $name:literal => $variant:ident $({ $($field:ident : $ty:ty),* $(,)? })? ),* $(,)?) => {
@@ -194,6 +206,9 @@ events! {
     "meter_point_picked" => MeterPointPicked { x: f32, y: f32 },
     /// The same point, 0..1 in the phone's own frame (transforms undone); camera control sends it.
     "meter_point" => MeterPoint { x: f32, y: f32 },
+    /// A spot picked on the preview, as shown, to set the white balance from; the host answers with WbPoint in the phone's frame.
+    "wb_point_picked" => WbPointPicked { x: f32, y: f32 },
+    "wb_point" => WbPoint { x: f32, y: f32 },
     /// Whether the current lens can meter on a point; said right after focus_point_available.
     "meter_point_available" => MeterPointAvailable { available: bool },
     /// A focus mode was picked by hand on the Camera card: "auto", "point" or "manual".
@@ -272,13 +287,10 @@ events! {
     "idle_outputs" => IdleOutputs { slots: Vec<u32> },
     /// How many streams run at once now.
     "streams_changed" => StreamsChanged { count: u32 },
-    /// Everything of one kind or another found on the network now that could be added as a source; replaces the last list. Sources shows
-    /// them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
-    "found_sources" => FoundSources { sources: Vec<FoundSource> },
-    /// What one kind of source (SourceKindOffered) found now; replaces that kind's last list and leaves the others. Their ids start
-    /// with "<kind>:".
+    /// What one kind of source (SourceKindOffered) found on the network now that could be added; replaces that kind's last list and leaves
+    /// the others. Their ids start with "<kind>:". Sources shows them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
     "found_kind_sources" => FoundKindSources { kind: String, sources: Vec<FoundSource> },
-    /// Add was pressed on one of found_sources: whoever found it adds it.
+    /// Add was pressed on one of found_kind_sources: whoever found it adds it.
     "found_source_added" => FoundSourceAdded { source_id: String },
     /// A plugin offers a kind of source in Add a source; again whenever its sources change.
     "source_kind_offered" => SourceKindOffered { offer: SourceKindOffer },
@@ -296,6 +308,17 @@ events! {
     "source_added" => SourceAdded { source_id: String },
     /// The address wasn't taken: why, in the person's language.
     "source_refused" => SourceRefused { kind: String, text: String },
+    /// Change address was pressed on one of a kind's addressable sources: its plugin answers with SourceAddressOffered.
+    "source_address_requested" => SourceAddressRequested { source_id: String },
+    /// What an addressable source has now, for its step to open on: the id of its choice and the address as it may be shown, which hides
+    /// a password (SourceAddressChanged takes it back as it was shown).
+    "source_address_offered" => SourceAddressOffered { source_id: String, kind: String, choice: String, address: String },
+    /// Save was pressed on that step: its plugin answers with SourceEdited or SourceRefused. The source keeps its id, name and settings.
+    "source_address_changed" => SourceAddressChanged { source_id: String, address: String },
+    /// A source got the address asked for in SourceAddressChanged.
+    "source_edited" => SourceEdited { source_id: String },
+    /// The first sound arrived from a source that didn't know whether it has any (a network stream), so SourceAudio answers for it from now on.
+    "source_sound_found" => SourceSoundFound { source_id: String },
     /// A kind's step is working on what was entered: text is a short line for where an error would show ("Pairing…"), and its fields and
     /// button wait. An empty text ends it; SourceAdded and SourceRefused end it too.
     "source_step_busy" => SourceStepBusy { kind: String, text: String },
@@ -306,6 +329,8 @@ events! {
     "remembered_sources" => RememberedSources { sources: Vec<RememberedSource> },
     /// Remove was clicked on one of remembered_sources in the phones list: its plugin forgets it.
     "forget_source_requested" => ForgetSourceRequested { source_id: String },
+    /// The Add a source dialog was closed, with something added or not.
+    "add_source_closed" => AddSourceClosed,
     /// What the preview draws changed between the shown stream's own camera picture and another or a combined one (shows_own: it draws its own): a pick under way was ended.
     "preview_source_changed" => PreviewSourceChanged { shows_own: bool },
     /// A pick on the preview started (who asked) or ended ("").
@@ -353,12 +378,14 @@ events! {
     "effort_changed" => EffortChanged { level: u8 },
     /// Adjustments asks Stream output to send at a fixed bitrate (Auto) in place of Dynamic for now (on), or to go back to what is set. Not saved by the one that hears it.
     "fixed_bitrate_requested" => FixedBitrateRequested { on: bool },
-    /// Stream output sends a smaller size than the one picked while frames run late (trimmed) or went back to the pick. The sizes are
-    /// the one sent now and the one picked.
-    "stream_size_trimmed" => StreamSizeTrimmed { trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32 },
+    /// Stream output sends a smaller size or a lower rate than the ones picked while frames run late (trimmed) or went back to the pick. The sizes and
+    /// rates are the ones sent now and the ones picked. slow says the computer couldn't hold the pick, not that the camera can't use all of it.
+    "stream_size_trimmed" => StreamSizeTrimmed { trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },
+    /// Stargazer collects pictures from the video that all have to be one size (on), or is done with them: Stream output leaves the size and rate alone.
+    "one_size_wanted" => OneSizeWanted { on: bool },
     /// The readouts pinned to the bottom bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
     /// pinned now, left side first. A card with a star for each readout redraws it from this.
     "bar_pins_changed" => BarPinsChanged { pinned: Vec<String> },

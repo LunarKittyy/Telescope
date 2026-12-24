@@ -1,6 +1,6 @@
 //! What every source that speaks its own protocol over a [`DeadlineSocket`] shares: the feed it hands the stream.
 
-use crate::socket::DeadlineSocket;
+use telescope_core::socket::DeadlineSocket;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264;
 use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
@@ -57,21 +57,21 @@ pub(crate) struct SocketFeed<P> {
     first: Option<Packet>,
     end: Option<FeedEnd>,
     rate: FrameRate,
-    said: bool,
+    said: Option<f64>,
 }
 
 impl<P: Protocol> SocketFeed<P> {
     pub(crate) fn new(protocol: P, first: Packet) -> Self {
-        let mut feed = Self { protocol, first: None, end: None, rate: FrameRate::default(), said: false };
+        let mut feed = Self { protocol, first: None, end: None, rate: FrameRate::default(), said: None };
         feed.note(&first);
         feed.first = Some(first);
         feed
     }
 
-    /// Learns the rate from a packet and from what the connection says.
+    /// Learns the rate from a packet and from what the connection says, each time it says another.
     fn note(&mut self, packet: &Packet) {
-        if let Some(fps) = self.protocol.stated_fps().filter(|_| !self.said) {
-            self.said = true;
+        if let Some(fps) = self.protocol.stated_fps().filter(|fps| self.said != Some(*fps)) {
+            self.said = Some(fps);
             self.rate.stated(fps);
         }
         self.rate.frame(packet.time_ns);

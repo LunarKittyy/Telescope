@@ -1259,6 +1259,45 @@ pub struct ComponentDefinition {
 }
 
 impl ComponentDefinition {
+    /// Telescope patch: the compiled document itself, for a test that puts something else in a slot.
+    #[doc(hidden)]
+    #[cfg(feature = "internal")]
+    pub fn compilation_unit(&self, _: i_slint_core::InternalToken) -> &i_slint_compiler::llr::CompilationUnit {
+        &self.inner.compilation_unit
+    }
+
+    /// Telescope patch: the compiled document as bytes for [`Self::load`]. None once an instance was made from a compiled one; one that was read back keeps its bytes.
+    /// `library` is the folder of the library its files import, which may be another one when it's read back.
+    #[doc(hidden)]
+    #[cfg(feature = "internal")]
+    pub fn save(&self, library: &str) -> Option<Vec<u8>> {
+        let unit = &self.inner.compilation_unit;
+        if let Some(packed) = unit.packed() {
+            return Some(packed.document().to_vec());
+        }
+        unit.untouched().then(|| crate::saved::save(unit, library))
+    }
+
+    /// Telescope patch: `name` out of a document [`Self::save`] wrote, which the caller knows to be whole. `translate` gets the context and the English of each `@tr`.
+    #[doc(hidden)]
+    #[cfg(feature = "internal")]
+    pub fn load(
+        bytes: Vec<u8>,
+        name: &str,
+        library: &str,
+        translate: &dyn Fn(&str, &str) -> String,
+    ) -> Option<Self> {
+        let (unit, packed) = crate::saved::load(bytes, library, translate)?;
+        let public_index = unit.public_components.iter().position(|c| c.name == name)?;
+        Some(Self {
+            inner: std::rc::Rc::new(crate::component::ComponentDefinitionInner {
+                compilation_unit: crate::component::Unit::with_packed(unit, packed),
+                public_index,
+                type_loaders: Default::default(),
+            }),
+        })
+    }
+
     /// Creates a new instance of the component and returns a shared handle to it.
     pub fn create(&self) -> Result<ComponentInstance, PlatformError> {
         let instance = self.create_with_options(Default::default())?;

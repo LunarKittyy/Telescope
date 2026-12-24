@@ -30,6 +30,13 @@ install() {
     launch
 }
 
+# A start that ends straight away without an error handed over to a copy that was already open
+handed_over() {
+    wait "$1" || return 1
+    echo "Another copy of Telescope is already open, so the new one didn't start."
+    echo "Quit it from the tray icon, then open Telescope from your apps or run $app."
+}
+
 # Start the app, and if it dies straight away retry without FUSE, then show the error
 launch() {
     local log pid
@@ -38,6 +45,10 @@ launch() {
     pid=$!
     sleep 3
     if kill -0 "$pid" 2>/dev/null; then
+        rm -f "$log"
+        return
+    fi
+    if handed_over "$pid"; then
         rm -f "$log"
         return
     fi
@@ -50,6 +61,10 @@ launch() {
         rm -f "$log"
         echo "Telescope can't mount itself here, so it runs unpacked and starts a bit slower."
         echo "Install fuse3 (or fuse) to fix that."
+        return
+    fi
+    if handed_over "$pid"; then
+        rm -f "$log"
         return
     fi
 
@@ -91,9 +106,9 @@ remove_system_files() {
     [ ${#files[@]} -eq 0 ] && return
 
     local script="rm -f ${files[*]}; if command -v udevadm >/dev/null 2>&1; then udevadm control --reload-rules; fi"
-    # An initramfs built with the camera's files (Telescope up to 5.4.0) would go on loading it, so build it again like the app does
+    # An initramfs built with the camera's files (Telescope up to 5.4.0) would go on loading it, so build each kernel's again like the app does
     if [ -d /etc/dracut.conf.d ] && [[ ${files[*]} == *v4l2loopback* ]]; then
-        script="$script; systemd-run --collect --no-block sh -c \"lsinitrd | grep -q v4l2loopback.ko && flock /run/telescope-initramfs dracut --force\" >/dev/null 2>&1 || true"
+        script="$script; systemd-run --collect --no-block sh -c \"exec 9>/run/telescope-initramfs; flock 9; cd /usr/lib/modules && for k in *; do lsinitrd -k \\\$k | grep -q v4l2loopback.ko && dracut --force --kver \\\$k; done\" >/dev/null 2>&1 || true"
     fi
     if command -v pkexec >/dev/null 2>&1 && pkexec sh -c "$script"; then
         return
