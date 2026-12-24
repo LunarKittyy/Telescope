@@ -107,19 +107,15 @@ fn put_away(window: &Rc<Window>, keep_card: bool) {
             Err(why) => return log::warn!("The hidden window stays: {why}"),
         }
     }
-    // A stream draws on the same card, and so does a native window that outlived the hiding. A window drawn by the processor has none, and
-    // opening one on the way back would paint the preview where that window can't show it
-    let drawn_on_card = !crate::appearance::untold();
+    // A stream draws on the same card, and so does a native window that outlived the hiding, unless the processor draws that one
     if window.state.borrow().streams.streaming {
         PUT_OFF.set(true);
-    } else if !keep_card && !(drawn_on_card && window.ui.window().has_winit_window()) {
+    } else if !keep_card && (crate::appearance::untold() || !window.ui.window().has_winit_window()) {
+        window.drop_painter();
+        window.ui.forget_textures();
         CARD_GOES.get().iter().for_each(|goes| goes());
-        if drawn_on_card {
-            window.drop_painter();
-            window.ui.forget_textures();
-            i_slint_core::graphics::wgpu_30::telescope_set_card(None);
-            CARD_GONE.set(true);
-        }
+        i_slint_core::graphics::wgpu_30::telescope_set_card(None);
+        CARD_GONE.set(true);
     }
     (app_hooks().release_memory)();
 }
@@ -282,13 +278,15 @@ pub fn there_and_back(window: &Rc<Window>) -> Result<(), String> {
 
 fn bring_back(window: &Rc<Window>, started: Instant) {
     let card_gone = CARD_GONE.replace(false);
-    let early_card = card_gone.then(crate::preview::begin_wgpu_backend).flatten();
+    // A window the processor draws can't show a picture painted on a card
+    let reopens = card_gone && !crate::appearance::untold();
+    let early_card = reopens.then(crate::preview::begin_wgpu_backend).flatten();
     if window.ui.is_asleep() {
         build(window);
         note("built", started);
     }
     if card_gone {
-        match crate::preview::reopen_wgpu(early_card) {
+        match reopens.then(|| crate::preview::reopen_wgpu(early_card)).flatten() {
             Some(painter) => window.use_painter(painter),
             None => window.use_default_painter(),
         }

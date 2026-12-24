@@ -2,6 +2,7 @@
 use crate::rig;
 
 use rig::Rig;
+use slint::wgpu_30::wgpu;
 use slint::{ComponentHandle, Model};
 use slint_interpreter::{ComponentInstance, Value as SValue};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -268,5 +269,34 @@ fn a_stream_that_came_and_went_meanwhile_leaves_no_card_open() {
     r.pump();
     assert_eq!(gone(10_100), 2);
     assert_eq!(gone(10_100), 2, "and once is enough");
+    r.w.shut_down();
+}
+
+struct CardPainter;
+
+impl telescope_shell::preview::TexturePainter for CardPainter {
+    fn paint(&mut self, _: &Frame, _: u32, _: u32, _: Option<&telescope_core::preview::TintSpec>) -> Option<wgpu::Texture> {
+        None
+    }
+}
+
+static CARD_PAINTERS: AtomicUsize = AtomicUsize::new(0);
+
+/// Slint draws no window on a software card, which is all a computer without a graphics card has. It crashed on a texture from there.
+#[test]
+fn a_window_the_processor_draws_gets_no_painter_on_a_card() {
+    let r = up("return-no-card");
+    telescope_shell::preview::use_gpu_painter(std::sync::Arc::new(|_, _| {
+        CARD_PAINTERS.fetch_add(1, Ordering::Relaxed);
+        Box::new(CardPainter)
+    }));
+    telescope_shell::appearance::keep_still(&r.w.ui);
+    r.w.ui.hide().unwrap();
+    r.w.report_shown();
+    r.skip(10_100);
+    assert!(r.w.ui.is_asleep());
+    r.w.show_window();
+    settle(&r);
+    assert_eq!(CARD_PAINTERS.load(Ordering::Relaxed), 0);
     r.w.shut_down();
 }
