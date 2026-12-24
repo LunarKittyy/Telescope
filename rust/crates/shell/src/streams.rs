@@ -574,9 +574,12 @@ impl Window {
             self.show_streaming(s.streams.len());
         }
         let due: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| w.steps_due.replace(false)).cloned().collect();
-        self.state.borrow().colour.set_streams(s.streams.iter().map(|x| x.id_str()));
+        self.state.borrow_mut().colour.set_streams(s.streams.iter().map(|x| x.id_str()));
         for w in due {
-            let steps = self.state.borrow_mut().pipeline_steps(w.inner.source_id());
+            let mut state = self.state.borrow_mut();
+            w.inner.source_id().iter().for_each(|id| state.colour.leave(id, false));
+            let steps = state.pipeline_steps(w.inner.source_id());
+            drop(state);
             w.inner.set_steps(steps);
         }
         if let Some(frames) = self.services.as_ref().and_then(|sv| sv.media.stream_frames()) {
@@ -2357,7 +2360,10 @@ impl FlowHost for Host<'_> {
     fn freeze_steps(&mut self, source: &SourceRef) {
         if let Some(w) = self.w.worker_of(source) {
             self.w.state.borrow().colour.settle(COLOUR_SETTLE); // no later refresh reaches a stream behind the panels
-            let steps = self.w.state.borrow_mut().pipeline_steps(w.inner.source_id());
+            let mut state = self.w.state.borrow_mut();
+            state.colour.leave(source.id_str(), true);
+            let steps = state.pipeline_steps(w.inner.source_id());
+            drop(state);
             w.inner.set_steps(steps);
         }
     }

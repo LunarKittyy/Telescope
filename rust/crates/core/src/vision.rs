@@ -22,6 +22,8 @@ pub const READY: &str = "ready";
 pub const MISSING: &str = "missing";
 /// MediaPipe didn't load; VisionService::diagnostics says why.
 pub const FAILED: &str = "failed";
+/// A stream that starts gets its first looks for people one after another, in every picture and also when nothing moves: the model misses somebody in the first few.
+pub const FIRST_LOOKS: u32 = 15;
 
 /// The pixels the high quality cutout model takes of a frame (vision's matting::INPUT_PIXELS, which a test there keeps equal).
 const CUTOUT_PIXELS: f64 = 640.0 * 360.0;
