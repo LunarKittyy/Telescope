@@ -7375,6 +7375,9 @@ msgstr "Kameran nekade användarnamnet eller lösenordet. Kontrollera dem i adre
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Kamerans läge tillåter inte den inställningen."
 

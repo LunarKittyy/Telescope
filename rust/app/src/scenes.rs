@@ -1686,13 +1686,14 @@ pub fn all() -> Vec<Scene> {
         "heater": {"value": false, "label": "Heater", "disabled": true},
     });
     let answered = |controls: serde_json::Value| telescope_streams::network::camera_state(&json!({"telescope": 1, "controls": controls})).expect("a camera");
-    let wants_key = |refused: bool| json!({"missing_controls": telescope_core::source::CONTROLS, "needs_key": true, "key_refused": refused});
-    for (id, state) in [("camera-api", answered(usual)), ("camera-api-own", answered(own)), ("camera-api-key", wants_key(false)), ("camera-api-key-refused", wants_key(true))] {
+    let wants_key = json!({"missing_controls": telescope_core::source::CONTROLS, "needs_key": true, "key_refused": true});
+    let states = [("camera-api", answered(usual)), ("camera-api-own", answered(own)), ("camera-api-key", wants_key)];
+    for (id, state, look) in states.into_iter().flat_map(|(id, state)| [(id.to_string(), state.clone(), "dark"), (format!("{id}-light"), state, "light")]) {
         scenes.push(Scene::new(id, move || {
             let mut config = main_window_config(true);
             config["plugins"] = json!({"on": ["scrcpy"]});
             let state = state.clone();
-            Setup {
+            let setup = Setup {
                 page: Page::Card { plugin: "camera_control".into() },
                 then: Some(Box::new(move |w| {
                     let whole = state.get("cameras").is_some().then(|| state.clone());
@@ -1705,7 +1706,8 @@ pub fn all() -> Vec<Scene> {
                     start_stream(w, "scrcpy", whole.as_ref());
                 })),
                 ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
-            }
+            };
+            with_look(setup, look)
         }));
     }
     // The Photos card for a DSLR in M mode and for a phone, and with a narrow card (where the tiles wrap)

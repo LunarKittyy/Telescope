@@ -7359,6 +7359,9 @@ msgstr "相机拒绝了用户名或密码。请检查串流地址中的用户名
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "相机的当前模式不允许此设置。"
 

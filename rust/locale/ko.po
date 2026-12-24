@@ -7359,6 +7359,9 @@ msgstr "카메라가 사용자 이름이나 비밀번호를 거부했어요. 스
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "카메라 모드에서 지원하지 않는 설정이에요."
 

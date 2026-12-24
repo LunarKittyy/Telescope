@@ -7393,6 +7393,9 @@ msgstr "Kamera odrzuciła nazwę użytkownika lub hasło. Sprawdź je w adresie 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Tryb aparatu nie pozwala na to ustawienie."
 

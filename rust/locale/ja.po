@@ -7359,6 +7359,9 @@ msgstr "カメラがユーザー名またはパスワードを受け付けませ
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "カメラのモードにより、その設定は許可されていません。"
 

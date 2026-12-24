@@ -7359,6 +7359,9 @@ msgstr "Camera từ chối tên người dùng hoặc mật khẩu. Kiểm tra l
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Chế độ của camera không cho phép cài đặt đó."
 

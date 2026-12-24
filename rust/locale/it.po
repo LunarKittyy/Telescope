@@ -7376,6 +7376,9 @@ msgstr "La fotocamera ha rifiutato il nome utente o la password. Controlla nome 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "La modalità della fotocamera non consente questa impostazione."
 
