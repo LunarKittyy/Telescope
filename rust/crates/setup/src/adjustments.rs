@@ -1,12 +1,13 @@
 //! Adjustments: what Telescope changes by itself to cope, said out loud and undoable. It keeps the list of adjustments in effect now (effects
 //! stepped down, Auto framing following faces, effects moved to the processor, Dynamic lowering the bitrate or frame rate, the phone's heat cap,
-//! decoding on the processor)
+//! decoding on the processor, H.264 for a phone whose H.265 failed)
 //! for the chip in the top bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
 //! in Settings. It reads stats and the phone's state and acts through the host and events, never through another plugin. What it learns of the
 //! computer (busiest programs, load) is used live: never logged, saved or sent.
 
 use crate::titles::plugin_title;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::Arc;
 use telescope_core::controls::{switch, Controls};
 use telescope_core::effort::EffortSnapshot;
@@ -82,6 +83,8 @@ pub enum Kind {
     StreamSize,
     /// A smaller size or a lower rate than the ones picked, which this computer can hold.
     Lighter,
+    /// H.264 where H.265 would look better, because that went badly with this phone.
+    Format,
 }
 
 /// What a person can do about one.
@@ -99,6 +102,7 @@ pub enum Override {
     OpenVideoSettings,
     /// For this run of the app.
     KeepPickedSize,
+    TryH265,
 }
 
 /// Why it is in effect, with what the text needs.
@@ -116,6 +120,8 @@ pub enum Reason {
     /// Frames ran late and the camera fits them to less than the size picked: the size sent and the one picked.
     SizeNotUsed { sent: (u32, u32), picked: (u32, u32) },
     TooMuch(Sent),
+    /// What went wrong with H.265, as the code H265Rests came with.
+    H265(String),
 }
 
 /// What Stream output sends in place of what was picked (StreamSizeTrimmed).
@@ -169,13 +175,15 @@ pub struct Phone {
     pub bitrate_bps: Option<f64>,
     /// The highest bitrate seen this stream, which Dynamic starts from.
     pub peak_bps: f64,
+    /// The bitrate is low enough that H.265 would look better.
+    pub h265_helps: bool,
 }
 
 impl Phone {
     pub fn from_state(state: &Value, before: Phone) -> Phone {
         let whole = |key: &str| state.get(key).and_then(Value::as_f64).filter(|n| *n > 0.0).map(|n| n as i64);
         let bitrate_bps = state.get("bitrate").and_then(Value::as_f64).filter(|n| *n > 0.0);
-        Phone { dynamic_fps: whole("dynamic_fps"), heat_fps: whole("heat_fps"), bitrate_bps, peak_bps: before.peak_bps.max(bitrate_bps.unwrap_or(0.0)) }
+        Phone { dynamic_fps: whole("dynamic_fps"), heat_fps: whole("heat_fps"), bitrate_bps, peak_bps: before.peak_bps.max(bitrate_bps.unwrap_or(0.0)), h265_helps: state.get("h265_helps") == Some(&Value::Bool(true)) }
     }
 }
 
@@ -192,6 +200,8 @@ pub struct Seen {
     pub decoding_slow: bool,
     /// Stream output sends less than what was picked.
     pub trimmed: Option<Sent>,
+    /// Why this phone doesn't get H.265 for now.
+    pub h265_rests: Option<String>,
 }
 
 /// The adjustments in effect now, in the order they are listed.
@@ -242,6 +252,10 @@ pub fn items(seen: &Seen) -> Vec<Item> {
     if let Some(sent) = seen.trimmed {
         let (kind, reason) = if sent.slow { (Kind::Lighter, Reason::TooMuch(sent)) } else { (Kind::StreamSize, Reason::SizeNotUsed { sent: sent.size, picked: sent.picked }) };
         out.push(Item { kind, reason, overrides: vec![Override::KeepPickedSize, Override::TurnOff] });
+    }
+    // With plenty of bits nobody misses H.265
+    if let Some(why) = seen.h265_rests.as_ref().filter(|_| p.h265_helps) {
+        out.push(Item { kind: Kind::Format, reason: Reason::H265(why.clone()), overrides: vec![Override::TryH265] });
     }
     out
 }
@@ -305,6 +319,11 @@ pub enum SlowPart {
     Effects,
     /// card_off: a graphics card could decode this stream and Hardware acceleration is off. h265: the processor decodes H.265.
     Decoder { card_off: bool, h265: bool },
+}
+
+/// Whether Light always stays in H.264, so nothing is missed.
+fn h265_never(host: &dyn Host) -> bool {
+    host.plugin_config("setup").is_some_and(|c| c.get("h265") == Some(&json!("never")))
 }
 
 /// Whether a graphics card could decode this stream and Hardware acceleration is off.
@@ -375,6 +394,7 @@ fn name_of(kind: Kind) -> String {
         Kind::Decoding => tr("Decoding on the processor"),
         Kind::StreamSize => tr("Smaller stream size"),
         Kind::Lighter => tr("Lighter stream"),
+        Kind::Format => tr("H.264 in place of H.265"),
     }
 }
 
@@ -391,6 +411,12 @@ fn why_of(reason: &Reason) -> String {
         Reason::CardTooSlow => tr("The graphics card was too slow"),
         Reason::SizeNotUsed { sent, picked } => tr("Frames ran late and the camera can't use more than {sent}, picked {picked}")
             .field("sent", format!("{} × {}", sent.0, sent.1)).field("picked", format!("{} × {}", picked.0, picked.1)),
+        Reason::H265(why) => match why.as_str() {
+            "card" => tr("The graphics card couldn't decode the phone's H.265"),
+            "computer_slow" => tr("This computer was too slow for H.265"),
+            "late" | "slow" | "reorders" => tr("The phone's H.265 encoder was too slow"),
+            _ => tr("The phone's H.265 encoder stopped working"),
+        },
         Reason::TooMuch(s) => tr("{sent}, too slow for more").field("sent", Sent::text(s.size, s.fps)),
     }
 }
@@ -406,6 +432,7 @@ fn row_tip_of(kind: Kind) -> String {
         Kind::Heat => tr("The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."),
         Kind::Decoding => tr("The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."),
         Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."),
+        Kind::Format => tr("H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."),
         Kind::Lighter => tr("This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."),
     }
 }
@@ -421,6 +448,7 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
         Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
         Override::KeepPickedSize if kind == Kind::Lighter => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
         Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Sends the size you picked until you close Telescope, even while frames run late.")),
+        Override::TryH265 => ("repeat", tr("Try again"), tr("Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264.")),
         Override::TurnOff => ("power", tr("Turn this off"), match kind {
             Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
             Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),
@@ -464,6 +492,8 @@ pub struct AdjustmentsPlugin {
     told_size: bool,
     /// What Stream output sends in place of the pick, while it does.
     trimmed: Option<Sent>,
+    /// The phones that don't get H.265 for now, and why.
+    h265_rests: HashMap<String, String>,
     /// When the stream was last made lighter (or heavier again).
     lightened: Option<u64>,
     /// The banner about that has been shown for this stream, and whether it still is.
@@ -493,7 +523,7 @@ pub struct AdjustmentsPlugin {
 impl AdjustmentsPlugin {
     pub fn new(media: Arc<dyn Media>) -> AdjustmentsPlugin {
         AdjustmentsPlugin {
-            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held_fixed: false, held_size: false, told_fixed: false, told_size: false, trimmed: None, lightened: None, said_lighter: false, showing_lighter: false, shown: None, phone: Phone::default(), rows: Vec::new(),
+            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held_fixed: false, held_size: false, told_fixed: false, told_size: false, trimmed: None, h265_rests: HashMap::new(), lightened: None, said_lighter: false, showing_lighter: false, shown: None, phone: Phone::default(), rows: Vec::new(),
             behind: false, showing_banner: false, dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, asking: false, last_cause: None, last_card_off: false,
         }
     }
@@ -559,6 +589,11 @@ impl AdjustmentsPlugin {
                 self.held_size = true;
                 self.apply_size(host);
             }
+            Override::TryH265 => {
+                if let Some(source_id) = host.focused_source_id() {
+                    host.emit(Event::H265Again { source_id });
+                }
+            }
             Override::OpenVideoSettings => host.open_settings("video"),
             Override::TurnOff => self.switch_off(host, match kind {
                 Kind::Effects => "effects",
@@ -605,6 +640,7 @@ impl AdjustmentsPlugin {
             dynamic_in_use: self.dynamic_in_use(host),
             decoding_slow: decoding.hardware_slow,
             trimmed: self.trimmed,
+            h265_rests: host.focused_source_id().and_then(|id| self.h265_rests.get(&id).cloned()).filter(|_| !h265_never(host)),
         };
         self.rows = if source.is_some() { items(&seen) } else { Vec::new() };
         let behind = falling_behind(self.behind, source, &seen.effort);
@@ -796,6 +832,12 @@ impl Plugin for AdjustmentsPlugin {
             Event::StreamSizeTrimmed { trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow } => {
                 let sent = Sent { size: (*width, *height), fps: *fps, picked: (*picked_width, *picked_height), picked_fps: *picked_fps, slow: *slow };
                 self.on_sent(host, trimmed.then_some(sent), telescope_core::time::monotonic_ns());
+            }
+            Event::H265Rests { source_id, why } if why.is_empty() => {
+                self.h265_rests.remove(source_id);
+            }
+            Event::H265Rests { source_id, why } => {
+                self.h265_rests.insert(source_id.clone(), why.clone());
             }
             Event::StreamStopped | Event::DeviceChanged { .. } => self.stopped(host),
             // The polls during a stream are how Dynamic's and the heat's changes get here, as on_phone_state only hears the first reading

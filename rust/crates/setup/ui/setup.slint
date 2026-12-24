@@ -271,7 +271,10 @@ export component VideoSettings inherits Card {
     in property <string> apply-tip;
     in property <string> canvas-command;
     callback hw-toggled(bool);
+    in property <[string]> format-items;
+    in-out property <int> format-current;
     callback gpu-picked(int, string);
+    callback format-picked(int);
     callback mode-picked(int);
     callback restart-clicked;
     callback saving-toggled(bool);
@@ -307,6 +310,25 @@ export component VideoSettings inherits Card {
             toggled(on) => { root.hw-toggled(on); }
         }
         StatusRow { text: hw-line; kind: "status_dim"; detail: hw-line; }
+    }
+    RailRow {
+        icon: Icons.gauge;
+        label: @tr("Light format");
+        tip: @tr("Which video format Light uses");
+        tip-detail: @tr("Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use.");
+        named: true;
+        hue: root.hue;
+        keywords: @tr("search" => "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light");
+        ChoiceField {
+            preferred-width: Theme.control-w;
+            min-width: Theme.control-min;
+            max-width: Theme.control-w;
+            compact: true;
+            name: @tr("Light format");
+            items: root.format-items;
+            current <=> root.format-current;
+            picked(i) => { root.format-current = i; root.format-picked(i); }
+        }
     }
     UnfoldGroup {
         RailRow {

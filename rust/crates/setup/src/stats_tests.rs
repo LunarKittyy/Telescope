@@ -447,6 +447,15 @@ fn the_phone_section_shows_what_the_phone_said_instead_of_not_available() {
 }
 
 #[test]
+fn the_format_shown_is_the_one_that_runs_now() {
+    let shown = |state: Value| row(&phone_props(state, false), "Video format")["value"].clone();
+    assert_eq!(shown(json!({"battery_temp_c": 30.0, "codec": "h264", "h265": true})), "H.265");
+    assert_eq!(shown(json!({"battery_temp_c": 30.0, "codec": "h264", "h265": false})), "H.264");
+    assert_eq!(shown(json!({"battery_temp_c": 30.0, "codec": "mjpeg", "h265": true})), "MJPEG");
+    assert!(!has_row(&phone_props(json!({"battery_temp_c": 30.0}), false), "Video format"));
+}
+
+#[test]
 fn nerd_adds_the_encoder_and_the_camera() {
     let p = phone_props(new_phone_state(), true);
     assert_eq!(row(&p, "Camera frame rate")["note"], "asked for 30.0 fps");
@@ -787,7 +796,7 @@ fn every_pinnable_stat_has_an_icon_of_its_own_or_names_itself() {
     let mut icons: Vec<(String, &'static str)> = all.iter().filter(|r| r.pin.starts_with("stats.") && r.bar_icon.is_empty() && !pin_icon(&r.pin).is_empty()).map(|r| (r.pin.clone(), pin_icon(&r.pin))).collect();
     // The phone's lines only show once a phone has said something, so their ids are checked here
     use crate::stats_phone as ph;
-    for id in [ph::PIN_DELAY, ph::PIN_WIFI, ph::PIN_TEMPERATURE, ph::PIN_THROTTLING, ph::PIN_CAMERA_FPS, ph::PIN_ENCODER_FPS, ph::PIN_ENCODE, ph::PIN_QUEUE] {
+    for id in [ph::PIN_DELAY, ph::PIN_FORMAT, ph::PIN_WIFI, ph::PIN_TEMPERATURE, ph::PIN_THROTTLING, ph::PIN_CAMERA_FPS, ph::PIN_ENCODER_FPS, ph::PIN_ENCODE, ph::PIN_QUEUE] {
         icons.push((id.into(), pin_icon(id)));
     }
     assert!(icons.iter().all(|(_, i)| !i.is_empty()), "{icons:?}");

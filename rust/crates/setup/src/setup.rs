@@ -299,6 +299,8 @@ pub struct SetupPlugin {
     gpu_card_name: String,
     /// How Windows drives the graphics card, as the person left it: `processor`, `memory`, or empty until they pick (then the computer's memory decides).
     pub graphics_mode: String,
+    /// Light stays in H.264 even where H.265 would look better.
+    pub h265_never: bool,
     pub plugin_hues: bool,
     /// The look of the windows (Appearance)
     pub look: Look,
@@ -340,6 +342,7 @@ impl SetupPlugin {
             hw_choice: None,
             hw_device: None,
             power_saving: false,
+            h265_never: false,
             gpu_card: String::new(),
             gpu_card_name: String::new(),
             graphics_mode: String::new(),
@@ -526,6 +529,7 @@ impl SetupPlugin {
             "gpu-items": gpu_items, "gpu-current": gpu_current, "gpu-restart": self.gpu_restart_needed(), "gpu-line": self.gpu_line(),
             "mode-shown": !self.linux && !self.mac, "mode-items": [tr("Vulkan first"), tr("DirectX 12 first")],
             "mode-current": usize::from(self.dx12_first() && !self.graphics_mode_locked()), "mode-locked": self.graphics_mode_locked(),
+            "format-items": [tr("Automatic"), tr("Always H.264")], "format-current": usize::from(self.h265_never),
             "saving-checked": self.power_saving,
             "zoom-text": format!("{}×", self.max_zoom),
             "canvas-items": self.canvas_items(), "canvas-current": p.canvas_current,
@@ -1156,8 +1160,8 @@ impl SetupPlugin {
     fn reset_kept(section: &str) -> &'static [&'static str] {
         match section {
             "video" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_gain", "limiter", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
-            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
-            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter", "usb_offer_dismissed"],
+            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
+            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter", "usb_offer_dismissed"],
         }
     }
 
@@ -1234,6 +1238,12 @@ impl SetupPlugin {
     /// How Windows drives the card for the next start: index 0 is "Vulkan first", 1 is "DirectX 12 first".
     pub fn on_graphics_mode(&mut self, host: &mut dyn Host, index: usize) {
         self.graphics_mode = if index == 1 { "dx12" } else { "vulkan" }.to_string();
+        host.schedule_save();
+    }
+
+    /// What Light comes in: index 0 is Automatic, 1 is always H.264. A stream that runs follows once it's saved.
+    pub fn on_light_format(&mut self, host: &mut dyn Host, index: usize) {
+        self.h265_never = index == 1;
         host.schedule_save();
     }
 
@@ -1600,6 +1610,7 @@ impl Plugin for SetupPlugin {
             ("video", "gpu-picked") => self.on_gpu_card(host, index.max(0) as usize, event.args.get(1).and_then(Value::as_str).unwrap_or("")),
             ("video", "restart-clicked") => { host.restart_app(); }
             ("video", "mode-picked") => self.on_graphics_mode(host, index.max(0) as usize),
+            ("video", "format-picked") => self.on_light_format(host, index.max(0) as usize),
             ("video", "saving-toggled") => self.on_power_saving(host, on),
             ("video", "zoom-committed") => {
                 if let Some(v) = zoom_number(&text) {
@@ -1711,6 +1722,9 @@ impl Plugin for SetupPlugin {
             cfg["usb_offer_dismissed"] = json!(true);
         }
         // Written only once chosen
+        if self.h265_never {
+            cfg["h265"] = json!("never");
+        }
         if !self.gpu_card.trim().is_empty() {
             cfg["gpu_card"] = json!(self.gpu_card.trim());
             cfg["gpu_card_name"] = json!(self.gpu_card_name);
@@ -1742,6 +1756,7 @@ impl Plugin for SetupPlugin {
         self.limiter = cfg.get("limiter") != Some(&Value::Bool(false)); // only an explicit off turns it off
         self.hw_choice = telescope_core::media::hardware_decode_choice(Some(cfg));
         self.power_saving = cfg.get("power_saving") == Some(&Value::Bool(true));
+        self.h265_never = cfg.get("h265").and_then(Value::as_str) == Some("never");
         self.gpu_card = cfg.get("gpu_card").and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
         self.gpu_card_name = cfg.get("gpu_card_name").and_then(Value::as_str).unwrap_or("").to_string();
         self.graphics_mode = cfg.get("graphics_mode").and_then(Value::as_str).filter(|m| matches!(*m, "dx12" | "vulkan")).unwrap_or("").to_string();

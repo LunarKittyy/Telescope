@@ -29,7 +29,7 @@ const MAX_BITRATE_MBPS: i64 = 100;
 const DYNAMIC_POS: i64 = MAX_BITRATE_MBPS + 1;
 const DYNAMIC: i64 = -1;
 const BITRATE_TIP: &str = n_("All the way right is Dynamic, which adjusts to your connection.");
-const LIGHT_TIP: &str = n_("H.264 from the phone's hardware encoder, with much less data than Heavy.");
+const LIGHT_TIP: &str = n_("H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy.");
 const HEAVY_TIP: &str = n_("Send every frame as a full JPEG (MJPEG). Sharper in fast motion but uses several times more data than Light.");
 
 pub const FORMAT_MJPEG: &str = "mjpeg";

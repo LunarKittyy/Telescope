@@ -502,6 +502,7 @@ fn pin_icon(id: &str) -> &'static str {
         PIN_STEPS_ON => "layout",
         PIN_MOVES => "compare",
         stats_phone::PIN_DELAY => "timer",
+        stats_phone::PIN_FORMAT => "image",
         stats_phone::PIN_WIFI => "wifi",
         stats_phone::PIN_TEMPERATURE => "thermometer",
         stats_phone::PIN_THROTTLING => "alert",

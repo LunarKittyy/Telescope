@@ -338,6 +338,9 @@ msgstr "दूसरा ऐप सामने होने पर भी का
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "लेंस डिस्टॉर्शन हमेशा ठीक करें."
 
@@ -562,6 +565,9 @@ msgstr "ऑटोमैटिक"
 
 msgid "Automatic adjustments"
 msgstr "ऑटोमैटिक समायोजन"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "ऑटोमैटिक वही चुनता है जो सिस्टम चुनता है. अगर सिस्टम गलत चुने, तो यहाँ कोई ग्राफ़िक्स कार्ड चुनें. बदलाव रीस्टार्ट के बाद लागू होगा."
@@ -2564,12 +2570,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "{size} पर H.264 ने इस फ़ोन पर कैमरा बंद कर दिया"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "फ़ोन के हार्डवेयर एन्कोडर से H.264, जिसमें भारी की तुलना में बहुत कम डेटा लगता है."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "इस फ़ोन पर {size} पर H.264 उपलब्ध नहीं है"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3246,6 +3258,9 @@ msgstr "हल्का"
 msgctxt "camera section"
 msgid "Light"
 msgstr "रोशनी"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "हल्का फ़ॉर्मैट आवश्यक है. भारी बिना किसी कीफ़्रेम के पूरी तस्वीरें भेजता है जिससे काम नहीं हो पाता."
@@ -7551,6 +7566,9 @@ msgstr "फ़ोल्डर का पता जहाँ फ़ोटो स�
 msgid "The graphics card"
 msgstr "ग्राफ़िक्स कार्ड"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "ग्राफ़िक्स कार्ड व्यस्त है"
 
@@ -7747,6 +7765,12 @@ msgstr "फ़ोन को फ़ोटो लेने में बहुत 
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "फ़ोन का H.264 एन्कोडर रुक गया"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "फ़ोन का Wi-Fi सिग्नल कमज़ोर है. इसे राउटर के पास ले जाने या केबल लगाने से सबसे ज़्यादा मदद मिलेगी."
@@ -8189,6 +8213,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "यह कंप्यूटर अभी नेटवर्क पर नहीं है. USB से पेयर करें."
+
+msgid "This computer was too slow for H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -8802,6 +8829,9 @@ msgstr "ज़ूम लगाएँ"
 msgid "Use {phone} over the cable?"
 msgstr "केबल से {phone} इस्तेमाल करें?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "adb से जुड़ा"
 
@@ -8864,6 +8894,9 @@ msgstr "वाइब्रेंस"
 
 msgid "Video"
 msgstr "वीडियो"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "एक्सपोज़ करते समय वीडियो रुका हुआ"
@@ -9101,6 +9134,9 @@ msgstr "प्रीव्यू पर कौन-सा स्कोप दि�
 
 msgid "Which source to stream from"
 msgstr "किस स्रोत से स्ट्रीम करें"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "पट्टियाँ किस दिशा में चलती हैं."
@@ -9679,6 +9715,10 @@ msgstr "GPU ग्राफ़िक्स कार्ड एनवीडिय
 
 msgid "green"
 msgstr "हरा"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "जानबूझकर वहीं रखा गया"
@@ -11241,6 +11281,9 @@ msgstr "∞"
 
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "फ़ोन के हार्डवेयर एन्कोडर से H.264, जैसा वीडियो कॉल में इस्तेमाल होता है."
+
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "फ़ोन के हार्डवेयर एन्कोडर से H.264, जिसमें भारी की तुलना में बहुत कम डेटा लगता है."
 
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. इस कंप्यूटर पर PyAV की ज़रूरत है (pip install av)."

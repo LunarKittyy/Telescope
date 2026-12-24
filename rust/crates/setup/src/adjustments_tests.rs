@@ -167,7 +167,7 @@ fn the_balancer_only_counts_when_it_moved_frames_and_nothing_pins_them() {
 
 #[test]
 fn dynamic_shows_a_lowered_bitrate_and_frame_rate_the_phones_heat_has_no_override() {
-    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat };
+    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat, h265_helps: false };
     let steady = Seen { dynamic_in_use: true, phone: phone(7.5e6, None, None), ..quiet() };
     assert!(items(&steady).is_empty(), "a little under the peak isn't lowered");
     let lowered = Seen { dynamic_in_use: true, phone: phone(3e6, Some(24), None), ..quiet() };
@@ -202,7 +202,7 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
         effort: EffortSnapshot { heads: true, ..lighter() },
         balance: BalanceSnapshot { on_card: false, ..Default::default() },
         dynamic_in_use: true,
-        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None },
+        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None, h265_helps: false },
         decoding_slow: true,
         trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }),
         ..Default::default()
@@ -328,6 +328,31 @@ fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch()
     assert_eq!(p.get_config()["stream_size"], false);
     p.on_event(&mut host, &Event::StreamStopped);
     assert_eq!(p.trimmed, None, "a new stream starts untrimmed");
+}
+
+#[test]
+fn a_phone_kept_off_h265_is_listed_only_where_it_would_help_and_can_try_again() {
+    let (mut p, mut host) = plugin();
+    let polled = |helps: bool| Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"h265_helps": helps}) };
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: "late".into() });
+    p.on_event(&mut host, &polled(false));
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format), "with plenty of bits nothing is missed");
+    p.on_event(&mut host, &polled(true));
+    p.on_stats(&mut host, &stream(0));
+    let row = p.rows.iter().position(|r| r.kind == Kind::Format).expect("listed");
+    assert_eq!(why_of(&p.rows[row].reason), "The phone's H.265 encoder was too slow");
+    p.on_ui(&mut host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(row), json!(0)] });
+    assert_eq!(host.events, [Event::H265Again { source_id: "phone".into() }]);
+    // Another phone's trouble isn't this one's, and Always H.264 misses nothing
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: String::new() });
+    p.on_event(&mut host, &Event::H265Rests { source_id: "tablet".into(), why: "card".into() });
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format));
+    host.focused = Some("tablet".into());
+    host.plugin_configs.insert("setup".into(), json!({"h265": "never"}));
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format));
 }
 
 #[test]

@@ -338,6 +338,9 @@ msgstr "其他应用位于前台时同样生效"
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "始终校正镜头畸变。"
 
@@ -561,6 +564,9 @@ msgstr "自动"
 
 msgid "Automatic adjustments"
 msgstr "自动调整"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "“自动”会跟随系统的选择。如果系统选错了，可以在这里选择显卡。更改将在重启后生效。"
@@ -2561,12 +2567,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "{size} 下的 H.264 导致此手机的相机停止工作"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "使用手机硬件编码器输出 H.264，数据量远小于“完整”格式。"
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "此手机在 {size} 下不支持 H.264"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3240,6 +3252,9 @@ msgstr "轻量"
 msgctxt "camera section"
 msgid "Light"
 msgstr "光线"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "需要“轻量”格式。“完整”格式发送整张画面，没有可用的关键帧。"
@@ -7534,6 +7549,9 @@ msgstr "保存照片的文件夹路径。"
 msgid "The graphics card"
 msgstr "显卡"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "显卡繁忙"
 
@@ -7730,6 +7748,12 @@ msgstr "手机拍照超时。"
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "手机的 H.264 编码器已停止"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "手机的 Wi-Fi 信号较弱。将其移近路由器或插上线缆，效果最明显。"
@@ -8171,6 +8195,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "这台电脑当前未连接网络。请通过 USB 配对。"
+
+msgid "This computer was too slow for H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -8784,6 +8811,9 @@ msgstr "使用缩放"
 msgid "Use {phone} over the cable?"
 msgstr "要通过数据线使用 {phone} 吗？"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "使用 adb"
 
@@ -8846,6 +8876,9 @@ msgstr "自然饱和度"
 
 msgid "Video"
 msgstr "视频"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "曝光时视频已暂停"
@@ -9083,6 +9116,9 @@ msgstr "选择在预览上绘制的示波器。"
 
 msgid "Which source to stream from"
 msgstr "选择要串流的来源"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "扫描条带的延伸方向。"
@@ -9660,6 +9696,10 @@ msgstr "显卡 独显 集成显卡 笔记本 混合 切换 选择 gpu graphics c
 
 msgid "green"
 msgstr "绿色"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "已固定在此运行"
@@ -11213,6 +11253,9 @@ msgstr "∞"
 
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "来自手机硬件编码器的 H.264，与视频通话所用相同。"
+
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "使用手机硬件编码器输出 H.264，数据量远小于“完整”格式。"
 
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264。这台电脑上需要 PyAV（pip install av）。"
