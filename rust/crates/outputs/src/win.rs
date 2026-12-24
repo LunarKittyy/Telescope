@@ -143,17 +143,19 @@ fn usable(info: &MEMORY_BASIC_INFORMATION, writable: bool) -> usize {
     info.RegionSize.min(isize::MAX as usize)
 }
 
-/// WIN32_MEMORY_REGION_INFORMATION's MappedPageFile bit, which the windows crate gives no name.
-const MAPPED_PAGE_FILE: u32 = 1 << 3;
+/// WIN32_MEMORY_REGION_INFORMATION's MappedDataFile, MappedImage and MappedPhysical bits, which the windows crate gives no names. MappedPageFile
+/// (1 << 3) isn't asked for, as an older Windows 10 may leave it empty.
+const NOT_PLAIN_MEMORY: u32 = 1 << 1 | 1 << 2 | 1 << 4;
 
-/// Whether the view at `at` is memory Windows itself backs rather than a file: how Spout, UnityCapture and Telescope's camera all make theirs.
-fn backed_by_windows(at: *const c_void) -> bool {
+/// Whether the view at `at` is plain shared memory and not a file, a program's image or physical memory. Spout, UnityCapture and Telescope's
+/// camera all make plain ones.
+fn plain_memory(at: *const c_void) -> bool {
     let mut info = WIN32_MEMORY_REGION_INFORMATION::default();
     let size = std::mem::size_of::<WIN32_MEMORY_REGION_INFORMATION>();
     // SAFETY: info is an out buffer of the size given, and the address is only looked up
     let asked = unsafe { QueryVirtualMemoryInformation(GetCurrentProcess(), at, MemoryRegionInfo, (&raw mut info).cast(), size, None) };
     // SAFETY: both sides of the union are the same 32 bits
-    asked.is_ok() && unsafe { info.Anonymous.Flags } & MAPPED_PAGE_FILE != 0
+    asked.is_ok() && unsafe { info.Anonymous.Flags } & NOT_PLAIN_MEMORY == 0
 }
 
 /// A mapped view of a mapping, unmapped when dropped.
@@ -173,7 +175,7 @@ impl Mapped {
         let at = NonNull::new(view.Value.cast::<u8>())?;
         // Unmapped by Drop from here
         let mut mapped = Mapped { _map: map, at, len: 0 };
-        if !backed_by_windows(view.Value) {
+        if !plain_memory(view.Value) {
             return None;
         }
         let mut info = MEMORY_BASIC_INFORMATION::default();
@@ -420,7 +422,7 @@ mod tests {
     }
 
     #[test]
-    fn only_memory_windows_backs_gives_a_view() {
+    fn a_mapping_of_a_file_gives_no_view() {
         let name = "Telescope test mapping of a file";
         let path = std::env::temp_dir().join(format!("telescope-mapping-{}", std::process::id()));
         std::fs::write(&path, [7u8; 4096]).expect("a file");
