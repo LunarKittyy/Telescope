@@ -96,10 +96,10 @@ For 5.5:
 - [ ] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP. MJPEG first, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send, then H.264 in MPEG-TS or FLV
 - [ ] **RTSP over UDP** when a camera refuses TCP
 - [ ] **Changing a network stream's address** without removing it
-- [ ] **Keyboard shortcuts and the MCP server** for a webcam's controls
-- [ ] **Anti-flicker for webcams on Windows**, if Windows passes it on
+- [x] **Keyboard shortcuts and the MCP server** for a webcam's controls
+- [x] **Anti-flicker for webcams on Windows**, if Windows passes it on
 - [ ] **A torch button** in Preview on the phone
-- [ ] **Zoom on the Browser camera's page** where the browser allows it
+- [x] **Zoom on the Browser camera's page** where the browser allows it
 
 Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
 

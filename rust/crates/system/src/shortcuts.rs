@@ -173,6 +173,8 @@ pub struct ShortcutsPlugin {
     bindings: Vec<Binding>,
     notify: bool,
     actions: Vec<(Option<String>, ActionSpec)>,
+    /// The plugins running now that have actions in PHONE_ACTIONS.
+    phone_plugins: std::collections::HashSet<&'static str>,
     backend: Option<Box<dyn HotkeyBackend>>,
     started: bool,
     /// Binding id: where it was pressed, while held.
@@ -210,7 +212,7 @@ impl ShortcutsPlugin {
 
     pub fn with_backend(remote: RemoteActions, factory: BackendFactory) -> ShortcutsPlugin {
         ShortcutsPlugin {
-            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(),
+            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(), phone_plugins: Default::default(),
             backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
             refused: None, missing: HashMap::new(), editor: None, removed: BTreeMap::new(), section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
@@ -221,7 +223,7 @@ impl ShortcutsPlugin {
             return;
         }
         self.started = true;
-        self.actions = all_actions(host);
+        self.sync_actions(host);
         if let (Some(factory), Some(poster)) = (self.factory.take(), self.poster.clone()) {
             self.backend = factory(Signals(poster));
         }
@@ -232,6 +234,7 @@ impl ShortcutsPlugin {
     fn sync_actions(&mut self, host: &dyn Host) {
         if self.started {
             self.actions = all_actions(host);
+            self.phone_plugins = PHONE_ACTIONS.iter().map(|a| a.plugin).filter(|p| host.has_plugin(p)).collect();
         }
     }
 
@@ -239,9 +242,9 @@ impl ShortcutsPlugin {
         self.actions.iter().find(|(_, a)| a.id == id)
     }
 
-    /// An action that comes and goes with the phone, while the plugin that lists it is there.
+    /// An action that comes and goes with the phone or camera, while the plugin that lists it is there.
     fn phone_action(&self, id: &str) -> Option<&'static PhoneAction> {
-        PHONE_ACTIONS.iter().find(|a| a.id == id && self.actions.iter().any(|(plugin, _)| plugin.as_deref() == Some(a.plugin)))
+        PHONE_ACTIONS.iter().find(|a| a.id == id && self.phone_plugins.contains(a.plugin))
     }
 
     /// Whether this version has the action, on the phone that's connected or on another.
@@ -1194,12 +1197,22 @@ impl ShortcutsPlugin {
                 }
                 let binding = Binding { id: e.id.clone(), keys: e.keys.clone(), action, params: e.params.clone(), global: e.global };
                 let mut bindings = self.bindings.clone();
-                match bindings.iter_mut().find(|b| b.id == binding.id) {
-                    Some(old) => *old = binding,
-                    None => bindings.push(binding),
-                }
+                let added = match bindings.iter_mut().find(|b| b.id == binding.id) {
+                    Some(old) => {
+                        *old = binding;
+                        None
+                    }
+                    None => {
+                        bindings.push(binding);
+                        bindings.last().map(|b| b.id.clone())
+                    }
+                };
                 self.close_editor(host);
                 self.set_bindings(host, bindings);
+                // It lands at the end of the list, which can be far below what's in sight
+                if let Some(row) = self.rows().iter().position(|(b, _)| Some(&b.id) == added.as_ref()) {
+                    host.set_ui_props(SECTION, &json!({"show-row": row}));
+                }
             }
             "cancel" => self.close_editor(host),
             // Settings was closed: what was removed is gone for good, and keys held for an open editor come back
@@ -1424,6 +1437,7 @@ mod tests {
         let mut plugin = ShortcutsPlugin::with_backend(RemoteActions::default(), factory);
         let mut host = FakeHost::default();
         host.actions = vec![("microphone".into(), mute()), ("camera_control".into(), torch()), ("transforms".into(), zoom())];
+        host.plugins = ["microphone", "camera_control", "transforms", "webcam"].map(String::from).to_vec();
         plugin.set_config(&json!({"bindings": bindings, "notify": notify})).unwrap();
         plugin.setup(&mut host);
         plugin.on_plugins_ready(&mut host);
@@ -1610,11 +1624,12 @@ mod tests {
             b("b", "Ctrl+Alt+G", "camera.anti_flicker", set, false),
             b("c", "Ctrl+Alt+H", "camera.from_the_future", json!({}), true),
             b("d", "Ctrl+Alt+I", "stream.phone_quality", json!({}), true),
+            b("e", "Ctrl+Alt+J", "webcam.gain", json!({}), true),
         ]), false, true);
         let handed = |seen: &Arc<Mutex<Seen>>| seen.lock().unwrap().applied.clone();
         let before = handed(&seen);
         let named: Vec<_> = before[0].iter().map(|h| (h.id.as_str(), h.description.as_str())).collect();
-        assert_eq!(named, [("a", "Anti-flicker")], "at the start, not the one of a plugin that's off or one nobody has");
+        assert_eq!(named, [("a", "Anti-flicker"), ("e", "Gain")], "at the start, not the one of a plugin that's off or one nobody has");
         assert_eq!(plugin.where_works(&plugin.bindings()[1]), ("In Telescope".into(), true));
         assert!(!plugin.on_key(&mut host, &key("g", true, true)), "without the phone the key does nothing");
         host.actions.push(("camera_control".into(), actions::choice_action("camera.anti_flicker", "Anti-flicker", "Camera", "", &[("50hz", "50 Hz".into())])));

@@ -629,6 +629,24 @@ fn low_light_is_saved_and_sent_at_stream_start_only_when_on() {
 }
 
 #[test]
+fn what_is_changed_before_the_phones_first_state_stays() {
+    let mut r = Rig::new();
+    r.start();
+    r.clear();
+    r.ui("ois-toggled", vec![json!(false)]);
+    r.ui("edge-picked", vec![json!(0.0)]);
+    // Asked for before the changes got there
+    r.state(json!({"cameras": [{"id": "0", "label": "Back", "current": true, "hasOis": true}], "auto": true, "ois": true, "edge_mode": 1, "nr_mode": 2}));
+    let config = r.cam.config();
+    assert_eq!((&config["ois"], &config["edge_mode"], &config["nr_mode"]), (&json!(false), &json!(0), &json!(2)));
+    assert_eq!(r.sent().iter().rfind(|b| b["action"] == "ois").unwrap()["value"], "0");
+    assert_eq!((&r.cam.get_config()["ois"], &r.cam.get_config()["nr_mode"]), (&json!(false), &json!(1)));
+    // The next state is the phone's again
+    r.state(json!({"cameras": [{"id": "0", "label": "Back", "current": true, "hasOis": true}], "auto": true, "ois": true, "edge_mode": 1, "nr_mode": 1}));
+    assert_eq!(r.cam.config()["ois"], true);
+}
+
+#[test]
 fn back_on_a_tile_nothing_is_sent_but_after_a_real_stop_everything_is() {
     let mut r = Rig::new();
     r.start();

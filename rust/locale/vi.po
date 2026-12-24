@@ -4575,6 +4575,9 @@ msgstr "Chọn tệp .zip của tiện ích bổ sung. Bạn cũng có thể ké
 msgid "Pick a source"
 msgstr "Chọn một nguồn"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Chọn tệp zip adb hoặc platform-tools bạn đã có sẵn."
 
@@ -7285,6 +7288,9 @@ msgstr "Camera không thể chỉ chụp riêng JPEG khi chất lượng hình �
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Camera không thể chụp JPEG khi chất lượng hình ảnh bị khóa ở RAW."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "Camera không thể chụp ảnh."

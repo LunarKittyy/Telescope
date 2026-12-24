@@ -2,6 +2,8 @@
 //! as OUT/<scale>x/<id>.png. Each scene is the real window with stand-ins for the phone
 //! and the virtual camera.
 
+mod many;
+
 use serde_json::{json, Value};
 use std::sync::Arc;
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
@@ -38,7 +40,7 @@ struct SceneLink {
     found: Option<&'static str>,
     /// Linux's direct cable link, and how far Add a source gets with it.
     aoa: Option<CableScene>,
-    /// The first phones of CAMERA_PHONES are paired, as many as this (the Cameras window).
+    /// This many phones are paired: the first ones of CAMERA_PHONES, or for more than those ones with long names (the Cameras window).
     paired: usize,
 }
 
@@ -119,7 +121,11 @@ impl PairingOffer for SceneOffer {
 
 impl Link for SceneLink {
     fn phones(&self) -> Vec<PairedPhone> {
-        CAMERA_PHONES[..self.paired].iter().map(|(id, name)| PairedPhone { id: (*id).into(), name: (*name).into(), token: "token".into(), ips: Vec::new(), active_ip: None, cert_sha256: String::new() }).collect()
+        let named: Vec<(String, String)> = match CAMERA_PHONES.get(..self.paired) {
+            Some(few) => few.iter().map(|(id, name)| (id.to_string(), name.to_string())).collect(),
+            None => (0..self.paired).map(|i| (format!("phone-{}", i + 1), many::name(i))).collect(),
+        };
+        named.into_iter().map(|(id, name)| PairedPhone { id, name, token: "token".into(), ips: Vec::new(), active_ip: None, cert_sha256: String::new() }).collect()
     }
     fn new_identity(&self) -> (String, String) {
         ("computer-id".into(), telescope_link::connection::default_computer_name())
@@ -694,6 +700,8 @@ struct Changes {
     module_ready: bool,
     /// There is a graphics card that can decode.
     graphics: bool,
+    /// How many addresses the computer has for the On Air page (0: two).
+    addresses: usize,
     /// Shortcuts work everywhere, with nothing asked of this computer's desktop.
     hotkeys: bool,
     /// The optional cards the window scenes leave out are there too (run_card draws one of them).
@@ -749,7 +757,9 @@ impl telescope_core::system::Autostart for SceneAutostart {
 }
 
 /// A web that makes a certificate out of nothing and a server that never listens, for the On Air page's scenes.
-struct SceneWeb;
+struct SceneWeb {
+    addresses: usize,
+}
 
 struct SceneServer(Arc<telescope_core::web::ServerStats>);
 
@@ -765,7 +775,7 @@ impl telescope_core::web::WebServer for SceneServer {
 
 impl telescope_core::web::Web for SceneWeb {
     fn addresses(&self) -> Vec<String> {
-        vec!["192.0.2.25".into(), "198.51.100.7".into()]
+        if self.addresses == 0 { vec!["192.0.2.25".into(), "198.51.100.7".into()] } else { (1..=self.addresses).map(|i| format!("192.0.2.{i}")).collect() }
     }
     fn certificate(&self, _folder: &std::path::Path, _hosts: &[String]) -> Result<telescope_core::web::Certificate, String> {
         Ok(telescope_core::web::Certificate { cert: Default::default(), key: Default::default() })
@@ -864,7 +874,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 plugins.push(Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(SceneAutostart))));
             }
             if changes.on_air {
-                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb))));
+                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb { addresses: changes.addresses }))));
             }
             if changes.links {
                 let nothing = Box::new(|_, _| Err("no pages in a scene".to_string()));
@@ -1626,6 +1636,20 @@ pub fn all() -> Vec<Scene> {
             }
         }));
     }
+    // The shortcut editor with what the picked webcam offers
+    scenes.push(Scene::new("dialog-shortcut-webcam", || Setup {
+        page: Page::SettingsDialog {
+            tab: "shortcuts".into(),
+            call: ("shortcuts".into(), "shortcuts".into(), "add".into()),
+            then: vec![("search".into(), vec![json!("Webcam")])],
+            frame: "DialogFrame".into(),
+        },
+        then: Some(Box::new(|w| {
+            w.state.borrow_mut().bus.emit(telescope_core::Event::SourceSelected { source_id: format!("webcam:{}", Webcam::Usb.key()) });
+            w.process();
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes { webcam: Some(Webcam::Usb), ..Changes::default() })), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+    }));
     // The Camera card for Android through scrcpy: a back camera with a torch and zoom, and a front one with zoom alone
     for (id, torch) in [("camera-scrcpy", Some(false)), ("camera-scrcpy-front", None)] {
         scenes.push(Scene::new(id, move || {
@@ -1772,6 +1796,7 @@ pub fn all() -> Vec<Scene> {
     }
     // The sources refresh: the picker, the Sources tab and the Connection card for a webcam
     sources_scenes(&mut scenes);
+    scenes.extend(many::scenes());
     // translation_scenes_camera.composite_editor, with the streams stopped too, and the last one picked
     scenes.push(Scene::new("composite-editor", || {
         let mut config = main_window_config(true);

@@ -4583,6 +4583,9 @@ msgstr "Välj en .zip-fil för ett tillägg. Du kan också släppa filen i det h
 msgid "Pick a source"
 msgstr "Välj en källa"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Välj en adb-fil eller en platform-tools-zip som du redan har."
 
@@ -7301,6 +7304,9 @@ msgstr "Kameran kan inte ta bara JPEG när dess bildkvalitet är låst till RAW 
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Kameran kan inte ta en JPEG när dess bildkvalitet är låst till RAW."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "Kameran kunde inte ta fotot."

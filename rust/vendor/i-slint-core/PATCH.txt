@@ -41,3 +41,6 @@ Sixth addition, in window.rs (search for "Telescope patch"): WindowInner::close_
 right-click menu came up with the focus, then the menu faded out and gave the focus back to the control under the dialog, so keys went to a window nobody could see. A popup that
 goes also leaves the focus where it is once it has moved on to a control outside it. Drop it when upstream
 does the same: f6_goes_from_card_to_card_and_the_menu_key_opens_a_controls_menu in crates/shell/tests/window_ui.rs says so.
+
+Seventh addition, in items/flickable.rs (search for "Telescope patch"): a Flickable at its end remembers a turn of the wheel only when it moved. It noted every turn, so the pause after which what is around it
+gets the wheel never came, and with the pointer over a long list in the Sources tab the page couldn't be scrolled. Drop it when upstream does the same: the many-found scene in app/tests/scenes_by_keyboard.rs says so.
