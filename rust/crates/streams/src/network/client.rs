@@ -1,6 +1,7 @@
 //! What every request for an HTTP stream goes through, the first address as well as each part of a playlist: time limits, the login (Basic
 //! or Digest) and redirects. Only http(s) addresses are asked, and the login only goes to the server it was typed for.
 
+use super::connection::Tcp;
 use super::lookup::Lookup;
 use base64::Engine;
 use sha2::Digest as _;
@@ -10,11 +11,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::media::FeedStopper;
 use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, LOCATION, RANGE, USER_AGENT, WWW_AUTHENTICATE};
-use ureq::unversioned::transport::DefaultConnector;
+use ureq::unversioned::transport::{Connector, RustlsConnector};
 use url::Url;
 
 /// How long a connect or a wait for the next bytes may take before the camera counts as gone.
-const TIMEOUT: Duration = Duration::from_secs(6);
+pub(super) const TIMEOUT: Duration = Duration::from_secs(6);
 const MAX_REDIRECTS: u32 = 5;
 
 /// Why an HTTP address didn't give video.
@@ -75,7 +76,7 @@ impl From<HttpError> for std::io::Error {
 }
 
 /// The user name and password of an address, and what the server last asked for them with.
-struct Login {
+pub(super) struct Login {
     user: String,
     password: String,
     /// Where they were typed for.
@@ -86,8 +87,8 @@ struct Login {
 
 /// A server's Digest challenge (RFC 7616), with how often it was answered.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Digest {
-    realm: String,
+pub(super) struct Digest {
+    pub(super) realm: String,
     nonce: String,
     opaque: Option<String>,
     /// The name as the server wrote it; None is MD5.
@@ -114,7 +115,7 @@ fn params(text: &str) -> Vec<(String, String)> {
 
 impl Digest {
     /// The challenge in a WWW-Authenticate header, if it's one that can be answered.
-    fn asked(header: &str) -> Option<Digest> {
+    pub(super) fn asked(header: &str) -> Option<Digest> {
         let at = header.to_ascii_lowercase().find("digest ")?;
         let mut digest = Digest::default();
         let mut only_other_qop = false;
@@ -147,7 +148,7 @@ impl Digest {
     }
 
     /// The Authorization header for a GET of `uri`.
-    fn answer(&mut self, user: &str, password: &str, uri: &str, cnonce: &str) -> Option<String> {
+    pub(super) fn answer(&mut self, user: &str, password: &str, uri: &str, cnonce: &str) -> Option<String> {
         self.count += 1;
         let Digest { realm, nonce, .. } = &*self;
         let mut secret = self.hash(&format!("{user}:{realm}:{password}"))?;
@@ -217,7 +218,7 @@ impl Login {
     }
 
     /// The Authorization header for this address, None for another server's.
-    fn header(&self, url: &Url) -> Option<String> {
+    pub(super) fn header(&self, url: &Url) -> Option<String> {
         if !same_server(&self.server, url) {
             return None;
         }
@@ -299,7 +300,7 @@ impl Body {
 #[derive(Clone)]
 pub struct Client {
     agent: ureq::Agent,
-    login: Arc<Option<Login>>,
+    pub(super) login: Arc<Option<Login>>,
     stopped: Arc<AtomicBool>,
     /// What went wrong last, for the card: FFmpeg, which reads what comes through here, can't say.
     last_error: Arc<Mutex<Option<HttpError>>>,
@@ -311,7 +312,7 @@ impl Client {
         Client::with(url, Lookup::default())
     }
 
-    fn with(url: &str, lookup: Lookup) -> Result<(Client, Url), HttpError> {
+    pub(super) fn with(url: &str, lookup: Lookup) -> Result<(Client, Url), HttpError> {
         let url = Url::parse(url).map_err(|_| HttpError::Unreachable("the address makes no sense".into()))?;
         let (url, login) = Login::split(&url);
         let config = ureq::Agent::config_builder()
@@ -325,7 +326,7 @@ impl Client {
             .timeout_recv_response(Some(TIMEOUT))
             .timeout_per_read(Some(TIMEOUT))
             .build();
-        let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), lookup);
+        let agent = ureq::Agent::with_parts(config, Tcp.chain(RustlsConnector::default()), lookup);
         Ok((Client { agent, login: Arc::new(login), stopped: Arc::default(), last_error: Arc::default() }, url))
     }
 
@@ -420,77 +421,12 @@ impl Client {
     }
 }
 
-/// Ends the requests of a client, one the server holds included. Only a lookup or a connect goes on until its time limit.
+/// Ends the requests of a client, one the server holds included. Only a lookup goes on until its time limit.
 pub struct Stop(Arc<AtomicBool>, ureq::Agent);
 
 impl FeedStopper for Stop {
     fn stop(&self) {
         self.0.store(true, Ordering::SeqCst);
         self.1.clone().shutdown();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_digest_login_is_answered_as_the_standard_shows() {
-        // The examples of RFC 7616 (3.9.1) and RFC 2069's shape, which old cameras still ask for
-        let asked = |algorithm: &str| Digest::asked(&format!("Digest realm=\"http-auth@example.org\", qop=\"auth, auth-int\", algorithm={algorithm}, nonce=\"7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v\", opaque=\"FQhe/qaU925kfnzjCev0ciny7QMkPqMAFRtzCUYo5tdS\"")).unwrap();
-        for (algorithm, response) in [("MD5", "8ca523f5e9506fed4657c9700eebdbec"), ("SHA-256", "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1")] {
-            let header = asked(algorithm).answer("Mufasa", "Circle of Life", "/dir/index.html", "f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ").unwrap();
-            assert!(header.contains(&format!("response=\"{response}\"")) && header.contains("nc=00000001"), "{header}");
-        }
-        let mut old = Digest::asked("Digest realm=\"cam\", nonce=\"abc\"").unwrap();
-        let header = old.answer("u", "p", "/", "x").unwrap();
-        assert!(!header.contains("qop") && !header.contains("cnonce"), "{header}");
-        // Basic and Digest in one header, and one that can't be answered
-        assert_eq!(Digest::asked("Basic realm=\"a\", Digest realm=\"b\", nonce=\"c\"").unwrap().realm, "b");
-        assert_eq!(Digest::asked("Digest realm=\"b\", nonce=\"c\", Basic realm=\"a\"").unwrap().realm, "b");
-        for refused in ["Digest realm=\"b\"", "Digest nonce=\"c\", qop=\"auth-int\"", "Digest nonce=\"c\", algorithm=SHA-512-256", "Basic realm=\"digest\""] {
-            assert_eq!(Digest::asked(refused), None, "{refused}");
-        }
-    }
-
-    #[test]
-    fn the_login_goes_to_its_own_server_only_and_out_of_the_address() {
-        let (client, url) = Client::new("https://admin:s3%3Acret@10.0.0.5:8443/video?x=1").unwrap();
-        assert_eq!(url.as_str(), "https://10.0.0.5:8443/video?x=1");
-        let login = client.login.as_ref().as_ref().unwrap();
-        // admin:s3:cret
-        assert_eq!(login.header(&url).as_deref(), Some("Basic YWRtaW46czM6Y3JldA=="));
-        assert_eq!(login.header(&Url::parse("https://10.0.0.6:8443/video").unwrap()), None);
-        assert!(Client::new("http://10.0.0.5/video").unwrap().0.login.is_none());
-        let same = |from: &str, to: &str| same_server(&Url::parse(from).unwrap(), &Url::parse(to).unwrap());
-        assert!(same("http://cam/video", "https://cam/video") && same("http://CAM:80/", "http://cam/x"));
-        assert!(!same("https://cam/video", "http://cam/video") && !same("https://cam/", "https://cam:8443/"));
-        assert!(!same("http://cam/", "https://other/"));
-    }
-
-    #[test]
-    fn a_public_server_cant_send_requests_into_the_home_network() {
-        let (port, seen) = super::super::http_tests::serve(|_| b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".to_vec());
-        let lookup = Lookup::default();
-        lookup.from_home.set(false).unwrap();
-        let (client, _) = Client::with("http://example.com/live.m3u8", lookup).unwrap();
-        for host in ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]", "2130706433"] {
-            let error = client.get(&Url::parse(&format!("http://{host}:{port}/")).unwrap(), None).err().unwrap();
-            assert!(error.to_string().contains("home network"), "{host}: {error}");
-        }
-        assert!(seen.lock().unwrap().is_empty());
-        let (client, url) = Client::new(&format!("http://localhost:{port}/")).unwrap();
-        assert!(client.get(&url, None).is_ok() && client.get(&Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap(), None).is_ok());
-    }
-
-    #[test]
-    fn an_answer_only_leads_to_http_addresses() {
-        let base = Url::parse("http://cam/live/index.m3u8?token=1").unwrap();
-        for (reference, want) in [("a.ts?n=1", "http://cam/live/a.ts?n=1"), ("/x/b.ts", "http://cam/x/b.ts"), ("//other/c.ts", "http://other/c.ts"), ("https://u:p@other/d.ts#x", "https://other/d.ts")] {
-            assert_eq!(join(&base, reference).unwrap().as_str(), want);
-        }
-        for refused in ["file:///etc/passwd", "concat:a|b", "data:video/mp2t;base64,AAAA", "rtsp://cam/x", "ftp://cam/x", "crypto+http://cam/x"] {
-            assert!(join(&base, refused).is_err(), "{refused}");
-        }
     }
 }

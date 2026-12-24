@@ -200,9 +200,13 @@ fn a_stop_ends_the_wait_for_the_next_part() {
 
 #[test]
 fn a_stop_ends_a_request_the_server_holds() {
-    // The first says nothing to a request for a part, the second nothing to one for the next low-latency playlist, the third stops in the middle of a part
+    let files = "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\na\n";
     let low = "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES\n#EXT-X-PART-INF:PART-TARGET=0.2\n#EXT-X-PART:DURATION=0.2,URI=\"a\",INDEPENDENT=YES\n";
-    for (list, held, start) in [("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\na\n", "/a", ""), (low, "/x?_HLS", ""), ("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\na\n", "/a", "HTTP/1.1 200 OK\r\n\r\n[a")] {
+    for (case, list, held, start) in [
+        ("no answer to a part", files, "/a", ""),
+        ("the next low-latency playlist held", low, "/x?_HLS", ""),
+        ("a part that stops in the middle", files, "/a", "HTTP/1.1 200 OK\r\n\r\n[a"),
+    ] {
         let port = holding(list, held, start);
         let (mut hls, _, client) = open(&format!("http://127.0.0.1:{port}/x")).unwrap();
         std::thread::spawn(move || {
@@ -214,7 +218,7 @@ fn a_stop_ends_a_request_the_server_holds() {
         while hls.read(&mut buf).is_ok() {
             hls.next_piece();
         }
-        assert!((Duration::from_millis(290)..Duration::from_secs(2)).contains(&began.elapsed()), "{held}: {:?}", began.elapsed());
+        assert!((Duration::from_millis(290)..Duration::from_secs(2)).contains(&began.elapsed()), "{case}: {:?}", began.elapsed());
     }
 }
 

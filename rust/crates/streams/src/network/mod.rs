@@ -5,6 +5,7 @@
 
 mod address;
 mod client;
+mod connection;
 mod hls;
 mod http;
 mod lookup;
@@ -661,6 +662,8 @@ impl StreamSource for NetworkSource {
     }
 }
 
+#[cfg(test)]
+mod client_tests;
 #[cfg(test)]
 mod hls_tests;
 #[cfg(test)]
