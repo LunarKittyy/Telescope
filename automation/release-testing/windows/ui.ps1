@@ -368,14 +368,17 @@ function Driver-Items {
     }
     $group = Find-Control "Virtual camera" "Group" 5
     if (-not $group) { return }
-    $started = $false
-    $c = $walker.GetFirstChild($group)
-    while ($c) {
+    $items = @(); $c = $walker.GetFirstChild($group)
+    while ($c) { $items += $c; $c = $walker.GetNextSibling($c) }
+    # 5.4.1 doesn't list the label at all: its row is the first one of the group
+    $from = 0
+    for ($i = 0; $i -lt $items.Count; $i++) { if ($items[$i].Current.Name -eq "Driver") { $from = $i + 1; break } }
+    $buttons = 0
+    foreach ($c in $items[$from..($items.Count - 1)]) {
         $type = $c.Current.ControlType.ProgrammaticName
-        if (-not $started) { if ($type -eq "ControlType.Custom" -and $c.Current.Name -eq "Driver") { $started = $true } }
-        elseif ($type -eq "ControlType.Custom") { break }
-        else { $c }
-        $c = $walker.GetNextSibling($c)
+        if ($type -eq "ControlType.Button") { $buttons++ }
+        if ($type -eq "ControlType.Custom" -or $c.Current.Name -eq "ADB" -or $buttons -gt 1) { break }
+        $c
     }
 }
 
