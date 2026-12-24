@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use zbus::blocking::{connection::Builder, fdo::DBusProxy, Connection};
 
 const KWIN: &str = "org.kde.KWin";
@@ -16,6 +17,17 @@ pub(crate) fn unseen() -> bool {
     UNSEEN.load(Ordering::Relaxed)
 }
 
+static FULL_SCREEN: Mutex<Option<bool>> = Mutex::new(None);
+
+/// Whether another program is full screen on a desktop that's showing. None without a KWin to say it.
+pub(crate) fn full_screen() -> Option<bool> {
+    *FULL_SCREEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn note_full_screen(full: Option<bool>) {
+    *FULL_SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = full;
+}
+
 /// What the script calls.
 struct Sight;
 
@@ -23,6 +35,10 @@ struct Sight;
 impl Sight {
     fn unseen(&self, unseen: bool) {
         note(unseen);
+    }
+
+    fn full_screen(&self, full: bool) {
+        note_full_screen(Some(full));
     }
 }
 
@@ -39,6 +55,7 @@ pub(crate) fn watch() {
             log::debug!("KWin doesn't say when the window is out of sight: {e}");
         }
         note(false);
+        note_full_screen(None);
     };
     if let Err(e) = std::thread::Builder::new().name("kwin".into()).spawn(run) {
         log::debug!("KWin isn't asked about the window: {e}");
@@ -57,6 +74,7 @@ fn listen() -> zbus::Result<()> {
     }
     for change in changes {
         note(false);
+        note_full_screen(None);
         if change.args()?.new_owner.is_some() {
             load(&conn, &folder)?;
         }

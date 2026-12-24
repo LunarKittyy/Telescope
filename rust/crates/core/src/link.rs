@@ -233,6 +233,8 @@ pub trait Link: Send + Sync {
     fn presence_hint(&self) {}
     /// Whether this computer has a network address a phone could be reached from (none: Wi-Fi is off or unplugged).
     fn network_up(&self) -> bool { true }
+    /// Whether the phone's cable link is down and the last few didn't last.
+    fn cable_keeps_dropping(&self, _serial: &str) -> bool { false }
     /// Called from the presence worker when it has something for presence_updates(), so nothing has to poll for it. None unsets it.
     fn presence_wake(&self, _wake: Option<std::sync::Arc<dyn Fn() + Send + Sync>>) {}
     /// Drains bounded hints without doing network I/O.
@@ -418,6 +420,9 @@ pub trait Link: Send + Sync {
 pub struct StreamFormat {
     /// Light (H.264, and this computer decodes it) rather than Heavy (MJPEG).
     pub h264: bool,
+    /// A bitrate of the user's own, which stays put whatever the link carries.
+    #[serde(default)]
+    pub fixed: bool,
 }
 
 /// Where a phone's stream goes: the phone, the route it holds and the video URL to open (get_stream_info).

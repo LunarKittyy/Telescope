@@ -1907,19 +1907,23 @@ impl CameraControl {
         if lens.is_empty() { tr(pick) } else { lens.to_string() }
     }
 
-    /// Why a control on the card can't be used now, as its tooltip says it. Empty when it can, or when the tooltip gives no reason.
+    /// Why a control on the card can't be used now, as its tooltip says it where that has a reason. Empty when it can.
     fn why(&self, id: &str, params: &Value) -> String {
-        // The lens list and Low light have a reason without a phone too, the other tooltips only make sense with one
+        // The lens list and Low light have a reason of their own without a phone
         match id {
             "camera.lens" if self.lenses.cameras.is_empty() => return self.lenses.placeholder.clone(),
             "camera.low_light" => return self.low_light_why(),
-            _ if !self.card_on() || !self.has_controls() => return String::new(),
+            _ if !self.card_on() => return tr("Add a phone to stream from."),
+            _ if !self.has_controls() || self.action_missing(id) => return tr("This camera doesn't have this control"),
             _ => {}
         }
         // The one choice asked for, where that is what's greyed out
         let choice = |values: &[&str], row: &Segments| {
             let asked = params.get("option").and_then(Value::as_str).and_then(|want| values.iter().position(|v| *v == want));
-            asked.filter(|i| row.enabled.get(*i) == Some(&false)).and_then(|i| row.tips.get(i).cloned()).unwrap_or_default()
+            let off = |i: &usize| row.enabled.get(*i) == Some(&false);
+            // With every choice off, Next has nowhere to go and the first reason is as good as any
+            let none = || (0..row.enabled.len()).all(|i| off(&i)).then(|| row.tips.iter().position(|t| !t.is_empty())).flatten();
+            asked.filter(off).or_else(none).and_then(|i| row.tips.get(i).cloned()).unwrap_or_default()
         };
         match id {
             "camera.exposure_mode" => choice(&EXPOSURE_VALUES, &self.exp),
@@ -1931,6 +1935,8 @@ impl CameraControl {
             "camera.temperature" | "camera.tint" if !self.kelvin.enabled => Self::values_why(&self.wb.tips[1], WB_FIRST),
             "camera.focus" if !self.focus_slider.enabled => Self::values_why(&self.focus.tips[2], FOCUS_FIRST),
             "camera.stabilization" => self.ois.why.clone(),
+            // A camera that isn't a phone has its torch only while it streams
+            "camera.torch" if self.lacks("lens") && self.stream.is_none() => tr("Not streaming"),
             "camera.torch" => self.torch_tile().why,
             _ => String::new(),
         }
@@ -2644,7 +2650,7 @@ impl Plugin for CameraControl {
     }
 
     fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
-        Some(self.why(id, params)).filter(|why| !why.is_empty() && !self.action_missing(id))
+        Some(self.why(id, params)).filter(|why| !why.is_empty())
     }
 
     fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {

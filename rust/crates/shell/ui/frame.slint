@@ -129,6 +129,10 @@ export component Footer inherits Rectangle {
     in property <string> status-kind: "status_dim";
     // The status is a word of its own (anything but the streaming sentence, which the camera pin says)
     in property <bool> status-shown: true;
+    // A word in passing (why a key did nothing), which takes the status's place while there is one
+    in property <string> said;
+    property <string> last-said;
+    changed said => { if (said != "") { last-said = said; } }
     in property <[BarPin]> pins;
     // How many pins each side folded, and where its chip goes
     in property <int> left-folded;
@@ -145,7 +149,8 @@ export component Footer inherits Rectangle {
     callback unpin(string);
     height: Theme.u(20);
     background: Theme.chrome;
-    status-fade := Fade { shown: status-shown && status != ""; }
+    status-fade := Fade { shown: status-shown && status != "" && said == ""; }
+    said-fade := Fade { shown: said != ""; }
     shown-status := Text {
         x: status-x;
         width: max(0px, status-room);
@@ -160,6 +165,21 @@ export component Footer inherits Rectangle {
         visible: status-fade.value > 0.001;
         accessible-role: text;
         Tip { says: shown-status.text; enabled: shown-status.preferred-width > shown-status.width; inert: true; }
+    }
+    shown-said := Text {
+        x: status-x;
+        width: max(0px, status-room);
+        height: parent.height;
+        text: last-said;
+        overflow: elide;
+        font-family: Theme.font;
+        font-size: Theme.body;
+        color: Theme.warn;
+        vertical-alignment: center;
+        opacity: said-fade.value;
+        visible: said-fade.value > 0.001;
+        accessible-role: text;
+        Tip { says: shown-said.text; enabled: said != "" && shown-said.preferred-width > shown-said.width; inert: true; }
     }
     for pin[i] in pins: PinReadout {
         pin: pin;

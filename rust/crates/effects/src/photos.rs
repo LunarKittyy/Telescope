@@ -1033,7 +1033,14 @@ impl Plugin for PhotosPlugin {
     }
 
     fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
-        self.take_why(host).filter(|_| id == "photos.take")
+        if self.paired.on() && !self.card_shown() {
+            return Some(tr("Phone only"));
+        }
+        // The tooltip says to start streaming, with a phone or without one
+        match id {
+            "photos.take" | "photos.mode" => self.take_why(host).or_else(|| (id == "photos.mode").then(|| tr("There's only one photo mode here"))),
+            _ => self.paired.why(),
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

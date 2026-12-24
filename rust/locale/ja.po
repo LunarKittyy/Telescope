@@ -3061,6 +3061,9 @@ msgstr "LensLinkカメラ"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "「LensLinkカメラ」は「ソースを追加」から削除され、そのスマートフォンもソース選択リストから消えます。"
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "範囲を狭くするとステップが細かくなります。範囲を広くすると音量が小さいスマートフォンで役立ちます。"
 
@@ -3736,6 +3739,9 @@ msgstr "Telescopeで使用可能なグラフィックカードがありません
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "デスクトップ環境のショートカット設定でキーが設定されていません"
+
+msgid "No longer lens to outline here"
+msgstr ""
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "このレンズは手動露出に対応していません。保持を押すと、現在の露出が固定されます。"
@@ -4523,6 +4529,10 @@ msgstr "スマートフォンを選択"
 #, python-brace-format
 msgid "Pick {file} or the platform-tools zip"
 msgstr "{file}またはplatform-toolsのzipを選択"
+
+#, python-brace-format
+msgid "Pick {option} to use this"
+msgstr ""
 
 msgid "Picked"
 msgstr "抽出色"
@@ -5433,6 +5443,9 @@ msgstr "マイクを切断せずに無音をアプリに送信します。"
 
 msgid "Send the request now to check that it works"
 msgstr "リクエストを今すぐ送信して動作を確認します"
+
+msgid "Send the script to the phone first"
+msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "パケット損失時に到着を待たずにスキップするUDPを使用し、Wi-Fi経由で映像を送信します"
@@ -7062,6 +7075,9 @@ msgstr "{phone}のTelescopeアプリは、このアプリより古いバージ�
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone}のTelescopeアプリは、このアプリより古いバージョンです。スマートフォン側でアップデートしてください。"
 
+msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
+msgstr ""
+
 msgid "The USB link is already set up"
 msgstr "USB接続はセットアップ済みです"
 
@@ -7615,6 +7631,9 @@ msgstr "プラグイン フォルダーからプラグインのフォルダー�
 msgid "The preset the shortcut applies"
 msgstr "ショートカットが適用するプリセット"
 
+msgid "The preview is in its own window"
+msgstr ""
+
 msgid "The processor"
 msgstr "プロセッサー"
 
@@ -7771,6 +7790,12 @@ msgstr "テーマ、色、サイズ、動き、言語。"
 msgid "There are no Mac updates yet. Get new versions from the Telescope website."
 msgstr "Mac向けのアップデートはまだありません。新しいバージョンはTelescopeのウェブサイトから入手してください。"
 
+msgid "There are no presets yet"
+msgstr ""
+
+msgid "There are no saved layouts yet"
+msgstr ""
+
 msgid "There are none to remove"
 msgstr "削除するものがありません"
 
@@ -7795,6 +7820,9 @@ msgstr "このコンピューター用の高品質切り抜きはまだありま
 msgid "There's no nightly release yet."
 msgstr "Nightlyリリースはまだありません。"
 
+msgid "There's no room for another clone. Clear them to start again."
+msgstr ""
+
 msgid "There's no room for the photo on this computer. Free up some space and try again."
 msgstr ""
 
@@ -7806,6 +7834,9 @@ msgstr "このコンピューター向けのビジョン パックのダウン�
 
 msgid "There's no vision pack for this computer."
 msgstr "このコンピューター用のVisionパックはありません。"
+
+msgid "There's only one photo mode here"
+msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
@@ -7857,6 +7888,9 @@ msgstr "このカメラでは、1枚の撮影で{what}を設定できません�
 
 msgid "This camera can't take that kind of photo."
 msgstr "このカメラではその種類の写真を撮影できません。"
+
+msgid "This camera doesn't have this control"
+msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "このカメラのマイクはTelescopeを経由しません。代わりにカメラを使うアプリでマイクとして選択してください。"
@@ -7963,6 +7997,10 @@ msgstr "このレンズではフォーカスの設定と保持ができません
 
 msgid "This lens can't set or hold white balance."
 msgstr "このレンズではホワイト バランスの設定と保持ができません。"
+
+#, python-brace-format
+msgid "This lens goes up to {n} fps"
+msgstr ""
 
 msgid "This lens has no Night mode to offer"
 msgstr "このレンズには夜景モードがありません"
@@ -8207,6 +8245,9 @@ msgstr "グレーディングをオフにして、カメラ本来の色を表示
 msgid "Turn the left eye's picture to line it up with the right."
 msgstr "左目の映像を右目に合わせて回転させます。"
 
+msgid "Turn the microphone on to use this"
+msgstr ""
+
 msgid "Turn the phone's camera back on."
 msgstr "スマートフォンのカメラを再びオンにします。"
 
@@ -8261,9 +8302,6 @@ msgstr "原稿を入力または貼り付けます。"
 
 msgid "UDP"
 msgstr "UDP"
-
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDPはTCPよりもカクつきが発生しやすくなります。両方を試して比較してください。"
 
 msgid "UDP on Wi-Fi"
 msgstr "Wi-FiでUDPを使用"
@@ -9093,6 +9131,9 @@ msgstr "スマートフォンの性能を超えるズームは、このコンピ
 
 msgid "Zoom in on the phone that sees the wider view (the right one over 100%, the left one under it) to make both show the same thing."
 msgstr "両方に同じ範囲が映るよう、画角が広い方のスマートフォンをズームします（右側を100%超、左側を100%未満に設定）。"
+
+msgid "Zoom in to use this"
+msgstr ""
 
 msgid "Zoom in with the phone's own camera. The picture stays sharp."
 msgstr ""
@@ -12458,6 +12499,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "ノートを入力または貼り付けます。「次へ」と「前へ」で1行ずつ移動します。"
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDPはTCPよりもカクつきが発生しやすくなります。両方を試して比較してください。"
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "adbがインストールされるまでUSBは使用できません（「デバイスを追加」から取得可能）"

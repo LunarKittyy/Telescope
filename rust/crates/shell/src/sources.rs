@@ -1033,6 +1033,9 @@ impl SourceKind for PhoneKind {
         if matches!(self.inner.borrow().route, Some(RouteSpec::Network { .. })) && !self.link.network_up() {
             return tr("This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
         }
+        if matches!(&self.inner.borrow().route, Some(RouteSpec::Usb { serial }) if self.link.cable_keeps_dropping(serial)) {
+            return tr("The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
+        }
         tr("Open Telescope on it.")
     }
     fn name(&self) -> String {
@@ -1687,6 +1690,7 @@ mod tests {
         controls: Arc<FakeControl>,
         /// This computer has no network.
         offline: AtomicBool,
+        dropping: AtomicBool,
         released: Mutex<Vec<String>>,
         problems: Mutex<Vec<PhoneStatus>>,
         /// Stops and wakes as they reach the phone, in order.
@@ -1750,6 +1754,9 @@ mod tests {
     impl Link for FakeLink {
         fn network_up(&self) -> bool {
             !self.offline.load(Ordering::SeqCst)
+        }
+        fn cable_keeps_dropping(&self, _serial: &str) -> bool {
+            self.dropping.load(Ordering::SeqCst)
         }
         fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
             self.version_checks.lock().unwrap().push((phone.id.clone(), preference));
@@ -2414,6 +2421,11 @@ mod tests {
         assert_eq!(offline.kind.lost_hint(), "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable.");
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(usb());
         assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "a cable that came out is the phone's side, whatever the network does");
+        link.dropping.store(true, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
+        offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(wifi());
+        link.offline.store(false, Ordering::SeqCst);
+        assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "the cable is no matter to a stream over Wi-Fi");
         let browser = PluginKind::new(Arc::new(Mutex::new(Arc::new(Offered("x")))), None);
         assert_eq!(browser.lost_hint(), "Check that the device is still on.", "one that names nothing to check gets the usual");
     }

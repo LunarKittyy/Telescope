@@ -533,3 +533,15 @@ fn the_script_on_the_phone_stays_in_reach_when_the_stream_starts_again() {
     r.click("next-clicked");
     assert!(!r.sent().is_empty());
 }
+
+#[test]
+fn a_refused_shortcut_says_what_is_missing() {
+    let mut r = Rig::new();
+    let why = |r: &mut Rig, id: &str| r.plugin.why_not(&mut r.host, id, &json!({}));
+    assert_eq!(why(&mut r, "notes.send").as_deref(), Some("Not streaming"));
+    r.streaming("a", default_state());
+    assert_eq!(why(&mut r, "notes.send").as_deref(), Some(PLACEHOLDER));
+    assert_eq!(why(&mut r, "notes.next").as_deref(), Some("Send the script to the phone first"));
+    r.type_text("Hello");
+    assert_eq!(why(&mut r, "notes.send"), None);
+}

@@ -715,7 +715,7 @@ fn falling_behind_without_light_to_offer_has_no_button() {
 #[test]
 fn falling_behind_on_light_offers_dynamic() {
     let (mut p, mut host) = phone_a();
-    start(&mut p, &mut host, "url");
+    start(&mut p, &mut host, "https://127.0.0.1:41000/v1/video.h264");
     p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
     behind(&mut p, &mut host, "phone-a", true);
     let i = issue(&host, "behind").unwrap();
@@ -814,6 +814,22 @@ fn the_banner_only_names_what_can_still_go_lower() {
     assert_eq!(advice(&two, (1280, 720), 30), "Try a lower FPS.");
     assert_eq!(advice(&two, (1280, 720), 15), "The resolution and FPS are already at their lowest.");
     assert_eq!(advice(&[(1080, 1920), (1280, 720)], (1080, 1920), 15), "Try an aspect ratio with lower resolutions.");
+}
+
+#[test]
+fn falling_behind_on_auto_over_wifi_offers_no_switch_since_the_phone_follows_the_link_itself() {
+    for (url, offers) in [
+        ("https://10.0.0.5:8080/v1/video.h264", false),
+        ("https://127.0.0.1:41000/v1/video.h264", true),  // over USB Auto stays put
+    ] {
+        let (mut p, mut host) = phone_a();
+        start(&mut p, &mut host, url);
+        p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
+        behind(&mut p, &mut host, "phone-a", true);
+        let i = issue(&host, "behind").unwrap();
+        let text = if offers { "Try Dynamic or lower quality." } else { "Try a lower resolution or FPS." };
+        assert_eq!((i.text.as_str(), i.actions.is_empty()), (text, !offers), "{url}");
+    }
 }
 
 #[test]
@@ -970,7 +986,8 @@ fn falling_behind_says_when_the_phones_wifi_is_why() {
         p.on_phone_state(&mut host, &s);
         behind(&mut p, &mut host, "phone-a", true);
         let text = &issue(&host, "behind").unwrap().text;
-        assert!(text.starts_with(starts) && text.ends_with("Try Dynamic or lower quality."), "{text}");
+        let advice = if url == wifi { "Try a lower resolution or FPS." } else { "Try Dynamic or lower quality." };
+        assert!(text.starts_with(starts) && text.ends_with(advice), "{text}");
     }
 }
 
@@ -1052,7 +1069,7 @@ fn a_fixed_bitrate_request_reaches_every_phone_not_only_the_shown_one() {
     let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
     assert_eq!(calls.len(), 2, "{calls:?}");
     assert!(calls.iter().any(|c| c.contains("phone-a")) && calls.iter().any(|c| c.contains("phone-b")));
-    assert!(calls.iter().all(|c| c.contains("\"value\":0")));
+    assert!(calls.iter().all(|c| c.contains("\"value\":-2")), "Auto's bitrate, held there: {calls:?}");
     host.calls.clear();
     p.on_event(&mut host, &Event::FixedBitrateRequested { on: false });
     let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();

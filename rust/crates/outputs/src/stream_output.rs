@@ -6,6 +6,7 @@ use self::trim::Trim;
 use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+use telescope_core::actions;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, OutputChange};
 use telescope_core::i18n::{n_, tr};
@@ -27,6 +28,8 @@ const MAX_BITRATE_MBPS: i64 = 100;
 /// One past the top of the slider: Dynamic, as much as the connection carries. -1 in the config and to the phone.
 const DYNAMIC_POS: i64 = MAX_BITRATE_MBPS + 1;
 const DYNAMIC: i64 = -1;
+/// Auto's bitrate, held there even over Wi-Fi, where Auto otherwise follows the connection down.
+const STEADY: i64 = -2;
 const BITRATE_TIP: &str = n_("All the way right is Dynamic, which adjusts to your connection.");
 const LIGHT_TIP: &str = n_("H.264 from the phone's hardware encoder, with much less data than Heavy.");
 const HEAVY_TIP: &str = n_("Send every frame as a full JPEG (MJPEG). Sharper in fast motion but uses several times more data than Light.");
@@ -300,7 +303,7 @@ impl StreamOutputPlugin {
     }
 
     fn bitrate_bps(&self) -> i64 {
-        if self.dynamic() && !self.fixed_bitrate { DYNAMIC } else if self.dynamic() { 0 } else { self.bitrate * 1_000_000 }
+        if self.dynamic() && !self.fixed_bitrate { DYNAMIC } else if self.dynamic() { STEADY } else { self.bitrate * 1_000_000 }
     }
 
     /// Until the phone has reported, assume it can: nearly every phone has an encoder, and one without falls back.
@@ -849,8 +852,8 @@ impl StreamOutputPlugin {
         let plugin = |label: String, id: &str| IssueAction { label, does: IssueDoes::Plugin { id: id.into() } };
         let (mut text, action) = if !on_light && self.h264_offered() {
             (tr("Try Light or lower quality."), Some(plugin(tr("Switch to Light"), A_LIGHT)))
-        } else if on_light && self.dynamic() {
-            (self.less_to_send(), None) // Dynamic already lowered what it could
+        } else if on_light && (self.dynamic() || (self.bitrate == 0 && !self.over_usb)) {
+            (self.less_to_send(), None) // Dynamic, or Auto over Wi-Fi, already lowered what it could
         } else if on_light {
             (tr("Try Dynamic or lower quality."), Some(plugin(tr("Switch to Dynamic"), A_DYNAMIC)))
         } else {
@@ -1160,6 +1163,22 @@ impl Plugin for StreamOutputPlugin {
             out.push(Self::choice_spec("stream.phone_quality", tr("Quality"), qualities, true));
         }
         out
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        let light = self.stream_format() == FORMAT_H264;
+        match id {
+            "stream.aspect_ratio" | "stream.resolution" if !self.sizes.enabled => Some(tr("Not streaming")),
+            "stream.format" | "stream.quality" | "stream.bitrate" if self.own.is_some() => Some(tr("Phone only")),
+            "stream.format" if params["option"] == "Light" && !self.h264_offered() => Some(self.light_tip()),
+            "stream.quality" if light => Some(actions::pick_first(&[&tr("Heavy")])),
+            "stream.bitrate" if !light => Some(actions::pick_first(&[&tr("Light")])),
+            "stream.fps" if self.own.is_none() => {
+                let asked = params["option"].as_str().and_then(|o| o.strip_suffix(" fps")?.parse::<u32>().ok());
+                asked.filter(|f| self.camera_max_fps != 0 && *f > self.camera_max_fps).map(|_| tr("This lens goes up to {n} fps").field("n", self.camera_max_fps))
+            }
+            _ => None,
+        }
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
@@ -1554,7 +1573,7 @@ impl StreamOutputPlugin {
                     let body = json!({"action": "bitrate", "value": self.bitrate_bps()});
                     self.send(host, &body);
                     // Only phones set to Dynamic follow; one on its own bitrate keeps it
-                    let body = json!({"action": "bitrate", "value": if *on { 0 } else { DYNAMIC }});
+                    let body = json!({"action": "bitrate", "value": if *on { STEADY } else { DYNAMIC }});
                     for s in host.background_streams() {
                         let saved = host.device_config(Some(&s.source_id), NAME);
                         if saved.get("bitrate_mbps").and_then(Value::as_f64) == Some(DYNAMIC as f64) {
