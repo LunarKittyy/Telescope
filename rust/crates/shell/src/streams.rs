@@ -186,7 +186,7 @@ impl ThumbWorker {
                 }
                 std::mem::take(&mut waiting.frames)
             };
-            let mut made = false;
+            let (mut made, _card) = (false, telescope_core::busy::CARD.hold());
             for (id, job) in batch {
                 let (w, h) = job.size;
                 let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(w, h);
@@ -841,15 +841,18 @@ impl Window {
         let posts = self.state.borrow().posts.clone();
         let Some(outputs) = self.services.as_ref().map(|s| s.outputs.clone()) else { return };
         let extras = (1..outputs.max_slots()).any(|n| outputs.slot_ready(n));
-        if !extras || self.streams.flow.borrow().sessions.streams.iter().any(|s| s.slot() != 0) {
+        // One still starting counts as well
+        if !extras || (1..outputs.max_slots()).any(|n| self.streams.flow.borrow().at(n).is_some()) {
             let message = if extras { tr("Stop the streams going to them first") } else { tr("There are none to remove") };
             return posts.push_event(plugin, Event::RequestDone { request, ok: false, message, data: serde_json::json!({}) });
         }
         let plugin = plugin.to_string();
+        self.removing_extras();
         std::thread::spawn(move || {
-            let result = outputs.set_up(telescope_core::output::SetupAction::RemoveSlots, &|_| {});
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| outputs.set_up(telescope_core::output::SetupAction::RemoveSlots, &|_| {})))
+                .unwrap_or_else(|_| telescope_core::output::SetupResult { ok: false, message: "the removal stopped unexpectedly".into(), command: None });
             let _ = slint::invoke_from_event_loop(move || crate::window::with_window(|w| {
-                w.with_flow(|flow, host| flow.announce_idle_outputs(host, &[]));
+                w.extras_removed();
                 w.state.borrow_mut().deliver_to(&plugin, &Event::RequestDone { request, ok: result.ok, message: result.message, data: serde_json::json!({}) });
                 w.process();
             }));
@@ -2695,6 +2698,20 @@ mod thumb_tests {
         let scaled_with: Vec<u8> = scaled.try_iter().collect();
         assert!(!scaled_with.contains(&2), "the frame that was replaced is never scaled: {scaled_with:?}");
         assert!(worker.take().is_empty(), "a picture is taken once");
+    }
+
+    #[test]
+    fn the_end_of_the_process_waits_for_a_picture_being_scaled() {
+        use telescope_core::busy::CARD;
+        let (seen, scaled) = mpsc::channel();
+        let (release, hold) = mpsc::channel();
+        let worker = ThumbWorker::start(Box::new(Grey { seen, hold_first: Some(hold) }), || {}).expect("a thread");
+        assert!(!CARD.is_busy(), "a thread with nothing to do holds nobody up");
+        worker.ask("a".into(), job(1, 10));
+        assert_eq!(scaled.recv_timeout(Duration::from_secs(5)), Ok(1));
+        assert!(!CARD.wait(Duration::from_millis(20)));
+        release.send(()).unwrap();
+        assert!(CARD.wait(Duration::from_secs(5)));
     }
 
     #[test]

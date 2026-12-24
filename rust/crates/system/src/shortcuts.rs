@@ -335,7 +335,7 @@ impl ShortcutsPlugin {
         match backend.status(&binding.id) {
             None => (tr("Everywhere (setting up)"), true),
             // The keys are on the row already, so they are said again only when the desktop picked others
-            Some(st) if st.working && st.text.strip_prefix(&tr("Everywhere: {keys}").field("keys", "")).is_some_and(|k| keys::normalize_keys(k) == binding.keys) => (tr("Everywhere"), true),
+            Some(st) if st.working && st.text.strip_prefix(&tr("Everywhere: {keys}").field("keys", "")).is_some_and(|k| keys::normalize_desktop_keys(k) == binding.keys) => (tr("Everywhere"), true),
             Some(st) if st.working => (st.text, true),
             Some(st) if st.reaches_app => (tr("In Telescope: {status}").field("status", &st.text), false),
             Some(st) => (st.text, false),
@@ -1895,6 +1895,8 @@ mod tests {
         assert_eq!((rows[0]["where"].clone(), rows[1]["where"].clone()), (json!("Everywhere: Meta+M"), json!("In Telescope")));
         seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: CTRL+ALT+m".into()));
         assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "the keys that were asked for are said once");
+        seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: Strg+Alt+M".into()));
+        assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "in the desktop's language too");
         ui(&mut plugin, &mut host, "remove", json!([1]));
         assert_eq!(plugin.bindings().iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["a"]);
         let rows = plugin.section_props()["rows"].clone();

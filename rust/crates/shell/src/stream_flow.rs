@@ -134,6 +134,8 @@ pub struct StreamFlow {
     pub mic_only: Rc<RefCell<BTreeSet<String>>>,
     /// Source id: the banner action to tell once the panels show it, as it starts next to the others.
     befores: BTreeMap<String, (String, String)>,
+    /// A camera picked while another one starts: the panels go to it once that start is through.
+    show_later: Option<String>,
     /// What asked for the next stop, for the log. A stop nobody labelled is a restart.
     pub stop_reason: &'static str,
 }
@@ -519,6 +521,9 @@ impl StreamFlow {
             }
             if s.held_states.is_empty() && s.restart_later.is_empty() && s.start_later.is_empty() {
                 if self.all.is_none() {
+                    if let Some(source) = self.show_later.take().and_then(|id| self.sessions.find(Some(&id))) {
+                        self.move_focus(host, &source);
+                    }
                     return;
                 }
                 self.next_of_all(host);
@@ -582,9 +587,15 @@ impl StreamFlow {
             source = self.sessions.pending.clone().filter(|p| p.id.as_deref() == Some(source_id));
         }
         if let Some(source) = source {
-            if !self.sessions.waking {
-                self.move_focus(host, &source);
-            }
+            self.show(host, &source);
+        }
+    }
+
+    /// The panels move to a camera that's there already, or do so after the start under way, which needs them for its settings.
+    fn show(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
+        self.show_later = source.id.clone().filter(|_| self.sessions.waking);
+        if self.show_later.is_none() {
+            self.move_focus(host, source);
         }
     }
 
@@ -592,11 +603,10 @@ impl StreamFlow {
     /// running starts in its place there, and any other takes the place of the one they show (with one camera, Connection does that).
     pub fn pick_source(&mut self, host: &mut dyn FlowHost, source_id: Option<&str>) -> bool {
         if let Some(source) = self.sessions.find(source_id) {
-            if !self.sessions.waking {
-                self.move_focus(host, &source);
-            }
+            self.show(host, &source);
             return true;
         }
+        self.show_later = None;
         let s = &self.sessions;
         let Some(old) = (if s.waking { &s.wake_source } else { &s.focus }).clone() else { return false };
         let several = self.grid.borrow().len() > 1;
@@ -1768,6 +1778,41 @@ mod tests {
         assert!(flow.pick_source(&mut host, Some("b")));
         assert!(!worker.stopped.get() && !flow.sessions.waking);
         assert_eq!(ids(&flow.sessions.streams), ["a", "b"]);
+        assert!(is(&flow.sessions.focus, "b"));
+    }
+
+    #[test]
+    fn a_live_camera_picked_while_another_one_starts_is_shown_once_that_start_is_through() {
+        for (pick, came) in [(true, true), (true, false), (false, true)] {
+            let (mut flow, mut host) = setup();
+            two_streams(&mut flow, &mut host);
+            flow.add_stream(&mut host, "phone");
+            assert!(flow.sessions.is_waking(Some("phone")));
+            if pick {
+                assert!(flow.pick_source(&mut host, Some("b")));
+            } else {
+                flow.focus_stream(&mut host, "b"); // its tile
+            }
+            assert!(is(&flow.sessions.focus, "phone"), "it starts with the panels' settings");
+            let phone = host.sources["phone"].clone();
+            flow.wake_done(&mut host, &phone, came, "");
+            go_on(&mut flow, &mut host);
+            assert!(is(&flow.sessions.focus, "b"));
+            assert_eq!(flow.sessions.streams.len(), 2 + usize::from(came));
+            flow.focus_stream(&mut host, "a");
+            go_on(&mut flow, &mut host);
+            assert!(is(&flow.sessions.focus, "a"), "only that once");
+        }
+    }
+
+    #[test]
+    fn a_camera_picked_after_that_replaces_the_one_starting_and_stays_shown() {
+        let (mut flow, mut host) = setup();
+        flow.start(&mut host, true, None);
+        flow.add_stream(&mut host, "phone");
+        flow.focus_stream(&mut host, "a");
+        assert!(flow.pick_source(&mut host, Some("b")));
+        go_on(&mut flow, &mut host);
         assert!(is(&flow.sessions.focus, "b"));
     }
 

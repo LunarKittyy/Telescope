@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use telescope_core::busy::{Busy, Held};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::source::SourceStills;
 use telescope_core::turns::{Turn, Turns};
@@ -517,6 +518,17 @@ fn take_photo_inner(transaction: &mut Transaction<'_>, wish: &Wish, guard: Optio
     taken
 }
 
+/// Photos whose shutter may have opened and that aren't saved yet: until they are, they're only in memory.
+static UNSAVED: Busy = Busy::new();
+
+/// Waits for the photos being taken to be saved, for at most `limit`, before the process ends. Whether all are.
+pub fn finish_photos(limit: Duration) -> bool {
+    if UNSAVED.is_busy() {
+        log::info!("Waiting for a photo the camera is taking");
+    }
+    UNSAVED.wait(limit)
+}
+
 /// What to do with a photo that came after its job gave up waiting: save it and say so.
 type Late = Arc<dyn Fn(CaptureReport) + Send + Sync>;
 
@@ -525,6 +537,8 @@ struct Job {
     reply: Reply,
     late: Option<Late>,
     guard: Option<Guard>,
+    /// Held until the camera's side is done with it, a late photo saved included.
+    _unsaved: Held,
 }
 
 /// What stops a photo from being taken: the picture going hidden, or the stream going away. Shared by the job and the camera's thread.
@@ -980,12 +994,13 @@ fn run_job(shared: &Shared, wish: Wish, folder: &Path, on_progress: &dyn Fn(Valu
     }
     let longest = wait_for_photo(longest, exposure_of(shared, &wish));
     let (reply, waiter) = handover();
+    let _unsaved = UNSAVED.hold(); // until its files are written
     {
         let mut pending = shared.pending.lock().unwrap();
         if shared.closed.load(Ordering::SeqCst) {
             return failed(&Failure::Interrupted, &[]);
         }
-        *pending = Some(Job { wish, reply, late, guard: Some(guard.clone()) });
+        *pending = Some(Job { wish, reply, late, guard: Some(guard.clone()), _unsaved: UNSAVED.hold() });
     }
     on_progress(progress("capturing", 0, true));
     let (began, mut looks) = (Instant::now(), 0u32);

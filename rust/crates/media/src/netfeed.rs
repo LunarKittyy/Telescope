@@ -577,8 +577,8 @@ unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes) -
 }
 
 /// Opens the stream. An RTSP camera is read over TCP, or over UDP when it refused TCP before (remembered in `notes`). One that refuses
-/// the transport asked for (and, where it may have only hung up, does so twice) is asked with the other, then without its sound, and the transport that worked is remembered for
-/// the next open.
+/// the transport asked for (and, where it may have only hung up, does so twice) is asked with the other, then without its sound (where it
+/// may have hung up, only after one more try with it), and the transport that worked is remembered for the next open.
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
     let mut setup_code = None;
@@ -587,12 +587,12 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
         Err(error) if matches!(stream, NetworkStream::Rtsp { .. }) => error,
         done => return done,
     };
-    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and three more tries would only take longer
+    // A camera that went quiet for FFmpeg's own limit gives invalid data as well, and more tries would only take longer
     let (stopped, timed_out) = (control.stopped(), control.timed_out.load(Ordering::Acquire) || asked.elapsed() >= RTSP_QUIET);
     let ways: &[(Transport, bool)] = match setup_code {
         // FFmpeg says the same of a camera that hung up in the middle of the questions, which one more try the same way tells apart
         Some(ff::AVERROR_INVALIDDATA) if refuses_transport(ff::AVERROR_INVALIDDATA, stopped, timed_out) =>
-            &[(first, true), (first.other(), true), (first, false), (first.other(), false)],
+            &[(first, true), (first.other(), true), (first, true), (first, false), (first.other(), false)],
         Some(code) if refuses_transport(code, stopped, timed_out) => &[(first.other(), true), (first, false), (first.other(), false)],
         Some(code) if may_refuse_sound(code) && !stopped => &[(first, false)],
         _ => &[],

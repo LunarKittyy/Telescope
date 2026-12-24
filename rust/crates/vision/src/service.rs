@@ -1536,8 +1536,9 @@ fn mask_loop(inner: Arc<Inner>, backend: Arc<dyn Backend>, sv: Arc<StreamVision>
         }
         // What the model last ran on, and when: a mask got again without a run is no newer than that
         let (at, frame_at, seq) = (m.at.max(m.seen), m.frame_at.max(m.seen_frame), m.ran.unwrap_or(seq));
-        drop(m);
+        // Taken before the model is let go of, so a close (tidy) can't come in between and have an old mask put back after it
         let mut n = sv.newest.lock().unwrap();
+        drop(m);
         n.done += 1;
         // Without one the last stays until it's too old: a failed frame now and then doesn't show. One of a picture from before a turn of the view is dropped, whenever the turn came.
         if let Some(mask) = mask {
