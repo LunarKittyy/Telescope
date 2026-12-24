@@ -583,9 +583,12 @@ pub struct RunningCamera {
     pub name: String,
     /// Its icon's name (Icons.named).
     pub icon: String,
-    /// What it comes from, whose colour its icon has (Theme.system-hue), "" for none.
+    /// What it comes from, whose colour its icon has (SourceAbout::system), "" for none.
     #[serde(default)]
     pub system: String,
+    /// The colour a person gave it in place of that (one of source::SOURCE_COLOURS), "" for none.
+    #[serde(default)]
+    pub colour: String,
 }
 
 /// Starting, stopping and following streams, the one the panels show and those behind it.

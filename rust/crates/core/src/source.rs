@@ -111,6 +111,9 @@ pub fn is_phone_id(id: &str) -> bool {
     !id.contains(':') && id != BROWSER_SOURCE && id != SCRCPY_SOURCE
 }
 
+/// The colours a person can give a source, as the settings file and Theme.source-colour name them.
+pub const SOURCE_COLOURS: [&str; 8] = ["rose", "orange", "yellow", "green", "aqua", "blue", "violet", "pink"];
+
 /// What a source says it is, for the lists that show it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceAbout {
@@ -121,12 +124,21 @@ pub struct SourceAbout {
     /// It's there because someone added or connected it, not because it was found on this computer.
     #[serde(default)]
     pub added: bool,
+    /// What it comes from, whose colour its icon has until a person picks one: "android", "ios", "browser", "network", "program" or
+    /// "webcam", "" for none of them.
+    #[serde(default)]
+    pub system: String,
 }
 
 impl SourceAbout {
     /// Something found on this computer, like a webcam.
     pub fn found(icon: &str, description: String) -> SourceAbout {
-        SourceAbout { icon: icon.into(), description, added: false }
+        SourceAbout { icon: icon.into(), description, ..SourceAbout::default() }
+    }
+
+    /// The same, coming from this system.
+    pub fn from_system(self, system: &str) -> SourceAbout {
+        SourceAbout { system: system.into(), ..self }
     }
 }
 

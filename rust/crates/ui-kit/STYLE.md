@@ -45,13 +45,16 @@ Dark (the new one), Classic (the deep blue of 5.0), OLED and Light share the sam
 | `dis` | Disabled |
 | `outline`, `outline-hover`, `outline-press`, `outline-w`, `outline-w-over` | OLED only (transparent and 0 elsewhere): a control's outline at rest, hovered or open, and held, and its widths (hairline at rest, `stroke` hovered or held). Read them through `Theme.ctl-outline(over, held)` and `ctl-outline-w(over, held)` |
 | `card-outline`, `card-outline-w`, `pop-outline`, `pop-outline-w`, `dis-outline` | OLED only: a card's hairline, a popup's (menu, tip, dialog, dropdown list; a shadow can't lift anything off black), a disabled box's |
-| `shadow`, `shadow-strong`, `scrim`, `scrim-a`, `well`, `shade`, `on-fill` | What a popup casts, the dimming behind a dialog and its strength, a recess's darkening, a pressed face's darkening, and the text on a violet fill |
+| `menu`, `menu-hover`, `menu-dis` | A menu's or dropdown list's surface, its row under the pointer or the keys, and a disabled row's words |
+| `shadow`, `scrim`, `scrim-a`, `well`, `shade`, `on-fill` | What a tooltip, a bubble and a dragged row cast, the dimming behind a dialog and its strength, a recess's darkening, a pressed face's darkening, and the text on a violet fill |
 | `danger`, `danger-hover`, `danger-press`, `danger-outline` | The red button |
 | `accent`, `accent-soft` | Links and the keyboard focus ring |
 | `fill` | The one filled violet button (Start streaming) |
 | `ok`, `warn`, `err` | Status |
+| `err-menu`, `err-menu-lit` | The red of a menu row that deletes, at rest and lit. Both read at 4.5:1 on a menu, where `err` doesn't |
 | `plugin-hue(group)` | The card's own colour, by plugin group (camera, look, vision, preview, on_screen, sound, streaming, extras) |
-| `system-hue(system)`, `system-tile(hue)` | What a source comes from in Add a source (android, ios, browser, network) on its icon, and the tile under that icon on the first screen |
+| `source-colour(name)`, `system-hue(system)`, `source-hue(system, own)` | The eight colours a source's icon can have, the one of what it comes from (android, ios, browser, network, program, webcam) and the one it has: a person's own, else its system's |
+| `system-tile(hue)` | The square tile behind the icon of a kind of source |
 
 Category colours remain. A card's hue goes on its icon and on its controls' active state. `Theme.muted(hue)` is the hue quietened for rest, `Theme.tint(hue)` the muted inside of an active control and `Theme.held(hue)` the same while it is held down.
 
@@ -62,9 +65,15 @@ Category colours remain. A card's hue goes on its icon and on its controls' acti
 - **OLED** is true black (`stage`, `chrome`, `ground`, `trough`, `card`, `raise`, `bubble` are all `#000000`), with the card hues of Dark. On black an outline tells layers apart instead of a fill, using a hairline `card-outline` round a card, a brighter `outline` round every control at rest and a thick `stroke` in `outline-hover` or `outline-press` when it is hovered, open or held (the fills still step a hair, `#121212` to `#262626`, only as reinforcement). Popups get `pop-outline`; their shadows can't show. Widgets must not ask "is this OLED". They draw `border-width: Theme.ctl-outline-w(over, held)` and the looks that layer by fill return 0.
 - **Light** layers by fill the other way up: `card` is white on a `ground` a step darker and `raise`, `hover`, `press` step darker from the card as Dark's step lighter. Greys are truly neutral (only lightness makes them ours), violet remains the brand colour (a deeper `accent` and `fill`), the card hues are darker variants of Dark's (the same hue angles at OKLCH lightness 0.53, enough for each to clear 5:1 on white) and a hue-filled button takes white text and darkens on hover (`hue-hover-to`).
 
+### One source and a kind of source
+
+A coloured icon on a square tile (`system-tile`) means a kind of source: Add a source's first screen, or a heading over a kind. One source of someone's is a `SourceIcon`, the coloured icon alone, everywhere it is named: the Sources tab, the picker and its button, the camera tiles and any other list. `design.rs` fails on a tile anywhere but in Add a source's rows.
+
+A person's own colour for a source shows with Card colours on monochrome too, where every kind has the accent. The colours to pick from are discs and never tiles.
+
 A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle. One that comes up while someone may be clicking goes in `PICTURE_BANNERS`: it lies over the preview and the cards stay where they are.
 
-`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of Add a source's systems are measured the same way, and also at least 3:1 on their tile and their row (hovered and held too) and 30 degrees from each other.
+`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of sources are measured the same way, and also at least 3:1 on their kind's tile, the card and a row (hovered and held too) and 30 degrees from each other.
 
 ## Type
 
@@ -95,6 +104,14 @@ A column's scrollbar always has its room (`doc.rs`'s gutter is a gap and the 11 
 ## Lines
 
 No hairline border round a box. Surfaces separate by tone steps and spacing. A line is only for something that splits meaning. The thick outline (`Theme.stroke`) is for state, below.
+
+### What floats over the window
+
+A menu, a dropdown list and a dialog are a layer above the window, with no line round them except in OLED. The shadow is a `SoftShadow` behind the face, a wide soft one that falls 10 px and a close one that falls 2 px (14 and 3 px for a dialog, which is `large`). A menu's face is `menu`, a step further from the card than a control. A dialog's is `card`.
+
+The shadows are pictures in `ui/shadows`, blurred beforehand and stretched to size. Slint's `drop-shadow` is drawn by the graphics card only, and a PC without one had none. A little noise in them keeps bands out of a dark window. `rust/tools/soft_shadows.py` draws them and has their numbers.
+
+`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks).
 
 ## States
 
@@ -154,13 +171,13 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |
 | `tip` | TipBody | name, detail, keys, tint |
-| `icon` | Icon | picture, tint |
+| `icon` | Icon, SourceIcon | picture, tint; a source's icon in its own colour |
 | `outline` | FocusRing, TouchRing, Worm | radius, the picked cell's place (the inside is a `WormFill` under the text) |
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
 | `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `FitScroll`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `FitScroll`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -282,7 +299,7 @@ The cost rule is that a live picture in a bubble is a small, low-frame-rate copy
 - Settings rows share one width for the control at their right edge, `Theme.control-w`. In a named row the control sets `preferred-width: Theme.control-w`, `min-width: Theme.control-min` and `max-width: Theme.control-w`. A long name then takes room from the control and gets its own width up to `u(80)`. A `Segmented` writes `self.room` for `preferred-width` and `max-width` instead. That is `control-w`, or what its names need when that is more (a long translation). At the largest text `control-w` grows with a loosening density (244 px, 272 px at Comfortable) so Comfortable beside Compact and Default fits the same width as every other row. No name touches its segment's edge. A `ChoiceField` prefers `control-w` too and one in a layout that gives it no width still has a real one.
 - `Status` shows a tooltip with its full text only when the text is cut short (and its `detail` when it has one). `LinkText` lifts its words one physical pixel like every other word the kit centres, to sit on the line of what is beside it. A `Segmented` gives each name its own room while the row has it and shrinks every name's room by the same share when the row is too narrow and fits at any width a card gives it. A held bubble that changes what it draws (`Peek`) fades the new drawing in over the old.
 - Rows that appear with a state are an `Unfolding` in an `UnfoldGroup`, opening and shutting in height and opacity, both ways, turning round mid-way, without `if state: Row`.
-- Menus: `MenuSurface` and `MenuItem` (kind `menu`) are the one menu look and motion.
+- Menus: `MenuSurface` and `MenuItem` (kind `menu`) are the one menu look and motion. A row that deletes or removes something sets `danger` for red words and a red icon. Slint's own `MenuItem` has no such property. In a `ContextMenuArea` a row is red when it is called Remove or Delete.
 - Sliders and pads with a default show "Double-click to reset" themselves and `tip` is only the name; a first click waits for the double-click interval (`ClickWait`), a drag does not.
 
 ## Tooltips

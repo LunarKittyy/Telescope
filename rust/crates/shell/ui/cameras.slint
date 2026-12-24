@@ -1,7 +1,7 @@
 // The Cameras window: one place per virtual camera, with the source that goes to it. The window puts it over itself (doc.rs) and cameras.rs
 // keeps the places. How many there are and how many go side by side are values, so more of them only fill more rows.
 
-import { Theme, Icons, Icon, Button, IconButton, SwitchRow, DialogFrame, FlickBar, FlickWheel, KeyFocus, Tip, Settle, Spoken, MenuSurface, MenuItem, DragTile } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, SourceIcon, Button, IconButton, SwitchRow, DialogFrame, FlickBar, FlickWheel, KeyFocus, Tip, Settle, Spoken, MenuSurface, MenuItem, DragTile } from "@ui-kit/ui-kit.slint";
 import { StatusColors } from "frame.slint";
 
 // One virtual camera and what goes to it
@@ -11,7 +11,10 @@ export struct CameraPlace {
     // Something is picked for it, and what
     filled: bool,
     name: string,
+    // Its icon as a SourceIcon takes it
     icon: string,
+    system: string,
+    colour: string,
     // How it's doing in a word or two, and its colour (StatusColors)
     state: string,
     kind: string,
@@ -36,6 +39,8 @@ export struct CameraChoice {
     name: string,
     detail: string,
     icon: string,
+    system: string,
+    colour: string,
 }
 
 // A place while its source is being picked: its name, a cross and the list. The arrow keys go through the list, Enter picks, Escape leaves it.
@@ -74,7 +79,6 @@ component PlacePicker inherits MenuSurface {
                 Text { text: @tr("Pick a camera"); font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; accessible-role: none; }
             }
             IconButton {
-                on-strip: true;
                 icon: Icons.v-close;
                 icon-size: Theme.icon-small;
                 label: @tr("Close the list");
@@ -113,6 +117,7 @@ component PlacePicker inherits MenuSurface {
                         title: choice.name;
                         detail: choice.detail;
                         icon: Icons.named(choice.icon);
+                        icon-tint: Theme.source-hue(choice.system, choice.colour);
                         current: root.current == i;
                         hovered => { root.current = i; }
                         activate => { root.picked(choice.id); }
@@ -174,6 +179,7 @@ component PlaceTile inherits Rectangle {
         has-picture: place.has-thumb;
         picture: place.thumb;
         icon: Icons.named(place.icon);
+        icon-tint: Theme.source-hue(place.system, place.colour);
         problem: place.problem;
         badge: place.state;
         badge-ink: StatusColors.of(place.kind);
@@ -199,7 +205,7 @@ component PlaceTile inherits Rectangle {
                 Text { text: place.output; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.ink; overflow: elide; accessible-role: none; }
                 HorizontalLayout {
                     spacing: Theme.u(2.5);
-                    if place.filled: Icon { y: (parent.height - self.height) / 2; source: Icons.named(place.icon); tint: Theme.ink2; width: Theme.icon-small; height: Theme.icon-small; }
+                    if place.filled: SourceIcon { y: (parent.height - self.height) / 2; named: place.icon; system: place.system; colour: place.colour; width: Theme.icon-small; height: Theme.icon-small; }
                     source-text := Text {
                         horizontal-stretch: 1;
                         min-width: 0px;

@@ -59,6 +59,24 @@ fn keyed_rows(ui: &ComponentInstance, name: &str, value: &Value) -> bool {
     true
 }
 
+/// The rows of a list by their ids, None when it isn't one of rows with ids.
+fn ids(list: &Value) -> Option<Vec<Value>> {
+    let Value::Model(rows) = list else { return None };
+    rows.iter().map(|row| match row { Value::Struct(row) => row.get_field("id").cloned(), _ => None }).collect()
+}
+
+/// Changes a list that still has the same rows by their ids in place, so the row with the focus, an open menu or a bubble stays. False when it isn't one.
+pub fn rows_in_place(ui: &ComponentInstance, name: &str, value: &Value) -> bool {
+    let (Ok(had), Value::Model(next)) = (ui.get_property(name), value) else { return false };
+    let Value::Model(now) = &had else { return false };
+    if now.row_count() == 0 || ids(&had).is_none() || ids(&had) != ids(value) {
+        return false;
+    }
+    let changed: Vec<_> = next.iter().enumerate().filter(|(i, row)| now.row_data(*i).is_none_or(|old| !equal(&old, row))).collect();
+    changed.into_iter().for_each(|(i, row)| now.set_row_data(i, row));
+    true
+}
+
 /// A property a plugin set on something of its own. A name that isn't there is a mistake in the plugin: tests and builds from source stop at it.
 pub fn set_for(ui: &ComponentInstance, name: &str, value: Value, plugin: &str, id: &str) {
     if keyed_rows(ui, name, &value) {

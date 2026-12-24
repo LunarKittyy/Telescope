@@ -241,8 +241,10 @@ fn a_trimmed_stream_size_offers_the_pick_back_or_switching_it_off() {
     let all = items(&seen);
     assert_eq!(kinds(&seen), [Kind::StreamSize]);
     assert_eq!(all[0].overrides, [Override::KeepPickedSize, Override::TurnOff]);
-    let why = why_of(&all[0].reason);
-    assert!(why.contains("1920 × 1080") && why.contains("3840 × 2160"), "{why}");
+    let row = row_json(&all[0], None);
+    assert_eq!(row["why"], "Frames ran late: 1920 × 1080", "short enough for its row");
+    let tip = row["tip"].as_str().unwrap();
+    assert!(tip.contains("can't use more than 1920 × 1080, picked 3840 × 2160") && tip.contains(&row_tip_of(Kind::StreamSize)), "the tooltip has all of it: {tip}");
 }
 
 #[test]
@@ -717,7 +719,7 @@ fn a_card_another_program_keeps_busy_is_not_offered() {
 // ── Several cameras ─────────────────────────────────────────────────────────
 
 fn camera(id: &str, name: &str) -> RunningCamera {
-    RunningCamera { source_id: id.into(), name: name.into(), icon: "phone".into(), system: "android".into() }
+    RunningCamera { source_id: id.into(), name: name.into(), icon: "phone".into(), system: "android".into(), colour: String::new() }
 }
 
 /// Three cameras with Dynamic on, the first one shown.
@@ -773,6 +775,12 @@ fn busy() -> (AdjustmentsPlugin, FakeHost) {
 fn each_cameras_rows_stand_under_its_name_and_the_computers_under_all_cameras() {
     let (mut p, mut host) = busy();
     assert_eq!(listed(&p), ["# Tripod", "Lower frame rate", "# Door", "Lower bitrate", "Lower frame rate", "# All cameras", "Lighter effects"]);
+    // An icon in the colour a person gave the camera, at the next reading after they pick one
+    let look = |p: &AdjustmentsPlugin| ["icon", "system", "colour"].map(|key| p.lines[0].0[key].as_str().unwrap().to_string());
+    assert_eq!(look(&p), ["phone", "android", ""]);
+    host.running[1].colour = "rose".into();
+    p.on_stats_at(&mut host, &{ let mut snap = calm(); snap.app.effort = lighter(); snap }, 2 * SECOND);
+    assert_eq!(look(&p), ["phone", "android", "rose"]);
     let props = p.header_props();
     assert_eq!((props["text"].as_str(), props["status"].as_str()), (Some("Adjusting · 4"), Some("")), "headings aren't counted and each has its own status");
     assert_eq!(p.lines[0].0["why"], "Smooth at 30 fps");

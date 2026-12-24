@@ -7,9 +7,10 @@ struct AdjustRow {
     // False while it folds away
     here: bool,
     heading: bool,
-    // A heading's icon and what its source comes from, for the icon's colour
+    // A heading's icon as SourceIcon takes it
     icon: string,
     system: string,
+    colour: string,
     // A heading's status kind for `why`, which says how that camera's stream does
     kind: string,
     name: string,
@@ -74,10 +75,11 @@ component AdjustHeading inherits Rectangle {
         padding-left: Theme.u(4);
         padding-right: Theme.u(4);
         spacing: Theme.u(3);
-        if item.icon != "": Icon {
+        if item.icon != "": SourceIcon {
             y: (parent.height - self.height) / 2;
-            source: Icons.named(item.icon);
-            tint: Theme.system-hue(item.system);
+            named: item.icon;
+            system: item.system;
+            colour: item.colour;
             width: Theme.icon-small;
             height: Theme.icon-small;
         }

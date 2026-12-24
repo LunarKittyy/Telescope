@@ -20,7 +20,7 @@ checked = "48c6c1683"
 
 Click the plus button{{ <button_icon name="plus" /> }} next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
 
-{% <upcoming version="5.6.0"> %}
+{% <upcoming version="5.5.0"> %}
 **Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Pick a source for each virtual camera there and press **Start streaming** to start them all.
 {% </upcoming> %}
 

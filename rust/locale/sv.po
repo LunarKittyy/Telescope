@@ -479,6 +479,9 @@ msgstr "När du verkställer stoppas strömmen och den virtuella kameran laddas 
 msgid "Apps list it as “{name}”"
 msgstr "Appar visar den som “{name}”"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "Aktiverad"
 
@@ -942,12 +945,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "Ändra hur den här källan heter."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Ändra mellantonernas färg och ljusstyrka utan att ändra svart eller vitt."
@@ -1993,13 +2001,6 @@ msgstr "Redigera bild"
 msgid "Edit presets"
 msgstr ""
 
-msgid "Edit source"
-msgstr "Redigera källa"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "Redigera {name}"
-
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "Redigera {shortcut}"
@@ -2364,6 +2365,10 @@ msgstr "Bildrutor per sekund för både telefonens kamera och den virtuella kame
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "Bildrutorna släpade och kameran kan inte använda mer än {sent}, valde {picked}"
+
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
 
 msgid "Frames to collect"
 msgstr "Bildrutor att samla in"
@@ -3677,6 +3682,10 @@ msgstr "Enfärgat"
 msgid "More"
 msgstr "Mer"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "Rörelse"
 
@@ -4354,6 +4363,9 @@ msgstr "Alternativ"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Eller koppla in telefonen via USB. Det kräver USB-felsökning."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4703,6 +4715,9 @@ msgstr "Fäst den här strömmen så att den inte kan flyttas eller ändras för
 msgid "Pin to the bottom bar"
 msgstr "Fäst i nederkanten"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "Fäst medan flera strömmar körs"
 
@@ -4778,9 +4793,6 @@ msgid "Point focus"
 msgstr "Punktfokus"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5143,10 +5155,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "Ta bort tangentbordsljud, fläktbrus och rumsbrus."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "Ta bort {name}"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "Ta bort {plugin}"
 
@@ -5177,6 +5185,9 @@ msgstr "Byt namn"
 
 msgid "Rename layout"
 msgstr "Byt namn på layout"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "Byt namn på den här layouten."
@@ -5332,6 +5343,9 @@ msgstr "Gå runt"
 
 msgid "Room to move"
 msgstr "Rörelsemån"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "Rotation"
@@ -5967,9 +5981,6 @@ msgstr "Visa en bild bakom strömmarna i stället för färgen."
 
 msgid "Show all plugins"
 msgstr "Visa alla tillägg"
-
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Visa varje bildruta i förhandsvisningen till priset av lite mer processoranvändning."
 
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Visa alla värden som går att mäta, inklusive vad varje tillägg kostar."
@@ -6789,8 +6800,8 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "Reglagen är tillbaka som de var. {n} annan ändring kräver fortfarande en omstart"
 msgstr[1] "Reglagen är tillbaka som de var. {n} andra ändringar kräver fortfarande en omstart"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Stänger av objektivens konturer och skelett och slutar jämna ut."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Om du stänger av den tas listan Justerar, inställningarna för automatiska justeringar och bannern om att släpa efter bort. Telescope sänker fortfarande effekter, bildfrekvens och bithastighet som förut."
@@ -6851,9 +6862,6 @@ msgstr "Fota det tomma rummet och kliv sedan in igen."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Ta fokusserien mellan de två handtagen, från det fokus som är längst bort till vänster till det närmaste till höger. Markeringen visar var telefonen fokuserar just nu."
-
-msgid "Take this source off your list."
-msgstr "Ta bort den här källan från listan."
 
 msgid "Take this stream out of the picture."
 msgstr "Ta bort den här strömmen från bilden."
@@ -8896,6 +8904,9 @@ msgstr "Videon kommer tillbaka när det är klart."
 msgid "Vignette"
 msgstr "Vinjettering"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "Virtuell kamera"
 
@@ -9339,6 +9350,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Gult: begränsaren håller nere ljudtopparna. Rött: ljudet klipper."
@@ -10921,6 +10935,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "Kan inte öppna {name}"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "Ändra hur den här källan heter."
+
 #~ msgid "Change name"
 #~ msgstr "Byt namn"
 
@@ -11126,6 +11143,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "Redigera bild…"
+
+#~ msgid "Edit source"
+#~ msgstr "Redigera källa"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "Redigera {name}"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "Jämnar ut tyst och högt tal."
@@ -12113,6 +12137,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "Ta bort telefon"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "Ta bort {name}"
+
 #~ msgid "Rename phone"
 #~ msgstr "Byt namn på telefonen"
 
@@ -12245,6 +12273,9 @@ msgstr "∞"
 
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Visa en avisering när telefonen blir för varm"
+
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Visa varje bildruta i förhandsvisningen till priset av lite mer processoranvändning."
 
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Visa horisonten från telefonens rörelsesensorer"
@@ -12469,6 +12500,9 @@ msgstr "∞"
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Växla medan den hålls nere (tryck för att prata när tystad)"
 
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Stänger av objektivens konturer och skelett och slutar jämna ut."
+
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Du behöver ange ditt lösenord för att slå på den."
 
@@ -12487,6 +12521,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Fota det tomma rummet först så att du kan klippas ut."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "Ta bort den här källan från listan."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Tar lite längre tid och påverkar bara fotot, inte videon"

@@ -124,3 +124,14 @@ fn a_phone_that_stops_while_the_list_is_open_folds_away_step_by_step() {
     assert!((rows(&r) - folded).abs() < 0.5, "and nothing moves once they are dropped: {folded} to {}", rows(&r));
     assert!(find(&r, "Use a fixed bitrate, Door").is_some(), "Door's row stays");
 }
+
+#[test]
+fn a_colour_picked_while_a_phone_streams_reaches_the_list_like_the_picker() {
+    let r = three_phones();
+    let looks = || r.w.state.borrow().streams.running.iter().map(|c| [c.source_id.clone(), c.icon.clone(), c.system.clone(), c.colour.clone()].join(" ")).collect::<Vec<_>>();
+    assert_eq!(looks(), ["pixel phone android ", "oneplus phone android ", "door phone android "]);
+    r.link.given_colours.lock().unwrap().insert("door".into(), "rose".into());
+    r.emit(Event::PhonesChanged { count: 3 });
+    r.pump();
+    assert_eq!(looks()[2], "door phone android rose");
+}

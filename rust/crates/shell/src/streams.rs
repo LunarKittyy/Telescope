@@ -514,8 +514,8 @@ impl Window {
             .map(|x| telescope_core::host::BackgroundStream { source_id: x.id_str().to_string(), name: x.kind.name(), session: x.session().map_or(0, |s| s.id) }).collect();
         st.streams.running = s.streams.iter().map(|x| {
             let id = x.id_str();
-            let system = if telescope_core::source::is_phone_id(id) { "android" } else { "" };
-            telescope_core::host::RunningCamera { source_id: id.into(), name: x.kind.name(), icon: self.source_look(id).0, system: system.into() }
+            let [icon, system, colour] = self.source_look(id);
+            telescope_core::host::RunningCamera { source_id: id.into(), name: x.kind.name(), icon, system, colour }
         }).collect();
         st.streams.running.sort_by_key(|c| s.focus.as_ref().is_none_or(|f| f.id_str() != c.source_id));
         (st.streams.waking, st.streams.preparing) = (s.waking, s.preparing);
@@ -1359,6 +1359,24 @@ impl Window {
         *self.streams.reconnecting.borrow_mut() = Some((timer, base.to_string(), Cell::new(1)));
     }
 
+    /// A phone's or source's icon as the kit's SourceIcon takes it: its name, what it comes from and the colour a person gave it.
+    pub(crate) fn source_icon(&self, id: &str) -> [(String, SValue); 3] {
+        let [icon, system, colour] = self.source_look(id);
+        [("icon", icon), ("system", system), ("colour", colour)].map(|(key, text)| (key.to_string(), SValue::String(text.into())))
+    }
+
+    /// The same three as texts.
+    fn source_look(&self, id: &str) -> [String; 3] {
+        let about = self.streams.plugin_sources.borrow().get(id).map(|s| s.lock().unwrap().about());
+        let (icon, system) = match about {
+            Some(about) => (if about.icon.is_empty() { "camera".into() } else { about.icon }, about.system),
+            None if telescope_core::source::is_phone_id(id) || self.source_there(id) => ("phone".into(), "android".into()),
+            None => ("camera".into(), String::new()), // unplugged
+        };
+        let colour = self.services.as_ref().and_then(|s| s.link.source_colour(id)).unwrap_or_default();
+        [icon, system, colour]
+    }
+
     /// The tile row: one per stream while there's more than one.
     pub fn refresh_tiles(&self) {
         let flow = self.streams.flow.borrow();
@@ -1388,7 +1406,8 @@ impl Window {
             entries.iter().map(|(src, slot, state, kind)| {
                 let name = src.kind.name();
                 let thumb = self.streams.thumbs.borrow().get(src.id_str()).map(|(image, _)| image.clone());
-                SValue::Struct(Struct::from_iter([
+                let look = self.source_icon(src.id_str());
+                SValue::Struct(Struct::from_iter(look.into_iter().chain([
                     ("id".to_string(), SValue::String(src.id_str().into())),
                     ("name".to_string(), SValue::String(name.as_str().into())),
                     // Translators: under a stream's tile, the virtual camera it goes to
@@ -1399,7 +1418,7 @@ impl Window {
                     ("focused".to_string(), SValue::Bool(crate::session::same(&s.focus, src))),
                     ("has-thumb".to_string(), SValue::Bool(thumb.is_some())),
                     ("thumb".to_string(), SValue::Image(thumb.unwrap_or_default())),
-                ]))
+                ])))
             }).collect()
         } else {
             Vec::new()

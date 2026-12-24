@@ -447,10 +447,18 @@ fn why_of(reason: &Reason) -> String {
         Reason::SlowConnection { fps } => tr("The connection is slow: {n} fps").field("n", *fps),
         Reason::PhoneHot { fps } => tr("The phone is hot: {n} fps").field("n", *fps),
         Reason::CardTooSlow => tr("The graphics card was too slow"),
-        Reason::SizeNotUsed { sent, picked } => tr("Frames ran late and the camera can't use more than {sent}, picked {picked}")
-            .field("sent", format!("{} × {}", sent.0, sent.1)).field("picked", format!("{} × {}", picked.0, picked.1)),
+        Reason::SizeNotUsed { sent, .. } => tr("Frames ran late: {size}").field("size", format!("{} × {}", sent.0, sent.1)),
         Reason::TooMuch(s) => tr("{sent}, too slow for more").field("sent", Sent::text(s.size, s.fps)),
     }
+}
+
+/// The row's tooltip: what the adjustment is, under the reason in full when the row has no room for all of it.
+fn row_tip(item: &Item) -> String {
+    let about = row_tip_of(item.kind);
+    let Reason::SizeNotUsed { sent, picked } = &item.reason else { return about };
+    let full = tr("Frames ran late and the camera can't use more than {sent}, picked {picked}")
+        .field("sent", format!("{} × {}", sent.0, sent.1)).field("picked", format!("{} × {}", picked.0, picked.1));
+    format!("{full}\n{about}")
 }
 
 /// The tooltip's sentence for the row itself.
@@ -491,7 +499,7 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
 
 /// A row of the list as the chip's component takes it. `name` is its camera's while several stream.
 fn row_json(item: &Item, name: Option<&str>) -> Value {
-    let mut row = json!({"key": item.key(), "here": true, "name": name_of(item.kind), "why": why_of(&item.reason), "tip": row_tip_of(item.kind)});
+    let mut row = json!({"key": item.key(), "here": true, "name": name_of(item.kind), "why": why_of(&item.reason), "tip": row_tip(item)});
     for (side, o) in ["a", "b"].into_iter().zip(&item.overrides) {
         let (icon, label, mut tip) = override_text(item.kind, *o);
         if name.is_some() && *o == Override::TurnOff {
@@ -509,7 +517,7 @@ fn row_json(item: &Item, name: Option<&str>) -> Value {
 /// The line above a camera's rows, with how its stream does.
 fn heading_json(camera: &RunningCamera, status: Option<&Status>) -> Value {
     let (text, kind) = status.cloned().unwrap_or_default();
-    json!({"key": format!("{}/", camera.source_id), "here": true, "heading": true, "name": camera.name, "icon": camera.icon, "system": camera.system, "why": text, "kind": kind})
+    json!({"key": format!("{}/", camera.source_id), "here": true, "heading": true, "name": camera.name, "icon": camera.icon, "system": camera.system, "colour": camera.colour, "why": text, "kind": kind})
 }
 
 /// A cost's tag as the chip's list shows it: the effect and what a frame spends on it.

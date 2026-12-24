@@ -480,6 +480,9 @@ msgstr "Zastosowanie zatrzyma strumień i przeładuje wirtualną kamerę. Najpie
 msgid "Apps list it as “{name}”"
 msgstr "W aplikacjach widnieje jako „{name}”"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "Uzbrojona"
 
@@ -944,12 +947,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "Zmień nazwę tego źródła."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Zmień kolor i jasność półtonów bez zmieniania czerni ani bieli."
@@ -1997,13 +2005,6 @@ msgstr "Edytuj obraz"
 msgid "Edit presets"
 msgstr ""
 
-msgid "Edit source"
-msgstr "Edytuj źródło"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "Edytuj {name}"
-
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "Edytuj {shortcut}"
@@ -2368,6 +2369,10 @@ msgstr "Liczba klatek na sekundę nagrywania w telefonie i wirtualnej kamery. Ni
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
 msgstr "Klatki się spóźniały, a kamera nie może użyć więcej niż {sent}, wybrano {picked}"
+
+#, python-brace-format
+msgid "Frames ran late: {size}"
+msgstr ""
 
 msgid "Frames to collect"
 msgstr "Klatki do zebrania"
@@ -3685,6 +3690,10 @@ msgstr "Monochromatyczny"
 msgid "More"
 msgstr "Więcej"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "Ruch"
 
@@ -4364,6 +4373,9 @@ msgstr "Opcja"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Albo podłącz telefon przez USB. Wymaga to debugowania USB."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4713,6 +4725,9 @@ msgstr "Przypnij ten strumień, aby nie dało się go przesunąć ani zmienić, 
 msgid "Pin to the bottom bar"
 msgstr "Przypnij do dolnego paska"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "Przypięte, gdy działa kilka strumieni"
 
@@ -4788,9 +4803,6 @@ msgid "Point focus"
 msgstr "Ostrość w punkcie"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5153,10 +5165,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "Usuń odgłosy pisania, szum wentylatorów i pogłos pomieszczenia."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "Usuń {name}"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "Usuń: {plugin}"
 
@@ -5187,6 +5195,9 @@ msgstr "Zmień nazwę"
 
 msgid "Rename layout"
 msgstr "Zmień nazwę układu"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "Zmień nazwę tego układu."
@@ -5343,6 +5354,9 @@ msgstr "Spacer"
 
 msgid "Room to move"
 msgstr "Swoboda ruchu"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "Obrót"
@@ -5980,9 +5994,6 @@ msgstr "Pokaż obraz za strumieniami zamiast koloru."
 
 msgid "Show all plugins"
 msgstr "Pokaż wszystkie wtyczki"
-
-msgid "Show every frame in the preview at the cost of a bit more CPU."
-msgstr "Pokazuj każdą klatkę na podglądzie kosztem nieco większego obciążenia procesora."
 
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Pokaż każdą mierzoną wartość, w tym obciążenie każdej wtyczki."
@@ -6806,8 +6817,8 @@ msgstr[0] "Przełączniki wróciły do poprzedniego stanu. {n} inna zmiana nadal
 msgstr[1] "Przełączniki wróciły do poprzedniego stanu. {n} inne zmiany nadal wymagają ponownego uruchomienia"
 msgstr[2] "Przełączniki wróciły do poprzedniego stanu. {n} innych zmian nadal wymaga ponownego uruchomienia"
 
-msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr "Wyłącza kontury obiektywów i szkielet oraz zatrzymuje wygładzanie."
+msgid "Switches the lens outlines and skeleton off."
+msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Wyłączenie usuwa listę Dostosowań, ustawienia automatycznych dostosowań i baner o opóźnieniu. Telescope nadal obniża efekty, liczbę klatek i przepływność tak jak wcześniej."
@@ -6868,9 +6879,6 @@ msgstr "Zarejestruj pusty pokój, a potem wróć do kadru."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Zrób sekwencję ostrości między dwoma uchwytami, od najdalszej ostrości po lewej do najbliższej po prawej. Znacznik pokazuje, gdzie telefon jest teraz ustawiony."
-
-msgid "Take this source off your list."
-msgstr "Usuń to źródło z listy."
 
 msgid "Take this stream out of the picture."
 msgstr "Wyjmij ten strumień z obrazu."
@@ -8915,6 +8923,9 @@ msgstr "Wideo wróci po zakończeniu."
 msgid "Vignette"
 msgstr "Winieta"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "Wirtualna kamera"
 
@@ -9358,6 +9369,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Żółty: ogranicznik tłumi wartości szczytowe. Czerwony: doszło do przesterowania dźwięku."
@@ -10950,6 +10964,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "Nie można otworzyć: {name}"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "Zmień nazwę tego źródła."
+
 #~ msgid "Change name"
 #~ msgstr "Zmień nazwę"
 
@@ -11155,6 +11172,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "Edytuj obraz…"
+
+#~ msgid "Edit source"
+#~ msgstr "Edytuj źródło"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "Edytuj {name}"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "Wyrównuje poziom cichych i głośnych wypowiedzi."
@@ -12145,6 +12169,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "Usuń telefon"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "Usuń {name}"
+
 #~ msgid "Rename phone"
 #~ msgstr "Zmień nazwę telefonu"
 
@@ -12277,6 +12305,9 @@ msgstr "∞"
 
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Pokaż powiadomienie, gdy telefon stanie się za gorący"
+
+#~ msgid "Show every frame in the preview at the cost of a bit more CPU."
+#~ msgstr "Pokazuj każdą klatkę na podglądzie kosztem nieco większego obciążenia procesora."
 
 #~ msgid "Show the horizon from the phone's motion sensors"
 #~ msgstr "Pokazuj horyzont na podstawie czujników ruchu telefonu"
@@ -12501,6 +12532,9 @@ msgstr "∞"
 #~ msgid "Switch while held (push to talk while muted)"
 #~ msgstr "Przełączaj przy przytrzymaniu (push-to-talk po wyciszeniu)"
 
+#~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
+#~ msgstr "Wyłącza kontury obiektywów i szkielet oraz zatrzymuje wygładzanie."
+
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Włączenie jej wymaga podania hasła."
 
@@ -12519,6 +12553,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Najpierw zarejestruj pusty pokój, aby można było wyciąć twoją postać."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "Usuń to źródło z listy."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Trwa nieco dłużej i wpływa tylko na zdjęcie, a nie na wideo"
