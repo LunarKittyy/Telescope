@@ -253,12 +253,20 @@ fn your_sources_ask_before_they_rename_or_remove() {
     settle(&w);
     from_menu(&w, "Phone 0", "Rename");
     press(&w, "OK");
-    assert_eq!(*said.borrow(), ["id-0 Phone 0"]);
+    wait(&w); // for the dialog to go
+    assert!(said.borrow().is_empty(), "a name nobody touched isn't a typed one");
+    from_menu(&w, "Phone 0", "Rename");
+    press_key(&w, "x");
+    press(&w, "OK");
+    wait(&w);
+    assert_eq!(*said.borrow(), ["id-0 x"]);
     from_menu(&w, "Phone 1", "Remove");
     press(&w, "No");
+    wait(&w);
     assert_eq!(said.borrow().len(), 1);
     from_menu(&w, "Phone 1", "Remove");
     press(&w, "Yes");
+    wait(&w);
     assert_eq!(said.borrow()[1], "remove id-1");
     press(&w, "Hide Phone 0 from the picker");
     assert_eq!(said.borrow()[2], "hide id-0", "a source that isn't hidden is hidden by a press");

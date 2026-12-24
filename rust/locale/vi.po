@@ -770,6 +770,10 @@ msgstr "Mic trình duyệt"
 msgid "Browser microphone"
 msgstr "Micrô trình duyệt"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "Trình duyệt cảnh báo kết nối không riêng tư?"
 
@@ -904,6 +908,9 @@ msgstr "Kích thước khung vẽ"
 
 msgid "Canvas updated"
 msgstr "Đã cập nhật khung vẽ"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "Màu thẻ"
@@ -2540,9 +2547,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4896,8 +4900,9 @@ msgstr "RGB parade"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "Bản sao Telescope này thiếu RNNoise. Cài đặt lại Telescope để khôi phục."
 
-msgid "RTMP stream"
-msgstr "Luồng RTMP"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4905,9 +4910,6 @@ msgstr "RTMP · cổng {port}"
 
 msgid "RTSP address"
 msgstr "Địa chỉ RTSP"
-
-msgid "RTSP camera"
-msgstr "Camera RTSP"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5308,8 +5310,9 @@ msgstr "Chạy hiệu ứng ở chất lượng đầy đủ cho đến khi bạ
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Chạy hiệu ứng trên card đồ họa cho đến khi bạn đóng Telescope, ngay cả khi card đang bận."
 
-msgid "SRT stream"
-msgstr "Luồng SRT"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6526,8 +6529,15 @@ msgstr "Truyền phát từ camera LensLink trên iPhone của bạn."
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "Truyền phát từ ứng dụng Moblin trên iPhone của bạn qua cáp USB."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Truyền phát từ webcam và thẻ ghi hình cắm vào máy tính này."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -10035,12 +10045,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app} đang dùng webcam. Hãy tắt webcam ở ứng dụng đó, sau đó bắt đầu truyền phát tại đây."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -10057,6 +10083,10 @@ msgstr "{device} đang bị một ứng dụng đọc giữ ở kích thước {
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "{device} bị thiếu do v4l2loopback đã được nạp với các cài đặt khác. Hãy đóng mọi ứng dụng đang dùng camera ảo, nhấp vào Gỡ nạp rồi chọn Nạp."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10401,6 +10431,10 @@ msgstr "{phone} đã dừng truyền phát"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} sẽ nhận yêu cầu mới sau {seconds} giây."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11881,6 +11915,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise bị thiếu trong bản sao này của Telescope. Cài đặt lại để khôi phục."
 
+#~ msgid "RTMP stream"
+#~ msgstr "Luồng RTMP"
+
+#~ msgid "RTSP camera"
+#~ msgstr "Camera RTSP"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT hoặc RTMP"
 
@@ -11945,6 +11985,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "Xoay nhẹ hình ảnh bên phải khi một điện thoại bị nghiêng so với điện thoại còn lại."
+
+#~ msgid "SRT stream"
+#~ msgstr "Luồng SRT"
 
 #~ msgid "Save as…"
 #~ msgstr "Lưu thành…"

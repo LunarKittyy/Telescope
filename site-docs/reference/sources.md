@@ -20,6 +20,8 @@ You pick what to stream in the **source picker** at the top left of the window. 
 
 {% <upcoming version="5.5.0"> %}
 In that tab the dots{{ <button_icon name="dots" /> }} next to a source replace the pencil and the bin. **Rename**, **Colour** and **Remove** are under them. A source's icon has the colour you pick wherever it's listed. **Default** gives it the colour of its kind again.
+
+A source you haven't named is called by what Telescope can find out about it, like "Firefox on Android" for a browser. Clear the name of one you did name to get that back.
 {% </upcoming> %}
 
 ## Phone with the Telescope app {#android}
@@ -219,7 +221,7 @@ There's also **HTTP**, for MJPEG video from IP Webcam, ESP32 camera boards, Octo
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
-**Change address**, under the dots{{ <button_icon name="dots" /> }} next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab, points it at a new address or port. Its name and settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
+**Change address**, under the dots{{ <button_icon name="dots" /> }} next to a network stream in the **Sources**{{ <button_icon name="devices" /> }} tab, points it at a new address or port. A name you gave it and its settings stay. A saved password shows as stars and stays unless you type a new one. An RTSP camera that turns down TCP is read over UDP.
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}

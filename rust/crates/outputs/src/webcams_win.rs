@@ -30,6 +30,22 @@ pub fn subtype_fourcc(data1: u32) -> String {
     crate::webcams::fourcc(data1)
 }
 
+/// Whether these subtypes (a GUID's first two fields) are all infrared: Windows marks those with 2 in the second field, and L8 and L16 are plain grey.
+pub fn all_infrared(subtypes: &[(u32, u16)]) -> bool {
+    !subtypes.is_empty() && subtypes.iter().all(|&(code, mark)| mark == 2 || matches!(code, 50 | 81))
+}
+
+/// The USB vendor id in a device path.
+fn vendor_of(link: &str) -> String {
+    link.to_lowercase().split_once("vid_").and_then(|(_, rest)| rest.get(..4)).unwrap_or_default().to_string()
+}
+
+/// What a camera is called: marked when it's infrared, and a nameless capture stick as what it is.
+pub fn camera_name(name: &str, link: &str, infrared: bool) -> String {
+    let capture = crate::webcams::capture_name(name, &vendor_of(link));
+    if infrared { crate::webcams::infrared_name(name) } else if capture.is_empty() { name.to_string() } else { capture }
+}
+
 /// The fourcc a subtype goes by here (YUY2 is V4L2's YUYV), or None for one the raw decoder can't read.
 pub fn our_fourcc(subtype: &str) -> Option<&'static str> {
     match subtype {
@@ -163,7 +179,7 @@ pub fn format_changed(before: &Option<Choice>, now: &Option<Choice>) -> bool {
 mod real {
     use super::*;
     use crate::webcam_capture::Capture;
-    use crate::webcams::{is_virtual, tell_apart, Device};
+    use crate::webcams::{is_virtual, Device};
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex, OnceLock};
@@ -205,6 +221,9 @@ mod real {
             .clone()
     }
 
+    /// Windows' category for cameras that aren't for pictures, like the infrared one for signing in (KSCATEGORY_SENSOR_CAMERA).
+    const SENSOR_CAMERA: GUID = GUID::from_u128(0x24e552d7_6523_47f7_a647_d3465bf1f5ca);
+
     fn video_attributes(link: Option<&str>) -> windows::core::Result<IMFAttributes> {
         let mut attrs = None;
         // SAFETY: attrs is filled on success; the GUIDs are statics
@@ -239,17 +258,30 @@ mod real {
         }
     }
 
+    /// Whether Windows lists the camera among the sensors. Doesn't open it.
+    fn is_sensor(link: &str) -> bool {
+        let Ok(attrs) = video_attributes(None) else { return false };
+        // SAFETY: plain attribute write; the GUIDs are constants
+        if unsafe { attrs.SetGUID(&MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_CATEGORY, &SENSOR_CAMERA) }.is_err() {
+            return false;
+        }
+        listed(&attrs).iter().any(|(_, other, _)| super::device_instance(other) == super::device_instance(link))
+    }
+
     /// (name, symbolic link) of every camera Media Foundation lists, and its activator.
     fn cameras() -> Vec<(String, String, IMFActivate)> {
         if !media_foundation_here() || start().is_err() {
             return Vec::new();
         }
-        let Ok(attrs) = video_attributes(None) else { return Vec::new() };
+        video_attributes(None).map(|attrs| listed(&attrs)).unwrap_or_default()
+    }
+
+    fn listed(attrs: &IMFAttributes) -> Vec<(String, String, IMFActivate)> {
         let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
         let mut count = 0u32;
         // SAFETY: Media Foundation allocates an array of `count` references that are ours; each is moved out once and the array freed
         let activators: Vec<IMFActivate> = unsafe {
-            if MFEnumDeviceSources(&attrs, &mut list, &mut count).is_err() || list.is_null() {
+            if MFEnumDeviceSources(attrs, &mut list, &mut count).is_err() || list.is_null() {
                 return Vec::new();
             }
             let activators = (0..count as usize).filter_map(|i| std::ptr::read(list.add(i))).collect();
@@ -279,26 +311,29 @@ mod real {
         }
     }
 
-    /// The media types a camera's first video stream offers.
-    fn types_of(source: &IMFMediaSource) -> Vec<MediaType> {
+    /// The media types a camera's first video stream offers, and whether they're all infrared.
+    fn types_of(source: &IMFMediaSource) -> (Vec<MediaType>, bool) {
         // SAFETY: COM calls on live objects
         unsafe {
-            let Ok(pd) = source.CreatePresentationDescriptor() else { return Vec::new() };
+            let Ok(pd) = source.CreatePresentationDescriptor() else { return Default::default() };
             let mut selected = windows::core::BOOL::default();
             let mut sd = None;
             if pd.GetStreamDescriptorByIndex(0, &mut selected, &mut sd).is_err() {
-                return Vec::new();
+                return Default::default();
             }
-            let Some(Ok(handler)) = sd.map(|s| s.GetMediaTypeHandler()) else { return Vec::new() };
+            let Some(Ok(handler)) = sd.map(|s| s.GetMediaTypeHandler()) else { return Default::default() };
             let count = handler.GetMediaTypeCount().unwrap_or(0);
-            (0..count).filter_map(|i| handler.GetMediaTypeByIndex(i).ok()).filter_map(|t| media_type(&t)).collect()
+            let types: Vec<IMFMediaType> = (0..count).filter_map(|i| handler.GetMediaTypeByIndex(i).ok()).collect();
+            let subtypes: Vec<(u32, u16)> = types.iter().filter_map(|t| t.GetGUID(&MF_MT_SUBTYPE).ok()).map(|g| (g.data1, g.data2)).collect();
+            (types.iter().filter_map(media_type).collect(), super::all_infrared(&subtypes))
         }
     }
 
     /// Lists webcams, asking each new one what it offers once (opening a camera can light its LED, so not every scan).
     #[derive(Default)]
     pub struct WindowsScanner {
-        known: HashMap<String, Vec<Mode>>,
+        /// By link: the modes and the name it goes by.
+        known: HashMap<String, (Vec<Mode>, String)>,
     }
 
     impl WindowsScanner {
@@ -311,34 +346,36 @@ mod real {
                     continue; // Telescope's own camera and other virtual ones, so a stream can't feed back into itself
                 }
                 // A camera that gave no modes (blocked by security software, held by an app) is asked again next scan
-                let modes = match self.known.remove(&link).filter(|m| !m.is_empty()) {
-                    Some(modes) => modes,
+                let (modes, name) = match self.known.remove(&link).filter(|(modes, _)| !modes.is_empty()) {
+                    Some(known) => known,
                     None => {
                         // SAFETY: the source is shut down once, here, and the activator then only lets go of it
                         unsafe {
-                            let modes = match activate.ActivateObject::<IMFMediaSource>() {
+                            let (types, infrared) = match activate.ActivateObject::<IMFMediaSource>() {
                                 Ok(s) => {
-                                    let modes = super::modes(&types_of(&s));
+                                    let types = types_of(&s);
                                     let _ = s.Shutdown();
-                                    modes
+                                    types
                                 }
                                 Err(e) => {
                                     log::info!("Couldn't ask {name} for its modes: {e}");
-                                    Vec::new()
+                                    Default::default()
                                 }
                             };
                             let _ = activate.DetachObject();
-                            modes
+                            // One that offers nothing Telescope knows is only told apart by where Windows lists it
+                            let infrared = infrared || (types.is_empty() && is_sensor(&link));
+                            (super::modes(&types), super::camera_name(&name, &link, infrared))
                         }
                     }
                 };
                 if !modes.is_empty() {
-                    known.insert(link.clone(), modes.clone());
+                    known.insert(link.clone(), (modes.clone(), name.clone()));
                 }
                 found.push(Device { key: link.clone(), name, location: link, modes });
             }
             self.known = known;
-            tell_apart(found)
+            found
         }
     }
 
@@ -627,6 +664,17 @@ mod tests {
         assert_eq!(pick(&types, &c("MJPG", 640, 480, 30.0)), None);
         assert_eq!(rate_ratio(30.0), (30, 1));
         assert_eq!(rate_ratio(29.97), (29970, 1000));
+    }
+
+    #[test]
+    fn an_infrared_camera_and_a_capture_stick_get_a_name_that_says_so() {
+        let (l8_ir, mjpg, l8) = ((50, 2), (0x4750_4a4d, 0), (50, 0));
+        assert!(all_infrared(&[l8_ir]) && all_infrared(&[l8, (0x4750_4a4d, 2)]));
+        assert!(!all_infrared(&[]) && !all_infrared(&[mjpg, l8_ir]), "one that also has colour is a webcam");
+        assert_eq!(camera_name("Integrated Camera", "x", true), "Integrated Camera (infrared)");
+        assert_eq!(camera_name("Integrated IR Camera", "x", true), "Integrated IR Camera");
+        assert_eq!(camera_name("USB Video", r"\\?\usb#VID_534D&PID_2109&mi_00#7", false), "Capture card");
+        assert_eq!(camera_name("USB Video Device", r"\\?\usb#vid_046d&pid_0825&mi_00#7", false), "USB Video Device");
     }
 
     #[test]

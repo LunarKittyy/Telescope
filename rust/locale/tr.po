@@ -771,6 +771,10 @@ msgstr "Tarayıcı mikrofonu"
 msgid "Browser microphone"
 msgstr "Tarayıcı mikrofonu"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "Tarayıcı bağlantının gizli olmadığı uyarısı mı veriyor?"
 
@@ -905,6 +909,9 @@ msgstr "Tuval boyutu"
 
 msgid "Canvas updated"
 msgstr "Tuval güncellendi"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "Kart renkleri"
@@ -2543,9 +2550,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4905,8 +4909,9 @@ msgstr "RGB parade"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "Telescope'un bu kopyasında RNNoise eksik. Geri getirmek için Telescope'u yeniden yükle."
 
-msgid "RTMP stream"
-msgstr "RTMP yayını"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4914,9 +4919,6 @@ msgstr "RTMP · bağlantı noktası {port}"
 
 msgid "RTSP address"
 msgstr "RTSP adresi"
-
-msgid "RTSP camera"
-msgstr "RTSP kamerası"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5318,8 +5320,9 @@ msgstr "Kareler gecikirken bile Telescope'u kapatana kadar efektleri tam kalited
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Meşgul olsa bile Telescope'u kapatana kadar efektleri grafik kartında çalıştırır."
 
-msgid "SRT stream"
-msgstr "SRT yayını"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6541,8 +6544,15 @@ msgstr "iPhone'undaki LensLink kamerasından yayın yap."
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "iPhone'undaki Moblin uygulamasından USB kablosu üzerinden yayın yap."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Bu bilgisayara takılı web kameralarından ve yakalama kartlarından yayın yap."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -10054,12 +10064,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "Web kamerasını {app} kullanıyor. Web kamerasını orada kapat, ardından burada yayını başlat."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} GHz"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} GHz, {n} dBm"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -10076,6 +10102,10 @@ msgstr "{device}, onu okuyan bir uygulama tarafından {width}x{height} boyutunda
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "v4l2loopback başka ayarlarla zaten yüklü olduğundan {device} eksik. Sanal kamera kullanan tüm uygulamaları kapat, Kaldır'a ve ardından Yükle'ye tıkla."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10425,6 +10455,10 @@ msgstr "{phone} yayın yapmayı durdurdu"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} {seconds} saniye sonra yeniden istek kabul edecek."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11908,6 +11942,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise, Telescope'un bu kopyasında eksik. Yeniden yüklemek geri getirir."
 
+#~ msgid "RTMP stream"
+#~ msgstr "RTMP yayını"
+
+#~ msgid "RTSP camera"
+#~ msgstr "RTSP kamerası"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT veya RTMP"
 
@@ -11972,6 +12012,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "Telefonlardan biri diğerine göre eğik olduğunda sağdaki görüntüyü biraz döndür."
+
+#~ msgid "SRT stream"
+#~ msgstr "SRT yayını"
 
 #~ msgid "Save as…"
 #~ msgstr "Farklı kaydet…"

@@ -613,7 +613,7 @@ impl ConnectionPlugin {
     /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
     fn refresh_sources(&mut self, host: &mut dyn Host) {
         let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(|f| self.found_row(f))).collect();
-        let (yours, plugged, computer) = {
+        let (mut yours, mut plugged, computer) = {
             let c = self.conn();
             let streaming = |id: &str| host.is_streaming_from(Some(id));
             let mut yours = Vec::new();
@@ -689,6 +689,13 @@ impl ConnectionPlugin {
             }
             (yours, plugged, c.computer_name.clone())
         };
+        // What the field in Rename source shows once it's emptied
+        for row in yours.iter_mut().chain(&mut plugged) {
+            let id = row["id"].as_str().unwrap_or_default();
+            let c = self.conn();
+            let own = c.phone(Some(id)).map(|p| c.own_name(p).to_string()).or_else(|| self.source_name(Some(id)));
+            row["auto-name"] = json!(own.unwrap_or_default());
+        }
         let props = json!({"found": found, "yours": yours, "plugged": plugged, "computer-name": computer});
         self.sources_props = props.clone();
         host.set_ui_props("sources", &props);
@@ -2395,7 +2402,7 @@ impl ConnectionPlugin {
             let c = self.conn();
             let known = c.phone(Some(&phone.id)).is_some();
             let checked = |old: &PairedPhone| c.resolution.as_ref().filter(|_| c.selected_id.as_deref() == Some(old.id.as_str())).map(|r| r.status);
-            c.phones.iter().filter(|old| !known && old.name == phone.name && !host.is_streaming_from(Some(&old.id)))
+            c.phones.iter().filter(|old| !known && c.own_name(old) == phone.name && !host.is_streaming_from(Some(&old.id)))
                 .map(|old| (old.clone(), checked(old))).collect()
         };
         let new = phone.id.clone();
@@ -3387,7 +3394,7 @@ impl Plugin for ConnectionPlugin {
                 }
             }
             ("header", "manage") => host.open_settings("sources"),
-            ("sources", "rename") if !s(1).trim().is_empty() => self.rename_source(host, &s(0), s(1).trim()),
+            ("sources", "rename") => self.rename_source(host, &s(0), s(1).trim()),
             ("sources", "colour-picked") => self.colour_source(host, &s(0), &s(1)),
             ("sources", "rename-computer") if !s(0).trim().is_empty() => self.set_computer_name(host, s(0).trim()),
             ("sources", "edit-address") => host.emit(Event::SourceAddressRequested { source_id: s(0) }),
@@ -5394,6 +5401,13 @@ mod tests {
         e.ui("sources", "rename", vec![json!("id-a"), json!("Desk")]);
         e.pair(repaired("id-a", "Pixel", "token-2", "10.0.0.6"));
         assert_eq!(e.props("header")["colours"], json!(["blue", "", "pink", ""]));
+        // Taking a typed name away again keeps it too
+        for name in ["Desk cam", ""] {
+            e.ui("sources", "rename", vec![json!("webcam:a"), json!(name)]);
+        }
+        e.ui("sources", "rename", vec![json!("id-a"), json!("")]);
+        let header = e.props("header");
+        assert_eq!((&header["names"], &header["colours"]), (&json!(["Pixel", "Browser camera", "HD Webcam", "Brio", "Add a source"]), &json!(["blue", "", "pink", ""])));
         e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("")]);
         assert_eq!(e.plugin.get_config()["source_colours"], json!({"id-a": "blue"}));
         e.ui("sources", "remove", vec![json!("id-a")]);
@@ -5464,6 +5478,24 @@ mod tests {
         e.ui("sources", "rename", vec![json!("webcam:a"), json!("Desk cam")]);
         assert_eq!(e.props("header")["names"], json!(["Browser camera", "Desk cam", "Brio", "Add a source"]));
         assert_eq!(e.plugin.get_config()["source_names"], json!({"webcam:a": "Desk cam"}));
+        let row = e.props("sources")["plugged"][0].clone();
+        assert_eq!((&row["name"], &row["auto-name"]), (&json!("Desk cam"), &json!("HD Webcam")));
+        e.ui("sources", "rename", vec![json!("webcam:a"), json!("")]);
+        assert_eq!(e.props("header")["names"], json!(["Browser camera", "HD Webcam", "Brio", "Add a source"]));
+        assert!(e.plugin.get_config().get("source_names").is_none());
+    }
+
+    #[test]
+    fn a_better_automatic_name_shows_unless_someone_typed_one() {
+        let mut e = env();
+        let offer = |e: &mut Env, name: &str| {
+            let sources = ["webcam:a", "webcam:b"].map(|id| SourceName { id: id.into(), name: name.into(), ..Default::default() }).to_vec();
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
+        };
+        offer(&mut e, "Before");
+        e.ui("sources", "rename", vec![json!("webcam:a"), json!("Before")]);
+        offer(&mut e, "Better");
+        assert_eq!(e.props("header")["names"], json!(["Before", "Better", "Add a source"]), "typed the same as the automatic one, it's still typed");
     }
 
     #[test]
