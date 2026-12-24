@@ -63,6 +63,11 @@ impl SlotSetup {
         }
     }
 
+    /// The question is open or the setup runs.
+    pub(crate) fn setting_up(&self) -> bool {
+        self.waiting.borrow().is_some()
+    }
+
     fn cancel(&self) {
         *self.waiting.borrow_mut() = None;
     }
@@ -180,6 +185,7 @@ impl Window {
     /// Nothing that waited for the extra cameras starts, now or with a banner's action of today when it's added some other day.
     fn slots_refused(&self) {
         self.streams.slots.refused.set(true);
+        self.streams.flow.borrow_mut().slots_refused();
         for id in self.streams.slots.finish() {
             self.streams.flow.borrow_mut().forget_before(&id);
         }
