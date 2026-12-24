@@ -714,6 +714,8 @@ pub struct CameraControl {
     halves: bool,
     /// It can set the white balance from a spot in the picture.
     wb_point: bool,
+    /// The card's settings as a start sent them, until the phone's first state: what differs by then was changed in between.
+    sent_at_start: Option<Value>,
     /// Modes only some phones have, "" until the phone or the person says one.
     stabilization: String,
     anti_flicker: String,
@@ -792,6 +794,7 @@ impl CameraControl {
             revs: None,
             wb_holding: false,
             person: Value::Null,
+            sent_at_start: None,
             live: Value::Null,
             theirs: Default::default(),
             half: String::new(),
@@ -993,7 +996,29 @@ impl CameraControl {
         self.revs = None;
         self.lenses.set_placeholder(tr("Loading lenses..."));
         self.push_settings_to_phone();
+        self.sent_at_start = Some(self.config());
         self.publish_focus_mode(true);
+    }
+
+    /// What was changed after a start sent the settings and before the phone's first state, which may be from before the change.
+    fn changed_since_start(&mut self) -> Vec<(String, Value)> {
+        let Some(Value::Object(sent)) = self.sent_at_start.take() else { return Vec::new() };
+        let Value::Object(now) = self.config() else { return Vec::new() };
+        now.into_iter().filter(|(key, value)| key != "lens" && sent.get(key) != Some(value)).collect()
+    }
+
+    /// Puts those changes back over the phone's state, and sends them again.
+    fn keep_changes(&mut self, changes: Vec<(String, Value)>) {
+        let mut cfg = self.config();
+        if changes.iter().all(|(key, value)| cfg.get(key) == Some(value)) {
+            return;
+        }
+        for (key, value) in changes {
+            cfg[key] = value;
+        }
+        let person = self.person.clone();
+        let _ = self.preset(&cfg);
+        self.person = person; // the phone's own values on the card aren't what the person set
     }
 
     /// Re-applies what the card holds to the phone (a new stream doesn't know the saved settings).
@@ -1032,6 +1057,7 @@ impl CameraControl {
 
     fn leave_stream(&mut self) {
         self.last_state = None;
+        self.sent_at_start = None;
         self.revs = None;
         self.wb_holding = false;
         self.freezing.clear();
@@ -2491,7 +2517,9 @@ impl Plugin for CameraControl {
     }
 
     fn on_phone_state(&mut self, host: &mut dyn Host, state: &Value) {
+        let changes = self.changed_since_start();
         self.phone_state(state);
+        self.keep_changes(changes);
         self.refresh(host);
     }
 

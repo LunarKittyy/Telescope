@@ -4569,6 +4569,9 @@ msgstr "플러그인의 .zip 파일을 선택하세요. 파일을 이 창에 끌
 msgid "Pick a source"
 msgstr "소스 선택"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "이미 가지고 있는 adb 또는 platform-tools zip 파일을 선택하세요."
 
@@ -7273,6 +7276,9 @@ msgstr "카메라의 화질 설정이 RAW 및 JPEG 동시 저장으로 고정되
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "카메라의 화질 설정이 RAW로 고정되어 있어 JPEG를 촬영할 수 없어요."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "카메라가 사진을 찍지 못했어요."

@@ -4569,6 +4569,9 @@ msgstr "选择插件的 .zip 文件，也可以将文件拖入此窗口。"
 msgid "Pick a source"
 msgstr "选择一个来源"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "选择你已有的 adb 或 platform-tools 压缩包。"
 
@@ -7273,6 +7276,9 @@ msgstr "相机的图像画质已锁定为 RAW 和 JPEG 同时保存，无法单�
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "相机的图像画质已锁定为 RAW，无法拍摄 JPEG。"
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "相机无法完成拍照。"

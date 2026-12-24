@@ -40,6 +40,9 @@ pub enum Page {
     /// A control's tooltip: the first control with this accessible label that isn't plain text, hovered in the middle until its tip is up,
     /// and this much (width, height) of the window from `from` (a little above and left of the control, in px) .
     ControlTip { label: String, from: (f32, f32), size: (f32, f32) },
+    /// A long list in the main window, or on a settings tab, at the size asked for: the controls pressed (or right-clicked) to open it, and
+    /// what the name of its last entry has in it, which `--check` goes to. `few`: the same with one entry, for `--check` to compare how long it takes to open.
+    List { tab: Option<String>, open: Vec<(String, bool)>, end: String, few: Option<Box<dyn Fn() -> Setup>> },
     /// One plugin's card alone, the setup's width wide (CARD_WIDTH usually) with CARD_MARGIN around it, as translation_scenes_audio.show_card and
     /// the other card scenes draw a card's panel in a widget of its own.
     Card { plugin: String },
@@ -330,6 +333,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
     let (w, page, (width, height)) = built(scene)?;
     // The controls of a window other than the main one, read before it closes
     let mut elsewhere = None;
+    let mut opened = Duration::ZERO;
     let picture = match &page {
         Page::Window => grown(&w, width, height, scale).map(Cut::from),
         Page::WindowTop => crate::offscreen::draw(w.ui.window(), width, height, scale).map(Cut::from),
@@ -441,6 +445,19 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
             crate::settings::forget();
             picture
         }
+        Page::List { tab, open, end, .. } => {
+            let (ui, took) = open_list(&w, tab.as_deref(), open, end, (width, height, scale))?;
+            opened = took;
+            let picture = crate::offscreen::draw(ui.window(), width, height, scale).map(Cut::from);
+            // Before the walk, whose Tab closes a menu
+            let troubles = if WALKS.with(|w| w.borrow().is_some()) { crate::walk::reach(&ui, end) } else { Vec::new() };
+            elsewhere = Some(looked_at(&ui));
+            WALKS.with(|walks| if let Some(walk) = walks.borrow_mut().as_mut().and_then(|w| w.last_mut()) {
+                walk.troubles.extend(troubles);
+            });
+            crate::settings::forget();
+            picture
+        }
         Page::Settings(tab) => {
             // Opened as the window opens it, so its sections hear "shown" and look at the system
             crate::settings::open(&w, tab);
@@ -455,7 +472,105 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
     let controls = elsewhere.unwrap_or_else(|| looked_at(&w.ui));
     w.shut_down();
     window::forget();
+    if let (Page::List { few: Some(few), .. }, true) = (page, WALKS.with(|w| w.borrow().is_some())) {
+        too_slow(scene, &Scene { id: "few".into(), build: few }, opened)?;
+    }
     picture.map(|p| (p, controls)).ok_or_else(|| "nothing drawn".into())
+}
+
+/// Lets the window work until something with this in its name is in it, however slow the computer is. Gives up after a minute, and what comes next says what is missing.
+fn wait_for(w: &std::rc::Rc<window::Window>, ui: &slint_interpreter::ComponentInstance, name: &str) {
+    let start = Instant::now();
+    settle(w);
+    while !crate::walk::has(ui, name) && start.elapsed() < Duration::from_secs(60) {
+        settle(w);
+    }
+}
+
+/// Opens a Page::List whose last entry has `end` in its name, and says how long that took without the waiting in between.
+fn open_list(w: &std::rc::Rc<window::Window>, tab: Option<&str>, open: &[(String, bool)], end: &str, (width, height, scale): (f32, f32, f32)) -> Result<(slint_interpreter::ComponentInstance, Duration), String> {
+    let mut took = Duration::ZERO;
+    let mut timed = |step: &mut dyn FnMut() -> Result<(), String>| {
+        let start = Instant::now();
+        let done = step();
+        took += start.elapsed();
+        done
+    };
+    if let (Some(tab), true) = (tab, crate::settings::current().is_none()) {
+        // The first time it may be compiled, which has nothing to do with the list
+        crate::settings::open(w, tab);
+        crate::settings::forget();
+        timed(&mut || {
+            crate::settings::open(w, tab);
+            Ok(())
+        })?;
+    }
+    let ui = match tab {
+        Some(_) => crate::settings::current().ok_or("no settings window")?.ui.clone_strong(),
+        None => w.ui.clone_strong(),
+    };
+    settle(w);
+    // Reading the controls lays everything out, drawn or not
+    let mut show = || {
+        crate::offscreen::draw(ui.window(), width, height, scale);
+        crate::controls::of(ui.window());
+        Ok(())
+    };
+    timed(&mut show)?;
+    for (i, (label, right)) in open.iter().enumerate() {
+        wait_for(w, &ui, &said(label));
+        timed(&mut || press_named(&ui, label, *right))?;
+        wait_for(w, &ui, &open.get(i + 1).map_or(end.to_string(), |(next, _)| said(next)));
+        timed(&mut show)?;
+        crate::offscreen::skip(Duration::from_millis(400));
+    }
+    Ok((ui, took))
+}
+
+/// How many times longer a long list may take to open than the same list with one entry. They take up to about 3 times as long.
+const LONGEST: u32 = 12;
+
+/// Notes it when a list took far longer to open than the same one with one entry, on the same computer a moment later. Both are timed
+/// again before that, since the computer may have been busy with something else during the first.
+fn too_slow(scene: &Scene, few: &Scene, opened: Duration) -> Result<(), String> {
+    if opened <= time_to_open(few)? * LONGEST {
+        return Ok(());
+    }
+    let (opened, one) = (time_to_open(scene)?, time_to_open(few)?);
+    if opened > one * LONGEST {
+        WALKS.with(|walks| if let Some(walk) = walks.borrow_mut().as_mut().and_then(|w| w.last_mut()) {
+            walk.troubles.push(format!("it takes {opened:.0?} to open, and {one:.0?} with one entry"));
+        });
+    }
+    Ok(())
+}
+
+/// How long a scene's Page::List takes to open, in a window of its own.
+fn time_to_open(scene: &Scene) -> Result<Duration, String> {
+    let (w, page, (width, height)) = built(scene)?;
+    let Page::List { tab, open, end, .. } = &page else { return Err(format!("{} isn't a list", scene.id)) };
+    let (_ui, took) = open_list(&w, tab.as_deref(), open, end, (width, height, 1.0))?;
+    crate::settings::forget();
+    w.shut_down();
+    window::forget();
+    Ok(took)
+}
+
+/// Presses the control with this name in the window or the popup open over it, as a click does, or right-clicks it.
+pub fn press_named(ui: &slint_interpreter::ComponentInstance, label: &str, right: bool) -> Result<(), String> {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let label = said(label);
+    // The first with that name, in the popup if one is open
+    let look = || crate::controls::of(ui.window()).into_iter().rev().filter(|c| c.role != "text" && c.text == label).max_by_key(|c| c.layer);
+    // At the end of a long menu it takes the wheel first
+    let found = look().or_else(|| crate::walk::wheel_to(ui, &label).then(look).flatten());
+    let control = found.ok_or_else(|| format!("no control called {label}"))?;
+    let position = slint::LogicalPosition::new(control.x + control.width / 2.0, control.y + control.height / 2.0);
+    let button = if right { PointerEventButton::Right } else { PointerEventButton::Left };
+    for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button }, WindowEvent::PointerReleased { position, button }] {
+        ui.window().dispatch_event(event);
+    }
+    Ok(())
 }
 
 /// The window as it is a moment into a stream (for the site's clips): the start button says Stop, the status bar says Live with a frame rate and throughput.
