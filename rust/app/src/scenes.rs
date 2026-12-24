@@ -2569,17 +2569,22 @@ fn source_kind_scenes(scenes: &mut Vec<Scene>) {
 /// The menu of a row in the Sources tab and what it opens, at the top of the window and at the bottom of a short one.
 fn source_menu_scenes(scenes: &mut Vec<Scene>) {
     let own = || json!({"phone-2": "rose", "webcam:cam0": "yellow"});
-    let pages: [(&str, f32, &[&str]); 5] = [
+    let pages: [(&str, f32, &[&str]); 6] = [
         ("sources-menu", 720.0, &["More for Garden camera"]),
         ("sources-menu-up", 430.0, &["More for Garden camera"]),
         ("sources-colour", 720.0, &["More for Kitchen phone", "Colour"]),
         ("sources-colour-webcam", 720.0, &["More for Monitor webcam", "Colour"]),
         ("sources-rename", 720.0, &["More for Kitchen phone", "Rename"]),
+        ("sources-remove", 720.0, &["More for Kitchen phone", "Remove"]),
     ];
+    let page = |press: &[&str], hover: &str| Page::SettingsPress { tab: "sources".into(), press: press.iter().map(|p| p.to_string()).collect(), hover: hover.into() };
     for (id, height, press) in pages {
         scenes.push(Scene::new(id, move || {
-            one_of_each(Page::SettingsPress { tab: "sources".into(), press: press.iter().map(|p| p.to_string()).collect() }, 940.0, height, own(), |_| {})
+            one_of_each(page(press, ""), 940.0, height, own(), |_| {})
         }));
+    }
+    for (id, hover) in [("sources-more-tip", "More for Garden camera"), ("sources-more-tip-webcam", "More for Monitor webcam")] {
+        scenes.push(Scene::new(id, move || one_of_each(page(&[], hover), 940.0, 720.0, own(), |_| {})));
     }
     scenes.push(Scene::new("sources-coloured", move || one_of_each(Page::Settings("sources".into()), 940.0, 720.0, own(), |_| {})));
 }

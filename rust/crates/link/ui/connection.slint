@@ -1378,6 +1378,8 @@ component SourceLine inherits Rectangle {
                 icon: Icons.dots;
                 label: item.more-label;
                 tip: @tr("More");
+                tip-detail: item.address-editable ? @tr("Change its name, colour or address or take it off your list.") : !item.editable ? @tr("Change its colour or take it off your list.")
+                    : item.removable ? @tr("Change its name or colour or take it off your list.") : @tr("Change its name or colour.");
                 clicked => {
                     // Under the button, or over it where the window ends first
                     let left = self.absolute-position.x - root.absolute-position.x;
@@ -1584,6 +1586,7 @@ export component SourcesTab inherits VerticalLayout {
             y: -yours-card.absolute-position.y;
             width: WindowBox.cover-w(Theme.u(200));
             height: WindowBox.cover-h(name-frame.preferred-height);
+            Rectangle { background: Theme.scrim.with-alpha(Theme.scrim-a * name-frame.presence); }
             name-frame := DialogFrame {
                 takes-focus: false;
                 x: WindowBox.left(self.width);
@@ -1591,7 +1594,7 @@ export component SourcesTab inherits VerticalLayout {
                 width: Theme.u(200);
                 height: self.preferred-height;
                 dismissable: true;
-                dismissed => { name-popup.close(); }
+                left => { name-popup.close(); }
                 title: @tr("Rename source");
                 name-field := TextField {
                     // setMaxLength(MAX_NAME_CHARS)
@@ -1610,7 +1613,7 @@ export component SourcesTab inherits VerticalLayout {
                     accepted => { ok.clicked(); }
                 }
                 DialogButtons {
-                    Button { text: @tr("Cancel"); dialog: true; clicked => { name-popup.close(); } }
+                    Button { text: @tr("Cancel"); dialog: true; clicked => { name-frame.leave(); } }
                     ok := Button {
                         text: @tr("OK");
                         role: "primary";
@@ -1618,7 +1621,7 @@ export component SourcesTab inherits VerticalLayout {
                         hue: root.hue;
                         clicked => {
                             root.rename(root.naming, name-field.text);
-                            name-popup.close();
+                            name-frame.leave();
                         }
                     }
                 }
@@ -1631,13 +1634,14 @@ export component SourcesTab inherits VerticalLayout {
             y: -yours-card.absolute-position.y;
             width: WindowBox.cover-w(Theme.u(200));
             height: WindowBox.cover-h(confirm-frame.preferred-height);
+            Rectangle { background: Theme.scrim.with-alpha(Theme.scrim-a * confirm-frame.presence); }
             confirm-frame := DialogFrame {
                 x: WindowBox.left(self.width);
                 y: WindowBox.top(self.height);
                 width: Theme.u(200);
                 height: self.preferred-height;
                 dismissable: true;
-                dismissed => { confirm-popup.close(); }
+                left => { confirm-popup.close(); }
                 title: removing.confirm-title;
                 Note { text: removing.confirm; kind: ""; }
                 DialogButtons {
@@ -1646,10 +1650,10 @@ export component SourcesTab inherits VerticalLayout {
                         dialog: true;
                         clicked => {
                             root.remove(removing.id);
-                            confirm-popup.close();
+                            confirm-frame.leave();
                         }
                     }
-                    Button { text: @tr("No"); role: "primary"; dialog: true; hue: root.hue; clicked => { confirm-popup.close(); } }
+                    Button { text: @tr("No"); role: "primary"; dialog: true; hue: root.hue; clicked => { confirm-frame.leave(); } }
                 }
             }
         }

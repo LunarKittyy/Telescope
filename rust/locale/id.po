@@ -921,6 +921,18 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
+msgid "Change its colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
+
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Ubah warna dan kecerahan nada tengah tanpa mengubah hitam atau putih."
 

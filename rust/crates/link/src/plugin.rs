@@ -2,7 +2,7 @@
 //! setting. Its decisions are connection.rs's; its state is shared with
 //! LinkService (shared.rs), which the window's stream flow calls, so the window never reaches into this plugin.
 
-use telescope_core::source::{BROWSER_SOURCE, SCRCPY_SOURCE};
+use telescope_core::source::{is_phone_id, BROWSER_SOURCE, SCRCPY_SOURCE};
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
@@ -584,7 +584,8 @@ impl ConnectionPlugin {
         let system = match self.sources.iter().find(|s| s.id == id) {
             Some(source) => source.about.system.as_str(),
             None if self.remembered.iter().any(|r| r.id == id) => "browser",
-            None => "android", // a paired phone, or one that is plugged in
+            None if is_phone_id(id) || id.starts_with("usb:") => "android", // paired, or plugged in
+            None => "", // unplugged, or not offered yet
         };
         (system.into(), c.source_colours.get(id).cloned().unwrap_or_default())
     }
@@ -5397,6 +5398,19 @@ mod tests {
         assert_eq!(e.plugin.get_config()["source_colours"], json!({"id-a": "blue"}));
         e.ui("sources", "remove", vec![json!("id-a")]);
         assert!(e.plugin.get_config().get("source_colours").is_none(), "it goes with the phone");
+    }
+
+    #[test]
+    fn an_unplugged_source_loses_its_kinds_colour_and_keeps_a_picked_one() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        webcams_plugged_in(&mut e);
+        e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("pink")]);
+        // An open list keeps the rows of what goes away
+        e.ui("header", "picker-open", vec![json!(true)]);
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![browser_camera()] });
+        let header = e.props("header");
+        assert_eq!((&header["systems"], &header["colours"]), (&json!(["android", "browser", "", ""]), &json!(["", "", "pink", ""])));
     }
 
     #[test]
