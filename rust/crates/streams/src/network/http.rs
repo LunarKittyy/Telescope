@@ -78,7 +78,7 @@ pub fn split_credentials(url: &str) -> (String, Option<String>) {
     (format!("{scheme}://{host}{}", &rest[end..]), Some(header))
 }
 
-fn percent_decode(text: &str) -> String {
+pub(super) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

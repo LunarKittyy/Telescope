@@ -489,6 +489,26 @@ fn a_phone_is_picked_by_the_list_the_card_shows() {
     assert_eq!((shown, plugin.shared.state().device.clone()), (2, Some("two".into())));
 }
 
+#[cfg(unix)]
+#[test]
+fn the_source_goes_by_the_picked_phone_whatever_else_is_plugged_in() {
+    let (adb, folder) = fake_adb!("scrcpy-named", "'devices -l') echo;;");
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    let mut host = telescope_core::testing::FakeHost::new();
+    let device = |serial: &str, model: &str| Device { serial: serial.into(), state: "device".into(), model: model.into(), ..Device::default() };
+    let name = |plugin: &ScrcpyPlugin| ScrcpySource(plugin.shared.clone()).name();
+    plugin.shared.state().set_devices(vec![device("one", "Slab 4"), device("two", "Tablo 9")]);
+    plugin.card();
+    assert_eq!(name(&plugin), "Android through scrcpy", "nobody picked one yet");
+    plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "device-picked".into(), args: vec![json!(1)] });
+    assert_eq!(name(&plugin), "Tablo 9 through scrcpy");
+    assert_eq!(host.calls.iter().filter(|c| c.starts_with("add_stream_source")).count(), 1, "{:?}", host.calls);
+    plugin.shared.state().set_devices(vec![device("one", "Slab 4")]);
+    let mut again = ScrcpyPlugin::new(adb, folder);
+    again.set_config(&plugin.get_config()).unwrap();
+    assert_eq!((name(&plugin), name(&again)), ("Tablo 9 through scrcpy".into(), "Tablo 9 through scrcpy".into()));
+}
+
 /// What the sound only server sends after the dummy byte: the device name, the codec, then blocks of stereo.
 fn sound(codec: &[u8; 4], frames: &[(i16, i16)]) -> Vec<u8> {
     let mut out = b"Test Phone".to_vec();

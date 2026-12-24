@@ -14,6 +14,8 @@ export struct UsbPick {
 export struct SourceRow {
     id: string,
     name: string,
+    // What it's called when nobody has named it
+    auto-name: string,
     sub: string,
     // An icon's name (Icons.named)
     icon: string,
@@ -1396,6 +1398,7 @@ export component SourcesTab inherits VerticalLayout {
     // The row the edit and remove questions are about
     property <string> naming;
     property <string> name-text;
+    property <string> name-auto;
     property <SourceRow> removing;
     property <bool> add-up;
     property <bool> add-going;
@@ -1450,7 +1453,7 @@ export component SourcesTab inherits VerticalLayout {
             for r in yours: SourceLine {
                 item: r;
                 hue: root.hue;
-                edit => { root.naming = r.id; root.name-text = r.name; name-popup.show(); }
+                edit => { root.naming = r.id; root.name-text = r.name; root.name-auto = r.auto-name; name-popup.show(); }
                 edit-address => { root.edit-address(r.id); }
                 remove => { root.removing = r; confirm-popup.show(); }
                 toggle => { root.visible-changed(r.id, r.hidden); }
@@ -1524,11 +1527,15 @@ export component SourcesTab inherits VerticalLayout {
                 name-field := TextField {
                     // setMaxLength(MAX_NAME_CHARS)
                     property <string> kept: root.name-text;
+                    // Pressing OK on a name nobody touched doesn't make it a typed one
+                    property <bool> typed;
                     text: root.name-text;
+                    placeholder: root.name-auto;
                     label: @tr("Name");
                     tip: @tr("Name");
                     init => { self.focus-all(); }
                     edited(text) => {
+                        self.typed = true;
                         if (text.character-count > 64) {
                             let fitted = TextCap.fit(self.kept, text, 64);
                             self.text = fitted != "" ? fitted : self.kept;
@@ -1545,7 +1552,7 @@ export component SourcesTab inherits VerticalLayout {
                         dialog: true;
                         hue: root.hue;
                         clicked => {
-                            root.rename(root.naming, name-field.text);
+                            if (name-field.typed) { root.rename(root.naming, name-field.text); }
                             name-popup.close();
                         }
                     }
@@ -1594,7 +1601,7 @@ export component SourcesTab inherits VerticalLayout {
             for r in plugged: SourceLine {
                 item: r;
                 hue: root.hue;
-                edit => { root.naming = r.id; root.name-text = r.name; name-popup.show(); }
+                edit => { root.naming = r.id; root.name-text = r.name; root.name-auto = r.auto-name; name-popup.show(); }
                 toggle => { root.visible-changed(r.id, r.hidden); }
             }
         }

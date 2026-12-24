@@ -53,6 +53,10 @@ impl Web for SystemWeb {
         net::pairing_addresses().into_iter().map(|a| a.ip).collect()
     }
 
+    fn device_name(&self, address: IpAddr) -> Option<String> {
+        crate::browser::names::device_name(address)
+    }
+
     fn certificate(&self, folder: &Path, hosts: &[String]) -> Result<Certificate, String> {
         ensure_certificate(folder, hosts, unix_now())
     }

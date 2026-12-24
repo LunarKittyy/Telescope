@@ -4,6 +4,8 @@
 //! into itself.
 
 use std::collections::HashMap;
+use telescope_core::i18n::{tr, Fields};
+use telescope_core::names::{clean_name, with_tag};
 
 pub const SYSFS: &str = "/sys/class/video4linux";
 pub const BY_ID: &str = "/dev/v4l/by-id";
@@ -192,26 +194,103 @@ pub fn is_virtual(name: &str, driver: &str) -> bool {
     is_virtual_on(name, driver, cfg!(target_os = "linux"))
 }
 
-/// A V4L2 card name without the cut-off repeat some cameras add ("HP 320 FHD Webcam: HP 320 FHD W").
+/// The kernel and libraries like it keep this many bytes of "<product>: <what it is>".
+const CUT_AT: usize = 31;
+
+/// A card name without the repeat some cameras add, however little of it was left ("HP 320 FHD Webcam: HP 320 FHD W", "Integrated Camera: Integrated I").
 pub fn tidy_name(name: &str) -> String {
     let name = name.trim();
     if let Some((head, tail)) = name.split_once(": ") {
-        if !tail.trim().is_empty() && head.starts_with(tail.trim()) {
+        let tail = tail.trim();
+        let whole_words = tail.rfind(' ').map_or("", |at| &tail[..at]);
+        let cut_repeat = name.len() >= CUT_AT && !whole_words.is_empty() && head.starts_with(whole_words);
+        if !tail.is_empty() && (head.starts_with(tail) || cut_repeat) {
             return head.to_string();
         }
     }
     name.to_string()
 }
 
-/// Two cameras of one model get "(2)" and on after the first, in the order they're listed.
-pub fn tell_apart(devices: Vec<Device>) -> Vec<Device> {
-    let mut seen: HashMap<String, u32> = HashMap::new();
-    devices.into_iter().map(|d| {
-        let n = seen.entry(d.name.clone()).or_insert(0);
-        *n += 1;
-        let name = if *n == 1 { d.name.clone() } else { format!("{} ({})", d.name, n) };
-        Device { name, ..d }
-    }).collect()
+/// Whether a name has a word in it that says infrared.
+fn says_infrared(name: &str) -> bool {
+    name.split(|c: char| !c.is_alphanumeric()).any(|word| word == "IR" || word.eq_ignore_ascii_case("infrared"))
+}
+
+/// Marks an infrared camera (the one for signing in with a face) unless its name says so already.
+pub fn infrared_name(name: &str) -> String {
+    let product = name.split_once(": ").map_or(name, |(product, _)| product);
+    if says_infrared(product) { product.to_string() } else { tr("{camera} (infrared)").field("camera", product) }
+}
+
+/// What a camera's USB device says about it, read from sysfs without opening the camera. "" for what isn't there.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UsbTexts {
+    pub vendor: String,
+    /// The product name in full, which the kernel's card name cuts off.
+    pub product: String,
+    /// What this one of the device's cameras is ("Integrated IR Camera").
+    pub interface: String,
+    /// The model udev's list has for the USB ids.
+    pub listed: String,
+}
+
+impl UsbTexts {
+    /// `folder` is a node's in /sys/class/video4linux, `udev` is /run/udev/data.
+    fn of(folder: &std::path::Path, udev: &std::path::Path) -> UsbTexts {
+        let Ok(iface) = std::fs::canonicalize(folder.join("device")) else { return UsbTexts::default() };
+        let Some(usb) = iface.parent().filter(|usb| usb.join("idVendor").exists()) else { return UsbTexts::default() };
+        let text = |path: std::path::PathBuf| clean_name(&read(&path));
+        let entry = std::fs::read_to_string(udev.join(format!("c{}", read(&usb.join("dev"))))).unwrap_or_default();
+        let listed = entry.lines().find_map(|line| line.strip_prefix("E:ID_MODEL_FROM_DATABASE=")).map(clean_name).unwrap_or_default();
+        UsbTexts { vendor: read(&usb.join("idVendor")), product: text(usb.join("product")), interface: text(iface.join("interface")), listed }
+    }
+}
+
+/// USB vendors that only make the chips in HDMI capture sticks (MacroSilicon), which all call themselves "USB Video".
+const CAPTURE_VENDORS: [&str; 2] = ["534d", "345f"];
+
+/// The name for a capture stick that has none, "" for anything else.
+pub fn capture_name(name: &str, vendor: &str) -> String {
+    let nameless = name.to_lowercase().starts_with("usb video") && CAPTURE_VENDORS.contains(&vendor.to_ascii_lowercase().as_str());
+    if nameless { tr("Capture card") } else { String::new() }
+}
+
+/// What a camera is called, from its card name, what USB says about it and what it offers (an infrared one has nothing but grey pictures).
+pub fn camera_name(card: &str, usb: &UsbTexts, modes: &[Mode]) -> String {
+    let card = clean_name(card);
+    // The product name may have been cut before the colon
+    let whole = card.len() >= CUT_AT && !card.contains(": ") && usb.product.starts_with(&card);
+    let name = if whole { usb.product.clone() } else { tidy_name(&card) };
+    let grey = !modes.is_empty() && modes.iter().all(|m| m.fourcc == "GREY");
+    if grey || says_infrared(&usb.interface) {
+        return infrared_name(&name);
+    }
+    let capture = capture_name(&name, &usb.vendor);
+    if !capture.is_empty() {
+        return capture;
+    }
+    // The kernel's own stand-in for a camera without a name: "UVC Camera (046d:0825)"
+    if name.starts_with("UVC Camera (") && !usb.listed.is_empty() { usb.listed.clone() } else { name }
+}
+
+/// Numbers cameras of one name: "(2)" and on after the first. `numbers` has the number each camera got before, by key, which it keeps
+/// while no other has it. True when there were two of one name and `numbers` has something new to save.
+pub fn tell_apart(devices: &mut [Device], numbers: &mut HashMap<String, u32>) -> bool {
+    let mut order: Vec<usize> = (0..devices.len()).collect();
+    // By key and not by place in the list, which changes with the order they were plugged in
+    order.sort_by_key(|&i| (numbers.get(&devices[i].key).copied().unwrap_or(u32::MAX), devices[i].key.clone()));
+    let (mut used, mut news): (Vec<(String, u32)>, bool) = (Vec::new(), false);
+    for i in order {
+        let device = &devices[i];
+        let free = |n: &u32| !used.contains(&(device.name.clone(), *n));
+        let number = numbers.get(&device.key).copied().filter(free).or_else(|| (1..).find(free)).unwrap_or(1);
+        news |= numbers.insert(device.key.clone(), number) != Some(number) && number > 1;
+        used.push((device.name.clone(), number));
+        if number > 1 {
+            devices[i].name = with_tag(&devices[i].name, &number.to_string());
+        }
+    }
+    news
 }
 
 // ── Linux: V4L2 ──────────────────────────────────────────────────────────────
@@ -421,6 +500,7 @@ pub struct LinuxScanner {
     pub sysfs: std::path::PathBuf,
     pub dev: std::path::PathBuf,
     pub devices: std::path::PathBuf,
+    pub udev: std::path::PathBuf,
     pub allow_loopback: bool,
     pub open: OpenNode,
     pub stable_keys: Box<dyn Fn() -> HashMap<String, String> + Send>,
@@ -430,7 +510,7 @@ pub struct LinuxScanner {
 impl LinuxScanner {
     pub fn new(sysfs: &str, dev: &str, allow_loopback: Option<bool>, open: OpenNode, keys: Box<dyn Fn() -> HashMap<String, String> + Send>) -> LinuxScanner {
         let allow = allow_loopback.unwrap_or_else(|| std::env::var(ALLOW_LOOPBACK_ENV).as_deref() == Ok("1"));
-        LinuxScanner { sysfs: sysfs.into(), dev: dev.into(), devices: "/sys/devices".into(), allow_loopback: allow, open, stable_keys: keys, known: HashMap::new() }
+        LinuxScanner { sysfs: sysfs.into(), dev: dev.into(), devices: "/sys/devices".into(), udev: "/run/udev/data".into(), allow_loopback: allow, open, stable_keys: keys, known: HashMap::new() }
     }
 
     fn key(&self, folder: &std::path::Path, path: &str, node: &str, keys: &HashMap<String, String>) -> String {
@@ -487,7 +567,7 @@ impl LinuxScanner {
                 let shown = if card.is_empty() { name.clone() } else { card.clone() };
                 if captures && !modes.is_empty() && !virtual_ && !is_virtual(&shown, "") {
                     let k = keys.get_or_insert_with(|| (self.stable_keys)());
-                    device = Some(Device { key: self.key(&folder, &path, &node, k), name: tidy_name(&shown), location: path, modes });
+                    device = Some(Device { key: self.key(&folder, &path, &node, k), name: camera_name(&shown, &UsbTexts::of(&folder, &self.udev), &modes), location: path, modes });
                 }
             }
             if let Some(d) = &device {
@@ -497,7 +577,7 @@ impl LinuxScanner {
             known.insert(node, (ident, device, tries));
         }
         self.known = known;
-        tell_apart(found)
+        found
     }
 }
 
@@ -618,11 +698,10 @@ pub fn gphoto_devices(found: &[Detected]) -> Vec<Device> {
         let twins = found.iter().filter(|f| f.model == d.model).count() > 1;
         let key = if !d.identity.is_empty() { format!("{GPHOTO_KEY}{}", d.identity) }
             else if twins { format!("{GPHOTO_KEY}{}-{}", d.model, d.port) } else { format!("{GPHOTO_KEY}{}", d.model) };
-        Device { key, name: d.model.clone(), location: format!("{GPHOTO_PREFIX}{}", d.port), modes: vec![mode.clone()] }
+        Device { key, name: crate::webcam_capture::quirks::shown_name(&d.model), location: format!("{GPHOTO_PREFIX}{}", d.port), modes: vec![mode.clone()] }
     }).collect();
-    // The same order whichever way gphoto2 lists them, so the "(2)" stays on the same camera
     devices.sort_by(|a, b| a.key.cmp(&b.key));
-    tell_apart(devices)
+    devices
 }
 
 /// The port out of a gphoto location ("usb:001,004").

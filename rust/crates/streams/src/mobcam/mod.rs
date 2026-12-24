@@ -279,7 +279,7 @@ impl StreamSource for MobcamSource {
     }
 
     fn name(&self) -> String {
-        self.saved.as_ref().filter(|s| !s.name.is_empty()).map_or_else(|| "Moblin".into(), |s| s.name.clone())
+        self.saved.as_ref().filter(|s| !s.name.is_empty()).map_or_else(|| "Moblin".into(), |s| cable::phone_name(&s.name, "Moblin"))
     }
 
     fn about(&self) -> SourceAbout {

@@ -100,13 +100,22 @@ function show(text, kind) {
   noteEl.textContent = kind === "ok" ? "Keep this page open." : LONG_NOTE;
 }
 
-function deviceName() {
+// Which browser and system this is, for the name the computer gives this camera
+function whoami() {
   const ua = navigator.userAgent;
-  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
-    : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
-  const browser = /EdgA?\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox"
-    : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "a browser";
-  return os ? `${browser} on ${os}` : browser;
+  const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;  // an iPad asks for desktop pages
+  const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || touchMac ? "iPad" : /Android/.test(ua) ? "Android"
+    : /CrOS/.test(ua) ? "ChromeOS" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+  const browser = /Edg(A|iOS)?\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /OPR\/|OPT\/|OPiOS/.test(ua) ? "Opera"
+    : /Vivaldi/.test(ua) ? "Vivaldi" : /DuckDuckGo|Ddg\//.test(ua) ? "DuckDuckGo" : navigator.brave ? "Brave" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+    : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+  return { browser, system, model };
+}
+
+// Chrome and its relatives say which phone this is when asked. It's here long before Start is tapped
+let model = "";
+if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+  navigator.userAgentData.getHighEntropyValues(["model"]).then((told) => { model = told.model || ""; }, () => {});
 }
 
 // ── Camera and mic ─────────────────────────────────────────────────────────
@@ -449,7 +458,7 @@ async function explainOffline(attempt) {
 }
 
 function sendHello() {
-  send({ type: "hello", device: deviceName(), mic_error: micError });
+  send({ type: "hello", ...whoami(), mic_error: micError });
 }
 
 function send(msg) {

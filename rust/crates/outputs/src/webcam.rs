@@ -389,6 +389,8 @@ pub struct WebcamPlugin {
     states: HashMap<String, (String, String)>,
     modes: HashMap<String, String>,
     selected_key: String,
+    /// Which of several cameras of one name each is, by key (tell_apart).
+    numbers: HashMap<String, u32>,
     stopped: bool,
     pace: crate::scan_pace::ScanPace,
     /// The rows the card holds now, so an unchanged list is never sent again (a new list rebuilds every slider and breaks off a drag)
@@ -428,7 +430,7 @@ impl WebcamPlugin {
     pub fn new(scan: Scanner, controls_for: ControlsFor, system: System) -> WebcamPlugin {
         WebcamPlugin {
             scan, controls_for, system, shared: Arc::default(), poster: None, controls: HashMap::new(), backends: HashMap::new(),
-            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
+            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
             switched: HashMap::new(), refused: false, actions_made_from: String::new(), dslr_poster: Arc::default(),
         }
     }
@@ -466,13 +468,16 @@ impl WebcamPlugin {
     }
 
     pub fn rescan(&mut self, host: &mut dyn Host) {
-        let found = match (self.scan)() {
+        let mut found = match (self.scan)() {
             Ok(f) => f,
             Err(e) => {
                 log::error!("Couldn't look for webcams: {e}");
                 return;
             }
         };
+        if webcams::tell_apart(&mut found, &mut self.numbers) {
+            host.schedule_save();
+        }
         let gone: Vec<String> = self.shared.devices.lock().unwrap().keys().filter(|k| !found.iter().any(|d| &d.key == *k)).cloned().collect();
         for key in gone {
             self.backends.remove(&key); // its handle on the camera is dead; a replugged one gets a fresh one
@@ -1247,7 +1252,12 @@ impl Plugin for WebcamPlugin {
         let s = self.shared.settings.lock().unwrap();
         let mut keys: Vec<&String> = s.keys().collect();
         keys.sort();
-        json!({"cameras": keys.into_iter().map(|k| (k.clone(), s[k].to_json())).collect::<Map<String, Value>>()})
+        let mut out = json!({"cameras": keys.into_iter().map(|k| (k.clone(), s[k].to_json())).collect::<Map<String, Value>>()});
+        let numbers: std::collections::BTreeMap<&String, &u32> = self.numbers.iter().filter(|(_, n)| **n > 1).collect();
+        if !numbers.is_empty() {
+            out["numbers"] = json!(numbers);
+        }
+        out
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
@@ -1259,6 +1269,8 @@ impl Plugin for WebcamPlugin {
             }
         }
         *self.shared.settings.lock().unwrap() = settings;
+        self.numbers = cfg.get("numbers").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(key, n)| Some((key.clone(), u32::try_from(n.as_u64()?).ok().filter(|n| (2..100).contains(n))?))).collect();
         Ok(())
     }
 

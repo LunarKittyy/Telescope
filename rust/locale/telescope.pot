@@ -759,6 +759,10 @@ msgstr ""
 msgid "Browser microphone"
 msgstr ""
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr ""
 
@@ -892,6 +896,9 @@ msgid "Canvas size"
 msgstr ""
 
 msgid "Canvas updated"
+msgstr ""
+
+msgid "Capture card"
 msgstr ""
 
 msgid "Card colours"
@@ -2533,9 +2540,6 @@ msgid "HEIC"
 msgstr ""
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4888,7 +4892,8 @@ msgstr ""
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr ""
 
-msgid "RTMP stream"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
 msgstr ""
 
 #, python-brace-format
@@ -4896,9 +4901,6 @@ msgid "RTMP · port {port}"
 msgstr ""
 
 msgid "RTSP address"
-msgstr ""
-
-msgid "RTSP camera"
 msgstr ""
 
 msgid "RTSP, SRT, RTMP or HTTP"
@@ -5299,7 +5301,8 @@ msgstr ""
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr ""
 
-msgid "SRT stream"
+#, python-brace-format
+msgid "SRT stream on port {port}"
 msgstr ""
 
 #, python-brace-format
@@ -6522,7 +6525,14 @@ msgstr ""
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr ""
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
+msgstr ""
+
+#, python-brace-format
+msgid "Stream from {address}"
 msgstr ""
 
 #, python-brace-format
@@ -10000,11 +10010,27 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr ""
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr ""
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
+msgstr ""
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
 msgstr ""
 
 #, python-brace-format
@@ -10021,6 +10047,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
+msgstr ""
+
+#, python-brace-format
+msgid "{device} with {app}"
 msgstr ""
 
 #, python-brace-format
@@ -10370,6 +10400,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
 msgstr ""
 
 #, python-brace-format
