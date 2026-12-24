@@ -460,6 +460,10 @@ pub trait HostSettings {
     }
     /// Hand a saved config to another plugin's apply_preset(); unknown names are ignored.
     fn apply_preset(&mut self, name: &str, cfg: &Value);
+    /// Hand another plugin back everything it had, through its put_back(): an undo, which also moves what a preset leaves alone.
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.apply_preset(name, cfg);
+    }
     /// Whether the person asked for less motion: (reduced, off). Motion in the picture follows it as the windows do.
     fn reduced_motion(&self) -> (bool, bool) {
         (false, false)

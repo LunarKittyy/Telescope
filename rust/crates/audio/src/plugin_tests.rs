@@ -1082,6 +1082,24 @@ fn a_preset_brings_back_the_sound_settings_and_leaves_the_microphone_switch_alon
 }
 
 #[test]
+fn an_undo_switches_the_microphone_back_too() {
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": false, "gain_db": 3}));
+    let before = r.p.get_config();
+    let mut host = telescope_core::testing::FakeHost::new();
+    r.p.run_action(&mut host, "microphone.on", &json!({"mode": "on"})).unwrap();
+    assert_eq!(r.p.get_config()["enabled"], true);
+    r.p.put_back(&mut host, &before).unwrap();
+    assert_eq!(r.p.get_config(), before);
+    // On another camera's stream by now, it's that one's
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    host.focused = Some("webcam:b".into());
+    r.p.put_back(&mut host, &before).unwrap();
+    assert_eq!(r.p.get_config()["enabled"], true);
+}
+
+#[test]
 fn a_preset_without_a_sound_setting_leaves_it_as_it_is() {
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true, "gain_db": 4, "auto_level": true, "noise_reduction": true}));

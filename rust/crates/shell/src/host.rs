@@ -79,6 +79,27 @@ impl SensorReader for NoSensors {
     }
 }
 
+impl Ctx<'_> {
+    /// A preset's part for a plugin, or everything it had for an undo (`whole`).
+    fn hand_config(&mut self, name: &str, cfg: &Value, whole: bool) {
+        if let Some(i) = self.state.index(name) {
+            let cfg = cfg.clone();
+            self.state.note_config_baseline(i);
+            let rejected = self.state.call(i, |p, host| if whole { p.put_back(host, &cfg) } else { p.apply_preset(host, &cfg) });
+            // A preset moves settings whether or not the plugin saves for it
+            self.state.note_config(i);
+            // The picture follows whether or not the plugin asks for it
+            let step = Effect::FrameStep(name.to_string());
+            if !self.state.effects.contains(&step) {
+                self.state.effects.push(step);
+            }
+            if let Some(Err(why)) = rejected {
+                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
+            }
+        }
+    }
+}
+
 impl HostSettings for Ctx<'_> {
     fn schedule_save(&mut self) {
         self.saving();
@@ -106,21 +127,10 @@ impl HostSettings for Ctx<'_> {
         self.state.plugin_preset_config_with(name, picks)
     }
     fn apply_preset(&mut self, name: &str, cfg: &Value) {
-        if let Some(i) = self.state.index(name) {
-            let cfg = cfg.clone();
-            self.state.note_config_baseline(i);
-            let rejected = self.state.call(i, |p, host| p.apply_preset(host, &cfg));
-            // A preset moves settings whether or not the plugin saves for it
-            self.state.note_config(i);
-            // The picture follows whether or not the plugin asks for it
-            let step = Effect::FrameStep(name.to_string());
-            if !self.state.effects.contains(&step) {
-                self.state.effects.push(step);
-            }
-            if let Some(Err(why)) = rejected {
-                log::warn!("{name} couldn't take its part of a preset: {}", why.0);
-            }
-        }
+        self.hand_config(name, cfg, false);
+    }
+    fn put_back(&mut self, name: &str, cfg: &Value) {
+        self.hand_config(name, cfg, true);
     }
     fn setting_revision(&self, plugin: &str, key: &str) -> u64 {
         let Some(i) = self.state.index(plugin) else { return 0 };
