@@ -102,7 +102,7 @@ fn the_first_picture_opens_a_sender_at_its_size_and_goes_out_opaque() {
     wait_for("the picture", || !log.sent.lock().unwrap().is_empty());
     assert_eq!(*log.opened.lock().unwrap(), [("Telescope - Pixel".to_string(), 2, 2)]);
     assert_eq!(log.sent.lock().unwrap()[0], [7, 7, 7, 255].repeat(4));
-    wait_for("the state", || told.lock().unwrap().contains(&State::Sending(2, 2)));
+    wait_for("the state", || told.lock().unwrap().contains(&State::Solid(2, 2)));
 }
 
 #[test]

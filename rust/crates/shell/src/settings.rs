@@ -287,6 +287,14 @@ pub fn open(window: &Rc<Window>, tab: &str) {
     }
 }
 
+/// Opens the Plugins tab with this plugin switched on, as if its switch was pressed.
+pub fn switch_on(window: &Rc<Window>, name: &str) {
+    open(window, "plugins");
+    if let Some(settings) = current() {
+        settings.request(Request::Switch { name: name.into(), on: true });
+    }
+}
+
 /// Drops the settings window, so the next open builds it again (each scene has a window of its own).
 pub fn forget() {
     // A window that is still shown keeps its component alive, and with it everything compiled for the page
@@ -976,7 +984,7 @@ impl Settings {
                 let (note_link, note_url) = link(&t.note_link);
                 let (byline_link, byline_url) = link(&t.byline_link);
                 SValue::Struct(Struct::from_iter([
-                    ("name".to_string(), s(&t.name)), ("title".to_string(), s(&t.title)), ("about".to_string(), s(&t.about)),
+                    ("name".to_string(), s(&t.name)), ("title".to_string(), s(&t.title)), ("about".to_string(), s(&t.about)), ("keywords".to_string(), s(&t.keywords)),
                     ("icon".to_string(), s(&t.icon)), ("hue".to_string(), SValue::Brush(slint::Brush::SolidColor(hue_of(&t.group)))),
                     ("on".to_string(), SValue::Bool(t.on)), ("locked".to_string(), SValue::Bool(t.locked)), ("enabled".to_string(), SValue::Bool(t.enabled)),
                     ("tooltip".to_string(), s(&t.tooltip)), ("note".to_string(), s(&t.note)), ("note-kind".to_string(), s(&t.note_kind)),

@@ -457,7 +457,9 @@ impl JitterBuffer {
         self.covered += covered as u64;
         if covered == 0 {
             let level = rms(&out);
-            self.floor = level.min(self.floor * floor_rise());
+            if level >= 1.0 {
+                self.floor = level.min(self.floor * floor_rise()); // exact silence is a muted phone and not the room, and nothing would lift the floor off zero
+            }
             self.loud = level.max(self.loud / floor_rise());
             self.hushed = if level < self.hush_limit() { self.hushed + m } else { 0 };
         } else {
@@ -707,6 +709,17 @@ pub(crate) mod tests {
         let whole = whole_words(&r, after - 24_000);
         assert!(whole.len() > 5 && whole.iter().all(|&w| w), "{whole:?}");
         assert!(biggest_step(r.last(7000)) < 700.0);
+    }
+
+    #[test]
+    fn a_noisy_room_still_has_pauses_after_the_phone_was_muted() {
+        let mut r = rig(|i| if i < 96_000 { 0.0 } else { talk(i) + ((i * 7919) % 1201 - 600) as f64 });
+        r.run(600, |n| vec![n]);
+        r.run(50, |_| vec![]);
+        r.run(1, |n| (n - 50..=n).collect());
+        assert!(r.fills.last().unwrap() > &450);
+        r.run(700, |n| vec![n]);
+        assert!(r.fills.last().unwrap() < &40, "still {} ms behind", r.fills.last().unwrap());
     }
 
     #[test]

@@ -594,7 +594,6 @@ const FINDS: &[(&str, &str, usize)] = &[
     ("hotkey", "Shortcuts", 2),
     ("push to talk", "Shortcuts", 3),
     ("keybinding", "Shortcuts", 2),
-    ("global shortcuts", "Desktop shortcut settings", 3),
     ("install plugin", "Added plugins", 2),
     ("extensions", "Added plugins", 4),
     ("apk", "Telescope.apk", 1),
@@ -604,6 +603,9 @@ const FINDS: &[(&str, &str, usize)] = &[
     ("where is the gpu setting", "Hardware acceleration", 2),
     ("turn on autostart", "Open Telescope when I sign in", 2),
 ];
+
+/// Only a Linux desktop has settings of its own for these keys, elsewhere the card about them comes first. Goes by the computer the test runs on.
+const GLOBAL_SHORTCUTS: (&str, &str, usize) = if cfg!(target_os = "linux") { ("global shortcuts", "Desktop shortcut settings", 3) } else { ("global shortcuts", "Everywhere", 1) };
 
 const LINUX_ONLY: &[(&str, &str, usize)] = &[
     ("kernel module", "Kernel module", 1),
@@ -626,7 +628,7 @@ fn finds(name: &str, linux: bool, more: &[(&str, &str, usize)]) {
     let (_w, settings) = opened(name);
     // Python's fixture has no plugin tiles or groups on its Plugins tab
     let entries: Vec<_> = settings.entries().into_iter().filter(|e| e.tab != "plugins" || e.name == "Plugins" || e.name == "Added plugins").collect();
-    let misses: Vec<String> = FINDS.iter().chain(more).filter_map(|(query, wanted, within)| {
+    let misses: Vec<String> = FINDS.iter().chain([&GLOBAL_SHORTCUTS]).chain(more).filter_map(|(query, wanted, within)| {
         let found: Vec<String> = telescope_shell::search::search_ex(&entries, query, 12).0.into_iter().map(|e| e.name).collect();
         let shown = &found[..found.len().min(*within)];
         (!shown.iter().any(|n| n == wanted)).then(|| format!("{query:?}: wanted {wanted:?} in the first {within}, got {:?}", &found[..found.len().min(5)]))
@@ -643,6 +645,18 @@ fn finds_what_people_would_look_for_on_linux() {
 #[test]
 fn finds_what_people_would_look_for_on_windows() {
     finds("search-windows", false, WINDOWS_ONLY);
+}
+
+#[test]
+fn sharing_with_other_programs_is_found_by_the_names_people_know_it_by() {
+    let (_w, settings) = opened("search-programs");
+    let (input, output) = if cfg!(target_os = "linux") { ("PipeWire input", "PipeWire output") } else { ("Spout capture", "Spout send") };
+    for (query, wanted) in [("pipewire", input), ("pipewire", output), ("spout", input), ("spout", output), ("obs", output),
+                            ("share", output), ("virtual camera", output), ("output", output), ("game", input)] {
+        let found = names(&settings, query);
+        assert!(found.iter().any(|n| n == wanted), "{query:?} doesn't find {wanted}: {found:?}");
+    }
+    telescope_shell::settings::forget();
 }
 
 #[test]

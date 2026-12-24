@@ -38,7 +38,11 @@ struct SceneLink {
     found: Option<&'static str>,
     /// Linux's direct cable link, and how far Add a source gets with it.
     aoa: Option<CableScene>,
+    /// The first phones of CAMERA_PHONES are paired, as many as this (the Cameras window).
+    paired: usize,
 }
+
+const CAMERA_PHONES: [(&str, &str); 4] = [("phone-1", "Pixel 8"), ("phone-2", "Desk phone"), ("phone-3", "Old phone"), ("phone-4", "Kitchen phone")];
 
 /// How a phone on the cable without USB debugging goes in Add a source.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -114,6 +118,9 @@ impl PairingOffer for SceneOffer {
 }
 
 impl Link for SceneLink {
+    fn phones(&self) -> Vec<PairedPhone> {
+        CAMERA_PHONES[..self.paired].iter().map(|(id, name)| PairedPhone { id: (*id).into(), name: (*name).into(), token: "token".into(), ips: Vec::new(), active_ip: None, cert_sha256: String::new() }).collect()
+    }
     fn new_identity(&self) -> (String, String) {
         ("computer-id".into(), telescope_link::connection::default_computer_name())
     }
@@ -264,6 +271,24 @@ struct ReadyOutputs;
 impl Outputs for ReadyOutputs {
     fn slots(&self) -> Vec<Slot> {
         vec![Slot { slot: 0, name: "Telescope".into(), device: "/dev/video11".into() }]
+    }
+    fn formats(&self) -> Vec<PixelFormat> {
+        Vec::new()
+    }
+    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+        Err("no virtual camera in scenes".into())
+    }
+}
+
+/// A computer whose four virtual cameras are all set up, for the Cameras window.
+struct FourOutputs;
+
+impl Outputs for FourOutputs {
+    fn slots(&self) -> Vec<Slot> {
+        (0..4).map(|n| Slot { slot: n, name: self.slot_label(n), device: format!("/dev/video{}", 11 + n) }).collect()
+    }
+    fn slot_label(&self, slot: u32) -> String {
+        if slot == 0 { "Telescope".into() } else { format!("Telescope #{}", slot + 1) }
     }
     fn formats(&self) -> Vec<PixelFormat> {
         Vec::new()
@@ -679,6 +704,8 @@ struct Changes {
     streaming: bool,
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
     vcam_ready: bool,
+    /// Every virtual camera is set up (the Cameras window).
+    four_cameras: bool,
     /// The virtual camera isn't there and its setup check says this (the Get set up card's Linux states).
     vcam_status: Option<fn() -> telescope_core::output::SetupStatus>,
     /// The firewall that keeps phones out (the firewall line in Add a source).
@@ -762,6 +789,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         media: Arc::new(telescope_media::FfmpegMedia),
         outputs: match &changes.vcam_status {
             Some(status) => Arc::new(StatusOutputs(status())),
+            None if changes.four_cameras => Arc::new(FourOutputs),
             None if changes.vcam_ready => Arc::new(ReadyOutputs),
             None => Arc::new(SceneOutputs),
         },
@@ -785,7 +813,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
             let mut plugins = vec![
                 Box::new(setup_plugin(changes.module_ready, changes.graphics.then_some("vaapi"))) as Box<dyn telescope_core::plugin::Plugin>,
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
-                Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
+                Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(changes.all.then(|| Arc::new(ScenePrograms) as Arc<dyn telescope_outputs::spout_send::Backend>))),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)
                     .with_firewall(Arc::new(changes.firewall)).with_downloader(telescope_link::adb_download::AdbDownloader::new(changes.download.job()))
                     .with_outputs(Arc::new(RuleOutputs { asks: changes.rule_asks }))),
@@ -846,7 +874,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
             if changes.all {
                 use telescope_outputs::webcam::{System, WebcamPlugin};
                 plugins.push(Box::new(WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System::default())));
-                plugins.push(Box::new(telescope_outputs::spout::SpoutPlugin::new(None)));
+                plugins.push(Box::new(telescope_outputs::spout::SpoutPlugin::new(Some(Arc::new(ScenePrograms)))));
                 plugins.push(Box::new(telescope_effects::privacy_blur::PrivacyBlurPlugin::new()));
                 plugins.push(Box::new(telescope_effects::stereo_plugin::StereoPlugin::new()));
                 plugins.push(Box::new(telescope_effects::composite_plugin::CompositePlugin::new()));
@@ -893,6 +921,23 @@ fn drive(w: &std::rc::Rc<telescope_shell::window::Window>, session: u64, calls: 
         let _ = asked.join();
     }
     w.process();
+}
+
+/// The Cameras window with this many of the phones picked, as arrange_cameras leaves it.
+fn cameras_window(how: u8, cameras: usize, (width, height): (f32, f32)) -> Setup {
+    let mut config = main_window_config(true);
+    config["plugin_configs"]["connection"]["phones"] =
+        CAMERA_PHONES.map(|(id, name)| json!({"id": id, "name": name, "token": "token", "ips": [], "active_ip": null})).into();
+    if cameras > 1 {
+        config["cameras"] = CAMERA_PHONES[..cameras].iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
+    }
+    let changes = Changes { four_cameras: true, links: true, ..Changes::default() };
+    Setup {
+        page: Page::Dialog { frame: "DialogFrame".into(), owner: "CamerasDialog".into() },
+        then: Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, how))),
+        // The third one is gone since it was picked
+        ..Setup::window(Some(services_with(SceneLink { paired: if how == 2 { 2 } else { 4 }, ..quiet() }, changes)), config, width, height)
+    }
 }
 
 /// The window right after a shortcut that could do nothing, streaming or not.
@@ -1047,7 +1092,7 @@ impl Backend for NoUpdates {
 }
 
 fn quiet() -> SceneLink {
-    SceneLink { answer: None, adb: true, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None }
+    SceneLink { answer: None, adb: true, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None, paired: 0 }
 }
 
 fn res(status: PhoneStatus, route: Option<&str>, note: Option<UsbNote>) -> Resolution {
@@ -1112,7 +1157,7 @@ fn wait(w: &std::rc::Rc<telescope_shell::window::Window>, ms: u64) {
 }
 
 fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
-    SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false, cable: &[], found: None, aoa: None }
+    SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false, cable: &[], found: None, aoa: None, paired: 0 }
 }
 
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
@@ -1312,7 +1357,7 @@ fn add_source_scenes(scenes: &mut Vec<Scene>) {
 
 /// translation_scenes.adb_licence: on Windows without adb, Get adb from Google pressed. Here the question is in Add a source.
 fn adb_licence() -> Setup {
-    let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb: false, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None };
+    let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb: false, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None, paired: 0 };
     let mut setup = add_phone(false, true);
     setup.services = Some(services(link));
     setup.then = Some(Box::new(|w| {
@@ -1696,7 +1741,7 @@ pub fn all() -> Vec<Scene> {
     for (id, answer, route, adb, windows) in card_states() {
         scenes.push(Scene::new(format!("connection-{id}"), move || {
             telescope_link::platform::set_windows(windows.then_some(true));
-            let link = SceneLink { answer: Some(answer.clone()), adb, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None };
+            let link = SceneLink { answer: Some(answer.clone()), adb, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None, paired: 0 };
             Setup::window(Some(services(link)), with_route(main_window_config(true), route), WIDTH_THREE_COL, 700.0)
         }));
     }
@@ -1762,6 +1807,14 @@ pub fn all() -> Vec<Scene> {
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }));
     }
+    // The Cameras window: one camera picked, the second place's list open, and two that stream next to one that couldn't start
+    for (id, how, cameras) in [("dialog-cameras", 0, 1), ("cameras-picking", 1, 1), ("cameras-running", 2, 3)] {
+        scenes.push(Scene::new(id, move || cameras_window(how, cameras, (WIDTH_THREE_COL, 900.0))));
+    }
+    // Nine places, which there may be one day
+    scenes.push(Scene::new("cameras-running-nine", || cameras_window(3, 4, (WIDTH_THREE_COL, 900.0))));
+    // Two that stream in a window too small for tall pictures
+    scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
     // The Plugins tab with a plugin switched off, so its restart bar is up
     scenes.push(Scene::new("settings-plugins-restart", || Setup {
         page: Page::Settings("plugins".into()),
@@ -2051,7 +2104,7 @@ fn setup_clip_scenes(line: &str) -> Result<Vec<Scene>, String> {
             if stream {
                 config["plugin_configs"]["onboarding"] = json!({"streamed": true});
             }
-            let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None } } else { quiet() };
+            let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false, cable: &[], found: None, aoa: None, paired: 0 } } else { quiet() };
             Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
                 telescope_shell::scenes::hold_still(w);
                 if phone {
@@ -2302,6 +2355,86 @@ fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::e
     (config, sources)
 }
 
+/// Two made up programs that share a picture.
+struct ScenePrograms;
+
+impl telescope_outputs::spout::Backend for ScenePrograms {
+    fn senders(&self) -> Vec<telescope_outputs::spout::Sender> {
+        ["gamescope", "Blender"].map(|name| telescope_outputs::spout::Sender { key: name.into(), name: name.into(), width: 1920, height: 1080 }).into()
+    }
+    fn open(&self, _key: &str) -> Result<Box<dyn telescope_outputs::spout::Reader>, String> {
+        Err("no pictures in a scene".into())
+    }
+}
+
+impl telescope_outputs::spout_send::Backend for ScenePrograms {
+    fn open(&self, _name: &str, _width: u32, _height: u32) -> Result<Box<dyn telescope_outputs::spout_send::Sender>, String> {
+        Err("no pictures in a scene".into())
+    }
+}
+
+/// Add a source with the plugin for other programs `on`, on its step then with or without programs `sharing`, or off.
+fn add_program(look: &'static str, on: bool, sharing: bool) -> Setup {
+    let mut setup = add_source("", json!({"look": look}), false);
+    let link = SceneLink { aoa: Some(CableScene::Pick), ..phone_link(false, true, false) };
+    setup.services = Some(services_with(link, Changes { sources: true, all: true, ..Changes::default() }));
+    setup.every_optional = on;
+    if on {
+        setup.then = Some(Box::new(move |w| {
+            wait(w, 300);
+            if !sharing {
+                w.emit(telescope_core::Event::PluggedKindSources { kind: "spout".into(), sources: Vec::new(), note: String::new() });
+            }
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("system:program")]);
+            wait(w, 200);
+        }));
+    }
+    setup
+}
+
+/// Programs sharing a picture (PipeWire or Spout): their two cards, the plugin list and what the settings search finds for them.
+fn program_scenes(scenes: &mut Vec<Scene>) {
+    let changes = Changes { sources: true, every_card: true, stats: true, on_air: true, streaming: true, mcp: true, all: true, ..Changes::default() };
+    for (id, plugin, source) in [("program-input", "spout", "spout:gamescope"), ("program-output", "spout_send", "phone-1")] {
+        scenes.push(Scene::new(id, move || Setup {
+            page: Page::Card { plugin: plugin.into() },
+            then: Some(Box::new(move |w| {
+                w.emit(telescope_core::Event::SourceSelected { source_id: source.into() });
+            })),
+            ..Setup::window(Some(services_with(quiet(), changes)), main_window_config(true), CARD_WIDTH, 400.0)
+        }));
+    }
+    for look in ["dark", "classic", "oled", "light"] {
+        scenes.push(Scene::new(format!("program-add-{look}"), move || add_program(look, false, false)));
+        scenes.push(Scene::new(format!("program-add-now-{look}"), move || add_program(look, true, true)));
+        scenes.push(Scene::new(format!("program-add-none-{look}"), move || add_program(look, true, false)));
+    }
+    scenes.push(Scene::new("program-picker", move || {
+        let (config, sources) = sources_setup(2, 1);
+        Setup {
+            page: Page::Picker { label: "Source".into(), size: (420.0, 600.0) },
+            then: Some(Box::new(move |w| {
+                wait(w, 300);
+                let mut all = sources.clone();
+                all.extend(offered(w, "spout:"));
+                w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
+            })),
+            ..Setup::window(Some(services_with(quiet(), changes)), config, WIDTH_THREE_COL, 700.0)
+        }
+    }));
+    scenes.push(Scene::new("program-plugins", move || Setup {
+        page: Page::Settings("plugins".into()),
+        ..Setup::window(Some(services_with(quiet(), changes)), with_photos_off(main_window_config(true)), SETTINGS_SIZE.0, 2100.0)
+    }));
+    for query in ["pipewire", "spout", "obs", "share", "virtual camera", "output"] {
+        scenes.push(Scene::new(format!("program-search-{}", query.replace(' ', "-")), move || Setup {
+            page: Page::SettingsSearch { tab: "general".into(), query: query.into() },
+            ..Setup::window(Some(services_with(quiet(), changes)), with_photos_off(main_window_config(true)), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+        }));
+    }
+}
+
 fn sources_scenes(scenes: &mut Vec<Scene>) {
     for (id, phones, webcams) in [("sources-picker", 3, 2), ("sources-picker-many", 20, 100)] {
         scenes.push(Scene::new(id, move || {
@@ -2340,6 +2473,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             ..Setup::window(Some(services(quiet())), config, 940.0, 830.0)
         }
     }));
+    program_scenes(scenes);
     lenslink_scenes(scenes);
     network_scenes(scenes);
     scrcpy_pair_scenes(scenes);

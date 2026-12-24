@@ -1,6 +1,7 @@
 //! The settings file, read and saved exactly as the Python app's config.py did, so updating keeps everyone's setup.
 
 use crate::json::{self, Style};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -626,6 +627,18 @@ pub struct CardLayout {
     pub right: Vec<String>,
 }
 
+/// A camera picked in the Cameras window: its source, and the virtual camera it goes to. The two are separate, so one that only feeds
+/// a combined picture could have none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GridCamera {
+    pub source: String,
+    #[serde(default)]
+    pub output: Option<u32>,
+    /// What the source was called last, for one that isn't there now.
+    #[serde(default)]
+    pub name: String,
+}
+
 /// What the window keeps outside the plugins' own sections, as TelescopeWindow.save_now() writes it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WindowState {
@@ -639,6 +652,8 @@ pub struct WindowState {
     pub bar_pins: Option<(Vec<String>, Vec<String>)>,
     /// The custom card order. None is the default order, which a settings file doesn't spell out.
     pub card_layout: Option<CardLayout>,
+    /// The cameras Start starts. Empty is the selected source alone on the first virtual camera, which a settings file doesn't spell out.
+    pub cameras: Vec<GridCamera>,
 }
 
 impl WindowState {
@@ -659,6 +674,7 @@ impl WindowState {
             output_slots,
             bar_pins: bar_pins_from(cfg.get("bar_pins")),
             card_layout: cfg.get("card_layout").and_then(|v| serde_json::from_value(v.clone()).ok()),
+            cameras: cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().filter_map(|c| serde_json::from_value(c.clone()).ok()).collect(),
         }
     }
 }
@@ -732,6 +748,11 @@ pub fn merge_for_save(cfg: &mut Value, window: &WindowState, sections: &[PluginS
         None => {
             map.shift_remove("card_layout");
         }
+    }
+    if window.cameras.is_empty() {
+        map.shift_remove("cameras");
+    } else {
+        map.insert("cameras".into(), json!(window.cameras));
     }
 }
 

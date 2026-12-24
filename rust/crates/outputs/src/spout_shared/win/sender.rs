@@ -246,13 +246,7 @@ fn share_handle(texture: &ID3D11Texture2D) -> Result<u32, String> {
 
 /// Writes what receivers read about the texture into the sender's info mapping.
 fn write_info(info: &mut Mapping, texture: &ID3D11Texture2D, width: u32, height: u32) -> Result<(), String> {
-    let mut description = [0u8; 256];
-    let program = std::env::current_exe().ok().and_then(|p| p.to_str().map(str::to_string)).unwrap_or_else(|| "Telescope".to_string());
-    let mut end = program.len().min(255);
-    while !program.is_char_boundary(end) {
-        end -= 1;
-    }
-    description[..end].copy_from_slice(&program.as_bytes()[..end]);
+    let description = protocol::description_of(&super::own_program());
     let bytes = SharedTextureInfo { share_handle: share_handle(texture)?, width, height, format: FORMAT, usage: 0, description, partner_id: 0 }.to_bytes();
     info.locked(|mut memory| memory.write(0, &bytes)).ok_or_else(|| "the sender's own memory is locked".to_string())
 }

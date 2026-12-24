@@ -397,6 +397,11 @@ impl SourceStats {
         meta.transport = None;
     }
 
+    /// It goes to another virtual camera from now on.
+    pub fn set_slot(&self, slot: u32) {
+        self.meta.lock().unwrap_or_else(|p| p.into_inner()).slot = slot;
+    }
+
     pub fn set_target_fps(&self, fps: u32) {
         self.meta.lock().unwrap_or_else(|p| p.into_inner()).target_fps = fps;
         self.fps.store(fps, Ordering::Relaxed);

@@ -43,6 +43,10 @@ const GAIN_TOP_DB: i32 = 48;
 const T_METER: &str = "meter";
 const P_PREPARED: &str = "prepared";
 const P_INSTALLED: &str = "installed";
+/// Looks for VB-Cable again while its setup is open.
+const T_CABLE: &str = "cable";
+const CABLE_MS: u64 = 2000;
+const P_CABLE: &str = "cable";
 const P_NR_PROBLEM: &str = "nr_problem";
 const P_STATUS: &str = "status";
 const TRAY_MUTE: &str = "microphone.mute";
@@ -883,10 +887,35 @@ impl MicrophonePlugin {
 
     fn on_installed(&mut self, h: &mut dyn MicHost, err: &str) {
         self.installing = false;
+        if err.is_empty() {
+            h.schedule(CABLE_MS, T_CABLE);
+        }
         if !err.is_empty() && self.enabled {
             self.show(h, err, "err", Some((tr("Get VB-Cable"), VB_CABLE_URL.into())));
         } else {
             self.refresh(h);
+        }
+    }
+
+    /// The setup says nothing when it's done, so the outputs are listed again (on a thread, that can take a moment).
+    fn look_for_cable(&mut self) {
+        let (backend, poster) = (self.backend.clone(), self.poster.clone());
+        (self.run_job)(Box::new(move || {
+            if let Some(p) = poster {
+                p.post(P_CABLE, json!({"found": backend.problem().is_none()}));
+            }
+        }));
+    }
+
+    fn on_cable_looked_for(&mut self, h: &mut dyn MicHost, found: bool) {
+        if self.installing || !self.enabled {
+            return; // switched on again, it looks by itself
+        }
+        if found {
+            self.refresh(h);
+            self.start_worker(h);
+        } else {
+            h.schedule(CABLE_MS, T_CABLE);
         }
     }
 
@@ -1018,6 +1047,7 @@ impl MicrophonePlugin {
                 match token.as_str() {
                     P_PREPARED => self.on_prepared(h, gen, &s("error")),
                     P_INSTALLED => self.on_installed(h, &s("error")),
+                    P_CABLE => self.on_cable_looked_for(h, data["found"] == true),
                     P_NR_PROBLEM => {
                         self.nr_problem = s("text");
                         self.render(h);
@@ -1027,6 +1057,7 @@ impl MicrophonePlugin {
                 }
             }
             Event::TimerFired { owner, token } if owner == NAME && token == T_METER => self.tick_meter(h),
+            Event::TimerFired { owner, token } if owner == NAME && token == T_CABLE => self.look_for_cable(),
             Event::MaxGainChanged { max_gain } => self.on_max_gain(h, *max_gain),
             Event::LimiterChanged { on } => {
                 self.limit = *on;

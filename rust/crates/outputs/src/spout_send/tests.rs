@@ -168,7 +168,7 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
     log.no_reader.store(false, Ordering::SeqCst);
     let frame = Frame::new(2, 2, PixelFormat::Rgba, [10, 20, 30, 0].repeat(4));
     assert!(worker.put(frame.clone(), true, Box::new(|| true)));
-    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
+    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Solid(2, 2));
     assert_eq!(log.sent.lock().unwrap()[0], [30, 20, 10, 255].repeat(4));
 
     log.no_reader.store(true, Ordering::SeqCst);
@@ -179,7 +179,7 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
 
     log.no_reader.store(false, Ordering::SeqCst);
     assert!(worker.put(frame, true, Box::new(|| true)));
-    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Sending(2, 2));
+    assert_eq!(states.recv_timeout(timeout).unwrap(), State::Solid(2, 2));
     assert_eq!(log.sent.lock().unwrap().len(), 2);
     assert_eq!(log.opened.lock().unwrap().len(), 1);
     assert!(worker.put(unsupported, true, Box::new(|| true)));
@@ -357,4 +357,65 @@ fn a_phone_paired_again_goes_on_being_shared_under_the_same_name() {
     let before = log.sent.lock().unwrap().len();
     tap.finished(&picture(2, 2, 9).into(), &Ctx("phone-new".into()));
     wait_for("a picture from the new pairing", || log.sent.lock().unwrap().len() > before);
+}
+
+fn see_through(p: &mut SpoutSendPlugin, host: &mut FakeHost) {
+    toggle(p, host, true);
+    p.on_ui(host, &UiEvent { ui: "card".into(), callback: "transparent-toggled".into(), args: vec![json!(true)] });
+}
+
+fn look(p: &mut SpoutSendPlugin, host: &mut FakeHost) {
+    p.on_event(host, &Event::TimerFired { owner: NAME.into(), token: T_STATUS.into() });
+}
+
+fn press_note(p: &mut SpoutSendPlugin, host: &mut FakeHost) {
+    p.on_ui(host, &UiEvent { ui: "card".into(), callback: "note-clicked".into(), args: Vec::new() });
+}
+
+#[test]
+fn see_through_without_background_says_so_and_switches_it_on() {
+    let (mut p, mut host, _) = plugin();
+    host.plugins.clear();
+    toggle(&mut p, &mut host, true);
+    assert_eq!(p.props()["cut-note"], json!(""), "nothing to say while the picture is meant to be solid");
+    see_through(&mut p, &mut host);
+    assert_eq!((&p.props()["cut-short"], &p.props()["cut-action"]), (&json!("Background is off"), &json!("Switch on")));
+    press_note(&mut p, &mut host);
+    assert!(host.calls.iter().any(|c| c == "switch_on_plugin background"));
+    host.share("chroma_key", "keying", Some(json!(true))).unwrap();
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""), "Chroma key cuts out without it");
+}
+
+#[test]
+fn see_through_offers_the_download_background_needs() {
+    let (mut p, mut host, _) = plugin();
+    host.plugins.push("background".into());
+    host.vision = Some(telescope_core::vision::MISSING.into());
+    host.pack = telescope_core::vision::VisionPack { available: true, size_mb: 47, ..Default::default() };
+    see_through(&mut p, &mut host);
+    assert_eq!(p.props()["cut-action"], json!("Download"));
+    press_note(&mut p, &mut host);
+    assert!(host.calls.iter().any(|c| c == "download_vision"));
+    host.vision = Some("ready".into());
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""));
+}
+
+#[test]
+fn a_picture_that_stays_solid_is_told_after_a_few_looks() {
+    let (mut p, mut host, _) = plugin();
+    host.plugins.push("background".into());
+    host.vision = Some("ready".into());
+    see_through(&mut p, &mut host);
+    p.shared.states.lock().unwrap().insert("phone-a".into(), State::Solid(640, 480));
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""), "the first pictures after the switch are solid anyway");
+    for _ in 1..SOLID_LOOKS {
+        look(&mut p, &mut host);
+    }
+    assert_eq!((&p.props()["cut-note"], &p.props()["status-kind"]), (&json!("An effect or layout fills the background in"), &json!("status_ok")));
+    p.shared.states.lock().unwrap().insert("phone-a".into(), State::Sending(640, 480));
+    look(&mut p, &mut host);
+    assert_eq!(p.props()["cut-note"], json!(""));
 }

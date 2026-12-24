@@ -3,6 +3,7 @@
 pub mod admin;
 pub mod banners;
 pub mod bar;
+mod cameras;
 pub mod card_order;
 pub mod collapse;
 pub mod compile;
@@ -12,6 +13,7 @@ mod extra_cameras;
 pub mod file_dialog;
 mod frame;
 mod full_screen;
+pub mod grid;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod kde;
 #[cfg(target_os = "linux")]
