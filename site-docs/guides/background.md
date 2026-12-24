@@ -39,7 +39,7 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 **Edges**{{ <button_icon name="edges" /> }} makes the outline around you softer or harder.
 
 {% <upcoming version="5.5.0"> %}
-Background works without a download and takes far less of the processor on a computer with a graphics card. Hair and hands get a cleaner outline that keeps up when you move, lie down or turn the phone. The colour of the wall behind you no longer shows in your hair.
+Background works without a download and takes far less of the processor on a computer with a graphics card. Hair and hands get a cleaner outline that keeps up when you move, lie down or turn the phone. The colour of the wall behind you shows far less in your hair.
 {% </upcoming> %}
 
 {% <trouble> %}
