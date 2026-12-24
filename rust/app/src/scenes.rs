@@ -1683,7 +1683,7 @@ pub fn all() -> Vec<Scene> {
         "torch": {"value": true}, "aperture": {"value": 4, "min": 1.8, "max": 22},
         "nightLight": {"value": 40, "min": 0, "max": 100, "unit": "%", "label": "Night light"}, "pan": {"value": -15, "min": -90, "max": 90, "unit": "°"},
         "resolution": {"value": "1080p", "options": ["1080p", "720p"], "label": "Resolution"}, "wiper": {"value": false, "label": "Wiper"},
-        "heater": {"value": false, "label": "Heater", "disabled": true}, "temperature": {"value": 41.5, "unit": "°C", "label": "Temperature"},
+        "heater": {"value": false, "label": "Heater", "disabled": true},
     });
     let answered = |controls: serde_json::Value| telescope_streams::network::camera_state(&json!({"telescope": 1, "controls": controls})).expect("a camera");
     let wants_key = |refused: bool| json!({"missing_controls": telescope_core::source::CONTROLS, "needs_key": true, "key_refused": refused});

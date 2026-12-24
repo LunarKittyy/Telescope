@@ -4,6 +4,7 @@ use super::camera_api::{BadAnswer, Camera};
 use super::http_tests::{jpeg, multipart, reply, serve};
 use super::*;
 use serde_json::json;
+use std::io::{Read, Write};
 use std::time::{Duration, Instant};
 use telescope_core::source::MISSING_CONTROLS;
 
@@ -14,13 +15,13 @@ fn camera(controls: Value) -> Camera {
 fn everything() -> Value {
     json!({
         "zoom": {"value": 1.5, "min": 1, "max": 4}, "torch": {"value": true},
-        "exposureMode": {"value": "manual", "options": ["continuous", "manual"]}, "exposureTime": {"value": 10, "min": 0.1, "max": 33, "unit": "ms"},
+        "exposureMode": {"value": "manual", "options": ["continuous", "manual"]}, "exposureTime": {"value": 0.01, "min": 0.0001, "max": 0.033},
         "iso": {"value": 400, "options": [100, 200, 400, 800]}, "exposureCompensation": {"value": -0.5, "min": -2, "max": 2, "step": 0.5},
         "whiteBalanceMode": {"value": "continuous", "options": ["continuous", "manual"]}, "colorTemperature": {"value": 4000, "min": 2500, "max": 9000},
         "focusMode": {"value": "manual", "options": ["manual", "continuous"]}, "focusDistance": {"value": 0.5, "min": 0.1, "max": 10},
         "aperture": {"value": 2.8, "options": [8, 1.8, 2.8, 4]},
         "pan": {"value": 0, "min": -90, "max": 90, "unit": "°"}, "resolution": {"value": "1080p", "options": ["1080p", "720p"], "label": "Resolution"},
-        "temperature": {"value": 41.5, "unit": "°C"},
+        "temperature": {"value": 41.5, "unit": "°C"}, "nightLight": {"value": false},
     })
 }
 
@@ -43,7 +44,7 @@ fn known_controls_take_the_cards_shape_and_the_rest_are_told_as_the_camera_has_t
     assert_eq!((state["wb_manual"].clone(), state["focus_distance"].clone(), lens["minFocusDistance"].clone()), (json!(false), json!(2.0), json!(10.0)));
     assert_eq!((state["aperture"].clone(), state["aperture_stops"].clone(), state["zoom_ratio"].clone()), (json!(2.8), json!([1.8, 2.8, 4.0, 8.0]), json!(1.5)));
     let own: Vec<&str> = state["own_controls"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
-    assert_eq!(own, ["Pan", "Resolution", "temperature"]);
+    assert_eq!(own, ["Pan", "Resolution", "Night light"]);
 
     // A value without its mode, or a mode without its values, has no place on the card
     let state = camera(json!({"exposureTime": {"value": 0.01, "min": 0.001, "max": 0.1}, "focusMode": {"value": "manual", "options": ["continuous", "manual"]}})).to_state();
@@ -58,7 +59,7 @@ fn what_the_card_sends_becomes_the_cameras_own_names_units_and_nearest_values() 
         (json!({"action": "zoom", "ratio": 9.0}), json!({"zoom": 4.0})),
         (json!({"action": "torch", "value": "0"}), json!({"torch": false})),
         (json!({"action": "auto"}), json!({"exposureMode": "continuous"})),
-        (json!({"action": "exposure", "iso": 500, "shutter": 16_666_667}), json!({"exposureMode": "manual", "exposureTime": 16.6667, "iso": 400})),
+        (json!({"action": "exposure", "iso": 500, "shutter": 16_666_667}), json!({"exposureMode": "manual", "exposureTime": 0.0166667, "iso": 400})),
         (json!({"action": "exposure_hold"}), json!({"exposureMode": "manual"})),
         (json!({"action": "ae_comp", "value": 3}), json!({"exposureCompensation": 1.5})),
         (json!({"action": "wb_kelvin", "kelvin": 2000, "tint": 5}), json!({"whiteBalanceMode": "manual", "colorTemperature": 2500.0})),
@@ -85,22 +86,19 @@ fn a_camera_that_says_nonsense_gets_nowhere() {
     assert_eq!(refused(&("[".repeat(60_000))), BadAnswer::NotACamera, "nested deep");
     assert_eq!(refused(r#"{"telescope": 2}"#), BadAnswer::TooNew);
 
-    // Reversed, empty and endless ranges are values to read, and what makes no sense is left out alone
+    // What makes no sense is left out alone: reversed, empty and endless ranges too
     let long = "x".repeat(65);
     let state = camera(json!({
-        "zoom": {"value": 2, "min": 4, "max": 1}, "aperture": {"value": 2, "options": [2, 2]}, "torch": {"value": "on"}, "exposureCompensation": {"value": 0, "min": 0, "max": 0},
+        "zoom": {"value": 2, "min": 4, "max": 1}, "tiny": {"value": 0, "min": 0, "max": 5e-324}, "aperture": {"value": 2, "options": [2, 2]}, "torch": {"value": "on"}, "exposureCompensation": {"value": 0, "min": 0, "max": 0},
         "huge": {"value": 1, "min": 0, "max": 1e300}, "none": {}, "null": {"value": null}, "list": 5, long.as_str(): {"value": true}, "": {"value": true}, "a\nb": {"value": true},
-        "label": {"value": true, "label": format!("<b>\u{202e}{long}")}, "menu": {"value": "a", "options": ["a", long, null, {}, "\u{202e}"]},
+        "label": {"value": true, "label": format!("<b>\u{202e}{long}")}, "menu": {"value": {"deep": long}, "options": ["a", long, null, {}, "\u{202e}", "b\u{202e}"]},
         "fine": {"value": 1, "min": 0, "max": 10, "step": 1e-9}, "outside": {"value": 99, "min": 0, "max": 10, "step": 5},
     })).to_state();
     telescope_core::models::PhoneState::from_value(&state).unwrap();
     let own: BTreeMap<&str, &Value> = state["own_controls"].as_array().unwrap().iter().map(|c| (c["name"].as_str().unwrap(), c)).collect();
-    assert_eq!(own.keys().copied().collect::<Vec<_>>(), ["aperture", "exposureCompensation", "fine", "huge", "label", "menu", "outside", "torch", "zoom"]);
-    for name in ["zoom", "huge", "exposureCompensation"] {
-        assert!(own[name].get("min").is_none() && own[name]["value"].is_string(), "{name} is only read");
-    }
+    assert_eq!(own.keys().copied().collect::<Vec<_>>(), ["aperture", "fine", "label", "menu", "outside"]);
     assert_eq!(own["label"]["label"], format!("b{}", "x".repeat(63)));
-    assert_eq!(own["menu"]["options"], json!(["a"]));
+    assert_eq!((own["menu"]["options"].clone(), own["menu"]["value"].clone()), (json!(["a"]), Value::Null));
     assert_eq!((own["fine"]["step"].clone(), own["fine"]["decimals"].clone()), (json!(0.1), json!(1)));
     assert_eq!(own["outside"]["value"], 10.0);
 
@@ -111,92 +109,284 @@ fn a_camera_that_says_nonsense_gets_nowhere() {
 }
 
 #[test]
-fn the_video_has_to_be_on_the_camera_itself() {
-    let at = |origin: &str, video: &str| Camera::read(json!({"telescope": 1, "video": video}).to_string().as_bytes()).unwrap().video_at(origin);
-    let http = |url: &str| Some(NetworkStream::Http { url: url.into() });
-    let origin = "http://192.0.2.5:8080";
-    assert_eq!(at(origin, "/stream?a=1"), http("http://192.0.2.5:8080/stream?a=1"));
-    assert_eq!(at(origin, "stream"), http("http://192.0.2.5:8080/stream"));
-    assert_eq!(at(origin, "http://192.0.2.5:81/stream"), http("http://192.0.2.5:81/stream"));
-    assert_eq!(at(origin, "rtsp://192.0.2.5:8554/live"), Some(NetworkStream::Rtsp { url: "rtsp://192.0.2.5:8554/live".into() }));
-    assert_eq!(at(origin, "//192.0.2.9/x"), http("http://192.0.2.5:8080/192.0.2.9/x"), "still the camera's own path");
-    assert_eq!(at("http://Camera.local", "http://camera.local:81/s"), http("http://camera.local:81/s"));
-    assert_eq!(at("https://camera.local", "/s"), http("https://camera.local/s"));
-    for video in ["", "http://192.0.2.9/stream", "http://127.0.0.1/stream", "http://localhost/x", "http://192.0.2.5@192.0.2.9/x", "http://[::1]/x", "file:///etc/passwd", "srt://192.0.2.5:9000",
-                  "/a b", "/a\r\nX: 1", "/x#y", "http://camera.local/x"] {
-        assert_eq!(at(origin, video), None, "{video:?}");
+fn numbers_the_card_has_no_dial_for_are_shown_with_the_cameras_own() {
+    // An ESP32's gain, an exposure in milliseconds and an endless compensation
+    let state = camera(json!({
+        "exposureMode": {"value": "manual", "options": ["continuous", "manual"]}, "iso": {"value": 5, "min": 0, "max": 20}, "exposureTime": {"value": 100, "min": 50, "max": 1200},
+        "exposureCompensation": {"value": 0, "min": -1e9, "max": 1e9, "step": 1e6}, "aperture": {"value": 2, "min": 1.8, "max": 22},
+    })).to_state();
+    assert!(["exposure", "iso", "shutter", "brightness"].iter().all(|c| !has(&state, c)) && state.get("aperture_stops").is_none());
+    assert_eq!(state["own_controls"].as_array().unwrap().len(), 5);
+    // From 100 to 110 there's one stop, and a dial needs two
+    let narrow = json!({"exposureMode": {"value": "manual", "options": ["continuous", "manual"]}, "iso": {"value": 100, "min": 100, "max": 110}});
+    assert!(!has(&camera(narrow).to_state(), "iso"));
+    // One with nothing to control has nothing for the card
+    assert_eq!(camera(json!({})).to_state(), json!({MISSING_CONTROLS: telescope_core::source::CONTROLS}));
+}
+
+/// A camera of the API: its document, how long each answer takes and what it was asked, on a thread per connection.
+struct Fake {
+    port: u16,
+    document: Arc<Mutex<Value>>,
+    asked: Arc<Mutex<Vec<(String, Value)>>>,
+}
+
+impl Fake {
+    /// `answer` can stand in for the document: a whole HTTP answer to a request's first line and body.
+    fn new(controls: Value, takes: Duration, answer: impl Fn(&str, &Value) -> Option<Vec<u8>> + Send + Sync + 'static) -> Fake {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let fake = Fake {
+            port: listener.local_addr().unwrap().port(), asked: Arc::default(),
+            document: Arc::new(Mutex::new(json!({"telescope": 1, "name": "Desk", "video": "/stream", "controls": controls}))),
+        };
+        let (document, asked, answer) = (fake.document.clone(), fake.asked.clone(), Arc::new(answer));
+        std::thread::spawn(move || {
+            for mut conn in listener.incoming().flatten() {
+                let (document, asked, answer) = (document.clone(), asked.clone(), answer.clone());
+                std::thread::spawn(move || {
+                    let mut request = Vec::new();
+                    let mut byte = [0u8; 1];
+                    while !request.ends_with(b"\r\n\r\n") && conn.read(&mut byte).unwrap_or(0) == 1 {
+                        request.push(byte[0]);
+                    }
+                    let request = String::from_utf8_lossy(&request).to_ascii_lowercase();
+                    let length = request.split("content-length: ").nth(1).and_then(|l| l.lines().next()?.parse().ok()).unwrap_or(0);
+                    let mut body = vec![0; length];
+                    conn.read_exact(&mut body).unwrap();
+                    let changes = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                    asked.lock().unwrap().push((request.clone(), changes.clone()));
+                    if request.contains(" /stream") {
+                        let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n");
+                        while conn.write_all(format!("--frame\r\nContent-Length: {}\r\n\r\n", jpeg(1).len()).as_bytes()).and_then(|()| conn.write_all(&jpeg(1))).is_ok() {
+                            std::thread::sleep(Duration::from_millis(20));
+                        }
+                        return;
+                    }
+                    std::thread::sleep(takes);
+                    let reply = answer(&request, &changes).unwrap_or_else(|| {
+                        let mut document = document.lock().unwrap();
+                        for (name, value) in changes.as_object().into_iter().flatten() {
+                            document["controls"][name]["value"] = value.clone();
+                        }
+                        super::camera_tests::answer(document.clone())
+                    });
+                    let _ = conn.write_all(&reply);
+                });
+            }
+        });
+        fake
     }
-    assert_eq!(at("https://camera.local", "http://camera.local/s"), None, "the key would go out in the open");
+
+    fn address(&self) -> String {
+        format!("127.0.0.1:{}{}", self.port, camera_api::PATH)
+    }
+
+    fn changes(&self) -> Vec<Value> {
+        self.asked.lock().unwrap().iter().map(|(_, changes)| changes.clone()).filter(|c| !c.is_null()).collect()
+    }
 }
 
 fn typed(address: &str, key: &str) -> NetworkSource {
     let NetworkStream::Http { url } = parse_http(&address::with_scheme(address)).unwrap() else { unreachable!() };
-    let saved = Saved { key: Key(key.into()), ..Saved::new("http", url.clone(), false) };
-    NetworkSource { saved: Some(saved), ..NetworkSource::new(tests::Scripted::new(vec![]), NetworkStream::Http { url }) }
+    let saved = Saved { key: Key(key.into()), ..Saved::new("http", url.clone()) };
+    NetworkSource { saved: Mutex::new(Some(saved)), ..NetworkSource::new(tests::Scripted::new(vec![]), NetworkStream::Http { url }) }
 }
 
 fn answer(document: Value) -> Vec<u8> {
     reply("200 OK", "application/json", document.to_string().as_bytes())
 }
 
+/// Waits for something to become true, for at most ten seconds.
+fn wait_for(what: &str, done: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(10);
+    while !done() {
+        assert!(Instant::now() < end, "{what} took too long");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// The card as a stream's start has it: told each state.
+fn card_of(source: &NetworkSource) -> (Box<dyn ControlClient>, Arc<Mutex<Vec<Value>>>) {
+    let (card, told) = (source.control_client().unwrap(), Arc::new(Mutex::new(Vec::new())));
+    let log = told.clone();
+    source.prepare(true);
+    card.watch(Box::new(move |state, _| log.lock().unwrap().push(state)));
+    (card, told)
+}
+
 #[test]
-fn only_an_address_without_a_path_is_asked_and_anything_else_there_is_opened_as_before() {
-    let (port, seen) = serve(|request| if request.starts_with("GET /telescope") { reply("404 Not Found", "text/html", b"no") } else { multipart(&[jpeg(1)]) });
-    for (address, asked) in [(format!("127.0.0.1:{port}"), 2), (format!("http://127.0.0.1:{port}/video"), 1), (format!("http://me:pw@127.0.0.1:{port}"), 1)] {
+fn video_is_opened_as_before_and_the_api_is_only_asked_where_there_is_none() {
+    // Video at the address itself: nothing else is asked, whatever that camera makes of an address it doesn't know
+    let (port, seen) = serve(|_| multipart(&[jpeg(1)]));
+    for address in [format!("127.0.0.1:{port}"), format!("http://127.0.0.1:{port}/video"), format!("http://me:pw@127.0.0.1:{port}")] {
         seen.lock().unwrap().clear();
         let (codec, mut feed) = typed(&address, "").open_feed().unwrap();
         assert_eq!((codec, feed.read().unwrap().data), (Codec::Mjpeg, jpeg(1)));
-        assert_eq!(seen.lock().unwrap().len(), asked, "{address}");
+        assert_eq!(seen.lock().unwrap().len(), 1, "{address}");
     }
-    // A camera of another kind that wants a user name isn't asked for a key
-    let (port, _) = serve(|_| b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"cam\"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".to_vec());
-    let source = typed(&format!("127.0.0.1:{port}"), "");
-    assert!(source.open_feed().is_err());
-    assert!(source.waiting_text().contains("user name or password"), "{}", source.waiting_text());
+    // A camera's bare address leads to its page or to nothing
+    for page in [reply("200 OK", "text/html", b"<!doctype html>"), reply("404 Not Found", "text/plain", b"no")] {
+        let fake = Fake::new(json!({}), Duration::ZERO, move |request, _| request.starts_with("get / ").then(|| page.clone()));
+        let (_, mut feed) = typed(&format!("127.0.0.1:{}", fake.port), "").open_feed().unwrap();
+        assert_eq!(feed.read().unwrap().data, jpeg(1));
+    }
+    // One of another kind says what it said before
+    for (status, says) in [("401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"cam\"", "user name or password"), ("404 Not Found", "nothing at that address"), ("500 Oh", "(500)")] {
+        let (port, _) = serve(move |_| reply(status, "text/html", b""));
+        let source = typed(&format!("127.0.0.1:{port}"), "");
+        assert!(source.open_feed().is_err());
+        assert!(source.waiting_text().contains(says), "{}", source.waiting_text());
+    }
     // The API's own path is never taken for anything else
-    let (port, _) = serve(|_| multipart(&[jpeg(1)]));
     let source = typed(&format!("127.0.0.1:{port}/telescope/camera"), "");
     assert!(source.open_feed().is_err());
     assert!(source.waiting_text().contains("can't read"), "{}", source.waiting_text());
 }
 
 #[test]
-fn the_key_and_the_requests_stay_with_the_camera() {
+fn a_camera_leads_nowhere_but_to_itself_and_its_key_stays_with_it() {
     let (elsewhere, visits) = serve(|_| multipart(&[jpeg(9)]));
-    let to = move |place: &str| match place {
-        "redirected" => format!("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{elsewhere}/x\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").into_bytes(),
-        "video" => answer(json!({"telescope": 1, "video": format!("http://localhost:{elsewhere}/x")})),
-        _ => answer(json!({"telescope": 1, "video": "/moved"})),
-    };
-    for place in ["redirected", "video", "video redirected"] {
-        let redirect = to("redirected");
-        let first = to(place);
-        let (port, seen) = serve(move |request| if request.starts_with("GET /moved") { redirect.clone() } else { first.clone() });
+    let away = format!("http://localhost:{elsewhere}/x");
+    let redirect = format!("HTTP/1.1 302 Found\r\nLocation: {away}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").into_bytes();
+    let playlist = format!("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n{away}\n#EXTINF:1,\n{away}\n").into_bytes();
+    let video = |url: &str| answer(json!({"telescope": 1, "video": url}));
+    for (what, api, moved) in [
+        ("the API redirects", redirect.clone(), vec![]), ("the video is elsewhere", video(&away), vec![]), ("the video redirects", video("/moved"), redirect.clone()),
+        ("a playlist leads away", video("/moved"), reply("200 OK", "application/x-mpegurl", &playlist)),
+        ("no video", video(""), vec![]), ("a file", video("file:///etc/passwd"), vec![]), ("another protocol", video("rtsp://127.0.0.1/x"), vec![]), ("a login in the host", video(&format!("http://127.0.0.1@localhost:{elsewhere}/x")), vec![]),
+    ] {
+        let (port, seen) = serve(move |request| if request.starts_with("GET /moved") { moved.clone() } else { api.clone() });
         let source = typed(&format!("127.0.0.1:{port}/telescope/camera"), "s3cret");
-        let error = source.open_feed().err().expect(place);
-        assert!(!format!("{error}{}{}{:?}", source.waiting_text(), source.url(), source.saved).contains("s3cret"));
-        assert!(seen.lock().unwrap().iter().all(|r| r.to_ascii_lowercase().contains("authorization: bearer s3cret")), "{place}");
+        let error = source.open_feed().err().expect(what);
+        assert!(!format!("{error}{}{}{:?}", source.waiting_text(), source.url(), source.saved()).contains("s3cret"), "{what}");
+        assert!(seen.lock().unwrap().iter().all(|r| r.to_ascii_lowercase().contains("authorization: bearer s3cret")), "{what}");
     }
     assert!(visits.lock().unwrap().is_empty(), "nothing went to the other address");
+
+    // Another port of the camera is the camera, and the video there gets the key as well
+    let (port, seen) = serve(|_| multipart(&[jpeg(1)]));
+    let (api, _) = serve(move |_| answer(json!({"telescope": 1, "video": format!("http://127.0.0.1:{port}/stream")})));
+    assert!(typed(&format!("127.0.0.1:{api}/telescope/camera"), "s3cret").open_feed().is_ok());
+    assert!(seen.lock().unwrap()[0].to_ascii_lowercase().contains("bearer s3cret"));
 }
 
 #[test]
 fn a_camera_that_never_answers_or_never_ends_holds_nothing_up() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let source = Arc::new(typed(&listener.local_addr().unwrap().to_string(), ""));
-    let (open, client) = (OpenStop::default(), source.control_client().unwrap());
-    let started = Instant::now();
+    let source = Arc::new(typed(&format!("{}{}", listener.local_addr().unwrap(), camera_api::PATH), ""));
+    let (open, card) = (OpenStop::default(), source.control_client().unwrap());
     let opening = { let (source, open) = (source.clone(), open.clone()); std::thread::spawn(move || source.open_feed_stoppable(&open).err()) };
     std::thread::sleep(Duration::from_millis(100));
-    client.send(&json!({"action": "zoom", "ratio": 2.0})).unwrap();
-    assert!(client.state().is_err());
+    let started = Instant::now();
+    card.send(&json!({"action": "zoom", "ratio": 2.0})).unwrap();
+    assert!(card.state().is_err());
+    assert!(started.elapsed() < Duration::from_millis(50), "the window waited {:?}", started.elapsed());
     open.stop();
     assert_eq!(opening.join().unwrap().unwrap(), "Network stream: stopped");
-    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
+    assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
 
-    let endless = format!("{{\"telescope\": 1, \"name\": \"{}\"}}", "x".repeat(80_000));
-    let (port, _) = serve(move |_| reply("200 OK", "application/json", endless.as_bytes()));
+    let long = answer(json!({"telescope": 1, "name": "x".repeat(80_000)}));
+    let (port, _) = serve(move |_| long.clone());
     assert!(typed(&format!("127.0.0.1:{port}/telescope/camera"), "").open_feed().is_err());
+
+    // A byte now and then keeps every single read in time
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("{}{}", listener.local_addr().unwrap(), camera_api::PATH);
+    std::thread::spawn(move || {
+        let (mut conn, _) = listener.accept().unwrap();
+        let _ = conn.write_all(b"HTTP/1.1 200 OK\r\n\r\n{");
+        while conn.write_all(b" ").is_ok() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    });
+    let started = Instant::now();
+    assert!(typed(&address, "").open_feed().is_err());
+    assert!(started.elapsed() < Duration::from_secs(4), "{:?}", started.elapsed());
+}
+
+#[test]
+fn a_dragged_slider_on_a_slow_camera_sends_few_changes_and_ends_where_it_was_let_go() {
+    let fake = Fake::new(json!({"zoom": {"value": 1, "min": 1, "max": 4}}), Duration::from_millis(150), |_, _| None);
+    let source = typed(&fake.address(), "");
+    let (card, told) = card_of(&source);
+    let _feed = source.open_feed().unwrap();
+    wait_for("the first state", || !told.lock().unwrap().is_empty());
+    let mut slowest = Duration::ZERO;
+    for step in 0..100 {
+        let at = Instant::now();
+        card.send(&json!({"action": "zoom", "ratio": 1.0 + f64::from(step) * 0.02})).unwrap();
+        slowest = slowest.max(at.elapsed());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    wait_for("the last value", || told.lock().unwrap().last().unwrap()["zoom_ratio"] == 2.98);
+    let changes = fake.changes();
+    assert!(changes.len() <= 10, "{} changes", changes.len());
+    assert!(slowest < Duration::from_millis(50), "the window waited {slowest:?}");
+    // What was told on the way never went back
+    let zooms: Vec<f64> = told.lock().unwrap().iter().map(|s| s["zoom_ratio"].as_f64().unwrap()).collect();
+    assert!(zooms.is_sorted(), "{zooms:?}");
+}
+
+#[test]
+fn a_change_the_camera_turns_down_goes_back_on_the_card_with_its_reason() {
+    let fake = Fake::new(everything(), Duration::ZERO, |_, changes| changes.get("exposureMode").map(|_| reply("409 No", "application/json", br#"{"error": "Lens cap is on"}"#)));
+    let source = typed(&fake.address(), "");
+    let (card, told) = card_of(&source);
+    let _feed = source.open_feed().unwrap();
+    wait_for("the first state", || !told.lock().unwrap().is_empty());
+    let before = told.lock().unwrap()[0].clone();
+    card.send(&json!({"action": "auto"})).unwrap();
+    wait_for("the reason", || told.lock().unwrap().last().unwrap()["refused_text"] == "Lens cap is on");
+    let now = told.lock().unwrap().last().unwrap().clone();
+    assert_eq!(now["auto"], false);
+    assert!(now["revs"]["exposure"].as_u64() > before["revs"]["exposure"].as_u64(), "the card only takes back what has a new number");
+    assert_eq!(now["origin"]["exposure"], "phone");
+    // The next change that works takes the reason away, and the refused one isn't tried again
+    card.send(&json!({"action": "torch", "value": "0"})).unwrap();
+    wait_for("the reason to go", || told.lock().unwrap().last().unwrap()["refused_text"] == "");
+    assert_eq!(fake.changes(), [json!({"exposureMode": "continuous"}), json!({"torch": false})]);
+}
+
+#[test]
+fn the_card_shows_where_the_camera_really_got_to() {
+    let at = |zoom: f64| json!({"zoom": {"value": zoom, "min": 1, "max": 4}});
+    let short = answer(json!({"telescope": 1, "video": "/stream", "controls": at(1.9)}));
+    let fake = Fake::new(at(1.0), Duration::ZERO, move |_, changes| changes.get("zoom").map(|_| short.clone()));
+    let source = typed(&fake.address(), "");
+    let (card, told) = card_of(&source);
+    let _feed = source.open_feed().unwrap();
+    wait_for("the first state", || !told.lock().unwrap().is_empty());
+    // The second time nothing about the camera changes, only the card went to 4 again
+    for _ in 0..2 {
+        let (count, rev) = { let told = told.lock().unwrap(); (told.len(), told.last().unwrap()["revs"]["zoom"].as_u64()) };
+        card.send(&json!({"action": "zoom", "ratio": 4.0})).unwrap();
+        wait_for("the answer", || told.lock().unwrap().len() > count);
+        let now = told.lock().unwrap().last().unwrap().clone();
+        assert_eq!((now["zoom_ratio"].clone(), now["origin"]["zoom"].clone()), (json!(1.9), json!("phone")));
+        assert!(now["revs"]["zoom"].as_u64() > rev);
+    }
+}
+
+#[test]
+fn controls_end_with_the_video_and_two_cameras_keep_to_themselves() {
+    let lamp = || json!({"torch": {"value": false}});
+    let (one, two) = (Fake::new(lamp(), Duration::ZERO, |_, _| None), Fake::new(lamp(), Duration::ZERO, |_, _| None));
+    let (first, second) = (typed(&one.address(), "one"), typed(&two.address(), "two"));
+    let ((card, told), (_other, other_told)) = (card_of(&first), card_of(&second));
+    let (feed, _other_feed) = (first.open_feed().unwrap(), second.open_feed().unwrap());
+    wait_for("both states", || !told.lock().unwrap().is_empty() && !other_told.lock().unwrap().is_empty());
+    card.send(&json!({"action": "torch", "value": "1"})).unwrap();
+    wait_for("the torch", || told.lock().unwrap().last().unwrap()["torch"] == true);
+    assert!(two.changes().is_empty() && other_told.lock().unwrap().iter().all(|s| s["torch"] == false));
+    assert!(one.asked.lock().unwrap().iter().all(|(r, _)| r.contains("bearer one")) && two.asked.lock().unwrap().iter().all(|(r, _)| r.contains("bearer two")));
+
+    // The video's end is the controls' too
+    drop(feed);
+    wait_for("the end", || card.state().is_err());
+    let asked = one.asked.lock().unwrap().len();
+    card.send(&json!({"action": "torch", "value": "0"})).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(one.asked.lock().unwrap().len(), asked);
 }
 
 /// The pretend camera of the docs, run as people would run it.
@@ -213,7 +403,7 @@ mod pretend {
 
     struct Pretend {
         child: Child,
-        address: String,
+        port: u16,
     }
 
     impl Pretend {
@@ -223,24 +413,19 @@ mod pretend {
                 .stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
             let mut line = String::new();
             BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
-            let address = line.trim().rsplit("http://").next().unwrap().to_string();
-            assert!(address.contains(':'), "it says where it is: {line:?}");
-            Pretend { child, address }
-        }
-
-        fn port(&self) -> u16 {
-            self.address.rsplit(':').next().unwrap().parse().unwrap()
+            let port = line.trim().rsplit(':').next().and_then(|port| port.parse().ok()).expect("it says where it is");
+            Pretend { child, port }
         }
 
         /// A change made on the device, not from Telescope.
         fn change(&self, changes: Value) {
-            let url = format!("http://127.0.0.1:{}/telescope/camera", self.port());
+            let url = format!("http://127.0.0.1:{}/telescope/camera", self.port);
             ureq::post(url).header("Authorization", format!("Bearer {KEY}")).send(changes.to_string()).unwrap();
         }
 
         /// The status a web page of another site gets for the same change.
         fn change_from_a_web_page(&self, origin: &str) -> u16 {
-            let url = format!("http://127.0.0.1:{}/telescope/camera", self.port());
+            let url = format!("http://127.0.0.1:{}/telescope/camera", self.port);
             let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
             let sent = agent.post(url).header("Authorization", format!("Bearer {KEY}")).header("Origin", origin).send(r#"{"zoom": 4}"#);
             sent.unwrap().status().as_u16()
@@ -296,22 +481,14 @@ mod pretend {
     }
 
     #[test]
-    fn a_camera_is_found_added_asked_for_its_key_seen_changed_lost_and_back() {
+    fn a_camera_is_added_asked_for_its_key_seen_changed_lost_and_back() {
         let name = format!("Pretend {}", std::process::id());
         let camera = Pretend::start(&name, 0);
-        let mut plugin = NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None).with_discovery();
+        let mut plugin = NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None);
         let mut host = FakeHost::new();
         plugin.setup(&mut host);
 
-        // A computer with no network has nothing to announce on, so the address is typed there
-        if camera.address.starts_with("127.") {
-            plugin.on_event(&mut host, &Event::SourceAddressEntered { kind: KIND.into(), choice: "http".into(), address: camera.address.clone() });
-        } else {
-            let id = format!("{KIND}:{name}");
-            until(&mut plugin, &mut host, "finding it", |p, _| p.found().iter().any(|f| f.id == id).then_some(()));
-            plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: id });
-        }
-        assert!(plugin.found().iter().all(|f| f.name != name), "an added camera isn't offered again");
+        plugin.on_event(&mut host, &Event::SourceAddressEntered { kind: KIND.into(), choice: "http".into(), address: format!("127.0.0.1:{}", camera.port) });
         let source = host.stream_sources.last().unwrap().clone();
 
         // It asks for its key, turns down a wrong one and takes the right one without another start
@@ -329,6 +506,9 @@ mod pretend {
         told(&states, "the camera", |s| s["aperture"] == 2.8 && s["own_controls"][0]["label"] == "Night light");
         until(&mut plugin, &mut host, "saving the key", |p, _| (p.added.saved[0].key.0 == KEY && p.added.saved[0].name() == name).then_some(()));
         assert!(!format!("{:?}{:?}", host.events, plugin.added.saved).contains(KEY), "the key is only in the settings");
+        let mut again = NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None);
+        again.set_config(&plugin.get_config()).unwrap();
+        assert_eq!(again.added.saved, plugin.added.saved);
 
         // Each control changes the picture
         let plain = colour(picture.as_mut());
@@ -350,7 +530,7 @@ mod pretend {
         assert_eq!(state["origin"]["zoom"], "phone");
 
         // It goes away and comes back without its settings: what was set here returns, what was set there doesn't
-        let port = camera.port();
+        let port = camera.port;
         drop(camera);
         while picture.read().is_ok() {}
         drop(picture);
@@ -363,6 +543,11 @@ mod pretend {
         let state = told(&states, "the torch again", |s| s["torch"] == true);
         assert_eq!((state["zoom_ratio"].clone(), state["own_controls"][0]["value"].clone()), (json!(1.0), json!(0.0)));
         assert!(colour(picture.as_mut())[1] > plain[1] * 1.3);
+
+        // The key isn't for another address
+        let id = plugin.added.saved[0].id.clone();
+        plugin.on_event(&mut host, &Event::SourceAddressChanged { source_id: id, address: format!("127.0.0.1:{}", port ^ 1) });
+        assert!(!plugin.get_config().to_string().contains(KEY) && !plugin.added.saved[0].camera);
         drop(camera);
     }
 }

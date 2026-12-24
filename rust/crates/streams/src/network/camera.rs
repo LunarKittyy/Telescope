@@ -40,6 +40,21 @@ pub(super) enum Trouble {
     TooNew,
     /// What the camera itself says is wrong, cleaned.
     Said(String),
+    /// It names no video, or one on another device.
+    NoVideo,
+}
+
+impl std::fmt::Display for Trouble {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Trouble::Http(error) => error.fmt(f),
+            Trouble::Key => write!(f, "the camera wants a key"),
+            Trouble::NotACamera => write!(f, "the answer isn't the camera API's"),
+            Trouble::TooNew => write!(f, "the camera API is a later version"),
+            Trouble::Said(_) => write!(f, "the camera answered with an error"),
+            Trouble::NoVideo => write!(f, "no usable video address"),
+        }
+    }
 }
 
 impl From<HttpError> for Trouble {
@@ -144,6 +159,11 @@ fn action(body: &Value) -> &str {
     body.get("action").and_then(Value::as_str).unwrap_or("")
 }
 
+/// The same value, or a number as near as rounding gets.
+fn is_close(a: &Value, b: &Value) -> bool {
+    a == b || a.as_f64().zip(b.as_f64()).is_some_and(|(a, b)| (a - b).abs() <= 0.005 * a.abs().max(b.abs()))
+}
+
 /// What the card sends of a setting nobody touched. At a start it leaves the camera as it was set on the device.
 fn is_untouched(body: &Value) -> bool {
     match action(body) {
@@ -208,6 +228,11 @@ impl Inner {
             self.wanted.retain(|name, _| !moved.contains(name));
         }
         for (name, sent) in ours {
+            // It ended up somewhere else, which the card has to show
+            if camera.value(name).is_some_and(|now| !is_close(&now, sent)) {
+                self.moved_by_camera(name);
+                self.tell = true;
+            }
             // As near as the camera got is what it is asked for from now on
             if self.wanted.get(name) == Some(sent) {
                 if let Some(value) = camera.value(name) {
@@ -226,15 +251,20 @@ impl Inner {
         self.now = Some(camera);
     }
 
+    /// The card takes the control's group from the camera, as it only does for one the camera changed itself.
+    fn moved_by_camera(&mut self, name: &str) {
+        if let Some(group) = group_of(name) {
+            *self.revs.entry(group).or_default() += 1;
+            self.by_camera.insert(group, true);
+        }
+    }
+
     /// The camera turned these changes down: they're no longer wanted, and the card goes back to what the camera has.
     fn turned_down(&mut self, ours: &[(String, Value)], why: String) {
         for (name, _) in ours {
             self.wanted.remove(name);
-            if let Some(group) = group_of(name) {
-                *self.revs.entry(group).or_default() += 1;
-                self.by_camera.insert(group, true);
-                self.held.retain(|g| *g != group);
-            }
+            self.held.retain(|g| Some(*g) != group_of(name));
+            self.moved_by_camera(name);
         }
         (self.refused, self.tell) = (why, true);
     }
