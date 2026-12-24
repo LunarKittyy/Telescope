@@ -49,6 +49,8 @@ LensLink has its own controls for the lens, zoom and exposure.
 
 {% <upcoming version="5.5.0"> %}
 You can also change the lens, exposure, white balance, focus and resolution from Telescope, as far as your iPhone and LensLink version allow. [What you can change](@/reference/sources.md#lenslink).
+
+Start the camera in LensLink to stream right away. Or tap **Arm Remote Start** and leave LensLink open on the screen. Start and Stop in Telescope then turn the camera on and off.
 {% </upcoming> %}
 
 {% <trouble> %}
@@ -130,3 +132,7 @@ Choose **Telescope** as the camera in Discord, Zoom, OBS or whatever you're usin
 ## If you already stream with Moblin {#moblin}
 
 [Moblin](https://github.com/eerimoq/moblin) 34.2137.0 or newer can send its picture to Telescope over a USB cable, without sound. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
+
+{% <upcoming version="5.5.0"> %}
+You can use its sound with the **Microphone** card.
+{% </upcoming> %}

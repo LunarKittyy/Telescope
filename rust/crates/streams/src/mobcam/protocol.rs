@@ -1,5 +1,5 @@
 //! Mobcam v1 framing, from Moblin's docs/mobcam-protocol.md: a type byte, a big-endian payload length, the payload.
-//! What the document leaves out was checked against Moblin's sender (8f51698df).
+//! What the document leaves out was checked against Moblin's sender (31ec941d7).
 
 use telescope_core::socket::DeadlineSocket;
 use std::time::{Duration, Instant};
@@ -16,6 +16,8 @@ const HELLO: u8 = 1;
 const DEVICE_HELLO: u8 = 2;
 const VIDEO_CONFIG: u8 = 3;
 const VIDEO_FRAME: u8 = 4;
+const AUDIO_CONFIG: u8 = 5;
+const AUDIO_FRAME: u8 = 6;
 const VERSION: u8 = 1;
 
 /// The one message the computer sends, which the phone expects within five seconds.
@@ -28,15 +30,28 @@ pub(super) enum Message {
     Config { h264: bool, width: u16, height: u16, record: Vec<u8> },
     /// `captured_ns` is on the phone's clock.
     Video { data: Vec<u8>, keyframe: bool, captured_ns: u64, arrived_ns: u64 },
-    /// Audio, and types this version doesn't list.
+    /// None for sound Telescope can't play.
+    SoundConfig(Option<SoundFormat>),
+    /// One packet of sound, on the same clock as the pictures.
+    Sound { data: Vec<u8>, captured_ns: u64, arrived_ns: u64 },
+    /// Types this version doesn't list, and sound that isn't whole.
     Skipped,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum SoundFormat {
+    /// AAC-LC with its AudioSpecificConfig.
+    Aac(Vec<u8>),
+    /// Its packets say all there is to know.
+    Opus,
 }
 
 pub(super) fn receive(socket: &mut DeadlineSocket, progress: Option<(Instant, &str)>) -> Result<Message, String> {
     let (header, mut body) = socket.message::<HEADER_LEN>(progress, MESSAGE_TIME)?;
     let kind = header[0];
     let length = u32::from_be_bytes([header[1], header[2], header[3], header[4]]) as usize;
-    let limit = if matches!(kind, DEVICE_HELLO | VIDEO_CONFIG) { MAX_SETUP } else { MAX_PAYLOAD };
+    // Moblin's encoder makes at most 2 KiB of sound at a time
+    let limit = if matches!(kind, DEVICE_HELLO | VIDEO_CONFIG | AUDIO_CONFIG | AUDIO_FRAME) { MAX_SETUP } else { MAX_PAYLOAD };
     if length > limit {
         return Err(format!("message of type {kind} is too long ({length} bytes)"));
     }
@@ -53,15 +68,25 @@ pub(super) fn receive(socket: &mut DeadlineSocket, progress: Option<(Instant, &s
             body.read(&mut time)?;
             body.read(&mut flags)?;
             let data = body.take(picture)?;
-            // Microseconds, from the camera's capture time
-            let captured_ns = u64::from_be_bytes(time).saturating_mul(1000);
-            Ok(Message::Video { data, keyframe: flags[0] & 1 != 0, captured_ns, arrived_ns: telescope_core::time::monotonic_ns() })
+            Ok(Message::Video { data, keyframe: flags[0] & 1 != 0, captured_ns: nanoseconds(time), arrived_ns: telescope_core::time::monotonic_ns() })
+        }
+        AUDIO_CONFIG => Ok(Message::SoundConfig(sound_format(&body.take(length)?))),
+        AUDIO_FRAME => {
+            let mut data = body.take(length)?;
+            let Some(&time) = data.first_chunk::<8>() else { return Ok(Message::Skipped) };
+            data.drain(..time.len());
+            Ok(Message::Sound { data, captured_ns: nanoseconds(time), arrived_ns: telescope_core::time::monotonic_ns() })
         }
         _ => {
             body.skip(length)?;
             Ok(Message::Skipped)
         }
     }
+}
+
+/// When something was captured, which Moblin says in microseconds.
+fn nanoseconds(time: [u8; 8]) -> u64 {
+    u64::from_be_bytes(time).saturating_mul(1000)
 }
 
 /// The rest of a payload after a `u32` length, which has to fill it exactly.
@@ -83,4 +108,15 @@ fn video_config(payload: &[u8]) -> Result<Message, String> {
     let ([codec, w0, w1, h0, h1], rest) = payload.split_first_chunk::<5>().map(|(head, rest)| (*head, rest)).ok_or("video config is too short")?;
     let record = counted(rest).ok_or("invalid video config length")?;
     Ok(Message::Config { h264: codec == 0, width: u16::from_be_bytes([w0, w1]), height: u16::from_be_bytes([h0, h1]), record: record.to_vec() })
+}
+
+fn sound_format(payload: &[u8]) -> Option<SoundFormat> {
+    // The sample rate and channels in between are in the record too
+    let ([codec, ..], rest) = payload.split_first_chunk::<6>()?;
+    let record = counted(rest)?;
+    match codec {
+        0 => Some(SoundFormat::Aac(record.to_vec())),
+        1 => Some(SoundFormat::Opus),
+        _ => None,
+    }
 }
