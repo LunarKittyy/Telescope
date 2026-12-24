@@ -356,7 +356,7 @@ fn with_one_stream_running_or_switched_off_frames_go_through() {
 fn a_cut_out_goes_out_in_its_layout_whatever_the_other_camera_does() {
     let (own, small) = ([255, 0, 0], Frame::new(64, 36, PixelFormat::I420, vec![200; 64 * 36 * 3 / 2]));
     let frame = solid(own, (180, 320));
-    let shows_own = |f: &Frame| f.data.chunks_exact(4).any(|p| p[..3] == own);
+    let shows_own = |f: &Frame| f.data.as_chunks::<4>().0.iter().any(|p| p[..3] == own);
     // The other one is there, has been quiet for a while, or hasn't started
     for other in [Some(0.0), Some(STALE_S + 1.0), None] {
         let mut r = rig();
