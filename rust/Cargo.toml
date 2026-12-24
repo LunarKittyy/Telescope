@@ -108,8 +108,6 @@ wgpu-hal = { path = "vendor/wgpu-hal" }
 slint-interpreter = { path = "vendor/slint-interpreter" }
 # The tracker behind the interpreter's geometry cache has to keep an invalidation raised while it evaluates: see vendor/i-slint-core/PATCH.txt
 i-slint-core = { path = "vendor/i-slint-core" }
-# A hidden window keeps the graphics instance and with it every driver: see vendor/i-slint-renderer-femtovg/PATCH.txt
-i-slint-renderer-femtovg = { path = "vendor/i-slint-renderer-femtovg" }
 # A closed window leaves everything it told screen readers on the accessibility bus: see vendor/accesskit_unix/PATCH.txt
 accesskit_unix = { path = "vendor/accesskit_unix" }
 # Linux screen readers get no value from a slider with a unit in it, nor from a list: see vendor/accesskit_atspi_common/PATCH.txt

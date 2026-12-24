@@ -123,6 +123,7 @@ mod texts_in_code;
 mod touch_outline;
 mod transforms_ui;
 mod transforms_view;
+mod tray_return;
 mod view_pixels;
 mod vision_cards;
 mod web;

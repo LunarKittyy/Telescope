@@ -160,6 +160,8 @@ Thirteenth change, hibernate.rs and in api.rs (search for "Telescope patch"): a 
 them again (wake). The handle the program holds is a Slot around the instance. Asleep it answers get_property and set_property from what it kept, and wake puts back what was
 set, scrolled to and typed. crates/shell/src/asleep.rs decides when. A callback set from Rust is kept and set again. An invoke on a sleeping
 window calls what the program gave to when_wanted, which wakes it. Without that it's logged and gives nothing. It needs Property::telescope_is_free in vendor/i-slint-core.
+Rows are followed while their elements are gone, so each gets back what was its own wherever it is by then. The `changed` handlers (bindings.rs and globals.rs ask is_mute) do
+nothing while the elements are put back, and then the ones whose property isn't what they last saw run once. The item with the keyboard gets it back.
 
 On a Slint update: `native_state` in hibernate.rs lists the properties of built-in elements a person changes (scrolling, typed text, the cursor). Check it against the new
 version's elements.

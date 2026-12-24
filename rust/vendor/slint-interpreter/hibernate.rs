@@ -4,11 +4,15 @@
 //! elements were set to and what the program sets meanwhile; awake it only adds the list of callbacks to what upstream does.
 
 use crate::component::{ComponentDefinitionInner, ComponentInstanceInner};
+use crate::eval::{eval_expression, load_property, EvalContext};
+use crate::globals::GlobalStorage;
 use crate::instance::{Instance, RepeaterOrConditional, SubComponentInstance};
 use crate::Value;
 use i_slint_compiler::langtype::Type as LangType;
 use i_slint_compiler::llr;
-use i_slint_core::item_tree::ItemTreeVTable;
+use i_slint_core::item_tree::{ItemRc, ItemTreeVTable};
+use i_slint_core::items::FocusReason;
+use i_slint_core::model::{Model, ModelChangeListener, ModelChangeListenerBox, ModelRc};
 use i_slint_core::window::{WindowAdapterRc, WindowInner};
 use smol_str::SmolStr;
 use std::cell::{Cell, OnceCell, RefCell};
@@ -20,6 +24,28 @@ use vtable::VRc;
 type Handler = Rc<dyn Fn(&[Value]) -> Value>;
 /// A global's name ("" for the component itself) and a member's, normalised.
 type Key = (SmolStr, SmolStr);
+
+thread_local!(static MUTE: Cell<bool> = const { Cell::new(false) });
+
+/// Whether `changed` handlers do nothing: a tree is being put back as it was, which is no change.
+pub(crate) fn is_mute() -> bool {
+    MUTE.get()
+}
+
+struct Muted;
+
+impl Muted {
+    fn new() -> Muted {
+        MUTE.set(true);
+        Muted
+    }
+}
+
+impl Drop for Muted {
+    fn drop(&mut self) {
+        MUTE.set(false);
+    }
+}
 
 /// What a `ComponentInstance` holds: its elements, or what's kept of them.
 pub struct Slot {
@@ -40,7 +66,19 @@ struct Asleep {
     /// What the program set since, in order of each one's last set.
     late: Vec<Key>,
     tree: Saved,
-    globals: Vec<(usize, Vec<(u32, Value)>)>,
+    globals: Vec<SavedGlobal>,
+}
+
+struct SavedGlobal {
+    index: usize,
+    properties: Vec<(u32, Value)>,
+    changes: Vec<(u32, Value)>,
+}
+
+impl SavedGlobal {
+    fn each_value(&mut self, to: fn(&mut Value)) {
+        self.properties.iter_mut().chain(&mut self.changes).for_each(|(_, v)| to(v));
+    }
 }
 
 /// One sub-component's own state: what its elements were set to, as far as it isn't computed.
@@ -49,33 +87,98 @@ struct Saved {
     properties: Vec<(u32, Value)>,
     natives: Vec<(u32, &'static str, Value)>,
     subs: Vec<(u32, Saved)>,
-    rows: Vec<(u32, Vec<(u32, Saved)>)>,
+    rows: Vec<(u32, Rows)>,
+    /// What each `changed` handler last saw. One that sees something else on the way back runs, as it would have in a window that stayed.
+    changes: Vec<(u32, Value)>,
+    /// The item with the keyboard, of an item tree's root.
+    focus: Option<u32>,
+}
+
+/// The rows of a `for` (or the one of an `if`, without a model).
+struct Rows {
+    model: Option<Value>,
+    moves: Option<ModelChangeListenerBox<Moves>>,
+    rows: Vec<(u32, Saved)>,
+}
+
+impl Rows {
+    /// Which saved row is at each place of `now`, the model it has on the way back. None when its rows aren't the ones that were saved.
+    fn places(&self, now: &Value) -> Option<Vec<Option<u32>>> {
+        let as_they_were = || self.rows.last().map(|(r, _)| (0..=*r).map(Some).collect::<Vec<_>>());
+        match (&self.model, now) {
+            (None, _) => as_they_were(),
+            (Some(Value::Model(before)), Value::Model(now)) if before == now => {
+                self.moves.as_ref().map(|m| m.0.borrow().clone())
+            }
+            // An array in the .slint file is a new model each time
+            (Some(Value::Model(before)), Value::Model(now)) => before.iter().eq(now.iter()).then(as_they_were)?,
+            (Some(before), now) => (before == now).then(as_they_were)?,
+        }
+    }
+}
+
+/// Follows a model whose rows move while the window is away: which row each one was, None for a new one.
+struct Moves(RefCell<Vec<Option<u32>>>);
+
+impl Moves {
+    fn follow(model: &ModelRc<Value>) -> ModelChangeListenerBox<Moves> {
+        let moves = ModelChangeListenerBox::new(Moves(RefCell::new((0..model.row_count() as u32).map(Some).collect())));
+        model.model_tracker().attach_peer(moves.as_ref().model_peer());
+        moves
+    }
+}
+
+/// As `RepeaterTracker` does with the elements of a window that stayed.
+impl ModelChangeListener for Moves {
+    fn row_changed(self: Pin<&Self>, _: usize) {}
+    fn row_added(self: Pin<&Self>, index: usize, count: usize) {
+        let mut rows = self.0.borrow_mut();
+        let index = index.min(rows.len());
+        rows.splice(index..index, std::iter::repeat_n(None, count));
+    }
+    fn row_removed(self: Pin<&Self>, index: usize, count: usize) {
+        let mut rows = self.0.borrow_mut();
+        let len = rows.len();
+        rows.drain(index.min(len)..(index + count).min(len));
+    }
+    fn reset(self: Pin<&Self>) {
+        self.0.borrow_mut().clear();
+    }
 }
 
 impl Saved {
     fn is_empty(&self) -> bool {
-        self.properties.is_empty() && self.natives.is_empty() && self.subs.is_empty() && self.rows.is_empty()
+        self.properties.is_empty() && self.natives.is_empty() && self.subs.is_empty() && self.rows.is_empty() && self.changes.is_empty() && self.focus.is_none()
     }
 
-    /// Texts of its own and no spare room: a shared one would hold on to the memory of the document it came with.
-    fn own(&mut self) {
-        self.properties.iter_mut().for_each(|(_, v)| own(v));
-        self.natives.iter_mut().for_each(|(_, _, v)| own(v));
-        self.subs.iter_mut().for_each(|(_, s)| s.own());
-        self.rows.iter_mut().flat_map(|(_, r)| r).for_each(|(_, s)| s.own());
+    fn each_value(&mut self, to: fn(&mut Value)) {
+        self.properties.iter_mut().chain(&mut self.changes).for_each(|(_, v)| to(v));
+        self.natives.iter_mut().for_each(|(_, _, v)| to(v));
+        self.children().for_each(|s| s.each_value(to));
+    }
+
+    fn children(&mut self) -> impl Iterator<Item = &mut Saved> {
+        self.subs.iter_mut().chain(self.rows.iter_mut().flat_map(|(_, r)| &mut r.rows)).map(|(_, s)| s)
+    }
+
+    /// Without the room the lists have to spare.
+    fn shrink(&mut self) {
         self.properties = self.properties.drain(..).collect::<Vec<_>>();
         self.properties.shrink_to_fit();
         self.natives.shrink_to_fit();
+        self.changes.shrink_to_fit();
+        self.children().for_each(Saved::shrink);
         self.subs.shrink_to_fit();
         self.rows.shrink_to_fit();
     }
 
     fn count(&self) -> usize {
         self.properties.len() + self.natives.len() + self.subs.iter().map(|(_, s)| s.count()).sum::<usize>()
-            + self.rows.iter().flat_map(|(_, r)| r).map(|(_, s)| s.count()).sum::<usize>()
+            + self.rows.iter().flat_map(|(_, r)| &r.rows).map(|(_, s)| s.count()).sum::<usize>()
     }
 }
 
+/// Texts of its own: a shared one would hold on to the memory of the document it came with.
 fn own(value: &mut Value) {
     match value {
         Value::String(s) => *s = s.as_str().into(),
@@ -83,6 +186,15 @@ fn own(value: &mut Value) {
             s.0 = s.0.drain(..).map(|(k, mut v)| { own(&mut v); (SmolStr::new(k.as_str()), v) }).collect::<Vec<_>>();
             s.0.shrink_to_fit();
         }
+        _ => {}
+    }
+}
+
+/// A picture on the graphics card keeps the card open.
+fn forget_texture(value: &mut Value) {
+    match value {
+        Value::Image(image) if matches!(<&i_slint_core::graphics::ImageInner>::from(&*image), i_slint_core::graphics::ImageInner::WGPUTexture(_)) => *image = Default::default(),
+        Value::Struct(s) => s.0.iter_mut().for_each(|(_, v)| forget_texture(v)),
         _ => {}
     }
 }
@@ -221,6 +333,8 @@ impl Slot {
             return Err("a popup is open".into());
         }
         self.property_type("");
+        // What has changed until now is over before the values are looked at
+        window.ensure_tree_instantiated();
         let live = self.live().ok_or("asleep")?;
         let definition = live.definition();
         let mut values = HashMap::new();
@@ -237,14 +351,12 @@ impl Slot {
             }
         }
         let instance = live.vrc();
-        let mut tree = save_sub(&instance.root_sub_component, None);
-        tree.own();
+        let focused = window.focus_item.borrow().upgrade();
+        let mut tree = save_instance(instance, None, focused.as_ref());
         let mut globals = save_globals(instance);
-        globals.iter_mut().flat_map(|(_, all)| all).for_each(|(_, v)| own(v));
-        values.values_mut().for_each(own);
-        let count = tree.count() + globals.iter().map(|g| g.1.len()).sum::<usize>();
+        let count = tree.count() + globals.iter().map(|g| g.properties.len()).sum::<usize>();
+        drop(focused);
         drop(live);
-        *self.asleep.borrow_mut() = Some(Asleep { definition: keep_definition.then_some(definition), values, late: Vec::new(), tree, globals });
         let gone = self.live.borrow_mut().take();
         if let Some(gone) = &gone {
             let strong = VRc::strong_count(gone.vrc());
@@ -253,7 +365,24 @@ impl Slot {
             }
         }
         drop(gone);
+        let definition = keep_definition.then_some(definition);
+        i_slint_core::properties::telescope_free_kept_nodes();
+        // Only now that the elements are gone: among them each text would hold a page of its own
+        tree.each_value(own);
+        tree.shrink();
+        globals.iter_mut().for_each(|g| g.each_value(own));
+        values.values_mut().for_each(own);
+        *self.asleep.borrow_mut() = Some(Asleep { definition, values, late: Vec::new(), tree, globals });
         Ok(count)
+    }
+
+    /// Lets go of the pictures on the graphics card among what's kept, before the card itself goes.
+    pub(crate) fn forget_textures(&self) {
+        if let Some(asleep) = self.asleep.borrow_mut().as_mut() {
+            asleep.values.values_mut().for_each(forget_texture);
+            asleep.tree.each_value(forget_texture);
+            asleep.globals.iter_mut().for_each(|g| g.each_value(forget_texture));
+        }
     }
 
     /// Builds the tree again as it was. `definition` is needed when sleep() didn't keep it.
@@ -278,6 +407,7 @@ impl Slot {
             ms
         };
         self.waking.set(true);
+        let muted = Muted::new();
         let live = definition.create_with_existing_window(adapter.clone());
         times.create = lap();
         for ((global, name), handler) in self.callbacks.borrow().iter() {
@@ -288,19 +418,29 @@ impl Slot {
         restore_globals(live.vrc(), &globals);
         restore_instance(live.vrc(), &tree);
         times.restore = lap();
-        // Change handlers run on what was just restored; a second pass puts back whatever they moved
+        // An `init` runs on what was just restored; a second pass puts back whatever they moved
         WindowInner::from_pub(adapter.window()).ensure_tree_instantiated();
         restore_globals(live.vrc(), &globals);
         restore_instance(live.vrc(), &tree);
+        WindowInner::from_pub(adapter.window()).ensure_tree_instantiated();
         times.settle = lap();
         *self.live.borrow_mut() = Some(live.clone());
         let asleep = self.asleep.borrow_mut().take().ok_or("woken twice")?;
+        // A list the program changed in place is already as it is now, and nobody told the handlers
+        let mut missed = Vec::new();
+        changed_globals(&live.vrc().globals, &globals, &mut missed);
+        changed_instance(live.vrc(), &tree, &mut missed);
+        drop(muted);
+        missed.into_iter().for_each(|handler| handler());
         for k in &asleep.late {
             if let Some(v) = asleep.values.get(k) {
                 let _ = if k.0.is_empty() { live.set_property(&k.1, v.clone()) } else { live.set_global_property(&k.0, &k.1, v.clone()) };
             }
         }
         WindowInner::from_pub(adapter.window()).ensure_tree_instantiated();
+        if let Some(item) = focused_item(live.vrc(), &tree) {
+            WindowInner::from_pub(adapter.window()).set_focus_item(&item, true, FocusReason::Programmatic);
+        }
         self.waking.set(false);
         times.late = lap();
         Ok(times)
@@ -313,9 +453,11 @@ fn same(a: &Value, b: &Value) -> bool {
 
 fn save_properties<I: From<usize>>(properties: &typed_index_collections::TiSlice<I, crate::erased::SubComponentProperty>, skip: &[usize]) -> Vec<(u32, Value)> {
     properties.raw.iter().enumerate()
-        .filter(|(i, p)| !skip.contains(i) && p.as_ref().telescope_is_free())
-        .map(|(i, p)| (i as u32, p.as_ref().get()))
-        .filter(|(_, v)| !matches!(v, Value::Void))
+        .filter(|(i, _)| !skip.contains(i))
+        // Read first: a value that was animated is only free once it's read after the animation's end
+        .map(|(i, p)| (i as u32, p.as_ref().get(), p.as_ref().telescope_is_free()))
+        .filter(|(_, v, free)| *free && !matches!(v, Value::Void))
+        .map(|(i, v, _)| (i, v))
         .collect()
 }
 
@@ -335,7 +477,13 @@ fn native_state(class: &str) -> &'static [&'static str] {
     }
 }
 
-fn save_sub(sub: &Pin<Rc<SubComponentInstance>>, repeated: Option<&llr::RepeatedElement>) -> Saved {
+fn save_instance(instance: &VRc<ItemTreeVTable, Instance>, repeated: Option<&llr::RepeatedElement>, focused: Option<&ItemRc>) -> Saved {
+    let mut out = save_sub(&instance.root_sub_component, repeated, focused);
+    out.focus = focused.filter(|f| VRc::ptr_eq(f.item_tree(), &VRc::into_dyn(instance.clone()))).map(|f| f.index());
+    out
+}
+
+fn save_sub(sub: &Pin<Rc<SubComponentInstance>>, repeated: Option<&llr::RepeatedElement>, focused: Option<&ItemRc>) -> Saved {
     let unit = &sub.compilation_unit;
     let sc = &unit.sub_components[sub.sub_component_idx];
     let skip: Vec<usize> = repeated.map(|r| r.index_prop.into_iter().chain(r.data_prop).map(usize::from).collect()).unwrap_or_default();
@@ -347,20 +495,36 @@ fn save_sub(sub: &Pin<Rc<SubComponentInstance>>, repeated: Option<&llr::Repeated
             }
         }
     }
+    if !sc.change_callbacks.is_empty() {
+        let ctx = EvalContext::new(sub.clone());
+        out.changes = sc.change_callbacks.iter().enumerate().map(|(i, (target, _))| (i as u32, load_property(&ctx, target))).collect();
+    }
     for (i, nested) in sub.sub_components.iter().enumerate() {
-        let s = save_sub(nested, None);
+        let s = save_sub(nested, None, focused);
         if !s.is_empty() {
             out.subs.push((i as u32, s));
         }
     }
     for (i, rep) in sub.repeaters.iter().enumerate() {
         let element = &sc.repeated.raw[i];
-        let rows = rows_of(rep).into_iter().map(|(row, inst)| (row, save_sub(&inst.root_sub_component, Some(element)))).filter(|(_, s)| !s.is_empty()).collect::<Vec<_>>();
+        let rows = rows_of(rep).into_iter().map(|(row, inst)| (row, save_instance(&inst, Some(element), focused))).filter(|(_, s)| !s.is_empty()).collect::<Vec<_>>();
         if !rows.is_empty() {
-            out.rows.push((i as u32, rows));
+            let model = model_of(sub, i);
+            let moves = if let Some(Value::Model(m)) = &model { Some(Moves::follow(m)) } else { None };
+            out.rows.push((i as u32, Rows { model, moves, rows }));
         }
     }
     out
+}
+
+/// What a `for` goes over, None for an `if`.
+fn model_of(sub: &Pin<Rc<SubComponentInstance>>, repeater: usize) -> Option<Value> {
+    if sub.repeaters.raw[repeater].is_conditional() {
+        return None;
+    }
+    let unit = &sub.compilation_unit;
+    let expr = unit.code(&unit.sub_components[sub.sub_component_idx].repeated.raw[repeater].model);
+    Some(eval_expression(&mut EvalContext::new(sub.clone()), &expr.get()))
 }
 
 fn rows_of(rep: &RepeaterOrConditional) -> Vec<(u32, VRc<ItemTreeVTable, Instance>)> {
@@ -368,18 +532,87 @@ fn rows_of(rep: &RepeaterOrConditional) -> Vec<(u32, VRc<ItemTreeVTable, Instanc
     rep.instances_vec().into_iter().enumerate().map(|(i, inst)| ((start + i) as u32, inst)).collect()
 }
 
-fn save_globals(instance: &VRc<ItemTreeVTable, Instance>) -> Vec<(usize, Vec<(u32, Value)>)> {
-    let count = instance.root_sub_component.compilation_unit.globals.len();
-    (0..count).filter_map(|i| {
-        let g = instance.globals.get(i.into())?;
-        (g.native.is_none()).then(|| (i, save_properties(&g.properties, &[])))
+/// The elements of each saved row that is still there, wherever it is now.
+fn same_rows<'a>(sub: &Pin<Rc<SubComponentInstance>>, saved: &'a Saved) -> Vec<(VRc<ItemTreeVTable, Instance>, &'a Saved)> {
+    let mut out = Vec::new();
+    for (i, rows) in &saved.rows {
+        let Some(rep) = sub.repeaters.raw.get(*i as usize) else { continue };
+        let Some(places) = rows.places(&model_of(sub, *i as usize).unwrap_or(Value::Void)) else { continue };
+        for (row, inst) in rows_of(rep) {
+            let was = places.get(row as usize).copied().flatten();
+            out.extend(was.and_then(|was| rows.rows.iter().find(|(r, _)| *r == was)).map(|(_, s)| (inst, s)));
+        }
+    }
+    out
+}
+
+fn save_globals(instance: &VRc<ItemTreeVTable, Instance>) -> Vec<SavedGlobal> {
+    let unit = &instance.root_sub_component.compilation_unit;
+    (0..unit.globals.len()).filter_map(|index| {
+        let g = instance.globals.get(index.into())?;
+        let changes = unit.globals.raw[index].change_callbacks.iter().enumerate().map(|(i, (p, _))| (i as u32, Pin::as_ref(&g.properties[*p]).get()));
+        g.native.is_none().then(|| SavedGlobal { index, properties: save_properties(&g.properties, &[]), changes: changes.collect() })
     }).collect()
 }
 
-fn restore_globals(instance: &VRc<ItemTreeVTable, Instance>, saved: &[(usize, Vec<(u32, Value)>)]) {
-    for (i, values) in saved {
-        let Some(g) = instance.globals.get((*i).into()) else { continue };
-        for (p, v) in values {
+/// A `changed` handler, ready to run.
+type Handle = Box<dyn FnOnce()>;
+
+/// The handlers of globals whose property isn't what they last saw.
+fn changed_globals(storage: &Rc<GlobalStorage>, saved: &[SavedGlobal], out: &mut Vec<Handle>) {
+    for s in saved {
+        let Some(g) = storage.get(s.index.into()) else { continue };
+        let unit = g.compilation_unit.clone();
+        for ((_, before), (p, expr)) in s.changes.iter().zip(unit.globals.raw[s.index].change_callbacks.iter()) {
+            if Pin::as_ref(&g.properties[*p]).get() != *before {
+                let (storage, unit, code) = (Rc::downgrade(storage), unit.clone(), unit.code(expr));
+                out.push(Box::new(move || {
+                    eval_expression(&mut EvalContext::for_global(storage, unit), &code.get());
+                }));
+            }
+        }
+    }
+}
+
+fn changed_instance(instance: &VRc<ItemTreeVTable, Instance>, saved: &Saved, out: &mut Vec<Handle>) {
+    changed_sub(&instance.root_sub_component, saved, out);
+}
+
+fn changed_sub(sub: &Pin<Rc<SubComponentInstance>>, saved: &Saved, out: &mut Vec<Handle>) {
+    let unit = &sub.compilation_unit;
+    let handlers = &unit.sub_components[sub.sub_component_idx].change_callbacks;
+    if !saved.changes.is_empty() {
+        let ctx = EvalContext::new(sub.clone());
+        for ((_, before), (target, expr)) in saved.changes.iter().zip(handlers.iter()) {
+            if load_property(&ctx, target) != *before {
+                let (sub, code) = (sub.clone(), unit.code(expr));
+                out.push(Box::new(move || {
+                    eval_expression(&mut EvalContext::new(sub), &code.get());
+                }));
+            }
+        }
+    }
+    for (i, s) in &saved.subs {
+        if let Some(nested) = sub.sub_components.raw.get(*i as usize) {
+            changed_sub(nested, s, out);
+        }
+    }
+    same_rows(sub, saved).iter().for_each(|(inst, s)| changed_instance(inst, s, out));
+}
+
+/// The item that had the keyboard, if its row is still there.
+fn focused_item(instance: &VRc<ItemTreeVTable, Instance>, saved: &Saved) -> Option<ItemRc> {
+    fn below(sub: &Pin<Rc<SubComponentInstance>>, saved: &Saved) -> Option<ItemRc> {
+        let nested = saved.subs.iter().find_map(|(i, s)| below(sub.sub_components.raw.get(*i as usize)?, s));
+        nested.or_else(|| same_rows(sub, saved).iter().find_map(|(inst, s)| focused_item(inst, s)))
+    }
+    saved.focus.map(|index| ItemRc::new(VRc::into_dyn(instance.clone()), index)).or_else(|| below(&instance.root_sub_component, saved))
+}
+
+fn restore_globals(instance: &VRc<ItemTreeVTable, Instance>, saved: &[SavedGlobal]) {
+    for s in saved {
+        let Some(g) = instance.globals.get(s.index.into()) else { continue };
+        for (p, v) in &s.properties {
             if let Some(p) = g.properties.raw.get(*p as usize) {
                 restore_property(p, v);
             }
@@ -416,14 +649,7 @@ fn restore_natives(sub: &Pin<Rc<SubComponentInstance>>, saved: &Saved) {
 }
 
 fn restore_rows(sub: &Pin<Rc<SubComponentInstance>>, saved: &Saved) {
-    for (i, rows) in &saved.rows {
-        let Some(rep) = sub.repeaters.raw.get(*i as usize) else { continue };
-        for (row, inst) in rows_of(rep) {
-            if let Some((_, s)) = rows.iter().find(|(r, _)| *r == row) {
-                restore_instance(&inst, s);
-            }
-        }
-    }
+    same_rows(sub, saved).iter().for_each(|(inst, s)| restore_instance(inst, s));
     for (i, s) in &saved.subs {
         if let Some(nested) = sub.sub_components.raw.get(*i as usize) {
             restore_rows(nested, s);

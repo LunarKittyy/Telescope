@@ -320,13 +320,14 @@ pub async fn async_init_instance_adapter_device_queue_surface(
 
     // Telescope patch: an automatic request takes the card the app has open now, so nothing in Slint holds on to one
     #[cfg(feature = "unstable-wgpu-30")]
-    let requested_graphics_api = match requested_graphics_api {
-        Some(RequestedGraphicsAPI::WGPU30(api::WGPUConfiguration::Automatic(settings))) => {
-            let open = TELESCOPE_CARD.with(|c| c.borrow().clone());
-            Some(RequestedGraphicsAPI::WGPU30(open.unwrap_or(api::WGPUConfiguration::Automatic(settings))))
-        }
-        other => other,
-    };
+    if let (Some(RequestedGraphicsAPI::WGPU30(api::WGPUConfiguration::Automatic(_))), Some(api::WGPUConfiguration::Manual { instance, adapter, device, queue })) =
+        (&requested_graphics_api, TELESCOPE_CARD.with(|c| c.borrow().clone()))
+    {
+        let surface = create_surface(&instance)?;
+        // A renderer keeps its instance while its window is hidden, and the real one keeps every graphics driver loaded
+        let nothing = wgpu::Instance::new(wgpu::InstanceDescriptor { backends: wgpu::Backends::empty(), ..wgpu::InstanceDescriptor::new_without_display_handle() });
+        return Ok((nothing, adapter, device, queue, surface));
+    }
     let (instance, adapter, device, queue, surface) = match requested_graphics_api {
         #[cfg(feature = "unstable-wgpu-30")]
         Some(RequestedGraphicsAPI::WGPU30(api::WGPUConfiguration::Manual {

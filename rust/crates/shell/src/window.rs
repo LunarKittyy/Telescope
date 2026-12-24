@@ -1258,6 +1258,7 @@ impl Window {
     pub(crate) fn housekeeping(self: &Rc<Self>) {
         self.sync_preview_visibility();
         self.watch_focus();
+        crate::asleep::look(self);
         self.paint_preview();
         let now = std::time::Instant::now();
         if now.duration_since(self.tidied.get()) >= TIDY_EVERY {

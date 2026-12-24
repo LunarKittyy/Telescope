@@ -8,7 +8,6 @@ use slint::winit_030::WinitWindowAccessor;
 use slint::ComponentHandle;
 use slint_interpreter::{ComponentInstance, Value};
 use std::cell::{Cell, RefCell};
-use std::future::Future;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -23,6 +22,9 @@ thread_local! {
     static CURTAIN: slint::Timer = slint::Timer::default();
     /// The window that neither moves nor is seen until it's drawn.
     static STILL: RefCell<Option<slint::Weak<ComponentInstance>>> = const { RefCell::new(None) };
+    /// The window or its card couldn't go yet.
+    static PUT_OFF: Cell<bool> = const { Cell::new(false) };
+    static UNSEEN: Cell<bool> = const { Cell::new(false) };
     static CARD_GONE: Cell<bool> = const { Cell::new(false) };
     static SHOWN_AT: Cell<Option<Instant>> = const { Cell::new(None) };
     static NOTED: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
@@ -49,61 +51,117 @@ fn note(part: &'static str, since: Instant) {
     NOTED.with(|n| n.borrow_mut().push((part, since.elapsed().as_secs_f64() * 1e3)));
 }
 
-/// The window was hidden: it goes in a while unless it's opened first. What can't go yet (the card of a stream, a window under an open
-/// Settings) is tried again until it can.
+/// The window was hidden: it goes in a while unless it's opened first.
 pub(crate) fn hidden(window: &Rc<Window>) {
     let Some((after, keep_card)) = setting() else { return };
     let weak = Rc::downgrade(window);
-    WAITING.with(|t| t.start(slint::TimerMode::Repeated, after, move || {
-        if weak.upgrade().is_none_or(|w| put_away(&w, keep_card)) {
-            WAITING.with(|t| t.stop());
+    WAITING.with(|t| t.start(slint::TimerMode::SingleShot, after, move || {
+        if let Some(w) = weak.upgrade() {
+            put_away(&w, keep_card);
         }
     }));
 }
 
-/// Whether there's nothing left to put away.
-fn put_away(window: &Rc<Window>, keep_card: bool) -> bool {
-    let settings_open = crate::settings::window().is_some_and(|s| s.window().is_visible());
-    if window.ui.window().is_visible() {
-        return true;
+/// Looked at with the window's housekeeping: what couldn't go is tried again once nothing holds it any more. A stream that comes while the
+/// window is away opens the card again.
+pub(crate) fn look(window: &Window) {
+    if window.ui.is_asleep() && window.state.borrow().streams.streaming {
+        PUT_OFF.set(true);
     }
-    if settings_open || window.others_open() {
-        return false;
+    if PUT_OFF.get() && held_by(window).is_none() {
+        PUT_OFF.set(false);
+        crate::window::with_window(hidden);
+    }
+}
+
+/// What keeps the hidden window, or the card of one that's away.
+fn held_by(window: &Window) -> Option<&'static str> {
+    if window.ui.is_asleep() {
+        return window.state.borrow().streams.streaming.then_some("the stream");
+    }
+    if windows_over(window) {
+        return Some("another window of Telescope");
+    }
+    (!WindowInner::from_pub(window.ui.window()).active_popups().is_empty()).then_some("an open dialog or menu")
+}
+
+fn windows_over(window: &Window) -> bool {
+    window.others_open() || crate::settings::window().is_some_and(|s| s.window().is_visible())
+}
+
+fn put_away(window: &Rc<Window>, keep_card: bool) {
+    if window.ui.window().is_visible() {
+        return;
+    }
+    if let Some(what) = held_by(window) {
+        log::info!("The hidden window stays until {what} is gone");
+        PUT_OFF.set(true);
+        return;
     }
     let started = Instant::now();
-    let already = window.ui.is_asleep();
-    let streaming = window.state.borrow().streams.streaming;
-    if already && streaming {
-        return false;
-    }
-    crate::settings::put_away();
-    // A start in the tray made a native window nobody saw, and only hiding one lets go of it. Nothing is drawn before the hide
-    if window.ui.window().with_winit_window(|_| ()).is_some() && crate::input::on_wayland(window.ui.window()) {
-        let _ = window.ui.show();
-        let _ = window.ui.hide();
-    }
-    match sleep(window) {
-        Ok(_) if already => {}
-        Ok(kept) => log::info!("The hidden window was put away in {:.1} ms ({kept} values kept, {} KB of the zone left)", started.elapsed().as_secs_f64() * 1e3, telescope_core::zone::held() >> 10),
-        Err(why) => {
-            log::info!("The hidden window stays: {why}");
-            return false;
+    if !window.ui.is_asleep() {
+        crate::settings::put_away();
+        drop_unseen(window);
+        match sleep(window) {
+            Ok(kept) => log::info!("The hidden window was put away in {:.1} ms ({kept} values kept)", started.elapsed().as_secs_f64() * 1e3),
+            Err(why) => return log::warn!("The hidden window stays: {why}"),
         }
     }
-    // Where hiding keeps the native window (Windows, X11) its renderer would keep the card and all it drew
-    if let Err(why) = renderer(window, |r| r.telescope_let_go()) {
-        log::warn!("The hidden window keeps its graphics memory: {why}");
-    }
-    telescope_core::zone::trim();
-    // A stream draws on the same card, so it goes once nothing streams
-    if !keep_card && !streaming && !CARD_GONE.get() {
+    // A stream draws on the same card, and so does a native window that outlived the hiding
+    if window.state.borrow().streams.streaming {
+        PUT_OFF.set(true);
+    } else if !keep_card && !window.ui.window().has_winit_window() {
         window.drop_painter();
+        window.ui.forget_textures();
         CARD_GOES.get().iter().for_each(|goes| goes());
         i_slint_core::graphics::wgpu_30::telescope_set_card(None);
         CARD_GONE.set(true);
     }
     (app_hooks().release_memory)();
-    keep_card || !streaming
+}
+
+/// SLINT_DESTROY_WINDOW_ON_HIDE: hiding a window lets go of the native one and all it drew, which on Wayland is the only way to hide one.
+const DROP_ON_HIDE: &str = "SLINT_DESTROY_WINDOW_ON_HIDE";
+
+/// At the start of the program, before any thread that could read the environment.
+pub fn drop_hidden_windows() {
+    #[cfg(target_os = "linux")]
+    std::env::set_var(DROP_ON_HIDE, "1");
+}
+
+/// The window is about to be hidden. On Windows its native window takes the ones it owns along, so it only goes when none is open.
+pub(crate) fn hiding(window: &Window) {
+    if cfg!(windows) && !windows_over(window) && window.slots_question().is_none() {
+        crate::settings::put_away();
+        std::env::set_var(DROP_ON_HIDE, "1");
+        slint::Timer::single_shot(Duration::ZERO, || std::env::remove_var(DROP_ON_HIDE));
+    }
+}
+
+/// A start in the tray made a native window nobody saw, and only hiding one lets go of it. Wayland draws nothing before the hide and Windows
+/// is told to keep it out of sight; X11 would show it for a moment, so there it stays until it was open once.
+fn drop_unseen(window: &Window) {
+    let slint_window = window.ui.window();
+    let unseen = UNSEEN.replace(false);
+    if !slint_window.has_winit_window() || !(cfg!(windows) && unseen || crate::input::on_wayland(slint_window)) {
+        return;
+    }
+    crate::frame::cloak(&window.ui, true);
+    let _ = window.ui.show();
+    hiding(window);
+    let _ = window.ui.hide();
+}
+
+/// The program starts in the tray.
+pub(crate) fn starts_unseen() {
+    UNSEEN.set(true);
+}
+
+/// The first native window of a start in the tray only exists to be dropped again: it takes no focus and no place in the taskbar.
+#[cfg(windows)]
+pub(crate) fn unseen(attributes: slint::winit_030::winit::window::WindowAttributes) -> slint::winit_030::winit::window::WindowAttributes {
+    use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
+    if UNSEEN.get() { attributes.with_active(false).with_skip_taskbar(true) } else { attributes }
 }
 
 /// Drops the window's elements. Its voice is off until it's back, or a screen reader would hear every status in it as news, and so is its
@@ -128,6 +186,8 @@ fn speak(window: &Window, on: bool) {
 /// Before the window is shown: it's built again if it was put away.
 pub(crate) fn wake(window: &Rc<Window>) {
     WAITING.with(|t| t.stop());
+    PUT_OFF.set(false);
+    drop_unseen(window);
     let started = Instant::now();
     // What's left of an opening that was hidden again before it was drawn
     NOTED.take();
@@ -190,7 +250,7 @@ pub(crate) fn copy(window: &Window, text: &str) {
 }
 
 fn build(window: &Rc<Window>) {
-    match window.compile_again().and_then(|def| telescope_core::zone::with(|| window.ui.wake(Some(def)))) {
+    match window.compile_again().and_then(|def| window.ui.wake(Some(def))) {
         Ok(times) => log::debug!("Building the window again: {times:?}"),
         Err(why) => log::error!("The window couldn't be built again: {why}"),
     }
@@ -206,23 +266,6 @@ pub fn there_and_back(window: &Rc<Window>) -> Result<(), String> {
     if window.ui.is_asleep() { Err("it couldn't be built again".into()) } else { Ok(()) }
 }
 
-fn renderer<T>(window: &Window, then: impl FnOnce(&dyn i_slint_core::renderer::Renderer) -> T) -> T {
-    then(WindowInner::from_pub(window.ui.window()).window_adapter().renderer())
-}
-
-/// A native window that outlived the hiding is drawn on again, on the card the preview uses. A new one gets its surface as it's made.
-fn open_surface(window: &Window) -> Result<(), slint::PlatformError> {
-    let slint_window = window.ui.window();
-    if !slint_window.has_winit_window() {
-        return Ok(());
-    }
-    let native = std::pin::pin!(slint_window.winit_window()).poll(&mut std::task::Context::from_waker(std::task::Waker::noop()));
-    match native {
-        std::task::Poll::Ready(native) => renderer(window, |r| r.telescope_open(Box::new(native?), slint_window.size())),
-        std::task::Poll::Pending => Ok(()),
-    }
-}
-
 fn bring_back(window: &Rc<Window>, started: Instant) {
     let card_gone = CARD_GONE.replace(false);
     let early_card = card_gone.then(crate::preview::begin_wgpu_backend).flatten();
@@ -235,9 +278,6 @@ fn bring_back(window: &Rc<Window>, started: Instant) {
             Some(painter) => window.use_painter(painter),
             None => window.use_default_painter(),
         }
-    }
-    if let Err(why) = open_surface(window) {
-        log::error!("The window has nothing to draw on: {why}");
     }
     note("card", started);
 }

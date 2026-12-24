@@ -235,6 +235,7 @@ impl Window {
     }
 
     fn hide_window(&self) {
+        crate::asleep::hiding(self);
         let _ = self.ui.hide();
         self.sync_preview_visibility();
         self.report_shown();
@@ -266,6 +267,8 @@ impl Window {
             let _ = self.ui.show();
             crate::frame::dress(&self.ui);
             self.ui.window().set_minimized(true);
+        } else {
+            crate::asleep::starts_unseen();
         }
         self.report_shown();
         self.housekeeping();
@@ -315,6 +318,7 @@ impl Window {
                 + " " + &tr("Right-click the tray icon to quit.");
             self.state.borrow_mut().effects.push(Effect::Notify { title: tr("Telescope is still running"), body, urgent: false });
         }
+        crate::asleep::hiding(self);
         // Hidden after this returns; the plugins hear it then
         let weak = Rc::downgrade(self);
         slint::Timer::single_shot(std::time::Duration::ZERO, move || {

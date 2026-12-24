@@ -50,21 +50,6 @@ impl<T: RendererSealed> Renderer for T {}
 /// trait is not exported in the public API, it is not possible for the
 /// users to re-implement these functions.
 pub trait RendererSealed {
-    /// Telescope patch: lets go of the surface, everything drawn for the window and the graphics card while the window is hidden.
-    fn telescope_let_go(&self) -> Result<(), PlatformError> {
-        Ok(())
-    }
-
-    /// Telescope patch: gives a renderer that let go a surface again, on the card of [`crate::graphics::wgpu_30::telescope_set_card`].
-    #[cfg(feature = "unstable-wgpu-30")]
-    fn telescope_open(
-        &self,
-        _window: Box<dyn wgpu_30::DisplayAndWindowHandle + 'static>,
-        _size: crate::api::PhysicalSize,
-    ) -> Result<(), PlatformError> {
-        Ok(())
-    }
-
     /// The cache used by the default implementations of the text related trait functions,
     /// which lay text out through [`crate::textlayout::sharedparley`]. Renderers using
     /// those default implementations return their cache here; with the default `None`,

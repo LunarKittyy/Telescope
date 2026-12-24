@@ -1568,6 +1568,12 @@ impl ComponentInstance {
         self.inner.sleep(keep_definition)
     }
 
+    /// Telescope patch: pictures on the graphics card a put away window kept are dropped, they'd keep the card open.
+    #[doc(hidden)]
+    pub fn forget_textures(&self) {
+        self.inner.forget_textures();
+    }
+
     /// Telescope patch: builds the tree again.
     #[doc(hidden)]
     pub fn wake(&self, definition: Option<ComponentDefinition>) -> Result<crate::hibernate::WakeTimes, String> {
