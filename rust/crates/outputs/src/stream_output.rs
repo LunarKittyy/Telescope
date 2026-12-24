@@ -1730,6 +1730,9 @@ impl StreamOutputPlugin {
         if !self.phone_codecs.is_empty() && !self.phone_codecs.iter().any(|c| c == FORMAT_H264) {
             self.format = FORMAT_MJPEG; // a preset without a format can't ask this phone for Light
         }
+        if !was_on && self.overdrive {
+            host.clear_issue(Some("overdrive"), None);
+        }
         if was_on != self.overdrive && self.sizes.enabled {
             self.relist(self.pending_resolution_text.as_deref().and_then(parse_size_label).or(shown));
             self.pending_resolution_text = self.sizes.current().map(|(w, h)| size_label(w, h));
