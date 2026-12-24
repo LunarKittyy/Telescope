@@ -611,7 +611,8 @@ fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     textureStore(fit, o, 0, line);
     textureStore(fit, o, 1, vec4<f32>(trust, m, 0.0, 0.0));
-    textureStore(room, o, vec4<f32>(1.0 - data[frame.work + here(o)].x, 0.0, 0.0, 1.0));
+    // A third of a person in a pixel is already too much for a blur of the room
+    textureStore(room, o, vec4<f32>(max(1.0 - 3.0 * data[frame.work + here(o)].x, 0.0), 0.0, 0.0, 1.0));
 }
 
 // Colours that are plainly the wall's or the person's, multiplied by how plainly, with that in w: the small pictures the edge's own colours come from

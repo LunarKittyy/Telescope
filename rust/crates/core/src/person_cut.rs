@@ -719,9 +719,9 @@ impl PersonFinder {
         Some(self.share(Yuv { planes: (&y, &u, &v), size: (w, h), chroma: (w, h) }))
     }
 
-    /// How much of each pixel of the small picture is person, 0 to 255, and its size, for a blur that leaves the person out.
+    /// How far to leave each pixel of the small picture out of a blur of the room, 0 to 255, and its size: a third of a person in it is already too much.
     pub fn person(&self) -> (Vec<u8>, (usize, usize)) {
-        (self.person.iter().map(|m| (m * 255.0 + 0.5) as u8).collect(), self.grid)
+        (self.person.iter().map(|m| ((m * 3.0).min(1.0) * 255.0 + 0.5) as u8).collect(), self.grid)
     }
 }
 
