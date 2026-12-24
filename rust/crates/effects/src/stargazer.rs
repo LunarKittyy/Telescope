@@ -1999,7 +1999,6 @@ impl Plugin for StargazerPlugin {
         Some(FrameStep::Cpu(Box::new(Handoff { shared: self.shared.clone(), feed })))
     }
 
-    /// A run isn't saved, so a restart never begins stacking.
     fn preset_words(&self, saved: &Value) -> String {
         match Mode::ALL.iter().find(|m| saved["mode"] == m.key()).unwrap_or(&Mode::Lucky) {
             Mode::Lucky => tr("Lucky imaging"),
@@ -2017,6 +2016,7 @@ impl Plugin for StargazerPlugin {
         }
     }
 
+    /// A run isn't saved, so a restart never begins stacking.
     fn get_config(&self) -> Value {
         let mut cfg = json!({
             "mode": self.mode.key(), "input": self.input.key(), "frames": self.frames, "keep": self.keep, "interval": self.trail_s,

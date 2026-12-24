@@ -2471,6 +2471,9 @@ msgstr "Ana penceredeki her karta farklı bir renk ver."
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Kutuya kırpmadan veya esnetmeden yayının orijinal şeklini geri ver."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "Süzülme"
 
@@ -3011,6 +3014,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Ayarları, tekrar açtığın zaman için kaydedilir."
 
@@ -3499,6 +3505,9 @@ msgstr "Kağıttaki yazıyı belirginleştir."
 
 msgid "Make the writing stand out"
 msgstr "Yazıları belirginleştir"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "Telescope'u kapatana kadar telefonun Dinamik yerine sabit bir bit hızıyla göndermesini sağlar."
@@ -4317,6 +4326,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Tabelayı bir tablette, telefonda veya başka bir bilgisayarda tarayıcıda aç"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6138,6 +6150,9 @@ msgstr "Başka bir şey yakınlaştırma ve kaydırmayı hareket ettiriyor."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone} üzerinde, Telescope'un yanıt vermesi gereken yerde başka bir şey yanıt veriyor. Orada kapat, sonra tekrar dene."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Bir sorun oluştu. Tanılama bilgilerini kopyala seçeneğinde ayrıntılar yer alır."
 
@@ -6727,6 +6742,12 @@ msgstr "USB'ye geç"
 
 msgid "Switch while held, back on release"
 msgstr "Basılı tutulduğunda değiştir, bırakıldığında geri dön"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "Yoğun formatına geçildi"
@@ -8486,6 +8507,9 @@ msgstr "Telefonun kamerası açılıyor…"
 msgid "Two streams required"
 msgstr "İki yayın gerekli"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "Telefonda okumak istediğin metni yaz veya yapıştır."
 
@@ -8548,6 +8572,9 @@ msgid "Undo"
 msgstr "Geri al"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9268,6 +9295,9 @@ msgstr "Evet, {level}"
 
 msgid "You"
 msgstr "Sen"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "En son sürüme sahipsin."

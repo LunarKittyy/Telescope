@@ -2468,6 +2468,9 @@ msgstr "メイン ウィンドウの各カードに異なる色を付けます�
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "切り抜きや伸縮をせず、枠をストリームの元の形状に戻します。"
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "グライド"
 
@@ -3005,6 +3008,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "プラグインの設定は、再度オンにしたときのために保存されます。"
 
@@ -3493,6 +3499,9 @@ msgstr "用紙の文字を読みやすくくっきりさせます。"
 
 msgid "Make the writing stand out"
 msgstr "文字をくっきり強調"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "ダイナミックの代わりに、Telescopeを閉じるまでスマートフォンが一定のビットレートで送るようにします。"
@@ -4308,6 +4317,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "タブレット、スマートフォン、または別のコンピューターのブラウザーでサインを開きます"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6126,6 +6138,9 @@ msgstr "他の機能がズームとパンを制御しています。"
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone}で別のアプリがTelescopeの代わりに応答しています。そちらのアプリを閉じてから、もう一度お試しください。"
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "問題が発生しました。詳細は「診断情報をコピー」で確認できます。"
 
@@ -6712,6 +6727,12 @@ msgstr "USBに切り替え"
 
 msgid "Switch while held, back on release"
 msgstr "押している間切り替え、離すと戻す"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "「高品質」に切り替えました"
@@ -8468,6 +8489,9 @@ msgstr "スマートフォンのカメラをオンにしています…"
 msgid "Two streams required"
 msgstr "2つのストリームが必要です"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "スマートフォンで読みたいテキストを入力または貼り付けます。"
 
@@ -8530,6 +8554,9 @@ msgid "Undo"
 msgstr "元に戻す"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9250,6 +9277,9 @@ msgstr "あり（{level}）"
 
 msgid "You"
 msgstr "自分"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "最新バージョンを使用しています。"

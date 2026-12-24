@@ -89,6 +89,13 @@ struct Entry {
     gone: Option<bool>,
     /// The sections that were switched off.
     aside: Preset,
+    before: Option<Before>,
+}
+
+/// What Update in the window replaced: each section as it was, and which entry was in use with what its plugins took.
+struct Before {
+    sections: Preset,
+    used: Option<(u32, Map<String, Value>)>,
 }
 
 impl Entry {
@@ -109,6 +116,8 @@ struct Editing {
     /// The picked entry.
     id: u32,
     renaming: bool,
+    /// The name in the box so far.
+    typed: String,
     problem: String,
     says: String,
 }
@@ -151,7 +160,7 @@ impl PresetsPlugin {
 
     fn entry(&mut self, preset: Preset) -> Entry {
         self.next_id += 1;
-        Entry { id: self.next_id, preset, gone: None, aside: Preset::new() }
+        Entry { id: self.next_id, preset, gone: None, aside: Preset::new(), before: None }
     }
 
     fn is_in_use(&self, name: &str) -> bool {
@@ -191,14 +200,37 @@ impl PresetsPlugin {
 
     /// The current settings go in a preset, for the plugins it has.
     fn update(&mut self, host: &mut dyn Host, at: usize) {
+        let used = self.in_use.as_ref().and_then(|u| Some((self.entries[self.index(&u.name)?].id, u.took.clone())));
+        // Only the window can undo it, and the first Update's settings are the ones to go back to
+        let mut before = self.editing.as_ref().map(|_| self.entries[at].before.take().unwrap_or(Before { sections: Preset::new(), used }));
         for section in host.preset_plugins() {
-            if let Some(saved) = self.entries[at].preset.get_mut(key_of(&section)) {
+            let key = key_of(&section);
+            if let Some(saved) = self.entries[at].preset.get_mut(key) {
                 if let Some(cfg) = host.preset_update(&section, saved) {
-                    *saved = cfg;
+                    let old = std::mem::replace(saved, cfg);
+                    if let Some(before) = &mut before {
+                        before.sections.entry(key).or_insert(old);
+                    }
                 }
             }
         }
+        self.entries[at].before = before;
         self.in_use = Some(InUse { name: self.entries[at].name().into(), ..Default::default() });
+        self.presets_changed(host);
+    }
+
+    /// Takes back the window's Updates of a preset. The one that was in use before is again, unless another has been picked since.
+    fn undo_update(&mut self, host: &mut dyn Host, at: usize) {
+        let Some(before) = self.entries[at].before.take() else { return };
+        let entry = &mut self.entries[at];
+        for (key, old) in before.sections {
+            if let Some(section) = entry.preset.get_mut(&key).or(entry.aside.get_mut(&key)) {
+                *section = old;
+            }
+        }
+        if self.is_in_use(self.entries[at].name()) {
+            self.in_use = before.used.and_then(|(id, took)| Some(InUse { name: self.kept().find(|e| e.id == id)?.name().into(), took }));
+        }
         self.presets_changed(host);
     }
 
@@ -334,7 +366,7 @@ impl PresetsPlugin {
         let used = self.in_use.as_ref().map_or("", |u| u.name.as_str());
         json!({
             "current-at": names.iter().position(|n| n == used).map_or(-1, |i| i as i64),
-            "current-name": used, "changed-since": self.changed, "update-text": tr("Update {name}").field("name", used),
+            "current-name": used, "in-use-text": tr("Preset: {name}").field("name", used), "changed-since": self.changed, "update-text": tr("Update {name}").field("name", used),
             "longest": names.iter().max_by_key(|n| n.chars().count()).cloned().unwrap_or_default(),
             "names": names,
         })
@@ -447,6 +479,8 @@ impl PresetsPlugin {
             props["picked"] = json!(rows.iter().position(|i| *i == at));
             props["picked-name"] = json!(e.name());
             props["picked-gone"] = json!(e.gone.is_some());
+            // Changed since the last Update, that button is Update again
+            props["can-undo"] = json!(e.before.is_some() && !(self.changed && self.is_in_use(e.name())));
             props["can-update"] = json!(self.changed || !self.is_in_use(e.name()));
             props["for-all"] = json!(all.len());
             props["parts"] = json!(own.into_iter().chain(all).collect::<Vec<_>>());
@@ -456,7 +490,7 @@ impl PresetsPlugin {
 
     fn open_window(&mut self, host: &mut dyn Host) {
         let Some(id) = self.kept().find(|e| self.is_in_use(e.name())).or_else(|| self.kept().next()).map(|e| e.id) else { return };
-        self.editing = Some(Editing { id, renaming: false, problem: String::new(), says: String::new() });
+        self.editing = Some(Editing { id, renaming: false, typed: String::new(), problem: String::new(), says: String::new() });
         // Shut first: a window that was closed from its own side is still open here
         host.set_ui_props("header", &json!({"window-open": false}));
         let mut props = self.window_props(host);
@@ -465,10 +499,27 @@ impl PresetsPlugin {
     }
 
     fn close_window(&mut self, host: &mut dyn Host) {
+        self.keep_typed(host);
         self.editing = None;
         self.entries.retain(|e| e.gone.is_none());
-        self.entries.iter_mut().for_each(|e| e.aside.clear());
+        self.entries.iter_mut().for_each(|e| (e.aside, e.before) = (Preset::new(), None));
         host.set_ui_props("header", &json!({"window-open": false, "rows": [], "parts": []}));
+    }
+
+    /// Starts typing a name for the picked entry.
+    fn start_renaming(&mut self) {
+        let Some(name) = self.picked().filter(|at| self.entries[*at].gone.is_none()).map(|at| self.entries[at].name().to_string()) else { return };
+        if let Some(editing) = &mut self.editing {
+            (editing.renaming, editing.typed) = (true, name);
+        }
+    }
+
+    /// Something else was done while a name was being typed: the preset gets it if it can.
+    fn keep_typed(&mut self, host: &mut dyn Host) {
+        let Some(at) = self.picked() else { return };
+        let Some(editing) = self.editing.as_mut().filter(|e| std::mem::take(&mut e.renaming)) else { return };
+        let (old, new) = (self.entries[at].name().to_string(), std::mem::take(&mut editing.typed));
+        self.rename(host, &old, &new);
     }
 
     fn on_window(&mut self, host: &mut dyn Host, event: &UiEvent) {
@@ -476,6 +527,15 @@ impl PresetsPlugin {
         let text = event.args.first().and_then(Value::as_str).unwrap_or("");
         let row = number(0).and_then(|row| self.by_age().get(row).copied());
         let picked = self.picked();
+        if event.callback == "name-typed" {
+            if let Some(editing) = self.editing.as_mut().filter(|e| e.renaming) {
+                editing.typed = text.into();
+            }
+            return;
+        }
+        if !matches!(event.callback.as_str(), "renamed" | "rename-cancelled") {
+            self.keep_typed(host);
+        }
         let Some(editing) = &mut self.editing else { return };
         editing.says.clear();
         let was_renaming = std::mem::take(&mut editing.renaming);
@@ -502,20 +562,23 @@ impl PresetsPlugin {
             ("undo-clicked", Some(at)) => return self.undelete(host, at),
             ("copy-clicked", Some(at)) => return self.copy(host, at),
             ("update-picked", Some(at)) => return self.update(host, at),
+            ("undo-update", Some(at)) => return self.undo_update(host, at),
             ("new-clicked", _) => {
                 let name = self.unused_name();
                 self.save(host, &name);
                 if let (Some(editing), Some(entry)) = (&mut self.editing, self.entries.last()) {
-                    (editing.id, editing.renaming) = (entry.id, true);
+                    editing.id = entry.id;
                 }
+                self.start_renaming();
             }
-            ("rename-clicked", Some(at)) => editing.renaming = self.entries[at].gone.is_none(),
+            ("rename-clicked", _) => self.start_renaming(),
             ("renamed", Some(at)) if was_renaming => {
                 let (old, new) = (self.entries[at].name().to_string(), clean(text));
-                if new != old && self.index(&new).is_some() {
+                let taken = new != old && self.index(&new).is_some();
+                if new.is_empty() || taken {
                     if let Some(editing) = &mut self.editing {
-                        (editing.renaming, editing.problem) = (true, tr("Another preset has this name"));
-                        editing.says = editing.problem.clone();
+                        editing.problem = if taken { tr("Another preset has this name") } else { tr("Type a name") };
+                        (editing.renaming, editing.typed, editing.says) = (true, text.into(), editing.problem.clone());
                     }
                 } else {
                     self.rename(host, &old, &new);
@@ -592,7 +655,13 @@ impl Plugin for PresetsPlugin {
                 return;
             }
             let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
-            let changed: usize = self.entries.iter_mut().flat_map(|e| e.preset.values_mut()).map(|section| follow_source(section, old, new)).sum();
+            let kept = self.entries.iter_mut().flat_map(|e| {
+                let Entry { preset, aside, before, .. } = e;
+                let (sections, took) = before.as_mut().map(|b| (b.sections.values_mut(), b.used.iter_mut().flat_map(|(_, took)| took.values_mut()))).unzip();
+                preset.values_mut().chain(aside.values_mut()).chain(sections.into_iter().flatten()).chain(took.into_iter().flatten())
+            });
+            let took = self.in_use.iter_mut().flat_map(|u| u.took.values_mut());
+            let changed: usize = kept.chain(took).map(|section| follow_source(section, old, new)).sum();
             if changed > 0 {
                 host.schedule_save();
             }

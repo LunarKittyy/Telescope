@@ -2462,6 +2462,9 @@ msgstr ""
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr ""
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr ""
 
@@ -3002,6 +3005,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr ""
 
@@ -3489,6 +3495,9 @@ msgid "Make the writing on the sheet stand out."
 msgstr ""
 
 msgid "Make the writing stand out"
+msgstr ""
+
+msgid "Makes a second preset with the same settings."
 msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
@@ -4308,6 +4317,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr ""
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6129,6 +6141,9 @@ msgstr ""
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr ""
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr ""
 
@@ -6717,6 +6732,12 @@ msgid "Switch to USB"
 msgstr ""
 
 msgid "Switch while held, back on release"
+msgstr ""
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
 msgstr ""
 
 msgid "Switched to Heavy"
@@ -8445,6 +8466,9 @@ msgstr ""
 msgid "Two streams required"
 msgstr ""
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr ""
 
@@ -8507,6 +8531,9 @@ msgid "Undo"
 msgstr ""
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9226,6 +9253,9 @@ msgid "Yes, {level}"
 msgstr ""
 
 msgid "You"
+msgstr ""
+
+msgid "You can undo it until you close this window."
 msgstr ""
 
 msgid "You have the latest version."

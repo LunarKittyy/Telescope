@@ -2471,6 +2471,9 @@ msgstr "मुख्य विंडो के हर कार्ड को ए
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "बिना काटे या खींचे, बॉक्स को वापस स्ट्रीम का असली आकार दें."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "ग्लाइड"
 
@@ -3011,6 +3014,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "इसकी सेटिंग्स तब के लिए सेव रहती हैं जब आप इसे वापस चालू करते हैं."
 
@@ -3499,6 +3505,9 @@ msgstr "पन्ने पर लिखे अक्षरों को सा�
 
 msgid "Make the writing stand out"
 msgstr "लिखावट को साफ़ दिखाएं"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "डाइनैमिक की जगह, Telescope बंद होने तक फ़ोन को एक तय बिटरेट पर भेजने देता है."
@@ -4317,6 +4326,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "टैबलेट, फ़ोन या किसी अन्य कंप्यूटर पर ब्राउज़र में साइन खोलें"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6138,6 +6150,9 @@ msgstr "कोई अन्य चीज़ ज़ूम और पैन को
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone} पर कोई और चीज़ वहाँ जवाब दे रही है जहाँ Telescope को देना चाहिए. उसे वहाँ बंद करें, फिर दोबारा कोशिश करें."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "कुछ गड़बड़ हो गई. विवरण 'डायग्नोस्टिक्स कॉपी करें' में है."
 
@@ -6727,6 +6742,12 @@ msgstr "USB पर स्विच करें"
 
 msgid "Switch while held, back on release"
 msgstr "दबाए रखने पर स्विच करें, छोड़ने पर वापस"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "भारी पर स्विच किया गया"
@@ -8486,6 +8507,9 @@ msgstr "फ़ोन का कैमरा चालू किया जा र
 msgid "Two streams required"
 msgstr "दो स्ट्रीम ज़रूरी हैं"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "फ़ोन पर आप जो पढ़ना चाहते हैं उसे टाइप या पेस्ट करें."
 
@@ -8548,6 +8572,9 @@ msgid "Undo"
 msgstr "वापस लें"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9268,6 +9295,9 @@ msgstr "हां, {level}"
 
 msgid "You"
 msgstr "आप"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "आपके पास सबसे नया वर्शन है."

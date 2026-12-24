@@ -2468,6 +2468,9 @@ msgstr "메인 창의 모든 카드에 서로 다른 색상을 지정해요."
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "자르거나 늘리지 않고 상자를 스트림의 원래 비율로 되돌려요."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "글라이드"
 
@@ -3005,6 +3008,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "설정은 나중에 다시 켤 때를 위해 저장돼요."
 
@@ -3493,6 +3499,9 @@ msgstr "용지의 글씨가 눈에 잘 띄게 해요."
 
 msgid "Make the writing stand out"
 msgstr "글씨 또렷하게 보정"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "동적 대신, Telescope를 닫을 때까지 휴대폰이 일정한 비트레이트로 보내게 해요."
@@ -4308,6 +4317,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "태블릿, 휴대폰 또는 다른 컴퓨터의 브라우저에서 표시 열기"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6126,6 +6138,9 @@ msgstr "다른 기능에서 줌과 팬을 제어하고 있어요."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone}의 다른 앱이 Telescope 대신 응답하고 있어요. {phone}에서 그 앱을 닫고 다시 시도하세요."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "문제가 발생했어요. 자세한 내용은 진단 정보 복사를 확인하세요."
 
@@ -6712,6 +6727,12 @@ msgstr "USB로 전환"
 
 msgid "Switch while held, back on release"
 msgstr "누르고 있는 동안 전환, 떼면 복귀"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "무겁게 포맷으로 전환됨"
@@ -8468,6 +8489,9 @@ msgstr "휴대폰 카메라를 켜는 중…"
 msgid "Two streams required"
 msgstr "두 개의 스트림 필요"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "휴대폰에서 읽을 내용을 입력하거나 붙여넣으세요."
 
@@ -8530,6 +8554,9 @@ msgid "Undo"
 msgstr "실행 취소"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9250,6 +9277,9 @@ msgstr "예, {level}"
 
 msgid "You"
 msgstr "사용자"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "최신 버전을 사용하고 있어요."

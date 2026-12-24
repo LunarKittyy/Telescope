@@ -2468,6 +2468,9 @@ msgstr "Beri setiap kartu di jendela utama warna yang berbeda."
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Kembalikan kotak ke bentuk asli stream, tanpa memotong atau meregangkan."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "Glide"
 
@@ -3005,6 +3008,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Pengaturannya disimpan untuk saat Anda mengaktifkannya kembali."
 
@@ -3493,6 +3499,9 @@ msgstr "Buat tulisan pada lembar lebih jelas."
 
 msgid "Make the writing stand out"
 msgstr "Perjelas tulisan"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "Menggantikan Dinamis, membuat ponsel mengirim dengan bitrate tetap sampai Telescope ditutup."
@@ -4308,6 +4317,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Buka tanda di browser pada tablet, ponsel, atau komputer lain"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6126,6 +6138,9 @@ msgstr "Ada hal lain yang menggerakkan zoom dan geser."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Ada hal lain di {phone} yang menjawab di tempat Telescope seharusnya. Tutup di sana, lalu coba lagi."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Terjadi kesalahan. Salin diagnostik berisi detailnya."
 
@@ -6712,6 +6727,12 @@ msgstr "Beralih ke USB"
 
 msgid "Switch while held, back on release"
 msgstr "Beralih saat ditahan, kembali saat dilepas"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "Beralih ke Berat"
@@ -8468,6 +8489,9 @@ msgstr "Mengaktifkan kamera ponsel…"
 msgid "Two streams required"
 msgstr "Dua stream diperlukan"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "Ketik atau tempel teks yang ingin Anda baca di ponsel."
 
@@ -8530,6 +8554,9 @@ msgid "Undo"
 msgstr "Urungkan"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9250,6 +9277,9 @@ msgstr "Ya, {level}"
 
 msgid "You"
 msgstr "Anda"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "Anda menggunakan versi terbaru."

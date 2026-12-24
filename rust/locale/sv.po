@@ -2470,6 +2470,9 @@ msgstr "Ge varje kort i huvudfönstret en egen färg."
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Ge rutan strömmens ursprungliga form igen, utan att beskära eller sträcka ut."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "Glid"
 
@@ -3010,6 +3013,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Dess inställningar sparas tills du slår på det igen."
 
@@ -3498,6 +3504,9 @@ msgstr "Få texten på arket att synas tydligare."
 
 msgid "Make the writing stand out"
 msgstr "Framhäv texten"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "Gör att telefonen skickar med en jämn bithastighet tills du stänger Telescope, i stället för Dynamisk."
@@ -4316,6 +4325,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Öppna skylten i en webbläsare på en surfplatta, en telefon eller en annan dator"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6137,6 +6149,9 @@ msgstr "Något annat styr zoom och panorering."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Något annat på {phone} svarar där Telescope borde. Stäng det där och försök igen."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Något gick fel. Detaljerna får du med Kopiera diagnostik."
 
@@ -6726,6 +6741,12 @@ msgstr "Byt till USB"
 
 msgid "Switch while held, back on release"
 msgstr "Växla medan tangenten hålls ner, tillbaka när du släpper"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "Bytte till Tung"
@@ -8485,6 +8506,9 @@ msgstr "Slår på telefonens kamera…"
 msgid "Two streams required"
 msgstr "Två strömmar krävs"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "Skriv eller klistra in det du vill läsa på telefonen."
 
@@ -8547,6 +8571,9 @@ msgid "Undo"
 msgstr "Ångra"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9267,6 +9294,9 @@ msgstr "Ja, {level}"
 
 msgid "You"
 msgstr "Du"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "Du har den senaste versionen."

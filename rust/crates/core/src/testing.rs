@@ -160,7 +160,6 @@ pub struct FakeHost {
     pub plugins: Vec<String>,
     /// What share() put in, for shared() to read.
     pub registry: crate::host::Registry,
-    /// What plugin_looks() lists.
     /// What plugin_settings() lists.
     pub settings: Vec<PluginSettings>,
     pub streaming: bool,
@@ -243,6 +242,7 @@ pub struct FakeHost {
     pub reduced_motion: (bool, bool),
     /// The words preset_words() gives for a plugin; its saved settings as text without any.
     pub preset_words: std::collections::BTreeMap<String, String>,
+    /// What plugin_looks() lists.
     pub looks: Vec<crate::host::PluginLook>,
     /// What's on the clipboard: copy_text puts text there unless the clipboard is deaf (Wayland ignores a copy from a window
     /// in the background).

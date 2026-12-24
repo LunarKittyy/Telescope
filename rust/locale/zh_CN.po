@@ -2468,6 +2468,9 @@ msgstr "为主窗口中的每张卡片设置不同的颜色。"
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "将画面框恢复为串流的原始比例，不裁剪也不拉伸。"
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "滑行"
 
@@ -3005,6 +3008,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "其设置已保存，以便在重新开启时使用。"
 
@@ -3493,6 +3499,9 @@ msgstr "让纸面上的字迹更清晰醒目。"
 
 msgid "Make the writing stand out"
 msgstr "让字迹更醒目"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "让手机在关闭 Telescope 前始终以固定码率发送，代替动态码率。"
@@ -4308,6 +4317,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "在平板电脑、手机或另一台电脑上的浏览器中打开提示牌"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6126,6 +6138,9 @@ msgstr "有别的功能正在控制缩放和平移。"
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone} 上有其他程序抢先响应了 Telescope 的连接。请在那里关闭它，然后重试。"
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "出错了。“复制诊断信息”中有详细内容。"
 
@@ -6712,6 +6727,12 @@ msgstr "切换到 USB"
 
 msgid "Switch while held, back on release"
 msgstr "按住时切换，松开时恢复"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "已切换至“完整”"
@@ -8468,6 +8489,9 @@ msgstr "正在开启手机相机…"
 msgid "Two streams required"
 msgstr "需要两个串流"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "输入或粘贴要在手机上阅读的内容。"
 
@@ -8530,6 +8554,9 @@ msgid "Undo"
 msgstr "撤销"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9250,6 +9277,9 @@ msgstr "是，{level}"
 
 msgid "You"
 msgstr "你"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "已是最新版本。"

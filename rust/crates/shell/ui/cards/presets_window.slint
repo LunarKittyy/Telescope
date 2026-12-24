@@ -17,6 +17,8 @@ component PartRow inherits Rectangle {
     in property <PresetPart> part;
     in property <bool> enabled;
     in property <length> label-w;
+    // Its settings are the same for every camera
+    in property <bool> for-all;
     callback toggled(bool);
     height: Theme.u(17);
     Icon {
@@ -61,6 +63,8 @@ component PartRow inherits Rectangle {
         x: parent.width - self.width;
         y: (parent.height - self.height) / 2;
         label: part.title + ": " + words.text;
+        tip: part.title;
+        tip-detail: root.for-all ? @tr("Switched on, picking the preset changes this for every camera. Switched off, it stays as it is.") : @tr("Switched off, it stays as it is when you pick the preset.");
         hue: Theme.plugin-hue(part.group);
         enabled: root.enabled;
         checked: part.on;
@@ -77,6 +81,7 @@ export component PresetsWindow inherits Rectangle {
     in property <string> name;
     in property <bool> gone;
     in property <bool> can-update;
+    in property <bool> can-undo;
     in property <[PresetPart]> parts;
     // How many of the last parts are about every camera
     in property <int> for-all;
@@ -89,8 +94,10 @@ export component PresetsWindow inherits Rectangle {
     callback undo-clicked;
     callback copy-clicked;
     callback update-clicked;
+    callback undo-update;
     callback new-clicked;
     callback rename-clicked;
+    callback name-typed(string);
     callback renamed(string);
     callback rename-cancelled;
     callback part-toggled(string, bool);
@@ -99,7 +106,20 @@ export component PresetsWindow inherits Rectangle {
     height: frame.height;
     property <string> typed;
     property <bool> tools: !gone && !renaming;
-    changed renaming => { if (!self.renaming) { list.focus(); } }
+    // Enter, Escape and the box's own buttons give the keys back to the list; anything else that ended it has them already
+    property <bool> back;
+    changed renaming => {
+        if (!self.renaming && self.back) { list.focus(); }
+        self.back = false;
+    }
+    // Update and Undo update share a button, and a double click or a held key means only the first
+    property <duration> pressed-at: -10s;
+    function update-or-undo() {
+        let again = animation-tick() - pressed-at < 500ms;
+        pressed-at = animation-tick();
+        if (again) { return; }
+        if (can-undo) { undo-update(); } else { update-clicked(); }
+    }
     changed open => { if (!self.open) { frame.leave(); } }
 
     property <bool> two: frame.width >= Theme.u(330);
@@ -177,8 +197,12 @@ export component PresetsWindow inherits Rectangle {
                     text <=> root.typed;
                     escape-clears: false;
                     init => { root.typed = root.name; self.focus-all(); }
-                    accepted => { root.renamed(root.typed); }
-                    escaped => { root.rename-cancelled(); }
+                    // Save as new during a rename goes straight on to the next name
+                    property <string> of: root.name;
+                    changed of => { root.typed = root.name; self.focus-all(); }
+                    edited(text) => { root.back = false; root.name-typed(text); }
+                    accepted => { root.back = true; root.renamed(root.typed); }
+                    escaped => { root.back = true; root.rename-cancelled(); }
                 }
                 tools := HorizontalLayout {
                     x: 0px;
@@ -195,21 +219,22 @@ export component PresetsWindow inherits Rectangle {
                         text: root.problem;
                         kind: "err";
                     }
-                    if root.renaming: Button { text: @tr("Cancel"); clicked => { root.rename-cancelled(); } }
-                    if root.renaming: Button { text: @tr("Rename"); clicked => { root.renamed(root.typed); } }
+                    if root.renaming: Button { text: @tr("Cancel"); clicked => { root.back = true; root.rename-cancelled(); } }
+                    if root.renaming: Button { text: @tr("Rename"); clicked => { root.back = true; root.renamed(root.typed); } }
                     if root.tools: Button {
                         horizontal-stretch: 1;
                         shrinks: true;
-                        text: @tr("Update");
-                        enabled: root.can-update;
-                        tip: @tr("Update");
-                        tip-detail: root.can-update ? @tr("Save how everything is set now in this preset, for the cards that are on.") : @tr("Nothing has changed since it was saved.");
-                        clicked => { root.update-clicked(); }
+                        text: root.can-undo ? @tr("Undo update") : @tr("Update");
+                        enabled: root.can-update || root.can-undo;
+                        tip: self.text;
+                        tip-detail: root.can-undo ? @tr("Gives the preset its settings from before the update.") : root.can-update ? @tr("Save how everything is set now in this preset, for the cards that are on.") : @tr("Nothing has changed since it was saved.");
+                        clicked => { root.update-or-undo(); }
                     }
                     if root.tools: IconButton {
                         icon: Icons.pencil;
                         label: @tr("Rename");
                         tip: @tr("Rename");
+                        tip-detail: @tr("Its keyboard shortcuts keep working.");
                         tip-keys: ["F2"];
                         clicked => { root.rename-clicked(); }
                     }
@@ -217,6 +242,7 @@ export component PresetsWindow inherits Rectangle {
                         icon: Icons.keyboard;
                         label: @tr("Keyboard shortcut");
                         tip: @tr("Keyboard shortcut");
+                        tip-detail: @tr("Opens it in Settings.");
                         tip-keys: Shortcuts.choice-chips("presets.apply", root.name, Shortcuts.version);
                         clicked => { Shortcuts.open-for("presets.apply", root.name); }
                     }
@@ -224,12 +250,14 @@ export component PresetsWindow inherits Rectangle {
                         icon: Icons.copy;
                         label: @tr("Copy");
                         tip: @tr("Copy");
+                        tip-detail: @tr("Makes a second preset with the same settings.");
                         clicked => { root.copy-clicked(); }
                     }
                     if root.tools: IconButton {
                         icon: Icons.trash;
                         label: @tr("Delete");
                         tip: @tr("Delete");
+                        tip-detail: @tr("You can undo it until you close this window.");
                         tip-keys: ["Del"];
                         clicked => { root.remove-row(root.picked); list.focus(); }
                     }
@@ -266,6 +294,7 @@ export component PresetsWindow inherits Rectangle {
                             part: part;
                             enabled: !root.gone;
                             label-w: page.label-w;
+                            for-all: i >= root.own;
                             toggled(on) => { root.part-toggled(part.plugin, on); }
                         }
                         if root.for-all > 0: Tag {

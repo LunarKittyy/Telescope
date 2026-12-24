@@ -15,6 +15,8 @@ export component PresetsHeader inherits HorizontalLayout {
     in property <string> current-name;
     in property <int> current-at: -1;
     in property <bool> changed-since;
+    // "Preset: Talking", for the tooltip where the button is only an icon
+    in property <string> in-use-text;
     in property <string> update-text;
     // "" (nothing asked), "name" (the name of a new preset) or "replace"
     in property <string> dialog;
@@ -37,6 +39,7 @@ export component PresetsHeader inherits HorizontalLayout {
     in property <string> picked-name;
     in property <bool> picked-gone;
     in property <bool> can-update;
+    in property <bool> can-undo;
     in property <[PresetPart]> parts;
     in property <int> for-all;
     in property <bool> renaming;
@@ -48,8 +51,10 @@ export component PresetsHeader inherits HorizontalLayout {
     callback undo-clicked;
     callback copy-clicked;
     callback update-picked;
+    callback undo-update;
     callback new-clicked;
     callback rename-clicked;
+    callback name-typed(string);
     callback renamed(string);
     callback rename-cancelled;
     callback part-toggled(string, bool);
@@ -131,8 +136,8 @@ export component PresetsHeader inherits HorizontalLayout {
         height: Theme.u(18);
         collapsed: TopBar.icons;
         max-width: min(self.preferred-width, Theme.u(120));
-        tip: @tr("Presets");
-        tip-detail: root.in-use ? "" : @tr("Saved camera, output, transform, framing and background settings for this phone.");
+        tip: !root.in-use ? @tr("Presets") : self.collapsed ? root.in-use-text : root.current-name;
+        tip-detail: root.changed-since ? @tr("Something was changed since it was saved.") : root.in-use ? @tr("Nothing has changed since it was saved.") : @tr("Saved camera, output, transform, framing and background settings for this phone.");
         shortcut: "presets.apply";
         clicked => {
             root.current = !KeyFocus.keyboard ? -1 : names.length > 0 ? max(0, root.current-at) : 1001;
@@ -275,6 +280,7 @@ export component PresetsHeader inherits HorizontalLayout {
             name: root.picked-name;
             gone: root.picked-gone;
             can-update: root.can-update;
+            can-undo: root.can-undo;
             parts: root.parts;
             for-all: root.for-all;
             renaming: root.renaming;
@@ -286,8 +292,10 @@ export component PresetsHeader inherits HorizontalLayout {
             undo-clicked => { root.undo-clicked(); }
             copy-clicked => { root.copy-clicked(); }
             update-clicked => { root.update-picked(); }
+            undo-update => { root.undo-update(); }
             new-clicked => { root.new-clicked(); }
             rename-clicked => { root.rename-clicked(); }
+            name-typed(text) => { root.name-typed(text); }
             renamed(text) => { root.renamed(text); }
             rename-cancelled => { root.rename-cancelled(); }
             part-toggled(part, on) => { root.part-toggled(part, on); }

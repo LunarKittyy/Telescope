@@ -873,7 +873,6 @@ impl Plugin for PhototrapPlugin {
         self.keep(&*host);
     }
 
-    /// Armed isn't saved, so a restart never starts taking photos.
     fn preset_words(&self, saved: &Value) -> String {
         match saved["zones"].as_array().map_or(0, Vec::len) {
             0 => tr("No zones"),
@@ -888,6 +887,7 @@ impl Plugin for PhototrapPlugin {
         }
     }
 
+    /// Armed isn't saved, so a restart never starts taking photos.
     fn get_config(&self) -> Value {
         let mut cfg = json!({"zones": self.zones, "sensitivity": self.sensitivity, "count": self.count, "pause": self.pause_s, "night": self.night, "use_zoom": self.use_zoom});
         if self.shot != ShotChoice::default() { cfg["shot"] = self.shot.to_options_value(); }

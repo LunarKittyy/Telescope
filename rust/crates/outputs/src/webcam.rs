@@ -9,7 +9,7 @@
 use telescope_core::i18n::Fields;
 use crate::webcam_capture::{self, ReaderDeps};
 use crate::webcam_controls::{jog_value, FAR, NEAR};
-use crate::webcam_controls::{apply_order, auto_of, choice_text, default_of, local_flicker, shown_value, stops_apart, Control, Controls, AUTOS};
+use crate::webcam_controls::{apply_order, auto_of, choice_text, default_of, local_flicker, shown_value, stops_apart, Control, Controls, AUTOS, AUTO_OF};
 use crate::webcam_hold::{jog_level, JogHold, JogTick};
 use telescope_core::hold::{self, Hold, Tick, TICK_MS};
 use crate::webcams::{self, Choice, Device};
@@ -1254,13 +1254,20 @@ impl Plugin for WebcamPlugin {
         std::iter::once(size).chain(cam.fps.map(|fps| format!("{fps} fps"))).collect::<Vec<_>>().join(", ")
     }
 
-    /// A preset only touches the camera picked now, and what it doesn't say about it stays as it is.
+    /// Only the camera picked now counts, and a manual value does nothing while its auto setting is on.
     fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
-        *saved = saved["cameras"].get(&self.selected_key).cloned().unwrap_or_else(|| json!({}));
-        *now = now["cameras"].get(&self.selected_key).cloned().unwrap_or_else(|| json!({}));
-        for at in ["", "/controls"] {
-            if let Some(map) = now.pointer_mut(at).and_then(Value::as_object_mut) {
-                map.retain(|key, _| saved.pointer(at).is_some_and(|s| s.get(key).is_some()));
+        let entry = |cfg: &Value| cfg["cameras"].get(&self.selected_key).cloned();
+        let Some(was) = entry(saved) else {
+            (*saved, *now) = (json!({}), json!({}));
+            return;
+        };
+        (*saved, *now) = (was, entry(now).unwrap_or_else(|| json!({})));
+        let on = |cfg: &Value, auto: &str| cfg["controls"][auto].as_i64().is_some_and(|v| v != 0);
+        for (manual, _) in AUTO_OF.iter().filter(|(_, auto)| on(saved, auto) && on(now, auto)).collect::<Vec<_>>() {
+            for cfg in [&mut *saved, &mut *now] {
+                if let Some(controls) = cfg["controls"].as_object_mut() {
+                    controls.remove(*manual);
+                }
             }
         }
     }

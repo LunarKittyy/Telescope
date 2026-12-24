@@ -2474,6 +2474,9 @@ msgstr "Nadaj każdej karcie w głównym oknie inny kolor."
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Przywróć ramce oryginalne proporcje strumienia, bez przycinania i rozciągania."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "Szybowanie"
 
@@ -3017,6 +3020,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Jej ustawienia są zapisane na wypadek ponownego włączenia."
 
@@ -3505,6 +3511,9 @@ msgstr "Spraw, by tekst na kartce był bardziej wyraźny."
 
 msgid "Make the writing stand out"
 msgstr "Uwypuklij pismo"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "Telefon wysyła ze stałą przepływnością, aż zamkniesz Telescope, zamiast używać formatu Dynamicznego."
@@ -4326,6 +4335,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Otwórz wskaźnik w przeglądarce na tablecie, telefonie lub innym komputerze"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6150,6 +6162,9 @@ msgstr "Inna funkcja steruje przybliżeniem i przesunięciem."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Coś innego na {phone} odpowiada tam, gdzie powinien odpowiadać Telescope. Zamknij to tam i spróbuj ponownie."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Coś poszło nie tak. Skopiuj dane diagnostyczne, aby poznać szczegóły."
 
@@ -6742,6 +6757,12 @@ msgstr "Przełącz na USB"
 
 msgid "Switch while held, back on release"
 msgstr "Przełącz przy przytrzymaniu, przywróć po zwolnieniu"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "Przełączono na Ciężki"
@@ -8504,6 +8525,9 @@ msgstr "Włączanie kamery telefonu…"
 msgid "Two streams required"
 msgstr "Wymagane dwa strumienie"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "Wpisz lub wklej tekst do przeczytania na telefonie."
 
@@ -8566,6 +8590,9 @@ msgid "Undo"
 msgstr "Cofnij"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9286,6 +9313,9 @@ msgstr "Tak, {level}"
 
 msgid "You"
 msgstr "Ty"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "Masz najnowszą wersję."

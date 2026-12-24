@@ -159,6 +159,69 @@ fn the_window_works_with_the_keyboard() {
     assert_eq!(names(), ["Preset 1", "Preset 3"]);
 }
 
+/// A name typed after Save as new is kept by Done, and Update and its Undo share a button that keeps the keys.
+#[test]
+fn done_keeps_a_typed_name_and_an_update_can_be_undone() {
+    use slint::platform::Key;
+    let (w, level) = many_presets(2);
+    let presets = || w.state.borrow().plugin_config("presets").unwrap();
+    open_menu(&w);
+    menu_row(&w, "Edit presets");
+    press_in(&w, "Save as new", 0, (0.0, 0.0));
+    rest(&w);
+    for c in "Evening".chars() {
+        key(&w, c.to_string());
+    }
+    press_in(&w, "Done", 0, (0.0, 0.0));
+    rest(&w);
+    assert_eq!((&presets()["presets"][2]["name"], &presets()["in_use"]), (&json!("Evening"), &json!("Evening")));
+
+    *level.lock().unwrap() = 8;
+    open_menu(&w);
+    menu_row(&w, "Edit presets");
+    telescope_shell::walk::press(&w.ui, Key::Home);
+    w.process();
+    for _ in 0..12 {
+        telescope_shell::walk::press(&w.ui, Key::Tab);
+        if focused(&w) == "Update" {
+            break;
+        }
+    }
+    // Held a moment too long, Enter doesn't undo it at once
+    for _ in 0..3 {
+        key(&w, Key::Return);
+    }
+    assert_eq!((&presets()["presets"][0]["dial"], &presets()["in_use"], focused(&w).as_str()), (&json!({"level": 8}), &json!("Preset 1"), "Undo update"));
+    rest(&w);
+    rest(&w);
+    key(&w, Key::Return);
+    assert_eq!((&presets()["presets"][0]["dial"], &presets()["in_use"], focused(&w).as_str()), (&json!({"level": 3}), &json!("Evening"), "Update"));
+}
+
+/// The button's tooltip has the preset in use and whether it was changed, also where the button is only an icon.
+#[test]
+fn the_tooltip_says_which_preset_is_in_use() {
+    let (w, level) = many_presets(1);
+    let says = |width: f32| {
+        w.ui.window().set_size(slint::LogicalSize::new(width, 900.0));
+        telescope_shell::offscreen::draw(w.ui.window(), width, 900.0, 1.0);
+        rest(&w);
+        labelled(&w, "Presets").into_iter().find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Button)).unwrap().accessible_description().unwrap_or_default().to_string()
+    };
+    for width in [1300.0, 480.0] {
+        *level.lock().unwrap() = 3;
+        assert!(w.state.borrow_mut().save_now());
+        w.process();
+        let text = says(width);
+        assert!(text.contains("Preset 1") && text.contains("Nothing has changed"), "{width}: {text}");
+        *level.lock().unwrap() = 5;
+        assert!(w.state.borrow_mut().save_now());
+        w.process();
+        let text = says(width);
+        assert!(text.contains("Preset 1") && text.contains("Something was changed"), "{width}: {text}");
+    }
+}
+
 /// Somebody with a hundred presets: the menu and the window open fast and the last one can be reached.
 #[test]
 fn a_hundred_presets_open_fast() {

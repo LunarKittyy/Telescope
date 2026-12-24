@@ -443,3 +443,107 @@ fn a_card_switched_off_in_a_preset_is_left_alone_and_comes_back_as_it_was() {
     r.ui("part-toggled", vec![json!("transforms"), json!(true)]);
     assert_eq!((on(&r), r.plugin.find("A").unwrap()["transforms"].clone()), (vec![true, true], json!({"zoom": 4.0})));
 }
+
+#[test]
+fn an_update_in_the_window_can_be_undone_until_it_closes() {
+    let mut r = Rig::new(&[("transforms", json!({"zoom": 1.0}))]);
+    r.load(json!([{"name": "A", "transforms": {"zoom": 1.0}}, {"name": "B", "transforms": {"zoom": 4.0}}, {"name": "C", "transforms": {"zoom": 5.0}}]));
+    r.plugin.apply(&mut r.host, "A");
+    let zoom = |r: &Rig, name: &str| r.plugin.find(name).unwrap()["transforms"]["zoom"].clone();
+    let buttons = |r: &Rig| (r.shown("can-update"), r.shown("can-undo"));
+    r.ui("edit-clicked", vec![]);
+    r.ui("picked-row", vec![json!(1)]);
+    assert_eq!(buttons(&r), (json!(true), json!(false)));
+    r.ui("update-picked", vec![]);
+    assert_eq!((zoom(&r, "B"), r.shown("current-name"), buttons(&r)), (json!(1.0), json!("B"), (json!(false), json!(true))));
+
+    // Something changes, Update again: Undo still goes back to the first
+    r.set("transforms", json!({"zoom": 2.0}));
+    r.plugin.on_event(&mut r.host, &Event::SettingsSaved);
+    assert_eq!(buttons(&r), (json!(true), json!(false)));
+    r.ui("update-picked", vec![]);
+    r.ui("rename-clicked", vec![]);
+    r.ui("renamed", vec![json!("Mine")]);
+    r.ui("picked-row", vec![json!(0)]);
+    assert_eq!(r.shown("can-undo"), json!(false), "only the one that was updated");
+    r.ui("picked-row", vec![json!(1)]);
+    r.ui("undo-update", vec![]);
+    assert_eq!((zoom(&r, "Mine"), r.shown("current-name"), r.shown("changed-since")), (json!(4.0), json!("A"), json!(true)));
+    assert_eq!(r.plugin.get_config()["in_use"], "A");
+
+    // Another preset picked since stays in use, and a card switched off since gets its old settings back too
+    r.ui("update-picked", vec![]);
+    r.ui("part-toggled", vec![json!("transforms"), json!(false)]);
+    r.plugin.apply(&mut r.host, "C");
+    r.ui("undo-update", vec![]);
+    r.ui("part-toggled", vec![json!("transforms"), json!(true)]);
+    assert_eq!((zoom(&r, "Mine"), r.shown("current-name")), (json!(4.0), json!("C")));
+
+    r.ui("update-picked", vec![]);
+    r.ui("window-closed", vec![]);
+    r.ui("edit-clicked", vec![]);
+    assert_eq!(r.shown("can-undo"), json!(false));
+    r.ui("window-closed", vec![]);
+    r.set("transforms", json!({"zoom": 7.0}));
+    r.ui("update-clicked", vec![]);
+    r.ui("edit-clicked", vec![]);
+    assert_eq!(r.shown("can-undo"), json!(false), "the header's Update has none");
+}
+
+#[test]
+fn a_name_being_typed_is_kept_whatever_is_clicked_next() {
+    for (next, args) in [("window-closed", vec![]), ("picked-row", vec![json!(0)]), ("part-toggled", vec![json!("transforms"), json!(true)]), ("new-clicked", vec![]), ("rename-clicked", vec![])] {
+        let mut r = Rig::new(&[("transforms", json!({"zoom": 1.0}))]);
+        r.load(json!([{"name": "A"}]));
+        r.plugin.on_plugins_ready(&mut r.host);
+        r.ui("edit-clicked", vec![]);
+        r.ui("new-clicked", vec![]);
+        r.ui("name-typed", vec![json!("Even")]);
+        r.ui("name-typed", vec![json!("Evening")]);
+        r.ui(next, args.clone());
+        assert_eq!(r.names()[..2], ["A", "Evening"], "{next}");
+        assert_eq!(r.plugin.get_config()["in_use"], if next == "new-clicked" { "Preset 3" } else { "Evening" }, "{next}");
+    }
+    let mut r = Rig::new(&[]);
+    r.load(json!([{"name": "A"}, {"name": "B"}]));
+    r.plugin.on_plugins_ready(&mut r.host);
+    r.ui("edit-clicked", vec![]);
+    let problem = |r: &Rig| r.shown("rename-problem").as_str().unwrap().to_string();
+    // Empty or taken it keeps its old name, and only Enter says why
+    for (typed, why) in [(" ", "Type a name"), ("B", "Another preset has this name")] {
+        r.ui("rename-clicked", vec![]);
+        r.ui("name-typed", vec![json!(typed)]);
+        r.ui("renamed", vec![json!(typed)]);
+        assert_eq!((problem(&r), r.shown("renaming")), (why.to_string(), json!(true)));
+        r.ui("picked-row", vec![json!(0)]);
+        assert_eq!((r.names().join(" "), problem(&r), r.shown("renaming")), ("A B".into(), String::new(), json!(false)));
+    }
+    r.ui("rename-clicked", vec![]);
+    r.ui("name-typed", vec![json!("C")]);
+    r.ui("rename-cancelled", vec![]);
+    r.ui("window-closed", vec![]);
+    assert_eq!(r.names(), ["A", "B"], "Escape and Cancel drop it");
+}
+
+#[test]
+fn what_the_window_keeps_aside_follows_a_source_that_moved() {
+    let mut r = Rig::new(&[("composite", json!({"layers": [{"source_id": "old"}]}))]);
+    r.host.preset_rules = Some(|_, cfg| cfg["size"] = json!(2));
+    r.load(json!([{"name": "A", "composite": {"layers": [{"source_id": "old"}], "size": 9}}]));
+    r.plugin.apply(&mut r.host, "A");
+    r.ui("edit-clicked", vec![]);
+    r.ui("update-picked", vec![]);
+    r.ui("part-toggled", vec![json!("composite"), json!(false)]);
+    let moved = Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "old", "new": "new"}) };
+    r.plugin.on_event(&mut r.host, &moved);
+    r.ui("part-toggled", vec![json!("composite"), json!(true)]);
+    assert_eq!(r.plugin.find("A").unwrap()["composite"], json!({"layers": [{"source_id": "new"}], "size": 2}));
+    r.ui("undo-update", vec![]);
+    let saved = r.plugin.get_config();
+    assert_eq!(saved["presets"][0]["composite"], json!({"layers": [{"source_id": "new"}], "size": 9}));
+    assert_eq!(saved["in_use_took"]["composite"], json!({"layers": [{"source_id": "new"}], "size": 2}));
+    // The plugin's own settings follow too, and nothing counts as changed
+    r.set("composite", json!({"layers": [{"source_id": "new"}], "size": 2}));
+    r.plugin.on_event(&mut r.host, &Event::SettingsSaved);
+    assert_eq!(r.shown("changed-since"), json!(false));
+}

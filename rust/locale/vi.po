@@ -2468,6 +2468,9 @@ msgstr "Đặt một màu khác nhau cho mỗi thẻ trong cửa sổ chính."
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Đưa khung về lại tỷ lệ gốc của luồng phát mà không cắt hay kéo giãn."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "Lướt"
 
@@ -3005,6 +3008,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Cài đặt của tiện ích được lưu lại cho khi bạn bật lại."
 
@@ -3493,6 +3499,9 @@ msgstr "Làm chữ viết trên tờ giấy nổi bật rõ hơn."
 
 msgid "Make the writing stand out"
 msgstr "Làm nổi bật chữ viết"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "Khiến điện thoại gửi với tốc độ bit ổn định cho đến khi bạn đóng Telescope, thay cho Linh hoạt."
@@ -4308,6 +4317,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Mở biển báo trong trình duyệt trên máy tính bảng, điện thoại hoặc máy tính khác"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6126,6 +6138,9 @@ msgstr "Có tính năng khác đang điều khiển thu phóng và lia máy."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Một thứ khác trên {phone} đang trả lời ở nơi Telescope cần. Hãy đóng nó trên máy đó, rồi thử lại."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Đã xảy ra lỗi. Mục Sao chép chẩn đoán có thông tin chi tiết."
 
@@ -6712,6 +6727,12 @@ msgstr "Chuyển sang USB"
 
 msgid "Switch while held, back on release"
 msgstr "Chuyển đổi khi giữ, quay lại khi thả"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "Đã chuyển sang Nặng"
@@ -8468,6 +8489,9 @@ msgstr "Đang bật camera điện thoại…"
 msgid "Two streams required"
 msgstr "Yêu cầu hai luồng phát"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "Nhập hoặc dán nội dung bạn muốn đọc trên điện thoại."
 
@@ -8530,6 +8554,9 @@ msgid "Undo"
 msgstr "Hoàn tác"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9250,6 +9277,9 @@ msgstr "Có, {level}"
 
 msgid "You"
 msgstr "Bạn"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "Bạn đang có phiên bản mới nhất."

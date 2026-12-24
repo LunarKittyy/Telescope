@@ -2474,6 +2474,9 @@ msgstr "Сделать каждую карточку в главном окне 
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Вернуть рамке исходные пропорции видеопотока без обрезки и растяжения."
 
+msgid "Gives the preset its settings from before the update."
+msgstr ""
+
 msgid "Glide"
 msgstr "Скольжение"
 
@@ -3017,6 +3020,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "Its keyboard shortcuts keep working."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Его настройки сохранены на случай, если ты включишь его снова."
 
@@ -3505,6 +3511,9 @@ msgstr "Сделать текст и линии на листе четче."
 
 msgid "Make the writing stand out"
 msgstr "Сделать текст более четким"
+
+msgid "Makes a second preset with the same settings."
+msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 msgstr "Телефон отправляет видео с постоянным битрейтом, пока ты не закроешь Telescope, вместо «Динамического»."
@@ -4326,6 +4335,9 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Открыть табличку в браузере на планшете, телефоне или другом компьютере"
 
 msgid "Opening the image…"
+msgstr ""
+
+msgid "Opens it in Settings."
 msgstr ""
 
 msgid "Option"
@@ -6150,6 +6162,9 @@ msgstr "Что-то другое меняет масштаб и панорами
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Что-то другое на {phone} отвечает вместо Telescope. Закрой это там и попробуй снова."
 
+msgid "Something was changed since it was saved."
+msgstr ""
+
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Что-то пошло не так. Подробности можно узнать через «Скопировать диагностику»."
 
@@ -6742,6 +6757,12 @@ msgstr "Переключить на USB"
 
 msgid "Switch while held, back on release"
 msgstr "Переключать при удержании, возвращать при отпускании"
+
+msgid "Switched off, it stays as it is when you pick the preset."
+msgstr ""
+
+msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
+msgstr ""
 
 msgid "Switched to Heavy"
 msgstr "Переключено на Тяжелый"
@@ -8504,6 +8525,9 @@ msgstr "Включение камеры телефона…"
 msgid "Two streams required"
 msgstr "Требуются две трансляции"
 
+msgid "Type a name"
+msgstr ""
+
 msgid "Type or paste what you want to read on the phone."
 msgstr "Введи или вставь текст, который хочешь читать с экрана телефона."
 
@@ -8566,6 +8590,9 @@ msgid "Undo"
 msgstr "Отменить"
 
 msgid "Undo delete"
+msgstr ""
+
+msgid "Undo update"
 msgstr ""
 
 msgid "Undo what the AI changed"
@@ -9286,6 +9313,9 @@ msgstr "Да, {level}"
 
 msgid "You"
 msgstr "Ты"
+
+msgid "You can undo it until you close this window."
+msgstr ""
 
 msgid "You have the latest version."
 msgstr "У тебя последняя версия."
