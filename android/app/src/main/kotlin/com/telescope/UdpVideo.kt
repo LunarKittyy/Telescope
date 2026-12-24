@@ -458,6 +458,14 @@ class UdpSendQueue(
         true
     }
 
+    /** What the desktop lacks of [frame] by now: pieces it asked for before and doesn't any more have got there, so they don't hold up these. */
+    fun offerRepairs(frame: UdpFrame, missing: List<Int>) = lock.withLock {
+        val still = missing.toHashSet()
+        repairs.removeAll { r -> (r.frame.seq == frame.seq && r.index !in still).also { if (it) wanted.remove(r.id) } }
+        later.removeAll { (_, job) -> job is UdpJob.Repair && job.frame.seq == frame.seq && job.index !in still }
+        missing.forEach { offerRepair(frame, it) }
+    }
+
     /** A piece of a live frame went out: the spare data it completes follows a little later, once what hit the piece has passed. */
     fun offerSpare(frame: UdpFrame, index: Int, share: Double) {
         if (share <= 0) return
@@ -776,14 +784,11 @@ class UdpVideoClient(
                 if (plain.size < 5) return
                 val b = ByteBuffer.wrap(plain, 1, plain.size - 1)
                 val seq = b.int
+                val missing = List(b.remaining() / 2) { b.short.toInt() and 0xFFFF }
                 link.repaired(seq)
                 val frame = synchronized(sent) { sent[seq] } ?: return
                 // Sent by the sender thread, paced and for a little while only: this thread has reports to read
-                if (!b.hasRemaining()) for (i in 0 until frame.count) queue.offerRepair(frame, i)
-                while (b.remaining() >= 2) {
-                    val i = b.short.toInt() and 0xFFFF
-                    queue.offerRepair(frame, i)
-                }
+                queue.offerRepairs(frame, missing.ifEmpty { (0 until frame.count).toList() })
             }
             UdpWire.REPORT -> UdpReport.parse(plain)?.let { link.report(it, nowMs()) }
             UdpWire.KEYFRAME -> keyFrame(KEY_ASK_GAP_MS)

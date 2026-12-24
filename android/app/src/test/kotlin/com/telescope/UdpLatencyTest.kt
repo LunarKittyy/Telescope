@@ -187,6 +187,23 @@ class UdpLatencyTest {
     }
 
     @Test
+    fun `a piece the desktop no longer asks for doesn't hold up the ones it does`() {
+        var now = 0L
+        val q = UdpSendQueue(clock = { now })
+        val (frame, other) = UdpFrame(0, ByteArray(UdpWire.MAX_PAYLOAD * 6), true, 0) to UdpFrame(1, ByteArray(UdpWire.MAX_PAYLOAD), true, 0)
+        q.offerRepairs(other, listOf(0))
+        q.offerRepairs(frame, listOf(0, 1, 2, 3, 4))
+        q.follow(UdpJob.Repair(frame, 5, again = true))
+        q.offerRepairs(frame, listOf(4))
+        val sent = generateSequence { (q.poll(0) as? UdpJob.Repair)?.let { it.frame.seq to it.index } }.toList()
+        assertEquals(listOf(0 to 4, 1 to 0), sent.sortedBy { it.first })
+        now += UdpVideoClient.SPARE_AFTER_MS
+        assertNull(q.due())
+        q.offerRepairs(frame, listOf(1))
+        assertEquals(1, (q.poll(0) as UdpJob.Repair).index)  // and one it asks for after all goes out
+    }
+
+    @Test
     fun `a repair asked for again after it went out is sent again`() {
         var now = 0L
         val q = UdpSendQueue(clock = { now })
