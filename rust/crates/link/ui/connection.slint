@@ -1653,14 +1653,14 @@ export component SourcesTab inherits VerticalLayout {
                 Note { text: removing.confirm; kind: ""; }
                 DialogButtons {
                     Button {
-                        text: @tr("Yes");
+                        text: @tr("Remove");
                         dialog: true;
                         clicked => {
                             root.remove(removing.id);
                             confirm-frame.leave();
                         }
                     }
-                    Button { text: @tr("No"); role: "primary"; dialog: true; hue: root.hue; clicked => { confirm-frame.leave(); } }
+                    Button { text: @tr("Cancel"); role: "primary"; dialog: true; hue: root.hue; clicked => { confirm-frame.leave(); } }
                 }
             }
         }

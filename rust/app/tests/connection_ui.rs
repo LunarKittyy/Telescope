@@ -261,11 +261,11 @@ fn your_sources_ask_before_they_rename_or_remove() {
     wait(&w);
     assert_eq!(*said.borrow(), ["id-0 x"]);
     from_menu(&w, "Phone 1", "Remove");
-    press(&w, "No");
+    press(&w, "Cancel");
     wait(&w);
     assert_eq!(said.borrow().len(), 1);
     from_menu(&w, "Phone 1", "Remove");
-    press(&w, "Yes");
+    press(&w, "Remove");
     wait(&w);
     assert_eq!(said.borrow()[1], "remove id-1");
     press(&w, "Hide Phone 0 from the picker");
