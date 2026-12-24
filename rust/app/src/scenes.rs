@@ -1475,6 +1475,19 @@ pub fn all() -> Vec<Scene> {
             })),
             ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
+        // Two of several cameras get smaller to keep the main one smooth
+        Scene::new("lighter-cameras-list", || Setup {
+            then: Some(Box::new(|w| {
+                start_stream(w, "phone-1", None);
+                w.emit(telescope_core::Event::CamerasLightened { count: 2 });
+                w.emit(telescope_core::Event::StatsUpdated { snapshot: example_stats() });
+                wait(w, 600);
+                assert!(telescope_shell::scenes::click(w, "Adjusting · 1", (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
+        }),
         // translation_scenes_audio.main_with_mic: the Pixel 8's settings have the mic on
         Scene::new("main-microphone", || Setup::window(Some(services(quiet())), mic_config(), WIDTH_THREE_COL, 900.0)),
     ];

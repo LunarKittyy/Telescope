@@ -78,6 +78,10 @@ Adjustments
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
   {% </upcoming> %}
 
+  {% <upcoming version="5.6.0"> %}
+  With several cameras, **Lighter cameras** covers a full network too. Cameras that no app reads get smaller first, then the small ones in a layout. Your main camera comes last, and only when the computer is still too slow. You see a short pause in a camera each time its size changes.
+  {% </upcoming> %}
+
   {% <fold title="What it may change"> %}
   - Heavy effects work less often while frames run late or the computer is saving power.
   - Auto framing follows your face instead of your body.

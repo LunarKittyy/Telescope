@@ -12,7 +12,7 @@ use telescope_core::controls::{switch, Controls};
 use telescope_core::effort::EffortSnapshot;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginLook};
-use telescope_core::i18n::{n_, n_ctx, number, tr, tr_ctx, Fields};
+use telescope_core::i18n::{n_, n_ctx, number, tr, tr_ctx, trn, Fields};
 use telescope_core::media::{hardware_decode_choice, hardware_decode_default, DecodingStatus, Media};
 use telescope_core::monitor::{likely_cause, Cause, SystemReading};
 use telescope_core::plugin::{Plugin, PluginInfo};
@@ -82,6 +82,8 @@ pub enum Kind {
     StreamSize,
     /// A smaller size or a lower rate than the ones picked, which this computer can hold.
     Lighter,
+    /// The same for the cameras that matter less than the main one.
+    LighterCameras,
 }
 
 /// What a person can do about one.
@@ -116,6 +118,8 @@ pub enum Reason {
     /// Frames ran late and the camera fits them to less than the size picked: the size sent and the one picked.
     SizeNotUsed { sent: (u32, u32), picked: (u32, u32) },
     TooMuch(Sent),
+    /// How many cameras are lighter so the main one stays smooth.
+    TooMany(u32),
 }
 
 /// What Stream output sends in place of what was picked (StreamSizeTrimmed).
@@ -192,6 +196,8 @@ pub struct Seen {
     pub decoding_slow: bool,
     /// Stream output sends less than what was picked.
     pub trimmed: Option<Sent>,
+    /// How many cameras are lighter for the main one's sake (CamerasLightened).
+    pub lighter_cameras: u32,
 }
 
 /// The adjustments in effect now, in the order they are listed.
@@ -242,6 +248,9 @@ pub fn items(seen: &Seen) -> Vec<Item> {
     if let Some(sent) = seen.trimmed {
         let (kind, reason) = if sent.slow { (Kind::Lighter, Reason::TooMuch(sent)) } else { (Kind::StreamSize, Reason::SizeNotUsed { sent: sent.size, picked: sent.picked }) };
         out.push(Item { kind, reason, overrides: vec![Override::KeepPickedSize, Override::TurnOff] });
+    }
+    if seen.lighter_cameras > 0 {
+        out.push(Item { kind: Kind::LighterCameras, reason: Reason::TooMany(seen.lighter_cameras), overrides: vec![Override::KeepPickedSize, Override::TurnOff] });
     }
     out
 }
@@ -372,6 +381,7 @@ fn name_of(kind: Kind) -> String {
         Kind::Decoding => tr("Decoding on the processor"),
         Kind::StreamSize => tr("Smaller stream size"),
         Kind::Lighter => tr("Lighter stream"),
+        Kind::LighterCameras => tr("Lighter cameras"),
     }
 }
 
@@ -389,6 +399,7 @@ fn why_of(reason: &Reason) -> String {
         Reason::SizeNotUsed { sent, picked } => tr("Frames ran late and the camera can't use more than {sent}, picked {picked}")
             .field("sent", format!("{} × {}", sent.0, sent.1)).field("picked", format!("{} × {}", picked.0, picked.1)),
         Reason::TooMuch(s) => tr("{sent}, too slow for more").field("sent", Sent::text(s.size, s.fps)),
+        Reason::TooMany(n) => trn("{n} is smaller to keep the main one smooth", "{n} are smaller to keep the main one smooth", *n as i64).field("n", *n),
     }
 }
 
@@ -404,6 +415,7 @@ fn row_tip_of(kind: Kind) -> String {
         Kind::Decoding => tr("The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."),
         Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."),
         Kind::Lighter => tr("This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."),
+        Kind::LighterCameras => tr("When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."),
     }
 }
 
@@ -416,13 +428,13 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
         Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic.")),
         Override::OpenVideoSettings => ("sliders", tr("Open Video settings"), tr("Hardware acceleration is set there.")),
         Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
-        Override::KeepPickedSize if kind == Kind::Lighter => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
+        Override::KeepPickedSize if matches!(kind, Kind::Lighter | Kind::LighterCameras) => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
         Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Sends the size you picked until you close Telescope, even while frames run late.")),
         Override::TurnOff => ("power", tr("Turn this off"), match kind {
             Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
             Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),
             Kind::Balance => tr("Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."),
-            Kind::StreamSize | Kind::Lighter => tr("Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."),
+            Kind::StreamSize | Kind::Lighter | Kind::LighterCameras => tr("Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."),
             _ => tr("Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."),
         }),
     }
@@ -461,6 +473,7 @@ pub struct AdjustmentsPlugin {
     told_size: bool,
     /// What Stream output sends in place of the pick, while it does.
     trimmed: Option<Sent>,
+    lighter_cameras: u32,
     /// When the stream was last made lighter (or heavier again).
     lightened: Option<u64>,
     /// The banner about that has been shown for this stream, and whether it still is.
@@ -490,7 +503,7 @@ pub struct AdjustmentsPlugin {
 impl AdjustmentsPlugin {
     pub fn new(media: Arc<dyn Media>) -> AdjustmentsPlugin {
         AdjustmentsPlugin {
-            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held_fixed: false, held_size: false, told_fixed: false, told_size: false, trimmed: None, lightened: None, said_lighter: false, showing_lighter: false, shown: None, phone: Phone::default(), rows: Vec::new(),
+            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held_fixed: false, held_size: false, told_fixed: false, told_size: false, trimmed: None, lighter_cameras: 0, lightened: None, said_lighter: false, showing_lighter: false, shown: None, phone: Phone::default(), rows: Vec::new(),
             behind: false, showing_banner: false, dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, asking: false, last_cause: None, last_card_off: false,
         }
     }
@@ -602,6 +615,7 @@ impl AdjustmentsPlugin {
             dynamic_in_use: self.dynamic_in_use(host),
             decoding_slow: decoding.hardware_slow,
             trimmed: self.trimmed,
+            lighter_cameras: self.lighter_cameras,
         };
         self.rows = if source.is_some() { items(&seen) } else { Vec::new() };
         let behind = falling_behind(self.behind, source, &seen.effort);
@@ -794,6 +808,7 @@ impl Plugin for AdjustmentsPlugin {
                 let sent = Sent { size: (*width, *height), fps: *fps, picked: (*picked_width, *picked_height), picked_fps: *picked_fps, slow: *slow };
                 self.on_sent(host, trimmed.then_some(sent), telescope_core::time::monotonic_ns());
             }
+            Event::CamerasLightened { count } => self.lighter_cameras = *count,
             Event::StreamStopped | Event::DeviceChanged { .. } => self.stopped(host),
             // The polls during a stream are how Dynamic's and the heat's changes get here, as on_phone_state only hears the first reading
             Event::PhonePolled { shown: true, state, .. } => self.phone = Phone::from_state(state, self.phone),

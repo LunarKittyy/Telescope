@@ -69,6 +69,10 @@ Background and Auto framing cost the most. Switch off the one you don't need, or
 **Lighter stream** in that list means the computer couldn't keep up with the resolution or FPS you picked. **Use what I picked** sends them anyway until you close Telescope.
 {% </upcoming> %}
 
+{% <upcoming version="5.6.0"> %}
+**Lighter cameras** means the computer or the network couldn't carry all your cameras. The less important ones are smaller until it can. Stop a camera you don't need or connect a phone with a cable to make some room.
+{% </upcoming> %}
+
 ## A webcam is choppy {#webcam}
 
 - Lower the resolution or frame rate on the **Webcam** card.

@@ -251,6 +251,12 @@ pub struct StreamOutputPlugin {
     trim: Option<trim::Trim>,
     /// What this computer can hold while the size and rate picked are too much for it (pace.rs).
     pace: pace::Pace,
+    /// What the shown stream is sent in place of its pick for that.
+    paced: Option<pace::Level>,
+    /// The size a stream runs at that the panels just came back to, until the phone's state brings its sizes.
+    resumed: Option<(u32, u32)>,
+    /// The streams behind the panels, and how much every one matters (others.rs).
+    others: others::Others,
     /// Adjustments asked to keep the picked size and rate, for now.
     trim_held: bool,
     /// What the shown stream's camera fits frames to.
@@ -281,7 +287,7 @@ impl StreamOutputPlugin {
             h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
-            trim: None, pace: pace::Pace::default(), trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
+            trim: None, pace: pace::Pace::default(), paced: None, resumed: None, others: others::Others::default(), trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
         };
         p.show_fps();
         p
@@ -540,6 +546,14 @@ impl StreamOutputPlugin {
             let is_first_bind = self.current_camera_id.is_none();
             self.current_camera_id = id;
             self.sizes.rebuild(&sizes);
+            if let Some(size) = self.resumed.take().filter(|size| sizes.contains(size)) {
+                // It goes on at what it was sent behind the panels, and the pick is kept next to it
+                self.sizes.select(Some(size));
+                self.sizes.enabled = true;
+                self.pending_resolution_text = None;
+                self.tell_sent(host, size, self.trim.map_or(size, |t| t.picked));
+                return;
+            }
             let target_wh = self.pending_resolution_text.as_deref().and_then(|t| self.sizes.find_by_label(t));
             // A brand-new device with nothing saved gets our own default rather than whatever the phone happened to be at
             let fresh_device = is_first_bind && target_wh.is_none() && !self.had_saved_resolution;
@@ -616,8 +630,8 @@ impl StreamOutputPlugin {
 
     /// The pick is what is sent from now on: whatever was sent in its place is over, and the rate goes back up.
     fn end_trim(&mut self, host: &mut dyn Host) {
-        let paced = std::mem::take(&mut self.pace).level().is_some();
         let trim = self.trim.take();
+        let paced = self.end_pace(None);
         if self.show_fps() && self.stream.is_some() {
             self.apply_fps(host);
         }
@@ -629,9 +643,11 @@ impl StreamOutputPlugin {
     /// Says what is sent in place of what was picked, for Adjustments.
     fn tell_sent(&self, host: &mut dyn Host, sent: (u32, u32), picked: (u32, u32)) {
         let (fps, picked_fps) = (self.fps(), self.usable_fps(None));
+        // One that is lighter for another camera's sake is counted in CamerasLightened
+        let (sent, fps) = if self.paced.is_some() && !self.shown_is_main() { (picked, picked_fps) } else { (sent, fps) };
         host.emit(Event::StreamSizeTrimmed {
             trimmed: sent != picked || fps != picked_fps, width: sent.0, height: sent.1, picked_width: picked.0, picked_height: picked.1,
-            fps, picked_fps, slow: self.pace.level().is_some(),
+            fps, picked_fps, slow: self.paced.is_some(),
         });
     }
 
@@ -661,7 +677,7 @@ impl StreamOutputPlugin {
                 enough = want;
             }
         }
-        let held = self.pace.level().map(|l| l.size).filter(|size| area(*size) < area(enough));
+        let held = self.paced.map(|l| l.size).filter(|size| area(*size) < area(enough));
         let to = held.unwrap_or(enough);
         self.trim = (to != picked).then_some(Trim { picked, enough });
         if to != live {
@@ -669,24 +685,53 @@ impl StreamOutputPlugin {
         }
     }
 
-    /// Goes by how the stream does at the size and rate sent now: settles on ones this computer can hold, and back up when there is room.
-    fn reconsider_pace(&mut self, host: &mut dyn Host, source: &telescope_core::stats::SourceSnapshot, effort: &telescope_core::effort::EffortSnapshot) {
-        let Some(live) = self.sizes.current() else { return };
-        if self.stream.is_none() || !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() || self.trim_held {
-            return;
+    /// The panels follow this stream from now on.
+    fn follow_shown(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
+        self.stream = Some(stream.source_id.clone());
+        let host_part = stream.url.split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("");
+        let hostname = host_part.rsplit_once(':').map_or(host_part, |(h, _)| h).trim_matches(['[', ']']);
+        self.over_usb = matches!(hostname, "127.0.0.1" | "localhost" | "::1");
+        host.schedule(INITIAL_PUSH_MS, T_INITIAL);
+    }
+
+    /// The panels let go of the shown stream.
+    fn let_go(&mut self, host: &mut dyn Host) {
+        host.cancel_schedule(T_INITIAL);
+        if self.sizes.current().is_some() {
+            self.saved_resolution_text = Some(self.picked_text());
+            // The lens's sizes stay up, so a size can be picked before starting again; the next start opens at it
+            self.pending_resolution_text = self.saved_resolution_text.clone();
         }
-        let now = telescope_core::time::monotonic_ns();
-        let top = pace::Level { size: self.trim.map_or(live, |t| t.enough), fps: self.usable_fps(None) };
-        let delivered = &source.series.delivered_fps;
-        let last = &delivered[delivered.len().saturating_sub(3)..];
-        let reading = pace::Reading {
-            slow: source.out_of_room(effort),
-            kept: (last.iter().sum::<f32>() / last.len().max(1) as f32 / source.target_fps.max(1) as f32) as f64,
-            busy: source.busy_share(std::thread::available_parallelism().map_or(2, |n| n.get())) as f64,
-        };
-        let Some(level) = self.pace.read(&pace::levels(&self.sizes.res, top), reading, now) else { return };
-        log::info!("Stream: {} x {} at {} fps from now on, {}", level.size.0, level.size.1, level.fps,
-                   if reading.slow { "this computer couldn't keep up" } else { "there is room for it" });
+        if let Some(t) = self.trim {
+            self.sizes.select(Some(t.picked)); // the next start opens at the pick, whatever the last one was sent at
+        }
+        self.stream = None;
+        self.end_trim(host);
+        self.fit = None;
+        self.trim_at = None;
+        self.restoring = None;
+        self.no_retrim = None;
+        self.current_camera_id = None;
+    }
+
+    /// A stream that ended or began: nothing it was sent before counts.
+    fn stream_over(&mut self, id: &str) {
+        self.others.forget(id);
+        if self.others.next_to(id) { self.pace.forget(id) } else { self.pace = pace::Pace::default() }
+    }
+
+    /// The shown stream gets its pick (`size`, or the size that shows) whatever the others are sent: true if it was sent less.
+    fn end_pace(&mut self, size: Option<(u32, u32)>) -> bool {
+        if let (Some(id), Some(size)) = (self.stream.clone(), size.or(self.sizes.current())) {
+            self.pace.picked(&id, pace::Level { size, fps: self.usable_fps(None) });
+        }
+        self.paced.take().is_some()
+    }
+
+    /// Sends the shown stream something in place of its pick for the sake of all of them, None for the pick.
+    fn send_shown(&mut self, host: &mut dyn Host, to: Option<pace::Level>) {
+        let Some(live) = self.sizes.current() else { return };
+        self.paced = to;
         if self.show_fps() {
             self.send_fps(host, true); // a recording or a call goes on, as the camera stays open
         }
@@ -745,7 +790,7 @@ impl StreamOutputPlugin {
     /// Shows the rate to use: the usable one, or less while the computer can't hold it. True if that changed it.
     fn show_fps(&mut self) -> bool {
         let before = self.fps_current;
-        let use_ = self.usable_fps(self.pace.level().map(|l| l.fps));
+        let use_ = self.usable_fps(self.paced.map(|l| l.fps));
         self.fps_current = FPS_CHOICES.iter().position(|f| *f == use_).unwrap_or(3);
         use_ != FPS_CHOICES[before]
     }
@@ -866,18 +911,15 @@ impl StreamOutputPlugin {
     }
 
     /// The shown stream's own numbers: whether the computer is the one falling behind, which turns the network advice off and back on.
-    fn on_stats(&mut self, host: &mut dyn Host, snapshot: &telescope_core::stats::Snapshot) {
+    fn on_stats(&mut self, host: &mut dyn Host, snapshot: &telescope_core::stats::Snapshot, now: u64) {
         let shown = host.focused_source_id().unwrap_or_default();
-        let source = snapshot.sources.iter().find(|s| s.source_id == shown);
-        let slow = source.is_some_and(|s| s.computer_is_slow());
+        let slow = snapshot.sources.iter().find(|s| s.source_id == shown).is_some_and(|s| s.computer_is_slow());
         if slow != self.computer_slow {
             self.computer_slow = slow;
             self.show_behind(host);
         }
         self.reconsider_size(host);
-        if let Some(source) = source {
-            self.reconsider_pace(host, source, &snapshot.app.effort);
-        }
+        self.reconsider_pace(host, snapshot, now);
     }
 
     fn on_phone_state_inner(&mut self, host: &mut dyn Host, state: &Value) {
@@ -1084,44 +1126,32 @@ impl Plugin for StreamOutputPlugin {
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         let before = self.sizes_key();
+        self.others.hear(event);
         self.on_event_inner(host, event);
         self.refresh_if_sizes_moved(host, before);
     }
 
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
-        self.stream = Some(stream.source_id.clone());
-        let host_part = stream.url.split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("");
-        let hostname = host_part.rsplit_once(':').map_or(host_part, |(h, _)| h).trim_matches(['[', ']']);
-        self.over_usb = matches!(hostname, "127.0.0.1" | "localhost" | "::1");
-        host.schedule(INITIAL_PUSH_MS, T_INITIAL);
+        // It opened at what is picked, whatever it was sent before
+        self.stream_over(&stream.source_id);
+        self.follow_shown(host, stream);
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
-        host.cancel_schedule(T_INITIAL);
-        if self.sizes.current().is_some() {
-            self.saved_resolution_text = Some(self.picked_text());
-            // The lens's sizes stay up, so a size can be picked before starting again; the next start opens at it
-            self.pending_resolution_text = self.saved_resolution_text.clone();
-        }
-        if let Some(t) = self.trim {
-            self.sizes.select(Some(t.picked)); // the next start opens at the pick, whatever the last one was sent at
-        }
-        self.stream = None;
-        self.end_trim(host);
-        self.fit = None;
-        self.trim_at = None;
-        self.restoring = None;
-        self.no_retrim = None;
-        self.current_camera_id = None;
+        let id = self.stream.clone();
+        self.let_go(host);
+        self.stream_over(&id.unwrap_or_default());
+    }
+
+    fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
+        self.take_shown(&stream.source_id);
+        self.follow_shown(host, stream);
     }
 
     fn on_focus_lost(&mut self, host: &mut dyn Host) {
-        // The phone streams on behind the other tile and nothing here follows it any more: it goes back to the pick first
-        if let Some(t) = self.trim {
-            self.send_trimmed(host, t.picked, t.picked, telescope_core::time::monotonic_ns());
-        }
-        self.end_trim(host);
-        self.on_stream_stop(host);
+        // It runs on behind the other tile as it is sent now, and goes back to the pick from there (others.rs)
+        self.leave_shown();
+        self.let_go(host);
     }
 
     fn on_phone_state(&mut self, host: &mut dyn Host, state: &Value) {
@@ -1357,7 +1387,7 @@ impl StreamOutputPlugin {
     /// A rate someone picked, which gets its turn even where the computer was sent a lower one.
     fn pick_fps(&mut self, host: &mut dyn Host, fps: u32) {
         self.wanted_fps = fps;
-        let paced = std::mem::take(&mut self.pace).level().is_some();
+        let paced = self.end_pace(self.trim.map(|t| t.picked));
         self.show_fps();
         self.apply_fps(host);
         if paced {
@@ -1492,7 +1522,7 @@ impl StreamOutputPlugin {
     fn apply_preset_inner(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         let old_format = self.stream_format();
         let picked = self.picks.clone();
-        let paced = std::mem::take(&mut self.pace).level().is_some();
+        let paced = self.end_pace(self.trim.map(|t| t.picked));
         self.set_config(cfg)?;
         // A preset that says nothing about this device's picture leaves what was picked
         if self.picks.is_empty() {
@@ -1564,7 +1594,8 @@ impl StreamOutputPlugin {
                 self.render(host);
             }
             Event::StreamBehind { source_id, behind } => self.on_stream_behind(host, source_id, *behind),
-            Event::StatsUpdated { snapshot } => self.on_stats(host, snapshot),
+            Event::StatsUpdated { snapshot } => self.on_stats(host, snapshot, telescope_core::time::monotonic_ns()),
+            Event::StreamConnected { source_id } => self.send_again(host, source_id),
             Event::FixedBitrateRequested { on } => {
                 if *on != self.fixed_bitrate {
                     self.fixed_bitrate = *on;
@@ -1584,12 +1615,15 @@ impl StreamOutputPlugin {
                 self.trim_held = *on;
                 if !*on {
                     self.no_retrim = None; // asking for trimming again is asking for it now
-                } else if std::mem::take(&mut self.pace).level().is_some() {
-                    if self.show_fps() {
-                        self.apply_fps(host);
+                } else {
+                    self.pace = pace::Pace::default();
+                    if self.paced.take().is_some() {
+                        if self.show_fps() {
+                            self.apply_fps(host);
+                        }
+                        self.back_from_pace(host);
+                        self.render(host);
                     }
-                    self.back_from_pace(host);
-                    self.render(host);
                 }
                 self.reconsider_size(host);
             }
@@ -1670,7 +1704,10 @@ impl StreamOutputPlugin {
     }
 }
 
+mod others;
 mod pace;
 mod trim;
+#[cfg(test)]
+mod others_tests;
 #[cfg(test)]
 mod tests;

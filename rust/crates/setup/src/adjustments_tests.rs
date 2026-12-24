@@ -660,3 +660,15 @@ fn a_card_another_program_keeps_busy_is_not_offered() {
     let issue = behind_issue(SlowPart::Decoder { card_off: true }, Some(&game), None);
     assert!(issue.actions.is_empty() && issue.text.starts_with("Game is keeping the graphics card busy."), "{}", issue.text);
 }
+
+#[test]
+fn cameras_that_are_lighter_for_the_main_one_get_a_row_that_can_be_undone() {
+    let (mut p, mut host) = plugin();
+    p.on_event(&mut host, &Event::CamerasLightened { count: 3 });
+    p.rows = items(&Seen { lighter_cameras: p.lighter_cameras, ..quiet() });
+    let row = row_json(&p.rows[0]);
+    assert_eq!((row["name"].clone(), row["why"].clone()), (json!("Lighter cameras"), json!("3 are smaller to keep the main one smooth")));
+    p.do_override(&mut host, Kind::LighterCameras, Override::KeepPickedSize);
+    assert_eq!(host.events, [Event::StreamSizeHeld { on: true }]);
+    assert!(host.issues.is_empty(), "the main camera is as it was, so no banner");
+}
