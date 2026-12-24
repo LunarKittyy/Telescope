@@ -564,8 +564,8 @@ impl Settings {
                     let (plugin, section_id, callback, weak) = (plugin.clone(), section_id.clone(), cb.clone(), Rc::downgrade(self));
                     let _ = ui.set_callback(&format!("{}-{cb}", piece.id), move |args| {
                         if let Some((s, w)) = weak.upgrade().and_then(|s| s.window.upgrade().map(|w| (s, w))) {
-                            if let (crate::card_order::SHELL, [SValue::Bool(on)]) = (plugin.as_str(), args) {
-                                w.show_active_cards(*on);
+                            if plugin == crate::card_order::SHELL && callback == "active-cards-toggled" {
+                                w.show_active_cards(args.first() == Some(&SValue::Bool(true)));
                                 return SValue::Void;
                             }
                             if plugin == crate::card_order::SHELL {
