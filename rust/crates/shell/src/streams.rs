@@ -2061,7 +2061,9 @@ impl FlowHost for Host<'_> {
         // and the snapshot only catches up after the flow
         if self.w.selected_now().as_deref() != source_id {
             let mut st = self.w.state.borrow_mut();
-            st.streams.streaming = false;
+            // A start that just came to nothing still reads as waking there, and Connection would leave the pick and its settings to the flow
+            (st.streams.streaming, st.streams.starting, st.streams.waking, st.streams.waking_id) = (false, false, false, None);
+            st.streams.ids.clear();
             st.picks_itself = true;
             st.bus.emit(Event::SelectSource { source_id: source_id.unwrap_or("").to_string() });
             st.deliver_events();

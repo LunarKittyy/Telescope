@@ -359,6 +359,26 @@ fn shuffles(seeds: &[u64], grid: bool) {
     assert!(wrong.is_empty(), "{} of {}:\n{}", wrong.len(), rounds.len(), wrong.join("\n"));
 }
 
+/// Start with several cameras goes on to the next one, and the panels with it.
+#[test]
+fn a_camera_keeps_its_settings_when_the_one_started_before_it_doesnt_answer() {
+    let show = Show::new("shuffle-no-answer");
+    let zoom_of = |id: &str| show.r.w.state.borrow().file.load()["devices"][id]["plugin_configs"]["panel"]["zoom"].clone();
+    show.r.w.put_camera(0, "pixel");
+    show.r.w.put_camera(1, "oneplus");
+    for (id, zoom) in [("pixel", 1), ("oneplus", 2)] {
+        show.ui("header", "picked", vec![json!(PHONES.iter().position(|p| *p == id).unwrap())]);
+        assert_eq!(show.selected().as_deref(), Some(id));
+        show.r.configure("panel", json!({"zoom": zoom}));
+    }
+    *show.r.link.wake_error.lock().unwrap() = Some("The phone doesn't answer.".into());
+    show.r.w.toggle_stream();
+    show.r.until("both have had their turn", |r| ["pixel", "oneplus"].iter().all(|id| r.link.logged(&format!("wake {id}")) > 0) && !r.w.streams.flow.borrow().sessions.is_starting());
+    show.r.pump();
+    assert!(show.r.w.state.borrow_mut().save_now());
+    assert_eq!((zoom_of("pixel"), zoom_of("oneplus")), (json!(1), json!(2)));
+}
+
 #[test]
 fn whatever_is_pressed_each_camera_keeps_its_own_stream_settings_and_virtual_camera() {
     // The three always run are ones that fail when a pick stops every camera or the mic's settings go to another phone
