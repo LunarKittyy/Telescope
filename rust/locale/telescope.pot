@@ -4569,6 +4569,9 @@ msgstr ""
 msgid "Pick a source"
 msgstr ""
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr ""
 
@@ -7267,6 +7270,9 @@ msgid "The camera can't take a JPEG alone with its image quality locked to RAW a
 msgstr ""
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
+msgstr ""
+
+msgid "The camera can't use this right now."
 msgstr ""
 
 msgid "The camera couldn't take the photo."

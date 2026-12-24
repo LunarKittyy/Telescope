@@ -4569,6 +4569,9 @@ msgstr "Pilih file .zip plugin. Anda juga dapat menjatuhkan file tersebut ke jen
 msgid "Pick a source"
 msgstr "Pilih sumber"
 
+msgid "Pick a webcam to use this"
+msgstr ""
+
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Pilih zip adb atau platform-tools yang sudah ada di komputer ini."
 
@@ -7273,6 +7276,9 @@ msgstr "Kamera tidak dapat mengambil JPEG saja saat kualitas gambarnya terkunci 
 
 msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Kamera tidak dapat mengambil JPEG saat kualitas gambarnya terkunci pada RAW."
+
+msgid "The camera can't use this right now."
+msgstr ""
 
 msgid "The camera couldn't take the photo."
 msgstr "Kamera tidak dapat mengambil foto."
