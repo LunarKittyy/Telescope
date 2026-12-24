@@ -84,7 +84,7 @@ def encode_loop(args, app: App, log):
     ctx.time_base, ctx.framerate, ctx.bit_rate = Fraction(1, 90000), Fraction(args.fps), TOP_BPS
     # Opened at the top bitrate with a cap just as high: only then does x264 take a new bitrate mid-stream, in about a second, and none above the cap
     ctx.options = {"preset": "veryfast", "tune": "zerolatency", "forced-idr": "1", "maxrate": str(TOP_BPS), "bufsize": "1800000",
-                   "x264-params": f"keyint={int(args.fps)}:min-keyint=1:scenecut=0:repeat-headers=1:bframes=0:threads=2"}
+                   "x264-params": f"keyint={int(args.fps * args.key_s)}:min-keyint=1:scenecut=0:repeat-headers=1:bframes=0:threads=2"}
     seen = av.CodecContext.create("h264", "r")
     number, at = 0, now_ns()
     while True:
@@ -123,6 +123,7 @@ def main():
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--fps", type=float, default=30)
     p.add_argument("--size", default="1280x720")
+    p.add_argument("--key-s", type=float, default=10, help="a keyframe at least this often, as H264Encoder asks for")
     p.add_argument("--classes", required=True, help="the Java classpath with the app's classes and BenchPhone")
     p.add_argument("--bitrate-control", type=int, default=0, help="the bitrate control's value: 0 is Auto, -1 Dynamic")
     args, _ = p.parse_known_args()  # linkemu.py gives sender.py's options too

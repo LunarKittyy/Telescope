@@ -72,6 +72,12 @@ PROFILES = {
         "down": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.005, "rate_mbps": 40, "queue_ms": 100, "pulse": {"period_ms": 20, "busy_ms": 10, "loss": 0.8}},
         "pulses": {"every": [3.0, 8.0], "for": [6.0, 12.0]},
     },
+    # The same oven where the mains has 60 Hz
+    "microwave-60hz": {
+        "up": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.005, "rate_mbps": 40, "queue_ms": 100, "pulse": {"period_ms": 16.67, "busy_ms": 8.33, "loss": 0.8}},
+        "down": {"delay_ms": 3, "jitter_ms": 2, "loss": 0.005, "rate_mbps": 40, "queue_ms": 100, "pulse": {"period_ms": 16.67, "busy_ms": 8.33, "loss": 0.8}},
+        "pulses": {"every": [3.0, 8.0], "for": [6.0, 12.0]},
+    },
     # A good link on which nothing gets through for 0.2 to 3 s every few seconds
     "outages": {"up": GOOD_LINK, "down": GOOD_LINK, "outages": {"every": [3.0, 7.0], "for": [0.2, 3.0]}},
     # Somebody else's download: what's left for the phone falls to a tenth for 5 to 10 s, behind a router that queues a quarter second

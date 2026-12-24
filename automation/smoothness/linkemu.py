@@ -29,6 +29,7 @@ from profiles import PROFILES  # noqa: E402
 TUNSETIFF, IFF_TUN, IFF_NO_PI = 0x400454CA, 0x0001, 0x1000
 DESK, PHONE = "10.77.0.1", "10.77.0.2"
 NET = "10.77.0.0/24"
+ALL = (1 << 64) - 1
 
 
 def windows(spec, rng: random.Random, seconds: float) -> list:
@@ -69,11 +70,32 @@ class Stalls:
         return t
 
 
+class Dice:
+    """Seeded chance that goes by the moment and not by the packet, so every build meets the same link whatever it sends."""
+
+    SLOT = 2e-5
+
+    def __init__(self, rng: random.Random):
+        self.seed = rng.getrandbits(64)
+        self.slot, self.throws = -1, 0  # packets of the same moment don't share their fate
+
+    def at(self, t: float) -> float:
+        """The number between 0 and 1 for this moment (splitmix64)."""
+        slot = int(t / self.SLOT)
+        self.slot, self.throws = slot, self.throws + 1 if slot == self.slot else 0
+        z = (self.seed + slot * 0x9E3779B97F4A7C15 + self.throws * 0xD1B54A32D192ED03) & ALL
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & ALL
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & ALL
+        return ((z ^ (z >> 31)) >> 11) / (1 << 53)
+
+
 class Direction:
     """One way through the emulated link."""
 
-    def __init__(self, spec: dict, radio: Stalls, rng: random.Random, seconds: float, outages: list = (), pulses: list = ()):
-        self.spec, self.radio, self.rng = spec, radio, rng
+    def __init__(self, spec: dict, radio: Stalls, rng: random.Random, seconds: float, outages: list = (), pulses: list = (), beat: float = 0.0):
+        self.spec, self.radio = spec, radio
+        self.fate, self.wait, self.order = (Dice(rng) for _ in range(3))
+        self.beat = beat  # where in the pulse's period the first frame falls, 0 to 1
         self.stalls = Stalls(windows(spec.get("stalls"), random.Random(rng.random()), seconds))
         self.bad, self.bad_since = False, 0.0
         self.outages = Stalls(outages)
@@ -88,17 +110,19 @@ class Direction:
         s = self.spec
         if "burst" in s:
             b, was = s["burst"], self.bad
-            self.bad = self.rng.random() >= b["p_bg"] if self.bad else self.rng.random() < b["p_gb"]
+            self.bad = self.wait.at(t) >= b["p_bg"] if self.bad else self.wait.at(t) < b["p_gb"]
             if self.bad and not was:
                 self.bad_since = t
             self.bad = self.bad and t - self.bad_since <= b.get("longest_ms", math.inf) / 1000
-            if self.bad and self.rng.random() < b["loss_bad"]:
+            if self.bad and self.fate.at(t) < b["loss_bad"]:
                 return True
         if self.outages.on(t):
             return True
-        if "pulse" in s and self.pulses.on(t) and t % (s["pulse"]["period_ms"] / 1000) < s["pulse"]["busy_ms"] / 1000:
-            return self.rng.random() < s["pulse"]["loss"]
-        return self.rng.random() < s.get("loss", 0.0)
+        if "pulse" in s and self.pulses.on(t):
+            period = s["pulse"]["period_ms"] / 1000
+            if (t + self.beat * period) % period < s["pulse"]["busy_ms"] / 1000:
+                return self.fate.at(t) < s["pulse"]["loss"]
+        return self.fate.at(t) < s.get("loss", 0.0)
 
     def when(self, size: int, t: float):
         """When a packet of `size` bytes that arrives at t (seconds into the run) comes out, None when it's lost."""
@@ -128,9 +152,10 @@ class Direction:
             out = self.link_free
         out += s.get("delay_ms", 0) / 1000
         if s.get("jitter_ms"):
-            out += self.rng.expovariate(1000 / s["jitter_ms"])
-        if "reorder" in s and self.rng.random() < s["reorder"]["share"]:
-            return out + self.rng.uniform(*s["reorder"]["late_ms"]) / 1000  # the ones behind it overtake it
+            out += -math.log(1 - self.wait.at(t)) * s["jitter_ms"] / 1000
+        if "reorder" in s and self.order.at(t) < s["reorder"]["share"]:
+            least, most = s["reorder"]["late_ms"]
+            return out + (least + (most - least) * self.order.at(t) / s["reorder"]["share"]) / 1000  # the ones behind it overtake it
         out = max(out, self.last_out)
         self.last_out = out
         return out
@@ -147,14 +172,23 @@ class Link:
         self.moves = [end for _, end in moves]  # when the phone gets a new address
         self.outages = sorted(windows(profile.get("outages"), random.Random(rng.random()), seconds) + moves)
         pulses = windows(profile.get("pulses"), random.Random(rng.random()), seconds)
-        self.up = Direction(profile.get("up", {}), radio, up_rng, seconds, self.outages, pulses)
-        self.down = Direction(profile.get("down", {}), radio, down_rng, seconds, self.outages, pulses)
+        beat = rng.random()
+        self.up = Direction(profile.get("up", {}), radio, up_rng, seconds, self.outages, pulses, beat)
+        self.down = Direction(profile.get("down", {}), radio, down_rng, seconds, self.outages, pulses, beat)
         self.desk_fd, self.phone_fd = desk_fd, phone_fd
         self.start = time.monotonic()
         self.heap, self.order = [], 0
 
     def now(self) -> float:
         return time.monotonic() - self.start
+
+    def count_from(self, start: float) -> None:
+        """Starts the seeded link at this moment (monotonic seconds): the phone's first frame, so a run meets the same one every time."""
+        later = start - self.start
+        self.start = start
+        self.heap = [(at - later, *rest) for at, *rest in self.heap]
+        for way in (self.up, self.down):
+            way.link_free = way.last_out = 0.0
 
     def pass_on(self, *others: int) -> list:
         """Waits up to 50 ms for packets, takes them in and lets out the ones whose time has come. Gives those of others that can be read."""
@@ -210,6 +244,12 @@ def move_phone(old: str, new: str):
     run(["ip", "addr", "del", old, "peer", DESK, "dev", "tphone"])
 
 
+def first_frame(log: Path):
+    """When the stand-in phone made its first frame, None before it."""
+    line = log.read_text().split(maxsplit=3)[:3] if log.exists() else []
+    return int(line[2]) / 1e9 if len(line) == 3 and line[0] == "frame" else None
+
+
 def enter_namespaces():
     uid, gid = os.getuid(), os.getgid()
     os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNET)
@@ -256,7 +296,7 @@ def main():
     where, at = a.folder / "address", PHONE  # the probe opens the phone wherever it is now
     where.write_text(at)
     probe = None
-    link = Link(profile, a.seed, horizon, desk_fd, phone_fd)
+    link, begun = Link(profile, a.seed, horizon, desk_fd, phone_fd), False
     try:
         while True:
             if probe is None and pin_file.exists():
@@ -270,6 +310,9 @@ def main():
                 raise SystemExit(f"the stand-in phone stopped: see {a.folder / 'sender.err'}")
             if probe is None and link.now() > 30:
                 raise SystemExit("the stand-in phone never started")
+            if not begun and (first := first_frame(a.folder / "sender.log")) is not None:
+                link.count_from(first)
+                begun = True
             if link.moves and link.now() >= link.moves[0]:
                 link.moves.pop(0)
                 new = f"10.77.0.{int(at.rsplit('.', 1)[1]) + 1}"

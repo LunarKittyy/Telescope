@@ -19,7 +19,7 @@ The stand-in phone has no Dynamic bitrate. To run the app's own sending code in 
 
 ## What it measures
 
-A stand-in phone (`sender.py`) encodes a moving picture with x264 at 1280x720, 30 fps and 3 Mbps (`--bitrate`), with a keyframe as often as the phone app of that ref sends them (`--key-s` to choose). It draws the frame number into the top rows as a barcode. It frames each picture like the phone does, with the capture time SEI and a closing delimiter. It follows the phone's rules for a viewer that falls behind over TCP and over UDP. Those cover resends, keyframes on request and how long frames are kept, read from the ref's `UdpVideo.kt`. It has no Dynamic bitrate. The probe (`rust/crates/link/examples/smoothness_probe.rs`) opens the video like a stream does, through the link's feed, the media reader and a software decoder. It notes when each picture came out and which frame it was. Both run in network namespaces of their own, joined through `linkemu.py`, which passes each packet on late, lost or held back as the profile sets. Every impairment is seeded, which gives both builds the same bad luck.
+A stand-in phone (`sender.py`) encodes a moving picture with x264 at 1280x720, 30 fps and 3 Mbps (`--bitrate`), with a keyframe as often as the phone app of that ref sends them (`--key-s` to choose). It draws the frame number into the top rows as a barcode. It frames each picture like the phone does, with the capture time SEI and a closing delimiter. It follows the phone's rules for a viewer that falls behind over TCP and over UDP. Those cover resends, keyframes on request and how long frames are kept, read from the ref's `UdpVideo.kt`. It has no Dynamic bitrate. The probe (`rust/crates/link/examples/smoothness_probe.rs`) opens the video like a stream does, through the link's feed, the media reader and a software decoder. It notes when each picture came out and which frame it was. Both run in network namespaces of their own, joined through `linkemu.py`, which passes each packet on late, lost or held back as the profile sets. Every impairment is seeded and goes by the time since the first frame, so both builds meet the same bad luck even when one sends more packets than the other.
 
 After 5 s of warm-up it works out these numbers:
 
@@ -50,6 +50,7 @@ Every number is an approximation. Published measurements of phones are rare. Mos
 | `hot-phone` | spells of 20 fps with frames 40 ms (give or take 30) late out of the encoder, extra keyframes | [Android thermal status](https://developer.android.com/games/optimize/adpf/thermal), [hardware encoders overshooting](https://codereview.webrtc.org/2308843002) |
 | `busy-phone` | the phone's sending thread stops for 10 to 80 ms every 1 to 4 s | estimate |
 | `microwave` | a microwave oven beside a 2.4 GHz link: 80% lost for 10 ms of every 20, on for 6 to 12 s at a time | half of every mains period |
+| `microwave-60hz` | the same oven where the mains has 60 Hz: 8.3 ms of every 16.7 | half of every mains period |
 | `outages` | a good link on which nothing gets through for 0.2 to 3 s, every 3 to 7 s | estimate |
 | `download` | somebody else's download: 30 Mbps drops to 3 for 5 to 10 s behind a router that queues 250 ms | estimate |
 | `new-address` | the phone moves to another router: a short outage, then it has another address | estimate |
