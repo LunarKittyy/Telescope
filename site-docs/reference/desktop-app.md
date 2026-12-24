@@ -109,7 +109,7 @@ Every control in the window works from the keyboard. A screen reader reads its n
 | Delete | Set a slider back to its default |
 | Shift+F10 or the Menu key | The right-click menu |
 | Ctrl+F | Search the settings. Enter goes to the setting it found |
-| Escape | Close a dialog, list or menu |
+| Escape | Close a dialog, list or menu, or the Settings window |
 
 To pair a phone without scanning the QR code, use **Telescope app over USB** or a phone found on your network.
 
