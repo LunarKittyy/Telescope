@@ -242,10 +242,28 @@ fn with_nobody_there_the_pictures_own_way_up_is_back() {
 #[test]
 fn certainty_is_the_share_that_is_plainly_a_person() {
     let mask = |plain: usize, half: usize| (0..PIXELS).map(|i| if i < plain { 255 } else if i < plain + half { 100 } else { 0 }).collect::<Vec<u8>>();
-    assert!(certainty(&mask(9000, 0)) > 0.98);
-    assert!(certainty(&mask(9000, 9000)) < 0.75);
-    assert_eq!(certainty(&mask(0, 9000)), 0.0);
-    assert!(certainty(&mask(20, 0)) < 0.3, "a handful of pixels is nobody");
+    let certainty = |mask: &[u8]| certainty(mask, WIDTH);
+    let below = |mut mask: Vec<u8>| {
+        mask.reverse();
+        mask
+    };
+    assert!(certainty(&below(mask(9000, 0))) > 0.98);
+    assert!(certainty(&below(mask(9000, 9000))) < 0.75);
+    assert_eq!(certainty(&below(mask(0, 9000))), 0.0);
+    assert!(certainty(&below(mask(20, 0))) < 0.3, "a handful of pixels is nobody");
+}
+
+#[test]
+fn someone_who_comes_in_from_a_side_may_be_lying() {
+    let person = |across: Range<usize>, down: Range<usize>| (0..PIXELS).map(|i| if across.contains(&(i % WIDTH)) && down.contains(&(i / WIDTH)) { 255 } else { 0 }).collect::<Vec<u8>>();
+    // Head and shoulders from below, the same from the left and from above, and someone close whose arm leaves the picture
+    assert!(certainty(&person(80..180, 40..HEIGHT), WIDTH) > FINE + 0.1);
+    assert!(certainty(&person(0..180, 40..120), WIDTH) < FINE);
+    assert!(certainty(&person(80..180, 0..100), WIDTH) < FINE);
+    assert!(certainty(&person(0..180, 90..HEIGHT), WIDTH) > FINE + 0.1);
+    // Half a guess at the side is no worse than nobody, or looking another way up at nothing would win
+    let guess: Vec<u8> = person(0..20, 40..80).iter().map(|v| v / 255 * 150).collect();
+    assert_eq!(certainty(&guess, WIDTH), 0.0);
 }
 
 #[test]

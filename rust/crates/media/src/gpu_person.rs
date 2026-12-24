@@ -321,7 +321,7 @@ impl PersonKit {
         let settings = || buffer("person frame", SETTINGS, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let view = View::whole(size);
         PersonState {
-            kept: buffer("person kept", WORD_AT + 2 * WORD + ROOM, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC),
+            kept: buffer("person kept", WORD_AT + 2 * WORD + ROOM, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST),
             settings: [settings(), settings()],
             fit: target(gpu, "person fit", view.grid, LAYERS),
             room: target(gpu, "person room", view.grid, 1),
@@ -339,24 +339,31 @@ impl PersonKit {
 
     /// Records the finding for an I420 picture's planes; the state's textures hold the answer once this has run. `effort` is FrameContext's.
     pub(super) fn find(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, state: &mut PersonState, planes: &[wgpu::Texture; 3], (w, h): (u32, u32), time_ns: u64, (cut, effort): (&PersonCut, u8)) {
-        let age = state.last.filter(|(_, size)| *size == (w, h)).and_then(|(at, _)| time_ns.checked_sub(at)).filter(|age| *age < FOLLOWS_NS);
-        // A model that takes over a quarter of the time between pictures looks at every second one, and so does any while the app is behind
-        let dear = age.is_some_and(|age| effort > 0 || self.took.as_nanos() as u64 * 4 > age);
-        state.skipped = dear && !state.skipped;
         if state.last.is_some_and(|(_, last)| last != (w, h)) {
             // A picture of another shape needs textures of it, and people may be another way up
             *state = self.state(gpu, (w, h));
         }
         if let Some((run, [Some(said), whole])) = state.word.take((w, h)) {
             // A look at another way up that wasn't better says nothing of where they are
+            let was = state.way_up.way();
             if state.way_up.heard(run.way, said.certain, run.time_ns) {
                 state.closer.seen(said.person, whole.and_then(|w| w.person), (w, h), time_ns);
             }
+            if state.way_up.way() != was {
+                // What was learnt the wrong way up is forgotten
+                enc.clear_buffer(&state.kept, WORD_AT + 2 * WORD, None);
+                (state.closer, state.last) = (Closer::default(), None);
+            }
         }
+        let age = state.last.and_then(|(at, _)| time_ns.checked_sub(at)).filter(|age| *age < FOLLOWS_NS);
+        // A model that takes over a quarter of the time between pictures looks at every second one, and so does any while the app is behind
+        let dear = age.is_some_and(|age| effort > 0 || self.took.as_nanos() as u64 * 4 > age);
+        state.skipped = dear && !state.skipped;
         // Only a run whose word can come down takes another way up, and with no picture before it there's no mask to go by meanwhile
         let heard = state.word.of.is_none() && !state.skipped;
         let way = if heard && age.is_some() { state.way_up.next(time_ns) } else { state.way_up.way() };
         let follows = u32::from(age.is_some()) + u32::from(state.skipped || way != state.way_up.way());
+        let aware = state.aware && way == state.way_up.way();
         state.runs = (state.runs + 1) % (1 << 20);
         state.last = Some((time_ns, (w, h)));
         state.turn ^= 1;
@@ -367,7 +374,7 @@ impl PersonKit {
         state.view = view;
         let whole_too = heard && follows != 2 && state.closer.whole_too(time_ns);
         let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
-        let own = Settings { turn: state.turn, follows, planes: (w, h), cut: *cut, way, number: state.runs, view, was, word: 0, aware: state.aware };
+        let own = Settings { turn: state.turn, follows, planes: (w, h), cut: *cut, way, number: state.runs, view, was, word: 0, aware };
         let whole = Settings { view: View::whole((w, h)), word: 1, aware: false, ..own };
         let group = |settings: &Settings, buffer: &wgpu::Buffer| {
             gpu.queue.write_buffer(buffer, 0, &settings.bytes());

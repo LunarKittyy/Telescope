@@ -39,6 +39,8 @@ const COLOUR: f32 = 2.0;
 const DECIDED: (f32, f32) = (0.3, 0.7);
 /// An answer this certain is of a picture the right way up.
 const FINE: f32 = 0.8;
+/// How much less certain it is of someone the picture's sides cut off and not its lower edge: a person lying on their side.
+const SIDEWAYS: f32 = 0.2;
 /// How much more certain another way up has to be. Going back to upright takes none.
 const LEAD: f32 = 0.1;
 /// How long the ways up are left alone after none of the others was better.
@@ -229,15 +231,19 @@ impl WayUp {
 }
 
 avx2_too! {
-    /// How certain the model is of its own answer, 0 to 1: what is plainly a person of all that might be one. Next to nothing in the picture counts as uncertain.
-    pub fn certainty(sure: &[u8]) -> f32 {
-        let (mut plain, mut all) = (0u32, 0u32);
-        for v in sure {
-            all += u32::from(*v);
-            plain += if *v >= 230 { u32::from(*v) } else { 0 };
-        }
-        plain as f32 / (all as f32 + 80.0 * 255.0)
+    /// How much a picture's pixels are plainly a person, and how much they might be one.
+    fn plainly(sure: &[u8]) -> (u32, u32) {
+        sure.iter().fold((0, 0), |(plain, all), v| (plain + if *v >= 230 { u32::from(*v) } else { 0 }, all + u32::from(*v)))
     }
+}
+
+/// How certain a picture w wide is the right way up, 0 to 1: what is plainly a person of all that might be one, less for someone who comes in from the sides and not from below. Next to nothing in the picture counts as uncertain.
+pub fn certainty(sure: &[u8], w: usize) -> f32 {
+    let (plain, all) = plainly(sure);
+    let (last, person) = (sure.len() - w, |v: &&u8| **v >= 128);
+    let below = sure[last..].iter().filter(person).count();
+    let sides = sure[..w].iter().chain(sure.iter().step_by(w)).chain(sure[w - 1..].iter().step_by(w)).filter(person).count();
+    (plain as f32 / (all as f32 + 80.0 * 255.0) - if sides > 2 * below + 8 { SIDEWAYS } else { 0.0 }).max(0.0)
 }
 
 /// A picture with C values a pixel, turned by quarter turns anticlockwise.
@@ -559,15 +565,23 @@ impl PersonFinder {
         true
     }
 
-    /// Runs the model, the person stood up for it. A look at another way up that isn't better leaves the last answer, so the first picture gets none.
+    /// Runs the model, the person stood up for it. A look at another way up that isn't better leaves the last answer, so the first picture gets none. It's told nothing, and once it is better what was learnt the wrong way up is forgotten.
     fn look(&mut self, now_ns: u64, changed: Option<&[f32]>, size: (u32, u32)) {
         let way = if changed.is_some() { self.way_up.next(now_ns) } else { self.way_up.way() };
         let (w, h) = self.grid();
         let stood = if way % 2 == 1 { (h, w) } else { (w, h) };
-        let aware = turned::<1, Aware>(self.aware(changed), (w, h), way);
+        let other = way != self.way_up.way();
+        let aware = if other { Vec::new() } else { turned::<1, Aware>(self.aware(changed), (w, h), way) };
         let sure = self.runner.run(&turned::<3, u8>(colours(&self.now.0), (w, h), way), &aware, stood);
-        if self.way_up.heard(way, certainty(&sure), now_ns) {
+        if self.way_up.heard(way, certainty(&sure, stood.0), now_ns) {
             self.sure = turned::<1, u8>(sure, stood, (4 - way) % 4);
+            if other {
+                // The next picture is one that follows nothing
+                self.at = self.at.map(|(_, size, cut)| (u64::MAX, size, cut));
+                self.closer = Closer::default();
+                self.room.forget();
+                return;
+            }
             let Some((view, quarter)) = self.view.zip(self.quarter.as_ref()) else { return };
             let whole = View::whole(size);
             let anywhere = self.closer.whole_too(now_ns).then(|| {

@@ -196,6 +196,8 @@ fn last(@builtin(global_invocation_id) id: vec3<u32>) {
 // The picture's side. kept holds two small pictures (256 x 144, or 144 x 256 of a tall one), this frame's and the last one's in turn: Y, U and V in xyz and the mask in w. How certain the model was comes after them, then the light and the remembered room (core::person_room) as Y, U, V and for how many pictures each pixel was seen.
 
 const N: u32 = 36864u;
+// person_cut's SIDEWAYS
+const SIDEWAYS: f32 = 0.2;
 const LIGHT: u32 = 2u * N + 4u;
 const ROOM: u32 = LIGHT + 4u;
 // How far a pixel's fit to the picture reaches
@@ -410,12 +412,14 @@ fn answered(at: vec2<i32>) -> f32 {
 
 var<workgroup> corner: array<vec4<f32>, 64>;
 
-// person_cut's certainty: how much of what might be a person plainly is one; and its person_in: from where to where someone plainly is, in the small picture's pixels
+// person_cut's certainty: how much of what might be a person plainly is one, less for one from the sides; and its person_in: from where to where someone plainly is, in the small picture's pixels
 @compute @workgroup_size(64)
 fn certain(@builtin(local_invocation_index) j: u32) {
     var sum = vec2<f32>(0.0);
     let across = u32(stood().x) / 2u;
+    let down = u32(stood().y) / 2u;
     var ends = vec4<f32>(1e4, 1e4, -1.0, -1.0);
+    var cut_off = vec2<f32>(0.0);
     for (var i = j; i < across * u32(stood().y) / 2u; i += 64u) {
         let v = sure(data[frame.answer + i]);
         if all(v >= vec4<f32>(128.0)) {
@@ -425,16 +429,20 @@ fn certain(@builtin(local_invocation_index) j: u32) {
             ends = vec4<f32>(min(ends.xy, min(one, other)), max(ends.zw, max(one, other) + 1.0));
         }
         sum += vec2<f32>(dot(v, vec4<f32>(v >= vec4<f32>(230.0))), dot(v, vec4<f32>(1.0)));
+        let there = vec4<f32>(v >= vec4<f32>(128.0));
+        let edge = vec4<f32>(vec4<bool>(i % across == 0u, i % across == across - 1u, i / across == 0u, i / across == down - 1u));
+        cut_off += vec2<f32>(edge.x * (there.x + there.z) + edge.y * (there.y + there.w) + edge.z * (there.x + there.y), edge.w * (there.z + there.w));
     }
-    part[j] = vec4<f32>(sum, 0.0, 0.0);
+    part[j] = vec4<f32>(sum, cut_off);
     corner[j] = ends;
     workgroupBarrier();
     if j == 0u {
         for (var i = 1u; i < 64u; i++) {
             sum += part[i].xy;
+            cut_off += part[i].zw;
             ends = vec4<f32>(min(ends.xy, corner[i].xy), max(ends.zw, corner[i].zw));
         }
-        kept[2u * N + 2u * frame.word] = vec4<f32>(sum.x / (sum.y + 80.0 * 255.0), f32(frame.run), 0.0, 0.0);
+        kept[2u * N + 2u * frame.word] = vec4<f32>(max(sum.x / (sum.y + 80.0 * 255.0) - select(0.0, SIDEWAYS, cut_off.x > 2.0 * cut_off.y + 8.0), 0.0), f32(frame.run), 0.0, 0.0);
         kept[2u * N + 2u * frame.word + 1u] = ends;
     }
 }
