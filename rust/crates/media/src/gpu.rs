@@ -114,6 +114,14 @@ thread_local! {
     static CAUGHT: RefCell<Vec<Option<String>>> = const { RefCell::new(Vec::new()) };
 }
 
+/// One wait with a time limit. wgpu before 31 panics when another thread cleans up the last finished work right after the time ran out, which is only a wait that has to go on.
+fn wait_once(wait: impl FnOnce() -> Result<wgpu::PollStatus, wgpu::PollError>) -> Result<wgpu::PollStatus, wgpu::PollError> {
+    catch_unwind(AssertUnwindSafe(wait)).unwrap_or_else(|panic| match panic.downcast_ref::<String>() {
+        Some(said) if said.starts_with("If the queue is empty, the current submission index") => Err(wgpu::PollError::Timeout),
+        _ => std::panic::resume_unwind(panic),
+    })
+}
+
 /// Catches what the card refuses on this thread until it goes. wgpu's own error scopes keep an entry for every thread that ever used one, and each stream has new threads.
 struct CardErrors(());
 
@@ -997,7 +1005,7 @@ impl Gpu {
                 return Err("stopped while waiting for the graphics card".into());
             }
             let slice = until.saturating_duration_since(std::time::Instant::now()).min(WAIT_SLICE);
-            match self.device.poll(wgpu::PollType::Wait { submission_index: Some(index.clone()), timeout: Some(slice) }) {
+            match wait_once(|| self.device.poll(wgpu::PollType::Wait { submission_index: Some(index.clone()), timeout: Some(slice) })) {
                 Ok(_) => return Ok(()),
                 Err(wgpu::PollError::Timeout) if !until.saturating_duration_since(std::time::Instant::now()).is_zero() => {}
                 Err(e) => return Err(e.to_string()),
@@ -3018,6 +3026,13 @@ mod tests {
         let seam_x = w / 2 - 4;
         assert!(y_at(&plain_blur, seam_x, h / 2) >= 120, "unweighted blur near seam should mix both halves: {}", y_at(&plain_blur, seam_x, h / 2));
         assert!(y_at(&weighted_blur, seam_x, h / 2) <= 50, "R8 blur_weights should exclude the bright left half: {}", y_at(&weighted_blur, seam_x, h / 2));
+    }
+
+    #[test]
+    fn a_wait_wgpu_panics_on_goes_on_and_any_other_panic_comes_out() {
+        let told = |said: &str| { let said = said.to_string(); catch_unwind(AssertUnwindSafe(|| wait_once(|| panic!("{said}")))) };
+        assert!(matches!(told("If the queue is empty, the current submission index (3) should be at least the wait submission index (9)"), Ok(Err(wgpu::PollError::Timeout))));
+        assert!(told("the driver was reset").is_err());
     }
 
     #[test]
