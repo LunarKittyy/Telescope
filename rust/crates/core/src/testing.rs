@@ -1028,6 +1028,8 @@ pub struct FakeWeb {
     /// Every folder and set of hosts a certificate was asked for.
     pub certificates: Mutex<Vec<(PathBuf, Vec<String>)>>,
     pub served: Mutex<Vec<FakeServed>>,
+    /// What device_name() finds, by address.
+    pub device_names: Mutex<Vec<(std::net::IpAddr, String)>>,
 }
 
 impl crate::web::Web for FakeWeb {
@@ -1051,6 +1053,9 @@ impl crate::web::Web for FakeWeb {
         let stopped = Arc::new(AtomicU64::new(0));
         self.served.lock().unwrap().push(FakeServed { serve: serve.clone(), handler, stats: stats.clone(), stopped: stopped.clone() });
         Ok(Box::new(FakeServer { stats, stopped }))
+    }
+    fn device_name(&self, address: std::net::IpAddr) -> Option<String> {
+        self.device_names.lock().unwrap().iter().find(|(at, _)| *at == address).map(|(_, name)| name.clone())
     }
 }
 

@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const SCENARIOS: [&str; 47] = [
-    "the_page_offers_and_applies_the_answer", "a_superseded_offer_is_not_sent", "a_failed_connection_offers_again",
+const SCENARIOS: [&str; 48] = [
+    "the_page_offers_and_applies_the_answer", "the_page_says_which_browser_and_system_it_runs_on", "a_superseded_offer_is_not_sent", "a_failed_connection_offers_again",
     "flip_keeps_the_mic", "the_mirror_follows_the_camera_not_the_request", "the_mic_follows_the_computer",
     "a_lost_mic_comes_back", "a_mic_that_recovers_clears_its_error_on_the_computer", "a_refused_mic_leaves_the_camera_working",
     "an_old_mic_failure_does_not_blame_the_new_mic", "a_size_the_camera_ignores_reopens_it",

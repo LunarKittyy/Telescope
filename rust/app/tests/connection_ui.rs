@@ -223,7 +223,11 @@ fn your_sources_ask_before_they_rename_or_remove() {
     settle(&w);
     press(&w, "Edit Phone 0");
     press(&w, "OK");
-    assert_eq!(*said.borrow(), ["id-0 Phone 0"]);
+    assert!(said.borrow().is_empty(), "a name nobody touched isn't a typed one");
+    press(&w, "Edit Phone 0");
+    press_key(&w, "x");
+    press(&w, "OK");
+    assert_eq!(*said.borrow(), ["id-0 x"]);
     press(&w, "Remove Phone 1");
     press(&w, "No");
     assert_eq!(said.borrow().len(), 1);

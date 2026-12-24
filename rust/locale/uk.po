@@ -778,6 +778,10 @@ msgstr "Мікрофон браузера"
 msgid "Browser microphone"
 msgstr "Мікрофон браузера"
 
+#, python-brace-format
+msgid "Browser on {system}"
+msgstr ""
+
 msgid "Browser warns the connection isn't private?"
 msgstr "Браузер попереджає, що з'єднання не є приватним?"
 
@@ -912,6 +916,9 @@ msgstr "Розмір полотна"
 
 msgid "Canvas updated"
 msgstr "Полотно оновлено"
+
+msgid "Capture card"
+msgstr ""
 
 msgid "Card colours"
 msgstr "Кольори карток"
@@ -2563,9 +2570,6 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
-
-msgid "HTTP camera"
 msgstr ""
 
 msgid "Hardware acceleration"
@@ -4927,8 +4931,9 @@ msgstr "Парад RGB"
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "У цій копії Telescope немає RNNoise. Перевстановіть Telescope, щоб повернути його."
 
-msgid "RTMP stream"
-msgstr "Потік RTMP"
+#, python-brace-format
+msgid "RTMP stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -4936,9 +4941,6 @@ msgstr "RTMP · порт {port}"
 
 msgid "RTSP address"
 msgstr "Адреса RTSP"
-
-msgid "RTSP camera"
-msgstr "Камера RTSP"
 
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
@@ -5336,8 +5338,9 @@ msgstr "Ефекти працюють у повній якості, доки в�
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Ефекти працюють на відеокарті, доки ви не закриєте Telescope, навіть коли вона зайнята."
 
-msgid "SRT stream"
-msgstr "Потік SRT"
+#, python-brace-format
+msgid "SRT stream on port {port}"
+msgstr ""
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -6567,8 +6570,15 @@ msgstr "Транслювати з камери LensLink на вашому iPhone
 msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "Транслювати з додатка Moblin на вашому iPhone через USB-кабель."
 
+msgid "Stream from this computer"
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Транслювати з веб-камер і карт захоплення, підключених до цього комп'ютера."
+
+#, python-brace-format
+msgid "Stream from {address}"
+msgstr ""
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -10103,12 +10113,28 @@ msgid "{app} is using the webcam. Close the webcam there, then start streaming h
 msgstr "{app} використовує вебкамеру. Закрийте вебкамеру там, а потім почніть трансляцію тут."
 
 #, python-brace-format
+msgid "{app} on this computer"
+msgstr ""
+
+#, python-brace-format
+msgid "{app} on {device}"
+msgstr ""
+
+#, python-brace-format
 msgid "{band} GHz"
 msgstr "{band} ГГц"
 
 #, python-brace-format
 msgid "{band} GHz, {n} dBm"
 msgstr "{band} ГГц, {n} дБм"
+
+#, python-brace-format
+msgid "{browser} on {system}"
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} (infrared)"
+msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
@@ -10125,6 +10151,10 @@ msgstr "{device} утримується в роздільній здатност
 #, python-brace-format
 msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
 msgstr "{device} відсутній, оскільки v4l2loopback уже завантажено з іншими налаштуваннями. Закрийте всі програми, які використовують віртуальну камеру, натисніть «Вивантажити», а потім «Завантажити»."
+
+#, python-brace-format
+msgid "{device} with {app}"
+msgstr ""
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10486,6 +10516,10 @@ msgstr "{phone} зупинив трансляцію"
 #, python-brace-format
 msgid "{phone} takes new requests again in {seconds} s."
 msgstr "{phone} знову приймає запити через {seconds} с."
+
+#, python-brace-format
+msgid "{phone} through scrcpy"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11971,6 +12005,12 @@ msgstr "∞"
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "У цій копії Telescope немає RNNoise. Після перевстановлення він з'явиться знову."
 
+#~ msgid "RTMP stream"
+#~ msgstr "Потік RTMP"
+
+#~ msgid "RTSP camera"
+#~ msgstr "Камера RTSP"
+
 #~ msgid "RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT або RTMP"
 
@@ -12034,6 +12074,9 @@ msgstr "∞"
 
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "Трохи поверніть праву картинку, якщо один телефон нахилений відносно іншого."
+
+#~ msgid "SRT stream"
+#~ msgstr "Потік SRT"
 
 #~ msgid "Save as…"
 #~ msgstr "Зберегти як…"

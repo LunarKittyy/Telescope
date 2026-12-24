@@ -76,8 +76,9 @@ impl LensLinkFeed {
             };
             match message {
                 Message::Hello { name, .. } if expected.is_some_and(|announced| protocol::other_phone(announced, &name)) => return Err(protocol::OTHER_PHONE.into()),
-                Message::Hello { standby, armed, .. } => {
+                Message::Hello { standby, armed, name } => {
                     if !std::mem::replace(&mut hello, true) {
+                        feed.control.set_phone_name(name);
                         feed.control.greet(usb);
                     }
                     if standby {

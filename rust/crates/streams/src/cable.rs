@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use telescope_core::event::{Event, FoundSource};
 use telescope_core::i18n::{tr, Fields};
 use telescope_core::media::OpenStop;
+use telescope_core::names::{tag_for, with_tag};
 use telescope_core::{Host, Value};
 
 /// Keeps the plugged-in phones' names and udids out of logs and Copy diagnostics, whichever plugin is on.
@@ -27,7 +28,17 @@ fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// name, with a number after it when that's taken.
 pub(crate) fn unused(name: &str, taken: impl Fn(&str) -> bool) -> String {
-    std::iter::once(name.to_string()).chain((2..).map(|n| format!("{name} ({n})"))).find(|n| !taken(n)).unwrap_or_default()
+    with_tag(name, &tag_for(name, &[], taken))
+}
+
+/// What a phone is called: one that only says "iPhone", as they do to apps they don't know, by the app it runs as well.
+pub(crate) fn phone_name(name: &str, app: &str) -> String {
+    let (device, tag) = name.split_once(" (").map_or((name, ""), |(device, tag)| (device, tag.trim_end_matches(')')));
+    let numbered = tag.is_empty() || tag.bytes().all(|b| b.is_ascii_digit());
+    if !matches!(device, "iPhone" | "iPad") || !numbered {
+        return name.into();
+    }
+    with_tag(&tr("{device} with {app}").field("device", device).field("app", app), tag)
 }
 
 /// A phone on a cable now, with the name it gave ("" when it wouldn't say).
@@ -276,5 +287,15 @@ pub(crate) fn problem(daemon: &Daemon, udid: Option<&str>, error: &Error, app: &
         tr("Tap Trust on the iPhone and open {app}.").field("app", app)
     } else {
         error.what_to_do(refused)
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    #[test]
+    fn a_phone_that_only_says_iphone_is_called_by_its_app_too() {
+        for (name, shown) in [("iPhone", "iPhone with Moblin"), ("iPad (2)", "iPad with Moblin (2)"), ("Desk iPhone", "Desk iPhone"), ("iPhone (work)", "iPhone (work)"), ("", "")] {
+            assert_eq!(super::phone_name(name, "Moblin"), shown);
+        }
     }
 }

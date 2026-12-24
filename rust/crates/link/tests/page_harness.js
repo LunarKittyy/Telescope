@@ -229,6 +229,31 @@ const scenarios = {
     assert.ok(page.element("status").textContent.startsWith("Connected"));
   },
 
+  // The computer names the camera by these, so each browser has to be told from the ones it pretends to be
+  async the_page_says_which_browser_and_system_it_runs_on() {
+    const page = makePage();
+    const on = (userAgent, more = {}) => {
+      Object.assign(page.value("navigator"), { userAgent, maxTouchPoints: 0, brave: undefined }, more);
+      const { browser, system } = page.value("whoami()");
+      return `${browser} on ${system}`;
+    };
+    const chrome = "(Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    const mac = "(Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+    const iphone = "(iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    assert.strictEqual(on("(Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0"), "Firefox on Android");
+    assert.strictEqual(on(chrome), "Chrome on Android");
+    assert.strictEqual(on(chrome, { brave: {} }), "Brave on Android");
+    assert.strictEqual(on(chrome.replace("Chrome", "SamsungBrowser/27.0 Chrome")), "Samsung Internet on Android");
+    assert.strictEqual(on(`${chrome} EdgA/131.0`), "Edge on Android");
+    assert.strictEqual(on("(Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36 OPR/116.0"), "Opera on Windows");
+    assert.strictEqual(on("(X11; CrOS x86_64 14541.0.0) Chrome/131.0.0.0 Safari/537.36"), "Chrome on ChromeOS");
+    assert.strictEqual(on(`${iphone} Version/18.1 Mobile/15E148 Safari/604.1`), "Safari on iPhone");
+    assert.strictEqual(on(`${iphone} FxiOS/133.0 Mobile/15E148 Safari/605.1.15`), "Firefox on iPhone");
+    assert.strictEqual(on(`${iphone} EdgiOS/131.0 Mobile/15E148 Safari/605.1.15`), "Edge on iPhone");
+    assert.strictEqual(on(mac), "Safari on Mac");
+    assert.strictEqual(on(mac, { maxTouchPoints: 5 }), "Safari on iPad");
+  },
+
   // An offer whose addresses are still being gathered when a newer one starts is never sent
   async a_superseded_offer_is_not_sent() {
     const page = makePage();

@@ -5,11 +5,13 @@ use super::mdns::{self, Responder};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Tailscale's own resolver, which names every address on the tailnet.
 const TAILSCALE_DNS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(100, 100, 100, 100)), 53);
 const TAILSCALE_WAIT: Duration = Duration::from_millis(800);
+/// How long a device gets to say its name.
+const DEVICE_WAIT: Duration = Duration::from_secs(1);
 
 /// What the card can link to besides an address.
 pub trait Names: Send {
@@ -128,24 +130,54 @@ pub fn label(hostname: &str) -> Option<String> {
     (!label.is_empty() && label != "localhost" && label != "computer").then(|| label.to_string())
 }
 
+fn reversed(address: Ipv4Addr) -> String {
+    let [a, b, c, d] = address.octets();
+    format!("{d}.{c}.{b}.{a}.in-addr.arpa")
+}
+
+/// The name in the answer to question `id`, without its last dot.
+fn answered(id: u16, data: &[u8]) -> Option<String> {
+    let message = mdns::parse(data).filter(|m| m.id == id && m.response)?;
+    let name = message.answers.into_iter().find_map(|r| r.ptr)?;
+    Some(name.trim_end_matches('.').to_string())
+}
+
 /// The name a DNS server has for an address (a PTR query), lower case and without its last dot.
 pub fn reverse_name(server: SocketAddr, address: Ipv4Addr, wait: Duration) -> Option<String> {
-    let [a, b, c, d] = address.octets();
-    let asked = format!("{d}.{c}.{b}.{a}.in-addr.arpa");
     let socket = UdpSocket::bind(("0.0.0.0", 0)).ok()?;
     socket.set_nonblocking(true).ok()?;
     socket.connect(server).ok()?;
     let id = u16::from_be_bytes(crate::util::random_bytes());
-    socket.send(&mdns::query(id, &asked, mdns::PTR)).ok()?;
+    socket.send(&mdns::query(id, &reversed(address), mdns::PTR)).ok()?;
     let mut buf = [0u8; 1500];
     let (n, _) = crate::net::recv_within(&socket, &mut buf, wait).ok()?;
-    let message = mdns::parse(&buf[..n])?;
-    if message.id != id || !message.response {
-        return None;
-    }
-    let name = message.answers.into_iter().find_map(|r| r.ptr)?;
-    let name = name.trim_end_matches('.').to_ascii_lowercase();
+    let name = answered(id, &buf[..n])?.to_ascii_lowercase();
     crate::web::is_dns_name(&name).then_some(name)
+}
+
+/// The name a device on one of this computer's private networks gives itself over mDNS, None for any other address.
+pub fn device_name(address: IpAddr) -> Option<String> {
+    let IpAddr::V4(address) = address.to_canonical() else { return None };
+    let on = mdns::system_interfaces().into_iter().find(|i| i.holds(address))?;
+    let socket = UdpSocket::bind((on.address, 0)).ok()?;
+    socket2::SockRef::from(&socket).set_multicast_if_v4(&on.address).ok()?;
+    ask_device(&socket, SocketAddr::from((mdns::GROUP, mdns::PORT)), address, DEVICE_WAIT)
+}
+
+/// One question for `address`, sent to `group`. Only what the device itself answers within `wait` counts.
+fn ask_device(socket: &UdpSocket, group: SocketAddr, address: Ipv4Addr, wait: Duration) -> Option<String> {
+    let until = Instant::now() + wait;
+    socket.set_nonblocking(true).ok()?;
+    let id = u16::from_be_bytes(crate::util::random_bytes());
+    socket.send_to(&mdns::query(id, &reversed(address), mdns::PTR), group).ok()?;
+    let mut buf = [0u8; 1500];
+    loop {
+        let left = until.checked_duration_since(Instant::now()).filter(|left| !left.is_zero())?;
+        let (n, from) = crate::net::recv_within(socket, &mut buf, left).ok()?;
+        if let Some(name) = answered(id, &buf[..n]).filter(|_| from.ip() == address) {
+            return telescope_core::names::host_name(&name);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -182,6 +214,32 @@ mod tests {
         let found = reverse_name(at, Ipv4Addr::new(100, 90, 6, 7), Duration::from_secs(5));
         assert_eq!(found.as_deref(), Some("host.tail123.ts.net"));
         answering.join().unwrap();
+    }
+
+    #[test]
+    fn a_device_names_itself_and_nobody_else_can() {
+        let device = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let group = device.local_addr().unwrap();
+        let answering = std::thread::spawn(move || {
+            let mut buf = [0u8; 512];
+            for _ in 0..2 {
+                let (n, from) = device.recv_from(&mut buf).unwrap();
+                let mut reply = buf[..n].to_vec();
+                reply[2] = 0x84;
+                reply[7] = 1;
+                reply.extend([0xc0, 12, 0, 12, 0, 1, 0, 0, 0, 60]);
+                let target = b"\x07Shed-Pi\x05local\x00";
+                reply.extend((target.len() as u16).to_be_bytes());
+                reply.extend(target);
+                device.send_to(b"noise", from).unwrap();
+                device.send_to(&reply, from).unwrap();
+            }
+        });
+        let ask = |address: [u8; 4], wait| ask_device(&UdpSocket::bind("127.0.0.1:0").unwrap(), group, address.into(), Duration::from_millis(wait));
+        assert_eq!(ask([127, 0, 0, 1], 5000).as_deref(), Some("Shed-Pi"));
+        assert_eq!(ask([192, 0, 2, 20], 300), None, "another address answered");
+        answering.join().unwrap();
+        assert_eq!(device_name("203.0.113.9".parse().unwrap()), None, "not on a network of this computer");
     }
 
     #[test]
