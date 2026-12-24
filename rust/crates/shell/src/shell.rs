@@ -30,6 +30,8 @@ pub struct Slot {
     pub info: PluginInfo,
     pub card: Option<CardSpec>,
     pub header: Option<UiSpec>,
+    /// The joined picture it makes, whose editor is in the Cameras window.
+    pub picture: Option<telescope_core::joined::PictureSpec>,
     pub actions: Vec<ActionSpec>,
     pub tray: Vec<TrayAction>,
     /// get_config() right after setup, which a device profile starts from.
@@ -119,6 +121,11 @@ pub enum Effect {
     /// HostUi::open_window and close_window: a window of the plugin's own.
     OpenWindow { plugin: String, id: String, window: telescope_core::ui::WindowSpec },
     CloseWindow { plugin: String, id: String },
+    /// HostUi::show_picture, open_picture and HostSources::use_in_picture: the joined picture is another one, its editor opens, or a camera
+    /// runs for it or doesn't any more.
+    PictureChanged,
+    OpenPicture,
+    UseInPicture { source_id: Option<String>, on: bool },
     Tray(TrayAction),
     FrameStep(String),
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.
@@ -596,7 +603,7 @@ pub struct State {
     pub camera_on_shown: bool,
     /// Whether the plugins last heard the window is on screen (WindowShown), and whether closing to the tray was said.
     pub shown: Option<bool>,
-    /// Whether the preview is popped out, or a plugin has a window open (the composite editor draws from the streams' frames): places the picture is looked at.
+    /// Whether the preview is popped out, a plugin has a window open, or the joined picture's editor is up (which draws from the streams' frames): places the picture is looked at.
     pub other_windows: bool,
     /// The owners that asked for frames with Host::want_frames.
     pub frame_wants: std::collections::BTreeSet<String>,
@@ -611,6 +618,10 @@ pub struct State {
     /// The watch of who reads the main camera, and what holds it without Wait screen.
     pub(crate) main_camera: crate::main_camera::MainCamera,
     pub tray_close_notified: bool,
+    /// Host::show_picture: the joined picture as its plugin last said it is.
+    pub picture: telescope_core::joined::PictureNow,
+    /// What Host::cameras answers, kept by the window (cameras.rs).
+    pub cameras: Vec<telescope_core::joined::CameraInfo>,
     /// Host::set_shortcut_menu: the plugin behind the controls' right-click menu, and the shortcuts it lists.
     pub shortcut_menu: Option<(String, Vec<telescope_core::ui::ShortcutEntry>)>,
     /// The photos being taken, by request: (plugin, the stream's id) for each, to say what became of them when they end.
@@ -725,6 +736,8 @@ impl State {
             frame_wants: Default::default(),
             preview_follows: Default::default(),
             preview_composited: Default::default(),
+            picture: Default::default(),
+            cameras: Vec::new(),
             preview_own_told: true,
             idle: Arc::default(),
             tray_close_notified: false,
@@ -743,9 +756,11 @@ impl State {
         }
     }
 
-    /// The stream whose output the preview draws while source is the one the panels show, when a plugin asked for another (Host::preview_follows).
+    /// The stream whose output the preview draws while source is the one the panels show: another one a plugin asked for (Host::preview_follows),
+    /// or the one that carries the joined picture, which the preview shows whichever camera is picked.
     pub fn preview_target(&self, source: &str) -> Option<&str> {
-        self.preview_follows.values().find(|(shown, _)| shown == source).map(|(_, target)| target.as_str())
+        let asked = self.preview_follows.values().find(|(shown, _)| shown == source).map(|(_, target)| target.as_str());
+        asked.or_else(|| self.streams.cameras.iter().find(|c| self.picture.on && c.slot == 0).map(|c| c.source_id.as_str()).filter(|id| *id != source))
     }
 
     /// Whether the preview draws the stream the panels show (shown) as its own camera picture: not while that stream's picture is made of several, nor
@@ -1077,19 +1092,20 @@ impl State {
             return Err(format!("{} is already running", info.name));
         }
         let i = self.slots.len();
-        self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
+        self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, picture: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
         let made = self.call(i, |p, host| {
             if set_up {
                 p.setup(host);
             }
             let card = p.card();
             let header = p.header_widget();
+            let picture = p.joined_picture();
             let tray = p.tray_actions();
             let defaults = Some(p.get_config()).filter(Value::is_object).unwrap_or_else(|| json!({}));
-            (card, header, tray, defaults)
+            (card, header, picture, tray, defaults)
         });
         self.slots[i].starting = false;
-        let Some((card, header, tray, defaults)) = made else {
+        let Some((card, header, picture, tray, defaults)) = made else {
             self.drop_last_slot();
             return Err(format!("{} failed while starting", info.name));
         };
@@ -1098,7 +1114,7 @@ impl State {
             self.panels.place_named(region, i, info.pinned, info.card_group(), &info.name);
         }
         let slot = &mut self.slots[i];
-        (slot.card, slot.header, slot.tray, slot.defaults) = (card, header, tray, defaults);
+        (slot.card, slot.header, slot.picture, slot.tray, slot.defaults) = (card, header, picture, tray, defaults);
         if let Some(actions) = self.call(i, |p, _| p.actions()) {
             self.slots[i].actions = actions;
         } else {
@@ -1182,12 +1198,12 @@ impl State {
             let (place, file) = crate::window::card_place(&slot.info, card, "p0");
             let mut panels = Panels::default();
             panels.place(place.region, 0, false, &place.category);
-            let text = crate::doc::window(&[place], &panels, &[]);
+            let text = crate::doc::window(&[place], &panels, &[], None);
             tried.push(("card".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         if let Some(header) = &slot.header {
             let (place, file) = crate::window::header_place(&slot.info, header, "h0");
-            let text = crate::doc::window(&[], &Panels::default(), &[place]);
+            let text = crate::doc::window(&[], &Panels::default(), &[place], None);
             tried.push(("header".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         for s in &sections {
@@ -3825,7 +3841,7 @@ mod tests {
         s.register(Box::new(Offers)).unwrap_err();
         let mut s = state();
         s.source_owners.push(("cam".into(), "offers".into()));
-        s.slots.push(Slot { plugin: Some(Box::new(Offers)), info: Offers.info(), card: None, header: None, actions: vec![], tray: vec![], defaults: json!({}),
+        s.slots.push(Slot { plugin: Some(Box::new(Offers)), info: Offers.info(), card: None, header: None, picture: None, actions: vec![], tray: vec![], defaults: json!({}),
                             timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: false });
         assert!(s.plugin_config("offers").is_none());
         s.stop_late();

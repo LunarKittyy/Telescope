@@ -126,7 +126,7 @@ fn the_cards_have_what_their_plugins_use() {
     has_what_the_plugin_uses(&mut stargazer, &["mode-picked", "input-picked", "frames-moved", "keep-moved", "trail-moved", "photo-count-moved", "photo-every-moved", "run-clicked", "save-clicked", "reset-clicked", "settings-reset-clicked", "camera-toggled", "open-clicked", "customize-toggled", "shutter-picked", "iso-picked"]);
     let mut composite = CompositePlugin::new();
     compile(&mut composite);
-    has_what_the_plugin_uses(&mut composite, &["switch-toggled-by-hand", "layout-picked", "edit-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut composite, &["edit-clicked"]);
     compile_editor();
     let mut stereo = StereoPlugin::new();
     compile(&mut stereo);

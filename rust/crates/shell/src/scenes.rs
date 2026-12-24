@@ -49,9 +49,6 @@ pub enum Page {
     /// One plugin's card alone, the setup's width wide (CARD_WIDTH usually) with CARD_MARGIN around it, as translation_scenes_audio.show_card and
     /// the other card scenes draw a card's panel in a widget of its own.
     Card { plugin: String },
-    /// A window of a plugin's own, opened as its card opens it (plugin, the card's callback, the window's id).
-    /// `click`: a press and release on its "pointer" callback, as a fraction of its picture.
-    PluginWindow { plugin: String, open: String, id: String, click: Option<(f32, f32)> },
 }
 
 thread_local! {
@@ -278,26 +275,6 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
                 let m = CARD_MARGIN;
                 crop(&p, (x - m) * scale, (y - m) * scale, (cw + 2.0 * m) * scale, (ch + 2.0 * m) * scale)
             })
-        }
-        Page::PluginWindow { plugin, open, id, click } => {
-            if !w.call_ui(plugin, "card", open) {
-                return Err(format!("{plugin}'s card has no {open}"));
-            }
-            settle(&w);
-            let shown = w.plugin_window(plugin, id).ok_or("the window didn't open")?;
-            if let Some((u, v)) = click {
-                use slint_interpreter::Value::{Bool, Number, String as Text};
-                let (width, height) = (800.0, 450.0);
-                for kind in ["down", "up"] {
-                    let args = [Text(kind.into()), Number(f64::from(*u) * width), Number(f64::from(*v) * height), Number(width), Number(height),
-                                Bool(false), Bool(false), Bool(false), Bool(false)];
-                    shown.invoke("pointer", &args).map_err(|e| e.to_string())?;
-                }
-                settle(&w);
-            }
-            let picture = crate::offscreen::draw(shown.window(), width, height, scale).map(Cut::from);
-            elsewhere = Some(looked_at(&shown));
-            picture
         }
         Page::Dialog { frame, owner } => grown(&w, width, height, scale).and_then(|p| {
             if owner == "ConnectionCard" || owner == "PhonePicker" { cut_out_centred(&w.ui, &p, frame, scale) } else { cut_out(&w.ui, &p, frame, scale) }
@@ -725,7 +702,34 @@ pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
         }
         2 => w.pretend_cameras_run(&COLOURS[..2]),
         3 => w.pretend_cameras_run(&COLOURS),
+        4 => {
+            let _ = w.ui.invoke("camera-pick", &[V::Number(0.0)]);
+        }
         _ => {}
+    }
+}
+
+/// The Cameras window with the joined picture's editor up, after what a person did in it: (callback, arguments), then a click on the picture
+/// this far across and down.
+pub fn edit_picture(w: &std::rc::Rc<window::Window>, plugin: &str, did: &[(&str, Vec<Value>)], click: Option<(f64, f64)>) {
+    w.open_picture_editor();
+    for (callback, args) in did {
+        w.call_ui_with(plugin, "editor", callback, args);
+    }
+    let (width, height) = (800.0, 450.0);
+    if let Some((u, v)) = click {
+        for kind in ["down", "up"] {
+            w.call_ui_with(plugin, "editor", "pointer", &[json!(kind), json!(u * width), json!(v * height), json!(width), json!(height), json!(false), json!(false), json!(false), json!(false)]);
+        }
+    }
+    settle(w);
+}
+
+/// Whether every layout in the picture editor's list has its small picture.
+pub fn layouts_drawn(w: &std::rc::Rc<window::Window>, plugin: &str) -> bool {
+    match w.ui_property(plugin, "editor", "thumbs") {
+        Some(slint_interpreter::Value::Image(sheet)) => sheet.to_rgba8().is_some_and(|p| p.as_slice().iter().all(|p| p.a == 255)),
+        _ => false,
     }
 }
 

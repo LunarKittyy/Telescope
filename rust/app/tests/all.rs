@@ -72,6 +72,7 @@ mod phototrap_per_phone;
 mod pins_shots;
 mod plugin_banners;
 mod plugin_removal;
+mod picture_window;
 mod plugin_window;
 mod plugins_tab;
 mod presets_state;

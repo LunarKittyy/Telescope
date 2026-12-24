@@ -99,9 +99,6 @@ msgstr "Chụp dải lấy nét sẽ tự đặt tiêu điểm riêng"
 msgid "A frame step failed"
 msgstr "Một bước xử lý khung hình bị lỗi"
 
-msgid "A layout you saved in the editor."
-msgstr "Bố cục bạn đã lưu trong trình chỉnh sửa."
-
 msgid "A modifier can't be a shortcut alone. Add a key to it."
 msgstr "Phím bổ trợ không thể đứng một mình làm phím tắt. Hãy thêm một phím khác vào."
 
@@ -172,6 +169,9 @@ msgstr "Hoạt động sau khi có hai luồng phát đang chạy."
 
 msgid "Add"
 msgstr "Thêm"
+
+msgid "Add a camera"
+msgstr ""
 
 msgid "Add a clone"
 msgstr "Thêm phân thân"
@@ -279,6 +279,9 @@ msgstr ""
 
 msgid "All frame steps"
 msgstr "Mọi bước khung hình"
+
+msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgstr ""
 
 msgid "All settings"
 msgstr "Tất cả cài đặt"
@@ -431,6 +434,9 @@ msgid "Another device on this network has this computer's name. Bookmarks with t
 msgstr ""
 
 msgid "Another network stream already uses this address."
+msgstr ""
+
+msgid "Another one goes out right away."
 msgstr ""
 
 msgid "Another preset has this name"
@@ -757,6 +763,12 @@ msgstr "Đường cong độ sáng, tông màu và độ bão hòa."
 msgid "Bring forward"
 msgstr "Đưa lên trên"
 
+msgid "Bring the changes back. That works until this window is closed."
+msgstr ""
+
+msgid "Bring the deleted layout back. That works until this window is closed."
+msgstr ""
+
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "Mau lẹ"
@@ -978,6 +990,9 @@ msgstr "Thay đổi các phím tắt toàn cục trong phần cài đặt của 
 msgid "Change the keys of this shortcut."
 msgstr "Đổi phím của phím tắt này."
 
+msgid "Change the keys that show this layout."
+msgstr ""
+
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Thay đổi diện mạo của hình ảnh bằng các bánh xe màu, đường cong và tệp LUT."
 
@@ -986,6 +1001,12 @@ msgid "Change what goes to {camera}"
 msgstr ""
 
 msgid "Changed"
+msgstr ""
+
+msgid "Changed since it was saved. Click it to undo those changes."
+msgstr ""
+
+msgid "Changes discarded"
 msgstr ""
 
 msgid "Channel"
@@ -1084,14 +1105,14 @@ msgstr ""
 msgid "Choose a wait screen"
 msgstr "Chọn màn hình chờ"
 
-msgid "Choose another source for this camera."
-msgstr ""
-
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
 msgstr "Chọn mức độ chuyển động của ứng dụng. Theo hệ thống sẽ dùng cài đặt hoạt ảnh của máy tính."
 
 msgid "Choose image"
 msgstr "Chọn ảnh"
+
+msgid "Choose its cameras, move them around and save layouts to switch between."
+msgstr ""
 
 msgid "Choose picture"
 msgstr "Chọn ảnh"
@@ -1147,9 +1168,6 @@ msgstr "Xóa khỏi điện thoại"
 
 msgid "Clear script"
 msgstr "Xóa trắng kịch bản"
-
-msgid "Clear the current layout without touching saved layouts."
-msgstr "Xóa bố cục hiện tại mà không làm ảnh hưởng đến các bố cục đã lưu."
 
 msgid "Clear zones"
 msgstr "Xóa vùng"
@@ -1210,6 +1228,9 @@ msgstr "Đóng nó sẽ giúp ích nhiều nhất."
 
 msgid "Closing other programs will help."
 msgstr "Đóng các chương trình khác sẽ giúp ích."
+
+msgid "Closing this doesn't stop a camera."
+msgstr ""
 
 msgid "Cloudy"
 msgstr "Nhiều mây"
@@ -1738,9 +1759,6 @@ msgstr "Xóa kịch bản"
 msgid "Delete the download these plugins use. Switching on any of these plugins downloads the files again."
 msgstr "Xóa bản tải về mà các tiện ích bổ sung này dùng. Bật bất kỳ tiện ích nào trong số này sẽ tải về lại các tệp."
 
-msgid "Delete this layout."
-msgstr "Xóa bố cục này."
-
 msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Xóa thư mục của tiện ích bổ sung này khỏi thư mục tiện ích bổ sung."
 
@@ -1892,9 +1910,6 @@ msgstr "Đang tải về…"
 msgid "Downloading… {percent}%"
 msgstr "Đang tải về… {percent} %"
 
-msgid "Drag a stream to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
-msgstr "Kéo luồng phát để di chuyển. Giữ Ctrl để di chuyển mà không bắt dính. Phím mũi tên di chuyển 1 điểm ảnh; giữ Shift cùng phím mũi tên để di chuyển 10 điểm ảnh."
-
 msgid "Drag across the picture to mark a zone. Esc cancels."
 msgstr "Kéo qua hình ảnh để đánh dấu một vùng. Nhấn Esc để hủy."
 
@@ -1903,6 +1918,9 @@ msgstr "Kéo trên ảnh để đánh dấu một vùng. Nhấn Esc để hủy.
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "Kéo qua bản xem trước để đánh dấu vị trí cần theo dõi. Tối đa bốn vị trí."
+
+msgid "Drag it in the picture to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
+msgstr ""
 
 msgid "Drag it onto another camera to swap them."
 msgstr ""
@@ -2030,7 +2048,13 @@ msgstr "Nhập số cổng từ 1024 đến 65535."
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
 
+msgid "Enter opens this layout. Up and down arrows move it in the list."
+msgstr ""
+
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
+msgstr ""
+
+msgid "Enter saves it and Escape leaves it."
 msgstr ""
 
 msgid "Enter the address and the six-digit code the phone shows."
@@ -2063,6 +2087,9 @@ msgstr "Cân bằng hai điện thoại khác nhau với cùng tốc độ màn 
 msgid "Every"
 msgstr "Mỗi"
 
+msgid "Every app that uses the camera shows this picture from then on."
+msgstr ""
+
 msgid "Every plugin is switched on."
 msgstr "Mọi tiện ích bổ sung đều đã được bật."
 
@@ -2071,6 +2098,9 @@ msgstr "Mọi cài đặt sẽ trở về mặc định và Telescope sẽ khở
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "Mọi cài đặt sẽ trở về mặc định. Telescope sẽ khởi động lại và luồng phát sẽ dừng. Các điện thoại đã ghép nối, cài đặt sẵn và ghi chú của bạn không bị đặt lại."
+
+msgid "Everything here is saved already. Closing this doesn't stop a camera."
+msgstr ""
 
 msgid "Everything you can pick to stream from."
 msgstr "Tất cả nguồn bạn có thể chọn để truyền phát."
@@ -2507,6 +2537,10 @@ msgstr "Bấm Bắt đầu phát trực tiếp trong Moblin với luồng Mobcam
 msgid "Go to the next line."
 msgstr "Sang dòng tiếp theo."
 
+#, python-brace-format
+msgid "Goes to {camera} once you stream"
+msgstr ""
+
 msgid "Going off air"
 msgstr "Khi dừng lên sóng"
 
@@ -2612,8 +2646,14 @@ msgstr "Chiều cao"
 msgid "Help translate"
 msgstr "Hỗ trợ dịch"
 
+msgid "Here now"
+msgstr ""
+
 msgid "Hex"
 msgstr "Hex"
+
+msgid "Hidden by the picture for now."
+msgstr ""
 
 msgid "Hide"
 msgstr "Ẩn"
@@ -2855,6 +2895,9 @@ msgstr "Hình ảnh"
 msgid "Images ({formats})"
 msgstr "Ảnh ({formats})"
 
+msgid "In One picture"
+msgstr ""
+
 msgid "In Telescope"
 msgstr "Trong Telescope"
 
@@ -2988,6 +3031,9 @@ msgstr "Đây có phải là {name} không?"
 msgid "It couldn't start."
 msgstr ""
 
+msgid "It has no virtual camera of its own."
+msgstr ""
+
 msgid "It isn't connected."
 msgstr ""
 
@@ -2995,6 +3041,9 @@ msgstr ""
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
 msgstr[0] "Cần tiện ích bổ sung tên {plugins}, nhưng phiên bản Telescope này không có."
+
+msgid "It needs no virtual camera of its own. While others stream it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -3004,6 +3053,9 @@ msgstr[0] "Cần {plugins}, đang bị tắt."
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] "Gặp lỗi và tắt cho đến khi Telescope khởi động lại. Mọi thứ khác vẫn tiếp tục chạy."
+
+msgid "It starts when this layout is shown."
+msgstr ""
 
 msgid "It stays in your sources and shows in the picker again."
 msgstr "Nguồn vẫn nằm trong danh sách nguồn của bạn và hiện lại trong danh sách chọn."
@@ -3020,8 +3072,17 @@ msgstr ""
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
+msgid "Its layouts and cameras are in the Cameras window now, where you also choose it for Telescope."
+msgstr ""
+
+msgid "Its place in the picture is empty until it's connected."
+msgstr ""
+
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Cài đặt của tiện ích được lưu lại cho khi bạn bật lại."
+
+msgid "Its shortcuts move to the new name."
+msgstr ""
 
 msgid "JPEG"
 msgstr "JPEG"
@@ -3105,6 +3166,9 @@ msgstr "Bố cục"
 msgid "Layout {n}"
 msgstr "Bố cục {n}"
 
+msgid "Layouts"
+msgstr ""
+
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Lazy"
 msgstr "Rùa"
@@ -3116,7 +3180,10 @@ msgstr "Nghiêng người"
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "Bỏ qua các chi tiết nhỏ hơn ngưỡng này để giữ cho da và tường được mịn màng."
 
-msgid "Leave this camera empty. The source stays in your sources."
+msgid "Leave the names as they are."
+msgstr ""
+
+msgid "Leave without changing anything."
 msgstr ""
 
 msgid "Left"
@@ -3740,9 +3807,6 @@ msgstr "Tên"
 msgid "Name tag"
 msgstr "Bảng tên"
 
-msgid "Name:"
-msgstr "Tên:"
-
 msgid "Near"
 msgstr "Gần"
 
@@ -3958,6 +4022,9 @@ msgstr "Chưa có sẵn"
 msgid "Not confirmed in the desktop's dialog"
 msgstr "Chưa được xác nhận trong hộp thoại của hệ thống"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not connected yet"
 msgstr "Chưa kết nối"
 
@@ -3978,6 +4045,9 @@ msgstr "Không có trong hình"
 
 msgid "Not in this version of Telescope"
 msgstr "Không có trong phiên bản Telescope này"
+
+msgid "Not in use"
+msgstr ""
 
 msgid "Not included with this app"
 msgstr "Không đi kèm ứng dụng này"
@@ -4002,6 +4072,10 @@ msgstr "Chưa có trên macOS"
 
 msgid "Not on the phone yet"
 msgstr "Chưa có trên điện thoại"
+
+#, python-brace-format
+msgid "Not on {camera} yet"
+msgstr ""
 
 msgid "Not plugged in"
 msgstr "Chưa cắm"
@@ -4136,6 +4210,9 @@ msgstr "Đã tắt"
 msgid "Off air"
 msgstr "Không lên sóng"
 
+msgid "Off in Plugins"
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Đã tắt do các tệp của tiện ích bổ sung đã thay đổi sau khi bạn bật. Hãy bật lại nếu bạn tin tưởng phiên bản mới."
 
@@ -4188,6 +4265,9 @@ msgstr "Đang bật ở nơi khác"
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
 msgstr "Đang bật cho {name}. Bật micrô ở đây sẽ tắt micrô đối với {name}."
 
+msgid "On now"
+msgstr ""
+
 msgid "On screen"
 msgstr "Trên màn hình"
 
@@ -4200,8 +4280,15 @@ msgstr "Trên điện thoại, mở Tuỳ chọn cho nhà phát triển, vào G�
 msgid "On this computer"
 msgstr "Trên máy tính này"
 
+#, python-brace-format
+msgid "On {camera} now"
+msgstr ""
+
 msgid "One picture"
 msgstr "Một khung hình"
+
+msgid "One picture still shows it."
+msgstr ""
 
 msgid "One-push automatic"
 msgstr "Tự động một lần"
@@ -4217,14 +4304,23 @@ msgstr "Cần tải về một lần (khoảng {mb} MB). Cho đến lúc đó, b
 msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Chỉ điện thoại mới có thể tắt camera và tiếp tục truyền phát mic."
 
+msgid "Only here"
+msgstr ""
+
 msgid "Only needed when the status isn't Ready."
 msgstr "Chỉ cần thiết khi trạng thái không phải là Sẵn sàng."
+
+msgid "Only seen while the border is thicker than 0."
+msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Chỉ người đăng nhập trên máy tính này mới dùng được điện thoại qua USB. Hãy đăng nhập ở đó rồi thử lại."
 
 #, python-brace-format
 msgid "Only the video's picture was saved. {error}"
+msgstr ""
+
+msgid "Only this one stops."
 msgstr ""
 
 msgid "Only used in Auto exposure."
@@ -4241,6 +4337,10 @@ msgstr "Chỉ khi tôi nhấn Dừng"
 
 msgid "Only while one camera streams."
 msgstr "Chỉ áp dụng khi một camera đang truyền phát."
+
+#, python-brace-format
+msgid "Only {camera} can show it."
+msgstr ""
 
 msgid "Open"
 msgstr "Mở"
@@ -4292,6 +4392,9 @@ msgstr "Mở trang tải về"
 msgid "Open folder"
 msgstr "Mở thư mục"
 
+msgid "Open it here. People see it once you show it."
+msgstr ""
+
 msgid "Open it on a device to connect as this camera."
 msgstr ""
 
@@ -4315,9 +4418,6 @@ msgstr "Mở lại trang Telescope trong trình duyệt."
 
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
 msgstr ""
-
-msgid "Open the editor for the layout."
-msgstr "Mở trình chỉnh sửa bố cục."
 
 msgid "Open the folder the stacks are saved in."
 msgstr "Mở thư mục lưu các chồng ghép."
@@ -4500,6 +4600,12 @@ msgstr "Người"
 msgid "People can't be picked while the preview shows a combined picture or another camera. Switch 3D or One picture off, or show a single camera."
 msgstr "Không thể chọn người khi bản xem trước đang hiện ảnh ghép hoặc camera khác. Hãy tắt 3D hoặc Một hình ảnh, hoặc chỉ hiển thị một camera."
 
+msgid "People see it as soon as you click it."
+msgstr ""
+
+msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "People tracking"
 msgstr "Theo dõi người"
 
@@ -4648,11 +4754,17 @@ msgstr "Chọn tệp adb.exe hoặc tệp zip platform-tools bạn đã có sẵ
 msgid "Pick from the preview"
 msgstr "Chọn từ khung xem trước"
 
+msgid "Pick keys that show this layout. They work while another app is in front."
+msgstr ""
+
 msgid "Pick someone"
 msgstr "Chọn một người"
 
 msgid "Pick someone else"
 msgstr "Chọn người khác"
+
+msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
+msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Chọn màu làm nền phía sau bạn."
@@ -4679,9 +4791,6 @@ msgstr ""
 
 msgid "Picked"
 msgstr "Đã chọn"
-
-msgid "Picked stream"
-msgstr "Luồng phát đã chọn"
 
 msgid "Picture"
 msgstr "Ảnh"
@@ -4899,6 +5008,15 @@ msgstr ""
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Đặt một màu hoặc ảnh vào chỗ của phông nền."
+
+msgid "Put at least two cameras in the picture first."
+msgstr ""
+
+msgid "Put it one layer down. The stream it covers then covers it."
+msgstr ""
+
+msgid "Put it one layer up, on top of the stream that covers it."
+msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Đặt các luồng phát đang chạy cạnh nhau hoặc lồng vào nhau trên một camera ảo."
@@ -5181,9 +5299,6 @@ msgstr "Đổi tên bố cục"
 msgid "Rename source"
 msgstr ""
 
-msgid "Rename this layout."
-msgstr "Đổi tên bố cục này."
-
 msgid "Reorder cards"
 msgstr "Sắp xếp lại thẻ"
 
@@ -5195,9 +5310,6 @@ msgstr "Thay thế"
 
 msgid "Replace a green or blue screen behind you with a colour or a picture."
 msgstr "Thay phông xanh lá hoặc xanh dương phía sau bạn bằng một màu hoặc ảnh."
-
-msgid "Replace layout"
-msgstr "Thay thế bố cục"
 
 msgid "Replace preset"
 msgstr "Thay thế cài đặt sẵn"
@@ -5388,9 +5500,6 @@ msgstr "Lưu"
 msgid "Save and load groups of settings with one click."
 msgstr "Lưu và tải các nhóm cài đặt chỉ bằng một lần bấm."
 
-msgid "Save as"
-msgstr "Lưu thành"
-
 msgid "Save as new"
 msgstr ""
 
@@ -5399,6 +5508,9 @@ msgstr ""
 
 msgid "Save in"
 msgstr "Lưu vào"
+
+msgid "Save it once more and go on with the copy, to try something without losing this one."
+msgstr ""
 
 msgid "Save layout"
 msgstr "Lưu bố cục"
@@ -5421,8 +5533,11 @@ msgstr "Lưu bản chỉnh màu và LUT thành tệp .cube để dùng trong ứ
 msgid "Save the photos and one picture merged from them."
 msgstr "Lưu các ảnh và một ảnh ghép từ chúng."
 
-msgid "Save this layout under a new name."
-msgstr "Lưu bố cục này dưới tên mới."
+msgid "Save what you see here under a new name."
+msgstr ""
+
+msgid "Save your changes under the same name."
+msgstr ""
 
 msgid "Saved"
 msgstr "Đã lưu"
@@ -5937,6 +6052,9 @@ msgstr "Dịch chuyển mọi màu sắc trên vòng tròn màu."
 msgid "Shift the picture towards magenta or green."
 msgstr "Dịch màu ảnh về phía đỏ tươi hoặc xanh lá."
 
+msgid "Shortcut"
+msgstr ""
+
 msgid "Shortcuts"
 msgstr "Phím tắt"
 
@@ -5953,6 +6071,9 @@ msgstr "Hiển thị"
 msgid "Show a horizon line from the phone's motion sensors."
 msgstr "Hiện đường chân trời từ cảm biến chuyển động của điện thoại."
 
+msgid "Show a layout as soon as it's clicked"
+msgstr ""
+
 msgid "Show a notification when a QR code is read"
 msgstr "Hiển thị thông báo khi quét được mã QR"
 
@@ -5965,8 +6086,11 @@ msgstr "Hiện thông báo khi pin yếu."
 msgid "Show a notification when the phone is too hot."
 msgstr "Hiện thông báo khi điện thoại quá nóng."
 
-msgid "Show a picture behind the streams instead of the colour."
-msgstr "Hiện một ảnh phía sau các luồng phát thay cho màu nền."
+msgid "Show a picture from this computer behind the streams."
+msgstr ""
+
+msgid "Show all of the stream again at the same place and size."
+msgstr ""
 
 msgid "Show all plugins"
 msgstr "Hiển thị tất cả tiện ích bổ sung"
@@ -5984,6 +6108,10 @@ msgid "Show in the picker"
 msgstr "Hiện trong danh sách chọn"
 
 msgid "Show me how"
+msgstr ""
+
+#, python-brace-format
+msgid "Show on {camera}"
 msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
@@ -6013,7 +6141,7 @@ msgstr "Cho những người xung quanh biết camera hoặc micrô của bạn 
 msgid "Show the people around you that your camera or microphone is in use."
 msgstr "Cho những người xung quanh biết camera hoặc micrô của bạn đang được sử dụng."
 
-msgid "Show the running cameras together on Telescope."
+msgid "Show the plain colour behind the streams. The file isn't deleted."
 msgstr ""
 
 msgid "Show the sign on a web page"
@@ -6379,7 +6507,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this camera next to the ones that stream."
+msgid "Start this one alone. Apps can pick it as soon as its picture is there."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6496,6 +6624,9 @@ msgstr "Hãy dừng các luồng phát đến các camera đó trước"
 msgid "Stop the streams going to them first."
 msgstr "Hãy dừng các luồng phát đang gửi đến chúng trước."
 
+msgid "Stop this camera. You can start it again from Add a camera."
+msgstr ""
+
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
 msgstr "Đã dừng sau một lỗi. Tính năng này tắt cho đến khi Telescope khởi động lại, lúc đó sẽ thử lại."
 
@@ -6602,6 +6733,9 @@ msgstr "Truyền phát từ webcam và thẻ ghi hình cắm vào máy tính nà
 
 #, python-brace-format
 msgid "Stream from {address}"
+msgstr ""
+
+msgid "Stream in One picture"
 msgstr ""
 
 #, python-brace-format
@@ -6714,9 +6848,6 @@ msgstr "Hoán đổi vị trí và kích thước với luồng bạn chọn."
 msgid "Switch every automatic adjustment back on."
 msgstr "Bật lại mọi điều chỉnh tự động."
 
-msgid "Switch it on in Plugins and restart Telescope to use it."
-msgstr ""
-
 msgid "Switch off"
 msgstr "Tắt"
 
@@ -6790,6 +6921,9 @@ msgstr ""
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 msgstr "Tắt tính năng này sẽ bỏ danh sách Đang điều chỉnh, phần cài đặt Điều chỉnh tự động và biểu ngữ xử lý không kịp. Telescope vẫn giảm hiệu ứng, tốc độ khung hình và tốc độ bit như trước."
+
+msgid "Switching layouts"
+msgstr ""
 
 msgid "Switching needs a restart."
 msgstr "Việc chuyển đổi cần khởi động lại."
@@ -7133,6 +7267,9 @@ msgstr "Telescope chỉ đọc H.264 8-bit ở đây. Ứng dụng đang gửi {
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope đã từ chối yêu cầu vì yêu cầu không đến từ lệnh Telescope của người dùng này."
+
+msgid "Telescope runs four cameras at once. Take one out first."
+msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescope đã khởi động với các giá trị mặc định và các điện thoại đã ghép nối cần được ghép nối lại."
@@ -7625,6 +7762,9 @@ msgstr ""
 msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
 msgstr ""
 
+msgid "The older layout of that name is gone after this."
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Điện thoại đã có ứng dụng Telescope mới hơn."
 
@@ -7832,6 +7972,9 @@ msgstr "Hình ảnh có thể rung lắc trong giây lát khi chuyển đổi."
 msgid "The picture changed. Take the empty room again."
 msgstr "Hình ảnh đã thay đổi. Hãy chụp lại phòng trống."
 
+msgid "The picture needs a camera that has no virtual camera of its own."
+msgstr ""
+
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
 msgstr ""
 
@@ -7942,6 +8085,9 @@ msgstr "Kích thước mà webcam gửi. Tự động sẽ chọn kích thước
 msgid "The sound server didn't answer (pactl list failed)."
 msgstr "Máy chủ âm thanh không phản hồi (lệnh pactl list thất bại)."
 
+msgid "The source stays in your sources."
+msgstr ""
+
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Luồng phát từ {name} đã dừng đột ngột"
@@ -7961,6 +8107,9 @@ msgstr "Máy nhắc chữ chỉ hoạt động khi dùng điện thoại làm ca
 
 msgid "The temperature that counts as too hot."
 msgstr "Mức nhiệt độ được tính là quá nóng."
+
+msgid "The top one in this list is in front. Drag it to another layer."
+msgstr ""
 
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "Hai hình ảnh được chụp cách nhau chưa đầy nửa khung hình."
@@ -8086,6 +8235,9 @@ msgstr "Chưa có bản tải về gói thị giác cho máy tính này."
 
 msgid "There's no vision pack for this computer."
 msgstr "Không có gói thị giác cho máy tính này."
+
+msgid "There's nothing new to save in this layout."
+msgstr ""
 
 msgid "There's only one photo mode here"
 msgstr ""
@@ -8277,6 +8429,9 @@ msgstr "Chế độ này tự đặt độ phơi sáng"
 
 msgid "This needs adb, which comes with Android's platform tools."
 msgstr "Cần adb, có trong bộ công cụ nền tảng của Android."
+
+msgid "This one isn't saved yet. Use Save as new."
+msgstr ""
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -9033,8 +9188,14 @@ msgstr "Hành động"
 msgid "What happens while more than one person is in the picture."
 msgstr "Điều sẽ xảy ra khi có nhiều hơn một người trong hình ảnh."
 
+msgid "What is seen where no stream covers the picture. Each layout has its own."
+msgstr ""
+
 msgid "What is sent when the sign turns on or off."
 msgstr "Nội dung được gửi khi biển báo bật hoặc tắt."
+
+msgid "What people see while the picture goes from one layout to another."
+msgstr ""
 
 msgid "What the shortcut does"
 msgstr "Chức năng của phím tắt"
@@ -9275,8 +9436,8 @@ msgstr "Nếu không có tiện ích bổ sung Trình đọc mã QR, sẽ không
 msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
 msgstr "Nếu không có tiện ích bổ sung Hướng dẫn thiết lập, danh sách kiểm tra thiết lập sẽ không bao giờ hiển thị, ngay cả khi chưa có gì được thiết lập."
 
-msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
-msgstr "Nếu không có tiện ích bổ sung Nhiều camera trong một hình, sẽ không có thẻ Một hình và mỗi luồng phát chỉ đi tới camera riêng của nó."
+msgid "Without the Several cameras in one picture plugin each camera only goes to a virtual camera of its own."
+msgstr ""
 
 msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
 msgstr "Nếu thiếu tiện ích bổ sung Ngắm sao, sẽ không có thẻ Ngắm sao và không có khung hình nào được xếp chồng."
@@ -9350,7 +9511,13 @@ msgstr "Có, {level}"
 msgid "You"
 msgstr "Bạn"
 
+msgid "You can undo it until this window is closed."
+msgstr ""
+
 msgid "You can undo it until you close this window."
+msgstr ""
+
+msgid "You find its cameras and layouts again when you pick it the next time."
 msgstr ""
 
 msgid "You have the latest version."
@@ -9657,6 +9824,9 @@ msgstr "lấy nét focus peaking sọc ngựa vằn màu giả biểu đồ đo 
 msgid "focus {distance}"
 msgstr "lấy nét {distance}"
 
+msgid "for One picture"
+msgstr ""
+
 #, python-brace-format
 msgid "frames waited {n} for the card"
 msgstr "khung hình đã chờ card {n}"
@@ -9745,6 +9915,9 @@ msgstr "không hoạt động chờ ảnh giữ chỗ hình ảnh gif màn hình
 
 msgid "in"
 msgstr "vào"
+
+msgid "in One picture"
+msgstr ""
 
 msgctxt "search"
 msgid "info version help support credits"
@@ -9853,6 +10026,9 @@ msgstr "chưa chọn ảnh nào"
 
 msgid "noise reduction"
 msgstr "giảm nhiễu"
+
+msgid "not in this layout"
+msgstr ""
 
 msgid "not streaming"
 msgstr "không truyền phát"
@@ -10056,6 +10232,9 @@ msgstr "điện thoại không phản hồi qua USB"
 msgid "the phone plugged in over USB is a different one"
 msgstr "điện thoại cắm qua USB là một thiết bị khác"
 
+msgid "the picture from before"
+msgstr ""
+
 msgid "the preview only"
 msgstr "chỉ trong phần xem trước"
 
@@ -10202,6 +10381,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
+msgstr ""
+
+#, python-brace-format
+msgid "{camera} still shows {what}"
 msgstr ""
 
 #, python-brace-format
@@ -10384,6 +10567,10 @@ msgid "{name} is using the graphics card"
 msgstr "{name} đang dùng card đồ họa"
 
 #, python-brace-format
+msgid "{name} isn't in this layout."
+msgstr ""
+
+#, python-brace-format
 msgid "{name} isn't plugged in"
 msgstr "{name} chưa được cắm"
 
@@ -10394,6 +10581,10 @@ msgstr "{name} không chạy"
 #, python-brace-format
 msgid "{name} isn't streaming"
 msgstr "{name} không truyền phát"
+
+#, python-brace-format
+msgid "{name} isn't streaming."
+msgstr ""
 
 #, python-brace-format
 msgid "{name} paired as a new phone. This happens after Telescope is reinstalled on the phone or the app's data is cleared. Yes moves {name}'s settings and presets to the new entry and removes the old one."
@@ -10602,6 +10793,10 @@ msgid "{phone}: temperature is {temp} °C."
 msgstr "{phone}: nhiệt độ là {temp} °C."
 
 #, python-brace-format
+msgid "{place}, in One picture"
+msgstr ""
+
+#, python-brace-format
 msgid "{plugins} is turned off"
 msgid_plural "{plugins} are turned off"
 msgstr[0] "{plugins} đã bị tắt"
@@ -10706,6 +10901,9 @@ msgstr "∞"
 
 #~ msgid "A layout you saved in the editor"
 #~ msgstr "Bố cục bạn đã lưu trong trình chỉnh sửa"
+
+#~ msgid "A layout you saved in the editor."
+#~ msgstr "Bố cục bạn đã lưu trong trình chỉnh sửa."
 
 #~ msgid "A long exposure keeps the video's ISO and the video stops while the shutter is open"
 #~ msgstr "Phơi sáng lâu sẽ giữ nguyên ISO của video và video sẽ dừng trong khi màn trập mở"
@@ -10962,6 +11160,9 @@ msgstr "∞"
 #~ msgid "Clear notes"
 #~ msgstr "Xóa ghi chú"
 
+#~ msgid "Clear the current layout without touching saved layouts."
+#~ msgstr "Xóa bố cục hiện tại mà không làm ảnh hưởng đến các bố cục đã lưu."
+
 #~ msgid "Click Copy on the QR codes card to put it on the clipboard."
 #~ msgstr "Nhấn Sao chép trên thẻ Mã QR để lưu vào khay nhớ tạm."
 
@@ -11076,6 +11277,9 @@ msgstr "∞"
 #~ msgid "Delete this layout"
 #~ msgstr "Xóa bố cục này"
 
+#~ msgid "Delete this layout."
+#~ msgstr "Xóa bố cục này."
+
 #~ msgid "Devices"
 #~ msgstr "Thiết bị"
 
@@ -11088,6 +11292,9 @@ msgstr "∞"
 
 #~ msgid "Drag a stream to move it and a handle to resize it. Hold Shift to stretch it, Alt to crop that side and Ctrl to stop it snapping."
 #~ msgstr "Kéo một luồng phát để di chuyển và kéo điểm điều khiển để đổi kích thước. Giữ Shift để kéo giãn, Alt để cắt cạnh đó và Ctrl để tắt tính năng căn dính."
+
+#~ msgid "Drag a stream to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
+#~ msgstr "Kéo luồng phát để di chuyển. Giữ Ctrl để di chuyển mà không bắt dính. Phím mũi tên di chuyển 1 điểm ảnh; giữ Shift cùng phím mũi tên để di chuyển 10 điểm ảnh."
 
 #~ msgid "Drag the corners on the preview onto the sheet's corners."
 #~ msgstr "Kéo các góc trên khung xem trước vào các góc của tờ giấy."
@@ -11637,6 +11844,9 @@ msgstr "∞"
 #~ msgid "Name your phones show (applies to phones you pair from now on)"
 #~ msgstr "Tên hiển thị trên điện thoại của bạn (áp dụng cho các điện thoại ghép đôi từ bây giờ)"
 
+#~ msgid "Name:"
+#~ msgstr "Tên:"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "Cần định dạng Nhẹ: Định dạng Nặng gửi toàn bộ khung hình ảnh, không có khung hình chính để xử lý."
 
@@ -11885,6 +12095,9 @@ msgstr "∞"
 #~ msgid "Open the app on the phone first."
 #~ msgstr "Trước tiên hãy mở ứng dụng trên điện thoại."
 
+#~ msgid "Open the editor for the layout."
+#~ msgstr "Mở trình chỉnh sửa bố cục."
+
 #~ msgid "Open the full log. It's kept in the temp folder, which the system clears."
 #~ msgstr "Mở toàn bộ nhật ký. Tệp này được lưu trong thư mục tạm và sẽ do hệ thống tự dọn dẹp."
 
@@ -12005,6 +12218,9 @@ msgstr "∞"
 
 #~ msgid "Pick the screen's colour from the preview"
 #~ msgstr "Chọn màu phông từ khung xem trước"
+
+#~ msgid "Picked stream"
+#~ msgstr "Luồng phát đã chọn"
 
 #~ msgid "Picture…"
 #~ msgstr "Ảnh…"
@@ -12129,12 +12345,18 @@ msgstr "∞"
 #~ msgid "Rename this layout"
 #~ msgstr "Đổi tên bố cục này"
 
+#~ msgid "Rename this layout."
+#~ msgstr "Đổi tên bố cục này."
+
 #, python-brace-format
 #~ msgid "Rename {name}"
 #~ msgstr "Đổi tên {name}"
 
 #~ msgid "Rename…"
 #~ msgstr "Đổi tên…"
+
+#~ msgid "Replace layout"
+#~ msgstr "Thay thế bố cục"
 
 #~ msgid "Reset the grade"
 #~ msgstr "Đặt lại hiệu ứng chỉnh màu"
@@ -12157,6 +12379,9 @@ msgstr "∞"
 #~ msgid "SRT stream"
 #~ msgstr "Luồng SRT"
 
+#~ msgid "Save as"
+#~ msgstr "Lưu thành"
+
 #~ msgid "Save as…"
 #~ msgstr "Lưu thành…"
 
@@ -12165,6 +12390,9 @@ msgstr "∞"
 
 #~ msgid "Save the grade, LUT included, as a .cube file for other apps"
 #~ msgstr "Lưu thiết lập chỉnh màu, bao gồm cả LUT, thành tệp .cube cho các ứng dụng khác"
+
+#~ msgid "Save this layout under a new name."
+#~ msgstr "Lưu bố cục này dưới tên mới."
 
 #~ msgid "Saving and loading groups of settings with one click."
 #~ msgstr "Lưu và tải các nhóm cài đặt chỉ bằng một lần nhấp."
@@ -12249,6 +12477,9 @@ msgstr "∞"
 
 #~ msgid "Show a notification when the phone gets too hot"
 #~ msgstr "Hiển thị thông báo khi điện thoại quá nóng"
+
+#~ msgid "Show a picture behind the streams instead of the colour."
+#~ msgstr "Hiện một ảnh phía sau các luồng phát thay cho màu nền."
 
 #~ msgid "Show every frame in the preview at the cost of a bit more CPU."
 #~ msgstr "Hiện mọi khung hình trong khung xem trước, đổi lại tốn thêm một chút CPU."
@@ -13221,6 +13452,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Nếu tắt, bất cứ thứ gì tiện ích đã thêm vào Telescope sẽ biến mất. Cài đặt của tiện ích vẫn được lưu cho lần sau khi bạn bật lại."
+
+#~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
+#~ msgstr "Nếu không có tiện ích bổ sung Nhiều camera trong một hình, sẽ không có thẻ Một hình và mỗi luồng phát chỉ đi tới camera riêng của nó."
 
 #~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
 #~ msgstr "Nếu không có tiện ích bổ sung Webcam, webcam sẽ không có trong bộ chọn thiết bị và thẻ Webcam cũng biến mất."

@@ -350,6 +350,12 @@ impl HostSources for Ctx<'_> {
     fn stream_source(&mut self, source_id: &str) {
         self.state.effects.push(Effect::StreamSource(source_id.into()));
     }
+    fn cameras(&self) -> Vec<telescope_core::joined::CameraInfo> {
+        self.state.cameras.clone()
+    }
+    fn use_in_picture(&mut self, source_id: Option<&str>, on: bool) {
+        self.state.effects.push(Effect::UseInPicture { source_id: source_id.map(str::to_string), on });
+    }
 }
 
 impl HostShell for Ctx<'_> {
@@ -514,6 +520,20 @@ impl HostUi for Ctx<'_> {
     }
     fn close_window(&mut self, id: &str) {
         self.state.effects.push(Effect::CloseWindow { plugin: self.me.clone(), id: id.into() });
+    }
+    fn show_picture(&mut self, now: &telescope_core::joined::PictureNow) {
+        if self.state.picture != *now {
+            let shows_own = self.preview_shows_own_picture();
+            if self.state.picture.on != now.on {
+                self.state.preview_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+            self.state.picture = now.clone();
+            self.preview_source_changed(shows_own);
+            self.state.effects.push(Effect::PictureChanged);
+        }
+    }
+    fn open_picture(&mut self) {
+        self.state.effects.push(Effect::OpenPicture);
     }
 }
 

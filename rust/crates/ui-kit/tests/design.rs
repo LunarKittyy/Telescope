@@ -80,7 +80,7 @@ fn every_exported_widget_says_its_kind() {
 /// are what's left to move into the kit, one card at a time; the numbers may only go down. A new file isn't on the list.
 const OWN_CONTROLS: &[(&str, usize, usize)] = &[
     ("audio/ui/microphone.slint", 0, 1),
-    ("effects/ui/composite_editor.slint", 8, 5),
+    ("effects/ui/composite_editor.slint", 7, 4),
     ("effects/ui/parts.slint", 1, 1),
     ("link/ui/connection.slint", 1, 1),
     ("shell/ui/cards/onboarding.slint", 1, 0),

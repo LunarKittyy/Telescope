@@ -614,7 +614,11 @@ impl StatsPlugin {
             Some((snap, source)) => {
                 props["rows"] = Value::Array(rows(snap, source, self.view, &context).iter().map(|r| r.json(&pinned, locked)).collect());
                 props["empty-text"] = json!("");
-                props["source-name"] = json!(if snap.sources.len() > 1 { tr("Stream on virtual camera {n}").field("n", source.slot + 1) } else { String::new() });
+                props["source-name"] = json!(match source.slot {
+                    _ if snap.sources.len() < 2 => String::new(),
+                    slot if telescope_core::output::goes_nowhere(slot) => tr("Stream in One picture"),
+                    slot => tr("Stream on virtual camera {n}").field("n", slot + 1),
+                });
             }
             None => {
                 props["rows"] = json!([]);
