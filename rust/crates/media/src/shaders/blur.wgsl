@@ -146,6 +146,16 @@ fn person_share(uv: vec2<f32>, yuv: vec3<f32>) -> f32 {
     return max(mix(outline, by_colour, about.x), smoothstep(0.6, 0.95, about.y));
 }
 
+// What taking the wall that was behind the person out of a pixel changes (person_cut's off_the_wall)
+fn off_the_wall(uv: vec2<f32>, own: f32, part: f32) -> f32 {
+    let wall = textureSampleLevel(edges, smp, uv, 2, 0.0);
+    let person = textureSampleLevel(edges, smp, uv, 3, 0.0);
+    let which = select(vec3<f32>(0.0), vec3<f32>(1.0), vec3<u32>(p.plane) == vec3<u32>(0u, 1u, 2u));
+    let by = (own - dot(wall.xyz, which)) * (1.0 - part) * smoothstep(0.0, 0.5, part) * wall.w;
+    let to = dot(person.xyz, which) - own;
+    return clamp(by, min(to, 0.0) - 2.0 / 255.0, max(to, 0.0) + 2.0 / 255.0);
+}
+
 // One plane (p.plane: Y, U or V) of the result in YUV as the CPU lays it: the picture's own sample (a, b, c) over the blur (d, turned into that plane at the plane's own pixel) by the cutout (e, red), rounded as lay_over does
 @fragment
 fn fs_composite(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
@@ -173,6 +183,10 @@ fn fs_composite(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         share = person_share(uv, yuv);
     }
     let cut = u32(round(clamp(share, 0.0, 1.0) * 255.0));
+    if p.weighted == 1u && cut > 0u && cut < 255u {
+        let part = f32(cut) / 255.0;
+        return vec4<f32>(own * part + round(clamp(room, 0.0, 255.0)) / 255.0 * (1.0 - part) + off_the_wall(uv, own, part), 0.0, 0.0, 1.0);
+    }
     let top = u32(round(own * 255.0));
     let under = u32(round(clamp(room, 0.0, 255.0)));
     let x = top * cut + under * (255u - cut) + 128u;

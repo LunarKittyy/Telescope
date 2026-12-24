@@ -81,8 +81,11 @@ fn what_is_behind_goes_everywhere_but_over_the_person() {
             let mut out = frame.clone();
             finder.lay_behind(&mut out, room);
             for (i, (o, (own, s))) in out.data.iter().zip(frame.data.iter().zip(&share)).enumerate().take(w * h) {
-                let want = (f32::from(*own) * f32::from(*s) + 200.0 * f32::from(255 - s)) / 255.0;
-                assert!((f32::from(*o) - want).abs() <= 1.0, "luma {i}: {o} instead of {want}");
+                let (o, own, part) = (f32::from(*o), f32::from(*own), f32::from(*s) / 255.0);
+                let want = own * part + 200.0 * (1.0 - part);
+                // Half and half, the wall that was behind the figure goes, and at most to the figure's own 60
+                let least = if *s == 0 || *s == 255 { want } else { want - (own - 60.0).max(0.0) - 2.0 };
+                assert!(o <= want + 3.0 && o >= least - 1.0, "luma {i}: {o} instead of {least} to {want}");
             }
             // Chroma where all four of its luma pixels are one or the other
             for i in 0..cw * ch {
@@ -273,14 +276,58 @@ fn a_bright_strand_well_inside_never_lets_the_room_through() {
 }
 
 #[test]
+fn the_wall_does_not_come_along_in_a_half_covered_pixel() {
+    let frame = drawn(|x, _| match x { 0..640 => 210, 640 => 130, _ => 50 });
+    let finder = fitted(&frame, from_column(128), &PersonCut::default());
+    let part = f32::from(share(&finder, &frame)[360 * 1280 + 640]) / 255.0;
+    assert!((0.2..0.8).contains(&part), "{part}");
+    for room in [20u8, 120, 230] {
+        let (mut out, whole) = (frame.clone(), vec![room; 1280 * 720]);
+        finder.lay_behind(&mut out, &[(); 3].map(|()| Behind::Whole(&whole)));
+        let (got, laid_over) = (f32::from(out.data[360 * 1280 + 640]), 130.0 * part + f32::from(room) * (1.0 - part));
+        assert!(got < laid_over - 10.0, "{got} is as bright as with the wall in it ({laid_over}), over {room}");
+        assert!(got >= 50.0 * part + f32::from(room) * (1.0 - part) - 4.0, "{got} is darker than the figure over {room}");
+        assert_eq!((out.data[360 * 1280 + 600], out.data[360 * 1280 + 700]), (room, 50));
+    }
+}
+
+#[test]
+fn five_and_the_blocks_are_plain_means() {
+    let of: Vec<f32> = (0..PIXELS).map(|i| ((i * 7919) % 13) as f32).collect();
+    let at = |x: i32, y: i32| of[y.clamp(0, HEIGHT as i32 - 1) as usize * WIDTH + x.clamp(0, WIDTH as i32 - 1) as usize];
+    let (around, blocks) = (five(&of, WIDTH), fourth(&of, WIDTH));
+    for (x, y) in [(0, 0), (2, 70), (255, 143), (254, 1)] {
+        let slow: f32 = (-2..=2).flat_map(|dy| (-2..=2).map(move |dx| (dx, dy))).map(|(dx, dy)| at(x + dx, y + dy)).sum::<f32>() / 25.0;
+        assert!((around[y as usize * WIDTH + x as usize] - slow).abs() < 1e-3, "{x}, {y}");
+    }
+    let slow: f32 = (0..16).map(|k| at(8 + k % 4, 12 + k / 4)).sum::<f32>() / 16.0;
+    assert!((blocks[3 * WIDTH / 4 + 2] - slow).abs() < 1e-3);
+    // And scaled up again straight between the middles of the blocks, the outer ones reaching to the edge
+    let up = scaled_up(&blocks, WIDTH, HEIGHT);
+    for (x, y) in [(0, 0), (9, 13), (255, 143), (130, 1)] {
+        let [(left, along), (top, down)] = [(x, WIDTH / 4), (y, HEIGHT / 4)].map(|(i, n)| {
+            let at = ((i as f32 + 0.5) / 4.0 - 0.5).clamp(0.0, n as f32 - 1.0);
+            (at as usize, at.fract())
+        });
+        let block = |x: usize, y: usize| blocks[y.min(HEIGHT / 4 - 1) * WIDTH / 4 + x.min(WIDTH / 4 - 1)];
+        let across = |y: usize| block(left, y) * (1.0 - along) + block(left + 1, y) * along;
+        let slow = across(top) * (1.0 - down) + across(top + 1) * down;
+        assert!((up[y * WIDTH + x] - slow).abs() < 1e-3, "{x}, {y}");
+    }
+}
+
+#[test]
 fn nine_adds_up_nine_by_nine() {
     let of: Vec<f32> = (0..PIXELS).map(|i| ((i * 7919) % 13) as f32).collect();
     let at = |x: i32, y: i32, repeat: bool| {
         let (cx, cy) = (x.clamp(0, WIDTH as i32 - 1), y.clamp(0, HEIGHT as i32 - 1));
         if !repeat && (cx, cy) != (x, y) { 0.0 } else { of[cy as usize * WIDTH + cx as usize] }
     };
+    let squares = nine(&of, Some(&of), WIDTH, 0.5, true);
+    let slow: f32 = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (dx, dy))).map(|(dx, dy)| at(255 + dx, 70 + dy, true).powi(2)).sum::<f32>() / 2.0;
+    assert_eq!(squares[70 * WIDTH + 255], slow, "times itself, and halved");
     for repeat in [true, false] {
-        let sums = nine(&of, WIDTH, repeat);
+        let sums = nine(&of, None, WIDTH, 1.0, repeat);
         for (x, y) in [(0, 0), (2, 70), (128, 72), (255, 143), (254, 1)] {
             let slow: f32 = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (dx, dy))).map(|(dx, dy)| at(x + dx, y + dy, repeat)).sum();
             assert_eq!(sums[y as usize * WIDTH + x as usize], slow, "{x}, {y}, {repeat}");

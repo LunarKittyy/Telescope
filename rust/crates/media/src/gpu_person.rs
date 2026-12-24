@@ -13,8 +13,8 @@ const PIXELS: usize = WIDTH * HEIGHT;
 const WORD_AT: u64 = (2 * PIXELS * 16) as u64;
 /// Pictures' worth of room the shader works in after the layers' own.
 const WORK: usize = 8;
-/// The layers of what the composite reads, as person.wgsl's lines_down fills them.
-const LAYERS: u32 = 2;
+/// The layers of what the composite reads, as person.wgsl's lines_down and carry fill them.
+const LAYERS: u32 = 4;
 const NONE: u32 = u32::MAX;
 /// A card that takes longer than this for one mask leaves the finding to the processor.
 const SLOWEST: std::time::Duration = std::time::Duration::from_millis(10);
@@ -213,6 +213,7 @@ impl PersonKit {
             after.extend(fitted.iter().cloned().chain([last]).map(|pipeline| (pipeline, at)));
         }
         after.insert(after.len() - 4, (make("pull_in"), there));
+        after.extend(["beside", "blocks", "blocks_around", "carry"].map(|entry| (make(entry), back)));
         Ok(PersonKit { layers, before: make("shrink"), certain: make("certain"), after, net_group, picture_layout, data, took: std::time::Duration::ZERO })
     }
 

@@ -613,3 +613,91 @@ fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(fit, o, 1, vec4<f32>(trust, m, 0.0, 0.0));
     textureStore(room, o, vec4<f32>(1.0 - data[frame.work + here(o)].x, 0.0, 0.0, 1.0));
 }
+
+// Colours that are plainly the wall's or the person's, multiplied by how plainly, with that in w: the small pictures the edge's own colours come from
+@compute @workgroup_size(8, 8)
+fn beside(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
+    var inner = 1.0;
+    var outer = 0.0;
+    for (var k = 0; k < 9; k++) {
+        let p = o + vec2<i32>(k % 3 - 1, k / 3 - 1);
+        inner = min(inner, mask(p));
+        outer = max(outer, data[frame.work + here(p)].x);
+    }
+    let own = vec4<f32>(kept[frame.turn * N + here(o)].xyz, 1.0);
+    data[frame.work + N + here(o)] = own * max(1.0 - outer * 20.0, 0.0);
+    data[frame.work + 2u * N + here(o)] = own * max(inner * 20.0 - 19.0, 0.0);
+}
+
+// The mean of every block of four by four
+@compute @workgroup_size(8, 8)
+fn blocks(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if o.x >= frame.size.x / 4 || o.y >= frame.size.y / 4 {
+        return;
+    }
+    for (var which = 1u; which <= 2u; which++) {
+        var sum = vec4<f32>(0.0);
+        for (var k = 0; k < 16; k++) {
+            sum += data[frame.work + which * N + here(o * 4 + vec2<i32>(k % 4, k / 4))];
+        }
+        data[frame.work + (which + 2u) * N + here(o)] = sum / 16.0;
+    }
+}
+
+fn block_at(which: u32, p: vec2<i32>) -> vec4<f32> {
+    return data[frame.work + which * N + here(clamp(p, vec2<i32>(0), frame.size / 4 - 1))];
+}
+
+// And the mean of five by five of those around each
+@compute @workgroup_size(8, 8)
+fn blocks_around(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if o.x >= frame.size.x / 4 || o.y >= frame.size.y / 4 {
+        return;
+    }
+    for (var which = 3u; which <= 4u; which++) {
+        var sum = vec4<f32>(0.0);
+        for (var k = 0; k < 25; k++) {
+            sum += block_at(which, o + vec2<i32>(k % 5 - 2, k / 5 - 2));
+        }
+        data[frame.work + (which + 2u) * N + here(o)] = sum / 25.0;
+    }
+}
+
+// person_cut's carried: the colour from the five by five around, where that has nothing from the blocks, and how far that got
+fn carried(which: u32, o: vec2<i32>) -> vec4<f32> {
+    var near = vec4<f32>(0.0);
+    for (var k = 0; k < 25; k++) {
+        near += data[frame.work + which * N + here(o + vec2<i32>(k % 5 - 2, k / 5 - 2))];
+    }
+    near /= 25.0;
+    let at = (vec2<f32>(o) + 0.5) / 4.0 - 0.5;
+    let p = vec2<i32>(floor(at));
+    let f = fract(at);
+    let far = mix(mix(block_at(which + 4u, p), block_at(which + 4u, p + vec2<i32>(1, 0)), f.x), mix(block_at(which + 4u, p + vec2<i32>(0, 1)), block_at(which + 4u, p + vec2<i32>(1, 1)), f.x), f.y);
+    let here_by = min(near.w * 8.0, 1.0);
+    let there_by = (1.0 - here_by) * min(far.w * 8.0, 1.0);
+    let all = here_by + there_by;
+    return vec4<f32>((near.xyz * here_by / max(near.w, 1e-5) + far.xyz * there_by / max(far.w, 1e-5)) / max(all, 1e-3), all);
+}
+
+// The wall's colour carried in under the edge and the person's carried out over it, in the composite's third and fourth layer
+@compute @workgroup_size(8, 8)
+fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
+    let wall = carried(1u, o);
+    var person = carried(2u, o);
+    let own = kept[frame.turn * N + here(o)].xyz;
+    // Nobody sure anywhere near: the picture's own colour, which changes nothing
+    person = vec4<f32>(select(person.xyz, own, person.w < 0.05), person.w);
+    textureStore(fit, o, 2, wall);
+    textureStore(fit, o, 3, person);
+}
