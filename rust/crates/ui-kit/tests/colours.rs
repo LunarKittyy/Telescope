@@ -41,6 +41,16 @@ const KNOWN: &[(&str, &str)] = &[
     ("oled/hue-distance/orange-warn", "OLED keeps the dark look's hues: a source's orange is 9 degrees from warn"),
     ("light/hue-distance/orange-warn", "Light keeps the dark look's hue angles: a source's orange is 9 degrees from warn"),
     ("light/hue-distance/look-err", "Light keeps the dark look's hue angles: Look's pink is 27 degrees from err"),
+    ("dark/hue-distance/rose-err", "A source's rose is 25 degrees from err, as far as it gets from pink; its icon never stands for a state"),
+    ("classic/hue-distance/rose-err", "A source's rose is 23 degrees from err, as far as it gets from Classic's pink"),
+    ("oled/hue-distance/rose-err", "OLED keeps the dark look's hues: a source's rose is 25 degrees from err"),
+    ("light/hue-distance/rose-err", "Light keeps the dark look's hue angles: a source's rose is 27 degrees from err"),
+    ("classic/hue-distance/yellow-warn", "A source's yellow is Sound's, 15 degrees from warn"),
+    ("classic/lightness/yellow", "A source's yellow is Sound's, lighter than the other hues"),
+    ("dark/lightness/aqua", "Aqua is lighter than the others on purpose, which tells it from ok's green and Camera's teal"),
+    ("classic/lightness/aqua", "Aqua is lighter than the others on purpose, which tells it from ok's green and Camera's teal"),
+    ("oled/lightness/aqua", "Aqua is lighter than the others on purpose, which tells it from ok's green and Camera's teal"),
+    ("light/lightness/aqua", "Aqua is darker than the others on purpose, which tells it from ok's green and Camera's teal"),
 ];
 
 #[derive(Clone, Copy, Debug)]
