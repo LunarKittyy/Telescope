@@ -253,6 +253,7 @@ impl Preview {
     fn toggle_lenses(&mut self, host: &mut dyn Host) {
         self.lens_boxes = !self.lens_boxes;
         self.show_boxes(host);
+        host.schedule_save();
     }
 
     fn toggle_smooth(&mut self, host: &mut dyn Host) {
@@ -865,7 +866,9 @@ mod tests {
         assert_eq!(card(&host)["boxes-opacity"], 0.0);
         assert_eq!(steps as u64 * FADE_STEP_MS, 300);
 
+        host.calls.clear();
         click(&mut p, &mut host, "lenses-clicked");
+        assert!(host.calls.iter().any(|c| c == "schedule_save"), "kept for the next start");
         assert_eq!((card(&host)["boxes-opacity"].as_f64(), card(&host)["lenses-on"].as_bool()), (Some(1.0), Some(true)), "always on");
         assert_eq!(p.get_config(), json!({"lens_boxes": true, "skeleton": false}));
         p.set_config(&json!({"lens_boxes": false})).unwrap();
