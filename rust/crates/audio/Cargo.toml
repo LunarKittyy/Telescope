@@ -12,7 +12,6 @@ serde_json.workspace = true
 libloading.workspace = true
 ring.workspace = true
 rustls.workspace = true
-zip.workspace = true
 ureq = { workspace = true, features = ["platform-verifier"] }
 
 [target.'cfg(windows)'.dependencies]

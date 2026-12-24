@@ -417,6 +417,10 @@ msgstr "其他应用可能正在使用摄像头。请在对应应用中关闭摄
 msgid "Another app on the phone is using the camera"
 msgstr "手机上的其他应用正在使用相机"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -810,6 +814,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "Windows 中的相机访问权限已关闭（设置 > 隐私和安全性 > 相机）。将其开启后重试"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -1562,9 +1570,6 @@ msgstr "无法取消 Telescope 登录时自动打开：{error}"
 msgid "Couldn't take the photo"
 msgstr "无法拍照"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "无法解压 VB-Cable。请重试，或从其网站获取。"
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "无法解压 adb。请重试。"
 
@@ -2018,6 +2023,9 @@ msgstr ""
 
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "输入手机上显示的地址和六位数字的配对码。"
+
+msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
+msgstr ""
 
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
 msgstr ""
@@ -6755,9 +6763,6 @@ msgstr "当你划定的区域内有东西移动时，拍摄一组连拍照片。
 msgid "Take a photo on the phone with the settings below."
 msgstr "按下方设置在手机上拍照。"
 
-msgid "Take an MJPEG stream and enter its address."
-msgstr ""
-
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "使用手机或单反/微单拍摄全画质照片，若相机支持也可拍摄 RAW 格式。"
 
@@ -6890,6 +6895,13 @@ msgstr "Telescope 找不到 adb。请关闭此窗口，然后点击卡片上的�
 
 msgid "Telescope can't open that file."
 msgstr "Telescope 无法打开此文件。"
+
+#, python-brace-format
+msgid "Telescope can't play this stream's sound ({codec})."
+msgstr ""
+
+msgid "Telescope can't read encrypted streams."
+msgstr ""
 
 msgid "Telescope can't read that file as an image"
 msgstr ""
@@ -7177,11 +7189,21 @@ msgstr "测试请求成功。"
 msgid "Text size"
 msgstr "文字大小"
 
-msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+#, python-brace-format
+msgid "That address doesn't send video that Telescope can read ({kind})."
+msgstr ""
+
+msgid "That address doesn't send video that Telescope can read."
+msgstr ""
+
+msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
+msgstr ""
+
+msgid "That address is a web page. Enter the address of the video itself."
 msgstr ""
 
 #, python-brace-format
-msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
 msgstr ""
 
 msgid "That isn't a folder in the plugins folder."
@@ -7192,6 +7214,13 @@ msgstr "所选音频源已不可用。"
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "所选位置几乎没有色彩。请直接点击幕布。"
+
+msgid "That stream has no video."
+msgstr ""
+
+#, python-brace-format
+msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
+msgstr ""
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
 msgstr ""
@@ -7346,9 +7375,6 @@ msgstr "相机生成的帧数少于请求值。光线昏暗会降低帧率。"
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
-
-msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
-msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "相机拍照耗时过长。如果照片后续送达，将会保存并通知你。"
@@ -7753,9 +7779,6 @@ msgstr "在切换过程中，画面可能会出现短暂晃动。"
 
 msgid "The picture changed. Take the empty room again."
 msgstr "画面已改变。请重新拍摄空房间。"
-
-msgid "The picture from that address is broken or isn't a JPEG."
-msgstr ""
 
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
 msgstr ""
@@ -8747,9 +8770,6 @@ msgstr "需要 VB-Audio Virtual Cable。这是 VB-Audio 提供的免费虚拟音
 
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "VB-Audio 的下载内容自此 Telescope 版本发布后发生了变化。请改为从其网站获取。"
-
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "从 VB-Audio 下载的内容中不再包含安装程序。请直接前往其网站获取。"
 
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "将从 vb-audio.com 下载 VB-Cable 并打开安装程序，此操作需要管理员权限。完成后请重启电脑。"
@@ -10437,6 +10457,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} 正在串流至 {computer}"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone} 暂时不接受配对请求。Telescope 打开了吗？"
 
@@ -10467,6 +10491,14 @@ msgstr "在网络上找不到 {phone}。请在 iPhone 上打开 LensLink。如�
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone} 电量为 {level}%"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -10912,6 +10944,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "无法配置 {version} 所需的 Python 库。这需要联网以及可写入的文件夹（{folder}）。未做任何更改。"
+
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "无法解压 VB-Cable。请重试，或从其网站获取。"
 
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
@@ -12868,6 +12903,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audio 的下载内容不再包含原有的安装程序。请改为从其网站获取。"
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "从 VB-Audio 下载的内容中不再包含安装程序。请直接前往其网站获取。"
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-Audio 网站未提供 VB-Cable 下载。稍后重试，或从其官方网站获取。"

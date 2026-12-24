@@ -327,7 +327,9 @@ class SessionServer(
             val listed = params["addresses"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
             if (listed.size > MAX_ADDRESSES || listed.any { !isValidIpv4(it) }) return null
             val addresses = (listOfNotNull(from?.takeIf { isValidIpv4(it) && !it.startsWith("127.") }) + listed).distinct().take(MAX_ADDRESSES)
-            return PairRequests.NewComputer(id, name, tokenSha256, addresses)
+            val proof = params["proof"].orEmpty()
+            if (proof.isNotEmpty() && !PairCode.isHash(proof)) return null
+            return PairRequests.NewComputer(id, name, tokenSha256, addresses, proof)
         }
 
         fun route(method: String, path: String): Route = when (path) {

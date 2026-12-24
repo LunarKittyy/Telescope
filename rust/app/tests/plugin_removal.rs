@@ -257,7 +257,7 @@ fn init() {
 }
 
 /// A window with the built-in plugins but left_out, saving to folder.
-fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
+pub fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
     build_on(folder, left_out, Arc::new(OneCamera))
 }
 
@@ -993,6 +993,10 @@ fn automatic_streaming_starts_for_a_camera_app_without_any_one_optional_plugin()
         w.emit(telescope_core::Event::IdleOutputs { slots: vec![0] });
         w.process();
         assert_eq!(black(), stands_in);
+        // And come back to it
+        w.emit(telescope_core::Event::IdleOutputs { slots: vec![] });
+        w.process();
+        assert!(!black(), "the stream has the camera again");
         w.stop_all_streams();
         w.process();
         assert!(!w.is_streaming());

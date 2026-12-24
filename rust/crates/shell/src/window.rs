@@ -1508,8 +1508,10 @@ impl Window {
             }
             let number = picture.metadata().number;
             if self.landing.replace(number) != number {
-                let picture = picture.clone();
+                let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
                 let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                    let _card = card;
+                    let picture = picture; // let go of before the card is
                     if picture.land_fitted_until(width, height, &|| false).is_none() {
                         picture.land();
                     }
@@ -1531,8 +1533,10 @@ impl Window {
         }
         let number = picture.metadata().number;
         if self.landing.replace(number) != number {
-            let picture = picture.clone();
+            let (picture, card) = (picture.clone(), telescope_core::busy::CARD.hold());
             let started = std::thread::Builder::new().name("preview-landing".into()).spawn(move || {
+                let _card = card;
+                let picture = picture; // let go of before the card is
                 picture.land();
                 let _ = slint::invoke_from_event_loop(|| with_window(|w| w.frame_ready()));
             });

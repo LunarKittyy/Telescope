@@ -417,6 +417,10 @@ msgstr "Inna aplikacja może używać kamery. Wyłącz kamerę w tej aplikacji, 
 msgid "Another app on the phone is using the camera"
 msgstr "Inna aplikacja w telefonie używa kamery"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -812,6 +816,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "Dostęp do kamery jest wyłączony w systemie Windows (Ustawienia > Prywatność i bezpieczeństwo > Kamera). Włącz go, a następnie spróbuj ponownie"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -1568,9 +1576,6 @@ msgstr "Nie udało się wyłączyć uruchamiania Telescope przy logowaniu: {erro
 msgid "Couldn't take the photo"
 msgstr "Nie udało się zrobić zdjęcia"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "Nie udało się rozpakować VB-Cable. Spróbuj ponownie lub pobierz go z ich witryny."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "Nie udało się rozpakować adb. Spróbuj ponownie."
 
@@ -2024,6 +2029,9 @@ msgstr ""
 
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Wpisz adres i sześciocyfrowy kod, który wyświetla telefon."
+
+msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
+msgstr ""
 
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
 msgstr ""
@@ -6787,9 +6795,6 @@ msgstr "Zrób serię zdjęć, gdy coś się poruszy w strefach, które narysujes
 msgid "Take a photo on the phone with the settings below."
 msgstr "Zrób zdjęcie telefonem z poniższymi ustawieniami."
 
-msgid "Take an MJPEG stream and enter its address."
-msgstr ""
-
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Rób zdjęcia w pełnej jakości telefonem lub aparatem fotograficznym, w tym w formacie RAW, jeśli aparat go obsługuje."
 
@@ -6922,6 +6927,13 @@ msgstr "Telescope nie może znaleźć adb. Zamknij to i użyj przycisku „Pobie
 
 msgid "Telescope can't open that file."
 msgstr "Telescope nie może otworzyć tego pliku."
+
+#, python-brace-format
+msgid "Telescope can't play this stream's sound ({codec})."
+msgstr ""
+
+msgid "Telescope can't read encrypted streams."
+msgstr ""
 
 msgid "Telescope can't read that file as an image"
 msgstr ""
@@ -7211,11 +7223,21 @@ msgstr "Żądanie testowe powiodło się."
 msgid "Text size"
 msgstr "Rozmiar tekstu"
 
-msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+#, python-brace-format
+msgid "That address doesn't send video that Telescope can read ({kind})."
+msgstr ""
+
+msgid "That address doesn't send video that Telescope can read."
+msgstr ""
+
+msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
+msgstr ""
+
+msgid "That address is a web page. Enter the address of the video itself."
 msgstr ""
 
 #, python-brace-format
-msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
 msgstr ""
 
 msgid "That isn't a folder in the plugins folder."
@@ -7226,6 +7248,13 @@ msgstr "To źródło nie jest już dostępne."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "To miejsce prawie nie ma koloru. Kliknij samo tło."
+
+msgid "That stream has no video."
+msgstr ""
+
+#, python-brace-format
+msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
+msgstr ""
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
 msgstr ""
@@ -7380,9 +7409,6 @@ msgstr "Kamera generuje mniej klatek niż żądano. Słabe oświetlenie obniża 
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Aparat przesłał tylko część zdjęcia. Zapisano część, która nadeszła."
-
-msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
-msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "Aparat zbyt długo robił zdjęcie. Zdjęcie zostanie zapisane i otrzymasz powiadomienie, jeśli mimo to nadejdzie."
@@ -7789,9 +7815,6 @@ msgstr "Obraz może na chwilę drgnąć podczas przełączania."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "Obraz uległ zmianie. Zarejestruj pusty pokój ponownie."
-
-msgid "The picture from that address is broken or isn't a JPEG."
-msgstr ""
 
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
 msgstr ""
@@ -8783,9 +8806,6 @@ msgstr "Wymagany VB-Audio Virtual Cable. To bezpłatny wirtualny kabel audio fir
 
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "Plik do pobrania od VB-Audio zmienił się od czasu wydania tej wersji Telescope. Pobierz go bezpośrednio z ich witryny."
-
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "Pobrany pakiet VB-Audio nie zawiera już pliku instalacyjnego. Pobierz go zamiast tego z ich witryny."
 
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "Program VB-Cable jest pobierany z vb-audio.com i uruchamia się jego instalator, który prosi o uprawnienia administratora. Następnie uruchom ponownie komputer."
@@ -10485,6 +10505,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} przesyła obraz do: {computer}"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone} nie przyjmuje próśb. Czy aplikacja Telescope jest otwarta?"
 
@@ -10515,6 +10539,14 @@ msgstr "Nie znaleziono w sieci: {phone}. Otwórz LensLink na iPhonie. Jeśli naz
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "Poziom baterii telefonu {phone} wynosi {level} %"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -10966,6 +10998,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "Nie udało się skonfigurować bibliotek Pythona wymaganych przez wersję {version}. Wymaga to dostępu do internetu oraz folderu z prawem zapisu ({folder}). Nic nie zostało zmienione."
+
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "Nie udało się rozpakować VB-Cable. Spróbuj ponownie lub pobierz go z ich witryny."
 
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
@@ -12924,6 +12959,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "Plik do pobrania VB-Audio nie zawiera już instalatora. Pobierz go bezpośrednio z ich witryny."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "Pobrany pakiet VB-Audio nie zawiera już pliku instalacyjnego. Pobierz go zamiast tego z ich witryny."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "Witryna VB-Audio nie przekazała programu VB-Cable. Spróbuj ponownie później lub pobierz go z ich witryny."

@@ -417,6 +417,10 @@ msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서
 msgid "Another app on the phone is using the camera"
 msgstr "휴대폰의 다른 앱에서 카메라를 사용 중임"
 
+#, python-brace-format
+msgid "Another app on {phone} is using the camera"
+msgstr ""
+
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
 msgstr ""
 
@@ -810,6 +814,10 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "Windows에서 카메라 접근이 꺼져 있어요(설정 > 개인 정보 및 보안 > 카메라). 켠 다음 다시 시도해 보세요"
 
 msgid "Camera access is switched off on the phone"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera access is switched off on {phone}"
 msgstr ""
 
 msgid "Camera frame rate"
@@ -1562,9 +1570,6 @@ msgstr "Telescope가 로그인 시 자동 시작되지 않도록 설정하지 �
 msgid "Couldn't take the photo"
 msgstr "사진을 찍을 수 없어요"
 
-msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
-msgstr "VB-Cable 압축을 풀지 못했어요. 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."
-
 msgid "Couldn't unpack adb. Try again."
 msgstr "adb 압축을 풀지 못했어요. 다시 시도해 보세요."
 
@@ -2018,6 +2023,9 @@ msgstr ""
 
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "휴대폰에 표시된 주소와 6자리 코드를 입력하세요."
+
+msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
+msgstr ""
 
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
 msgstr ""
@@ -6755,9 +6763,6 @@ msgstr "그려 둔 영역에서 무언가 움직이면 연사로 사진을 찍�
 msgid "Take a photo on the phone with the settings below."
 msgstr "아래 설정으로 휴대폰에서 사진을 찍어요."
 
-msgid "Take an MJPEG stream and enter its address."
-msgstr ""
-
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "카메라가 지원하는 경우 RAW를 포함해 휴대폰이나 DSLR에서 최고 화질로 사진을 찍어요."
 
@@ -6890,6 +6895,13 @@ msgstr "Telescope에서 adb를 찾을 수 없어요. 이 창을 닫고 카드에
 
 msgid "Telescope can't open that file."
 msgstr "Telescope에서 해당 파일을 열 수 없어요."
+
+#, python-brace-format
+msgid "Telescope can't play this stream's sound ({codec})."
+msgstr ""
+
+msgid "Telescope can't read encrypted streams."
+msgstr ""
 
 msgid "Telescope can't read that file as an image"
 msgstr ""
@@ -7177,11 +7189,21 @@ msgstr "테스트 요청이 성공했어요."
 msgid "Text size"
 msgstr "텍스트 크기"
 
-msgid "That address doesn't name the kind of file it's sending. Telescope reads MJPEG video over HTTP here."
+#, python-brace-format
+msgid "That address doesn't send video that Telescope can read ({kind})."
+msgstr ""
+
+msgid "That address doesn't send video that Telescope can read."
+msgstr ""
+
+msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
+msgstr ""
+
+msgid "That address is a web page. Enter the address of the video itself."
 msgstr ""
 
 #, python-brace-format
-msgid "That address sends {kind}, not MJPEG video. Telescope reads MJPEG over HTTP here."
+msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
 msgstr ""
 
 msgid "That isn't a folder in the plugins folder."
@@ -7192,6 +7214,13 @@ msgstr "해당 소스를 더 이상 사용할 수 없어요."
 
 msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "색상이 거의 없는 지점이에요. 스크린 부분을 클릭해 보세요."
+
+msgid "That stream has no video."
+msgstr ""
+
+#, python-brace-format
+msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
+msgstr ""
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
 msgstr ""
@@ -7346,9 +7375,6 @@ msgstr "카메라가 요청된 것보다 적은 프레임을 생성하고 있어
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "카메라에서 사진의 일부만 전송했어요. 수신된 부분만 저장돼요."
-
-msgid "The camera only takes a Digest login, which Telescope can't send. Switch the camera to Basic login, if it has that setting."
-msgstr ""
 
 msgid "The camera took too long to take the photo. The photo is saved and you get a notification if it still arrives."
 msgstr "카메라의 사진 촬영 시간이 너무 오래 걸렸어요. 사진이 나중에라도 전송되면 저장되고 알림을 받게 돼요."
@@ -7753,9 +7779,6 @@ msgstr "전환되는 동안 화면이 잠시 흔들릴 수 있어요."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "화면이 변경되었어요. 빈 방을 다시 촬영해 보세요."
-
-msgid "The picture from that address is broken or isn't a JPEG."
-msgstr ""
 
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
 msgstr ""
@@ -8747,9 +8770,6 @@ msgstr "VB-Audio Virtual Cable이 필요해요. VB-Audio에서 제공하는 무�
 
 msgid "VB-Audio's download has changed since this version of Telescope. Get it from their site instead."
 msgstr "이 Telescope 버전이 출시된 이후 VB-Audio의 다운로드 파일이 변경되었어요. 대신 해당 사이트에서 직접 다운로드하세요."
-
-msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
-msgstr "VB-Audio의 다운로드 파일에 더 이상 설치 파일이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
 
 msgid "VB-Cable is downloaded from vb-audio.com and its setup opens, which asks for admin access. Restart the computer afterwards."
 msgstr "vb-audio.com에서 VB-Cable을 다운로드하고 설치 프로그램을 열면 관리자 권한을 요청해요. 이후 컴퓨터를 다시 시작하세요."
@@ -10437,6 +10457,10 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone}이(가) {computer}에 스트리밍 중임"
 
 #, python-brace-format
+msgid "{phone} is very hot"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr "{phone}에서 지금 요청을 받지 않고 있어요. Telescope가 열려 있나요?"
 
@@ -10467,6 +10491,14 @@ msgstr "{phone}: 네트워크에서 찾지 못했어요. iPhone에서 LensLink�
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
 msgstr "{phone}의 배터리가 {level}%예요"
+
+#, python-brace-format
+msgid "{phone}'s camera didn't turn back on"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone}'s camera stopped working"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -10912,6 +10944,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Couldn't set up the Python libraries {version} needs. That takes the internet and a folder it can write to ({folder}). Nothing was changed."
 #~ msgstr "{version}에 필요한 Python 라이브러리를 설정할 수 없어요. 인터넷 연결과 쓰기 가능한 폴더({folder})가 필요해요. 아무것도 변경되지 않았어요."
+
+#~ msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
+#~ msgstr "VB-Cable 압축을 풀지 못했어요. 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."
 
 #, python-brace-format
 #~ msgid "Couldn't use that image: {problem}. Keeping the current wait screen."
@@ -12868,6 +12903,9 @@ msgstr "∞"
 
 #~ msgid "VB-Audio's download doesn't have the setup it used to. Get it from their site instead."
 #~ msgstr "VB-Audio 다운로드 파일에 기존 설치 프로그램이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
+
+#~ msgid "VB-Audio's download no longer has the setup file. Get it from their site instead."
+#~ msgstr "VB-Audio의 다운로드 파일에 더 이상 설치 파일이 없어요. 대신 해당 사이트에서 직접 다운로드하세요."
 
 #~ msgid "VB-Audio's site didn't hand over VB-Cable. Try again later, or get it from their site."
 #~ msgstr "VB-Audio 사이트에서 VB-Cable을 제공하지 않았어요. 나중에 다시 시도하거나 해당 사이트에서 직접 다운로드하세요."

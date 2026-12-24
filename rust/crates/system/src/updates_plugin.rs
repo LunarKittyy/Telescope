@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
+use telescope_core::admin_start::{self, Download};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr};
@@ -158,9 +159,9 @@ impl RealBackend {
         f(&Updates { opener: self.opener.as_ref(), build: self.build, directory: self.directory.clone() })
     }
 
-    /// Downloads into a folder of its own and hands the file and the build it turned out to be to put_in.
+    /// Downloads into a folder of its own and hands the file, the build it turned out to be and that one's asset to put_in.
     fn download_and(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool,
-                    put_in: impl FnOnce(&Path, i64) -> Result<InstallResult, UpdateError>) -> Result<(i64, InstallResult), String> {
+                    put_in: impl FnOnce(&Path, i64, &Asset) -> Result<InstallResult, UpdateError>) -> Result<(i64, InstallResult), String> {
         let folder = download_folder().map_err(|e| updates::not_saved(&e).0)?;
         let done = self.with(|u| u.download_update(manifest, asset, &folder, &mut |d, t| progress(Some((d, t))), cancelled)).and_then(|(selected, file)| {
             progress(None);
@@ -170,13 +171,9 @@ impl RealBackend {
                     stop();
                 }
             }
-            put_in(&file, selected.build).map(|r| (selected.build, r))
+            put_in(&file, selected.build, selected.assets.get(&asset.name).unwrap_or(asset)).map(|r| (selected.build, r))
         });
-        // A setup started as admin runs from this folder after this copy has gone: updates::sweep_downloads clears it later
-        let running = matches!(&done, Ok((_, r)) if r.relaunch.is_empty());
-        if !running {
-            let _ = std::fs::remove_dir_all(&folder);
-        }
+        let _ = std::fs::remove_dir_all(&folder);
         done.map_err(|e| e.0)
     }
 }
@@ -188,7 +185,7 @@ impl Backend for RealBackend {
 
     fn install(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool)
         -> Result<(i64, InstallResult), String> {
-        self.download_and(manifest, asset, progress, cancelled, streaming, |archive, build| updates::install(archive, &self.directory, build))
+        self.download_and(manifest, asset, progress, cancelled, streaming, |archive, build, _| updates::install(archive, &self.directory, build))
     }
 
     fn no_updates_yet(&self) -> bool {
@@ -217,7 +214,7 @@ impl Backend for RealBackend {
 
     fn install_via_setup(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool)
         -> Result<(i64, InstallResult), String> {
-        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, build| {
+        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, build, _| {
             let run = |argv: &[String]| (self.run_setup)(argv);
             let locate = || (self.locate)();
             let folders = setup_move::desktop_folders();
@@ -233,13 +230,13 @@ impl Backend for RealBackend {
     fn install_as_admin(&self, manifest: &Manifest, asset: &Asset, progress: Progress, cancelled: &dyn Fn() -> bool, streaming: &dyn Fn() -> bool)
         -> Result<(i64, InstallResult), String> {
         self.admin_refused.store(false, Ordering::SeqCst);
-        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, _build| {
-            let start = |program: &Path, args: &str| {
-                let started = setup_move::start_as_admin(program, args);
+        self.download_and(manifest, asset, progress, cancelled, streaming, |setup, _, asset| {
+            let start = |setup: &Download| {
+                let started = admin_start::start(setup);
                 self.admin_refused.store(started.is_err(), Ordering::SeqCst);
                 started
             };
-            setup_move::update_as_admin(setup, &self.directory, &setup_move::AdminEnv { start: &start, streaming })
+            setup_move::update_as_admin(setup, &asset.sha256, &self.directory, &setup_move::AdminEnv { start: &start, streaming })
         })
     }
 

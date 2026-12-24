@@ -175,7 +175,6 @@ export component SwitchTile inherits Rectangle {
         scroll-event(e) => { usage.wheel(); reject }
         clicked => { sw.flip(); }
     }
-    if root.shortcut != "": ShortcutMenu { action: root.shortcut; }
     HorizontalLayout {
         spacing: Theme.u(4);
         Icon {
@@ -211,6 +210,8 @@ export component SwitchTile inherits Rectangle {
             }
         }
     }
+    // Over the switch too, which would take the right-click itself
+    if root.shortcut != "": ShortcutMenu { action: root.shortcut; }
 }
 
 // Kind "toggle", the tile that is its own switch: an icon and a name, the thick border in the card's colour is the state, and with no text it is an icon tile named by `name`.

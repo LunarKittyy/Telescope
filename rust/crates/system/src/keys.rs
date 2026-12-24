@@ -139,6 +139,18 @@ pub fn normalize_keys(text: &str) -> String {
     parse(text).map(|c| c.text()).unwrap_or_default()
 }
 
+/// What Qt and GTK call Ctrl and Shift in the languages that have a word of their own for them, in lower case. Alt and Meta stay as they are.
+const TRANSLATED: [(&str, &str); 7] = [
+    ("strg", "Ctrl"), ("control", "Ctrl"),
+    ("umschalt", "Shift"), ("maj", "Shift"), ("mayús", "Shift"), ("maiusc", "Shift"), ("skift", "Shift"),
+];
+
+/// normalize_keys for how a desktop says its keys, which can be in its own language ("Strg+Alt+1"). "" when a word isn't known.
+pub fn normalize_desktop_keys(text: &str) -> String {
+    let portable: Vec<&str> = text.split('+').map(|word| TRANSLATED.iter().find(|(said, _)| *said == word.to_lowercase()).map_or(word, |(_, name)| name)).collect();
+    normalize_keys(&portable.join("+"))
+}
+
 /// A Slint key event as portable text, or "" for a bare modifier or a key with no name.
 pub fn keys_from_slint(text: &str, ctrl: bool, alt: bool, shift: bool, meta: bool) -> String {
     let mut chars = text.chars();
@@ -362,6 +374,16 @@ mod tests {
             ("Ctrl+Alt+M,", ""), ("Control+M", ""), ("A+B", ""),
         ] {
             assert_eq!(normalize_keys(raw), want, "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn a_translated_desktops_keys_are_read_as_the_same_keys() {
+        for (said, want) in [
+            ("Strg+Alt+1", "Ctrl+Alt+1"), ("Strg+Umschalt+M", "Ctrl+Shift+M"), ("Ctrl+Maj+F5", "Ctrl+Shift+F5"), ("Mayús+F2", "Shift+F2"),
+            ("Ctrl+Maiusc+A", "Ctrl+Shift+A"), ("Ctrl+Skift+A", "Ctrl+Shift+A"), ("CTRL+ALT+m", "Ctrl+Alt+M"), ("Ctrl++", "Ctrl++"), ("Krmilka+A", ""),
+        ] {
+            assert_eq!(normalize_desktop_keys(said), want, "{said}");
         }
     }
 
