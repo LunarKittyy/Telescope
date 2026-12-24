@@ -183,6 +183,56 @@ mod free_space_tests {
     }
 }
 
+/// Makes this folder for this user alone, or uses it when it's that already: a real folder of theirs that nobody else can open. For names in the
+/// temp folder, which everyone on the computer can share. Windows gives each user a temp folder of their own.
+pub fn private_folder(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+        match std::fs::DirBuilder::new().mode(0o700).create(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
+        let found = std::fs::symlink_metadata(path)?;
+        // SAFETY: getuid has no failure mode
+        if !found.file_type().is_dir() || found.uid() != unsafe { libc::getuid() } || found.mode() & 0o077 != 0 {
+            return Err(std::io::Error::other(format!("{} isn't a private folder of this user's", path.display())));
+        }
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(path)
+}
+
+#[cfg(all(test, unix))]
+mod private_folder_tests {
+    use super::private_folder;
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    #[test]
+    fn a_folder_is_made_private_and_used_again() {
+        let folder = crate::testing::scratch_dir("private-folder").join("own");
+        for _ in 0..2 {
+            private_folder(&folder).unwrap();
+            assert_eq!(std::fs::metadata(&folder).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+    }
+
+    #[test]
+    fn an_open_folder_a_link_and_a_file_are_refused() {
+        let dir = crate::testing::scratch_dir("private-folder-not");
+        let (own, open, link, file) = (dir.join("own"), dir.join("open"), dir.join("link"), dir.join("file"));
+        private_folder(&own).unwrap();
+        private_folder(&open).unwrap();
+        std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
+        symlink(&own, &link).unwrap();
+        std::fs::write(&file, "").unwrap();
+        for refused in [open, link, file, dir.join("not").join("there")] {
+            assert!(private_folder(&refused).is_err(), "{}", refused.display());
+        }
+    }
+}
+
 /// A path without the `\\?\` that canonicalize puts in front on Windows, which Slint, a Run key or a shortcut can't use. A `\\?\UNC\` path stays as it is.
 pub fn plain_path(path: PathBuf) -> PathBuf {
     let plain = path.to_string_lossy().strip_prefix(r"\\?\").filter(|rest| !rest.starts_with("UNC\\")).map(PathBuf::from);

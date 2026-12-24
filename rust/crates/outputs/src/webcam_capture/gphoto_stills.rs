@@ -891,10 +891,13 @@ fn save_as(folder: &Path, stem: &str, shots: &[Shot], covered: &dyn Fn() -> bool
     Ok(files)
 }
 
-/// Where a photo goes when its own folder doesn't take it: Telescope's own folder, else the one for temporary files.
-fn spare_folders() -> Vec<PathBuf> {
-    let temp = std::env::temp_dir().join("Telescope photos");
-    if cfg!(test) { vec![temp] } else { telescope_core::config::config_path().parent().map(|p| p.join("photos")).into_iter().chain([temp]).collect() }
+/// Where a photo goes when its own folder doesn't take it: Telescope's own folder, else a private one in temp. Each is made once it's its turn.
+fn spare_folders(temp: &Path) -> impl Iterator<Item = PathBuf> + use<'_> {
+    let own = if cfg!(test) { None } else { telescope_core::config::config_path().parent().map(|p| p.join("photos")) };
+    // Someone else on this computer can have the first name already
+    let mut names = (1..10).map(|n| if n == 1 { "Telescope photos".to_string() } else { format!("Telescope photos {n}") }).map(|name| temp.join(name));
+    let private = move || names.find(|folder| telescope_core::system::private_folder(folder).is_ok());
+    own.into_iter().filter(|own| std::fs::create_dir_all(own).is_ok()).chain(std::iter::once_with(private).flatten())
 }
 
 /// `save_transformed`, and into another folder when this one doesn't take the photo, since by now it's nowhere else.
@@ -905,7 +908,7 @@ fn save_somewhere(folder: &Path, shots: &[Shot], covered: &dyn Fn() -> bool, tra
         other => return other,
     };
     let left = &shots[files.len()..];
-    for spare in spare_folders().into_iter().filter(|spare| std::fs::create_dir_all(spare).is_ok()) {
+    for spare in spare_folders(&std::env::temp_dir()) {
         match save_transformed(&spare, left, covered, transform) {
             Ok(more) => {
                 log::warn!("the photo is in {} instead", spare.display());
