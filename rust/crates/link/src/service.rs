@@ -38,9 +38,33 @@ pub struct LinkService {
     stills: Arc<crate::stills::Stills>,
     presence: crate::presence::Presence,
     searches: Mutex<HashMap<String, PresenceSearch>>,
+    /// What look_for found, by phone id, until a start takes it.
+    looks: Mutex<HashMap<String, Arc<Look>>>,
     /// The direct cable link (None in tests that bring their own forwards).
     #[cfg(target_os = "linux")]
     cable: Option<Arc<crate::aoa::Accessories>>,
+}
+
+/// How a phone can be reached, looked up ahead of its start.
+#[derive(Default)]
+struct Look {
+    found: Mutex<Option<(std::time::Instant, Resolution)>>,
+    came: std::sync::Condvar,
+}
+
+/// How long a start waits for a look under way before it checks by itself.
+const LOOK_WAIT: Duration = Duration::from_secs(20);
+/// How long an answer from ahead is good for: a route can go quickly, and a phone that is away seldom comes back within one Start.
+const LOOK_READY_FOR: Duration = Duration::from_secs(5);
+const LOOK_AWAY_FOR: Duration = Duration::from_secs(30);
+
+impl Look {
+    fn take(&self) -> Option<Resolution> {
+        let waited = self.came.wait_timeout_while(self.found.lock().unwrap(), LOOK_WAIT, |found| found.is_none());
+        let (at, found) = waited.unwrap().0.take()?;
+        let good_for = if found.status == PhoneStatus::Ready { LOOK_READY_FOR } else { LOOK_AWAY_FOR };
+        (at.elapsed() < good_for).then_some(found)
+    }
 }
 
 #[derive(Default)]
@@ -132,7 +156,7 @@ impl LinkService {
         let tunnels = Arc::new(tunnels);
         let shared = Shared::new(tunnels.clone());
         LinkService { lan: Arc::new(lan), tunnels, sensors: Arc::new(SensorHub::new(|_| {})), models: Mutex::default(), shared, stills: Arc::default(),
-                      presence: crate::presence::Presence::start(), searches: Mutex::default(),
+                      presence: crate::presence::Presence::start(), searches: Mutex::default(), looks: Mutex::default(),
                       #[cfg(target_os = "linux")]
                       cable: None }
     }
@@ -297,6 +321,14 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>, #[cfg(target_os = "linux
 
 /// How long the session port's forward outlives its last user (two of the idle check's 3 s polls).
 const PING_FORWARD_LINGER: Duration = Duration::from_secs(6);
+
+impl LinkService {
+    /// What look_for found out about this phone, taken once.
+    fn looked(&self, phone: &PairedPhone) -> Option<Resolution> {
+        let look = self.looks.lock().unwrap().remove(&phone.id)?;
+        look.take()
+    }
+}
 
 impl Default for LinkService {
     fn default() -> Self {
@@ -563,7 +595,25 @@ impl Link for LinkService {
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         self.presence.hint();
         let _starting = self.tunnels.hold_off_switching();
-        self.shared.start_route(source_id, format, &|phone, pref| self.check(phone, pref))
+        self.shared.start_route(source_id, format, &|phone, pref| self.looked(phone).unwrap_or_else(|| self.check(phone, pref)))
+    }
+
+    fn look_for(&self, source_id: &str) {
+        let (phone, preference) = {
+            let c = self.shared.conn();
+            (c.phone(Some(source_id)).cloned(), c.route_pref)
+        };
+        let Some(phone) = phone else { return };
+        let look = Arc::new(Look::default());
+        self.looks.lock().unwrap().insert(phone.id.clone(), look.clone());
+        let _starting = self.tunnels.hold_off_switching();
+        let found = self.check(&phone, preference);
+        *look.found.lock().unwrap() = Some((std::time::Instant::now(), found));
+        look.came.notify_all();
+    }
+
+    fn forget_looks(&self) {
+        self.looks.lock().unwrap().clear();
     }
 
     fn session_target(&self, source_id: Option<&str>) -> Option<(PairedPhone, RouteSpec)> {
@@ -1357,5 +1407,26 @@ mod tests {
         shared.conn().on_phone_paired(phone, |_| false);
         assert_eq!(shared.session_target(Some("p")), None);
         assert_eq!(server.seen.lock().unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod look_tests {
+    use super::*;
+
+    #[test]
+    fn a_start_takes_an_answer_from_ahead_once_and_never_an_old_one() {
+        let found = |status, ago| Look { found: Mutex::new(std::time::Instant::now().checked_sub(ago).map(|at| (at, Resolution::new(status)))), ..Look::default() };
+        let look = found(PhoneStatus::Unreachable, Duration::from_secs(10));
+        assert_eq!(look.take().map(|r| r.status), Some(PhoneStatus::Unreachable));
+        assert!(found(PhoneStatus::Ready, Duration::from_secs(10)).take().is_none(), "a route can be gone by then");
+        assert!(found(PhoneStatus::Unreachable, Duration::from_secs(40)).take().is_none());
+        let late = Arc::new(Look::default());
+        let other = late.clone();
+        std::thread::spawn(move || {
+            *other.found.lock().unwrap() = Some((std::time::Instant::now(), Resolution::new(PhoneStatus::Ready)));
+            other.came.notify_all();
+        });
+        assert_eq!(late.take().map(|r| r.status), Some(PhoneStatus::Ready), "it waits for one under way");
     }
 }
