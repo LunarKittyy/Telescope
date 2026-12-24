@@ -132,8 +132,8 @@ Writing{{ <button_icon name="contrast" /> }}
 Shape{{ <button_icon name="corners" /> }}
 : **Auto** works out the real shape from the corners. **A4**, **Letter** and **Square** force one. **Fill** stretches it over the whole frame.
 
-Width and height pad
-: Drag it if the page still looks squashed, from 50% to 200%. Double-click to reset.
+Width and Height
+: Move these sliders if the page still looks squashed, from 50% to 200%. Double-click one to reset it.
 
 The sheet is shown in its real proportions with bars beside it. Clicks, **Tap a point** and scroll zoom still land where you click.
 
