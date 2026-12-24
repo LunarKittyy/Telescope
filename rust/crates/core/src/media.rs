@@ -114,9 +114,10 @@ pub trait VideoFeed: Send {
         None
     }
     /// Whether this data (as read() gave it) lets decoding start afresh, for the reader that drops a stale backlog up to one.
-    /// Annex-B H.264 by default: an IDR slice or a sequence parameter set in it (the phone sends one just ahead of an IDR, as a write of its own over TCP).
+    /// Our phone's Light by default: an IDR slice or a sequence parameter set in H.264 (the phone sends one just ahead of an IDR, as a write of its own over TCP),
+    /// a video parameter set in H.265.
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        crate::h264::has_idr_or_sps(data)
+        crate::h264::has_idr_or_sps(data) || crate::h264::has_h265_vps(data)
     }
     /// Whether each packet read is a whole picture (or a unit the decoder can start at), so a reader may drop whole packets to catch up.
     /// A byte stream cut into chunks (TCP's H.264) isn't, so the reader cuts it into pictures itself.
@@ -151,6 +152,18 @@ pub struct Decoded {
     pub count: u32,
 }
 
+/// Why a phone's H.265 is given up on this computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum H265Trouble {
+    /// The graphics card doesn't decode it (any more), so the processor would have to.
+    Card,
+    /// The card decodes it more slowly than it comes.
+    TooSlow,
+    /// It says it may hold pictures back, or isn't 8-bit.
+    Setup,
+}
+
 /// Encoded audio to 48 kHz mono s16le, the PCM the phone's /v1/audio sends.
 pub trait AudioDecoder: Send {
     /// One packet's samples; empty when it doesn't decode.
@@ -164,6 +177,11 @@ pub trait Decoder: Send {
     /// For a decoder that may change horses mid-stream: ask gets the stream a keyframe, so a new decoder has something to start from.
     fn on_keyframe_needed(&mut self, ask: Box<dyn Fn() + Send>) {
         let _ = ask;
+    }
+    /// For our phone's stream, which goes from H.264 to H.265 and back while it runs: tell hears once each time H.265 doesn't go well here,
+    /// so the phone is asked for H.264. The decoder keeps the picture going meanwhile.
+    fn on_h265_trouble(&mut self, tell: Box<dyn Fn(H265Trouble) + Send>) {
+        let _ = tell;
     }
     /// Where the frame rate the stream is meant to run at goes, for a decoder that hands over to software when the card can't keep up.
     /// The stream sets it when it opens and whenever the rate changes.
@@ -420,6 +438,10 @@ pub trait Media: Send + Sync {
     /// What decodes now and what the next decoder may use, for Advanced and Copy diagnostics.
     fn decoding_status(&self) -> DecodingStatus {
         DecodingStatus::default()
+    }
+    /// Whether the graphics card decodes H.265, found out once by giving it a small picture. Blocking the first time.
+    fn h265_on_card(&self) -> bool {
+        false
     }
     /// A picture file's bytes (PNG, JPEG, WebP or BMP) as an RGBA frame, for the pictures plugins put behind the person.
     fn decode_picture(&self, bytes: &[u8]) -> Result<Frame, String> {

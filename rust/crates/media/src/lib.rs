@@ -357,6 +357,13 @@ impl Media for FfmpegMedia {
         Some(frames())
     }
 
+    fn h265_on_card(&self) -> bool {
+        #[cfg(ffmpeg)]
+        return ffmpeg_available() && h264::h265_on_card();
+        #[cfg(not(ffmpeg))]
+        false
+    }
+
     fn decoding_status(&self) -> DecodingStatus {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
