@@ -239,6 +239,9 @@ impl HostStreams for Ctx<'_> {
         }
         takes
     }
+    fn adding_to_place(&self) -> bool {
+        self.state.adding_camera
+    }
     fn main_stream(&self) -> Option<(String, String)> {
         self.state.streams.main.clone()
     }

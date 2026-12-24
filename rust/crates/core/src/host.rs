@@ -579,6 +579,10 @@ pub trait HostStreams {
     fn background_streams(&self) -> Vec<BackgroundStream>;
     /// The phone picker moved to source_id; true if the host handled it.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool;
+    /// Add a source was opened for a place in the Cameras window, where pick_source puts what gets added.
+    fn adding_to_place(&self) -> bool {
+        false
+    }
     /// (id, name) of the stream plugins that don't follow the panels are on.
     fn main_stream(&self) -> Option<(String, String)>;
     fn make_main(&mut self, source_id: &str) -> bool;
