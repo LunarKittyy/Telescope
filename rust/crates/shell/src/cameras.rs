@@ -112,9 +112,9 @@ impl Window {
     /// Opens a place's list, or shuts it with None.
     fn pick_for(&self, output: Option<u32>) {
         if let Some(output) = output {
-            let rows: Vec<SValue> = self.choices_for(output).into_iter().map(|(id, name, detail, icon)| SValue::Struct(Struct::from_iter([
-                ("id".to_string(), text(id)), ("name".to_string(), text(name)), ("detail".to_string(), text(detail)), ("icon".to_string(), text(icon)),
-            ]))).collect();
+            let rows: Vec<SValue> = self.choices_for(output).into_iter().map(|(id, name, detail)| SValue::Struct(Struct::from_iter(self.source_icon(&id).into_iter().chain([
+                ("id".to_string(), text(id)), ("name".to_string(), text(name)), ("detail".to_string(), text(detail)),
+            ])))).collect();
             let _ = self.ui.set_property("camera-choices", SValue::Model(ModelRc::new(VecModel::from(rows))));
         }
         self.cameras.picking.set(output);
@@ -122,7 +122,7 @@ impl Window {
     }
 
     /// What a place can take: every source that isn't in the grid or streaming, the one that went to it last on top.
-    fn choices_for(&self, output: u32) -> Vec<(String, String, String, String)> {
+    fn choices_for(&self, output: u32) -> Vec<(String, String, String)> {
         let flow = self.streams.flow.borrow();
         let state = self.state.borrow();
         let (grid, memory) = (state.grid.borrow(), state.slot_memory.borrow());
@@ -131,19 +131,9 @@ impl Window {
         let mut choices: Vec<_> = self.source_choices().into_iter().filter(|(id, _)| !flow.sessions.is_streaming_from(Some(id)) && (!grid.holds(id) || done(id))).collect();
         choices.sort_by_key(|(id, _)| memory.get(id) != Some(&output));
         choices.into_iter().map(|(id, name)| {
-            let (icon, detail) = self.source_look(&id);
-            (id, name, detail, icon)
+            let detail = self.streams.plugin_sources.borrow().get(&id).map(|s| s.lock().unwrap().about().description).unwrap_or_default();
+            (id, name, detail)
         }).collect()
-    }
-
-    /// A source's icon, and what it is in a few words.
-    fn source_look(&self, id: &str) -> (String, String) {
-        let about = self.streams.plugin_sources.borrow().get(id).map(|s| s.lock().unwrap().about());
-        match about {
-            Some(about) => (if about.icon.is_empty() { "camera".into() } else { about.icon }, about.description),
-            None if telescope_core::source::is_phone_id(id) || self.source_there(id) => ("phone".into(), String::new()),
-            None => ("camera".into(), String::new()), // unplugged
-        }
     }
 
     /// The source picked for a virtual camera. One camera alone is whatever the picker shows.
@@ -335,12 +325,11 @@ impl Window {
         let label = self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(output));
         let place = self.place(output);
         let thumb = self.streams.thumb(&place.id).filter(|_| place.filled);
-        let icon = if place.filled { self.source_look(&place.id).0 } else { String::new() };
         let named = |s: String| text(s.field("name", &place.name));
-        SValue::Struct(Struct::from_iter([
+        let look = self.source_icon(&place.id).map(|(key, value)| (key, if place.filled { value } else { text("") }));
+        SValue::Struct(Struct::from_iter(look.into_iter().chain([
             ("filled".to_string(), SValue::Bool(place.filled)),
             ("name".to_string(), text(place.name.as_str())),
-            ("icon".to_string(), text(icon)),
             ("state".to_string(), text(place.state)),
             ("kind".to_string(), text(place.kind)),
             ("problem".to_string(), text(place.problem)),
@@ -354,7 +343,7 @@ impl Window {
             ("set-up-label".to_string(), text(tr("Set up {camera}").field("camera", &label))),
             ("change-label".to_string(), text(tr("Change what goes to {camera}").field("camera", &label))),
             ("output".to_string(), text(label)),
-        ]))
+        ])))
     }
 
     /// What goes to a virtual camera and how it's doing: the stream there, or else what's picked for it.

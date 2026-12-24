@@ -471,6 +471,9 @@ msgstr ""
 msgid "Apps list it as “{name}”"
 msgstr ""
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr ""
 
@@ -934,11 +937,16 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
 msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
@@ -1987,13 +1995,6 @@ msgid "Edit picture"
 msgstr ""
 
 msgid "Edit presets"
-msgstr ""
-
-msgid "Edit source"
-msgstr ""
-
-#, python-brace-format
-msgid "Edit {name}"
 msgstr ""
 
 #, python-brace-format
@@ -3665,6 +3666,10 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr ""
 
@@ -4342,6 +4347,9 @@ msgstr ""
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr ""
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4691,6 +4699,9 @@ msgstr ""
 msgid "Pin to the bottom bar"
 msgstr ""
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr ""
 
@@ -4766,9 +4777,6 @@ msgid "Point focus"
 msgstr ""
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5131,10 +5139,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr ""
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr ""
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr ""
 
@@ -5164,6 +5168,9 @@ msgid "Rename"
 msgstr ""
 
 msgid "Rename layout"
+msgstr ""
+
+msgid "Rename source"
 msgstr ""
 
 msgid "Rename this layout."
@@ -5319,6 +5326,9 @@ msgid "Roam"
 msgstr ""
 
 msgid "Room to move"
+msgstr ""
+
+msgid "Rose"
 msgstr ""
 
 msgid "Rotation"
@@ -6831,9 +6841,6 @@ msgid "Take the empty room, then step back in."
 msgstr ""
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
-msgstr ""
-
-msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
@@ -8827,6 +8834,9 @@ msgstr ""
 msgid "Vignette"
 msgstr ""
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr ""
 
@@ -9269,6 +9279,9 @@ msgid "X"
 msgstr ""
 
 msgid "Y"
+msgstr ""
+
+msgid "Yellow"
 msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."

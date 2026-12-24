@@ -480,6 +480,9 @@ msgstr "लागू करने से स्ट्रीम रुक जा�
 msgid "Apps list it as “{name}”"
 msgstr "ऐप इसे इस नाम से दिखाते हैं: “{name}”"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "सक्रिय"
 
@@ -943,12 +946,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "इस स्रोत का नाम बदलें."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "काले या सफ़ेद रंग को बदले बिना मिडटोन का रंग और चमक बदलें."
@@ -1997,13 +2005,6 @@ msgstr "तस्वीर एडिट करें"
 
 msgid "Edit presets"
 msgstr ""
-
-msgid "Edit source"
-msgstr "स्रोत एडिट करें"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "{name} एडिट करें"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3674,6 +3675,10 @@ msgstr "मोनोक्रोम"
 msgid "More"
 msgstr "और"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "मोशन"
 
@@ -4351,6 +4356,9 @@ msgstr "विकल्प"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "या फ़ोन को USB से लगाएँ. इसके लिए USB डीबगिंग चाहिए."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4700,6 +4708,9 @@ msgstr "इस स्ट्रीम को पिन करें ताकि 
 msgid "Pin to the bottom bar"
 msgstr "नीचे के बार में पिन करें"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "कई स्ट्रीम चलते समय पिन किया गया"
 
@@ -4775,9 +4786,6 @@ msgid "Point focus"
 msgstr "पॉइंट फ़ोकस"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5140,10 +5148,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "टाइपिंग, पंखे का शोर और कमरे की सरसराहट हटाएं."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "{name} को हटाएं"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "{plugin} हटाएं"
 
@@ -5174,6 +5178,9 @@ msgstr "नाम बदलें"
 
 msgid "Rename layout"
 msgstr "लेआउट का नाम बदलें"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "इस लेआउट का नाम बदलें."
@@ -5329,6 +5336,9 @@ msgstr "घूमना"
 
 msgid "Room to move"
 msgstr "हिलने की गुंजाइश"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "घुमाव"
@@ -6841,9 +6851,6 @@ msgstr "खाली कमरे की तस्वीर लें, फिर
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "दोनों हैंडल के बीच फ़ोकस ब्रैकेट लें, बाईं ओर सबसे दूर के फ़ोकस से दाईं ओर सबसे पास तक. निशान दिखाता है कि फ़ोन अभी कहाँ फ़ोकस है."
-
-msgid "Take this source off your list."
-msgstr "इस स्रोत को अपनी सूची से हटाएं."
 
 msgid "Take this stream out of the picture."
 msgstr "इस स्ट्रीम को तस्वीर से बाहर निकालें."
@@ -8868,6 +8875,9 @@ msgstr "हो जाने पर वीडियो वापस आ जाए
 msgid "Vignette"
 msgstr "विगनेट"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "वर्चुअल कैमरा"
 
@@ -9311,6 +9321,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "पीला: लिमिटर पीक्स को दबा रहा है. लाल: आवाज़ क्लिप हो गई."
@@ -10893,6 +10906,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "{name} को नहीं खोला जा सकता"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "इस स्रोत का नाम बदलें."
+
 #~ msgid "Change name"
 #~ msgstr "नाम बदलें"
 
@@ -11094,6 +11110,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "तस्वीर एडिट करें…"
+
+#~ msgid "Edit source"
+#~ msgstr "स्रोत एडिट करें"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "{name} एडिट करें"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "धीमी और तेज़ आवाज़ को बराबर करता है."
@@ -12084,6 +12107,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "फ़ोन हटाएं"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "{name} को हटाएं"
+
 #~ msgid "Rename phone"
 #~ msgstr "फ़ोन का नाम बदलें"
 
@@ -12464,6 +12491,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "पहले खाली कमरे की तस्वीर लें, ताकि आपको बैकग्राउंड से हटाया जा सके."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "इस स्रोत को अपनी सूची से हटाएं."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "इसमें थोड़ा ज़्यादा समय लगता है और यह सिर्फ़ फ़ोटो को बदलता है, वीडियो को नहीं"

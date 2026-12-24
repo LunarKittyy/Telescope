@@ -480,6 +480,9 @@ msgstr "Aplica à transmissão e recarrega a câmera virtual. Feche o OBS e outr
 msgid "Apps list it as “{name}”"
 msgstr "Apps o listam como “{name}”"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "Armada"
 
@@ -943,12 +946,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "Mude o nome desta fonte."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Altera a cor e o brilho dos tons médios sem alterar o preto nem o branco."
@@ -1997,13 +2005,6 @@ msgstr "Editar imagem"
 
 msgid "Edit presets"
 msgstr ""
-
-msgid "Edit source"
-msgstr "Editar fonte"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "Editar {name}"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3674,6 +3675,10 @@ msgstr "Monocromático"
 msgid "More"
 msgstr "Mais"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "Movimento"
 
@@ -4351,6 +4356,9 @@ msgstr "Opção"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Ou conecte o celular por USB. Isso precisa da depuração USB."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4700,6 +4708,9 @@ msgstr "Fixe esta transmissão para que ela não possa ser movida ou alterada at
 msgid "Pin to the bottom bar"
 msgstr "Fixar na barra inferior"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "Fixado enquanto várias transmissões rodam"
 
@@ -4775,9 +4786,6 @@ msgid "Point focus"
 msgstr "Foco em um ponto"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5140,10 +5148,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "Remove ruídos de digitação, ventoinha e chiado do ambiente."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "Remover {name}"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "Remover {plugin}"
 
@@ -5174,6 +5178,9 @@ msgstr "Renomear"
 
 msgid "Rename layout"
 msgstr "Renomear layout"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "Renomeia este layout."
@@ -5329,6 +5336,9 @@ msgstr "Circular"
 
 msgid "Room to move"
 msgstr "Espaço para mover"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "Rotação"
@@ -6841,9 +6851,6 @@ msgstr "Capture o ambiente vazio e depois entre novamente."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Faça a sequência de foco entre as duas alças, do foco mais distante à esquerda ao mais próximo à direita. A marca mostra onde o celular está focado agora."
-
-msgid "Take this source off your list."
-msgstr "Tire esta fonte da sua lista."
 
 msgid "Take this stream out of the picture."
 msgstr "Tire esta transmissão da imagem."
@@ -8868,6 +8875,9 @@ msgstr "O vídeo volta quando terminar."
 msgid "Vignette"
 msgstr "Vinheta"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "Câmera virtual"
 
@@ -9311,6 +9321,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Amarelo: o limitador está contendo os picos. Vermelho: o som saturou."
@@ -10893,6 +10906,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "Não foi possível abrir {name}"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "Mude o nome desta fonte."
+
 #~ msgid "Change name"
 #~ msgstr "Renomear"
 
@@ -11094,6 +11110,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "Editar imagem…"
+
+#~ msgid "Edit source"
+#~ msgstr "Editar fonte"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "Editar {name}"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "Equilibra vozes baixas e altas."
@@ -12084,6 +12107,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "Remover celular"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "Remover {name}"
+
 #~ msgid "Rename phone"
 #~ msgstr "Renomear celular"
 
@@ -12464,6 +12491,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "Capture o ambiente vazio primeiro para que você possa ser recortado."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "Tire esta fonte da sua lista."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "Leva um pouco mais de tempo e altera apenas a foto, não o vídeo"

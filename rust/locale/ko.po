@@ -480,6 +480,9 @@ msgstr "적용하면 스트림을 중지하고 가상 카메라를 다시 로드
 msgid "Apps list it as “{name}”"
 msgstr "앱에서 “{name}”(으)로 표시됨"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "감시 켬"
 
@@ -942,12 +945,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "이 소스의 이름을 바꾸세요."
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "검은색과 흰색은 유지하면서 중간 톤의 색상과 밝기를 변경해요."
@@ -1994,13 +2002,6 @@ msgstr "화면 편집"
 
 msgid "Edit presets"
 msgstr ""
-
-msgid "Edit source"
-msgstr "소스 편집"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "{name} 편집"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3667,6 +3668,10 @@ msgstr "단색"
 msgid "More"
 msgstr "더보기"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "모션"
 
@@ -4342,6 +4347,9 @@ msgstr "옵션"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "또는 휴대폰을 USB로 연결해 주세요. USB 디버깅이 필요해요."
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4691,6 +4699,9 @@ msgstr "잠금을 해제할 때까지 이 스트림을 옮기거나 바꿀 수 �
 msgid "Pin to the bottom bar"
 msgstr "하단 바에 고정"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "여러 스트림이 실행 중일 때 고정됨"
 
@@ -4766,9 +4777,6 @@ msgid "Point focus"
 msgstr "포인트 초점"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5131,10 +5139,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "타이핑 소리, 팬 소음, 실내 잡음을 제거해요."
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "{name} 제거"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "{plugin} 제거"
 
@@ -5165,6 +5169,9 @@ msgstr "이름 바꾸기"
 
 msgid "Rename layout"
 msgstr "레이아웃 이름 바꾸기"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "이 레이아웃의 이름을 바꿔요."
@@ -5319,6 +5326,9 @@ msgstr "돌아다님"
 
 msgid "Room to move"
 msgstr "움직임 허용 범위"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "회전"
@@ -6825,9 +6835,6 @@ msgstr "빈 방을 먼저 촬영한 다음 다시 화면 안으로 들어가세�
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "두 손잡이 사이에서 초점 브라케팅을 찍어요. 왼쪽의 가장 먼 초점부터 오른쪽의 가장 가까운 초점까지예요. 표시는 휴대폰이 지금 초점을 맞춘 위치예요."
-
-msgid "Take this source off your list."
-msgstr "이 소스를 목록에서 빼세요."
 
 msgid "Take this stream out of the picture."
 msgstr "이 스트림을 화면에서 빼요."
@@ -8850,6 +8857,9 @@ msgstr "끝나면 영상이 돌아와요."
 msgid "Vignette"
 msgstr "비네팅"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "가상 카메라"
 
@@ -9293,6 +9303,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "노란색: 리미터가 피크를 억제 중이에요. 빨간색: 소리 클리핑이 발생했어요."
@@ -10865,6 +10878,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "{name}을(를) 열 수 없음"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "이 소스의 이름을 바꾸세요."
+
 #~ msgid "Change name"
 #~ msgstr "이름 바꾸기"
 
@@ -11066,6 +11082,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "화면 편집…"
+
+#~ msgid "Edit source"
+#~ msgstr "소스 편집"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "{name} 편집"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "작은 목소리와 큰 목소리를 고르게 맞춰줘요."
@@ -12056,6 +12079,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "휴대폰 제거"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "{name} 제거"
+
 #~ msgid "Rename phone"
 #~ msgstr "휴대폰 이름 바꾸기"
 
@@ -12436,6 +12463,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "배경과 분리할 수 있도록 먼저 빈 방을 촬영하세요."
+
+#~ msgid "Take this source off your list."
+#~ msgstr "이 소스를 목록에서 빼세요."
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "시간이 조금 더 걸리며 동영상이 아닌 사진에만 적용돼요"

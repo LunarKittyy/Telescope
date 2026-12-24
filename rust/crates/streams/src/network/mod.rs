@@ -593,7 +593,7 @@ impl StreamSource for NetworkSource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("stream", tr("Network stream"))
+        SourceAbout::found("stream", tr("Network stream")).from_system("network")
     }
 
     fn url(&self) -> String {

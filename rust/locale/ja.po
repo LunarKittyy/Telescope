@@ -480,6 +480,9 @@ msgstr "適用するとストリームが停止し、仮想カメラが再ロー
 msgid "Apps list it as “{name}”"
 msgstr "アプリには「{name}」として表示されます"
 
+msgid "Aqua"
+msgstr ""
+
 msgid "Armed"
 msgstr "監視オン"
 
@@ -942,12 +945,17 @@ msgstr ""
 msgid "Change address"
 msgstr ""
 
-#, python-brace-format
-msgid "Change address of {name}"
+msgid "Change its colour or take it off your list."
 msgstr ""
 
-msgid "Change how this source is named."
-msgstr "このソースの名前を変更します。"
+msgid "Change its name or colour or take it off your list."
+msgstr ""
+
+msgid "Change its name or colour."
+msgstr ""
+
+msgid "Change its name, colour or address or take it off your list."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "黒と白を変えずに中間調の色と明るさを変更します。"
@@ -1994,13 +2002,6 @@ msgstr "画像を編集"
 
 msgid "Edit presets"
 msgstr ""
-
-msgid "Edit source"
-msgstr "ソースを編集"
-
-#, python-brace-format
-msgid "Edit {name}"
-msgstr "{name}を編集"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -3667,6 +3668,10 @@ msgstr "モノクロ"
 msgid "More"
 msgstr "その他"
 
+#, python-brace-format
+msgid "More for {name}"
+msgstr ""
+
 msgid "Motion"
 msgstr "動き"
 
@@ -4342,6 +4347,9 @@ msgstr "オプション"
 msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "または、USB でスマートフォンを接続してください。USB デバッグが必要です。"
 
+msgid "Orange"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
@@ -4691,6 +4699,9 @@ msgstr "ロックを解除するまで、このストリームを移動・変更
 msgid "Pin to the bottom bar"
 msgstr "下部バーにピン留め"
 
+msgid "Pink"
+msgstr ""
+
 msgid "Pinned while several streams run"
 msgstr "複数ストリームの実行中はピン留め中"
 
@@ -4766,9 +4777,6 @@ msgid "Point focus"
 msgstr "ポイント フォーカス"
 
 msgid "Point on the picture"
-msgstr ""
-
-msgid "Point this source at another address. Its name and settings stay."
 msgstr ""
 
 msgid "Pop out"
@@ -5131,10 +5139,6 @@ msgid "Remove typing, fan noise and room hiss."
 msgstr "タイピング音、ファン音、室内のノイズを除去します。"
 
 #, python-brace-format
-msgid "Remove {name}"
-msgstr "{name}を削除"
-
-#, python-brace-format
 msgid "Remove {plugin}"
 msgstr "{plugin}を削除"
 
@@ -5165,6 +5169,9 @@ msgstr "名前を変更"
 
 msgid "Rename layout"
 msgstr "レイアウトの名前を変更"
+
+msgid "Rename source"
+msgstr ""
 
 msgid "Rename this layout."
 msgstr "このレイアウトの名前を変更します。"
@@ -5319,6 +5326,9 @@ msgstr "歩き回り"
 
 msgid "Room to move"
 msgstr "動作の許容範囲"
+
+msgid "Rose"
+msgstr ""
 
 msgid "Rotation"
 msgstr "回転"
@@ -6825,9 +6835,6 @@ msgstr "誰もいない部屋を撮影してから、画面内に戻ります。
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "2つのハンドルの間でフォーカスブラケットを撮影します。左が最も遠く、右が最も近いフォーカス位置です。現在のフォーカス位置はマークで示されます。"
-
-msgid "Take this source off your list."
-msgstr "このソースを一覧から外します。"
 
 msgid "Take this stream out of the picture."
 msgstr "このストリームを映像の外に出します。"
@@ -8850,6 +8857,9 @@ msgstr "完了後に映像が戻ります。"
 msgid "Vignette"
 msgstr "ビネット"
 
+msgid "Violet"
+msgstr ""
+
 msgid "Virtual camera"
 msgstr "仮想カメラ"
 
@@ -9293,6 +9303,9 @@ msgstr "X"
 
 msgid "Y"
 msgstr "Y"
+
+msgid "Yellow"
+msgstr ""
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "黄: リミッターがピークを抑えています。赤: 音割れが発生しました。"
@@ -10865,6 +10878,9 @@ msgstr "∞"
 #~ msgid "Can't open {name}"
 #~ msgstr "{name}を開けません"
 
+#~ msgid "Change how this source is named."
+#~ msgstr "このソースの名前を変更します。"
+
 #~ msgid "Change name"
 #~ msgstr "名前を変更"
 
@@ -11066,6 +11082,13 @@ msgstr "∞"
 
 #~ msgid "Edit picture…"
 #~ msgstr "画面を編集…"
+
+#~ msgid "Edit source"
+#~ msgstr "ソースを編集"
+
+#, python-brace-format
+#~ msgid "Edit {name}"
+#~ msgstr "{name}を編集"
 
 #~ msgid "Evens out quiet and loud speech."
 #~ msgstr "声の大小を均一に整えます。"
@@ -12056,6 +12079,10 @@ msgstr "∞"
 #~ msgid "Remove phone"
 #~ msgstr "スマートフォンを削除"
 
+#, python-brace-format
+#~ msgid "Remove {name}"
+#~ msgstr "{name}を削除"
+
 #~ msgid "Rename phone"
 #~ msgstr "スマートフォンの名前を変更"
 
@@ -12436,6 +12463,9 @@ msgstr "∞"
 
 #~ msgid "Take the empty room first, so you can be cut out."
 #~ msgstr "切り抜くために、まず誰もいない部屋を撮影してください。"
+
+#~ msgid "Take this source off your list."
+#~ msgstr "このソースを一覧から外します。"
 
 #~ msgid "Takes a little longer and only changes the photo, not the video"
 #~ msgstr "処理に少し時間がかかります。動画には影響せず、写真にのみ適用されます"

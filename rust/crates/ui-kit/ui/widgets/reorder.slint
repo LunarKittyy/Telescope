@@ -407,6 +407,7 @@ export component DragTile inherits Rectangle {
     in property <image> picture;
     // In place of the picture: an icon, or a sentence that says why there is none
     in property <image> icon;
+    in property <color> icon-tint: Theme.faint;
     in property <string> problem;
     // A word or two over the picture's corner
     in property <string> badge;
@@ -459,7 +460,7 @@ export component DragTile inherits Rectangle {
             width: Theme.u(14);
             height: Theme.u(14);
             source: root.icon;
-            tint: Theme.faint;
+            tint: root.icon-tint;
         }
         if root.problem != "" && !root.has-picture: Text {
             x: Theme.u(8);
