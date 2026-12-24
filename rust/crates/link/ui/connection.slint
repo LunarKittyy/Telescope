@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FitScroll, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -520,54 +520,6 @@ component PhoneStep inherits VerticalLayout {
     }
 }
 
-// What a step holds above its buttons: as tall as it needs, and it scrolls where the window is lower than that. It reaches a little
-// past its edges, so a control's focus ring isn't cut, and its bar sits in the dialog's margin.
-component StepScroll inherits Rectangle {
-    in property <length> cap;
-    property <length> wanted: rows.preferred-height;
-    property <length> past: Theme.u(2);
-    property <bool> scrolls: wanted > cap + 0.5px;
-    property <int> shown-focus: Reveal.count;
-    height: min(wanted, cap);
-    changed wanted => { flick.viewport-y = max(flick.viewport-y, min(0px, cap - wanted)); }
-    changed shown-focus => {
-        if (!scrolls) { return; }
-        if (Reveal.y < root.absolute-position.y) {
-            flick.viewport-y = min(0px, flick.viewport-y + root.absolute-position.y - Reveal.y);
-        } else if (Reveal.y + Reveal.height > root.absolute-position.y + root.height) {
-            flick.viewport-y = max(cap - wanted, flick.viewport-y - (Reveal.y + Reveal.height - root.absolute-position.y - root.height));
-        }
-    }
-    flick := Flickable {
-        x: -past;
-        y: -past;
-        width: parent.width + 2 * past;
-        height: parent.height + 2 * past;
-        viewport-width: self.width;
-        viewport-height: wanted + 2 * past;
-        interactive: scrolls;
-        rows := VerticalLayout {
-            x: past;
-            y: past;
-            width: root.width;
-            spacing: Theme.u(7);
-            alignment: start;
-            @children
-        }
-    }
-    if scrolls: FlickBar {
-        x: parent.width + Theme.u(3.5);
-        width: Theme.u(3);
-        height: parent.height;
-        content: flick.viewport-height;
-        viewport: flick.height;
-        position <=> flick.viewport-y;
-        least-thumb: Theme.u(12);
-        thumb-radius: Theme.u(1.5);
-        pages: false;
-    }
-}
-
 // The six digits to compare with the phone's.
 component PairCode inherits Text {
     in property <string> code;
@@ -618,7 +570,7 @@ component AddSourceBody inherits VerticalLayout {
     callback firewall-clicked;
     property <string> scan-detail: @tr("Scan it from the Telescope app. The phone's camera app can't pair.");
     spacing: Theme.u(7);
-    scroll := StepScroll {
+    scroll := FitScroll {
         cap: max(Theme.row, root.room - root.spacing - buttons.preferred-height);
         if view.kind == "": VerticalLayout {
             spacing: Theme.gap;

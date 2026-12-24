@@ -137,7 +137,7 @@ impl Window {
     }
 
     /// A source's icon, and what it is in a few words.
-    fn source_look(&self, id: &str) -> (String, String) {
+    pub(crate) fn source_look(&self, id: &str) -> (String, String) {
         let about = self.streams.plugin_sources.borrow().get(id).map(|s| s.lock().unwrap().about());
         match about {
             Some(about) => (if about.icon.is_empty() { "camera".into() } else { about.icon }, about.description),

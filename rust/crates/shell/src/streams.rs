@@ -512,6 +512,12 @@ impl Window {
         st.streams.url = s.focus.as_ref().and_then(|f| f.session()).map(|x| x.url);
         st.streams.background = s.streams.iter().filter(|x| !crate::session::same(&s.focus, x))
             .map(|x| telescope_core::host::BackgroundStream { source_id: x.id_str().to_string(), name: x.kind.name(), session: x.session().map_or(0, |s| s.id) }).collect();
+        st.streams.running = s.streams.iter().map(|x| {
+            let id = x.id_str();
+            let system = if telescope_core::source::is_phone_id(id) { "android" } else { "" };
+            telescope_core::host::RunningCamera { source_id: id.into(), name: x.kind.name(), icon: self.source_look(id).0, system: system.into() }
+        }).collect();
+        st.streams.running.sort_by_key(|c| s.focus.as_ref().is_none_or(|f| f.id_str() != c.source_id));
         (st.streams.waking, st.streams.preparing) = (s.waking, s.preparing);
         let labels = self.services.as_ref().map(|sv| sv.outputs.slots()).unwrap_or_default();
         st.streams.can_hand_over = s.streams.iter().filter(|src| {

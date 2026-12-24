@@ -3262,6 +3262,10 @@ msgstr "Efek lebih ringan saat menghemat daya"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Seperti kamera"
 
@@ -3420,6 +3424,10 @@ msgstr "Turunkan frame rate"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6113,6 +6121,10 @@ msgstr "Kecil"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Ukuran stream lebih kecil"
 
@@ -7041,6 +7053,10 @@ msgstr "Telescope tidak meneruskan mikrofon kamera ini. Untuk menggunakannya, pi
 msgid "Telescope had to close"
 msgstr "Telescope harus ditutup"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope sudah berjalan"
 
@@ -7052,6 +7068,10 @@ msgstr "Telescope sedang menyelaraskan kecerahan dan warna kedua ponsel, yang me
 
 msgid "Telescope is falling behind"
 msgstr "Telescope tertinggal"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope masih berjalan"
@@ -8136,6 +8156,9 @@ msgstr "Komputer ini sudah memungkinkan Telescope memakai kabel USB tanpa adb, t
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Komputer ini belum bisa menjangkau {phone}. Buka kuncinya, ketuk notifikasi USB, pilih Transfer file, lalu coba lagi."
@@ -8168,6 +8191,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Komputer ini tidak berada di jaringan saat ini. Sambungkan via USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."

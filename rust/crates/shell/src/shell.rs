@@ -318,6 +318,8 @@ pub struct Streams {
     pub can_hand_over: Vec<String>,
     /// The streams the panels don't show (Sessions.background), for host.background_streams.
     pub background: Vec<telescope_core::host::BackgroundStream>,
+    /// Every stream, the shown one first, for host.running_cameras.
+    pub running: Vec<telescope_core::host::RunningCamera>,
     /// The shown stream's URL, for host.packets_problem.
     pub url: Option<String>,
 }

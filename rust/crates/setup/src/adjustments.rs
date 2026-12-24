@@ -4,19 +4,24 @@
 //! for the chip in the top bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
 //! in Settings. It reads stats and the phone's state and acts through the host and events, never through another plugin. What it learns of the
 //! computer (busiest programs, load) is used live: never logged, saved or sent.
+//! What belongs to one camera (its bitrate, rate, heat and size, and what was asked to stay as picked) is kept by its source id for every camera that
+//! streams. The effects, the graphics card and decoding belong to the computer.
 
 use crate::titles::plugin_title;
 use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use telescope_core::controls::{switch, Controls};
 use telescope_core::effort::EffortSnapshot;
-use telescope_core::event::Event;
-use telescope_core::host::{Host, PluginLook};
-use telescope_core::i18n::{n_, n_ctx, number, tr, tr_ctx, Fields};
+use telescope_core::event::{Event, PICK_BITRATE, PICK_SIZE};
+use telescope_core::host::{Host, PluginLook, RunningCamera};
+use telescope_core::i18n::{and_list, n_, n_ctx, number, tr, tr_ctx, Fields};
 use telescope_core::media::{hardware_decode_choice, hardware_decode_default, DecodingStatus, Media};
 use telescope_core::monitor::{likely_cause, Cause, SystemReading};
 use telescope_core::plugin::{Plugin, PluginInfo};
+use telescope_core::source::is_phone_id;
 use telescope_core::stats::{BalanceSnapshot, NamedTiming, Route, Snapshot, SourceSnapshot, SHED_BEHIND};
+use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "adjustments";
@@ -43,6 +48,11 @@ const KEPT_UP_SHARE: f32 = 0.02;
 const WORSE_BY: f32 = 0.15;
 /// A dismissed banner is forgotten after this long without falling behind, so the next episode shows it again.
 const QUIET_NS: u64 = 120_000_000_000;
+/// A phone nobody has heard from for this long is asked how it does, sooner while the list is open. Monitoring asks more often than the first.
+const ASK_AFTER_NS: u64 = 20_000_000_000;
+const ASK_AFTER_OPEN_NS: u64 = 5_000_000_000;
+/// How long a line that is over stays in the open list, folding away.
+const FOLDS_NS: u64 = 700_000_000;
 
 /// What a closed banner remembers: the cause it was about and how bad it was, so only something clearly worse brings it back.
 #[derive(Clone, Debug, PartialEq)]
@@ -69,8 +79,8 @@ pub fn stays_dismissed(was: &Dismissal, cause: &str, shed: f32) -> bool {
     was.cause == cause && shed < was.shed + WORSE_BY
 }
 
-/// Which automatic system an adjustment belongs to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Which automatic system an adjustment belongs to, in the order one camera's list has them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     Effects,
     Heads,
@@ -137,9 +147,22 @@ impl Sent {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
+    /// The camera it is about, None for the computer.
+    pub camera: Option<String>,
     pub kind: Kind,
     pub reason: Reason,
     pub overrides: Vec<Override>,
+}
+
+impl Item {
+    fn new(camera: Option<&str>, kind: Kind, reason: Reason, overrides: Vec<Override>) -> Item {
+        Item { camera: camera.map(String::from), kind, reason, overrides }
+    }
+
+    /// Its line's name, which a click brings back: a list that changed meanwhile can't put the click on another row.
+    fn key(&self) -> String {
+        format!("{}/{:?}", self.camera.as_deref().unwrap_or_default(), self.kind)
+    }
 }
 
 /// The switches in Settings: whether each automatic system works. All on is how it comes.
@@ -179,23 +202,28 @@ impl Phone {
     }
 }
 
-/// Everything the list is made from.
+/// What the computer's rows are made from.
 #[derive(Clone, Debug, Default)]
-pub struct Seen {
+pub struct Computer {
     pub effort: EffortSnapshot,
     pub balance: BalanceSnapshot,
     /// The busiest other program on the graphics card, when the monitor was asked and could tell.
     pub busiest_gpu: Option<String>,
-    pub phone: Phone,
-    /// Stream output is set to Dynamic, and nothing has asked for a fixed bitrate.
-    pub dynamic_in_use: bool,
     pub decoding_slow: bool,
+}
+
+/// What one camera's rows are made from.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Camera {
+    pub phone: Phone,
+    /// Its bitrate is set to Dynamic, and nothing has asked for a fixed one.
+    pub dynamic_in_use: bool,
     /// Stream output sends less than what was picked.
     pub trimmed: Option<Sent>,
 }
 
-/// The adjustments in effect now, in the order they are listed.
-pub fn items(seen: &Seen) -> Vec<Item> {
+/// What the computer adjusted for every camera.
+fn computer_items(seen: &Computer) -> Vec<Item> {
     let mut out = Vec::new();
     let e = &seen.effort;
     // The level comes from stepping down only while that is above what Power-saving effects and the computer's power saving ask for
@@ -213,37 +241,52 @@ pub fn items(seen: &Seen) -> Vec<Item> {
             Reason::ComputerSavesPower => vec![Override::KeepFull, Override::TurnOffPower],
             _ => Vec::new(),
         };
-        out.push(Item { kind: Kind::Effects, reason: why.clone(), overrides });
+        out.push(Item::new(None, Kind::Effects, why.clone(), overrides));
     }
     // Faces are followed only for lighter effects, so the 2 s tail after the level is back at 0 isn't listed with a reason it no longer has
     if e.heads && e.level > 0 {
-        out.push(Item { kind: Kind::Heads, reason: why, overrides: vec![Override::KeepBodies, Override::TurnOff] });
+        out.push(Item::new(None, Kind::Heads, why, vec![Override::KeepBodies, Override::TurnOff]));
     }
     if !seen.balance.on_card && !seen.balance.pinned {
-        out.push(Item { kind: Kind::Balance, reason: Reason::CardBusy(seen.busiest_gpu.clone()), overrides: vec![Override::KeepOnCard, Override::TurnOff] });
+        out.push(Item::new(None, Kind::Balance, Reason::CardBusy(seen.busiest_gpu.clone()), vec![Override::KeepOnCard, Override::TurnOff]));
     }
+    if seen.decoding_slow {
+        out.push(Item::new(None, Kind::Decoding, Reason::CardTooSlow, vec![Override::OpenVideoSettings]));
+    }
+    out
+}
+
+/// What was adjusted for one camera. An undo in its row reaches this camera through `Item::camera`.
+fn camera_items(id: &str, seen: &Camera) -> Vec<Item> {
+    let mut out = Vec::new();
+    let mut add = |kind, reason, overrides| out.push(Item::new(Some(id), kind, reason, overrides));
     let p = &seen.phone;
     if seen.dynamic_in_use {
         if let Some(now) = p.bitrate_bps.filter(|b| p.peak_bps > 0.0 && *b < p.peak_bps * LOWERED_BELOW) {
-            out.push(Item { kind: Kind::Bitrate, reason: Reason::FollowsConnection { mbps: now / 1e6 }, overrides: vec![Override::FixedBitrate, Override::TurnOff] });
+            add(Kind::Bitrate, Reason::FollowsConnection { mbps: now / 1e6 }, vec![Override::FixedBitrate, Override::TurnOff]);
         }
     }
     // The phone takes the lower of the two, which is the one it reports
     match (p.heat_fps, p.dynamic_fps) {
-        (Some(fps), _) => out.push(Item { kind: Kind::Heat, reason: Reason::PhoneHot { fps }, overrides: Vec::new() }),
-        (None, Some(fps)) if seen.dynamic_in_use => {
-            out.push(Item { kind: Kind::FrameRate, reason: Reason::SlowConnection { fps }, overrides: vec![Override::FixedBitrate, Override::TurnOff] });
-        }
+        (Some(fps), _) => add(Kind::Heat, Reason::PhoneHot { fps }, Vec::new()),
+        (None, Some(fps)) if seen.dynamic_in_use => add(Kind::FrameRate, Reason::SlowConnection { fps }, vec![Override::FixedBitrate, Override::TurnOff]),
         _ => {}
-    }
-    if seen.decoding_slow {
-        out.push(Item { kind: Kind::Decoding, reason: Reason::CardTooSlow, overrides: vec![Override::OpenVideoSettings] });
     }
     if let Some(sent) = seen.trimmed {
         let (kind, reason) = if sent.slow { (Kind::Lighter, Reason::TooMuch(sent)) } else { (Kind::StreamSize, Reason::SizeNotUsed { sent: sent.size, picked: sent.picked }) };
-        out.push(Item { kind, reason, overrides: vec![Override::KeepPickedSize, Override::TurnOff] });
+        add(kind, reason, vec![Override::KeepPickedSize, Override::TurnOff]);
     }
     out
+}
+
+/// The adjustments in effect now, in the order they are listed: camera by camera with the shown one first, then the computer's. One camera alone
+/// has them in one list.
+pub fn items(computer: &Computer, cameras: &[(String, Camera)], alone: bool) -> Vec<Item> {
+    let mut all: Vec<Item> = cameras.iter().flat_map(|(id, seen)| camera_items(id, seen)).chain(computer_items(computer)).collect();
+    if alone {
+        all.sort_by_key(|item| item.kind);
+    }
+    all
 }
 
 /// Whether the banner for major trouble shows: the stream sheds a tenth of its frames for a few seconds (and stops once frames keep up) while the
@@ -271,12 +314,14 @@ pub struct Cost {
     pub ms: f32,
 }
 
-/// What each running effect costs a frame, dearest first: each plugin's frame step and each vision model's runs.
-pub fn costs(source: &SourceSnapshot, models: &[NamedTiming], looks: &[PluginLook]) -> Vec<Cost> {
-    let steps = source.plugins.iter().map(|t| Cost { name: plugin_title(&t.name, looks), ms: t.timing.mean_ms });
+/// What each running effect costs a frame, dearest first: each plugin's frame step on the camera it costs most on, and each vision model's runs.
+pub fn costs(sources: &[&SourceSnapshot], models: &[NamedTiming], looks: &[PluginLook]) -> Vec<Cost> {
+    let steps = sources.iter().flat_map(|s| &s.plugins).map(|t| Cost { name: plugin_title(&t.name, looks), ms: t.timing.mean_ms });
     let models = models.iter().map(|t| Cost { name: model_name(&t.name), ms: t.timing.mean_ms });
     let mut all: Vec<Cost> = steps.chain(models).filter(|c| c.ms >= WORTH_NAMING_MS).collect();
     all.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+    let mut named = BTreeSet::new();
+    all.retain(|c| named.insert(c.name.clone()));
     all
 }
 
@@ -289,7 +334,7 @@ fn model_name(model: &str) -> String {
     }
 }
 
-/// "Smooth at 30 fps" or "Behind at 24 fps": whether the shown stream gets every frame through, and the status kind to draw it in.
+/// "Smooth at 30 fps" or "Behind at 24 fps": whether a stream gets every frame through, and the status kind to draw it in.
 pub fn status_line(source: &SourceSnapshot) -> (String, &'static str) {
     let behind = source.shed_share(3).is_some_and(|share| share > SHED_BEHIND) || (source.target_fps > 0 && source.now.delivered_fps > 0.0 && source.now.delivered_fps < source.target_fps as f32 * 0.85);
     if behind {
@@ -316,9 +361,9 @@ fn card_is_off(host: &dyn Host, source: &SourceSnapshot, status: &DecodingStatus
     could && !on && host.has_plugin("setup")
 }
 
-/// The banner: the likely cause in one sentence and what helps in another.
-pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Option<&str>) -> Issue {
-    let title = tr("Telescope is falling behind");
+/// The banner: the likely cause in one sentence and what helps in another. `cameras` names the ones behind while several stream.
+pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Option<&str>, cameras: &[String]) -> Issue {
+    let title = if cameras.is_empty() { tr("Telescope is falling behind") } else { tr("Telescope is falling behind on {cameras}").field("cameras", and_list(cameras)) };
     let issue = |text: String, actions: Vec<IssueAction>| Issue { title: title.clone(), text, actions, kind: "warn".into(), details: String::new(), tell_dismiss: true };
     // A card that another program keeps busy is no help
     if slow == (SlowPart::Decoder { card_off: true }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
@@ -347,16 +392,32 @@ pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Optio
     issue(format!("{cause_text} {help}"), Vec::new())
 }
 
-/// The one time the person is told that the stream was made lighter.
-fn lighter_issue(sent: Sent, card_off: bool) -> Issue {
-    let mut text = tr("This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters.")
-        .field("picked", Sent::text(sent.picked, sent.picked_fps));
+/// The one time the person is told that a stream was made lighter. `lighter` has each camera with its name, blank while one streams alone.
+fn lighter_issue(lighter: &[(String, Sent)], card_off: bool) -> Issue {
+    let (title, mut text) = match lighter {
+        [(name, sent)] => {
+            let smaller = sent.size != sent.picked;
+            let title = match (name.is_empty(), smaller) {
+                (true, true) => tr("Smaller picture for now: {sent}"),
+                (true, false) => tr("Lower frame rate for now: {sent}"),
+                (false, true) => tr("Smaller picture from {camera} for now: {sent}"),
+                (false, false) => tr("Lower frame rate from {camera} for now: {sent}"),
+            };
+            (title.field("camera", name.clone()).field("sent", Sent::text(sent.size, sent.fps)),
+             tr("This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters.")
+                .field("picked", Sent::text(sent.picked, sent.picked_fps)))
+        }
+        several => {
+            let names: Vec<String> = several.iter().map(|(name, _)| name.clone()).collect();
+            (tr("Lighter streams for now: {cameras}").field("cameras", and_list(&names)),
+             tr("This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."))
+        }
+    };
     let mut actions = vec![IssueAction { label: tr("Use what I picked"), does: IssueDoes::Plugin { id: A_PICKED.into() } }];
     if card_off {
         text = format!("{text} {}", tr("Hardware acceleration can help."));
         actions.insert(0, IssueAction { label: tr("Switch on"), does: IssueDoes::Plugin { id: A_CARD.into() } });
     }
-    let title = if sent.size == sent.picked { tr("Lower frame rate for now: {sent}") } else { tr("Smaller picture for now: {sent}") }.field("sent", Sent::text(sent.size, sent.fps));
     Issue { title, text, actions, kind: "info".into(), details: String::new(), tell_dismiss: true }
 }
 
@@ -428,16 +489,27 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
     }
 }
 
-/// A row of the list as the chip's component takes it.
-fn row_json(item: &Item) -> Value {
-    let button = |i: usize| item.overrides.get(i).map(|o| override_text(item.kind, *o));
-    let (a, b) = (button(0), button(1));
-    let field = |t: &Option<(&'static str, String, String)>, n: usize| t.as_ref().map(|t| match n { 0 => t.0.to_string(), 1 => t.1.clone(), _ => t.2.clone() }).unwrap_or_default();
-    json!({
-        "name": name_of(item.kind), "why": why_of(&item.reason), "tip": row_tip_of(item.kind),
-        "a-icon": field(&a, 0), "a-label": field(&a, 1), "a-tip": field(&a, 2),
-        "b-icon": field(&b, 0), "b-label": field(&b, 1), "b-tip": field(&b, 2),
-    })
+/// A row of the list as the chip's component takes it. `name` is its camera's while several stream.
+fn row_json(item: &Item, name: Option<&str>) -> Value {
+    let mut row = json!({"key": item.key(), "here": true, "name": name_of(item.kind), "why": why_of(&item.reason), "tip": row_tip_of(item.kind)});
+    for (side, o) in ["a", "b"].into_iter().zip(&item.overrides) {
+        let (icon, label, mut tip) = override_text(item.kind, *o);
+        if name.is_some() && *o == Override::TurnOff {
+            tip = format!("{tip} {}", tr("This counts for every camera."));
+        }
+        row[format!("{side}-icon")] = json!(icon);
+        // Read out, two cameras' buttons would sound the same
+        row[format!("{side}-says")] = json!(name.filter(|_| *o != Override::TurnOff).map_or_else(|| label.clone(), |name| format!("{label}, {name}")));
+        row[format!("{side}-label")] = json!(label);
+        row[format!("{side}-tip")] = json!(tip);
+    }
+    row
+}
+
+/// The line above a camera's rows, with how its stream does.
+fn heading_json(camera: &RunningCamera, status: Option<&Status>) -> Value {
+    let (text, kind) = status.cloned().unwrap_or_default();
+    json!({"key": format!("{}/", camera.source_id), "here": true, "heading": true, "name": camera.name, "icon": camera.icon, "system": camera.system, "why": text, "kind": kind})
 }
 
 /// A cost's tag as the chip's list shows it: the effect and what a frame spends on it.
@@ -446,33 +518,63 @@ fn cost_json(c: &Cost) -> Value {
     json!({"name": tr("{name} {ms} ms").field("name", c.name.clone()).field("ms", ms), "tip": tr("What {name} adds to every frame").field("name", c.name.clone())})
 }
 
+/// How a stream does, and the status kind to draw it in.
+type Status = (String, &'static str);
+
+/// What is known of one camera while it streams.
+#[derive(Debug, Default)]
+struct Live {
+    phone: Phone,
+    /// The stream its phone's readings belong to.
+    session: Option<u64>,
+    /// When its phone was last heard from or asked.
+    heard: u64,
+    /// Behind the panels: its saved bitrate is Dynamic. Kept, as asking for it reads the settings file.
+    dynamic: bool,
+    /// What Stream output sends in place of the pick, while it does.
+    trimmed: Option<Sent>,
+    /// The banner about that has been shown for this stream.
+    said_lighter: bool,
+    /// The stream dropped and is looking for its way back.
+    lost: bool,
+    /// It falls behind now, shown or not.
+    behind: bool,
+    /// A graphics card could decode it and Hardware acceleration is off.
+    card_off: bool,
+    /// The last reading had it.
+    measured: bool,
+    /// How it does by that reading, None while it is lost.
+    status: Option<Status>,
+}
+
 pub struct AdjustmentsPlugin {
     media: Arc<dyn Media>,
     /// Saved: whether each automatic system works.
     switches: Controls,
-    /// For this run of the app.
+    /// For this run of the app, about the computer.
     held_full: bool,
     held_bodies: bool,
     held_card: bool,
-    held_fixed: bool,
-    held_size: bool,
-    /// What was last handed to the host, so a repeat says nothing.
+    /// For this run of the app: the picks each camera keeps (PICK_SIZE, PICK_BITRATE), whether it streams now or not.
+    held: BTreeSet<(String, &'static str)>,
+    /// What the switches last asked of every camera, so a repeat says nothing.
     told_fixed: bool,
     told_size: bool,
-    /// What Stream output sends in place of the pick, while it does.
-    trimmed: Option<Sent>,
-    /// When the stream was last made lighter (or heavier again).
+    /// The cameras that stream now, the shown one first, and what is known of each.
+    running: Vec<RunningCamera>,
+    cameras: BTreeMap<String, Live>,
+    computer: Computer,
+    costs: Vec<Cost>,
+    /// When a stream was last made lighter (or heavier again), which makes room for all of them.
     lightened: Option<u64>,
-    /// The banner about that has been shown for this stream, and whether it still is.
-    said_lighter: bool,
-    showing_lighter: bool,
+    /// The cameras the banner about that names, and the banner as it was last shown.
+    lighter: Vec<String>,
+    shown_lighter: Option<Issue>,
     /// The falling behind banner as it was last shown, so the same one isn't shown again every second.
     shown: Option<Issue>,
-    phone: Phone,
     rows: Vec<Item>,
-    /// The computer is falling behind now, shown or not.
-    behind: bool,
-    showing_banner: bool,
+    /// The list's lines as last drawn: the rows, the headings and since when the ones folding away are over.
+    lines: Vec<(Value, Option<u64>)>,
     /// The banner the person closed, kept while the same trouble goes on.
     dismissed: Option<Dismissal>,
     /// When frames last stopped falling behind, while a dismissal is remembered.
@@ -480,18 +582,18 @@ pub struct AdjustmentsPlugin {
     /// The share of frames shed at the last reading while behind.
     last_shed: f32,
     list_open: bool,
+    window_shown: bool,
     asking: bool,
-    /// The banner's cause and dearest effect, as of the last reading.
+    /// The banner's cause, as of the last reading.
     last_cause: Option<Cause>,
-    /// A graphics card could decode the shown stream and Hardware acceleration is off.
-    last_card_off: bool,
 }
 
 impl AdjustmentsPlugin {
     pub fn new(media: Arc<dyn Media>) -> AdjustmentsPlugin {
         AdjustmentsPlugin {
-            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held_fixed: false, held_size: false, told_fixed: false, told_size: false, trimmed: None, lightened: None, said_lighter: false, showing_lighter: false, shown: None, phone: Phone::default(), rows: Vec::new(),
-            behind: false, showing_banner: false, dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, asking: false, last_cause: None, last_card_off: false,
+            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held: BTreeSet::new(), told_fixed: false, told_size: false,
+            running: Vec::new(), cameras: BTreeMap::new(), computer: Computer::default(), costs: Vec::new(), lightened: None, lighter: Vec::new(), shown_lighter: None, shown: None,
+            rows: Vec::new(), lines: Vec::new(), dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, window_shown: true, asking: false, last_cause: None,
         }
     }
 
@@ -503,15 +605,12 @@ impl AdjustmentsPlugin {
         host.hold_effects_full(self.held_full);
         self.apply_heads(host);
         self.apply_card(host);
-        self.apply_fixed(host);
-        self.apply_size(host);
-    }
-
-    fn apply_size(&mut self, host: &mut dyn Host) {
-        let on = self.held_size || !self.switches.on("stream_size");
-        if on != self.told_size {
-            self.told_size = on;
-            host.emit(Event::StreamSizeHeld { on });
+        let (fixed, size) = (!self.switches.on("dynamic"), !self.switches.on("stream_size"));
+        if fixed != std::mem::replace(&mut self.told_fixed, fixed) {
+            host.emit(Event::FixedBitrateRequested { on: fixed });
+        }
+        if size != std::mem::replace(&mut self.told_size, size) {
+            host.emit(Event::StreamSizeHeld { on: size });
         }
     }
 
@@ -523,15 +622,15 @@ impl AdjustmentsPlugin {
         host.keep_steps_on_card(self.held_card || !self.switches.on("balance"));
     }
 
-    fn apply_fixed(&mut self, host: &mut dyn Host) {
-        let on = self.held_fixed || !self.switches.on("dynamic");
-        if on != self.told_fixed {
-            self.told_fixed = on;
-            host.emit(Event::FixedBitrateRequested { on });
+    /// One camera keeps to its pick until Telescope closes.
+    fn hold(&mut self, host: &mut dyn Host, camera: Option<&str>, pick: &'static str) {
+        let Some(id) = camera else { return };
+        if self.held.insert((id.into(), pick)) {
+            host.emit(Event::CameraPickHeld { source_id: id.into(), pick: pick.into(), on: true });
         }
     }
 
-    fn do_override(&mut self, host: &mut dyn Host, kind: Kind, o: Override) {
+    fn do_override(&mut self, host: &mut dyn Host, camera: Option<&str>, kind: Kind, o: Override) {
         match o {
             Override::KeepFull => {
                 self.held_full = true;
@@ -548,14 +647,8 @@ impl AdjustmentsPlugin {
                 self.held_card = true;
                 self.apply_card(host);
             }
-            Override::FixedBitrate => {
-                self.held_fixed = true;
-                self.apply_fixed(host);
-            }
-            Override::KeepPickedSize => {
-                self.held_size = true;
-                self.apply_size(host);
-            }
+            Override::FixedBitrate => self.hold(host, camera, PICK_BITRATE),
+            Override::KeepPickedSize => self.hold(host, camera, PICK_SIZE),
             Override::OpenVideoSettings => host.open_settings("video"),
             Override::TurnOff => self.switch_off(host, match kind {
                 Kind::Effects => "effects",
@@ -574,48 +667,133 @@ impl AdjustmentsPlugin {
         host.schedule_save();
     }
 
-    // ── What the readings make of it ───────────────────────────────────
+    // ── The cameras ────────────────────────────────────────────────────
 
-    fn shown_source<'a>(&self, host: &dyn Host, snapshot: &'a Snapshot) -> Option<&'a SourceSnapshot> {
-        let shown = host.focused_source_id().unwrap_or_default();
-        snapshot.sources.iter().find(|s| s.source_id == shown).or_else(|| snapshot.sources.first())
+    /// Takes in which cameras stream now. One that stopped is forgotten, except for what it was asked to keep.
+    fn sync_cameras(&mut self, host: &dyn Host) {
+        self.running = host.running_cameras();
+        self.cameras.retain(|id, _| self.running.iter().any(|c| c.source_id == *id));
+        for camera in &self.running {
+            self.cameras.entry(camera.source_id.clone()).or_insert_with(|| Live { heard: monotonic_ns(), ..Live::default() });
+        }
+        self.lighter.retain(|id| self.cameras.contains_key(id));
     }
 
-    fn dynamic_in_use(&self, host: &dyn Host) -> bool {
-        let chosen = host.plugin_config("stream_output").and_then(|c| c.get("bitrate_mbps").and_then(Value::as_f64)) == Some(-1.0);
-        chosen && !self.told_fixed
+    /// A camera started or stopped, or the panels moved to another.
+    fn cameras_changed(&mut self, host: &mut dyn Host) {
+        self.sync_cameras(host);
+        if self.running.is_empty() {
+            return self.stopped(host);
+        }
+        for id in self.cameras.keys().cloned().collect::<Vec<_>>() {
+            self.read_bitrate(host, &id);
+        }
+        self.show_lighter(host);
+        self.refresh(host);
+    }
+
+    fn set_lost(&mut self, host: &mut dyn Host, id: &str, lost: bool) {
+        self.sync_cameras(host);
+        if self.cameras.get_mut(id).is_some_and(|camera| std::mem::replace(&mut camera.lost, lost) != lost) {
+            self.refresh(host);
+        }
+    }
+
+    fn phone_says(&mut self, host: &mut dyn Host, id: &str, session: Option<u64>, state: &Value) {
+        self.sync_cameras(host);
+        let Some(camera) = self.cameras.get_mut(id) else { return };
+        // The highest bitrate belongs to one stream
+        if camera.session.is_some() && session.is_some() && camera.session != session {
+            camera.phone = Phone::default();
+        }
+        camera.session = session.or(camera.session);
+        camera.phone = Phone::from_state(state, camera.phone);
+        camera.heard = monotonic_ns();
+        self.read_bitrate(host, id);
+    }
+
+    /// Asks the phones that nothing else asks (Monitoring does while it is on), and only while somebody can see the answer.
+    fn ask_phones(&mut self, host: &mut dyn Host, now: u64) {
+        if !self.window_shown {
+            return;
+        }
+        let after = if self.list_open { ASK_AFTER_OPEN_NS } else { ASK_AFTER_NS };
+        for (id, camera) in self.cameras.iter_mut().filter(|(id, camera)| is_phone_id(id) && !camera.lost) {
+            if now.saturating_sub(camera.heard) >= after {
+                camera.heard = now;
+                host.request_phone_state(Some(id));
+            }
+        }
+    }
+
+    /// A camera's name for a banner, blank while it streams alone.
+    fn name_in_banner(&self, id: &str) -> String {
+        self.running.iter().find(|c| c.source_id == id && self.running.len() > 1).map(|c| c.name.clone()).unwrap_or_default()
+    }
+
+    // ── What the readings make of it ───────────────────────────────────
+
+    fn is_dynamic(config: Option<Value>) -> bool {
+        config.and_then(|c| c.get("bitrate_mbps").and_then(Value::as_f64)) == Some(-1.0)
+    }
+
+    fn dynamic_in_use(&self, host: &dyn Host, id: &str) -> bool {
+        let shown = host.focused_source_id().is_some_and(|shown| shown == id);
+        let chosen = if shown { Self::is_dynamic(host.plugin_config("stream_output")) } else { self.cameras.get(id).is_some_and(|c| c.dynamic) };
+        chosen && !self.told_fixed && !self.held.contains(&(id.to_string(), PICK_BITRATE))
+    }
+
+    /// Reads what bitrate is saved for a camera the panels don't show.
+    fn read_bitrate(&mut self, host: &dyn Host, id: &str) {
+        if host.focused_source_id().is_some_and(|shown| shown == id) {
+            return;
+        }
+        if let Some(camera) = self.cameras.get_mut(id) {
+            camera.dynamic = Self::is_dynamic(Some(host.device_config(Some(id), "stream_output")));
+        }
     }
 
     fn on_stats(&mut self, host: &mut dyn Host, snapshot: &Snapshot) {
-        self.on_stats_at(host, snapshot, telescope_core::time::monotonic_ns());
+        self.on_stats_at(host, snapshot, monotonic_ns());
     }
 
     fn on_stats_at(&mut self, host: &mut dyn Host, snapshot: &Snapshot, now: u64) {
-        let source = self.shown_source(host, snapshot);
+        self.sync_cameras(host);
+        self.show_lighter(host);
         let system: Option<&SystemReading> = snapshot.app.system.as_ref();
         let decoding = self.media.decoding_status();
-        let seen = Seen {
+        self.computer = Computer {
             effort: snapshot.app.effort.clone(),
             balance: snapshot.app.balance.clone(),
             busiest_gpu: system.and_then(|s| s.gpu_busiest.first().map(|p| p.name.clone())),
-            phone: self.phone,
-            dynamic_in_use: self.dynamic_in_use(host),
             decoding_slow: decoding.hardware_slow,
-            trimmed: self.trimmed,
         };
-        self.rows = if source.is_some() { items(&seen) } else { Vec::new() };
-        let behind = falling_behind(self.behind, source, &seen.effort);
-        let looks = host.plugin_looks();
-        self.last_card_off = source.is_some_and(|s| card_is_off(host, s, &decoding));
-        let costs = source.map(|s| costs(s, &snapshot.app.models, &looks)).unwrap_or_default();
-        if behind {
+        let was_behind = self.any_behind();
+        let (mut sources, mut behind, mut slow_decoder, mut shed) = (Vec::new(), Vec::new(), false, 0.0f32);
+        for RunningCamera { source_id, .. } in &self.running {
+            let Some(camera) = self.cameras.get_mut(source_id) else { continue };
+            let source = snapshot.sources.iter().find(|s| s.source_id == *source_id);
+            camera.measured = source.is_some();
+            let source = source.filter(|_| !camera.lost);
+            camera.status = source.map(status_line);
+            camera.behind = falling_behind(camera.behind, source, &self.computer.effort);
+            camera.card_off = source.is_some_and(|s| card_is_off(host, s, &decoding));
+            let Some(source) = source else { continue };
+            sources.push(source);
+            if camera.behind {
+                behind.push(source_id.clone());
+                slow_decoder |= source.decoder_is_slow();
+                shed = shed.max(source.shed_share(KEPT_UP_SECONDS).unwrap_or(0.0));
+            }
+        }
+        self.costs = costs(&sources, &snapshot.app.models, &host.plugin_looks());
+        if !behind.is_empty() {
             self.quiet_since = None;
             let cause = system.and_then(likely_cause);
             let read = system.is_some();
-            if cause.is_some() || system.is_some() || !self.behind {
+            if cause.is_some() || read || !was_behind {
                 self.last_cause = cause;
             }
-            let shed = source.and_then(|s| s.shed_share(KEPT_UP_SECONDS)).unwrap_or(0.0);
             self.last_shed = shed;
             let key = cause_key(self.last_cause.as_ref());
             // Until the computer has been read there is no cause to compare, so only clearly worse frames bring it back
@@ -625,24 +803,21 @@ impl AdjustmentsPlugin {
             }
             // The stream gets lighter by itself first, which is the better answer while it helps
             let settling = self.lightened.is_some_and(|at| now.saturating_sub(at) < SETTLES_NS);
-            if self.dismissed.is_none() && (self.showing_banner || !settling) {
-                let slow = match source.filter(|s| s.decoder_is_slow()) {
-                    Some(s) => SlowPart::Decoder { card_off: card_is_off(host, s, &decoding) },
-                    None => SlowPart::Effects,
-                };
-                let issue = behind_issue(slow, self.last_cause.as_ref(), costs.first().map(|c| c.name.as_str()));
+            if self.dismissed.is_none() && (self.shown.is_some() || !settling) {
+                let card_off = slow_decoder && behind.iter().any(|id| self.cameras[id].card_off);
+                let slow = if slow_decoder { SlowPart::Decoder { card_off } } else { SlowPart::Effects };
+                // One banner for all of them, as they have the one computer in common
+                let names: Vec<String> = behind.iter().map(|id| self.name_in_banner(id)).filter(|name| !name.is_empty()).collect();
+                let issue = behind_issue(slow, self.last_cause.as_ref(), self.costs.first().map(|c| c.name.as_str()), &names);
                 if self.shown.as_ref() != Some(&issue) {
                     host.show_issue(BANNER, issue.clone(), Until::Cleared);
                     self.shown = Some(issue);
                 }
-                self.showing_banner = true;
             }
         } else {
-            if self.showing_banner {
+            if self.shown.take().is_some() {
                 host.clear_issue(Some(BANNER), None);
             }
-            self.showing_banner = false;
-            self.shown = None;
             self.last_cause = None;
             if self.dismissed.is_some() {
                 let since = *self.quiet_since.get_or_insert(now);
@@ -652,40 +827,54 @@ impl AdjustmentsPlugin {
                 }
             }
         }
-        self.behind = behind;
         self.sync_wants(host);
-        let status = source.map(status_line);
-        host.set_ui_props("header", &self.header_props(status, &costs));
+        self.ask_phones(host, now);
+        if self.window_shown {
+            self.refresh(host);
+        }
     }
 
-    fn on_sent(&mut self, host: &mut dyn Host, sent: Option<Sent>, now: u64) {
-        if sent.is_some_and(|s| s.slow) || self.trimmed.is_some_and(|s| s.slow) {
+    fn any_behind(&self) -> bool {
+        self.cameras.values().any(|c| c.behind)
+    }
+
+    fn on_sent(&mut self, host: &mut dyn Host, id: &str, sent: Option<Sent>, now: u64) {
+        self.sync_cameras(host);
+        let Some(camera) = self.cameras.get_mut(id) else { return };
+        let slow = sent.is_some_and(|s| s.slow);
+        if slow || camera.trimmed.is_some_and(|s| s.slow) {
             self.lightened = Some(now);
         }
-        self.trimmed = sent;
-        match sent.filter(|s| s.slow) {
-            // Once a stream, then only kept right while it is up
-            Some(sent) if self.showing_lighter || !self.said_lighter => {
-                let card_off = host.focused_source_id().is_some() && self.last_card_off;
-                host.show_issue(LIGHTER, lighter_issue(sent, card_off), Until::Cleared);
-                (self.said_lighter, self.showing_lighter) = (true, true);
-            }
-            None if self.showing_lighter => {
-                self.showing_lighter = false;
-                host.clear_issue(Some(LIGHTER), None);
-            }
-            _ => {}
+        camera.trimmed = sent;
+        if !slow {
+            self.lighter.retain(|other| other != id);
+        } else if !std::mem::replace(&mut camera.said_lighter, true) {
+            self.lighter.push(id.into()); // once a stream, then only kept right while it is up
         }
-        if self.showing_banner && self.trimmed.is_some_and(|s| s.slow) {
-            self.showing_banner = false;
-            self.shown = None;
+        self.show_lighter(host);
+        if slow && self.shown.take().is_some() {
             host.clear_issue(Some(BANNER), None);
         }
     }
 
+    /// The banner about lighter streams: one for all the cameras it is about, gone once there are none.
+    fn show_lighter(&mut self, host: &mut dyn Host) {
+        let about: Vec<(String, Sent)> = self.lighter.iter().filter_map(|id| Some((self.name_in_banner(id), self.cameras.get(id)?.trimmed?))).collect();
+        let card_off = self.lighter.iter().any(|id| self.cameras.get(id).is_some_and(|c| c.card_off));
+        let issue = (!about.is_empty()).then(|| lighter_issue(&about, card_off));
+        if issue == self.shown_lighter {
+            return;
+        }
+        match &issue {
+            Some(issue) => host.show_issue(LIGHTER, issue.clone(), Until::Cleared),
+            None => host.clear_issue(Some(LIGHTER), None),
+        }
+        self.shown_lighter = issue;
+    }
+
     /// The monitor and the per-step times are only read while the banner shows or the list is open.
     fn sync_wants(&mut self, host: &mut dyn Host) {
-        let want = self.behind || self.list_open;
+        let want = self.any_behind() || self.list_open;
         if want != self.asking {
             self.asking = want;
             host.want_system(NAME, want);
@@ -693,41 +882,90 @@ impl AdjustmentsPlugin {
         }
     }
 
-    fn header_props(&self, status: Option<(String, &'static str)>, costs: &[Cost]) -> Value {
+    // ── The list ───────────────────────────────────────────────────────
+
+    /// Works the rows out again and draws them.
+    fn refresh(&mut self, host: &mut dyn Host) {
+        let known = |c: &&RunningCamera| self.cameras.get(&c.source_id).is_some_and(|c| c.measured);
+        let cameras: Vec<(String, Camera)> = self.running.iter().filter(known).map(|c| {
+            let (id, live) = (c.source_id.clone(), &self.cameras[&c.source_id]);
+            let seen = Camera { phone: live.phone, dynamic_in_use: self.dynamic_in_use(host, &id), trimmed: live.trimmed };
+            (id, if live.lost { Camera::default() } else { seen })
+        }).collect();
+        self.rows = if cameras.is_empty() { Vec::new() } else { items(&self.computer, &cameras, self.running.len() == 1) };
+        self.draw(monotonic_ns());
+        host.set_ui_props("header", &self.header_props());
+    }
+
+    /// The rows as lines with a heading over each camera's and the computer's while several stream. A line that is over stays a moment, folding away.
+    fn draw(&mut self, now: u64) {
+        let several = self.running.len() > 1;
+        let mut lines: Vec<(Value, Option<u64>)> = Vec::new();
+        let mut under = None;
+        for item in &self.rows {
+            let camera = self.running.iter().find(|c| Some(&c.source_id) == item.camera.as_ref()).filter(|_| several);
+            if several && under.as_ref() != Some(&item.camera) {
+                under = Some(item.camera.clone());
+                lines.push((camera.map_or_else(|| json!({"key": "/", "here": true, "heading": true, "name": tr("All cameras")}),
+                                               |c| heading_json(c, self.cameras.get(&c.source_id).and_then(|c| c.status.as_ref()))), None));
+            }
+            lines.push((row_json(item, camera.map(|c| c.name.as_str())), None));
+        }
+        let mut before: Option<Value> = None;
+        for (mut line, over) in std::mem::take(&mut self.lines) {
+            let key = line["key"].clone();
+            if lines.iter().all(|(l, _)| l["key"] != key) {
+                let since = over.unwrap_or(now);
+                if !self.list_open || now.saturating_sub(since) >= FOLDS_NS {
+                    continue;
+                }
+                line["here"] = json!(false);
+                let at = before.and_then(|before| lines.iter().position(|(l, _)| l["key"] == before)).map_or(0, |i| i + 1);
+                lines.insert(at, (line, Some(since)));
+            }
+            before = Some(key);
+        }
+        self.lines = lines;
+    }
+
+    fn header_props(&self) -> Value {
         let n = self.rows.len();
-        let (status_text, status_kind) = status.unwrap_or_default();
+        let several = self.running.len() > 1;
+        let (status, status_kind) = self.running.first().filter(|_| !several).and_then(|c| self.cameras.get(&c.source_id)?.status.clone()).unwrap_or_default();
+        let concerned: Vec<String> = self.running.iter().filter(|c| several && self.rows.iter().any(|item| item.camera.as_ref() == Some(&c.source_id))).map(|c| c.name.clone()).collect();
         json!({
             "shown": n > 0,
             "text": tr("Adjusting · {n}").field("n", n),
             "short-text": n.to_string(),
             "reserve": [tr("Adjusting · {n}").field("n", 88)],
             "tip": tr("Automatic adjustments"),
-            "tip-detail": tr("Open the list to see what Telescope has adjusted for a smoother stream and to undo any of it."),
-            "rows": self.rows.iter().map(row_json).collect::<Vec<_>>(),
-            "status": status_text, "status-kind": status_kind,
-            "costs": costs.iter().take(COSTS_SHOWN).map(cost_json).collect::<Vec<_>>(),
+            "tip-detail": if concerned.is_empty() {
+                tr("Open the list to see what Telescope has adjusted for a smoother stream and to undo any of it.")
+            } else {
+                tr("Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it.").field("cameras", and_list(&concerned))
+            },
+            "rows": self.lines.iter().map(|(line, _)| line).collect::<Vec<_>>(),
+            "status": status, "status-kind": status_kind,
+            "costs": self.costs.iter().take(COSTS_SHOWN).map(cost_json).collect::<Vec<_>>(),
         })
     }
 
-    /// Nothing is running any more: the list empties, the banner goes and nothing is asked for.
+    /// Nothing is running any more: the list empties, the banners go and nothing is asked for.
     fn stopped(&mut self, host: &mut dyn Host) {
-        self.phone = Phone::default();
-        self.trimmed = None;
-        (self.lightened, self.shown, self.said_lighter) = (None, None, false);
-        if std::mem::take(&mut self.showing_lighter) {
-            host.clear_issue(Some(LIGHTER), None);
-        }
-        self.rows.clear();
-        if self.showing_banner {
+        self.running.clear();
+        self.cameras.clear();
+        self.lighter.clear();
+        self.costs.clear();
+        self.lightened = None;
+        self.show_lighter(host);
+        if self.shown.take().is_some() {
             host.clear_issue(Some(BANNER), None);
         }
-        self.behind = false;
-        self.showing_banner = false;
         self.dismissed = None;
         self.quiet_since = None;
         self.last_cause = None;
         self.sync_wants(host);
-        host.set_ui_props("header", &self.header_props(None, &[]));
+        self.refresh(host);
     }
 }
 
@@ -760,7 +998,7 @@ impl Plugin for AdjustmentsPlugin {
     }
 
     fn header_widget(&mut self) -> Option<UiSpec> {
-        Some(UiSpec { source: SlintSource::Text(UI.into()), component: "AdjustmentsChip".into(), props: self.header_props(None, &[]) })
+        Some(UiSpec { source: SlintSource::Text(UI.into()), component: "AdjustmentsChip".into(), props: self.header_props() })
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
@@ -777,40 +1015,52 @@ impl Plugin for AdjustmentsPlugin {
         host.set_effects_follow_power(false);
         host.want_system(NAME, false);
         host.want_stats(NAME, false);
-        if self.told_fixed {
-            self.told_fixed = false;
+        if std::mem::take(&mut self.told_fixed) {
             host.emit(Event::FixedBitrateRequested { on: false });
         }
-        if self.told_size {
-            self.told_size = false;
+        if std::mem::take(&mut self.told_size) {
             host.emit(Event::StreamSizeHeld { on: false });
+        }
+        for (source_id, pick) in std::mem::take(&mut self.held) {
+            host.emit(Event::CameraPickHeld { source_id, pick: pick.into(), on: false });
         }
     }
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
             Event::StatsUpdated { snapshot } => self.on_stats(host, snapshot),
-            Event::StreamSizeTrimmed { trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow } => {
+            Event::CameraSizeTrimmed { source_id, trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow } => {
                 let sent = Sent { size: (*width, *height), fps: *fps, picked: (*picked_width, *picked_height), picked_fps: *picked_fps, slow: *slow };
-                self.on_sent(host, trimmed.then_some(sent), telescope_core::time::monotonic_ns());
+                self.on_sent(host, source_id, trimmed.then_some(sent), monotonic_ns());
             }
-            Event::StreamStopped | Event::DeviceChanged { .. } => self.stopped(host),
-            // The polls during a stream are how Dynamic's and the heat's changes get here, as on_phone_state only hears the first reading
-            Event::PhonePolled { shown: true, state, .. } => self.phone = Phone::from_state(state, self.phone),
+            Event::StreamStopped => self.stopped(host),
+            Event::DeviceChanged { .. } | Event::StreamsChanged { .. } => self.cameras_changed(host),
+            Event::StreamLost { source_id } => self.set_lost(host, source_id, true),
+            Event::StreamConnected { source_id } => self.set_lost(host, source_id, false),
+            Event::WindowShown { shown } => {
+                self.window_shown = *shown;
+                self.refresh(host);
+            }
+            // A stream's first state, and then the polls, which are how Dynamic's and the heat's changes get here
+            Event::StreamState { source_id, state } => self.phone_says(host, source_id, None, state),
+            Event::PhonePolled { source_id, session, state, .. } => self.phone_says(host, source_id, Some(*session), state),
             _ => {}
         }
     }
 
-    fn on_phone_state(&mut self, _host: &mut dyn Host, state: &Value) {
-        self.phone = Phone::from_state(state, self.phone);
-    }
-
     fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
+        // The cameras the banner is about, the shown one last: a stream that reconnects takes the panels with it
+        let mut about: Vec<String> = if key == LIGHTER { std::mem::take(&mut self.lighter) } else {
+            self.cameras.iter().filter(|(_, c)| c.behind && c.card_off).map(|(id, _)| id.clone()).collect()
+        };
+        about.retain(|id| self.cameras.contains_key(id));
+        about.sort_by_key(|id| Some(id) == host.focused_source_id().as_ref());
         if key == LIGHTER {
-            self.showing_lighter = false;
-            host.clear_issue(Some(LIGHTER), None);
+            self.show_lighter(host);
             if id == A_PICKED {
-                self.do_override(host, Kind::Lighter, Override::KeepPickedSize);
+                for camera in &about {
+                    self.do_override(host, Some(camera), Kind::Lighter, Override::KeepPickedSize);
+                }
             }
         }
         if (key == BANNER || key == LIGHTER) && id == A_CARD {
@@ -819,12 +1069,12 @@ impl Plugin for AdjustmentsPlugin {
             host.apply_preset("setup", &setup);
             host.schedule_save();
             // The decoder is picked when a stream connects
-            host.reconnect_stream();
+            for camera in &about {
+                host.reconnect_source(camera);
+            }
         }
         if key == BANNER && id == "dismiss" {
-            let shed = self.last_shed;
-            self.dismissed = Some(Dismissal { cause: cause_key(self.last_cause.as_ref()), shed });
-            self.showing_banner = false;
+            self.dismissed = Some(Dismissal { cause: cause_key(self.last_cause.as_ref()), shed: self.last_shed });
             self.shown = None;
             host.clear_issue(Some(BANNER), None);
         }
@@ -835,18 +1085,23 @@ impl Plugin for AdjustmentsPlugin {
             ("header", "opened") => {
                 self.list_open = true;
                 self.sync_wants(host);
+                self.ask_phones(host, monotonic_ns());
             }
             ("header", "closed") => {
                 self.list_open = false;
                 self.sync_wants(host);
+                self.refresh(host);
             }
             ("header", "override-clicked") => {
-                let at = |i: usize| event.args.get(i).and_then(Value::as_u64).unwrap_or(u64::MAX) as usize;
-                if let Some(item) = self.rows.get(at(0)).cloned() {
-                    if let Some(o) = item.overrides.get(at(1)) {
-                        self.do_override(host, item.kind, *o);
-                    }
+                let key = event.args.first().and_then(Value::as_str).unwrap_or_default();
+                let which = event.args.get(1).and_then(Value::as_u64).unwrap_or(u64::MAX) as usize;
+                // A camera that stopped since the list was drawn takes its undo with it
+                self.sync_cameras(host);
+                let item = self.rows.iter().find(|item| item.key() == key && item.camera.as_ref().is_none_or(|id| self.cameras.contains_key(id))).cloned();
+                if let Some((item, o)) = item.and_then(|item| item.overrides.get(which).copied().map(|o| (item, o))) {
+                    self.do_override(host, item.camera.as_deref(), item.kind, o);
                 }
+                self.refresh(host);
             }
             _ => {
                 if self.switches.on_ui(host, event).is_some() {

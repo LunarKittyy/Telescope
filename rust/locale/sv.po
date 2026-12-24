@@ -3267,6 +3267,10 @@ msgstr "Lättare effekter när ström sparas"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Som kameran"
 
@@ -3425,6 +3429,10 @@ msgstr "Sänk bildfrekvensen"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6124,6 +6132,10 @@ msgstr "Liten"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Mindre strömstorlek"
 
@@ -7056,6 +7068,10 @@ msgstr "Telescope skickar inte vidare den här kamerans mikrofon. För att anvä
 msgid "Telescope had to close"
 msgstr "Telescope var tvungen att stängas"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope körs redan"
 
@@ -7067,6 +7083,10 @@ msgstr "Telescope jämnar ut de två telefonernas ljusstyrka och färg, vilket t
 
 msgid "Telescope is falling behind"
 msgstr "Telescope släpar efter"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope körs fortfarande"
@@ -8153,6 +8173,9 @@ msgstr "Den här datorn låter redan Telescope använda USB-kabeln utan adb. Det
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Den här datorn kan inte nå {phone} ännu. Lås upp telefonen, tryck på USB-aviseringen, välj Filöverföring och försök igen."
@@ -8185,6 +8208,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Den här datorn är inte ansluten till något nätverk just nu. Parkoppla via USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."

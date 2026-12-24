@@ -3274,6 +3274,10 @@ msgstr "Легші ефекти під час економії енергії"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Як у камері"
 
@@ -3432,6 +3436,10 @@ msgstr "Знизити частоту кадрів"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6137,6 +6145,10 @@ msgstr "Малий"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Менший розмір трансляції"
 
@@ -7073,6 +7085,10 @@ msgstr "Telescope не передає звук із мікрофона цієї 
 msgid "Telescope had to close"
 msgstr "Telescope довелося закрити"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope вже запущено"
 
@@ -7084,6 +7100,10 @@ msgstr "Telescope вирівнює яскравість і колір двох �
 
 msgid "Telescope is falling behind"
 msgstr "Telescope відстає"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope досі працює"
@@ -8172,6 +8192,9 @@ msgstr "Цей комп'ютер уже дозволяє Telescope викори�
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Цей комп'ютер досі не може зв'язатися з {phone}. Розблокуйте його, натисніть сповіщення USB, виберіть Передавання файлів і спробуйте ще раз."
@@ -8204,6 +8227,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Цей комп'ютер зараз не підключений до мережі. Підключіть через USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."

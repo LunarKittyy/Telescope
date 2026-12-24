@@ -3268,6 +3268,10 @@ msgstr "Effets allégés en économie d'énergie"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "Comme la caméra"
 
@@ -3426,6 +3430,10 @@ msgstr "Réduire les fps"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6125,6 +6133,10 @@ msgstr "Petit"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "Taille de flux réduite"
 
@@ -7057,6 +7069,10 @@ msgstr "Telescope ne transmet pas le microphone de cette caméra. Pour l'utilise
 msgid "Telescope had to close"
 msgstr "Telescope a dû se fermer"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope est déjà en cours d'exécution"
 
@@ -7068,6 +7084,10 @@ msgstr "Telescope harmonise la luminosité et les couleurs des deux téléphones
 
 msgid "Telescope is falling behind"
 msgstr "Telescope prend du retard"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope fonctionne toujours"
@@ -8154,6 +8174,9 @@ msgstr "Cet ordinateur permet déjà à Telescope d'utiliser le câble USB sans 
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Cet ordinateur ne parvient pas encore à joindre {phone}. Déverrouillez-le, touchez la notification USB, choisissez Transfert de fichiers et réessayez."
@@ -8186,6 +8209,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Cet ordinateur n'est connecté à aucun réseau actuellement. Associez via USB."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."

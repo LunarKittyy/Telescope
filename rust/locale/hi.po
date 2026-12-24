@@ -3268,6 +3268,10 @@ msgstr "पावर बचाते समय हल्के इफ़ेक�
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "कैमरा जैसा"
 
@@ -3426,6 +3430,10 @@ msgstr "फ़्रेम रेट कम करें"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6125,6 +6133,10 @@ msgstr "छोटा"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "छोटा स्ट्रीम साइज़"
 
@@ -7057,6 +7069,10 @@ msgstr "Telescope इस कैमरे के माइक्रोफ़ो�
 msgid "Telescope had to close"
 msgstr "Telescope को बंद होना पड़ा"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope पहले से चल रहा है"
 
@@ -7068,6 +7084,10 @@ msgstr "Telescope दोनों फ़ोनों की ब्राइट�
 
 msgid "Telescope is falling behind"
 msgstr "Telescope पीछे छूट रहा है"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope अभी भी चल रहा है"
@@ -8154,6 +8174,9 @@ msgstr "यह कंप्यूटर पहले से Telescope को adb
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "यह कंप्यूटर अभी {phone} तक नहीं पहुँच पा रहा. लॉक खोलें, USB की सूचना पर टैप करें, फ़ाइल ट्रांसफ़र चुनें और दोबारा कोशिश करें."
@@ -8186,6 +8209,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "यह कंप्यूटर अभी नेटवर्क पर नहीं है. USB से पेयर करें."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."

@@ -78,6 +78,10 @@ Adjustments
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
   {% </upcoming> %}
 
+  {% <upcoming version="5.6.0"> %}
+  With several cameras the list shows what changed on each one under its name. An undo button there only affects that camera, and Telescope remembers it until you close it, even if you switch to another camera or restart the stream.
+  {% </upcoming> %}
+
   {% <fold title="What it may change"> %}
   - Heavy effects work less often while frames run late or the computer is saving power.
   - Auto framing follows your face instead of your body.

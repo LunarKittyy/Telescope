@@ -248,6 +248,9 @@ impl HostStreams for Ctx<'_> {
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.state.streams.background.clone()
     }
+    fn running_cameras(&self) -> Vec<telescope_core::host::RunningCamera> {
+        self.state.streams.running.clone()
+    }
     /// StreamFlow::pick_source's answer, known now from the streams as they are: the host takes over (moving the panels
     /// to a stream that's up, or swapping the focused stream while several run or are in the grid); false leaves the pick to the caller.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool {

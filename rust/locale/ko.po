@@ -3262,6 +3262,10 @@ msgstr "전원 절약 중에는 가벼운 효과"
 msgid "Lighter stream"
 msgstr ""
 
+#, python-brace-format
+msgid "Lighter streams for now: {cameras}"
+msgstr ""
+
 msgid "Like the camera"
 msgstr "카메라와 같게"
 
@@ -3420,6 +3424,10 @@ msgstr "낮은 프레임 레이트"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
+msgstr ""
+
+#, python-brace-format
+msgid "Lower frame rate from {camera} for now: {sent}"
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -6113,6 +6121,10 @@ msgstr "작게"
 msgid "Smaller picture for now: {sent}"
 msgstr ""
 
+#, python-brace-format
+msgid "Smaller picture from {camera} for now: {sent}"
+msgstr ""
+
 msgid "Smaller stream size"
 msgstr "스트림 크기 줄이기"
 
@@ -7041,6 +7053,10 @@ msgstr "Telescope는 이 카메라의 마이크를 전달하지 않아요. 사�
 msgid "Telescope had to close"
 msgstr "Telescope가 종료됐어요"
 
+#, python-brace-format
+msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
+msgstr ""
+
 msgid "Telescope is already running"
 msgstr "Telescope가 이미 실행 중임"
 
@@ -7052,6 +7068,10 @@ msgstr "Telescope가 두 휴대폰의 밝기와 색상을 균일하게 맞추고
 
 msgid "Telescope is falling behind"
 msgstr "Telescope가 따라잡지 못하고 있어요"
+
+#, python-brace-format
+msgid "Telescope is falling behind on {cameras}"
+msgstr ""
 
 msgid "Telescope is still running"
 msgstr "Telescope가 계속 실행 중이에요"
@@ -8136,6 +8156,9 @@ msgstr "이 컴퓨터는 이미 adb 없이 Telescope가 USB 케이블을 쓸 수
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
 msgstr ""
 
+msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
+msgstr ""
+
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "이 컴퓨터가 아직 {phone}에 연결하지 못했어요. 잠금을 해제하고 USB 알림을 누른 다음 파일 전송을 선택하고 다시 시도해 주세요."
@@ -8168,6 +8191,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "이 컴퓨터가 현재 네트워크에 연결되어 있지 않아요. USB로 페어링하세요."
+
+msgid "This counts for every camera."
+msgstr ""
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."

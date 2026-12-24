@@ -1,14 +1,27 @@
 // Adjustments: the chip in the top bar with its list, and the Automatic adjustments card on the Video tab. Joined after parts.slint.
 
+// A line of the list: an adjustment, or the name of the camera the ones below it are about
 struct AdjustRow {
+    // Which line it is, through every change of the list
+    key: string,
+    // False while it folds away
+    here: bool,
+    heading: bool,
+    // A heading's icon and what its source comes from, for the icon's colour
+    icon: string,
+    system: string,
+    // A heading's status kind for `why`, which says how that camera's stream does
+    kind: string,
     name: string,
     why: string,
     tip: string,
     a-icon: string,
     a-label: string,
+    a-says: string,
     a-tip: string,
     b-icon: string,
     b-label: string,
+    b-says: string,
     b-tip: string,
 }
 
@@ -20,8 +33,7 @@ struct CostTag {
 // One adjustment in the list: its name, why in a dim line, and a button for each way to override it
 component AdjustItem inherits Rectangle {
     in property <AdjustRow> item;
-    in property <int> index;
-    callback override-clicked(int, int);
+    callback override-clicked(string, int);
     height: strip.height;
     accessible-role: none;
     // The row's own sentence, under its buttons so they stay clickable
@@ -32,20 +44,62 @@ component AdjustItem inherits Rectangle {
         if item.a-icon != "": IconButton {
             on-strip: true;
             icon: Icons.named(item.a-icon);
-            label: item.a-label;
+            label: item.a-says;
             tip: item.a-label;
             tip-detail: item.a-tip;
-            clicked => { root.override-clicked(root.index, 0); }
+            clicked => { root.override-clicked(item.key, 0); }
         }
         if item.b-icon != "": IconButton {
             on-strip: true;
             icon: Icons.named(item.b-icon);
-            label: item.b-label;
+            label: item.b-says;
             tip: item.b-label;
             tip-detail: item.b-tip;
-            clicked => { root.override-clicked(root.index, 1); }
+            clicked => { root.override-clicked(item.key, 1); }
         }
     }
+}
+
+// What the rows below it are about: a camera with its icon and how its stream does, or all of them
+component AdjustHeading inherits Rectangle {
+    in property <AdjustRow> item;
+    height: Theme.u(12);
+    accessible-role: AccessibleRole.text;
+    accessible-label: item.name;
+    accessible-description: item.why;
+    HorizontalLayout {
+        padding-left: Theme.u(4);
+        padding-right: Theme.u(4);
+        spacing: Theme.u(3);
+        if item.icon != "": Icon {
+            y: (parent.height - self.height) / 2;
+            source: Icons.named(item.icon);
+            tint: Theme.system-hue(item.system);
+            width: Theme.icon-small;
+            height: Theme.icon-small;
+        }
+        name := Text {
+            text: item.name;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            overflow: elide;
+            font-family: Theme.font;
+            font-size: Theme.small;
+            font-weight: Theme.w-value;
+            color: Theme.ink2;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if item.why != "": Text {
+            text: item.why;
+            font-family: Theme.font;
+            font-size: Theme.small;
+            color: item.kind == "warn" ? Theme.warn : Theme.ok;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if name.preferred-width > name.width + 0.5px: Tip { says: item.name; detail: item.why; inert: true; }
 }
 
 // The top bar's "Adjusting · 2": there while something is adjusted, an icon and the count when the window is narrow. It opens its list in a bubble.
@@ -62,7 +116,7 @@ export component AdjustmentsChip inherits Rectangle {
     in property <[CostTag]> costs;
     callback opened;
     callback closed;
-    callback override-clicked(int, int);
+    callback override-clicked(string, int);
     // The window's own width decides, since the bar's room is what the chip has to fit in
     property <bool> narrow: TopBar.short || (WindowBox.width > 0px && WindowBox.width < Theme.u(450));
     reveal := Unfold { open: root.shown; }
@@ -104,12 +158,13 @@ export component AdjustmentsChip inherits Rectangle {
         label: root.tip;
         closed => { root.closed(); }
         VerticalLayout {
-            spacing: Theme.u(4);
-            KitStatus {
+            // One camera's status; with several each has its own beside its name
+            if root.status != "": KitStatus {
                 text: root.status;
                 kind: root.status-kind;
             }
             if root.costs.length > 0: HorizontalLayout {
+                padding-top: root.status != "" ? Theme.u(4) : 0px;
                 spacing: Theme.gap;
                 alignment: start;
                 for cost in root.costs: Tag {
@@ -118,10 +173,20 @@ export component AdjustmentsChip inherits Rectangle {
                     tint: Theme.accent;
                 }
             }
-            for r[i] in root.rows: AdjustItem {
-                item: r;
-                index: i;
-                override-clicked(a, b) => { root.override-clicked(a, b); }
+            FitScroll {
+                cap: WindowBox.height > 0px ? max(Theme.u(60), WindowBox.height - root.absolute-position.y - root.height - Theme.u(24) - above) : 4000px;
+                property <length> above: (root.status != "" ? Theme.row : 0px) + (root.costs.length > 0 ? Theme.u(14) : 0px);
+                spacing: 0px;
+                bar-gap: Theme.u(0.5);
+                for r[i] in root.rows: Unfolding {
+                    open: r.here;
+                    lead: i == 0 && root.status == "" && root.costs.length == 0 ? 0px : Theme.u(4);
+                    if r.heading: AdjustHeading { item: r; }
+                    if !r.heading: AdjustItem {
+                        item: r;
+                        override-clicked(a, b) => { root.override-clicked(a, b); }
+                    }
+                }
             }
         }
     }
