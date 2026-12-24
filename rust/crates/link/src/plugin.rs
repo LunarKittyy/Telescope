@@ -2546,16 +2546,13 @@ impl ConnectionPlugin {
             host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else if self.conn().phone(Some(id)).is_some() {
             self.forget_phone(host, id);
-        } else if self.offered(id).is_some() {
-            // Listed for the moment, so removing it picks another source like any added one
-            self.conn().add_source(id);
-            self.remove_added_source(host, id);
-            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else {
-            self.remove_added_source(host, id);
-            if id == BROWSER_SOURCE {
-                host.emit(Event::ForgetSourceRequested { source_id: id.to_string() }); // its link ends with it
+            if self.offered(id).is_some() {
+                self.conn().add_source(id); // Listed for the moment, so removing it picks another source like any added one
             }
+            self.remove_added_source(host, id);
+            // The Browser camera's link ends with it, and its place in the Cameras window empties
+            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         }
         self.refresh_sources(host);
     }
@@ -4624,6 +4621,17 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn a_webcam_taken_off_the_list_leaves_its_place_in_the_cameras_window() {
+        let mut e = env();
+        e.add("id-a", "A");
+        let webcam = SourceName { id: "webcam:desk".into(), name: "Desk cam".into(), ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![webcam] });
+        e.plugin.conn().add_source("webcam:desk");
+        e.ui("sources", "remove", vec![json!("webcam:desk")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "webcam:desk")));
     }
 
     #[test]
