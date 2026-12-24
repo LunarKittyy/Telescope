@@ -16,11 +16,11 @@ object PhoneTls {
 
     @Synchronized
     private fun store(context: Context): TlsStore =
-        store ?: TlsStore(File(context.applicationContext.noBackupFilesDir, FILE)).also { store = it }
+        store ?: TlsStore(File(context.applicationContext.noBackupFilesDir, FILE)) { PairedComputers.newIdentity(context) }.also { store = it }
 }
 
-// The identity in its file. With the storage full it's used from memory until save() finds room
-class TlsStore(private val file: File) {
+// The identity in its file, or a new one, which made() hears about. With the storage full it's used from memory until save() finds room
+class TlsStore(private val file: File, private val made: () -> Unit = {}) {
     private var cached: TlsIdentity? = null
     private var saved = false
 
@@ -29,7 +29,7 @@ class TlsStore(private val file: File) {
         cached?.let { return it }
         val loaded = if (file.exists()) TlsIdentity.fromPkcs12(file.readBytes()) else null
         saved = loaded != null
-        return (loaded ?: TlsIdentity.generate()).also { cached = it; save() }
+        return (loaded ?: TlsIdentity.generate().also { made() }).also { cached = it; save() }
     }
 
     // Whether it's in the file by now
