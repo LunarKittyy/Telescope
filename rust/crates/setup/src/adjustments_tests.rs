@@ -268,7 +268,7 @@ fn costs_name_each_running_effect_dearest_first_and_skip_the_nearly_free() {
     let mut snap = stream(0);
     let timing = |name: &str, ms: f32| NamedTiming { name: name.into(), timing: telescope_core::stats::Timing { mean_ms: ms, max_ms: ms, count: 30 } };
     snap.sources[0].plugins = vec![timing("background", 6.0), timing("filters", 0.1), timing("framing", 2.5)];
-    let looks = vec![PluginLook { name: "background".into(), title: "Background".into(), icon: String::new() }];
+    let looks = vec![PluginLook { name: "background".into(), title: "Background".into(), ..Default::default() }];
     let list = costs(&snap.sources[0], &[timing("people", 9.0)], &looks);
     let got: Vec<(&str, f32)> = list.iter().map(|c| (c.name.as_str(), c.ms)).collect();
     assert_eq!(got, [("People tracking", 9.0), ("Background", 6.0), ("Framing", 2.5)]);
