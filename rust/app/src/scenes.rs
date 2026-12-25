@@ -1700,7 +1700,7 @@ fn picture_scenes(scenes: &mut Vec<Scene>) {
         add(kind, own, size, "", "");
     }
     add("wait-words", 2, SETTINGS_SIZE, "Back in 5 minutes", "");
-    add("wait-tile", 2, SETTINGS_SIZE, "", "Night flight");
+    add("wait-tile", 2, SETTINGS_SIZE, "", "Camp");
     add("wait-full", 15, SETTINGS_SIZE, "", "Open picture");
 }
 

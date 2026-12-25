@@ -3,12 +3,10 @@
 //! A screen is one file that turns a [`View`] into groups of flat shapes (the start animations' own [`Shape`]) and one line in [`SCREENS`].
 //! A group whose key didn't change is not drawn again, so a screen with a little life in it costs only what moves ([`raster`]).
 
-mod asleep;
 mod camp;
 mod clear_skies;
 pub(crate) mod draw;
 mod eyepiece;
-mod flight;
 mod lamp;
 mod moon;
 mod moth;
@@ -32,10 +30,24 @@ pub struct Screen {
     pub draw: for<'a> fn(&View<'a>) -> Drawing<'a>,
 }
 
-pub const SCREENS: [Screen; 10] = [
-    asleep::SCREEN, lamp::SCREEN, clear_skies::SCREEN, moon::SCREEN, test_card::SCREEN,
-    flight::SCREEN, taped::SCREEN, camp::SCREEN, roofs::SCREEN, eyepiece::SCREEN,
+pub const SCREENS: [Screen; 8] = [
+    camp::SCREEN, moon::SCREEN, taped::SCREEN, clear_skies::SCREEN, test_card::SCREEN, roofs::SCREEN, lamp::SCREEN, eyepiece::SCREEN,
 ];
+
+/// Where in the list a screen is; one that isn't there doesn't compile.
+const fn place(id: &str) -> usize {
+    let (id, mut i) = (id.as_bytes(), 0);
+    loop {
+        let (one, mut n) = (SCREENS[i].id.as_bytes(), 0);
+        while n < id.len() && n < one.len() && id[n] == one[n] {
+            n += 1;
+        }
+        if n == id.len() && n == one.len() {
+            return i;
+        }
+        i += 1;
+    }
+}
 
 pub fn screen(id: &str) -> Option<&'static Screen> {
     SCREENS.iter().find(|s| s.id == id)
@@ -51,11 +63,11 @@ impl Screen {
     /// Its start animation, with the screen's own figures in it.
     pub fn starts_as(&self) -> Option<Look> {
         let draw = match self.id {
-            "flight" => scene::<5>,
-            "taped" => scene::<6>,
-            "camp" => scene::<7>,
-            "roofs" => scene::<8>,
-            _ => scene::<9>,
+            "taped" => scene::<{ place("taped") }>,
+            "camp" => scene::<{ place("camp") }>,
+            "roofs" => scene::<{ place("roofs") }>,
+            "eyepiece" => scene::<{ place("eyepiece") }>,
+            _ => return None,
         };
         start::look(self.start?).map(|l| Look { id: l.id, name: l.name, opens: l.opens, draw, carry: l.carry })
     }

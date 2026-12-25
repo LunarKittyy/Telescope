@@ -34,7 +34,7 @@ impl Painter {
             let mut back = Pixmap::new(w, h)?;
             self.last.first().into_iter().for_each(|g| g.draw(&mut back, (0, 0)));
             let text = spot.and_then(|s| write(if words.trim().is_empty() { name } else { words.trim() }, &s));
-            let (text, at) = text.map_or((Pixmap::new(1, 1)?, (0, 0)), |t| t);
+            let (text, at) = text.unwrap_or((Pixmap::new(1, 1)?, (0, 0)));
             self.words = Some((words.to_string(), text, at));
             (self.now, self.back) = (Some(back.clone()), Some(back));
             changed.push(everything);
@@ -132,7 +132,7 @@ fn skia(path: &Path) -> Option<tiny_skia::Path> {
     let text = path.svg();
     let mut out = PathBuilder::new();
     let mut numbers = [0f32; 6];
-    for piece in text.split_inclusive(|c: char| c == 'Z').flat_map(|s| split_commands(s)) {
+    for piece in text.split_inclusive('Z').flat_map(split_commands) {
         let (what, rest) = piece.split_at(1);
         let n = rest.split_ascii_whitespace().zip(numbers.iter_mut()).filter_map(|(t, slot)| t.parse().ok().map(|v| *slot = v)).count();
         match (what, n) {

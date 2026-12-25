@@ -149,13 +149,6 @@ fn feeler(out: &mut Vec<Shape>, at: Pose, l: Light) {
     out.push(fill(at.part(0.0, -0.1, 0.92, 0.0).fur(&leaf(0.48), 0.07, 24, (0.0, -1.0)), l.on(FEELER_LOW)));
 }
 
-/// A wing on its own, for one that is folded.
-pub fn wing(at: Pose, l: Light) -> Vec<Shape> {
-    let mut out = Vec::new();
-    upper_wing(&mut out, at, l);
-    out
-}
-
 /// An upper wing from its root, reaching out along x.
 fn upper_wing(out: &mut Vec<Shape>, at: Pose, l: Light) {
     let edge = [(0.0, -0.16), (0.8, -0.56), (1.65, -0.7), (2.3, -0.42), (2.42, 0.12), (2.05, 0.6), (1.3, 0.74), (0.55, 0.5), (0.0, 0.2)];
