@@ -894,6 +894,7 @@ impl Window {
         self.wire_card_order();
         self.wire_edit_buttons();
         self.wire_cameras();
+        self.wire_slots();
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("settings-clicked", move |_| {
             if let Some(w) = weak.upgrade() {
@@ -1035,6 +1036,9 @@ impl Window {
             return;
         }
         let camera = st.selected.clone();
+        // Its name can change with nothing in the list
+        let named = camera.as_deref().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
+        let _ = crate::same::set(&self.ui, "on-camera", SValue::String(named.into()));
         if several != st.whats_on.several() || camera.as_deref() != st.whats_on.camera() {
             st.on_stale = true;
         }
@@ -1062,7 +1066,6 @@ impl Window {
         let rows: Vec<SValue> = st.whats_on.rows().iter().map(|e| entry(e, "")).collect();
         let names: Vec<String> = st.whats_on.on().map(|e| title(e).to_string()).collect();
         let chips: Vec<SValue> = st.whats_on.on().enumerate().map(|(i, e)| entry(e, &names[i..].join(", "))).collect();
-        let camera = st.whats_on.camera().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
         let split = st.whats_on.split();
         drop(st);
         let set = |name: &str, value: SValue| { let _ = crate::same::set(&self.ui, name, value); };
@@ -1070,7 +1073,6 @@ impl Window {
         if !chips.is_empty() {
             set("on-count", SValue::String(tr("{n} on").field("n", chips.len()).into()));
         }
-        set("on-camera", SValue::String(camera.into()));
         set("on-split", SValue::Number(split as f64));
         put_rows(&self.on_rows, rows);
         put_rows(&self.on_chips, chips);
@@ -1183,7 +1185,7 @@ impl Window {
         self.push_bar(view);
     }
 
-    fn push_bar(self: &Rc<Self>, view: crate::bar::View) {
+    fn push_bar(self: &Rc<Self>, mut view: crate::bar::View) {
         use crate::bar::State;
         let rows = |view: &crate::bar::View, hold: &[String]| -> Vec<SValue> {
             view.rows.iter().map(|r| {
@@ -1220,15 +1222,25 @@ impl Window {
             let _ = crate::same::set(ui, "bar-status-x", SValue::Number(view.status_x as f64));
             let _ = crate::same::set(ui, "bar-status-room", SValue::Number(view.status_room as f64));
         };
-        self.bar_timer.stop();
-        self.bar_reveal.borrow_mut().take();
+        // Those an earlier view was still placing stay hidden until its moment is over, whatever came in meanwhile
+        let waiting = self.bar_reveal.borrow_mut().take().map(|v| v.returning).unwrap_or_default();
+        let more = !view.returning.is_empty();
+        for id in waiting {
+            if !view.returning.contains(&id) && view.rows.iter().any(|r| r.id == id && r.state != crate::bar::State::Hidden) {
+                view.returning.push(id);
+            }
+        }
         if view.returning.is_empty() {
+            self.bar_timer.stop();
             set_all(&view, &[]);
             return;
         }
         // Pins coming back are put where they belong while they are still hidden, and shown a moment later
         set_all(&view, &view.returning);
         *self.bar_reveal.borrow_mut() = Some(view);
+        if !more {
+            return;
+        }
         let weak = Rc::downgrade(self);
         self.bar_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(30), move || {
             if let Some(w) = weak.upgrade() {
@@ -1888,6 +1900,43 @@ impl Window {
         }
     }
 
+    /// Gives a window beside this one its Theme and card colours.
+    fn colour_window(&self, ui: &ComponentInstance) {
+        for name in ["look", "own-hues"] {
+            if let Ok(value) = self.ui.get_global_property("Theme", name) {
+                let _ = ui.set_global_property("Theme", name, value);
+            }
+        }
+    }
+
+    /// The same for the pop-out, whose marks take their colours from here.
+    fn colour_popout(&self, p: &ComponentInstance) {
+        self.colour_window(p);
+        let hue = self.ui.invoke_global("Theme", "plugin-hue", &[SValue::String("vision".into())]).ok();
+        for (mark, colour) in [
+            ("marker-colour", self.ui.get_global_property("Theme", "accent-soft").ok()),
+            ("held-out", self.ui.get_global_property("Theme", "warn").ok()),
+            ("bone", hue),
+        ] {
+            if let Some(colour) = colour {
+                let _ = p.set_property(mark, colour);
+            }
+        }
+    }
+
+    /// Every open window beside this one follows a change of Theme or card colours, and with `reframe` its title bar too.
+    fn colour_side_windows(&self, reframe: bool) {
+        let dress = |ui: &ComponentInstance| if reframe { crate::frame::dress(ui) };
+        for (_, _, open) in self.plugin_windows.borrow().iter() {
+            self.colour_window(open);
+            dress(open);
+        }
+        if let Some(popout) = self.popout.borrow().as_ref() {
+            self.colour_popout(popout);
+            dress(popout);
+        }
+    }
+
     fn popout_seen(&self) -> bool {
         self.popout.borrow().as_ref().is_some_and(|p| window_seen(p.window()))
     }
@@ -1917,18 +1966,10 @@ impl Window {
                     }
                     set_app_icon(&p);
                     crate::appearance::apply_opening(&p);
-                    if let Ok(accent) = self.ui.get_global_property("Theme", "accent-soft") {
-                        let _ = p.set_property("marker-colour", accent);
-                    }
                     if let Ok(font) = self.ui.get_global_property("Theme", "font") {
                         let _ = p.set_property("layer-font", font);
                     }
-                    if let Ok(colour) = self.ui.get_global_property("Theme", "warn") {
-                        let _ = p.set_property("held-out", colour);
-                    }
-                    if let Ok(colour) = self.ui.invoke_global("Theme", "plugin-hue", &[SValue::String("vision".into())]) {
-                        let _ = p.set_property("bone", colour);
-                    }
+                    self.colour_popout(&p);
                     let _ = p.show();
                     crate::frame::dress(&p);
                     let place = crate::screen::Placement::new(crate::screen::Limits::shaped((160.0, 90.0)));
@@ -2089,9 +2130,7 @@ impl Window {
         let place = crate::screen::Placement::new(crate::screen::Limits::new((320.0, 200.0)));
         crate::keys::watch_plugin_keys(&ui, Rc::downgrade(self), crate::screen::follow(&ui, &place));
         Self::set_window_props(&ui, plugin, id, &spec.ui.props);
-        if let Ok(look) = self.ui.get_global_property("Theme", "look") {
-            let _ = ui.set_global_property("Theme", "look", look);
-        }
+        self.colour_window(&ui);
         crate::appearance::apply_opening(&ui);
         let _ = ui.show();
         crate::frame::dress(&ui);
@@ -2310,54 +2349,28 @@ impl Window {
             Effect::CopyText(text) => self.copy_text(&text),
             Effect::PluginHues(on) => {
                 let _ = self.ui.set_global_property("Theme", "own-hues", SValue::Bool(on));
-                if let Some(question) = self.slots_question() {
-                    let _ = question.set_global_property("Theme", "own-hues", SValue::Bool(on));
-                }
+                self.colour_side_windows(false);
                 crate::settings::set_hues(on);
             }
             Effect::Look(look) => {
-                let index = SValue::Number(look.index() as f64);
-                let _ = self.ui.set_global_property("Theme", "look", index.clone());
-                for (_, _, open) in self.plugin_windows.borrow().iter() {
-                    let _ = open.set_global_property("Theme", "look", index.clone());
-                    crate::frame::dress(open);
-                }
-                if let Some(question) = self.slots_question() {
-                    let _ = question.set_global_property("Theme", "look", index.clone());
-                    crate::frame::dress(&question);
-                }
+                let _ = self.ui.set_global_property("Theme", "look", SValue::Number(look.index() as f64));
+                self.colour_side_windows(true);
                 crate::frame::dress(&self.ui);
                 crate::settings::set_look(look);
             }
             Effect::Appearance(appearance) => {
-                // Only a change of contrast moves a title bar's colours: dragging the tooltip delay shouldn't touch the frames
                 let before = crate::appearance::current();
-                let reframe = before.contrast != appearance.contrast;
+                let contrast = crate::appearance::contrast_of(&before);
                 // Picking System asks the desktop again, since its setting may have changed since the app started
                 if appearance.motion == telescope_core::host::MotionChoice::System && before.motion != telescope_core::host::MotionChoice::System {
                     crate::motion::refresh();
                 }
+                if appearance.contrast == telescope_core::host::ContrastChoice::System && before.contrast != appearance.contrast {
+                    crate::contrast::refresh();
+                }
                 crate::appearance::store(appearance);
-                crate::appearance::apply_to(&self.ui, &appearance);
-                for (_, _, open) in self.plugin_windows.borrow().iter() {
-                    crate::appearance::apply_to(open, &appearance);
-                    if reframe {
-                        crate::frame::dress(open);
-                    }
-                }
-                if let Some(popout) = self.popout.borrow().as_ref() {
-                    crate::appearance::apply_to(popout, &appearance);
-                }
-                if let Some(question) = self.slots_question() {
-                    crate::appearance::apply_to(&question, &appearance);
-                    if reframe {
-                        crate::frame::dress(&question);
-                    }
-                }
-                if reframe {
-                    crate::frame::dress(&self.ui);
-                }
-                crate::settings::set_appearance(&appearance);
+                // Only a change of contrast moves a title bar's colours: dragging the tooltip delay shouldn't touch the frames
+                self.apply_appearance(contrast != crate::appearance::contrast_of(&appearance));
             }
             Effect::RestartCanvas { plugin, request, shows_command } => self.restart_canvas(&plugin, request, shows_command),
             Effect::RemoveExtras { plugin, request } => self.remove_extras(&plugin, request),
@@ -2379,6 +2392,31 @@ impl Window {
                 let _ = self.ui.set_global_property("Shortcuts", "version", SValue::Number(version + 1.0));
             }
         }
+    }
+
+    /// The desktop's contrast setting changed: Higher contrast follows it unless the person picked, and the title bars are the system's while it's on.
+    pub fn system_contrast(&self, on: bool) {
+        if crate::contrast::note(on) {
+            self.apply_appearance(true);
+        }
+    }
+
+    /// Writes what is picked into every open window, and dresses their frames again for `reframe`.
+    fn apply_appearance(&self, reframe: bool) {
+        let appearance = crate::appearance::current();
+        let apply = |ui: &ComponentInstance| {
+            crate::appearance::apply_to(ui, &appearance);
+            if reframe {
+                crate::frame::dress(ui);
+            }
+        };
+        apply(&self.ui);
+        self.plugin_windows.borrow().iter().for_each(|(_, _, open)| apply(open));
+        if let Some(popout) = self.popout.borrow().as_ref() {
+            apply(popout);
+            self.colour_popout(popout);
+        }
+        crate::settings::set_appearance(&appearance);
     }
 
     /// Outlines the controls that show these settings, holds each for a moment, fades it and lets go. Every setting has its own expiry.
@@ -2702,6 +2740,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     } else {
         step()?;
     }
+    crate::contrast::start();
     let window = build_app(ConfigFile::default(), services.clone(), Some(opts.clone()))?;
     let gpu_painter = chosen.borrow_mut().take();
     // Without the card's painter the picture is scaled on a thread of its own, so the window never waits on a readback

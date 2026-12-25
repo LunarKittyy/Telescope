@@ -1320,6 +1320,9 @@ msgstr "Se requiere confirmación"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -2572,8 +2575,8 @@ msgstr "Vuelve a medir la exposición en tu rostro."
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Pulsa Iniciar en Moblin con una transmisión Mobcam en el puerto 7790 (mobcam://localhost:7790)"
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr "Pulsa Iniciar en Moblin con una transmisión Mobcam en el puerto 7790 (mobcam://localhost:7790). El códec de video de esa transmisión debe ser H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
+msgstr ""
 
 msgid "Go to its card"
 msgstr ""
@@ -4400,6 +4403,10 @@ msgstr "Solo hace falta cuando el estado no es Listo."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Solo quien ha iniciado sesión en esta computadora puede usar un teléfono por USB. Inicia sesión allí e inténtalo de nuevo."
 
@@ -4954,8 +4961,8 @@ msgstr "Conecta el iPhone. Si ya está conectado, verifica que iTunes o la app A
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Conecta el iPhone. Si ya está conectado, verifica que usbmuxd esté instalado."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr "Conecta el iPhone. En Moblin, crea una transmisión Mobcam con la URL mobcam://localhost:7790, ajusta el códec de video a H.264/AVC y pulsa Iniciar."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Conéctalo con la depuración por USB activada, o haz clic en Atrás y elige app de Telescope por USB."
@@ -5040,6 +5047,9 @@ msgstr "Preajustes"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Presiona Descargar en Recorte de alta calidad dentro de Fondo para intentar de nuevo."
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "Presiona una tecla"
 
@@ -5122,6 +5132,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Coloca las transmisiones que ejecutas una al lado de la otra o una dentro de otra en una cámara virtual."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "Pon esta transmisión en la imagen."
@@ -5787,11 +5800,11 @@ msgstr "Seleccionar APK"
 msgid "Select device"
 msgstr "Seleccionar dispositivo"
 
-msgid "Send H.264 as the caller, with no passphrase."
-msgstr "Envía H.264 en modo caller, sin frase de contraseña."
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
+msgstr ""
 
-msgid "Send H.264 from the app to this computer."
-msgstr "Envía H.264 desde la app a esta computadora."
+msgid "Send H.264 or H.265 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Enviar prueba"
@@ -5825,6 +5838,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Envía el video por Wi-Fi mediante UDP, que omite los paquetes perdidos en lugar de esperarlos"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "Enviar al teléfono"
@@ -6547,8 +6563,8 @@ msgstr "Inicia una transmisión para ver sus números."
 msgid "Start again to continue streaming."
 msgstr "Inicia de nuevo para continuar transmitiendo."
 
-msgid "Start an H.264 stream and enter its address."
-msgstr "Inicia una transmisión H.264 y escribe su dirección."
+msgid "Start an H.264 or H.265 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "Iniciar y detener automáticamente"
@@ -7389,8 +7405,8 @@ msgstr ""
 "¿Quieres abrir el registro?"
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr "Telescope lee H.264 aquí, de 8 bits. La app está enviando {codec}. Cámbiala a H.264 en su configuración."
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope rechazó la solicitud porque no provino del comando Telescope de este usuario."
@@ -8010,11 +8026,11 @@ msgstr "El teléfono mide en el punto que elegiste a mano."
 msgid "The phone needs Android 12 or newer"
 msgstr "El teléfono necesita Android 12 o más reciente"
 
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
+msgstr ""
+
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "El teléfono necesita enviar H.264 en color estándar. Desactiva HEVC, HDR y Log en LensLink."
-
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr "El teléfono necesita enviar H.264. Pon el códec de video en H.264/AVC en Moblin."
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -8280,6 +8296,9 @@ msgstr "La versión de este .zip reemplaza la versión instalada y su configurac
 
 msgid "The version of Telescope you're running"
 msgstr "La versión de Telescope que estás ejecutando"
+
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
+msgstr ""
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "El video está pausado mientras el teléfono toma una foto"
@@ -9062,8 +9081,8 @@ msgstr "Usar predeterminado"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "Usa reducción de ruido y nitidez adicionales solo en la foto, no en el video. Tomar la foto tarda un poco más."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "Usa colores completos con texto y líneas más brillantes."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "Usar calidad completa"
@@ -11617,6 +11636,9 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Vuelve a la versión anterior de Telescope en Python"
 
+#~ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+#~ msgstr "Pulsa Iniciar en Moblin con una transmisión Mobcam en el puerto 7790 (mobcam://localhost:7790). El códec de video de esa transmisión debe ser H.264/AVC."
+
 #~ msgid "Go live in Moblin with the Mobcam stream"
 #~ msgstr "Pulsa Go live en Moblin con la transmisión Mobcam"
 
@@ -12430,6 +12452,9 @@ msgstr "∞"
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Reproduce el movimiento de cada fotograma esta cantidad de veces adicionales"
 
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "Conecta el iPhone. En Moblin, crea una transmisión Mobcam con la URL mobcam://localhost:7790, ajusta el códec de video a H.264/AVC y pulsa Iniciar."
+
 #~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 #~ msgstr "Conecta el iPhone. En Moblin, crea una transmisión Mobcam, pon su códec de video en H.264/AVC y pulsa Go live."
 
@@ -12638,6 +12663,12 @@ msgstr "∞"
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
 #~ msgstr "Secure Boot solo carga módulos firmados, y v4l2loopback no está firmado. Activa la firma de módulos para DKMS."
 
+#~ msgid "Send H.264 as the caller, with no passphrase."
+#~ msgstr "Envía H.264 en modo caller, sin frase de contraseña."
+
+#~ msgid "Send H.264 from the app to this computer."
+#~ msgstr "Envía H.264 desde la app a esta computadora."
+
 #~ msgid "Send notes"
 #~ msgstr "Enviar notas"
 
@@ -12756,6 +12787,9 @@ msgstr "∞"
 
 #~ msgid "Start again with the running streams laid out like this"
 #~ msgstr "Volver a empezar con las transmisiones activas organizadas así"
+
+#~ msgid "Start an H.264 stream and enter its address."
+#~ msgstr "Inicia una transmisión H.264 y escribe su dirección."
 
 #~ msgid "Start and stop by itself"
 #~ msgstr "Iniciar y detener de forma automática"
@@ -13020,6 +13054,10 @@ msgstr "∞"
 #~ msgstr "Telescope en {phone} no responde. Ciérralo en el teléfono, desconecta el teléfono, vuelve a conectarlo e inténtalo de nuevo."
 
 #, python-brace-format
+#~ msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+#~ msgstr "Telescope lee H.264 aquí, de 8 bits. La app está enviando {codec}. Cámbiala a H.264 en su configuración."
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescope se reinicia como versión {version}, la última versión de Python. Tu configuración y tus teléfonos vinculados se conservan, con una copia de tu configuración actual guardada primero en {folder}."
 
@@ -13210,6 +13248,9 @@ msgstr "∞"
 
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "Los modos Noche, HDR y Bokeh propios del fabricante del teléfono pausan el video mientras toman la foto"
+
+#~ msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+#~ msgstr "El teléfono necesita enviar H.264. Pon el códec de video en H.264/AVC en Moblin."
 
 #, python-brace-format
 #~ msgid "The phone refused the microphone (HTTP {code})."
@@ -13443,6 +13484,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Actualiza PyAV en el entorno de Python de Telescope a {version} o más reciente y luego reinicia Telescope."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "Usa colores completos con texto y líneas más brillantes."
 
 #~ msgid "Use it"
 #~ msgstr "Usar esta versión"

@@ -68,6 +68,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
     out.push_str("import { EditButtons } from \"shell/edit-buttons.slint\";\n");
     out.push_str("import { CamerasDialog, CameraPlace, CameraChoice } from \"shell/cameras.slint\";\n");
+    out.push_str("import { AskOver } from \"shell/ask.slint\";\n");
     let mut imported = Vec::new();
     for piece in cards.iter().map(|c| &c.piece).chain(headers.iter().map(|h| &h.piece)) {
         let line = format!("import {{ {} as {}C }} from {};\n", piece.component, piece.id, quote(&piece.file));
@@ -531,6 +532,10 @@ export component TelescopeWindow inherits Window {
     callback picture-show;
     public function open-cameras() { cameras.open(); }
     public function close-cameras() { cameras.close(); }
+    // The question about more virtual cameras, over whatever is up
+    in property <string> slots-text;
+    callback slots-answered(bool);
+    public function ask-slots() { slots-ask.open(); }
     callback banner-action(string, int);
     callback banner-dismissed(string);
     callback banner-closed(string);
@@ -879,6 +884,21 @@ const BODY_BOTTOM: &str = r#"        }
         picture-show => { root.picture-show(); }
         closed => { root.cameras-closed(); }
 {editor}    }
+    slots-ask := AskOver {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        title: @tr("Set up more virtual cameras");
+        text: root.slots-text;
+        yes: @tr("OK");
+        over: cameras.up;
+        over-x: cameras.frame-x;
+        over-y: cameras.frame-y;
+        over-w: cameras.frame-w;
+        over-h: cameras.frame-h;
+        answered(yes) => { root.slots-answered(yes); }
+    }
     edit-buttons := EditButtons {
         x: 0;
         y: 0;
@@ -1181,7 +1201,8 @@ pub struct SectionPlace {
 /// plugin's sections on them. The General tab (general_tab) ends with the Reset card, which is the shell's own.
 pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usize>, sections: &[SectionPlace]) -> String {
     let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Voice, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
-    out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, Ask, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
+    out.push_str("import { Ask } from \"shell/ask.slint\";\n");
+    out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
     out.push_str("import { RestartBar } from \"shell/restart-bar.slint\";\n");
     let mut imported = Vec::new();
     for piece in sections.iter().flat_map(|s| std::iter::once(&s.piece).chain(s.footer.as_ref())) {

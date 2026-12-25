@@ -103,6 +103,8 @@ In the editor, **Start from** lays out the running streams **Side by side**, **B
 
 {% <upcoming version="5.5.0"> %}
 A new preset leaves the layout as it is. To have it bring one back, switch **Several cameras in one picture** on for it in **Edit presets**.
+
+If a camera is already streaming, a preset, shortcut or layout you pick also starts the other cameras in that layout. Cameras that are off or unplugged are left out. You can see which in the **Cameras** window.
 {% </upcoming> %}
 
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.

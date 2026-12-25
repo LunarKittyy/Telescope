@@ -597,3 +597,19 @@ fn cards_for_every_camera_say_so_while_several_stream() {
     assert!(!r.text("on-camera").is_empty(), "the list says whose rows come first");
     assert_eq!(chips(&r).last().unwrap(), "privacy_blur", "what goes for every camera comes last");
 }
+
+#[test]
+fn a_renamed_camera_has_its_new_name_over_the_active_cards() {
+    let r = window("whats-on-renamed", &["pixel", "oneplus"]);
+    r.add("oneplus");
+    r.last_worker().says("ok", "Streaming");
+    r.pump();
+    set(&r, "name_tag", &json!({"on": true, "name": "Me"}));
+    settle(&r);
+    assert_eq!((r.shown().as_deref(), r.text("on-camera").as_str()), (Some("oneplus"), "OnePlus"));
+    r.link.rename("oneplus", "Desk");
+    r.emit(telescope_core::event::Event::PhonesChanged { count: 2 });
+    r.w.process();
+    settle(&r);
+    assert_eq!(r.text("on-camera"), "Desk");
+}

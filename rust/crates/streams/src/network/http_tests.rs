@@ -147,9 +147,9 @@ fn each_failure_says_what_to_change() {
     }
     for (body, kind, want) in [
         (&b"nothing of the kind"[..], "text/plain", "doesn't send video that Telescope can read (text/plain)"), (b"", "", "doesn't send video that Telescope can read."),
-        (b"<MPD>", "application/dash+xml", "sends DASH"), (&[0, 0, 0, 1, 0x40, 1, 2, 3], "video/mp4", "is in H.265"),
+        (b"<MPD>", "application/dash+xml", "sends DASH"), (b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"av01.0.08M.08\"\na.m3u8\n", "", "is in AV1"),
         (b"#EXTM3U\n#EXTINF:4,\na.ts\n#EXT-X-ENDLIST\n", "text/plain", "is a recording"), (b"#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXTINF:4,\na.ts\n", "", "encrypted streams"),
-        (b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"hvc1.1\"\na.m3u8\n", "", "is in H.265"), (b"#EXTM3U\n#EXTINF:4,\nfile:///etc/passwd\n", "", "Can't reach the camera"),
+        (b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"hvc1.2\"\na.m3u8\n", "", "is in H.265 with 10 bits"), (b"#EXTM3U\n#EXTINF:4,\nfile:///etc/passwd\n", "", "Can't reach the camera"),
     ] {
         let (port, _) = serve(move |_| reply("200 OK", kind, body));
         let source = http_source(format!("http://127.0.0.1:{port}/video"));

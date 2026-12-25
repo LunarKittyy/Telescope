@@ -1319,6 +1319,9 @@ msgstr "確認が必要です"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -2569,8 +2572,8 @@ msgstr "顔の露出測光に戻ります。"
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamストリームを開始してください（mobcam://localhost:7790）"
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamストリームを開始してください（mobcam://localhost:7790）。映像コーデックはH.264/AVCにしてください。"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
+msgstr ""
 
 msgid "Go to its card"
 msgstr ""
@@ -4391,6 +4394,10 @@ msgstr "ステータスが「準備完了」でない場合にのみ必要です
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB でスマートフォンを使えるのは、このコンピューターにサインインしているユーザーだけです。そちらでサインインして、もう一度お試しください。"
 
@@ -4945,8 +4952,8 @@ msgstr "iPhoneをUSBケーブルで接続してください。すでにUSBケー
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhoneをUSBケーブルで接続してください。すでにUSBケーブルで接続されている場合は、usbmuxdがインストールされているか確認してください。"
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr "iPhoneを接続してください。Moblinで、URLをmobcam://localhost:7790としてMobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「ライブ開始」を押してください。"
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB デバッグをオンにして接続するか、「戻る」をクリックして「Telescope アプリ（USB 経由）」を選択してください。"
@@ -5031,6 +5038,9 @@ msgstr "プリセット"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "もう一度試すには、「背景」の「高画質切り抜き」の下にある「ダウンロード」を押してください。"
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "キーを押す"
 
@@ -5113,6 +5123,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "実行中の複数のストリームを、1つの仮想カメラ上に並べて、または重ねて配置します。"
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "このストリームを映像内に表示します。"
@@ -5775,11 +5788,11 @@ msgstr "APKを選択"
 msgid "Select device"
 msgstr "デバイスを選択"
 
-msgid "Send H.264 as the caller, with no passphrase."
-msgstr "パスフレーズは設定せず、callerとしてH.264を送信します。"
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
+msgstr ""
 
-msgid "Send H.264 from the app to this computer."
-msgstr "アプリから、このコンピューターにH.264を送信してください。"
+msgid "Send H.264 or H.265 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "テスト送信"
@@ -5813,6 +5826,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "パケット損失時に到着を待たずにスキップするUDPを使用し、Wi-Fi経由で映像を送信します"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "スマートフォンに送信"
@@ -6533,8 +6549,8 @@ msgstr "ストリームを開始すると数値が表示されます。"
 msgid "Start again to continue streaming."
 msgstr "ストリーミングを続けるには、もう一度開始してください。"
 
-msgid "Start an H.264 stream and enter its address."
-msgstr "H.264のストリームを開始し、そのアドレスを入力してください。"
+msgid "Start an H.264 or H.265 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "自動的に開始および停止"
@@ -7373,8 +7389,8 @@ msgstr ""
 "ログを開きますか？"
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr "Telescopeが読み込めるのは8ビットのH.264です。アプリは{codec}を送信しています。アプリの設定でH.264に切り替えてください。"
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "このユーザーのTelescopeコマンドから送信されたものではないため、Telescopeはリクエストを拒否しました。"
@@ -7993,11 +8009,11 @@ msgstr "スマートフォンは手動で選択したポイントで測光して
 msgid "The phone needs Android 12 or newer"
 msgstr "スマートフォンにはAndroid 12以降が必要です"
 
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
+msgstr ""
+
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "スマートフォンはH.264を標準の色で送る必要があります。LensLinkでHEVC、HDR、Logをオフにしてください。"
-
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr "スマートフォンはH.264を送信する必要があります。Moblinで映像コーデックをH.264/AVCに設定してください。"
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -8262,6 +8278,9 @@ msgstr "この.zip内のバージョンによってインストール済みの�
 
 msgid "The version of Telescope you're running"
 msgstr "実行中のTelescopeのバージョン"
+
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
+msgstr ""
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "スマートフォンが写真を撮影している間、映像は一時停止します"
@@ -9044,8 +9063,8 @@ msgstr "デフォルトを使用"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "ビデオではなく写真にのみ、追加のノイズ低減とシャープ化を適用します。撮影に少し時間がかかります。"
 
-msgid "Use full colours with brighter text and lines."
-msgstr "文字と線をより明るくし、色をフルで使います。"
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "最高品質を使う"
@@ -11589,6 +11608,9 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "以前のPython版Telescopeに戻す"
 
+#~ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+#~ msgstr "Moblinで「ライブ開始」を押し、ポート7790のMobcamストリームを開始してください（mobcam://localhost:7790）。映像コーデックはH.264/AVCにしてください。"
+
 #~ msgid "Go live in Moblin with the Mobcam stream"
 #~ msgstr "Mobcamストリームを使い、Moblinで「Go live」を押してください"
 
@@ -12402,6 +12424,9 @@ msgstr "∞"
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "各フレームの動きを指定した回数分繰り返します"
 
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "iPhoneを接続してください。Moblinで、URLをmobcam://localhost:7790としてMobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「ライブ開始」を押してください。"
+
 #~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 #~ msgstr "iPhoneをUSBケーブルで接続してください。Moblinで、Mobcamストリームを作成し、映像コーデックをH.264/AVCに設定して、「Go live」を押してください。"
 
@@ -12610,6 +12635,12 @@ msgstr "∞"
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
 #~ msgstr "Secure Bootは署名されたモジュールしか読み込まず、v4l2loopbackは署名されていません。DKMSのモジュール署名を有効にしてください。"
 
+#~ msgid "Send H.264 as the caller, with no passphrase."
+#~ msgstr "パスフレーズは設定せず、callerとしてH.264を送信します。"
+
+#~ msgid "Send H.264 from the app to this computer."
+#~ msgstr "アプリから、このコンピューターにH.264を送信してください。"
+
 #~ msgid "Send notes"
 #~ msgstr "ノートを送信"
 
@@ -12728,6 +12759,9 @@ msgstr "∞"
 
 #~ msgid "Start again with the running streams laid out like this"
 #~ msgstr "実行中のストリームをこのように配置してやり直す"
+
+#~ msgid "Start an H.264 stream and enter its address."
+#~ msgstr "H.264のストリームを開始し、そのアドレスを入力してください。"
 
 #~ msgid "Start and stop by itself"
 #~ msgstr "自動で開始・停止"
@@ -12992,6 +13026,10 @@ msgstr "∞"
 #~ msgstr "{phone} の Telescope が応答しません。スマートフォンで閉じてから、スマートフォンを取り外して差し直し、もう一度お試しください。"
 
 #, python-brace-format
+#~ msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+#~ msgstr "Telescopeが読み込めるのは8ビットのH.264です。アプリは{codec}を送信しています。アプリの設定でH.264に切り替えてください。"
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescopeは最後のPythonバージョンであるバージョン{version}として再起動します。現在の設定のコピーが事前に{folder}に保存され、設定とペアリング済みのスマートフォンは引き継がれます。"
 
@@ -13181,6 +13219,9 @@ msgstr "∞"
 
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "スマートフォン独自の夜景、HDR、ボケモードでは、撮影中に動画が一時停止します"
+
+#~ msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+#~ msgstr "スマートフォンはH.264を送信する必要があります。Moblinで映像コーデックをH.264/AVCに設定してください。"
 
 #, python-brace-format
 #~ msgid "The phone refused the microphone (HTTP {code})."
@@ -13414,6 +13455,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "TelescopeのPython環境のPyAVを{version}以降にアップグレードし、Telescopeを再起動してください。"
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "文字と線をより明るくし、色をフルで使います。"
 
 #~ msgid "Use it"
 #~ msgstr "これを使用"
