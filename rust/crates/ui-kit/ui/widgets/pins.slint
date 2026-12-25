@@ -7,6 +7,7 @@ import { Icon, FocusRing, KeyFocus } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Spoken } from "spoken.slint";
 import { Motion, Settle, Fade, Tone } from "motion.slint";
+import { EditSpot, ButtonEdit } from "button-slot.slint";
 
 // Kind "helper". Covers its parent and says whether the pointer is over it (a row that reveals something while hovered, like a quiet star). It takes no press.
 export component RowHover inherits Rectangle {
@@ -101,8 +102,7 @@ export component PinReadout inherits Rectangle {
     callback drag-ended;
     // An arrow key: one place to the right, or to the left
     callback nudged(bool);
-    // Right click: where, in the bar
-    callback menu-asked(length);
+    callback unpin;
     out property <bool> dragging;
     // How far it has come (0 gone, 1 solid) and where it is, for a test
     out property <float> presence: fade.value;
@@ -123,6 +123,7 @@ export component PinReadout inherits Rectangle {
     // A pin that comes back from hidden says how wide it is again: the bar forgets widths while nothing shows, and a row that kept its text has nothing else to report
     property <int> st: pin.state;
     changed st => { root.measured(natural, plain); }
+    function open-menu() { spot.show({ x: 0px, y: 0px }); }
     fade := Fade { shown: here && pin.state == 0; }
     // Folded pins slide into their chip while they fade; a pin that is hidden follows its place at once, so it comes back where it belongs
     place := Settle { to: (dragging ? drag-x : pin.x) / 1px; snap: dragging || pin.state == 2; }
@@ -130,7 +131,7 @@ export component PinReadout inherits Rectangle {
     y: Theme.u(4);
     width: pin.w;
     height: Theme.u(12);
-    opacity: fade.value;
+    opacity: fade.value * (ButtonEdit.on && spot.hidden ? 0.45 : 1);
     visible: fade.value > 0.001;
     accessible-role: button;
     accessible-label: pin.name;
@@ -139,14 +140,14 @@ export component PinReadout inherits Rectangle {
     property <string> kept;
     accessible-value: focus.has-focus ? kept : reading;
     accessible-description: Spoken.more(pin.name, "", pin.tip, @tr("Left and right arrows move it. Enter opens its menu."));
-    accessible-action-default => { root.menu-asked(root.x); }
+    accessible-action-default => { root.open-menu(); }
     forward-focus: focus;
     focus := FocusScope {
         enabled: pin.state == 0;
         focus-gained => { kept = reading; }
         key-pressed(e) => {
             if (e.text == Key.LeftArrow || e.text == Key.RightArrow) { root.nudged(e.text == Key.RightArrow); return accept; }
-            if (e.text == " " || e.text == "\n" || e.text == Key.Menu) { root.menu-asked(root.x); return accept; }
+            if (e.text == " " || e.text == "\n") { root.open-menu(); return accept; }
             reject
         }
     }
@@ -196,9 +197,6 @@ export component PinReadout inherits Rectangle {
                 down = true;
                 grab = self.mouse-x;
                 tip.press();
-            } else if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
-                tip.press();
-                root.menu-asked(root.x + self.mouse-x);
             } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
                 down = false;
                 if (dragging) {
@@ -218,6 +216,18 @@ export component PinReadout inherits Rectangle {
                 root.drag-moved(drag-x + pin.w / 2);
             }
         }
+    }
+    spot := EditSpot {
+        x: -Theme.u(2);
+        width: parent.width + Theme.u(4);
+        enabled: pin.state == 0;
+        part: "pin." + pin.id;
+        name: pin.name;
+        stays: pin.locked ? @tr("The numbers are about this camera while several stream.") : "";
+        there: pin.state == 0;
+        entry: @tr("Unpin");
+        entry-usable: !pin.locked;
+        entry-picked => { root.unpin(); }
     }
 }
 
