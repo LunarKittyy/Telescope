@@ -514,7 +514,7 @@ impl WaitScreenPlugin {
         self.idle = slots.iter().copied().filter(|s| *s != 0).collect();
         for (slot, screen) in &self.extras {
             if !self.idle.contains(slot) {
-                screen.stop();
+                screen.make_way();
                 if let Some(watch) = self.extra_watches.get(slot) {
                     watch.stop();
                 }
@@ -527,7 +527,7 @@ impl WaitScreenPlugin {
             // This event waits its turn, so the news that a stream was about to take the camera can have come before it
             if was_idle && !self.main_idle && host.is_streaming() {
                 if let Some(screen) = self.screen.as_ref().filter(|s| s.running()) {
-                    screen.stop();
+                    screen.make_way();
                 }
             }
             self.show_extras(host);
@@ -948,7 +948,7 @@ impl Plugin for WaitScreenPlugin {
 
     fn on_stream_starting(&mut self, _host: &mut dyn Host) {
         if let Some(screen) = &self.screen {
-            screen.stop();
+            screen.make_way();
         }
     }
 

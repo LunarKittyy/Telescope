@@ -2064,6 +2064,19 @@ mod tests {
         assert_eq!(host.steps, [(0, 1), (0, 0)]);
     }
 
+    #[test]
+    fn stop_takes_down_the_start_of_a_phone_that_never_answers_and_none_that_waited_begins() {
+        let (mut flow, mut host) = setup();
+        host.select_device(Some("phone"));
+        flow.start(&mut host, true, None);
+        flow.add_stream(&mut host, "b");
+        assert_eq!(host.steps, [(0, 1)], "the second one waits for the first");
+        flow.stop_all(&mut host, true);
+        assert_eq!(host.steps, [(0, 1), (0, 0)]);
+        flow.after_start(&mut host);
+        assert_eq!(host.steps, [(0, 1), (0, 0)], "one that waited began after Stop");
+    }
+
     fn two_streams(flow: &mut StreamFlow, host: &mut Host) {
         flow.start(host, true, None);
         flow.add_stream(host, "b");

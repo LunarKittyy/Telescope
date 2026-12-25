@@ -6,7 +6,7 @@
 
 use crate::convert::rgb_to_i420;
 use crate::held::{Gate, Held, Job, Nudge, Stop};
-use crate::start_show::{StartOn, Waiting};
+use crate::start_show::{Show, StartOn, Waiting};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
@@ -575,6 +575,8 @@ pub struct ScreenJob {
     deps: Deps,
     shown: Mutex<((u32, u32), Option<String>, bool)>,
     watched: AtomicBool,
+    /// A stream is about to open the camera: this only stays for the start it draws.
+    leaving: AtomicBool,
     nudge: Nudge,
 }
 
@@ -656,6 +658,11 @@ impl ScreenJob {
         self.watched.load(Ordering::SeqCst)
     }
 
+    /// Whether there is a start for it to draw, None where there isn't or nobody would see it.
+    fn start_under_way(&self) -> Option<Show> {
+        self.deps.start.going().filter(|_| self.is_watched())
+    }
+
     /// What the start shows changed.
     pub(crate) fn look_again(&self) {
         self.nudge.set();
@@ -666,7 +673,7 @@ impl ScreenJob {
         const EVERY: Duration = Duration::from_micros(33_333);
         let mut waiting = Waiting::over(shown);
         let mut due = Instant::now();
-        while let Some(show) = self.deps.start.going().filter(|_| self.is_watched()) {
+        while let Some(show) = self.start_under_way() {
             if stop.is_set() {
                 self.deps.start.left(waiting);
                 break;
@@ -697,10 +704,13 @@ impl ScreenJob {
                 }
             }
             let (frame, seconds) = &frames[i];
-            if self.is_watched() && self.deps.start.going().is_some() {
+            if self.start_under_way().is_some() {
                 self.draw_start(cam, frame, stop)?;
                 beat.reset();
                 continue;
+            }
+            if self.leaving.load(Ordering::SeqCst) {
+                break;
             }
             let started = beat.start(Instant::now());
             cam.send(frame)?;
@@ -752,7 +762,7 @@ impl Job for ScreenJob {
     fn run(&self, stop: &Stop) {
         let mut prepared: Option<Prepared> = None;
         let mut complained = false;
-        while !stop.is_set() {
+        while !stop.is_set() && !self.leaving.load(Ordering::SeqCst) {
             // An app still reading what the stream sent keeps the camera at that size, so show the screen at it.
             let size = (self.deps.locked)().unwrap_or_else(|| self.shown.lock().unwrap().0);
             if prepared.as_ref().is_none_or(|p| p.0 != size) {
@@ -801,7 +811,7 @@ pub struct WaitScreen {
 
 impl WaitScreen {
     pub fn new(deps: Deps, gate: &Arc<Gate>) -> WaitScreen {
-        let job = ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), nudge: Nudge::default() };
+        let job = ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), leaving: AtomicBool::new(false), nudge: Nudge::default() };
         let start = job.deps.start.clone();
         let held = Arc::new(Held::new(job, gate));
         start.drawn_by(&held);
@@ -811,13 +821,11 @@ impl WaitScreen {
 
 impl telescope_core::output::Held for WaitScreen {
     fn start(&self) {
+        self.held.job().leaving.store(false, Ordering::SeqCst);
         self.held.start();
     }
-    /// With a start on its way it stays until the stream opens the camera (StartOn::make_room).
     fn stop(&self) {
-        if !self.held.job().deps.start.keeps(&self.held) {
-            self.held.stop();
-        }
+        self.held.stop();
     }
     fn running(&self) -> bool {
         self.held.running()
@@ -827,16 +835,27 @@ impl telescope_core::output::Held for WaitScreen {
 impl telescope_core::output::WaitScreen for WaitScreen {
     fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool) {
         let wanted = ((width, height), path.map(String::from), mirror);
-        if self.held.alive_and_wanted() && *self.held.job().shown.lock().unwrap() == wanted {
+        let job = self.held.job().clone();
+        job.leaving.store(false, Ordering::SeqCst);
+        if *job.shown.lock().unwrap() == wanted && self.held.stay() {
             return;
         }
-        let job = self.held.job().clone();
         self.held.restart_with(move || *job.shown.lock().unwrap() = wanted);
     }
 
     fn set_watched(&self, watched: bool) {
         let job = self.held.job();
         job.watched.store(watched, Ordering::SeqCst);
+        job.nudge.set();
+    }
+
+    fn make_way(&self) {
+        let job = self.held.job();
+        if job.start_under_way().is_none() || !self.held.running() {
+            return self.held.stop();
+        }
+        self.held.leave();
+        job.leaving.store(true, Ordering::SeqCst);
         job.nudge.set();
     }
 }
@@ -993,7 +1012,7 @@ mod tests {
     #[test]
     fn the_black_picture_is_black_and_not_the_default_screen() {
         let deps = Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: black_loader(), locked: Arc::new(|| None), filter_probe: None, i420: false, pace: Pace::default(), start: Arc::default() };
-        let job = ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), nudge: Nudge::default() };
+        let job = ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), leaving: AtomicBool::new(false), nudge: Nudge::default() };
         let (_, frames) = job.prepare(4, 2).unwrap();
         assert!(frames.len() == 1 && frames[0].0.data.chunks(4).all(|p| p == [0, 0, 0, 255]));
     }
@@ -1002,7 +1021,7 @@ mod tests {
     fn cameras_that_miss_the_cache_together_share_one_render() {
         let job = || {
             let deps = Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: default_loader(), locked: Arc::new(|| None), filter_probe: None, i420: true, pace: Pace::default(), start: Arc::default() };
-            ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), nudge: Nudge::default() }
+            ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), leaving: AtomicBool::new(false), nudge: Nudge::default() }
         };
         // A size no other test uses, so the cache starts empty for it
         let frames: Vec<Frames> = std::thread::scope(|s| {
@@ -1567,7 +1586,7 @@ mod tests {
         let loader: FrameLoader = Arc::new(|p, w, h, convert| Ok(load_frames_as(p, w, h, convert)));
         let job = ScreenJob {
             deps: Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader, locked: Arc::new(|| None), filter_probe: None, i420: true, pace: Pace::default(), start: Arc::default() },
-            shown: Mutex::new(((1920, 1080), Some(path.clone()), false)), watched: AtomicBool::new(false), nudge: Nudge::default(),
+            shown: Mutex::new(((1920, 1080), Some(path.clone()), false)), watched: AtomicBool::new(false), leaving: AtomicBool::new(false), nudge: Nudge::default(),
         };
         let (fmt, frames) = job.prepare(1920, 1080).unwrap();
         assert_eq!((fmt, frames.len()), (PixelFormat::I420, 21));
@@ -1615,7 +1634,7 @@ mod tests {
             open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: Arc::new(|_, _, _, _| Err("none".into())),
             locked: Arc::new(|| None), filter_probe: None, i420: false, pace: Pace { idle: Duration::ZERO, ..Pace::default() }, start: Arc::default(),
         };
-        let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), nudge: Nudge::default() });
+        let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), leaving: AtomicBool::new(false), nudge: Nudge::default() });
         let stop = Arc::new(Stop::default());
         let mut cam = StopsDuringCheck(stop.clone(), job.clone());
         let frames = vec![(Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), 10.0)];
@@ -1769,7 +1788,7 @@ mod tests {
             open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: Arc::new(|_, _, _, _| Err("none".into())),
             locked: Arc::new(|| None), filter_probe: None, i420: false, pace: Pace::default(), start: Arc::default(),
         };
-        let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), nudge: Nudge::default() });
+        let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), leaving: AtomicBool::new(false), nudge: Nudge::default() });
         let stop = Arc::new(Stop::default());
         let sends = Arc::new(Mutex::new(Vec::new()));
         let frames = vec![(Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds), (Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds)];

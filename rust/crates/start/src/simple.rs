@@ -1,7 +1,6 @@
 //! Simple: one line of text and a bar that fills with every step.
 
 use super::*;
-use crate::i18n::n_;
 
 pub const LOOK: Look = Look { id: "simple", name: n_("Simple"), opens: 0.55, draw, carry: None };
 

@@ -3,7 +3,6 @@
 //! The wait screen's thread draws it while it still holds the camera, so nothing jumps, and goes on until the stream opens that camera. From
 //! there the stream's own thread passes each picture it was about to send through [`Opened`]: only pictures that may be seen get there.
 
-use crate::convert::{i420_to_rgba_into, rgb_to_i420_into};
 use crate::held::Held;
 use crate::wait_screen::ScreenJob;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -11,7 +10,7 @@ use std::time::Instant;
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::i18n::tr;
 use telescope_core::output::{Opening, MAX_SLOTS};
-use telescope_core::start::{ease, raster::Canvas, Colours, Look, Moment, Picture, COMES, LIVE, WORDS};
+use telescope_core::start::{self, i420, raster::Canvas, Colour, Colours, Look, Moment, Picture, COMES, LIVE, WORDS};
 
 /// A start on one camera: what it looks like and when each step came.
 #[derive(Clone)]
@@ -33,7 +32,7 @@ impl Show {
 
     fn paint(&self, now: f64, canvas: &mut Canvas, picture: &mut Picture) {
         let m = Moment { size: (picture.width as f32, picture.height as f32), now, marks: &self.marks, still: false, colours: Colours::default(), through: true };
-        canvas.paint(self.look, &m, &tr(WORDS), picture);
+        canvas.paint(self.look, &m, Some(&|picture, line| start::write(&tr(WORDS), picture, line)), picture);
     }
 }
 
@@ -75,11 +74,6 @@ impl StartOn {
         *self.screen() = Arc::downgrade(screen);
     }
 
-    /// Whether `screen` draws a start now, in which case it keeps the camera when asked to let it go.
-    pub fn keeps(&self, screen: &Held<ScreenJob>) -> bool {
-        screen.job().is_watched() && screen.alive_and_wanted() && self.show().as_ref().is_some_and(|s| s.ended().is_none())
-    }
-
     /// The wait screen lets go of the camera while it draws.
     pub fn left(&self, waiting: Waiting) {
         *self.under.lock().unwrap_or_else(|e| e.into_inner()) = Some(waiting.under);
@@ -107,7 +101,7 @@ impl StartOn {
     pub fn opens(&self) -> Option<Opened> {
         let show = self.show().take().filter(|s| s.ended().is_none());
         let under = self.under.lock().unwrap_or_else(|e| e.into_inner()).take()?;
-        show.map(|show| Opened { show, under, canvas: Canvas::default(), picture: Picture::default(), live: false })
+        show.map(|show| Opened { show, under, canvas: start::canvas(), picture: Picture::default(), live: false })
     }
 }
 
@@ -133,7 +127,7 @@ impl Waiting {
     pub fn over(shown: &Frame) -> Waiting {
         let mut under = Picture::default();
         take(shown, &mut under);
-        Waiting { under, canvas: Canvas::default(), picture: Picture::default() }
+        Waiting { under, canvas: start::canvas(), picture: Picture::default() }
     }
 
     /// What the camera shows now, in the wait screen's format.
@@ -142,16 +136,8 @@ impl Waiting {
         let gone = show.ended().map_or(0.0, |at| (now - at) / COMES);
         self.picture.clone_from(&self.under);
         show.paint(now, &mut self.canvas, &mut self.picture);
-        come(&mut self.picture, &self.under, now / COMES - gone);
+        self.picture.come_over(&self.under, (now / COMES - gone) as f32);
         give(&self.picture, format)
-    }
-}
-
-/// `picture` as far as it has come up over `under`, 0 to 1.
-fn come(picture: &mut Picture, under: &Picture, there: f64) {
-    if there < 1.0 && picture.data.len() == under.data.len() {
-        let there = (ease(there.max(0.0) as f32) * 256.0) as u16;
-        picture.data.iter_mut().zip(&under.data).for_each(|(to, from)| *to = ((*to as u16 * there + *from as u16 * (256 - there)) >> 8) as u8);
     }
 }
 
@@ -178,7 +164,7 @@ impl Opening for Opened {
         let here = frame.materialise();
         take(&here, &mut self.picture);
         self.show.paint(now, &mut self.canvas, &mut self.picture);
-        come(&mut self.picture, &self.under, now / COMES);
+        self.picture.come_over(&self.under, (now / COMES) as f32);
         let mut out = give(&self.picture, frame.format);
         out.take_stamps(frame);
         Some(out)
@@ -186,134 +172,20 @@ impl Opening for Opened {
 }
 
 fn take(frame: &Frame, picture: &mut Picture) {
-    (picture.width, picture.height) = (frame.width, frame.height);
-    if frame.format == PixelFormat::I420 {
-        i420_to_rgba_into(frame, &mut picture.data);
-    } else {
-        picture.data.clear();
-        picture.data.extend_from_slice(&frame.data);
+    let size = (frame.width, frame.height);
+    if frame.format != PixelFormat::I420 {
+        (picture.width, picture.height) = size;
+        picture.data.clone_from(&frame.data);
+    } else if !i420::read(&frame.data, size, picture) {
+        picture.fill(size, Colour([0; 3], 1.0));
     }
 }
 
 fn give(picture: &Picture, format: PixelFormat) -> Frame {
-    let mut data = Vec::new();
-    if format == PixelFormat::I420 {
-        rgb_to_i420_into(&picture.data, picture.width, picture.height, 4, false, &mut data);
-    } else {
-        data.clone_from(&picture.data);
-    }
+    let data = if format == PixelFormat::I420 { i420::write(picture) } else { picture.data.clone() };
     Frame::new(picture.width, picture.height, format, data)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::held::Gate;
-    use crate::wait_screen::{black_loader, Deps, Pace, WaitScreen};
-    use std::time::Duration;
-    use telescope_core::output::{Held as _, VideoOutput, WaitScreen as _};
-    use telescope_core::start;
-
-    type Sent = Arc<Mutex<Vec<Frame>>>;
-
-    struct Camera(Sent);
-
-    impl VideoOutput for Camera {
-        fn send(&mut self, frame: &Frame) -> Result<(), String> {
-            self.0.lock().unwrap().push(frame.clone());
-            Ok(())
-        }
-        fn size(&self) -> (u32, u32) {
-            (64, 36)
-        }
-        fn device(&self) -> String {
-            "fake".into()
-        }
-    }
-
-    fn screen(watched: bool) -> (WaitScreen, Arc<StartOn>, Sent) {
-        let (start, sent) = (Arc::<StartOn>::default(), Sent::default());
-        let to = sent.clone();
-        let deps = Deps {
-            open_camera: Arc::new(move |_, _, _, _| Ok(Box::new(Camera(to.clone())))), loader: black_loader(), locked: Arc::new(|| None), filter_probe: None, i420: true,
-            pace: Pace::default(), start: start.clone(),
-        };
-        let screen = WaitScreen::new(deps, &Arc::<Gate>::default());
-        screen.set_watched(watched);
-        screen.show(64, 36, None, false);
-        until(|| !sent.lock().unwrap().is_empty());
-        (screen, start, sent)
-    }
-
-    fn until(done: impl Fn() -> bool) {
-        let began = Instant::now();
-        while !done() {
-            assert!(began.elapsed() < Duration::from_secs(10), "it never came");
-            std::thread::sleep(Duration::from_millis(5));
-        }
-    }
-
-    fn brightest(frame: &Frame) -> u8 {
-        *frame.data[..64 * 36].iter().max().unwrap()
-    }
-
-    fn live() -> Frame {
-        Frame::new(64, 36, PixelFormat::I420, [vec![180; 64 * 36], vec![128; 32 * 18 * 2]].concat())
-    }
-
-    fn drawn(sent: &Sent) {
-        until(|| sent.lock().unwrap().iter().any(|f| brightest(f) > 30));
-    }
-
-    #[test]
-    fn a_start_is_drawn_until_the_stream_opens_the_camera_and_opens_onto_its_pictures() {
-        let (screen, start, sent) = screen(true);
-        start.step(start::look("simple"), 1);
-        drawn(&sent);
-        screen.stop();
-        assert!(screen.running(), "the wait screen let the camera go before the stream was there");
-        start.step(None, 3);
-        start.make_room();
-        assert!(!screen.running());
-        let mut opened = start.opens().expect("nothing opens");
-        let first = opened.over(&live()).expect("no opening at the first picture");
-        assert!(brightest(&first) < 180, "the first picture is there at once");
-        std::thread::sleep(Duration::from_secs_f32(start::look("simple").unwrap().opens));
-        assert!(opened.over(&live()).is_none(), "it still covers the picture");
-        assert!(start.opens().is_none(), "the next stream would open again");
-    }
-
-    #[test]
-    fn nobody_reading_the_camera_means_nothing_is_drawn_and_nothing_opens() {
-        let (screen, start, sent) = screen(false);
-        start.step(start::look("warp"), 1);
-        std::thread::sleep(Duration::from_millis(200));
-        assert!(sent.lock().unwrap().iter().all(|f| brightest(f) <= 16));
-        screen.stop();
-        assert!(!screen.running());
-        start.make_room();
-        assert!(start.opens().is_none());
-    }
-
-    #[test]
-    fn a_start_that_comes_to_nothing_goes_back_to_the_wait_screen() {
-        let (screen, start, sent) = screen(true);
-        start.step(start::look("simple"), 1);
-        drawn(&sent);
-        start.step(None, 0);
-        until(|| start.going().is_none());
-        sent.lock().unwrap().clear();
-        until(|| !sent.lock().unwrap().is_empty());
-        assert!(sent.lock().unwrap().iter().all(|f| brightest(f) <= 16));
-        screen.stop();
-        assert!(!screen.running());
-    }
-
-    #[test]
-    fn only_a_first_step_with_a_look_begins_one() {
-        let start = StartOn::default();
-        start.step(start::look("warp"), 2);
-        start.step(None, 1);
-        assert!(start.going().is_none());
-    }
-}
+#[path = "start_show_tests.rs"]
+mod tests;

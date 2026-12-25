@@ -6,7 +6,8 @@ use std::path::PathBuf;
 
 /// Which telescope crates each crate may use (ui-kit is a leaf every card needs); anything else has to go through a trait in core.
 const ALLOWED: &[(&str, &[&str])] = &[
-    ("core", &[]),
+    ("core", &["telescope-start"]),
+    ("start", &[]),
     ("ui-kit", &[]),
     ("link", &["telescope-core", "telescope-ui-kit"]),
     ("media", &["telescope-core", "telescope-ui-kit"]),

@@ -204,7 +204,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Starting, stopping and the camera button
 
-<!-- due: android/app/src/main/kotlin/com/telescope/BlackScreen.kt android/app/src/main/kotlin/com/telescope/BlackScreenState.kt rust/crates/outputs/src/wait_screen*.rs rust/crates/outputs/src/start_show.rs rust/crates/outputs/ui/wait_screen.slint rust/crates/system/src/startup.rs rust/crates/system/ui/startup.slint rust/crates/system/src/single_instance.rs android/app/src/main/kotlin/com/telescope/CameraOwnership.kt -->
+<!-- due: android/app/src/main/kotlin/com/telescope/BlackScreen.kt android/app/src/main/kotlin/com/telescope/BlackScreenState.kt rust/crates/outputs/src/wait_screen*.rs rust/crates/outputs/src/start_show*.rs rust/crates/start/** rust/crates/outputs/ui/wait_screen.slint rust/crates/system/src/startup.rs rust/crates/system/ui/startup.slint rust/crates/system/src/single_instance.rs android/app/src/main/kotlin/com/telescope/CameraOwnership.kt -->
 
 - [ ] Start set to "When the phone is ready": opening the phone app (or plugging it in) starts the stream, Stop ends the stream and it doesn't restart until the phone leaves and returns, and closing the window leaves it running in the tray.
 - [ ] With Start set to "When an app opens the camera" and Stop to "When no app uses the camera, if it started the stream" on Linux and Windows, opening the camera in OBS or a call starts the stream and closing it stops it 15 s later.

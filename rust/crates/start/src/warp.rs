@@ -4,7 +4,6 @@ mod light;
 
 use super::path::Streak;
 use super::*;
-use crate::i18n::n_;
 
 pub const LOOK: Look = Look { id: "warp", name: n_("Warp"), opens: 0.75, draw, carry: Some(|| Box::new(light::Light::default())) };
 

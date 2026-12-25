@@ -77,6 +77,10 @@ pub trait WaitScreen: Held {
     fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool);
     /// An app reads the camera: send often enough to look alive.
     fn set_watched(&self, watched: bool);
+    /// A stream is about to open the camera. One that draws that stream's start holds it until then or until the start comes to nothing; stop() lets it go in any case.
+    fn make_way(&self) {
+        self.stop();
+    }
 }
 
 /// While alive, everything holding the virtual cameras while idle has let go (vcam.device_released), so a driver can

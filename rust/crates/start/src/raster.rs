@@ -1,8 +1,7 @@
 //! Scenes as pixels, for the virtual camera's frames.
 
 use super::path::{Ring, Streak};
-use super::{over_bands, Carry, Colour, Line, Look, Moment, Picture, Scene, Shape};
-use crate::text::{app_font, Face, Weight};
+use super::{over_bands, Carry, Colour, Line, Look, Moment, Picture, Scene, Shape, Write};
 use std::time::{Duration, Instant};
 
 /// Draws scenes over pictures of one size and keeps what it can use again.
@@ -19,16 +18,16 @@ pub struct Canvas {
 const LONGEST: Duration = Duration::from_millis(12);
 
 impl Canvas {
-    /// The look at this moment over picture, and where its line of text goes. `words` is that line, empty where someone else writes it.
-    pub fn paint(&mut self, look: &Look, m: &Moment, words: &str, picture: &mut Picture) -> Option<Line> {
+    /// The look at this moment over picture, and where its line of text goes. `write` puts it there, None where the caller does.
+    pub fn paint(&mut self, look: &Look, m: &Moment, write: Option<Write>, picture: &mut Picture) -> Option<Line> {
         let plain = Moment { through: m.through && !self.slow, ..m.clone() };
         let scene = (look.draw)(&plain);
         let Some(make) = look.carry.filter(|_| plain.through && m.open(look.opens) > 0.0) else {
-            lay(&scene, words, picture);
+            lay(&scene, write, picture);
             return scene.text;
         };
         let started = Instant::now();
-        self.carry.get_or_insert_with(make).open(m, &mut |onto| lay(&scene, words, onto), picture);
+        self.carry.get_or_insert_with(make).open(m, &mut |onto| lay(&scene, write, onto), picture);
         self.opened += 1;
         // The first also makes what the others use, and after the third a change to the plain fade would show
         self.long += u32::from((2..=3).contains(&self.opened) && started.elapsed() > LONGEST);
@@ -38,7 +37,7 @@ impl Canvas {
 }
 
 /// Straight onto the picture: it is opaque, and that needs no layer of its own.
-fn lay(scene: &Scene, words: &str, picture: &mut Picture) {
+fn lay(scene: &Scene, write: Option<Write>, picture: &mut Picture) {
     let (w, across) = (picture.width, picture.width as usize * 4);
     let ready: Vec<_> = scene.shapes.iter().map(|s| (s, s.path.skia())).collect();
     over_bands(&mut picture.data, across, |first, rows| {
@@ -52,8 +51,8 @@ fn lay(scene: &Scene, words: &str, picture: &mut Picture) {
             line.iter().for_each(|(colour, width, _)| shape.path.rings().for_each(|g| ring(&mut band, first as f32, *colour, *width, g)));
         }
     });
-    if let Some((at, size, colour)) = scene.text.filter(|t| t.2.1 > 0.0) {
-        write(picture, words, at, size, colour);
+    if let (Some(write), Some(line)) = (write, scene.text.filter(|t| t.2.1 > 0.0)) {
+        write(picture, line);
     }
 }
 
@@ -147,21 +146,4 @@ fn ring(over: &mut tiny_skia::PixmapMut, down: f32, Colour(rgb, alpha): Colour, 
 fn blend(px: &mut [u8; 4], colour: [u32; 4], a: f32) {
     let a = a as i32 as u32;
     *px = std::array::from_fn(|c| ((px[c] as u32 * (256 - a) + colour[c] * a + 128) >> 8) as u8);
-}
-
-fn write(picture: &mut Picture, words: &str, (x, y): (f32, f32), size: f32, colour: Colour) {
-    let Some(font) = app_font(Weight::SemiBold) else { return };
-    let face = Face::em(font, size);
-    let line = face.layout(words, 0.0);
-    let (w, h) = (picture.width as i32, picture.height as i32);
-    let data = &mut picture.data;
-    face.draw(&line, x - line.width / 2.0, y + face.ascent() * 0.36, |px, py, cover| {
-        if px >= 0 && py >= 0 && px < w && py < h {
-            let at = ((py * w + px) * 4) as usize;
-            let a = cover.clamp(0.0, 1.0) * colour.1;
-            for c in 0..3 {
-                data[at + c] = (data[at + c] as f32 * (1.0 - a) + colour.0[c] as f32 * a).round() as u8;
-            }
-        }
-    });
 }

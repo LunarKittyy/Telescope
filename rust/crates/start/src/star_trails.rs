@@ -2,7 +2,6 @@
 
 use super::path::Ring;
 use super::*;
-use crate::i18n::n_;
 
 pub const LOOK: Look = Look { id: "star_trails", name: n_("Star trails"), opens: 0.6, draw, carry: None };
 

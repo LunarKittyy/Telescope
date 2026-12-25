@@ -4,7 +4,6 @@ mod focus;
 
 use super::path::Ring;
 use super::*;
-use crate::i18n::n_;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 pub const LOOK: Look = Look { id: "first_light", name: n_("First light"), opens: 0.7, draw, carry: Some(|| Box::new(focus::Focus::default())) };

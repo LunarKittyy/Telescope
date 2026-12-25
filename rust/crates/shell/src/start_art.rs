@@ -133,7 +133,7 @@ fn scene(args: &[Value], scale: f32) -> Option<Value> {
         let open = m.passed(look.opens);
         stage.opens = moving && !still && (1..=LIVE).contains(&mark) && open < 1.0;
         if !stage.opens {
-            (stage.picture, stage.canvas) = (None, Canvas::default());
+            (stage.picture, stage.canvas) = (None, start::canvas());
         }
         if live && (!moving || open >= 1.0) || stage.size.0 == 0 || stage.size.1 == 0 {
             stage.drawn = Picture::default();
@@ -145,7 +145,7 @@ fn scene(args: &[Value], scale: f32) -> Option<Value> {
             Some(picture) => stage.drawn.clone_from(picture),
             None => stage.drawn.fill(stage.size, colours.ground),
         }
-        let text = stage.canvas.paint(look, &m, "", &mut stage.drawn);
+        let text = stage.canvas.paint(look, &m, None, &mut stage.drawn);
         let ((x, y), high, tint) = text.unwrap_or(((0.0, 0.0), 0.0, Colour([0; 3], 0.0)));
         let (seen, tint) = (image(&stage.drawn), slint::Color::from_argb_u8((tint.1 * 255.0).round() as u8, tint.0[0], tint.0[1], tint.0[2]));
         if !moving {

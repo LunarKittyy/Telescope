@@ -1,7 +1,6 @@
 //! Iris: the blades of a real one round Telescope's own lens. Every step lets in more light, and the picture opens it all the way.
 
 use super::*;
-use crate::i18n::n_;
 use std::f32::consts::{PI, TAU};
 
 pub const LOOK: Look = Look { id: "iris", name: n_("Iris"), opens: 0.6, draw, carry: None };

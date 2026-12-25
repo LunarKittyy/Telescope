@@ -1,7 +1,6 @@
 //! Constellation: a star atlas' moth, only just there until its lines are drawn, a third for each step. Then the view goes through its stars.
 
 use super::*;
-use crate::i18n::n_;
 use std::f32::consts::PI;
 
 pub const LOOK: Look = Look { id: "constellation", name: n_("Constellation"), opens: 0.65, draw, carry: None };
