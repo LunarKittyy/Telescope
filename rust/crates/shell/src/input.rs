@@ -2,11 +2,11 @@
 //! a button is down, so a release that never arrives leaves a drag stuck to the cursor until the next click; the focus
 //! rings show only after keys; and a click outside a text box has to take the focus from it. Every window goes through watch().
 
-use i_slint_core::item_tree::ItemRc;
-use i_slint_core::items::{ContextMenu, FocusReason, FocusScope, TextInput};
+use i_slint_core::item_tree::{ItemRc, ParentItemTraversalMode};
+use i_slint_core::items::{Clip, ContextMenu, Flickable, FocusReason, FocusScope, TextInput};
 use i_slint_core::lengths::LogicalRect;
 use i_slint_core::window::WindowInner;
-use slint::winit_030::winit::event::{ElementState, WindowEvent};
+use slint::winit_030::winit::event::{ElementState, TouchPhase, WindowEvent};
 use slint::winit_030::winit::keyboard::{Key, NamedKey};
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, LogicalPosition};
@@ -69,9 +69,12 @@ pub fn end_press(window: &slint::Window) {
     window.dispatch_event(slint::platform::WindowEvent::PointerExited);
 }
 
-/// Tells the window's `Tips` something that happened (where the pointer is, a press, a change). A window that doesn't export `Tips` has no tips to tell.
+/// Tells the window's `Tips` something that happened (where the pointer is, a press, a change). A window that doesn't export `Tips` has no tips to tell,
+/// and one that's put away isn't built again for them.
 pub fn tips(ui: &ComponentInstance, what: &str, args: &[Value]) {
-    let _ = ui.invoke_global("Tips", what, args);
+    if !ui.is_asleep() {
+        let _ = ui.invoke_global("Tips", what, args);
+    }
 }
 
 /// A key that moves the focus: from here on the rings show.
@@ -149,6 +152,19 @@ fn next_card(ui: &ComponentInstance, back: bool) {
     ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Tab.into() });
 }
 
+/// The focus goes to the first control of the card with this title.
+pub fn focus_card(ui: &ComponentInstance, title: &str) {
+    use i_slint_core::accessibility::AccessibleStringProperty as Is;
+    let inner = WindowInner::from_pub(ui.window());
+    let card = ItemRc::new_root(inner.component()).visit_descendants(|item| {
+        let says = |what: Is, text: &str| item.accessible_string_property(what).is_some_and(|t| t == text);
+        if says(Is::Id, "card") && says(Is::Label, title) { std::ops::ControlFlow::Break(item.clone()) } else { std::ops::ControlFlow::Continue(()) }
+    });
+    if let Some(card) = card {
+        inner.set_focus_item(&card, true, FocusReason::TabNavigation);
+    }
+}
+
 /// Where an item is in its window.
 fn place(item: &ItemRc) -> LogicalRect {
     LogicalRect::new(item.map_to_window(item.geometry().origin), item.geometry().size)
@@ -172,6 +188,12 @@ pub fn is_find(key: &telescope_core::ui::KeyInput) -> bool {
     key.ctrl && !(key.alt || key.shift || key.meta || key.released || key.modal) && key.text.eq_ignore_ascii_case("f")
 }
 
+/// Whether nothing around an item that scrolls or clips hides it at this point: a card scrolled away lies behind the status bar.
+fn in_sight(item: &ItemRc, at: i_slint_core::lengths::LogicalPoint) -> bool {
+    let parents = std::iter::successors(item.parent_item(ParentItemTraversalMode::StopAtPopups), |i| i.parent_item(ParentItemTraversalMode::StopAtPopups));
+    parents.filter(|i| i.downcast::<Flickable>().is_some() || i.downcast::<Clip>().is_some_and(|c| c.as_pin_ref().clip())).all(|i| place(&i).contains(at))
+}
+
 /// Opens the menu a right click on the control with the focus would, under the control. False when it has none.
 fn open_menu(ui: &ComponentInstance) -> bool {
     let inner = WindowInner::from_pub(ui.window());
@@ -181,7 +203,7 @@ fn open_menu(ui: &ComponentInstance) -> bool {
     ItemRc::new_root(inner.component()).visit_descendants(|item| {
         if let Some(menu) = item.downcast::<ContextMenu>().filter(|m| m.as_pin_ref().enabled()) {
             let area = place(item);
-            if area.contains(control.center()) && found.as_ref().is_none_or(|(least, _)| area.area() <= *least) {
+            if area.contains(control.center()) && in_sight(item, control.center()) && found.as_ref().is_none_or(|(least, _)| area.area() <= *least) {
                 found = Some((area.area(), (menu, control.max_y() - area.min_y())));
             }
         }
@@ -279,10 +301,45 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
     let weak = ui.as_weak();
     let press = Press::default();
     let cursor = Cell::new(LogicalPosition::default());
+    let refused = Cell::new(false);
     ui.window().on_winit_window_event(move |window, event| {
         if matches!(event, WindowEvent::MouseInput { .. } | WindowEvent::CursorMoved { .. } | WindowEvent::CursorEntered { .. } | WindowEvent::MouseWheel { .. }
             | WindowEvent::KeyboardInput { .. } | WindowEvent::Touch(_) | WindowEvent::Focused(_) | WindowEvent::Resized(_)) {
             touch();
+        }
+        if matches!(event, WindowEvent::RedrawRequested) {
+            weak.upgrade().iter().for_each(crate::asleep::drawing);
+        }
+        match event {
+            WindowEvent::KeyboardInput { .. } => { weak.upgrade().inspect(|ui| crate::steady::of(ui).acted()); }
+            WindowEvent::Touch(touch) => {
+                let down = matches!(touch.phase, TouchPhase::Started | TouchPhase::Moved);
+                weak.upgrade().inspect(|ui| crate::steady::of(ui).pressed(down));
+            }
+            _ => {}
+        }
+        let steady = weak.upgrade().map(|ui| (crate::steady::of(&ui), ui));
+        if let Some((steady, ui)) = steady.filter(|_| matches!(event, WindowEvent::RedrawRequested | WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. }
+            | WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } | WindowEvent::Resized(_))) {
+            steady.keep(&ui);
+            match event {
+                WindowEvent::CursorMoved { position, .. } => {
+                    let at = position.to_logical::<f32>(window.scale_factor() as f64);
+                    steady.pointer_at(Some(LogicalPosition::new(at.x, at.y)));
+                }
+                WindowEvent::CursorLeft { .. } => {
+                    steady.pointer_at(None);
+                    steady.keep(&ui);
+                }
+                WindowEvent::MouseInput { state: ElementState::Pressed, .. } if steady.refuses() => {
+                    refused.set(true);
+                    return EventResult::PreventDefault;
+                }
+                WindowEvent::MouseInput { state: ElementState::Released, .. } if refused.take() => return EventResult::PreventDefault,
+                WindowEvent::MouseInput { state, .. } => steady.pressed(*state == ElementState::Pressed),
+                WindowEvent::MouseWheel { .. } | WindowEvent::Resized(_) => steady.person_moved(&ui),
+                _ => {}
+            }
         }
         let pointer = match event {
             WindowEvent::MouseInput { state: ElementState::Pressed, .. } => {
@@ -342,6 +399,7 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
         };
         if pointer.is_some_and(|p| press.seen(p)) {
             end_press(window);
+            weak.upgrade().inspect(|ui| crate::steady::of(ui).pressed(false));
         }
         then(window, event)
     });

@@ -1,7 +1,7 @@
 // The settings window and its Plugins tab. The window itself
 // is written at startup by doc.rs, with every plugin's settings sections placed on their tabs.
 
-import { FlickBar, Theme, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, DialogFrame, DialogButtons, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
+import { FlickBar, Theme, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
 
 export struct NavTab {
     id: string,
@@ -594,44 +594,6 @@ export component DownloadBanner inherits Rectangle {
                 font-weight: Theme.w-value;
                 color: Theme.stage;
             }
-        }
-    }
-}
-
-// The few questions the Plugins tab asks, over the settings window: the kit's dialog on a dimmed window. It pops and fades in and goes
-// the same way, and the answer is said once the fade is over. With info it only tells, one button.
-export component Ask inherits Rectangle {
-    in property <string> title;
-    in property <string> text;
-    in property <string> yes;
-    in property <bool> danger;
-    in property <bool> info;
-    callback answered(bool);
-    // What the dialog is left with: Escape and a press beside it are a no
-    property <bool> answer;
-    // The window dims and clears with the dialog
-    background: Theme.scrim.with-alpha(Theme.scrim-a * dlg.presence);
-    TouchArea { }
-    dlg := DialogFrame {
-        x: (root.width - self.width) / 2;
-        y: (root.height - self.height) / 2;
-        width: Theme.u(210);
-        height: self.preferred-height;
-        title: root.title;
-        dismissable: true;
-        holds-tab: true;
-        left => { root.answered(root.answer); }
-        Text {
-            text: root.text;
-            wrap: word-wrap;
-            line-height-factor: Theme.line-factor(self.font-size);
-            font-family: Theme.font;
-            font-size: Theme.body;
-            color: Theme.ink2;
-        }
-        DialogButtons {
-            if !info: Button { text: @tr("Cancel"); dialog: true; clicked => { root.answer = false; dlg.leave(); } }
-            Button { text: info ? @tr("OK") : yes; dialog: true; role: danger && !info ? "" : "primary"; clicked => { root.answer = true; dlg.leave(); } }
         }
     }
 }

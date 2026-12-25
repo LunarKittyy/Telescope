@@ -10,6 +10,32 @@ import java.nio.ByteBuffer
 
 // How old the video on the phone's UDP path can get: its queue, repairs and what Dynamic reads from it
 class UdpLatencyTest {
+    @Test
+    fun `starting over sends nothing until the link is empty, then asks for one keyframe`() {
+        var now = 1_000L
+        var asks = 0
+        val q = UdpSendQueue(clock = { now }, onNeedKey = { asks++ })
+        q.offer(ByteArray(100), key = true)
+        q.offer(ByteArray(100), key = false)
+        q.offerRepair(UdpFrame(0, ByteArray(3_000), key = true), 0)
+        q.follow(UdpJob.Repair(UdpFrame(0, ByteArray(3_000), key = true), 1))
+        q.startOver(200)
+        assertTrue(q.paused)
+        now += 199
+        assertFalse(q.offer(ByteArray(100), key = true), "nor does it ask for another")
+        assertNull(q.poll(0))
+        assertEquals(0, asks)
+        now += 1
+        assertNull(q.poll(0))
+        assertEquals(1, asks)
+        assertFalse(q.paused)
+        q.offer(ByteArray(100), key = false)
+        assertNull(q.poll(0), "a frame that needs the ones thrown away")
+        q.offer(ByteArray(100), key = true)
+        assertTrue((q.poll(0) as UdpJob.Live).key)
+        assertEquals(1, asks)
+    }
+
 
     @Test
     fun `a stall asks for a keyframe at once, not after the poll times out`() {
@@ -153,6 +179,7 @@ class UdpLatencyTest {
                 when (val job = q.poll(0)) {
                     is UdpJob.Repair -> { repaired++; repairedBytes += UdpWire.fragmentSize(job.frame, job.index) }
                     is UdpJob.Live -> liveWaited = now - job.atMs
+                    is UdpJob.Spare -> error("no spare data was asked for")
                     null -> break
                 }
             }
@@ -183,6 +210,23 @@ class UdpLatencyTest {
         println("150 KB keyframe asked for again on a thin link: %d of 140 datagrams out before they expire with the quota, %d without".format(held, exempt))
         assertTrue(held < 140)
         assertEquals(140, exempt)
+    }
+
+    @Test
+    fun `a piece the desktop no longer asks for doesn't hold up the ones it does`() {
+        var now = 0L
+        val q = UdpSendQueue(clock = { now })
+        val (frame, other) = UdpFrame(0, ByteArray(UdpWire.MAX_PAYLOAD * 6), true, 0) to UdpFrame(1, ByteArray(UdpWire.MAX_PAYLOAD), true, 0)
+        q.offerRepairs(other, listOf(0))
+        q.offerRepairs(frame, listOf(0, 1, 2, 3, 4))
+        q.follow(UdpJob.Repair(frame, 5, again = true))
+        q.offerRepairs(frame, listOf(4))
+        val sent = generateSequence { (q.poll(0) as? UdpJob.Repair)?.let { it.frame.seq to it.index } }.toList()
+        assertEquals(listOf(0 to 4, 1 to 0), sent.sortedBy { it.first })
+        now += UdpVideoClient.SPARE_AFTER_MS
+        assertNull(q.due())
+        q.offerRepairs(frame, listOf(1))
+        assertEquals(1, (q.poll(0) as UdpJob.Repair).index)  // and one it asks for after all goes out
     }
 
     @Test

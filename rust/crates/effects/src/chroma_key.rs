@@ -16,7 +16,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, ShaderStep, Touch};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, PickKind, Poster, RequestId};
 use telescope_core::i18n::{n_, tr};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
@@ -692,6 +692,14 @@ impl Plugin for ChromaKeyPlugin {
             }
             _ => {}
         }
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.on.into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
+        self.set_on(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

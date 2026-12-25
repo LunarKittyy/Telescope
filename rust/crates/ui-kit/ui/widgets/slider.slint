@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { Icon, FocusRing, KeyFocus, TouchRing } from "basics.slint";
+import { Icon, FocusRing, KeyFocus, TouchRing, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Peek } from "peek.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -26,6 +26,8 @@ export component Slider inherits HorizontalLayout {
     out property <float> shown: touched ? local : value;
     // A click on the track that is still waiting out the double-click interval is dropped when anything else sets the value
     changed value => { touched = false; pend.cancel(); }
+    property <int> quiet: Answers.quiet;
+    changed quiet => { touched = false; }
     // A disabled slider drops a waiting click and an open typed box, which would otherwise still commit
     changed enabled => {
         if (!enabled) {

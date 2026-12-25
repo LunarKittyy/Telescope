@@ -83,6 +83,16 @@ impl DeadlineSocket {
         self.stop.stopped.load(Ordering::Acquire)
     }
 
+    /// Sends small messages at once and not together with the next.
+    pub fn no_delay(&self) -> io::Result<()> {
+        self.stop.socket.set_tcp_nodelay(true)
+    }
+
+    /// Whether the connection is still open with nothing left to read. Takes a byte if there is one.
+    pub fn is_idle(&self) -> bool {
+        !self.stopped() && (&self.stop.socket).read(&mut [0]).is_err_and(|e| e.kind() == ErrorKind::WouldBlock)
+    }
+
     pub fn stopper(&self) -> Box<dyn FeedStopper> {
         Box::new(Stopper(self.stop.clone()))
     }

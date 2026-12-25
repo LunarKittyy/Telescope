@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 
 /// The card groups, as Theme.plugin-hue names them.
 const GROUPS: &[&str] = &["camera", "look", "vision", "preview", "on_screen", "sound", "streaming", "extras"];
-/// What sources come from in Add a source, as Theme.system-hue names them.
-const SYSTEMS: &[&str] = &["android", "ios", "browser", "network", "program"];
+/// The colours a source's icon can have, as Theme.source-colour names them.
+const SOURCES: &[&str] = &["rose", "orange", "yellow", "green", "aqua", "blue", "violet", "pink"];
 const STATUS: &[&str] = &["ok", "warn", "err"];
 
 /// A hue's lightness may stray this far from the middle one of the eight.
@@ -36,11 +36,21 @@ const KNOWN: &[(&str, &str)] = &[
     ("oled/hue-distance/look-err", "OLED keeps the dark look's hues: Look's pink is 27 degrees from err"),
     ("light/hue-distance/vision-ok", "Light darkens the dark look's hues and keeps their angles: Vision's green is the very colour of ok"),
     ("light/hue-distance/preview-warn", "Light keeps the dark look's hue angles: Preview's orange is 9 degrees from warn"),
-    ("dark/hue-distance/network-warn", "Network stream's orange is Preview's, 9 degrees from warn; its icon never stands for a state"),
-    ("classic/hue-distance/network-warn", "Network stream's orange is Preview's, 22 degrees from warn"),
-    ("oled/hue-distance/network-warn", "OLED keeps the dark look's hues: Network stream's orange is 9 degrees from warn"),
-    ("light/hue-distance/network-warn", "Light keeps the dark look's hue angles: Network stream's orange is 9 degrees from warn"),
+    ("dark/hue-distance/orange-warn", "A source's orange is Preview's, 9 degrees from warn; its icon never stands for a state"),
+    ("classic/hue-distance/orange-warn", "A source's orange is Preview's, 22 degrees from warn"),
+    ("oled/hue-distance/orange-warn", "OLED keeps the dark look's hues: a source's orange is 9 degrees from warn"),
+    ("light/hue-distance/orange-warn", "Light keeps the dark look's hue angles: a source's orange is 9 degrees from warn"),
     ("light/hue-distance/look-err", "Light keeps the dark look's hue angles: Look's pink is 27 degrees from err"),
+    ("dark/hue-distance/rose-err", "A source's rose is 25 degrees from err, as far as it gets from pink; its icon never stands for a state"),
+    ("classic/hue-distance/rose-err", "A source's rose is 23 degrees from err, as far as it gets from Classic's pink"),
+    ("oled/hue-distance/rose-err", "OLED keeps the dark look's hues: a source's rose is 25 degrees from err"),
+    ("light/hue-distance/rose-err", "Light keeps the dark look's hue angles: a source's rose is 27 degrees from err"),
+    ("classic/hue-distance/yellow-warn", "A source's yellow is Sound's, 15 degrees from warn"),
+    ("classic/lightness/yellow", "A source's yellow is Sound's, lighter than the other hues"),
+    ("dark/lightness/aqua", "Aqua is lighter than the others on purpose, which tells it from ok's green and Camera's teal"),
+    ("classic/lightness/aqua", "Aqua is lighter than the others on purpose, which tells it from ok's green and Camera's teal"),
+    ("oled/lightness/aqua", "Aqua is lighter than the others on purpose, which tells it from ok's green and Camera's teal"),
+    ("light/lightness/aqua", "Aqua is darker than the others on purpose, which tells it from ok's green and Camera's teal"),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -131,12 +141,12 @@ fn hue(theme: &str, group: &str) -> [[u8; 3]; 4] {
     [0, 1, 2, 3].map(|i| plain(&args[i]).unwrap_or_else(|| panic!("{group} in {} is {}", LOOKS[i], args[i])))
 }
 
-/// A system's colour in each look, from system-hue.
-fn system_hue(theme: &str, system: &str) -> [[u8; 3]; 4] {
-    let start = format!("system == \"{system}\" ?");
-    let line = theme.lines().find(|l| l.contains(&start)).unwrap_or_else(|| panic!("system-hue has no {system}"));
+/// One of a source's colours in each look, from source-colour.
+fn source_colour(theme: &str, name: &str) -> [[u8; 3]; 4] {
+    let start = format!("name == \"{name}\" ?");
+    let line = theme.lines().find(|l| l.contains(&start)).unwrap_or_else(|| panic!("source-colour has no {name}"));
     let args = pick_args(line, line.find(&start).unwrap());
-    [0, 1, 2, 3].map(|i| plain(&args[i]).unwrap_or_else(|| panic!("{system} in {} is {}", LOOKS[i], args[i])))
+    [0, 1, 2, 3].map(|i| plain(&args[i]).unwrap_or_else(|| panic!("{name} in {} is {}", LOOKS[i], args[i])))
 }
 
 fn theme_text() -> String {
@@ -159,8 +169,8 @@ fn failures() -> Vec<(String, String)> {
         let mut lightness: Vec<f64> = hues.iter().map(|(_, rgb)| oklch(*rgb).l).collect();
         lightness.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let middle = (lightness[3] + lightness[4]) / 2.0;
-        let systems: Vec<(&str, [u8; 3])> = SYSTEMS.iter().map(|s| (*s, system_hue(&theme, s)[index])).collect();
-        for (group, rgb) in hues.iter().chain(&systems) {
+        let sources: Vec<(&str, [u8; 3])> = SOURCES.iter().map(|s| (*s, source_colour(&theme, s)[index])).collect();
+        for (group, rgb) in hues.iter().chain(&sources) {
             let o = oklch(*rgb);
             let mut fail = |check: &str, subject: String, what: String| out.push((format!("{look}/{check}/{subject}"), what));
             if (o.l - middle).abs() > LIGHTNESS_SPREAD {
@@ -200,19 +210,19 @@ fn category_hues_are_close_in_lightness_modest_in_chroma_readable_and_apart_from
 }
 
 #[test]
-fn system_icons_read_on_their_rows_and_tiles_and_are_told_apart() {
+fn source_icons_read_on_their_rows_and_tiles_and_are_told_apart() {
     let theme = theme_text();
     for (index, look) in LOOKS.iter().enumerate() {
         let raise = colour(&theme, "raise", index);
         for higher in [false, true] {
             // Higher contrast takes the colour a fifth of the way to white, or to black on Light (Theme.lift)
             let lifted = |rgb| if higher { mixed(rgb, if index == 3 { [0; 3] } else { [255; 3] }, 0.2) } else { rgb };
-            let hues: Vec<_> = SYSTEMS.iter().map(|s| (*s, lifted(system_hue(&theme, s)[index]))).collect();
-            for (system, rgb) in &hues {
+            let hues: Vec<_> = SOURCES.iter().map(|s| (*s, lifted(source_colour(&theme, s)[index]))).collect();
+            for (name, rgb) in &hues {
                 // Theme.system-tile: a fifth of the colour over the row
-                for (what, under) in [("its tile", mixed(raise, *rgb, 0.2)), ("a row", raise), ("a hovered row", colour(&theme, "hover", index)), ("a held row", colour(&theme, "press", index))] {
+                for (what, under) in [("its kind's tile", mixed(raise, *rgb, 0.2)), ("a card", colour(&theme, "card", index)), ("a row", raise), ("a hovered row", colour(&theme, "hover", index)), ("a held row", colour(&theme, "press", index))] {
                     let ratio = contrast(*rgb, under);
-                    assert!(ratio >= CONTRAST_MIN, "{system} on {what} in {look} is {ratio:.2}:1, under {CONTRAST_MIN}:1");
+                    assert!(ratio >= CONTRAST_MIN, "{name} on {what} in {look} is {ratio:.2}:1, under {CONTRAST_MIN}:1");
                 }
             }
             for (i, (a, x)) in hues.iter().enumerate() {
@@ -334,9 +344,33 @@ fn the_text_greys_read_on_every_surface_in_every_look() {
 }
 
 #[test]
+fn a_menus_words_read_at_rest_and_lit_and_its_lit_row_shows() {
+    let theme = theme_text();
+    for (index, look) in LOOKS.iter().enumerate() {
+        let at = |name: &str| colour(&theme, name, index);
+        for (text, surface) in [("ink", "menu"), ("ink", "menu-hover"), ("ink2", "menu"), ("ink2", "menu-hover"), ("err-menu", "menu"), ("err-menu-lit", "menu-hover")] {
+            let ratio = contrast(at(text), at(surface));
+            assert!(ratio >= TEXT_CONTRAST, "{text} on {surface} in {look} is {ratio:.2}:1, under {TEXT_CONTRAST}:1");
+        }
+        for name in SOURCES {
+            let icon = source_colour(&theme, name)[index];
+            assert!(contrast(icon, at("menu")) >= CONTRAST_MIN && contrast(icon, at("menu-hover")) >= CONTRAST_MIN, "a source's {name} icon in the picker in {look}");
+        }
+        let err = oklch(at("err"));
+        for name in ["err-menu", "err-menu-lit"] {
+            let red = oklch(at(name));
+            assert!(distance(red.h, err.h) < 6.0 && red.c > 0.1, "{name} is a red like err in {look}: {red:?} against {err:?}");
+        }
+        // OLED's lit row has an outline
+        let step = contrast(at("menu"), at("menu-hover"));
+        assert!(step >= if look == &"oled" { 1.1 } else { 1.18 }, "the lit row in {look} is only {step:.2}:1 from the menu");
+    }
+}
+
+#[test]
 fn the_neutral_looks_have_greys_with_no_tint() {
     let theme = theme_text();
-    let names = ["stage", "chrome", "ground", "trough", "card", "raise", "hover", "sel", "press", "bubble", "line", "line-strong", "line-hover", "ink", "ink2", "faint", "dis", "dim", "hot"];
+    let names = ["stage", "chrome", "ground", "trough", "card", "raise", "hover", "sel", "press", "bubble", "menu", "menu-hover", "line", "line-strong", "line-hover", "ink", "ink2", "faint", "dis", "menu-dis", "dim", "hot"];
     for look in [0, 2, 3] {
         for name in names {
             let [r, g, b] = colour(&theme, name, look);
@@ -348,7 +382,7 @@ fn the_neutral_looks_have_greys_with_no_tint() {
 #[test]
 fn oled_is_black_where_the_dark_look_layers_and_light_layers_the_other_way_up() {
     let theme = theme_text();
-    for name in ["stage", "chrome", "ground", "trough", "card", "raise", "bubble"] {
+    for name in ["stage", "chrome", "ground", "trough", "card", "raise", "bubble", "menu"] {
         assert_eq!(colour(&theme, name, 2), [0, 0, 0], "{name} in OLED is true black");
     }
     let lum = |name: &str, look: usize| luminance(colour(&theme, name, look));

@@ -143,17 +143,23 @@ pub fn thumb(frame: &Frame) -> Thumb {
     let (tw, th) = THUMB;
     let (sw, sh) = (w.div_ceil(SKIP).max(1), h.div_ceil(SKIP).max(1));
     let mut small = vec![0f32; tw * th];
+    let cells = |n: usize, of: usize, i: usize| (i * of / n, ((i + 1) * of / n).max(i * of / n + 1).min(of));
+    let columns: Vec<(usize, usize)> = (0..tw).map(|x| cells(tw, sw, x)).collect();
     for ty in 0..th {
-        let (y0, y1) = (ty * sh / th, ((ty + 1) * sh / th).max(ty * sh / th + 1).min(sh));
-        for tx in 0..tw {
-            let (x0, x1) = (tx * sw / tw, ((tx + 1) * sw / tw).max(tx * sw / tw + 1).min(sw));
-            let mut sum = 0.0;
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    sum += grey(frame, x * SKIP, y * SKIP);
-                }
+        let (y0, y1) = cells(th, sh, ty);
+        // A small picture has fewer rows than THUMB, and the same ones needn't be read again
+        if ty > 0 && cells(th, sh, ty - 1) == (y0, y1) {
+            small.copy_within((ty - 1) * tw..ty * tw, ty * tw);
+            continue;
+        }
+        let row = &mut small[ty * tw..][..tw];
+        for y in y0..y1 {
+            for (sum, &(x0, x1)) in row.iter_mut().zip(&columns) {
+                *sum = (x0..x1).fold(*sum, |sum, x| sum + grey(frame, x * SKIP, y * SKIP));
             }
-            small[ty * tw + tx] = sum / ((y1 - y0) * (x1 - x0)) as f32;
+        }
+        for (sum, &(x0, x1)) in row.iter_mut().zip(&columns) {
+            *sum /= ((y1 - y0) * (x1 - x0)) as f32;
         }
     }
     // The edge reflects without repeating itself, as cv2's default border does
@@ -163,15 +169,20 @@ pub fn thumb(frame: &Frame) -> Thumb {
     };
     const KERNEL: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
     let mut across = vec![0f32; tw * th];
-    for y in 0..th {
-        for x in 0..tw {
-            across[y * tw + x] = (0..5).map(|k| KERNEL[k] * small[y * tw + reflect(x as isize + k as isize - 2, tw)]).sum();
+    for (from, to) in small.chunks_exact(tw).zip(across.chunks_exact_mut(tw)) {
+        for (near, to) in from.windows(5).zip(&mut to[2..]) {
+            *to = KERNEL[0] * near[0] + KERNEL[1] * near[1] + KERNEL[2] * near[2] + KERNEL[3] * near[3] + KERNEL[4] * near[4];
+        }
+        for x in [0, 1, tw - 2, tw - 1] {
+            let near = |k: usize| from[reflect(x as isize + k as isize - 2, tw)];
+            to[x] = KERNEL[0] * near(0) + KERNEL[1] * near(1) + KERNEL[2] * near(2) + KERNEL[3] * near(3) + KERNEL[4] * near(4);
         }
     }
     let mut px = vec![0f32; tw * th];
-    for y in 0..th {
-        for x in 0..tw {
-            px[y * tw + x] = (0..5).map(|k| KERNEL[k] * across[reflect(y as isize + k as isize - 2, th) * tw + x]).sum();
+    for (y, to) in px.chunks_exact_mut(tw).enumerate() {
+        let [a, b, c, d, e] = std::array::from_fn(|k| &across[reflect(y as isize + k as isize - 2, th) * tw..][..tw]);
+        for (x, to) in to.iter_mut().enumerate() {
+            *to = KERNEL[0] * a[x] + KERNEL[1] * b[x] + KERNEL[2] * c[x] + KERNEL[3] * d[x] + KERNEL[4] * e[x];
         }
     }
     Thumb { px }
@@ -181,24 +192,26 @@ pub fn thumb(frame: &Frame) -> Thumb {
 fn compare(before: &Thumb, now: &Thumb, (scale, dx, dy): (f64, f64, f64)) -> Option<(f32, f32)> {
     let (w, h) = THUMB;
     let (tx, ty) = (dx * w as f64 + (scale - 1.0) * 0.5, dy * h as f64 + (scale - 1.0) * 0.5);
+    // Where a column (or a row) was before the move: the two places it's between and how far from the first, none outside the picture
+    let from = |n: usize, off: f64| -> Vec<Option<(usize, usize, f32)>> {
+        (0..n).map(|at| (at as f64 - off) / scale).map(|s| (s >= 0.0 && s <= (n - 1) as f64).then(|| {
+            let first = s.floor() as usize;
+            (first, (first + 1).min(n - 1), (s - first as f64) as f32)
+        })).collect()
+    };
+    let (columns, rows) = (from(w, tx), from(h, ty));
     let (mut seen, mut stayed, mut went) = (0usize, 0f32, 0f32);
-    for y in 0..h {
-        for x in 0..w {
-            let (sx, sy) = ((x as f64 - tx) / scale, (y as f64 - ty) / scale);
-            if sx < 0.0 || sy < 0.0 || sx > (w - 1) as f64 || sy > (h - 1) as f64 {
-                continue;
-            }
-            let (x0, y0) = (sx.floor() as usize, sy.floor() as usize);
-            let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
-            let (fx, fy) = ((sx - x0 as f64) as f32, (sy - y0 as f64) as f32);
-            let at = |x: usize, y: usize| before.px[y * w + x];
-            let top = at(x0, y0) * (1.0 - fx) + at(x1, y0) * fx;
-            let bottom = at(x0, y1) * (1.0 - fx) + at(x1, y1) * fx;
+    for (y, row) in rows.into_iter().enumerate() {
+        let Some((y0, y1, fy)) = row else { continue };
+        let [above, below, was, shown] = [&before.px[y0 * w..][..w], &before.px[y1 * w..][..w], &before.px[y * w..][..w], &now.px[y * w..][..w]];
+        for (x, column) in columns.iter().enumerate() {
+            let Some((x0, x1, fx)) = *column else { continue };
+            let top = above[x0] * (1.0 - fx) + above[x1] * fx;
+            let bottom = below[x0] * (1.0 - fx) + below[x1] * fx;
             let moved = top * (1.0 - fy) + bottom * fy;
-            let shown = now.px[y * w + x];
             seen += 1;
-            stayed += (shown - before.px[y * w + x]).abs();
-            went += (shown - moved).abs();
+            stayed += (shown[x] - was[x]).abs();
+            went += (shown[x] - moved).abs();
         }
     }
     (seen * 5 >= w * h).then(|| (stayed / seen as f32, went / seen as f32))

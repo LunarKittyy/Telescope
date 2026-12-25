@@ -14,6 +14,7 @@
 //!   telescope-rs effect NAME W H          raw RGBA frames on stdin through a plugin's picture change to stdout, for the site's clips
 //!   telescope-rs camera-wait-screen OUT   the Windows 11 camera's built-in wait screen (build_windows.ps1 builds it into the DLL)
 //!   telescope-rs save-windows             a fresh start's windows, compiled into the ui-kit folder of the package this program is in
+//!   telescope-rs save-windows mine        the main window of this person's next start, for the updater before it restarts into a new version
 //!   telescope-rs build-info               version, build, channel and commit as JSON, for the package checks
 //!   telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...]   the dev desktop, in a profile of its own (dev.rs)
 //!
@@ -623,6 +624,7 @@ fn main() {
     // Before any thread: it sets environment variables for libgphoto2
     // SAFETY: nothing has started a thread yet
     unsafe { telescope_outputs::webcam_capture::prepare_gphoto_environment() };
+    telescope_shell::asleep::drop_hidden_windows();
     #[cfg(windows)]
     {
         use_parent_console();
@@ -634,11 +636,18 @@ fn main() {
         commit: version::commit,
         release_memory: memory::release_freed_memory,
         release_memory_soon: memory::release_freed_memory_soon,
+        frames_are_coming: |coming| {
+            static COMING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if COMING.swap(coming, std::sync::atomic::Ordering::SeqCst) != coming {
+                memory::frames_are_coming(coming);
+            }
+        },
         relaunch: update_guard::launch,
         save_windows: cli::start_saving_windows,
     });
     // Before the decoder and the stream start their threads, which would each get a pool of their own
     telescope_system::memory::limit_malloc_arenas(2);
+    telescope_system::memory::frames_are_coming(false);
     start_logging();
     #[cfg(windows)]
     {
@@ -733,6 +742,7 @@ fn main() {
         telescope_media::gpu::Gpu::share_with_streams(gpu.clone());
         Box::new(GpuPreview(telescope_media::gpu::CardPreview::new(gpu, telescope_effects::scopes::SCOPE_WIDTH as u32)))
     }));
+    telescope_shell::asleep::when_card_goes(telescope_media::gpu::Gpu::unshare);
     let command = words.first().map(String::as_str);
     if command == Some("scenes") {
         // In English unless TELESCOPE_LANG asks for another, whatever this computer speaks
@@ -842,6 +852,11 @@ fn main() {
     if let Some(tidying) = tidying {
         let _ = tidying.join();
     }
+    // A camera's photo is only in memory until it's saved. The longest is a 30 s exposure with the camera's own noise reduction after it
+    telescope_outputs::webcam_capture::gphoto_stills::finish_photos(std::time::Duration::from_secs(75));
+    if !telescope_core::busy::CARD.wait(std::time::Duration::from_secs(3)) {
+        log::warn!("Something is still using the graphics card; ending without waiting for it any longer");
+    }
     // A phone that was switching to the cable link as the window closed is sent back before the process ends
     let link = LINK.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(link) = link {
@@ -887,6 +902,11 @@ fn leave(code: i32) {
     use std::io::Write;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
+    #[cfg(unix)]
+    if card_in_use() {
+        // SAFETY: _exit only ends the process. A normal exit would wait for a thread that never ends, or take the driver down under one that is using it
+        unsafe { libc::_exit(code) }
+    }
     #[cfg(all(unix, debug_assertions))]
     // SAFETY: _exit only ends the process, and everything that needs saving has been by now
     unsafe {
@@ -896,6 +916,12 @@ fn leave(code: i32) {
     if code != 0 {
         std::process::exit(code);
     }
+}
+
+/// Whether a thread is still using the graphics card, or is held in its driver for good.
+#[cfg(unix)]
+fn card_in_use() -> bool {
+    telescope_media::driver_stopped() || telescope_core::busy::CARD.is_busy()
 }
 
 /// What a start finds out before anything draws.
@@ -926,6 +952,16 @@ mod tests {
         assert!(super::about("--help").unwrap().contains("--list-actions"));
         assert!(super::about("--version").unwrap().contains(&telescope_system::version::version().to_string()));
         assert!(super::about("pair").is_none() && super::about("--minimized").is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_process_whose_card_is_still_in_use_ends_without_a_clean_up() {
+        assert!(!card_in_use());
+        let held = telescope_core::busy::CARD.hold();
+        assert!(card_in_use());
+        drop(held);
+        assert!(!card_in_use());
     }
 
     #[test]

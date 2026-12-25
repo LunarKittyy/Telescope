@@ -135,12 +135,4 @@ class FakeCameraControls(
 
     private fun fire(group: ControlGroup, origin: ControlOrigin = ControlOrigin.PHONE) =
         listeners.toList().forEach { it.changed(group, origin) }
-
-    companion object {
-        fun groupOf(control: CameraControl) = when (control) {
-            CameraControl.EV, CameraControl.ISO, CameraControl.SHUTTER -> ControlGroup.EXPOSURE
-            CameraControl.WB -> ControlGroup.WB
-            CameraControl.FOCUS -> ControlGroup.FOCUS
-        }
-    }
 }

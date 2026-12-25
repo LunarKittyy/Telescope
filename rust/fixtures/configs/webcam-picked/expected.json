@@ -142,6 +142,7 @@
         },
         "layouts": [],
         "on": false,
+        "pick_shows": false,
         "transition": {
           "ease": "springy",
           "kind": "glide",

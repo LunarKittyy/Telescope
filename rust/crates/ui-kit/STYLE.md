@@ -1,6 +1,6 @@
 # UI kit design guide
 
-Every card is built from the widgets in `ui/widgets`. This is what they share. A later restyle changes a kind in one place. Tokens live in `ui/theme.slint`.
+Every card is built from the widgets in `ui/widgets`. This is what they share. A later restyle changes a kind in one place. Tokens live in `ui/theme.slint`. What each part of the window is called is in [Window parts](../../../docs/development/window-parts.md).
 
 ## The only knobs
 
@@ -32,7 +32,7 @@ Dark (the new one), Classic (the deep blue of 5.0), OLED and Light share the sam
 
 | Token | For |
 |---|---|
-| `stage`, `chrome`, `ground` | Behind the preview, the title and status bars, the window |
+| `stage`, `chrome`, `ground` | Behind the preview, the header and status bars, the window |
 | `card` | A card's surface, one tone above the window |
 | `raise` | A control's resting surface: picker, button, segment, switch track, slider track |
 | `hover`, `sel` | A control under the pointer, an open control, a tooltip |
@@ -45,13 +45,16 @@ Dark (the new one), Classic (the deep blue of 5.0), OLED and Light share the sam
 | `dis` | Disabled |
 | `outline`, `outline-hover`, `outline-press`, `outline-w`, `outline-w-over` | OLED only (transparent and 0 elsewhere): a control's outline at rest, hovered or open, and held, and its widths (hairline at rest, `stroke` hovered or held). Read them through `Theme.ctl-outline(over, held)` and `ctl-outline-w(over, held)` |
 | `card-outline`, `card-outline-w`, `pop-outline`, `pop-outline-w`, `dis-outline` | OLED only: a card's hairline, a popup's (menu, tip, dialog, dropdown list; a shadow can't lift anything off black), a disabled box's |
-| `shadow`, `shadow-strong`, `scrim`, `scrim-a`, `well`, `shade`, `on-fill` | What a popup casts, the dimming behind a dialog and its strength, a recess's darkening, a pressed face's darkening, and the text on a violet fill |
+| `menu`, `menu-hover`, `menu-dis` | A menu's or dropdown list's surface, its row under the pointer or the keys, and a disabled row's words |
+| `shadow`, `scrim`, `scrim-a`, `well`, `shade`, `on-fill` | What a tooltip, a bubble and a dragged row cast, the dimming behind a dialog and its strength, a recess's darkening, a pressed face's darkening, and the text on a violet fill |
 | `danger`, `danger-hover`, `danger-press`, `danger-outline` | The red button |
 | `accent`, `accent-soft` | Links and the keyboard focus ring |
 | `fill` | The one filled violet button (Start streaming) |
 | `ok`, `warn`, `err` | Status |
+| `err-menu`, `err-menu-lit` | The red of a menu row that deletes, at rest and lit. Both read at 4.5:1 on a menu, where `err` doesn't |
 | `plugin-hue(group)` | The card's own colour, by plugin group (camera, look, vision, preview, on_screen, sound, streaming, extras) |
-| `system-hue(system)`, `system-tile(hue)` | What a source comes from in Add a source (android, ios, browser, network) on its icon, and the tile under that icon on the first screen |
+| `source-colour(name)`, `system-hue(system)`, `source-hue(system, own)` | The eight colours a source's icon can have, the one of what it comes from (android, ios, browser, network, program, webcam) and the one it has: a person's own, else its system's |
+| `system-tile(hue)` | The square tile behind the icon of a kind of source |
 
 Category colours remain. A card's hue goes on its icon and on its controls' active state. `Theme.muted(hue)` is the hue quietened for rest, `Theme.tint(hue)` the muted inside of an active control and `Theme.held(hue)` the same while it is held down.
 
@@ -62,9 +65,15 @@ Category colours remain. A card's hue goes on its icon and on its controls' acti
 - **OLED** is true black (`stage`, `chrome`, `ground`, `trough`, `card`, `raise`, `bubble` are all `#000000`), with the card hues of Dark. On black an outline tells layers apart instead of a fill, using a hairline `card-outline` round a card, a brighter `outline` round every control at rest and a thick `stroke` in `outline-hover` or `outline-press` when it is hovered, open or held (the fills still step a hair, `#121212` to `#262626`, only as reinforcement). Popups get `pop-outline`; their shadows can't show. Widgets must not ask "is this OLED". They draw `border-width: Theme.ctl-outline-w(over, held)` and the looks that layer by fill return 0.
 - **Light** layers by fill the other way up: `card` is white on a `ground` a step darker and `raise`, `hover`, `press` step darker from the card as Dark's step lighter. Greys are truly neutral (only lightness makes them ours), violet remains the brand colour (a deeper `accent` and `fill`), the card hues are darker variants of Dark's (the same hue angles at OKLCH lightness 0.53, enough for each to clear 5:1 on white) and a hue-filled button takes white text and darkens on hover (`hue-hover-to`).
 
+### One source and a kind of source
+
+A coloured icon on a square tile (`system-tile`) means a kind of source: Add a source's first screen, or a heading over a kind. One source of someone's is a `SourceIcon`, the coloured icon alone, everywhere it is named: the Sources tab, the picker and its button, the camera tiles and any other list. `design.rs` fails on a tile anywhere but in Add a source's rows.
+
+A person's own colour for a source shows with Card colours on monochrome too, where every kind has the accent. The colours to pick from are discs and never tiles.
+
 A banner is coloured by its kind (`BannerTone` in the shell's `frame.slint`). `info` is calm: `card` with `card-outline` and the `info` icon in `ink2`. `warn` and `err` are tinted in their own colour with the triangle. One that comes up while someone may be clicking goes in `PICTURE_BANNERS`: it lies over the preview and the cards stay where they are.
 
-`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of Add a source's systems are measured the same way, and also at least 3:1 on their tile and their row (hovered and held too) and 30 degrees from each other.
+`tests/colours.rs` measures the category hues in OKLCH, in all four looks and expects each to be within 0.04 of the middle lightness, with chroma under 0.14, at least 3:1 against the card and at least 30 degrees of hue from `ok`, `warn` and `err` (greys have no hue to compare). A colour that fails is listed in the test's `KNOWN` with why. The test fails again when a colour changes either way. Add a ninth hue and the test reports whether it fits. The colours of sources are measured the same way, and also at least 3:1 on their kind's tile, the card and a row (hovered and held too) and 30 degrees from each other.
 
 ## Type
 
@@ -90,11 +99,21 @@ The window doesn't jump when a state changes (streaming starts or stops, a devic
 
 The swap from placeholder to content happens in one frame. There must be no frame where the old thing is gone and the new one isn't there yet (a model cleared then refilled, an `if` that removes one element before another is made, a size that collapses while data loads). Build it so both come from the same state change, by updating a model in place, switching visibility in one property change or holding the reserved height until the new content is laid out. `app/tests/card_stability.rs` steps a card through a state change one loop turn at a time and checks its height only ever goes from the one height to the other.
 
+What is under the pointer never moves unless the person did something. When a banner, a row or a card above it takes or gives up room, its column, page, dialog or open list gives way by the same height, and glides back once the pointer has left (`shell/src/steady.rs`). A banner that comes while the pointer is on the tiles or at the top of the cards stands under the cards instead. If the control does go away, a press in the next 0.4 s does nothing. A plugin has nothing to do for it, except give the rows of its lists a `key` or an `id`.
+
 A column's scrollbar always has its room (`doc.rs`'s gutter is a gap and the 11 px bar, with a settings page's `ScrollPage` the same) and the cards neither move nor narrow when the bar appears. The last column's bar sits in the window's own right margin, flush with the window's edge.
 
 ## Lines
 
 No hairline border round a box. Surfaces separate by tone steps and spacing. A line is only for something that splits meaning. The thick outline (`Theme.stroke`) is for state, below.
+
+### What floats over the window
+
+A menu, a dropdown list and a dialog are a layer above the window, with no line round them except in OLED. The shadow is a `SoftShadow` behind the face, a wide soft one that falls 10 px and a close one that falls 2 px (14 and 3 px for a dialog, which is `large`). A menu's face is `menu`, a step further from the card than a control. A dialog's is `card`.
+
+The shadows are pictures in `ui/shadows`, blurred beforehand and stretched to size. Slint's `drop-shadow` is drawn by the graphics card only, and a PC without one had none. A little noise in them keeps bands out of a dark window. `rust/tools/soft_shadows.py` draws them and has their numbers.
+
+`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks). A question over another dialog sets `dims` to false and lays a `DialogShade` on that dialog. That way the window is only dimmed once (`shell/ui/ask.slint`). **Edit buttons** has its own dimming, which leaves the bars and the preview clear.
 
 ## States
 
@@ -132,7 +151,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `icon-button` | IconButton | icon (a raised square at rest; `bare` only for an icon inside a field) |
 | `link` | LinkText | text, address |
 | `switch` | Switch | hue, danger |
-| `toggle` | SwitchTile, ToggleTile, PinStar | icon, name, hue; the star that pins a stat's number into the bottom bar |
+| `toggle` | SwitchTile, ToggleTile, PinStar, PartCover | icon, name, hue; the star that pins a stat's number into the status bar; the eye over a part of a bar in Edit buttons |
 | `slider` | Slider | range, fill, readout, marks, the live value of a threshold bar |
 | `segmented` | Segmented, PictureSegmented, LensRow, AnchorFrame | options, icons or drawings, places in a frame, lenses that come and go, hue |
 | `picker` | ChoiceField, PictureField | options, icon, caption; a file as a thumbnail and its name |
@@ -144,23 +163,23 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `stepper` | Stepper | range |
 | `shot` | ShotControls | shutter, ISO, focus |
 | `strip` | SettingRow | title, controls: a row of a Settings card, on the card itself (no box of its own) |
-| `badge` | Tag, ProblemMark | text, tint, detail (tooltip); the round red "!" and its reason |
+| `badge` | Tag, ProblemMark, KeyCaps | text, tint, detail (tooltip); the round red "!" and its reason; the keys of a shortcut |
 | `status` | Status | one coloured word or short phrase, kind (quiet, ok, warn, err), detail (tooltip) |
 | `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
-| `list-row` | ListRow, DragRow, DragTile | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place, a DragTile a picture in a grid with such a strip under it |
+| `list-row` | ListRow, DragRow, DragTile, PickList | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place, a DragTile a picture in a grid with such a strip under it; a PickList is rows that are picked and dragged, with small icons under the name and keys and a word at the end |
 | `dialog` | DialogFrame | title; `back-shown` puts an arrow before the title for the step before; `room` is how tall its inside may get before it has to scroll; `holds-tab` for one drawn in the window instead of a pop-up |
 | `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu; an icon and a dim word for things to pick from |
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |
 | `tip` | TipBody | name, detail, keys, tint |
-| `icon` | Icon | picture, tint |
+| `icon` | Icon, SourceIcon | picture, tint; a source's icon in its own colour |
 | `outline` | FocusRing, TouchRing, Worm | radius, the picked cell's place (the inside is a `WormFill` under the text) |
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
-| `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `readout` | PinReadout, PinChip, WhatsOn | a pin of the status bar (its icon, value and place), the "+N" that holds the pins that did not fit, and the active cards (a button with the count, a chip each, the list it opens) |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `ButtonSlot`, `EditSpot`, `EditRoom`, `BarFrame`, `FlickWheel`, `FitScroll`, `MenuAround`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -199,6 +218,8 @@ At rest everything is muted, with the fill and the handle's border in the quiete
 
 Text over a threshold bar's live fill is `Theme.on(fill)`, held or not. It takes the card colour or the ink, whichever is further from the fill in lightness. A full colour fill under higher contrast never carries light text.
 
+A control may show a pick before its card has answered, but it lets go of it when `Answers.count` moves (or `Answers.quiet` for one that is dragged). So it ends up showing what the card holds, also when the card refused or rounded the value.
+
 ## Shift is finer
 
 Shift while dragging goes a tenth as far on everything that is dragged (sliders, the pan map and every other pad, the dial, the jog, the colour pad and hue strip, the scroll bars, the colour wheel, the curve editor's points, the picture's pan and pick). One factor, `Fine.factor` (`ui/widgets/fine.slint`, the colour wheel's tenth; `WHEEL_FINE` in `effects/src/editors.rs` is the same number) and one way of stopping the value jumping. A control holds a `FineAxis` for each axis it is dragged along, calls `begin` with where the pointer went down and passes every move through `at(pointer, shift, lo, hi)`. Moves made with Shift held count a tenth. What was held back remains held back when Shift is let go (the value doesn't jump when Shift is pressed or released mid-drag). What a value would be past an end is not forgotten and coming back takes the same way back. Callers get it for free because no card handles Shift for a drag. A new draggable control uses `FineAxis` and `tests/design.rs` fails until it does (or it is listed there with why not, as the composite editor reserves Shift for stretching, a pin follows the pointer and a menu only hovers). `crates/shell/tests/kit_fine.rs` has a test per kind that a Shift drag goes a tenth as far as a plain one.
@@ -226,11 +247,22 @@ Two or more switches that belong together are `ToggleTile`s, each its own tile w
 
 ### Bars: raised squares and one rule for labels
 
-The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Cameras and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Every control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines, Smooth) are icon `ToggleTile`s lit with the outline in the preview's colour. Smooth also shows its word (`natural`, `text`). People look for it by name and the tile shows its full word at any width of the row. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
+The header bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Plugins, Cameras and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Sources, Settings, Plugins and Cameras show their word beside the icon like Presets, since the bar has the room and people misread those icons. In a narrower window these four words go first, together (`TopBar.bare`). Every other control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines) are icon `ToggleTile`s lit with the outline in the preview's colour. The window's footer is the header bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
 
-When a shortcut or a Stream Deck key is refused, the footer shows the reason for six seconds in `warn`, in the place of the status word (`Host::tell`). With another window in front it's a notification too, never over something full screen.
+When a shortcut or a Stream Deck key is refused, the status bar shows the reason for six seconds in `warn`, in the place of the status (`Host::tell`). With another window in front it's a notification too, never over something full screen.
 
-On Windows 11 and on KDE Plasma the OS title bar's caption takes the top bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
+On Windows 11 and on KDE Plasma the OS title bar's caption takes the header bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
+
+### A button in one of the window's bars
+
+A button in the header bar, preview bar or status bar goes in a `ButtonSlot` with a `part` (its id in the settings file, which can't change later) and a `name`. **Edit buttons** can hide it then and the right-click entry comes with it. The slot brings the gap to its neighbour in `before` or `after` and the bar's layout has no spacing. That way a hidden button leaves no double gap.
+
+- `stays: "why"` is for the few that can't be hidden. The reason is its tooltip while editing.
+- `speaks: <condition>` with `returns: "when"` brings a hidden button back while it has something people have to see (the camera is off, an AI app is at work).
+- `comes-up: true` is for what only shows when it matters (Update, On air, Adjusting). It gets no eye.
+- `EditSpot` instead of the slot is for a part that places itself, like a pin. `EditRoom` is the bar's empty room and goes in first.
+
+While editing, a hidden button is a ghost at 0.45 with a grey eye and the others have a violet one. A button here can't have an eye as its own icon, since these are the only eyes in the bars. Hide preview is a monitor and is crossed out while the preview is hidden, like the camera beside it.
 
 ### Icons
 
@@ -272,7 +304,7 @@ The cost rule is that a live picture in a bubble is a small, low-frame-rate copy
 ## Status, lists, dialogs and rows that come and go
 
 - `Status` (kind `status`) shows what a card is doing as one coloured word or short phrase (`kind` quiet, ok, warn, err), on one line with an ellipsis and no surface; the sentence goes in `detail`, its tooltip. `Tag` is a small raised label (`r-ctl` corners, no pills) with the same `detail`.
-- Every button has a surface at rest: `Button` (every role) and `IconButton` are raised squares; only an icon inside a field is `bare`. An `IconButton` in a `ListRow` sets `on-strip`, since the strip is the same raise and a raised square on it would not show. `Button.reserve` lists every text a label can be, to stop the button changing width; `Button.dialog` gives an even floor for a dialog's button row (`DialogButtons`).
+- Every button has a surface at rest: `Button` (every role) and `IconButton` are raised squares; only an icon inside a field is `bare`. An `IconButton` or icon-only `ToggleTile` in a `ListRow` sets `on-strip`, since the strip is the same raise and a raised square on it would not show. `Button.reserve` lists every text a label can be, to stop the button changing width; `Button.dialog` gives an even floor for a dialog's button row (`DialogButtons`).
 - `Card` has the header's one reset button (`has-reset`, `reset-lit`, `reset-label`, icon only, as tall as the header switch and a little narrower so the two sit as a pair, lit only while something is off its default), `idle` (fades to the disabled look and back), a card with no content under its header is no fold (no hover and no cursor), `action-reserve` for a header action whose text changes.
 - `ListRow` (kind `list-row`) is a raised strip in a list, with name and a dim line on the left and its buttons on the right. A dialog is a title, section headings with ListRows or controls and a `DialogButtons` row, with no Card inside a Card.
 - `SwitchRow.problem` is the round red "!" (`ProblemMark`) before the switch (a pixel above the middle), with tooltip name and body from `problem-title` and `problem`. `SwitchRow.word` is a short dim word next to the switch, where a second line of text under the row would have said it, limited to one word or two rather than a sentence.
@@ -282,7 +314,7 @@ The cost rule is that a live picture in a bubble is a small, low-frame-rate copy
 - Settings rows share one width for the control at their right edge, `Theme.control-w`. In a named row the control sets `preferred-width: Theme.control-w`, `min-width: Theme.control-min` and `max-width: Theme.control-w`. A long name then takes room from the control and gets its own width up to `u(80)`. A `Segmented` writes `self.room` for `preferred-width` and `max-width` instead. That is `control-w`, or what its names need when that is more (a long translation). At the largest text `control-w` grows with a loosening density (244 px, 272 px at Comfortable) so Comfortable beside Compact and Default fits the same width as every other row. No name touches its segment's edge. A `ChoiceField` prefers `control-w` too and one in a layout that gives it no width still has a real one.
 - `Status` shows a tooltip with its full text only when the text is cut short (and its `detail` when it has one). `LinkText` lifts its words one physical pixel like every other word the kit centres, to sit on the line of what is beside it. A `Segmented` gives each name its own room while the row has it and shrinks every name's room by the same share when the row is too narrow and fits at any width a card gives it. A held bubble that changes what it draws (`Peek`) fades the new drawing in over the old.
 - Rows that appear with a state are an `Unfolding` in an `UnfoldGroup`, opening and shutting in height and opacity, both ways, turning round mid-way, without `if state: Row`.
-- Menus: `MenuSurface` and `MenuItem` (kind `menu`) are the one menu look and motion.
+- Menus: `MenuSurface` and `MenuItem` (kind `menu`) are the one menu look and motion. A row that deletes or removes something sets `danger` for red words and a red icon. Slint's own `MenuItem` has no such property. In a `ContextMenuArea` a row is red when it is called Remove or Delete.
 - Sliders and pads with a default show "Double-click to reset" themselves and `tip` is only the name; a first click waits for the double-click interval (`ClickWait`), a drag does not.
 
 ## Tooltips
@@ -314,7 +346,7 @@ How a control has one:
 - A control that can cut its own words short (a label, a value, a readout) passes them as `cut` while they are cut and "" otherwise. The tip then opens with the whole text and `says` moves into the lines under it. Every text that ends in "…" can be read whole this way.
 - A text or a box with no touch area of its own contains `Tip { says: ...; inert: true; }`, which watches the pointer over it. Put it first among its siblings so it doesn't cover a clickable element. An elided text only has its tip while it is cut.
 - A `Tip` goes in a control (not in a layout) and covers it. That is what the tooltip points at. It isn't under an `if` (apart from the tip of an elided text), since no signal tells a tooltip its control was removed, though the window takes a tooltip down within a second of its control going.
-- Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups (`DialogFrame`, `Bubble`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
+- Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups with tooltips (`DialogFrame`, `Bubble`, `WhatsOn`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
 
 `tests/tooltips.rs` has the timing, the placement and the parts; the specimen's second sheet (`tips-new.png`, `tips-classic.png`, `tips-oled.png`, `tips-light.png`) draws a name, a detail, keys, a long detail, a tint and a tooltip flipped above and held in from the edge.
 
@@ -362,6 +394,7 @@ Two families. Spatial motions (a place, a size) may overshoot a little when they
 | `Press` | A button's face going back after a click | 220 ms, in at once |
 | `Gone` | Says when what is leaving has faded out, for its pop-up to close | the length of a `Fade` out and 40 ms more |
 | `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second (fewer on a slow computer, in the same time), then a still ring; still from the start with motion reduced or off |
+| `StartStage` | What the preview's stage draws from a start to its first picture (`telescope_core::start`): the longest motion in the app, as long as the start itself, and the only one that opens onto a live picture (0.3 to 0.75 s) | springs in Rust from the times of the steps, so a retarget bends them too; nothing flashes or goes through white; a still per step with motion reduced or off and in a window the processor draws |
 | `Arrival` | Content that took a placeholder's place: half solid in the first frame, then up to full | via `Fade` |
 
 The lens row's outline is not a Worm element. Its two edges are tile numbers on the worm's springs and where a tile number is on screen is read from the tiles each frame, because a spring that chases a place another spring is still moving only moves once that one has stopped (the outline would sit at the placeholder's place and then jump).
@@ -379,7 +412,7 @@ Rules:
 - Text centred in a box is lifted one physical pixel (`property <length> lift: 1phx;`), because Plex's capitals sit low in its line box; a drawing and a name in a tile are centred as one block from the drawing's top to the name's baseline.
 - A move across and down leads with one axis (`Motion.lead`, `Motion.trail`), giving a path that bows and does not run straight or turn a corner.
 - A colour that depends on state animates with `animate background { duration: Motion.tone-for(pressed); easing: Motion.tone; }`; a colour that comes up while held is a `Tone` and is mixed with `Theme.lit` or `mix`, which hold their factor between 0 and 1.
-- No motion but `Glow` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
+- No motion but `Glow` and `StartStage` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
 - Reduced motion (the desktop's setting, `TELESCOPE_MOTION=full|reduced|off`, or the `Motion` global) snaps every move but still animates colour and opacity; off turns all animation off.
 - A step of an animation is cheap, for a slow computer's sake. What nobody can see follows nothing: a hidden `Tip` or `Peek` doesn't read its `absolute-position`, and neither should a `changed` handler. `rust/app/tests/smooth_motion.rs` counts what a step works out.
 - An animation starts with the first picture that shows it, not with the click, whose work would use up its first steps. Wait for its end with `Gone`, not with a `Timer`.

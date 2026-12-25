@@ -437,7 +437,7 @@ fn run(case: &Case) {
     }
     store.set_streams(ids.iter().zip(&running).map(|(id, r)| (id.clone(), id.clone(), r.slot.clone() as Arc<dyn FrameSlot>)).collect());
     plugin.set_layout(&mut host, layout(n, 0));
-    plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(true)] });
+    plugin.on_ui(&mut host, &UiEvent { ui: "editor".into(), callback: "put-on".into(), args: Vec::new() });
     plugin.on_event(&mut host, &Event::StreamsChanged { count: n as u32 });
     for event in std::mem::take(&mut host.events) {
         if matches!(event, Event::CutOutWanted { .. } | Event::CutOutWantedBy { .. }) {

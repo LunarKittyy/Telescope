@@ -22,7 +22,7 @@ pub(crate) fn selector() -> slint::BackendSelector {
         use winit::platform::windows::WindowAttributesExtWindows;
         match OWNER.with(|o| o.get()) {
             Some(hwnd) => attributes.with_owner_window(hwnd),
-            None => attributes,
+            None => crate::asleep::unseen(attributes),
         }
     });
     selector

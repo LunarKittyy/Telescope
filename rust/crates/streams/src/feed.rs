@@ -2,8 +2,28 @@
 
 use telescope_core::socket::DeadlineSocket;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
-use telescope_core::h264;
+use telescope_core::h264::Standard;
 use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
+use std::time::Duration;
+
+/// How long a sender may take over each step. A source has its own copy, so a test can hand in others.
+#[derive(Clone, Copy)]
+pub(crate) struct Limits {
+    /// Saying what it is and what its video is.
+    pub handshake: Duration,
+    /// The next picture.
+    pub video: Duration,
+    /// The first keyframe after a usable configuration, whatever else arrives.
+    pub keyframe: Duration,
+    /// A message, once it has begun.
+    pub message: Duration,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self { handshake: Duration::from_secs(5), video: Duration::from_secs(5), keyframe: Duration::from_secs(10), message: Duration::from_secs(3) }
+    }
+}
 
 /// What a source remembers of its sender's rate between opens, so a stream that reconnects starts at the rate it had.
 #[derive(Default)]
@@ -43,6 +63,11 @@ pub(crate) trait Protocol: Send {
     /// The rate the sender says it runs at, when the connection told.
     fn stated_fps(&self) -> Option<f64> {
         None
+    }
+
+    /// See [`VideoFeed::is_keyframe`].
+    fn is_keyframe(&self, data: &[u8]) -> bool {
+        Standard::H264.starts_decoding(data)
     }
 
     /// See [`VideoFeed::show_at_ns`].
@@ -114,7 +139,7 @@ impl<P: Protocol> VideoFeed for SocketFeed<P> {
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        h264::starts_decoding(data)
+        self.protocol.is_keyframe(data)
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {

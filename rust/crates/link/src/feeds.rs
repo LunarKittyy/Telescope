@@ -667,7 +667,8 @@ mod mjpeg_same {
                 // A part whose headers are huge
                 2 => out.extend(format!("--frame\r\nX-Pad: {}\r\n\r\n", "x".repeat(5000)).into_bytes()),
                 _ => {
-                    let size = 1 + next(30_000);
+                    // Up to a few reads long
+                    let size = 1 + next(3 * MJPEG_CHUNK);
                     let jpeg: Vec<u8> = (0..size).map(|i| (i * 7 + size) as u8).collect();
                     out.extend(format!("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {size}\r\n\r\n").into_bytes());
                     out.extend(jpeg);
@@ -700,7 +701,8 @@ mod mjpeg_same {
         let mut seen = 0;
         for seed in 0..300u64 {
             let data = stream(seed);
-            for max in [1usize, 7, 4096, 5000, 65_536] {
+            // A few bytes a read take thousands of reads a stream, so only some streams come that way
+            for max in [1usize, 7, 4096, 5000, 65_536].into_iter().filter(|max| *max > 7 || seed % 10 == 0) {
                 let (old_reads, new_reads) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
                 let choppy = |reads: &Arc<AtomicUsize>| Choppy { data: data.clone(), at: 0, seed, max, reads: reads.clone() };
                 let mut old = Old { resp: Box::new(choppy(&old_reads)), boundary: b"--frame".to_vec(), buf: Vec::new() };

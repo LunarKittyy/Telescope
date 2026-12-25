@@ -70,6 +70,7 @@ export global Icons {
     out property <image> mic-off: @image-url("icons/mic_off.svg");
     out property <image> mirror: @image-url("icons/mirror.svg");
     out property <image> monitor: @image-url("icons/monitor.svg");
+    out property <image> monitor-off: @image-url("icons/monitor_off.svg");
     out property <image> moon: @image-url("icons/moon.svg");
     out property <image> notes: @image-url("icons/notes.svg");
     out property <image> pan: @image-url("icons/pan.svg");
@@ -87,6 +88,7 @@ export global Icons {
     out property <image> radius: @image-url("icons/radius.svg");
     out property <image> repeat: @image-url("icons/repeat.svg");
     out property <image> reset: @image-url("icons/reset.svg");
+    out property <image> robot: @image-url("icons/robot.svg");
     out property <image> room: @image-url("icons/room.svg");
     out property <image> rotate: @image-url("icons/rotate.svg");
     out property <image> saturation: @image-url("icons/saturation.svg");
@@ -164,7 +166,9 @@ export global Icons {
 
     // An icon by its name in PluginInfo.icon, for cards described as data
     public pure function named(name: string) -> image {
-        name == "battery" ? battery
+        name == "alert" ? alert
+            : name == "aperture" ? aperture
+            : name == "battery" ? battery
             : name == "battery_charging" ? battery-charging
             : name == "bell" ? bell
             : name == "arrow_in" ? arrow-in
@@ -180,6 +184,7 @@ export global Icons {
             : name == "chevron-right" ? chevron-right
             : name == "chip" ? chip
             : name == "colour" ? colour
+            : name == "compare" ? compare
             : name == "connection" ? link
             : name == "copy" ? copy
             : name == "crop" ? crop
@@ -199,6 +204,7 @@ export global Icons {
             : name == "layers" ? layers
             : name == "memory" ? memory
             : name == "layout" ? layout
+            : name == "link" ? link
             : name == "lock" ? lock
             : name == "mic" ? mic
             : name == "mirror" ? mirror
@@ -215,7 +221,10 @@ export global Icons {
             : name == "qr" ? qr
             : name == "repeat" ? repeat
             : name == "reset" ? reset
+            : name == "robot" ? robot
+            : name == "scroll" ? scroll
             : name == "search" ? search
+            : name == "send-phone" ? send-phone
             : name == "skeleton" ? skeleton
             : name == "skip_next" ? skip-next
             : name == "sliders" ? sliders
@@ -227,6 +236,7 @@ export global Icons {
             : name == "stream" || name == "v_stream" ? broadcast
             : name == "sun" ? sun
             : name == "thermometer" ? thermometer
+            : name == "timer" ? timer
             : name == "torch" ? torch
             : name == "trash" ? trash
             : name == "update" ? download

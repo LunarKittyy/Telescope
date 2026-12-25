@@ -1,11 +1,11 @@
-//! A network stream's sound next to its picture, all the way from a sender to what an app hears: a local FFmpeg program sends a clip that
+//! A network stream's sound next to its picture (H.264 and H.265), all the way from a sender to what an app hears: a local FFmpeg program sends a clip that
 //! flashes and beeps at the same moment every two seconds. Skips where there's no `ffmpeg` program that can make one.
 //! `TELESCOPE_SOUND_SECONDS` runs each for longer, to see whether the two drift apart.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -29,13 +29,17 @@ fn ffmpeg() -> Command {
 }
 
 fn ready(protocol: &str) -> bool {
+    ready_with("libx264", protocol)
+}
+
+fn ready_with(encoder: &str, protocol: &str) -> bool {
     let has = |list: &str, name: &str| {
         let out = ffmpeg().args(["-hide_banner", list]).stdin(Stdio::null()).output();
         out.is_ok_and(|out| String::from_utf8_lossy(&out.stdout).split_whitespace().any(|word| word == name))
     };
-    let ready = has("-encoders", "libx264") && has("-encoders", "libopus") && has("-protocols", protocol);
+    let ready = has("-encoders", encoder) && has("-encoders", "libopus") && has("-protocols", protocol);
     if !ready {
-        eprintln!("no ffmpeg program that can send H.264 and Opus over {protocol}: skipped");
+        eprintln!("no ffmpeg program that can send {encoder} and Opus over {protocol}: skipped");
     }
     ready
 }
@@ -50,6 +54,9 @@ fn sender(output: &[&str]) -> Child {
 }
 
 const VIDEO: [&str; 12] = ["-map", "0:v", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency"];
+
+/// The same in H.265.
+const H265: [&str; 14] = ["-map", "0:v", "-c:v", "libx265", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency", "-x265-params", "log-level=none"];
 
 /// Runs a sender until dropped, again when it ends (it may come up before Telescope listens).
 struct Sending(Arc<AtomicBool>, Option<thread::JoinHandle<()>>);
@@ -103,17 +110,21 @@ enum Camera {
     RefusesSound,
     /// Its microphone takes a while: the sound starts this long after the picture.
     SoundLater(Duration),
-    /// Drops its first connection at the first request that starts with this, as while it's busy with the one before.
-    HangsUpAt(&'static str),
+    /// Drops this many connections, each at the first request that starts with this, as while it's busy with the one before.
+    HangsUpAt(&'static str, usize),
 }
 
 /// A camera: passes a sender's RTP and RTCP on inside RTSP's TCP connection to whoever connects, for as long as the test runs.
 fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
+    camera_with(&VIDEO, audio, kind)
+}
+
+fn camera_with(video: &[&str], audio: &[&str], kind: Camera) -> (Sending, u16) {
     let (video_ports, audio_ports) = (port_pair(), port_pair());
     let port = |pair: &[UdpSocket; 2]| pair[0].local_addr().unwrap().port();
     let sdp_file = telescope_core::testing::scratch_dir(&format!("stream-sound-{}", port(&video_ports))).join("clip.sdp");
     let (video_to, audio_to) = (format!("rtp://127.0.0.1:{}", port(&video_ports)), format!("rtp://127.0.0.1:{}", port(&audio_ports)));
-    let mut output: Vec<&str> = VIDEO.to_vec();
+    let mut output: Vec<&str> = video.to_vec();
     output.extend(["-f", "rtp", &video_to, "-map", "1:a"]);
     output.extend(audio);
     output.extend(["-f", "rtp", &audio_to, "-sdp_file", sdp_file.to_str().unwrap()]);
@@ -139,7 +150,7 @@ fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
     }
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap().port();
-    let hung_up = Arc::new(AtomicBool::new(false));
+    let hung_up = Arc::new(AtomicUsize::new(0));
     thread::spawn(move || {
         // Each on its own, so one that says nothing doesn't keep the others waiting
         for client in listener.incoming().flatten() {
@@ -150,7 +161,7 @@ fn camera(audio: &[&str], kind: Camera) -> (Sending, u16) {
     (sending, at)
 }
 
-fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Players, kind: Camera, hung_up: &AtomicBool) {
+fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Players, kind: Camera, hung_up: &AtomicUsize) {
     let sdp = loop {
         let text = std::fs::read_to_string(sdp_file).unwrap_or_default();
         if text.contains("m=audio") && text.ends_with('\n') {
@@ -180,7 +191,7 @@ fn serve(mut client: TcpStream, sdp_file: &std::path::Path, players: &Players, k
         }
         while let Some(end) = pending.windows(4).position(|w| w == b"\r\n\r\n").filter(|_| pending[0] != b'$') {
             let request = String::from_utf8_lossy(&pending.drain(..end + 4).collect::<Vec<_>>()).into_owned();
-            if matches!(kind, Camera::HangsUpAt(at) if request.starts_with(at)) && !hung_up.swap(true, Ordering::SeqCst) {
+            if matches!(kind, Camera::HangsUpAt(at, times) if request.starts_with(at) && hung_up.fetch_add(1, Ordering::SeqCst) < times) {
                 return;
             }
             let header = |name: &str| request.lines().find_map(|l| l.strip_prefix(name)).unwrap_or_default().trim().to_string();
@@ -342,7 +353,11 @@ const AAC: [&str; 6] = ["-c:a", "aac", "-b:a", "128k", "-ac", "2"];
 const LIVE: [&str; 2] = ["-pes_payload_size", "0"];
 
 fn sent_to(port: u16, audio: &[&str], format: &str, url: &str) -> Sending {
-    let mut output: Vec<String> = VIDEO.iter().chain(&["-map", "1:a"]).chain(audio).map(|s| s.to_string()).collect();
+    sent_as(&VIDEO, port, audio, format, url)
+}
+
+fn sent_as(video: &[&str], port: u16, audio: &[&str], format: &str, url: &str) -> Sending {
+    let mut output: Vec<String> = video.iter().chain(&["-map", "1:a"]).chain(audio).map(|s| s.to_string()).collect();
     output.extend(["-f".into(), format.into(), url.replace("PORT", &port.to_string())]);
     Sending::to(output)
 }
@@ -368,11 +383,11 @@ fn sound_that_starts_after_the_picture_is_heard() {
 }
 
 #[test]
-fn a_camera_that_hangs_up_once_while_it_is_asked_is_heard() {
+fn a_camera_that_hangs_up_once_or_twice_while_it_is_asked_is_heard() {
     if ready("rtp") {
-        for at in ["OPTIONS", "DESCRIBE", "SETUP", "PLAY"] {
-            let (_sending, port) = camera(&AAC, Camera::HangsUpAt(at));
-            assert!(heard(at, rtsp(port)), "after hanging up at {at}: {}", noted());
+        for (at, times) in [("OPTIONS", 1), ("DESCRIBE", 1), ("SETUP", 1), ("PLAY", 1), ("DESCRIBE", 2), ("SETUP", 2)] {
+            let (_sending, port) = camera(&AAC, Camera::HangsUpAt(at, times));
+            assert!(heard(at, rtsp(port)), "after hanging up {times} times at {at}: {}", noted());
         }
     }
 }
@@ -426,5 +441,47 @@ fn rtmp_with_aac_at_another_rate_is_heard_with_its_picture() {
         let port = free_port();
         let _sending = sent_to(port, &["-c:a", "aac", "-ar", "44100"], "flv", "rtmp://127.0.0.1:PORT/live/telescope");
         together("RTMP with AAC at 44.1 kHz", NetworkStream::RtmpListen { port });
+    }
+}
+
+#[test]
+fn an_rtsp_cameras_h265_is_shown_with_its_sound() {
+    if ready_with("libx265", "rtp") {
+        let (_sending, port) = camera_with(&H265, &AAC, Camera::Willing);
+        together("RTSP with H.265", rtsp(port));
+    }
+}
+
+#[test]
+fn h265_over_srt_is_shown_with_its_sound() {
+    if ready_with("libx265", "srt") {
+        let port = free_port();
+        let _sending = sent_as(&H265, port, &[&AAC[..], &LIVE].concat(), "mpegts", "srt://127.0.0.1:PORT");
+        together("SRT with H.265", NetworkStream::SrtListen { port });
+    }
+}
+
+#[test]
+fn h265_over_rtmp_is_shown_with_its_sound() {
+    if ready_with("libx265", "rtmp") {
+        let port = free_port();
+        let _sending = sent_as(&H265, port, &AAC, "flv", "rtmp://127.0.0.1:PORT/live/telescope");
+        together("RTMP with H.265", NetworkStream::RtmpListen { port });
+    }
+}
+
+#[test]
+fn ten_bit_h265_is_turned_down_by_name() {
+    if ready_with("libx265", "srt") {
+        let port = free_port();
+        let ten: Vec<&str> = H265.iter().map(|&arg| if arg == "yuv420p" { "yuv420p10le" } else { arg }).collect();
+        let _sending = sent_as(&ten, port, &AAC, "mpegts", "srt://127.0.0.1:PORT");
+        let mut plugin = NetworkStreamPlugin::new(Arc::new(FfmpegMedia), Some(NetworkStream::SrtListen { port }));
+        let mut host = FakeHost::new();
+        plugin.setup(&mut host);
+        let source = host.stream_sources[0].clone();
+        let why = source.open_feed().err().expect("10-bit video isn't taken");
+        assert!(why.contains("H.265 with 10 bits"), "{why}");
+        assert!(source.waiting_text().contains("H.265 with 10 bits"), "{}", source.waiting_text());
     }
 }

@@ -542,6 +542,8 @@ impl<T: RepeatedItemTree> ModelChangeListener for RepeaterTracker<T> {
                 }
             } else {
                 c.0 = RepeatedInstanceState::Dirty;
+                // Telescope patch: the model comes out the same when it is read again, and then nothing else says this row has to be updated (see PATCH.txt)
+                self.is_dirty.set(true);
             }
         }
     }

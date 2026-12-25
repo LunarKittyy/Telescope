@@ -380,6 +380,20 @@ impl Control {
         self.phone_name.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// Goes on as if 1.6 seconds had passed since the phone said `once` holds.
+    #[cfg(test)]
+    pub(super) fn skip_ahead(&self, once: impl Fn(&Value) -> bool) {
+        let mut inner = self.lock();
+        while !inner.last.as_ref().is_some_and(|last| once(&last.to_state())) {
+            drop(inner);
+            std::thread::sleep(Duration::from_millis(1));
+            inner = self.lock();
+        }
+        let inner = &mut *inner;
+        inner.sent.values_mut().chain(&mut inner.tell_at).for_each(|at| *at -= Duration::from_millis(1600));
+        self.changed.notify_all();
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }

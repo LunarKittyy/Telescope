@@ -1,7 +1,7 @@
 //! core::motion against what the Python app did on the same pictures, and its own checks.
 
 use serde_json::Value;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::image::frame_rgb;
 use telescope_core::motion::*;
@@ -12,26 +12,31 @@ const H: usize = 360;
 const LEFT: [f64; 4] = [0.0, 0.0, 0.4, 1.0];
 const RIGHT: [f64; 4] = [0.6, 0.0, 1.0, 1.0];
 
-/// A grey room with a little texture (a hash of the pixel's place, as the fixtures make it), and a bright square at square_x if there is one.
+/// Which of eight values each byte of the grey room has: its texture (a hash of the pixel's place, as the fixtures make it), or 7 for the alpha.
+static TEXTURE: LazyLock<Vec<u8>> = LazyLock::new(|| {
+    (0..W * H * 4).map(|at| {
+        let (pixel, c) = (at / 4, at % 4);
+        // The fixtures' pictures are BGR, so the texture's first channel is the blue one
+        if c == 3 { 7 } else { ((((pixel * 3 + (2 - c)) as u64).wrapping_mul(2654435761) >> 7) % 7) as u8 }
+    }).collect()
+});
+
+/// The pixels of the last grey room made, since the next frame's are often the same.
+static LAST: LazyLock<Mutex<([u8; 8], Arc<Vec<u8>>)>> = LazyLock::new(Mutex::default);
+
+/// A grey room with a little texture, and a bright square at square_x if there is one.
 fn scene(brightness: f64, square_x: Option<usize>, size: usize) -> Frame {
-    let mut data = Vec::with_capacity(W * H * 4);
-    for y in 0..H {
-        for x in 0..W {
-            let mut px = [0u8; 4];
-            for (c, v) in px.iter_mut().take(3).enumerate() {
-                // The fixtures' pictures are BGR, so the texture's first channel is the blue one
-                let i = ((y * W + x) * 3 + (2 - c)) as u64;
-                let noise = ((i.wrapping_mul(2654435761) >> 7) % 7) as i64 - 3;
-                *v = (brightness + noise as f64).clamp(0.0, 255.0) as u8;
-            }
-            if square_x.is_some_and(|sx| (150..150 + size).contains(&y) && (sx..sx + size).contains(&x)) {
-                px[..3].fill(230);
-            }
-            px[3] = 255;
-            data.extend_from_slice(&px);
-        }
+    let values: [u8; 8] = std::array::from_fn(|n| if n == 7 { 255 } else { (brightness + n as f64 - 3.0).clamp(0.0, 255.0) as u8 });
+    let mut last = LAST.lock().unwrap();
+    if last.0 != values {
+        *last = (values, Arc::new(TEXTURE.iter().map(|n| values[*n as usize]).collect()));
     }
-    Frame::new(W as u32, H as u32, PixelFormat::Rgba, data)
+    let mut frame = Frame::new(0, 0, PixelFormat::Rgba, Vec::new());
+    (frame.width, frame.height, frame.data) = (W as u32, H as u32, last.1.clone());
+    if let Some(sx) = square_x {
+        frame = paint(&frame, 150..150 + size, sx..sx + size, 230);
+    }
+    frame
 }
 
 fn plain() -> Frame {

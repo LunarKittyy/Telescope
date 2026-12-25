@@ -140,9 +140,10 @@ export global Tips {
 // One key of a shortcut, as a small cap.
 component KeyCap inherits Rectangle {
     in property <string> text;
+    in property <bool> on-white;
     height: Theme.u(8);
     border-radius: Theme.r-handle;
-    background: Theme.card;
+    background: on-white ? Theme.raise : Theme.card;
     border-width: Theme.outline-w;
     border-color: Theme.outline;
     preferred-width: max(Theme.u(8), cap.preferred-width + Theme.u(4));
@@ -159,6 +160,16 @@ component KeyCap inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+}
+
+// Kind "badge". The keys of a shortcut, one cap each.
+export component KeyCaps inherits HorizontalLayout {
+    out property <string> control-kind: "badge";
+    in property <[string]> keys;
+    // On a surface as white as a cap: they are a step darker
+    in property <bool> on-white;
+    spacing: Theme.u(1);
+    for key in root.keys: KeyCap { text: key; on-white: root.on-white; }
 }
 
 // Kind "tip". What a tooltip draws: a name line (semibold, with the key caps of its shortcut on its right), then a detail line or two
@@ -219,10 +230,7 @@ export component TipBody inherits Rectangle {
                 padding-left: Theme.u(2);
                 // The caps' letters sit on the name's baseline
                 padding-top: Theme.u(0.5);
-                HorizontalLayout {
-                    spacing: Theme.u(1);
-                    for key in root.keys: KeyCap { text: key; }
-                }
+                KeyCaps { keys: root.keys; }
             }
         }
         if root.detail != "": more := Text {

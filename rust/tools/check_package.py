@@ -38,10 +38,10 @@ WINDOWS_FILES = (*SAVED_WINDOWS, "TelescopeDesktop.exe", "rnnoise.dll", "vcrunti
                  "unitycapture/UnityCaptureFilter64.dll", "unitycapture/UnityCaptureFilter32.dll", "unitycapture/LICENSE")
 WINDOWS_LIBRARIES = ("avcodec-", "avformat-", "avutil-", "swresample-", "swscale-")
 # What the app asks FFmpeg for (media/src/ffmpeg.rs, sound.rs and h264.rs), so a recipe change that drops one shows up here and not on someone's phone
-DECODERS = (b"h264", b"mjpeg", b"vp8", b"opus", b"aac", b"pcm_mulaw", b"pcm_alaw", b"png", b"webp", b"bmp")
+DECODERS = (b"h264", b"hevc", b"mjpeg", b"vp8", b"opus", b"aac", b"pcm_mulaw", b"pcm_alaw", b"png", b"webp", b"bmp")
 HARDWARE = {"linux": (b"vaapi", b"cuda"), "win32": (b"d3d11va", b"cuda")}
 # What network streams need (media/src/netfeed.rs): the demuxers it names and the protocols under them
-DEMUXERS = (b"rtsp", b"mpegts", b"flv", b"aac")
+DEMUXERS = (b"rtsp", b"mpegts", b"flv", b"aac", b"mov", b"matroska", b"h264", b"hevc")
 PROTOCOLS = ("tcp", "udp", "rtp", "rtmp", "srt")
 # FFmpeg's own dependency list adds this one (RTSP can tunnel over HTTP); the program only ever opens the ones it whitelists
 ALLOWED_EXTRA_PROTOCOLS = {"http"}

@@ -1,7 +1,19 @@
 //! Virtual cameras: v4l2loopback slots on Linux, the Windows 11 camera's shared memory and UnityCapture. The outputs crate implements these.
 
 use crate::frame::{Frame, PixelFormat};
+use crate::start::Look;
 use serde::{Deserialize, Serialize};
+
+/// How many virtual cameras streams can go to at once.
+pub const MAX_SLOTS: u32 = 4;
+
+/// How many cameras can stream at once. Those past the virtual cameras go out in the joined picture or through a plugin that sends streams on.
+pub const MAX_STREAMS: u32 = 9;
+
+/// Whether a stream's slot is no virtual camera. Each such stream has a number of its own.
+pub fn goes_nowhere(slot: u32) -> bool {
+    slot >= MAX_SLOTS
+}
 
 /// One virtual camera that's set up. Slot 0 is the one apps list as Telescope.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +52,12 @@ pub trait VideoOutput: Send {
     }
 }
 
+/// The start animation opening onto a stream's first pictures, on a camera whose wait screen drew it until then.
+pub trait Opening: Send {
+    /// `frame` as it is seen now, None once nothing covers it any more. Only for a frame that may be seen.
+    fn over(&mut self, frame: &Frame) -> Option<Frame>;
+}
+
 /// A job holding a virtual camera from a thread of its own (vcam._Held): start and stop from any thread. It lets go
 /// while a Released is alive and takes the camera back after, if it's still wanted.
 pub trait Held: Send + Sync {
@@ -59,6 +77,10 @@ pub trait WaitScreen: Held {
     fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool);
     /// An app reads the camera: send often enough to look alive.
     fn set_watched(&self, watched: bool);
+    /// A stream is about to open the camera. One that draws that stream's start holds it until then or until the start comes to nothing; stop() lets it go in any case.
+    fn make_way(&self) {
+        self.stop();
+    }
 }
 
 /// While alive, everything holding the virtual cameras while idle has let go (vcam.device_released), so a driver can
@@ -215,6 +237,12 @@ pub trait Outputs: Send + Sync {
     }
     /// The wait screen for slot's camera (vcam.WaitScreen). Not running until shown.
     fn wait_screen(&self, _slot: u32) -> Option<Box<dyn WaitScreen>> {
+        None
+    }
+    /// How far a start someone asked for has come (telescope_core::start's steps), for apps reading slot's camera to see: 1 begins it with that look (None: nothing is shown), 0 says it came to nothing.
+    fn start_step(&self, _slot: u32, _look: Option<&'static Look>, _step: usize) {}
+    /// Asked once slot's camera is open for a stream: what that start opens with, if one is under way.
+    fn opening(&self, _slot: u32) -> Option<Box<dyn Opening>> {
         None
     }
     /// A plain black picture held on the main camera, for when the Wait screen plugin is off: None where apps can open the camera without anything writing to it.

@@ -1,7 +1,7 @@
 // The card frame and its rows.
 
 import { Theme } from "../theme.slint";
-import { Icon, FocusRing, Button, IconButton, KeyFocus } from "basics.slint";
+import { Icon, FocusRing, TouchRing, Button, IconButton, KeyFocus } from "basics.slint";
 import { Icons } from "../icons.slint";
 import { Folds, Reveal, CardOrder } from "folds.slint";
 import { Switch } from "switch.slint";
@@ -124,6 +124,8 @@ export component Card inherits Rectangle {
     in property <string> tag;
     in property <string> tag-detail;
     in property <color> tag-tint: Theme.ink2;
+    // What it does to every camera, while there are several: the tooltip of the "All cameras" tag. Blank for no tag
+    in property <string> all-cameras;
     // A line of state at the right of the title row ("Sharing 1920 × 1080 as ..."), cut short with an ellipsis before it would push the title. `header-status-kind` is "ok", "warn", "err" or blank.
     in property <string> header-status;
     in property <string> header-status-kind;
@@ -266,6 +268,10 @@ export component Card inherits Rectangle {
                 reorderable: root.reorderable;
                 hovered-elsewhere: chip-touch.has-hover;
                 toggling => { person-folds(); }
+            }
+            if all-cameras != "": Rectangle {
+                width: cameras-tag.width;
+                cameras-tag := Tag { y: (parent.height - self.height) / 2; text: @tr("All cameras"); detail: root.all-cameras; tint: Theme.ink2; lift: 0phx; }
             }
             if tag != "": Rectangle {
                 width: header-tag.width;
@@ -416,6 +422,8 @@ export component Card inherits Rectangle {
         y: Theme.u(6) + Theme.row + Theme.u(5);
         height: root.height - self.y;
     }
+    // The bar's list of what's on went to this card
+    TouchRing { setting: fold-key == "" ? "" : "card:" + fold-key; outside: 0px; radius: Theme.r-card; }
 }
 
 // Kind "section": a small semibold title that splits a card into groups. No rule, no icon: the gap above it does the splitting.
@@ -508,9 +516,11 @@ export component RailRow inherits HorizontalLayout {
     in property <bool> changed;
     // Its name as text beside the icon, for a row whose icon alone says little (a lone switch row: SwitchRow)
     in property <bool> named;
+    // For a named row whose controls don't carry its name ("Reinstall", "Ready"): a screen reader reads it as text
+    in property <bool> read-name;
     // False for a row that is found by a marker of its own around it (a plugin's row), so the search never lists it twice
     in property <bool> searchable: true;
-    // A row of several lines: its icon sits on the first one instead of in the row's middle
+    // A row of several lines: its icon and name sit on the first one instead of in the row's middle
     in property <bool> icon-on-first-line;
     // Small labels right after the name ("Lab", "Limited"), each with its tooltip sentence and colour
     in property <[TagData]> tags;
@@ -557,7 +567,7 @@ export component RailRow inherits HorizontalLayout {
         name-text := Text {
             y: -lift;
             width: parent.width;
-            height: parent.height;
+            height: icon-on-first-line ? Theme.row : parent.height;
             text: label;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -565,11 +575,12 @@ export component RailRow inherits HorizontalLayout {
             color: enabled ? Theme.ink2 : Theme.dis;
             vertical-alignment: center;
             overflow: elide;
-            // The row is named by it already
+            // The row's control says it already, or the rectangle below does
             accessible-role: none;
             property <bool> cut: self.preferred-width > self.width + 0.5px;
             if tip != "" || cut: Tip { says: tip; detail: tip-detail; hint: tip-hint; cut: name-text.cut ? label : ""; inert: true; }
         }
+        if read-name: Rectangle { accessible-role: text; accessible-label: label; }
     }
     if named && tags.length > 0: HorizontalLayout {
         spacing: Theme.u(2);

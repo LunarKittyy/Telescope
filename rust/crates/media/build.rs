@@ -1,5 +1,6 @@
 // `ffmpeg` is set wherever this build links FFmpeg: always on Linux and macOS, on Windows with the ffmpeg-windows feature
 fn main() {
+    println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rustc-check-cfg=cfg(ffmpeg)");
     println!("cargo::rustc-check-cfg=cfg(surfaces)");
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();

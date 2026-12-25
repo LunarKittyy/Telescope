@@ -1,5 +1,5 @@
 //! The preview plugin: the video stage in the middle of the window and the camera button under it. The frames
-//! themselves are drawn by the window (preview.rs); this keeps what the stage says and the toolbar.
+//! themselves are drawn by the window (preview.rs); this keeps what the stage says and the preview bar.
 
 use serde_json::{json, Value};
 use telescope_core::i18n::{n_, tr};
@@ -91,27 +91,44 @@ pub struct Preview {
     window_hidden: bool,
     /// The Skeleton button, and the people it draws.
     skeleton: bool,
-    smooth: bool,
-    /// When the shown stream was last too much for the computer, and one frame in how many the card is painted for it meanwhile.
-    slow_at: Option<(u64, u32)>,
+    /// When the shown stream was last too much for the computer.
+    slow_at: Option<u64>,
+    /// One frame in how many the preview shows, 0 for every one.
+    sparse: u32,
     people: Vec<Person>,
     /// A click focuses there, and a drag pans (FrameLabel).
     pickable: bool,
     pannable: bool,
     press: Option<Press>,
+    /// How far a start has come: 0 none, 1 the phone is asked, 2 its camera opens, 3 the first picture is on its way, -1 it failed.
+    start_step: i32,
+    /// It takes long enough to say what it waits for.
+    start_slow: bool,
 }
 
-/// How long the card is painted less often after the stream was last too much, so it can't switch back and forth.
+/// How long a start goes on without a word.
+const QUIET_START_MS: u64 = 2000;
+const START_TIMER: &str = "start-slow";
+
+/// How long the preview shows about ten pictures a second after the stream was last too much, so it can't switch back and forth.
 const SPARSE_FOR_NS: u64 = 30_000_000_000;
 
 impl Preview {
-    /// Whether the shown stream, at `fps`, is too much for the computer with nothing lighter left to do: what the preview costs then goes to the camera.
-    fn note_slow(&mut self, host: &mut dyn Host, slow: bool, fps: u32, now: u64) {
-        let before = self.slow_at.map(|s| s.1);
-        self.slow_at = if slow { Some((now, crate::preview::sparse(fps))) } else { self.slow_at.filter(|(at, _)| now.saturating_sub(*at) < SPARSE_FOR_NS) };
-        let every = self.slow_at.map(|s| s.1);
-        if every != before {
-            host.set_ui_props("card", &json!({"sparse": every.unwrap_or(0)}));
+    /// Every second frame while `halved` (Effort's first step), about ten a second while the shown stream, at `fps`, is too much for the computer
+    /// with nothing lighter left to do (`slow`): what the preview costs then goes to the camera.
+    fn pace(&mut self, host: &mut dyn Host, slow: bool, halved: bool, fps: u32, now: u64) {
+        self.slow_at = if slow { Some(now) } else { self.slow_at.filter(|at| now.saturating_sub(*at) < SPARSE_FOR_NS) };
+        let every = match (self.slow_at, halved) {
+            (Some(_), _) => crate::preview::sparse(fps),
+            (None, true) => crate::preview::sparse(fps).min(2),
+            (None, false) => 0,
+        };
+        self.show_every(host, every);
+    }
+
+    fn show_every(&mut self, host: &mut dyn Host, every: u32) {
+        if std::mem::replace(&mut self.sparse, every) != every {
+            host.set_ui_props("card", &json!({"sparse": every}));
         }
     }
 
@@ -129,7 +146,7 @@ impl Preview {
         tr(WAITING_TEXT)
     }
 
-    /// The stage and toolbar as they are now; clear drops the frame the window drew (_clear).
+    /// The stage and preview bar as they are now; clear drops the frame the window drew (_clear).
     fn render(&self, host: &mut dyn Host, clear: bool) {
         let camera_on = host.is_camera_on();
         let (can, why) = host.can_turn_camera_off();
@@ -154,6 +171,14 @@ impl Preview {
             "popout": self.popout,
             "popout-asks": self.popout_asks,
             "stream-gen": self.stream_gen,
+            "start-step": self.start_step,
+            "start-text": match self.start_step {
+                -1 => tr("Couldn't start streaming"),
+                1 if self.start_slow => tr("Waiting for camera"),
+                2 if self.start_slow => tr("Camera is opening"),
+                3 if self.start_slow => tr("Waiting for the first picture"),
+                _ => String::new(),
+            },
         });
         if clear || self.hidden {
             props["has-frame"] = json!(false);
@@ -235,12 +260,11 @@ impl Preview {
         host.schedule_save();
     }
 
-    /// Saved settings or the plugins' start reached the toolbar: a button vision can't back goes off.
+    /// Saved settings or the plugins' start reached the preview bar: a button vision can't back goes off.
     fn settle(&mut self, host: &mut dyn Host) {
         self.skeleton &= Self::skeleton_there(host);
         self.sync_skeleton_demand(host);
         self.show_skeleton(host);
-        self.show_smooth(host);
         self.show_boxes(host);
     }
 
@@ -256,22 +280,12 @@ impl Preview {
         host.schedule_save();
     }
 
-    fn toggle_smooth(&mut self, host: &mut dyn Host) {
-        self.smooth = !self.smooth;
-        self.show_smooth(host);
-        host.schedule_save();
-    }
-
-    fn show_smooth(&self, host: &mut dyn Host) {
-        host.set_ui_props("card", &json!({"smooth-on": self.smooth, "reset-shown": self.reset_shown()}));
-    }
-
     /// Preview keeps nothing through a Reset. Hide, Camera and Pop out aren't settings.
     fn reset_shown(&self) -> bool {
         off_default(&self.get_config(), &Preview::default().get_config(), &[])
     }
 
-    /// Lens outlines, Skeleton and Smooth back to off. The picture, the camera and the phone stay as they are.
+    /// Lens outlines and Skeleton back to off. The picture, the camera and the phone stay as they are.
     fn reset(&mut self, host: &mut dyn Host) {
         let cfg = reset_config(&self.get_config(), &Preview::default().get_config(), &[]);
         if self.set_config(&cfg).is_ok() {
@@ -279,7 +293,6 @@ impl Preview {
             self.people.clear();
             self.show_boxes(host);
             self.show_skeleton(host);
-            self.show_smooth(host);
             host.schedule_save();
         }
     }
@@ -453,9 +466,16 @@ impl Plugin for Preview {
                 let shown = host.focused_source_id().unwrap_or_default();
                 let source = snapshot.sources.iter().find(|s| s.source_id == shown);
                 let slow = source.is_some_and(|s| s.out_of_room(&snapshot.app.effort));
-                return self.note_slow(host, slow, source.map_or(0, |s| s.target_fps), telescope_core::time::monotonic_ns());
+                return self.pace(host, slow, snapshot.app.effort.preview_halved, source.map_or(0, |s| s.target_fps), telescope_core::time::monotonic_ns());
             }
             Event::CameraOnChanged { .. } | Event::MicChanged { .. } => {}
+            Event::StreamStartBegan => {
+                (self.start_step, self.start_slow) = (1, false);
+                host.schedule(QUIET_START_MS, START_TIMER);
+            }
+            Event::StreamCameraOpening if self.start_step == 1 => self.start_step = 2,
+            Event::TimerFired { owner, token } if owner == "preview" && token == START_TIMER => self.start_slow = true,
+            Event::StreamStartFailed => self.start_step = if host.is_streaming() { 0 } else { -1 },
             Event::FocusPointAvailable { available } => {
                 self.pickable = *available;
                 return self.show_cursor(host);
@@ -504,15 +524,16 @@ impl Plugin for Preview {
 
     fn on_stream_start(&mut self, host: &mut dyn Host, _stream: &telescope_core::plugin::StreamInfo) {
         self.stream_gen += 1;
+        self.start_step = 3;
         self.render(host, true);
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.press = None;
+        self.start_step = 0;
         self.people.clear();
-        if self.slow_at.take().is_some() {
-            host.set_ui_props("card", &json!({"sparse": 0}));
-        }
+        self.slow_at = None;
+        self.show_every(host, 0);
         self.render(host, true);
         self.show_cursor(host);
         self.show_skeleton(host);
@@ -533,7 +554,6 @@ impl Plugin for Preview {
             "popout-closed" => self.popout_closed(host),
             "lenses-clicked" => self.toggle_lenses(host),
             "skeleton-clicked" => self.set_skeleton(host, !self.skeleton),
-            "smooth-clicked" => self.toggle_smooth(host),
             "reset-clicked" => self.reset(host),
             "view-pointer" => {
                 let n = |i: usize| event.args.get(i).and_then(Value::as_f64).unwrap_or(0.0);
@@ -562,19 +582,13 @@ impl Plugin for Preview {
     }
 
     fn get_config(&self) -> Value {
-        let mut cfg = json!({"lens_boxes": self.lens_boxes, "skeleton": self.skeleton});
-        // Python has no such setting, so its settings files stay as they were unless someone turns this on
-        if self.smooth {
-            cfg["smooth"] = json!(true);
-        }
-        cfg
+        json!({"lens_boxes": self.lens_boxes, "skeleton": self.skeleton})
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         self.lens_boxes = cfg.get("lens_boxes") == Some(&Value::Bool(true));
         // Whether vision can back it comes in settle, which has the host
         self.skeleton = cfg.get("skeleton") == Some(&Value::Bool(true));
-        self.smooth = cfg.get("smooth") == Some(&Value::Bool(true));
         Ok(())
     }
 
@@ -880,40 +894,36 @@ mod tests {
     }
 
     #[test]
-    fn smooth_is_off_until_clicked_and_comes_back_after_a_restart() {
-        let (mut p, mut host) = ready();
-        assert_eq!(card(&host)["smooth-on"], false);
-        assert_eq!(p.get_config(), json!({"lens_boxes": false, "skeleton": false}), "nothing new in the file until it's used");
-        click(&mut p, &mut host, "smooth-clicked");
-        assert_eq!(card(&host)["smooth-on"], true);
-        assert_eq!(host.calls.iter().filter(|c| *c == "schedule_save").count(), 1, "saved when it's clicked");
-        let saved = p.get_config();
-        assert_eq!(saved["smooth"], true);
-
-        let (mut next, mut host) = ready();
-        next.set_config(&saved).unwrap();
-        next.on_profile_applied(&mut host);
-        assert_eq!(card(&host)["smooth-on"], true);
-        next.set_config(&json!({})).unwrap();
-        next.on_profile_applied(&mut host);
-        assert_eq!(card(&host)["smooth-on"], false);
+    fn a_settings_file_that_still_has_smooth_in_it_loads_without_it() {
+        for on in [true, false] {
+            let (mut p, mut host) = ready();
+            p.set_config(&json!({"lens_boxes": true, "skeleton": false, "smooth": on})).unwrap();
+            p.on_profile_applied(&mut host);
+            assert_eq!(p.get_config(), json!({"lens_boxes": true, "skeleton": false}));
+        }
     }
 
     #[test]
-    fn the_card_is_painted_less_while_the_computer_is_behind_and_for_a_while_after() {
+    fn the_preview_shows_every_frame_until_the_computer_is_behind_and_again_a_while_after() {
         let (mut p, mut host) = ready();
         let sparse = |host: &FakeHost| card(host)["sparse"].as_u64().unwrap_or(0);
-        p.note_slow(&mut host, false, 30, 0);
+        p.pace(&mut host, false, false, 30, 0);
         assert_eq!(sparse(&host), 0);
-        p.note_slow(&mut host, true, 60, 1);
+        p.pace(&mut host, false, true, 60, 1);
+        assert_eq!(sparse(&host), 2, "every second one first");
+        p.pace(&mut host, false, true, 15, 1);
+        assert_eq!(sparse(&host), 1, "never under ten a second");
+        p.pace(&mut host, true, true, 60, 1);
         assert_eq!(sparse(&host), 6);
-        p.note_slow(&mut host, true, 30, 2);
+        p.pace(&mut host, true, true, 30, 2);
         assert_eq!(sparse(&host), 3, "ten a second at any rate");
-        p.note_slow(&mut host, false, 30, SPARSE_FOR_NS + 1);
+        p.pace(&mut host, false, true, 30, SPARSE_FOR_NS + 1);
         assert_eq!(sparse(&host), 3);
-        p.note_slow(&mut host, false, 30, SPARSE_FOR_NS + 2);
+        p.pace(&mut host, false, true, 30, SPARSE_FOR_NS + 2);
+        assert_eq!(sparse(&host), 2);
+        p.pace(&mut host, false, false, 30, SPARSE_FOR_NS + 3);
         assert_eq!(sparse(&host), 0);
-        p.note_slow(&mut host, true, 30, SPARSE_FOR_NS + 3);
+        p.pace(&mut host, true, true, 30, SPARSE_FOR_NS + 4);
         p.on_stream_stop(&mut host);
         assert_eq!(sparse(&host), 0);
     }
@@ -1125,20 +1135,19 @@ mod tests {
     }
 
     #[test]
-    fn reset_turns_the_three_buttons_off_and_leaves_the_picture_and_camera_alone() {
+    fn reset_turns_the_two_buttons_off_and_leaves_the_picture_and_camera_alone() {
         let (mut p, mut host) = skeleton_card(vision::READY);
         assert_eq!(card(&host)["reset-shown"], false);
         click(&mut p, &mut host, "toggle");
         click(&mut p, &mut host, "toggle");
         click(&mut p, &mut host, "lenses-clicked");
         click(&mut p, &mut host, "skeleton-clicked");
-        click(&mut p, &mut host, "smooth-clicked");
         assert_eq!(card(&host)["reset-shown"], true);
         click(&mut p, &mut host, "toggle");
         host.calls.clear();
         click(&mut p, &mut host, "reset-clicked");
         let c = card(&host);
-        assert_eq!((c["lenses-on"].as_bool(), c["skeleton-on"].as_bool(), c["smooth-on"].as_bool(), c["reset-shown"].as_bool()), (Some(false), Some(false), Some(false), Some(false)));
+        assert_eq!((c["lenses-on"].as_bool(), c["skeleton-on"].as_bool(), c["reset-shown"].as_bool()), (Some(false), Some(false), Some(false)));
         assert_eq!(p.get_config(), Preview::default().get_config());
         assert!(p.hidden, "Hide is not a setting");
         assert!(host.calls.iter().any(|c| c == "want_people Preview skeleton false"));

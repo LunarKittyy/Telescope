@@ -23,13 +23,13 @@ class UdpVideoTest {
         }.array()
     }
 
-    private class Session(authorized: () -> Boolean = { true }, timeoutMs: Long = 2000L) : java.io.Closeable {
+    private class Session(authorized: () -> Boolean = { true }, timeoutMs: Long = 2000L, requestKeyFrame: () -> Unit = {}) : java.io.Closeable {
         val desktop = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress())
         private val listener = java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())
         private val session = java.net.Socket(java.net.InetAddress.getLoopbackAddress(), listener.localPort)
         val client = UdpVideoClient(listener.accept(),
             java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), desktop.localPort),
-            stillAuthorized = authorized, feedbackTimeoutMs = timeoutMs, requestKeyFrame = {})
+            stillAuthorized = authorized, feedbackTimeoutMs = timeoutMs, requestKeyFrame = requestKeyFrame)
         private val hello = client.hello()
         private val key = java.util.Base64.getDecoder().decode(Regex("\"key\":\"([^\"]+)\"").find(hello)!!.groupValues[1])
         private val port = Regex("\"port\":(\\d+)").find(hello)!!.groupValues[1].toInt()
@@ -64,6 +64,43 @@ class UdpVideoTest {
             assertFalse(session.runner.isAlive)
             assertFalse(session.client.hasActiveViewer())
         }
+    }
+
+    @Test
+    fun `lost reports alone ask for no keyframe, but a link that went quiet both ways does once it's back`() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        Session(requestKeyFrame = { asked.incrementAndGet() }).use { session ->
+            session.hello()
+            Thread.sleep(UdpVideoClient.QUIET_MS + 50)
+            session.tell(byteArrayOf(UdpWire.HELLO))
+            Thread.sleep(50)
+            assertEquals(0, asked.get())
+            Thread.sleep(UdpVideoClient.QUIET_MS + 50)
+            repeat(3) { session.tell(byteArrayOf(UdpWire.HELLO, UdpWire.KNOCK)) }
+            val deadline = System.nanoTime() + 1_000_000_000L
+            while (asked.get() == 0 && System.nanoTime() < deadline) Thread.sleep(5)
+            Thread.sleep(20)
+            assertEquals(1, asked.get())
+        }
+    }
+
+    @Test
+    fun `spare data follows each piece by the same time, however long the frame takes`() {
+        var now = 0L
+        val queue = UdpSendQueue(clock = { now })
+        val frame = UdpFrame(1, ByteArray(20 * UdpWire.MAX_PAYLOAD), key = true)
+        val due = ArrayList<Pair<Int, Long>>()
+        for (index in 0 until frame.count) {
+            now = index.toLong()
+            queue.offerSpare(frame, index, 1.0)
+            (queue.due() as UdpJob.Spare?)?.let { due.add(it.group to now) }
+        }
+        assertEquals((0 until frame.count - UdpVideoClient.SPARE_AFTER_MS.toInt()).map { it to it + UdpVideoClient.SPARE_AFTER_MS }, due)
+        // Half as many: each covers two pieces and follows the last of them
+        val half = UdpSendQueue(clock = { now })
+        for (index in 0 until frame.count) half.offerSpare(frame, index, 0.5)
+        now += UdpVideoClient.SPARE_AFTER_MS
+        assertEquals((0 until 10).map { it to 10 }, generateSequence { half.due() as UdpJob.Spare? }.map { it.group to it.groups }.toList())
     }
 
     @Test
@@ -228,6 +265,28 @@ class UdpVideoTest {
     }
 
     @Test
+    fun `spare data gives back any one piece of its group`() {
+        val data = ByteArray(5 * UdpWire.MAX_PAYLOAD + 77) { (it * 7).toByte() }
+        val frame = UdpFrame(9, data, true)
+        val out = ByteArray(UdpWire.HEADER + UdpWire.SPARE_HEADER + UdpWire.MAX_PAYLOAD) { 1 }  // what the last datagram left behind
+        for (groups in listOf(1, 2, 6)) for (group in 0 until groups) {
+            val length = UdpWire.writeSpare(frame, group, groups, out)
+            val head = ByteBuffer.wrap(out, 0, length)
+            assertEquals(listOf(9, group, 6, 3, groups), listOf(head.int, head.short.toInt(), head.short.toInt(), head.get().toInt(), head.short.toInt()))
+            for (lost in group until frame.count step groups) {
+                val made = out.copyOfRange(UdpWire.HEADER + UdpWire.SPARE_HEADER, length)
+                var size = ByteBuffer.wrap(out).getShort(UdpWire.HEADER + 2).toInt()
+                for (index in group until frame.count step groups) if (index != lost) {
+                    val piece = data.copyOfRange(index * UdpWire.MAX_PAYLOAD, minOf(data.size, (index + 1) * UdpWire.MAX_PAYLOAD))
+                    size = size xor piece.size
+                    piece.forEachIndexed { i, b -> made[i] = (made[i].toInt() xor b.toInt()).toByte() }
+                }
+                assertArrayEquals(data.copyOfRange(lost * UdpWire.MAX_PAYLOAD, minOf(data.size, (lost + 1) * UdpWire.MAX_PAYLOAD)), made.copyOf(size))
+            }
+        }
+    }
+
+    @Test
     fun `live frames and repairs use the same buffer and send only their fragment bytes`() {
         val frame = UdpFrame(7, ByteArray(3000) { (it % 251).toByte() }, key = true)
         val parts = mutableListOf<ByteArray>()
@@ -326,7 +385,10 @@ class UdpVideoTest {
         while (keyAsks.get() == 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
         assertEquals(1, keyAsks.get())
 
-        session.close()  // the desktop went away
+        session.close()  // a phone on another network loses this connection, and goes on
+        Thread.sleep(UdpVideoClient.KEEPALIVE_MS + 200)
+        assertEquals(true, runner.isAlive)
+        tell(byteArrayOf(UdpWire.BYE))  // the desktop went away
         runner.join(5000)
         assertEquals(false, runner.isAlive)
         desktop.close(); server.close()

@@ -264,6 +264,7 @@
         },
         "layouts": [],
         "on": true,
+        "pick_shows": false,
         "transition": {
           "ease": "springy",
           "kind": "glide",

@@ -472,7 +472,7 @@ fn drain_phone_stops_is_bounded() {
 #[test]
 fn wake_progress_updates_status_while_waking() {
     let r = waking("wake-progress");
-    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("Phone's camera is opening... (3s)".into()));
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("Phone's camera is opening... (3s)".into(), false));
     r.pump();
     assert_eq!(r.text("status"), "Phone's camera is opening... (3s)");
     r.link.hold_wakes(false);
@@ -483,13 +483,13 @@ fn wake_progress_ignores_a_stale_or_cancelled_wake() {
     let r = waking("wake-progress-stale");
     let id = wake_id(&r);
     let before = r.text("status");
-    r.answers("pixel", Run::Wake(id - 1), Answer::WakeProgress("stale tick".into()));
+    r.answers("pixel", Run::Wake(id - 1), Answer::WakeProgress("stale tick".into(), false));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.w.toggle_stream();
     r.pump();
     let before = r.text("status");
-    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("too late".into()));
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("too late".into(), false));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.link.hold_wakes(false);
@@ -554,7 +554,7 @@ fn a_critically_hot_phone_says_the_smaller_size_until_it_cools() {
     r.phone_says("pixel", hot(15));
     r.pump();
     let banner = r.banner("heat:pixel").expect("a banner");
-    assert_eq!(banner["title"], "The phone is very hot");
+    assert_eq!(banner["title"], "Pixel is very hot");
     assert_eq!(banner["text"], "Streaming at 1280 × 720 and 15 fps until the phone cools down.");
     r.phone_says("pixel", hot(0)); // asked for 15 fps or less: only the size dropped
     r.pump();
@@ -570,7 +570,7 @@ fn a_phone_paused_for_heat_says_so_until_it_resumes() {
     r.phone_says("pixel", state_with(json!({"heat_paused": true})));
     r.pump();
     let banner = r.banner("heat:pixel").expect("a banner");
-    assert_eq!(banner["title"], "The phone is very hot");
+    assert_eq!(banner["title"], "Pixel is very hot");
     assert_eq!(banner["text"], "The camera is paused and the picture is frozen until the phone cools down.");
     r.phone_says("pixel", state_with(json!({})));
     r.pump();
@@ -586,7 +586,7 @@ fn heat_that_comes_mid_stream_shows_and_goes_with_the_regular_check() {
         r.pump();
     };
     answer(session_id, state_with(json!({"heat_width": 1280, "heat_height": 720, "heat_fps": 15})));
-    assert_eq!(r.banner("heat:pixel").expect("a banner")["title"], "The phone is very hot");
+    assert_eq!(r.banner("heat:pixel").expect("a banner")["title"], "Pixel is very hot");
     answer(session_id + 1, state_with(json!({}))); // an answer for a stream that's gone changes nothing
     assert!(r.banner("heat:pixel").is_some());
     answer(session_id, state_with(json!({})));

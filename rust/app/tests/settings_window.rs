@@ -107,6 +107,43 @@ fn a_section_hears_when_its_tab_comes_on_screen() {
 }
 
 #[test]
+fn settings_open_where_they_were_left_after_the_tray_put_them_away() {
+    let (r, win, _) = opened("settings-put-away", vec![("one", "general"), ("two", "video")]);
+    win.show_tab("video");
+    win.ui.hide().unwrap();
+    drop(win);
+    telescope_shell::asleep::there_and_back(&r.w).unwrap();
+    assert!(settings::current().is_none(), "the window went too");
+    settings::open(&r.w, "");
+    assert_eq!(settings::current().expect("built again").current_tab(), "video");
+    settings::forget();
+}
+
+#[test]
+fn escape_closes_the_window_unless_something_in_it_takes_the_key() {
+    let (r, win, heard) = opened("settings-escape", vec![("one", "general")]);
+    let there = || win.ui.window().is_visible();
+    win.ui.invoke("focus-search", &[]).unwrap();
+    typed(&win, "z");
+    press(&win, Key::Escape);
+    assert!(there() && text(&win, "query").is_empty(), "the search box empties first");
+    win.ui.set_property("asking", SValue::Bool(true)).unwrap();
+    r.pump();
+    press(&win, Key::Escape);
+    assert!(there(), "a question takes it as a no");
+    r.until("the question goes", |_| win.ui.get_property("asking") == Ok(SValue::Bool(false)));
+    win.ui.window().dispatch_event(WindowEvent::KeyPressRepeated { text: Key::Escape.into() });
+    assert!(there(), "a key still held from that closes nothing");
+    heard.lock().unwrap().clear();
+    press(&win, Key::Escape);
+    assert!(!there());
+    assert!(heard.lock().unwrap().iter().any(|h| h == "one hidden"), "{:?}", heard.lock().unwrap());
+    settings::open(&r.w, "");
+    assert!(there(), "and it opens again");
+    settings::forget();
+}
+
+#[test]
 fn a_section_that_cant_refresh_switches_its_plugin_off_and_the_window_carries_on() {
     let (r, win, heard) = opened("settings-cant-refresh", vec![("broken", "general"), ("fine", "general")]);
     assert!(shown(&heard).is_empty(), "the plugin is off after its first panic");
@@ -162,7 +199,7 @@ impl Plugin for Menu {
         PluginInfo { name: "keys".into(), ..Default::default() }
     }
     fn setup(&mut self, host: &mut dyn Host) {
-        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), text: "Ctrl+M: Mute".into() }]));
+        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), text: "Ctrl+M: Mute".into(), value: String::new() }]));
     }
     fn on_ui(&mut self, _host: &mut dyn Host, event: &UiEvent) {
         self.0.lock().unwrap().push(format!("{} {} {}", event.ui, event.callback, event.args[0]));
@@ -238,5 +275,24 @@ fn a_shortcut_is_added_with_the_keyboard_alone() {
     press(&win, Key::Return);
     done(&win);
     assert!(control("Show or hide Telescope").is_some());
+    settings::forget();
+}
+
+/// Shift+Tab goes from the question itself round to its last button, and from there to Cancel.
+#[test]
+fn shift_tab_walks_a_question_backwards() {
+    let r = Rig::with("settings-question-back", |_, _| Vec::new());
+    settings::forget();
+    settings::open(&r.w, "general");
+    let win = settings::current().expect("the settings window");
+    let done = || { r.skip(600); telescope_shell::offscreen::draw(win.ui.window(), 1000.0, 700.0, 1.0); };
+    win.ui.invoke("reset-all", &[]).unwrap();
+    done();
+    assert!(win.modal());
+    for key in [Key::Backtab, Key::Backtab, Key::Return] {
+        press(&win, key);
+        done();
+    }
+    assert!(!win.modal(), "Cancel had the focus");
     settings::forget();
 }

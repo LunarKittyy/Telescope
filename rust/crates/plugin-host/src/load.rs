@@ -1,9 +1,10 @@
 //! Making plugins out of installed packages: the plugin_loader.load and load_enabled half that runs code.
 
 use crate::guest::{GuestPlugin, HostCalls, PluginContext};
-use crate::lua::LuaGuest;
+use crate::lua::{LuaGuest, HOOK_LIMIT};
 use crate::package::{capped, Installed, PluginFolder};
 use crate::text::tr;
+use std::time::Duration;
 use telescope_core::services::{PluginProblem, PluginProblems};
 use telescope_core::Plugin;
 
@@ -20,10 +21,16 @@ pub fn load(plugin: &Installed, lang: &str) -> Result<LuaPlugin, String> {
 
 /// load() for a plugin whether or not it's switched on (the test harness, a plugin being written).
 pub fn load_unchecked(plugin: &Installed, lang: &str) -> Result<LuaPlugin, String> {
+    load_limited(plugin, lang, HOOK_LIMIT)
+}
+
+/// The same with another limit for each hook.
+pub(crate) fn load_limited(plugin: &Installed, lang: &str, limit: Duration) -> Result<LuaPlugin, String> {
     let mut context = PluginContext::new(plugin.info(), &plugin.folder, plugin.permissions.clone());
     context.set_language(lang);
     context.snapshot_modules();
     let guest = LuaGuest::load(&mut HostCalls::new(&mut context, None), &plugin.main)?;
+    guest.set_hook_limit(limit);
     Ok(GuestPlugin::new(context, guest))
 }
 

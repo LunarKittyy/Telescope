@@ -504,24 +504,53 @@ impl ItemRc {
             .window_adapter()
             .is_none_or(|adapter| adapter.renderer().supports_transformations());
 
-        let mut ancestors = Vec::new();
-        let mut cur = self.parent_item(ParentItemTraversalMode::StopAtPopups);
-        while let Some(ancestor) = cur {
-            cur = ancestor.parent_item(ParentItemTraversalMode::StopAtPopups);
-            ancestors.push(ancestor);
+        // Telescope patch: what the ancestors say, from the inside out. Counting a reference to the item tree up and down for every single one took longer
+        // than the rest together
+        let mut ancestors: Vec<(LogicalRect, bool, Option<ItemTransform>)> = Vec::with_capacity(64);
+        let mut inside = self.clone();
+        loop {
+            let comp_ref_pin = vtable::VRc::borrow_pin(&inside.item_tree);
+            let nodes = crate::item_tree::ItemTreeNodeArray::new(&comp_ref_pin);
+            let mut seen = |index: u32| {
+                let clips = comp_ref_pin.as_ref().get_item_ref(index).as_ref().clips_children();
+                let children_transform = supports_transformations
+                    .then(|| ItemRc::new(inside.item_tree.clone(), index).children_transform())
+                    .flatten();
+                let geometry = comp_ref_pin.as_ref().item_geometry(index);
+                ancestors.push((geometry, clips, children_transform));
+            };
+            // The first round starts at the item itself, which isn't its own ancestor
+            if inside != *self {
+                seen(inside.index);
+            }
+            let mut root = inside.index;
+            while let Some(parent_index) = nodes.parent(root) {
+                root = parent_index;
+                seen(root);
+            }
+            // From a repeater's row on to what the repeater is in, and no further than a popup
+            let root = ItemRc::new(inside.item_tree.clone(), root);
+            match root.parent_item(ParentItemTraversalMode::StopAtPopups) {
+                Some(above) => inside = above,
+                None => break,
+            }
         }
 
         // `transform` maps the ancestor's parent's space to window coordinates; each step
         // composes before the accumulated chain, like in `local_to_window_transform`.
         let mut clip = LogicalRect::from_size((crate::Coord::MAX, crate::Coord::MAX).into());
         let mut transform = ItemTransform::identity();
-        for ancestor in ancestors.iter().rev() {
-            if ancestor.borrow().as_ref().clips_children() {
-                let ancestor_geom =
-                    transform.outer_transformed_rect(&ancestor.geometry().cast()).cast();
+        for (geometry, clips, children_transform) in ancestors.into_iter().rev() {
+            if clips {
+                let ancestor_geom = transform.outer_transformed_rect(&geometry.cast()).cast();
                 clip = ancestor_geom.intersection(&clip).unwrap_or_default();
             }
-            transform = ancestor.step_transform(supports_transformations).then(&transform);
+            let origin = geometry.origin.to_vector().cast();
+            let mut step = ItemTransform::translation(origin.x, origin.y);
+            if let Some(children_transform) = children_transform {
+                step = children_transform.then(&step);
+            }
+            transform = step.then(&transform);
         }
 
         let geometry = transform.outer_transformed_rect(&self.geometry().cast()).cast();

@@ -644,6 +644,8 @@ fn a_tip_of_a_control_in_a_dialog_draws_over_the_dialog() {
     w.set_global_property("WindowBox", "width", Value::Number(420.0)).unwrap();
     w.set_global_property("WindowBox", "height", Value::Number(330.0)).unwrap();
     w.show().unwrap();
+    // Past the dialog's fade-in: a window that comes out of its file is up before that ends
+    wait(&w, 400);
     let before = draw(&w);
     draw(&w);
     // The dialog's button sits under its title, inside its padding

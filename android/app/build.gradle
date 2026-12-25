@@ -101,10 +101,11 @@ tasks.withType(Test).configureEach {
     useJUnitPlatform()
     // Many tests wait on real sockets and clocks, so two processes finish in about half the time
     maxParallelForks = 2
-    // LensFixtureTest and StateExampleTest read these: a change there has to run the tests again
-    inputs.file(rootProject.file('../docs/lenses.json')).withPropertyName('lenses')
-    inputs.file(rootProject.file('../docs/state.json')).withPropertyName('stateExample')
+    // Tests read the shared examples in docs/: a change there has to run them again
+    inputs.files(rootProject.fileTree('../docs') { include '*.json' }).withPropertyName('sharedExamples')
     environment 'UPDATE_STATE_EXAMPLE', System.getenv('UPDATE_STATE_EXAMPLE') ?: ''
-    // LensResetTest reads it
-    inputs.file(rootProject.file('../docs/lens-reset.json')).withPropertyName('lensReset')
+    // LookTokensTest and AccessorySessionTest read these
+    inputs.file(rootProject.file('../rust/crates/ui-kit/ui/theme.slint')).withPropertyName('desktopTheme')
+    inputs.file(rootProject.file('tools/gen_look.py')).withPropertyName('lookScript')
+    inputs.file(rootProject.file('../rust/crates/link/src/aoa/mod.rs')).withPropertyName('desktopUsbLink')
 }

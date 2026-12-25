@@ -2160,3 +2160,115 @@ fn a_stopped_stream_leaves_nothing_locked_by_overdrive() {
     assert_eq!(r.sent(), Vec::<Value>::new());
     assert_eq!(r.cam.get_config()["exp_manual"], true);
 }
+
+/// A camera with Telescope's camera API, as its source tells it: an aperture, a torch and two controls of its own.
+fn api_camera(aperture: f64, night_light: i64) -> Value {
+    let mut state = other_app();
+    for (key, value) in [
+        ("missing_controls", json!(["lens_choice", "stabilization", "anti_flicker", "low_light", "black_level_lock", "noise_reduction", "sharpening", "tint", "iso"])),
+        ("exposure_halves", json!(false)), ("aperture_stops", json!([1.8, 2.8, 4.0])), ("aperture", json!(aperture)), ("disabled", json!([])), ("refused_text", json!("")),
+        ("own_controls", json!([{"name": "nightLight", "label": "Night light", "unit": "%", "disabled": false, "value": night_light, "min": 0, "max": 100, "step": 5, "decimals": 0},
+                                {"name": "mode", "label": "Mode", "unit": "", "disabled": true, "value": "day", "options": ["night", "day"]}])),
+    ] {
+        state[key] = value;
+    }
+    state
+}
+
+fn api_polled(state: Value) -> Event {
+    Event::PhonePolled { source_id: "network:1".into(), session: 1, shown: true, state }
+}
+
+#[test]
+fn a_cameras_aperture_is_a_setting_like_the_others_and_its_own_controls_are_only_live() {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    r.event(Event::SourceSelected { source_id: "network:1".into() });
+    r.cam.on_stream_start(&mut r.host, &StreamInfo { source_id: "network:1".into(), url: "http://camera".into(), session: 1 });
+    assert!(r.cam.actions().iter().all(|a| a.id != "camera.aperture"), "nothing says there is one yet");
+    r.event(Event::StreamState { source_id: "network:1".into(), state: api_camera(2.8, 40) });
+    r.state(api_camera(2.8, 40));
+    r.clear();
+    let props = r.props();
+    for (prop, value) in [("has-lens", false), ("has-iso", false), ("has-shutter", true), ("has-tint", false), ("needs-key", false), ("aperture-enabled", true)] {
+        assert_eq!(props[prop], value, "{prop}");
+    }
+    assert_eq!((props["f-stops"].clone(), props["f-stop"].clone()), (json!(["f/1.8", "f/2.8", "f/4"]), json!(1)));
+    assert_eq!(props["f-label-from"], 1, "f/2.8 is the first full stop");
+    assert_eq!((props["own-places"].clone(), props["own-texts"].clone()), (json!([8.0, 1]), json!(["40%", "day"])));
+    assert_eq!((props["own-rows"][0]["steps"].clone(), props["own-rows"][1]["enabled"].clone()), (json!(20.0), json!(false)));
+    assert!(r.cam.get_config().get("aperture").is_none(), "what the camera is at isn't what the person set");
+    assert_eq!(props["reset-shown"], false, "nobody changed anything");
+
+    // From the card, a shortcut (which is how the MCP server gets there too) and a preset
+    let ui = |callback: &str, args: Vec<Value>| UiEvent { ui: "card".into(), callback: callback.into(), args };
+    r.cam.on_ui(&mut r.host, &ui("aperture-picked", vec![json!(0)]));
+    assert_eq!(r.cam.run_action(&mut r.host, "camera.aperture", &json!({"op": "set", "option": "4"})).as_deref(), Some("Aperture: f/4"));
+    assert_eq!(r.sent(), [json!({"action": "aperture", "value": 1.8}), json!({"action": "aperture", "value": 4.0})]);
+    let saved = r.cam.get_config();
+    assert_eq!(saved["aperture"], 4.0);
+    r.clear();
+    let mut preset = saved.clone();
+    preset["aperture"] = json!(1.8);
+    r.cam.apply_preset(&mut r.host, &preset).unwrap();
+    assert!(r.sent().contains(&json!({"action": "aperture", "value": 1.8})), "{:?}", r.sent());
+    (preset["exp_manual"], preset["iso"], preset["shutter_ns"]) = (json!(true), json!(400), json!(20_000_000));
+    assert_eq!(r.cam.preset_words(&preset), "1/50 s, f/1.8", "this camera has no ISO");
+
+    // A drag keeps its place against answers from before it, and nothing of the camera's own is saved
+    r.clear();
+    r.cam.on_ui(&mut r.host, &ui("own-moved", vec![json!("nightLight"), json!(12)]));
+    r.cam.on_ui(&mut r.host, &ui("own-moved", vec![json!("gone"), json!(1)]));
+    assert_eq!(r.sent(), [json!({"action": "own_control", "name": "nightLight", "value": 60.0})]);
+    r.event(api_polled(api_camera(1.8, 40)));
+    assert_eq!(r.props()["own-texts"][0], "60%");
+    r.cam.last_edit = None;
+    r.event(api_polled(api_camera(2.8, 15)));
+    assert_eq!((r.props()["own-texts"][0].clone(), r.props()["f-stop"].clone()), (json!("15%"), json!(1)));
+    assert!(!r.cam.get_config().to_string().contains("nightLight"));
+
+    // The key goes to the camera alone
+    r.clear();
+    r.event(api_polled(json!({"missing_controls": CONTROLS, "needs_key": true, "key_refused": true})));
+    let props = r.props();
+    assert_eq!((props["needs-key"].clone(), props["key-refused"].clone(), props["phone-only-hidden"].clone(), props["has-exposure"].clone()), (json!(true), json!(true), json!(false), json!(false)));
+    r.cam.on_ui(&mut r.host, &ui("key-entered", vec![json!("sesame")]));
+    assert_eq!(r.sent(), [json!({"action": "camera_key", "value": "sesame"})]);
+    assert!(!r.cam.get_config().to_string().contains("sesame"));
+}
+
+#[test]
+fn a_camera_offers_only_what_it_has_to_shortcuts_and_presets() {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    r.event(Event::SourceSelected { source_id: "network:1".into() });
+    r.cam.on_stream_start(&mut r.host, &StreamInfo { source_id: "network:1".into(), url: "http://camera".into(), session: 1 });
+    let mut state = api_camera(2.8, 40);
+    (state["disabled"], state["auto"]) = (json!(["torch", "aperture"]), json!(false));
+    r.event(Event::StreamState { source_id: "network:1".into(), state: state.clone() });
+    r.state(state.clone());
+    r.clear();
+    for id in ["camera.lens", "camera.iso", "camera.tint"] {
+        assert_eq!(r.cam.why_not(&mut r.host, id, &json!({})).as_deref(), Some("This camera doesn't have this control"), "{id}");
+        assert_eq!(r.cam.run_action(&mut r.host, id, &json!({"op": "set", "value": 100})), None, "{id}");
+    }
+    assert_eq!(r.cam.why_not(&mut r.host, "camera.shutter", &json!({})), None);
+    for id in ["camera.torch", "camera.aperture"] {
+        assert_eq!(r.cam.why_not(&mut r.host, id, &json!({})).as_deref(), Some(NOT_NOW), "{id}");
+    }
+    assert_eq!((r.props()["torch"]["enabled"].clone(), r.props()["torch"]["tip"].clone()), (json!(false), json!(NOT_NOW)));
+    assert_eq!(r.sent(), Vec::<Value>::new());
+
+    // A preset from a camera with an aperture leaves no trace on one without
+    let mut preset = r.cam.get_config();
+    preset["aperture"] = json!(1.8);
+    state.as_object_mut().unwrap().retain(|key, _| !key.starts_with("aperture"));
+    r.event(Event::StreamState { source_id: "network:1".into(), state: state.clone() });
+    r.state(state);
+    r.clear();
+    r.cam.apply_preset(&mut r.host, &preset).unwrap();
+    assert!(r.sent().iter().all(|body| body["action"] != "aperture"), "{:?}", r.sent());
+    assert!(r.cam.get_config().get("aperture").is_none());
+
+    // One with nothing to control has no card
+    r.event(Event::StreamState { source_id: "network:1".into(), state: json!({"missing_controls": CONTROLS}) });
+    assert_eq!(r.props()["phone-only-hidden"], true);
+}

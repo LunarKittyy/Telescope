@@ -55,7 +55,7 @@ impl State {
         match hook {
             Hook::StreamStarting => {
                 if let Some(black) = &self.main_camera.black {
-                    black.stop();
+                    black.make_way();
                 }
             }
             Hook::StreamStop => self.show_black(),
@@ -66,8 +66,14 @@ impl State {
     /// With several cameras, or the phone's camera off, the stream can leave this one while it goes on.
     pub(crate) fn idle_outputs(&mut self, slots: &[u32]) {
         let idle = slots.contains(&0);
-        if !std::mem::replace(&mut self.main_camera.idle, idle) && idle {
+        let was_idle = std::mem::replace(&mut self.main_camera.idle, idle);
+        if idle && !was_idle {
             self.show_black();
+        } else if was_idle && !idle && self.streams.streaming {
+            // Two starts right after each other: this event comes after the second one's StreamStarting
+            if let Some(black) = self.main_camera.black.as_ref().filter(|b| b.running()) {
+                black.make_way();
+            }
         }
     }
 

@@ -804,6 +804,29 @@ fn stopping_a_stream_forgets_what_moved_on_it() {
 }
 
 #[test]
+fn a_stream_that_ended_leaves_no_picture_for_the_compare() {
+    let r = Rig::new("compare-forgot");
+    r.start();
+    r.add("oneplus");
+    r.worker(0).says("ok", "Streaming");
+    r.worker(1).says("ok", "Streaming");
+    r.pump();
+    let warm = telescope_core::host::ColourStage::new(2, Arc::new(telescope_core::colour::lattice(2).iter().map(|v| v * 0.5).collect()), None);
+    r.w.state.borrow_mut().colour.set_stage("grade", Some(warm), 0, None);
+    r.w.state.borrow_mut().colour.set_split("grade", Some(0.5));
+    for id in ["pixel", "oneplus"] {
+        r.w.state.borrow_mut().pipeline_steps(Some(id));
+    }
+    assert!(r.w.state.borrow().colour.settle(std::time::Duration::from_secs(5)), "the grade is ready");
+    let before = r.w.state.borrow().colour_before.clone();
+    let frame = telescope_core::Frame::new(2, 1, telescope_core::PixelFormat::Rgba, vec![9; 8]);
+    before.lock().unwrap().extend(["pixel", "oneplus"].map(|id| (id.to_string(), frame.clone())));
+    r.stop(Some("pixel"));
+    r.until("its picture is gone", |_| !before.lock().unwrap().contains_key("pixel"));
+    assert!(before.lock().unwrap().contains_key("oneplus"), "the other one goes on");
+}
+
+#[test]
 fn a_stream_that_takes_long_to_stop_doesnt_forget_what_its_restart_saw() {
     let room = |square: bool| {
         let mut data = vec![100u8; 320 * 180 * 4];

@@ -1,4 +1,4 @@
-//! Open Telescope at sign-in: an XDG autostart entry on Linux, the per-user Run key on Windows; also the Linux app-menu entry and the hidden one the portal needs.
+//! Open Telescope at sign-in: an XDG autostart entry on Linux, the per-user Run key on Windows, a launch agent on a Mac; also the Linux app-menu entry and the hidden one the portal needs.
 
 use telescope_core::i18n::Fields;
 use std::path::{Path, PathBuf};
@@ -9,6 +9,8 @@ use telescope_core::system::plain_path;
 /// The menu entry's file name, its icon's name, and the window's app id.
 pub const APP_ID: &str = "telescope";
 pub const MINIMIZED: &str = "--minimized";
+/// The launch agent's label and file name.
+const AGENT: &str = "com.telescope.desktop";
 #[cfg(windows)]
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(windows)]
@@ -33,6 +35,8 @@ pub enum Place<'a> {
     /// The config home that holds autostart/telescope.desktop.
     Xdg(PathBuf),
     Registry(&'a dyn RunKey),
+    /// The folder with a Mac's per-user launch agents.
+    LaunchAgents(PathBuf),
 }
 
 /// How to start this copy, minimized to the tray unless minimized is false.
@@ -84,6 +88,20 @@ pub fn menu_file(data: Option<&Path>) -> PathBuf {
 
 pub fn icon_file(data: Option<&Path>) -> PathBuf {
     data_home(data).join("icons").join("hicolor").join("256x256").join("apps").join(format!("{APP_ID}.png"))
+}
+
+fn agent_file(folder: &Path) -> PathBuf {
+    folder.join(format!("{AGENT}.plist"))
+}
+
+/// What launchd runs once at sign-in. ProcessType keeps it from slowing the stream down like background work.
+fn agent_entry(command: &[String]) -> String {
+    let words: String = command.iter().map(|a| format!("<string>{}</string>", a.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;"))).collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+         <plist version=\"1.0\">\n<dict>\n<key>Label</key><string>{AGENT}</string>\n<key>ProgramArguments</key><array>{words}</array>\n\
+         <key>RunAtLoad</key><true/>\n<key>ProcessType</key><string>Interactive</string>\n</dict>\n</plist>\n"
+    )
 }
 
 /// Quotes one argument for a desktop entry's Exec key (the spec's rules, not a shell's).
@@ -224,17 +242,25 @@ pub fn is_enabled(place: &Place) -> bool {
     match place {
         Place::Xdg(home) => std::fs::read_to_string(desktop_file(home)).is_ok_and(|entry| !switched_off(&entry)),
         Place::Registry(key) => matches!(key.get(), Ok(Some(_))) && !key.switched_off(),
+        Place::LaunchAgents(folder) => agent_file(folder).is_file(),
+    }
+}
+
+fn write_entry(path: &Path, entry: &str) -> Result<(), String> {
+    std::fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).and_then(|_| std::fs::write(path, entry)).map_err(|e| e.to_string())
+}
+
+fn remove_entry(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
     }
 }
 
 pub fn enable(command: &[String], place: &Place) -> Result<(), String> {
     let done = match place {
-        Place::Xdg(home) => {
-            let path = desktop_file(home);
-            std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))
-                .and_then(|_| std::fs::write(&path, desktop_entry(command, false)))
-                .map_err(|e| e.to_string())
-        }
+        Place::Xdg(home) => write_entry(&desktop_file(home), &desktop_entry(command, false)),
+        Place::LaunchAgents(folder) => write_entry(&agent_file(folder), &agent_entry(command)),
         Place::Registry(key) => {
             let line = run_line(command);
             if line.encode_utf16().count() > RUN_LINE_MAX {
@@ -253,6 +279,10 @@ pub fn refresh(command: &[String], place: &Place) -> bool {
             Ok(text) => switched_off(&text) || text == desktop_entry(command, false),
             Err(_) => return false,
         },
+        Place::LaunchAgents(folder) => match std::fs::read_to_string(agent_file(folder)) {
+            Ok(text) => text == agent_entry(command),
+            Err(_) => return false,
+        },
         Place::Registry(key) => match key.get() {
             Ok(Some(line)) => key.switched_off() || line == run_line(command),
             _ => return false,
@@ -263,10 +293,8 @@ pub fn refresh(command: &[String], place: &Place) -> bool {
 
 pub fn disable(place: &Place) -> Result<(), String> {
     let done = match place {
-        Place::Xdg(home) => match std::fs::remove_file(desktop_file(home)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-            _ => Ok(()),
-        },
+        Place::Xdg(home) => remove_entry(&desktop_file(home)),
+        Place::LaunchAgents(folder) => remove_entry(&agent_file(folder)),
         Place::Registry(key) => key.delete(),
     };
     done.map_err(|e| tr("Couldn't stop Telescope opening at sign-in: {error}").field("error", &e))
@@ -327,7 +355,13 @@ impl RunKey for Registry {
 
 /// This computer's place: the Run key on Windows, $XDG_CONFIG_HOME/autostart elsewhere.
 pub fn here() -> Place<'static> {
-    if cfg!(windows) { Place::Registry(&Registry) } else { Place::Xdg(config_home()) }
+    if cfg!(windows) {
+        Place::Registry(&Registry)
+    } else if cfg!(target_os = "macos") {
+        Place::LaunchAgents(home().join("Library").join("LaunchAgents"))
+    } else {
+        Place::Xdg(config_home())
+    }
 }
 
 #[cfg(test)]
@@ -398,6 +432,20 @@ mod tests {
             enable(&command, &place).unwrap();
             assert!(is_enabled(&place), "{off}");
         }
+    }
+
+    #[test]
+    fn a_mac_gets_a_launch_agent_that_follows_this_copy() {
+        let dir = tmp("agent").join("LaunchAgents");
+        let place = Place::LaunchAgents(dir.clone());
+        assert!(!is_enabled(&place) && !refresh(&argv(&["/new/telescope-rs"]), &place));
+        enable(&argv(&["/Users/someone/Cats & <Dogs>/telescope-rs", "--minimized"]), &place).unwrap();
+        assert!(is_enabled(&place));
+        let text = std::fs::read_to_string(dir.join("com.telescope.desktop.plist")).unwrap();
+        assert!(text.contains("<array><string>/Users/someone/Cats &amp; &lt;Dogs&gt;/telescope-rs</string><string>--minimized</string></array>"));
+        assert!(refresh(&argv(&["/new/telescope-rs"]), &place) && !refresh(&argv(&["/new/telescope-rs"]), &place));
+        assert_eq!((disable(&place), disable(&place)), (Ok(()), Ok(())));
+        assert!(!is_enabled(&place));
     }
 
     #[test]

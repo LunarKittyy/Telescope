@@ -7,6 +7,7 @@ on:
     branches: [master]
   schedule:
     - cron: '27 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,8 +18,124 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # On pull requests, only analyze languages whose files changed (when in doubt, analyze). Full scans always run on pushes and schedules
+  changes:
+    name: changes (codeql)
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.diff.outputs.rust || 'true' }}
+      other: ${{ steps.diff.outputs.other || '[{"language":"actions","build-mode":"none"},{"language":"c-cpp","build-mode":"none"},{"language":"java-kotlin","build-mode":"manual"},{"language":"javascript-typescript","build-mode":"none"},{"language":"python","build-mode":"none"}]' }}
+      has_other: ${{ steps.diff.outputs.has_other || 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+
+      - id: diff
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          echo "$files"
+          all=false
+          if echo "$files" | grep -qE '^(\.github/workflows/codeql\.yml$|\.github/codeql/)'; then
+            all=true
+          fi
+          if [ "$all" = true ] || echo "$files" | grep -qE '^rust/'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+          langs=()
+          if [ "$all" = true ] || echo "$files" | grep -qE '^\.github/'; then
+            langs+=('{"language":"actions","build-mode":"none"}')
+          fi
+          if [ "$all" = true ] || echo "$files" | grep -qE '(\.(c|cc|cpp|cxx|h|hpp|hh)$|^rust/windows/)'; then
+            langs+=('{"language":"c-cpp","build-mode":"none"}')
+          fi
+          if [ "$all" = true ] || echo "$files" | grep -qE '^android/'; then
+            langs+=('{"language":"java-kotlin","build-mode":"manual"}')
+          fi
+          if [ "$all" = true ] || echo "$files" | grep -qE '(\.(js|mjs|cjs|ts|tsx|jsx|html)$|^site/)'; then
+            langs+=('{"language":"javascript-typescript","build-mode":"none"}')
+          fi
+          if [ "$all" = true ] || echo "$files" | grep -qE '\.py$'; then
+            langs+=('{"language":"python","build-mode":"none"}')
+          fi
+          if [ "${#langs[@]}" -eq 0 ]; then
+            echo "has_other=false" >> "$GITHUB_OUTPUT"
+            echo "other=[]" >> "$GITHUB_OUTPUT"
+          else
+            joined=$(IFS=,; echo "[${langs[*]}]")
+            echo "has_other=true" >> "$GITHUB_OUTPUT"
+            echo "other=$joined" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Kept as a top-level job named "rust" so the check always reports on every pull request
+  rust:
+    name: rust
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    # The checks after a merge go one at a time, to leave the machines to pull requests
+    concurrency:
+      group: ${{ github.ref == 'refs/heads/master' && 'after-merge' || format('codeql-rust-{0}', github.event.pull_request.draft && 'draft' || github.run_id) }}
+      queue: max
+    steps:
+      - name: Skip when no Rust files changed
+        if: needs.changes.outputs.rust == 'false'
+        run: echo "No Rust files changed"
+
+      - uses: actions/checkout@v7
+        if: needs.changes.outputs.rust != 'false'
+
+      # Before it reads any Rust, CodeQL builds the macros and build scripts of every dependency. Exclude cfg(test) and dev features
+      - id: rustc
+        if: needs.changes.outputs.rust != 'false'
+        run: |
+          echo "version=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR=$RUNNER_TEMP/codeql-cargo" >> "$GITHUB_ENV"
+          echo "CODEQL_EXTRACTOR_RUST_OPTION_CARGO_CFG_OVERRIDES=-test" >> "$GITHUB_ENV"
+          echo "CODEQL_EXTRACTOR_RUST_OPTION_CARGO_FEATURES=default" >> "$GITHUB_ENV"
+
+      - id: macros
+        if: needs.changes.outputs.rust != 'false'
+        uses: actions/cache/restore@v6
+        with:
+          path: &macros |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ${{ runner.temp }}/codeql-cargo
+          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: codeql-cargo-${{ steps.rustc.outputs.version }}-
+
+      - uses: github/codeql-action/init@v4
+        if: needs.changes.outputs.rust != 'false'
+        with:
+          languages: rust
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - uses: github/codeql-action/analyze@v4
+        if: needs.changes.outputs.rust != 'false'
+        with:
+          category: /language:rust
+
+      # Only master writes the shared cache; pull requests read it
+      - if: needs.changes.outputs.rust != 'false' && github.ref == 'refs/heads/master' && steps.macros.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: *macros
+          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
+
   analyze:
     name: ${{ matrix.language }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.has_other == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       security-events: write
@@ -27,17 +144,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { language: actions, build-mode: none }
-          - { language: c-cpp, build-mode: none }
-          # Kotlin can only be read from a real build
-          - { language: java-kotlin, build-mode: manual }
-          - { language: javascript-typescript, build-mode: none }
-          - { language: python, build-mode: none }
-          - { language: rust, build-mode: none }
-    # Drafts wait in one line per language (see rust.yml), master with the other checks after a merge (see rust-macos.yml)
+        include: ${{ fromJson(needs.changes.outputs.other) }}
+    # The checks after a merge go one at a time, to leave the machines to pull requests
     concurrency:
-      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('codeql-{0}-{1}', matrix.language, github.event.pull_request.draft && 'draft' || github.run_id) }}
+      group: ${{ github.ref == 'refs/heads/master' && 'after-merge' || format('codeql-{0}-{1}', matrix.language, github.event.pull_request.draft && 'draft' || github.run_id) }}
       queue: max
     steps:
       - uses: actions/checkout@v7
@@ -47,28 +157,14 @@ jobs:
           java-version: '21'
           distribution: temurin
       - if: matrix.build-mode == 'manual'
+        uses: gradle/actions/setup-gradle@v6
+      - if: matrix.build-mode == 'manual'
         uses: android-actions/setup-android@v4
         with:
           packages: >-
             platform-tools
             platforms;android-34
             build-tools;34.0.0
-      # Before it reads any Rust, CodeQL builds the macros and build scripts of every dependency, which took over 3 minutes from nothing
-      - if: matrix.language == 'rust'
-        id: rustc
-        run: |
-          echo "version=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-          echo "CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR=$RUNNER_TEMP/codeql-cargo" >> "$GITHUB_ENV"
-      - if: matrix.language == 'rust'
-        id: macros
-        uses: actions/cache/restore@v6
-        with:
-          path: &macros |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ${{ runner.temp }}/codeql-cargo
-          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: codeql-cargo-${{ steps.rustc.outputs.version }}-
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
@@ -83,9 +179,3 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
-      # Pull requests read it and never write one
-      - if: matrix.language == 'rust' && github.event_name == 'push' && steps.macros.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: *macros
-          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}

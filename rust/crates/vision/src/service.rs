@@ -18,7 +18,7 @@ use telescope_core::effort::{Effort, MOST};
 use telescope_core::pose::Person;
 use telescope_core::frame::MaskSpace;
 use telescope_core::view::{shown_to_view, view_to_shown, Geometry};
-use telescope_core::vision::{Turn, Upright, FAILED, LOADING, MISSING, OFF, READY};
+use telescope_core::vision::{Turn, Upright, FAILED, FIRST_LOOKS, LOADING, MISSING, OFF, READY};
 
 /// How often people are looked for while something moves (about 12 a second); framing smooths in between.
 pub const PEOPLE_EVERY_S: f64 = 0.08;
@@ -416,6 +416,8 @@ pub(crate) struct PeopleState {
     pub(crate) at: f64,
     /// When a frame was last looked at to see whether it moved, so a still scene is looked at once per cadence, not once per frame.
     pub(crate) probed: f64,
+    /// How many looks for people the stream has had, up to FIRST_LOOKS.
+    pub(crate) looks: u32,
     pub(crate) motion: Motion,
     pub(crate) thread: Option<JoinHandle<()>>,
     /// Set: that people thread closes its model and ends.
@@ -451,7 +453,7 @@ impl StreamVision {
             newest: Mutex::default(),
             mask_wanted: Condvar::new(),
             mask_done: Condvar::new(),
-            people: Mutex::new(PeopleState { frame: None, at: 0.0, probed: 0.0, motion: Motion::default(), thread: None, quit: None, wake: false, fed: 0.0, turns: 0 }),
+            people: Mutex::new(PeopleState { frame: None, at: 0.0, probed: 0.0, looks: 0, motion: Motion::default(), thread: None, quit: None, wake: false, fed: 0.0, turns: 0 }),
             woken: Condvar::new(),
             stopping: AtomicBool::new(false),
             posing: AtomicBool::new(false),
@@ -1105,7 +1107,7 @@ impl Vision {
         let every = self.people_gaps(&sv).moving;
         let p = sv.people.lock().unwrap();
         let now = self.now();
-        now - p.at >= every && now - p.probed >= every
+        p.looks < FIRST_LOOKS || now - p.at >= every && now - p.probed >= every
     }
 
     /// A stream's frame before the view; one every PEOPLE_EVERY_S goes to its people thread while something moves, one every
@@ -1125,12 +1127,13 @@ impl Vision {
         let Gaps { moving: every, still: still_every } = self.people_gaps(&sv);
         let mut p = sv.people.lock().unwrap();
         p.fed = now;
-        if now - p.at < every || now - p.probed < every {
+        let first = p.looks < FIRST_LOOKS;
+        if !first && (now - p.at < every || now - p.probed < every) {
             return;
         }
         p.probed = now;
         let Some(grey) = look() else { return };
-        if !p.motion.moved_grey(grey) && now - p.at < still_every {
+        if !p.motion.moved_grey(grey) && !first && now - p.at < still_every {
             return;
         }
         let Some(frame) = picture() else { return };
@@ -1164,7 +1167,7 @@ impl Vision {
         if tidier.is_none() && !self.inner.closed.load(Ordering::SeqCst) {
             let (quit, stopped) = mpsc::channel();
             let weak = Arc::downgrade(&self.inner);
-            if std::thread::Builder::new().name("vision-tidy".into()).spawn(move || tidy_loop(weak, stopped)).is_ok() {
+            if std::thread::Builder::new().name("vision-tidy".into()).spawn(move || tidy_loop(weak, stopped, std::time::Duration::from_secs_f64(TIDY_EVERY_S))).is_ok() {
                 *tidier = Some(quit);
             }
         }
@@ -1419,8 +1422,7 @@ impl Inner {
     }
 }
 
-fn tidy_loop(inner: Weak<Inner>, stopped: Receiver<()>) {
-    let every = std::time::Duration::from_secs_f64(TIDY_EVERY_S);
+fn tidy_loop(inner: Weak<Inner>, stopped: Receiver<()>, every: std::time::Duration) {
     while stopped.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
         let Some(strong) = inner.upgrade() else { return };
         if strong.closed.load(Ordering::SeqCst) {
@@ -1536,8 +1538,9 @@ fn mask_loop(inner: Arc<Inner>, backend: Arc<dyn Backend>, sv: Arc<StreamVision>
         }
         // What the model last ran on, and when: a mask got again without a run is no newer than that
         let (at, frame_at, seq) = (m.at.max(m.seen), m.frame_at.max(m.seen_frame), m.ran.unwrap_or(seq));
-        drop(m);
+        // Taken before the model is let go of, so a close (tidy) can't come in between and have an old mask put back after it
         let mut n = sv.newest.lock().unwrap();
+        drop(m);
         n.done += 1;
         // Without one the last stays until it's too old: a failed frame now and then doesn't show. One of a picture from before a turn of the view is dropped, whenever the turn came.
         if let Some(mask) = mask {
@@ -1655,6 +1658,10 @@ fn people_loop(inner: Arc<Inner>, key: String, sv: Arc<StreamVision>, quit: Arc<
             inner.effort.note_heads();
         }
         Vision { inner: inner.clone() }.note("people", t0);
+        {
+            let mut p = sv.people.lock().unwrap();
+            p.looks = (p.looks + 1).min(FIRST_LOOKS);
+        }
         let _held = inner.callback_lock.lock().unwrap();
         // not for a stream that ended or a worker that was replaced meanwhile, nor for a picture from before the view turned
         if !inner.closed.load(Ordering::SeqCst) && !done() && sv.turns.load(Ordering::SeqCst) == turns {
