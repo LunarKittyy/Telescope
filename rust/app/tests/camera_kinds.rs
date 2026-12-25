@@ -29,7 +29,7 @@ struct Pretend {
 impl Pretend {
     fn start(kind: &str) -> Pretend {
         let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/development/pretend_camera.py");
-        let mut child = Command::new("python3").args(["-B", script, "--kind", kind, "--port", "0"]).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
+        let mut child = Command::new("python3").args(["-B", script, "--kind", kind, "--pace", "2", "--port", "0"]).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
         let mut line = String::new();
         BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
         let port = line.trim().rsplit(':').next().unwrap();
