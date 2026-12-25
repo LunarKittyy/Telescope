@@ -463,6 +463,15 @@ fn the_phone_section_shows_what_the_phone_said_instead_of_not_available() {
 }
 
 #[test]
+fn the_format_shown_is_the_one_that_runs_now() {
+    let shown = |state: Value| row(&phone_props(state, false), "Video format")["value"].clone();
+    assert_eq!(shown(json!({"battery_temp_c": 30.0, "codec": "h264", "h265": true})), "H.265");
+    assert_eq!(shown(json!({"battery_temp_c": 30.0, "codec": "h264", "h265": false})), "H.264");
+    assert_eq!(shown(json!({"battery_temp_c": 30.0, "codec": "mjpeg", "h265": true})), "MJPEG");
+    assert!(!has_row(&phone_props(json!({"battery_temp_c": 30.0}), false), "Video format"));
+}
+
+#[test]
 fn nerd_adds_the_encoder_and_the_camera() {
     let p = phone_props(new_phone_state(), true);
     assert_eq!(row(&p, "Camera frame rate")["note"], "asked for 30.0 fps");

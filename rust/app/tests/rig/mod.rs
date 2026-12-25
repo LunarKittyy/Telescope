@@ -647,6 +647,7 @@ impl Plugin for Listener {
             Event::StillBusyChanged { source_id, busy } => note(&self.heard, format!("{} busy {source_id} {busy}", self.name)),
             Event::RequestProgress { data, .. } if data["state"] == "late" => note(&self.heard, format!("{} late {}", self.name, data["files"])),
             Event::StillSaved { source_id, paths } => note(&self.heard, format!("{} saved {source_id} {paths:?}", self.name)),
+            Event::H265Rests { why, .. } => note(&self.heard, format!("{} rests {why}", self.name)),
             Event::StillCapsChanged { source_id } => note(&self.heard, format!("{} caps {source_id}", self.name)),
             _ => {}
         }

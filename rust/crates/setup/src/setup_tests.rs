@@ -757,6 +757,18 @@ fn the_graphics_card_choice_is_saved_by_id_and_waits_for_a_restart() {
 }
 
 #[test]
+fn always_h264_is_saved_once_picked_and_reset_goes_back_to_automatic() {
+    let mut r = Rig::linux();
+    assert!(r.plugin.get_config().get("h265").is_none());
+    r.ui("video", "format-picked", vec![json!(1)]);
+    assert_eq!((&r.plugin.get_config()["h265"], &r.plugin.video_props()["format-current"]), (&json!("never"), &json!(1)));
+    r.ui("microphone", "reset-clicked", vec![]);
+    assert_eq!(r.plugin.get_config()["h265"], "never", "another section's reset leaves it");
+    r.ui("video", "reset-clicked", vec![]);
+    assert!(r.plugin.get_config().get("h265").is_none());
+}
+
+#[test]
 fn the_graphics_api_choice_is_saved_once_picked_hidden_on_linux_and_waits_for_a_restart() {
     let mut r = Rig::windows();
     assert!(r.plugin.get_config().get("graphics_mode").is_none(), "nothing is written before a pick");

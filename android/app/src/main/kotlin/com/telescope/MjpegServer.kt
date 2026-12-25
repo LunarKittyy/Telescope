@@ -233,7 +233,7 @@ class MjpegServer(
             lossLately = maxOf(lossLately, link.lossLately)
         }
         val encoded = encodedBytes
-        // A report that's late (they come every 100 ms) leaves this sample out: its bytes count towards the next one
+        // A report that's late (they come every 90 ms) leaves this sample out: its bytes count towards the next one
         if (sent == Long.MAX_VALUE && !first && udpClients.any { it.reporting }) return
         encodedBytes = 0
         if (sent == Long.MAX_VALUE || first) return  // the first one only starts the count
@@ -261,6 +261,19 @@ class MjpegServer(
             audioClients.filter { wifi(it.socket) }.forEach { it.close() }
         }
         sensorClients.filter { wifi(it.socket) }.forEach { it.close(); sensorClients.remove(it) }
+    }
+
+    // The computers that said they take H.265, each for as long as it watches
+    private val h265Takers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun lightTokens(): List<String?> = (h264Clients.map { it.token } + udpClients.map { it.token }).distinct()
+
+    /** Whether Light may go out in H.265: one computer watches (on one route or two), and it's the one that said it takes it. */
+    fun h265Taken(): Boolean = lightTokens().singleOrNull()?.let { it in h265Takers } ?: false
+
+    // Its next stream starts in H.264 like any other
+    private fun forgetH265(token: String?) {
+        if (token != null && token !in lightTokens()) h265Takers.remove(token)
     }
 
     /** Drop H.264 viewers (the encoder is gone); their readers see the end of the stream. */
@@ -346,6 +359,7 @@ class MjpegServer(
                     if (params == null) {
                         HttpWire.sendError(socket.getOutputStream(), 400, "Bad Request")
                     } else {
+                        if (params["action"] == "h265") HttpWire.bearerToken(request)?.let { if (params["value"] == "1") h265Takers.add(it) else h265Takers.remove(it) }
                         HttpWire.sendJson(socket.getOutputStream(), handleControl(params))
                     }
                 }
@@ -381,6 +395,7 @@ class MjpegServer(
                         requestKeyFrame()        // a decoder can only start at one
                         client.stream()
                         h264Clients.remove(client)
+                        forgetH265(client.token)
                     } finally { streamSlots.release() }
                 }
                 "/v1/video.udp" -> {
@@ -394,7 +409,8 @@ class MjpegServer(
                     trackViewer(socket, true)
                     try {
                         val client = UdpVideoClient(socket, java.net.InetSocketAddress(socket.inetAddress, port),
-                            stillAuthorized = { running.get() && stillPaired(request) }, requestKeyFrame = requestKeyFrame)
+                            stillAuthorized = { running.get() && stillPaired(request) }, requestKeyFrame = requestKeyFrame,
+                            token = HttpWire.bearerToken(request))
                         try {
                             socket.getOutputStream().apply {
                                 write(("HTTP/1.1 200 OK\r\nContent-Type: application/x-telescope-udp\r\n" +
@@ -405,7 +421,7 @@ class MjpegServer(
                             onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                             requestKeyFrame()  // a decoder can only start at one
                             client.run()
-                        } finally { udpClients.remove(client); client.close() }
+                        } finally { udpClients.remove(client); client.close(); forgetH265(client.token) }
                     } finally { streamSlots.release() }
                 }
                 "/v1/audio", "/v1/audio.udp" -> {
@@ -704,6 +720,7 @@ class MjpegServer(
     }
 
     inner class H264Client(val socket: Socket, private val request: HttpWire.Request) {
+        val token = HttpWire.bearerToken(request)
         val queue = H264ClientQueue(onWaited = { PhoneStats.shared.addQueue(it) })
         private val alive = AtomicBoolean(true)
         @Volatile var lastWriteAtMs: Long = clock()

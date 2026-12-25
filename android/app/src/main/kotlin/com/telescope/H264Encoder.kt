@@ -11,12 +11,12 @@ import android.os.SystemClock
 import android.os.HandlerThread
 import android.view.Surface
 
-// Hardware H.264 from a camera Surface. Packets come out in Annex-B form, on the encoder's own thread.
+// Hardware H.264 (or H.265) from a camera Surface. Packets come out in Annex-B form, on the encoder's own thread.
 class H264Encoder(
     lens: String,
     width: Int,
     height: Int,
-    fps: Int,
+    val fps: Int,
     bitrate: Int,
     // Non-config packets end with the delimiter
     private val onPacket: (bytes: ByteArray, key: Boolean, config: Boolean) -> Unit,
@@ -26,6 +26,11 @@ class H264Encoder(
     private val onFrameAllowed: (timestampNs: Long, key: Boolean) -> Boolean = { _, _ -> true },
     // The crop the camera used for the frame with this encoder timestamp (us), looked up on the camera's own clock
     private val tagFor: (timestampUs: Long, waitMs: Long) -> FrameTag? = { _, _ -> null },
+    // A picture is out, this long after the camera took it (null: its clock isn't known)
+    private val onEncoded: (delayMs: Double?) -> Unit = {},
+    val format: LightFormat = LightFormat.H264,
+    // A surface that outlives the encoder, so another one can take over from it without the camera noticing; null makes its own
+    private val lastingSurface: Surface? = null,
 ) {
     // Optional settings. Some encoders refuse one of them outright (an Exynos S10+ threw IllegalArgumentException
     // at 1080p), so a refused setup is retried with a fresh encoder and fewer of them.
@@ -35,7 +40,7 @@ class H264Encoder(
     enum class Extra { LOW_LATENCY, REALTIME, INTRA_REFRESH, ENCODER_LATENCY }
 
     // High compresses better than Baseline at the same bitrate; with no B-frames it adds no delay either
-    enum class Profile(val wire: String) { HIGH("high"), BASELINE("baseline"), ANY("auto") }
+    enum class Profile(val wire: String) { HIGH("high"), BASELINE("baseline"), ANY("auto"), MAIN("main") }
 
     data class Attempt(val extras: Set<Extra>, val profile: Profile)
 
@@ -56,13 +61,16 @@ class H264Encoder(
             Attempt(emptySet(), Profile.ANY),
         )
 
+        // H.265 has one profile that every viewer takes: the same settings, each once
+        val H265_ATTEMPTS: List<Attempt> = ATTEMPTS.filter { it.profile == Profile.HIGH }.map { it.copy(profile = Profile.MAIN) }
+
         // Before Android 11 there is no KEY_LATENCY, so attempts that differ only by it are the same one and aren't tried twice
-        fun attemptsFor(sdk: Int): List<Attempt> =
-            ATTEMPTS.map { if (sdk >= Build.VERSION_CODES.R) it else it.copy(extras = it.extras - Extra.ENCODER_LATENCY) }.distinct()
+        fun attemptsFor(sdk: Int, format: LightFormat = LightFormat.H264): List<Attempt> =
+            (if (format == LightFormat.H265) H265_ATTEMPTS else ATTEMPTS).map { if (sdk >= Build.VERSION_CODES.R) it else it.copy(extras = it.extras - Extra.ENCODER_LATENCY) }.distinct()
 
         // What the encoder accepted for a size and rate, kept until the app restarts: a rebuild starts there instead of
         // configuring the ones this phone already refused
-        data class Shape(val lens: String, val width: Int, val height: Int, val fps: Int)
+        data class Shape(val lens: String, val width: Int, val height: Int, val fps: Int, val format: LightFormat = LightFormat.H264)
         private val accepted = java.util.concurrent.ConcurrentHashMap<Shape, Attempt>()
 
         // The accepted attempt first, then the rest as they were, so one that stops working still falls back to them
@@ -127,8 +135,11 @@ class H264Encoder(
     val outputRate = FrameRate()  // frames it actually encodes, to check a cap from setMaxFps took
     @Volatile var encoded = 0L  // frames it has put out so far, whether or not they were sent
         private set
-    private val shape = Shape(lens, width, height, fps)
+    private val shape = Shape(lens, width, height, fps, format)
+    private val mime = format.mime
     private var attempt: Attempt? = null  // the one it was set up with
+    /** Another encoder has the stream: what still comes out of this one goes nowhere. */
+    @Volatile var muted = false
     @Volatile private var lastPtsUs = Long.MIN_VALUE
     @Volatile private var reordered = false
     private var backwards = 0
@@ -150,7 +161,7 @@ class H264Encoder(
                     if (released) return
                     copyOut(mc.getOutputBuffer(index), info, config, key).also { mc.releaseOutputBuffer(index, false) }
                 } ?: return
-                onPacket(bytes, key, config)
+                if (!muted) onPacket(bytes, key, config)
             } catch (e: Exception) {
                 if (!released) onError(e)
             }
@@ -162,11 +173,11 @@ class H264Encoder(
     init {
         var opened: Pair<MediaCodec, Surface>? = null
         var failure: Exception? = null
-        val left = usable(attemptsFor(Build.VERSION.SDK_INT), silent[shape].orEmpty())
+        val left = usable(attemptsFor(Build.VERSION.SDK_INT, format), silent[shape].orEmpty())
         if (left.isEmpty()) failure = IllegalArgumentException("This phone's H.264 encoder sent nothing at ${width}x$height")
         for (attempt in ordered(left, accepted[shape])) {
-            val mc = try { MediaCodec.createEncoderByType(MIME) } catch (e: Exception) { failure = e; break }
-            val caps = try { mc.codecInfo.getCapabilitiesForType(MIME).videoCapabilities } catch (_: Exception) { null }
+            val mc = try { create(width, height, fps) } catch (e: Exception) { failure = e; break }
+            val caps = try { mc.codecInfo.getCapabilitiesForType(mime).videoCapabilities } catch (_: Exception) { null }
             // 4:3 4K is past what H.264 encoders do (its usual 4K tops out near 4096x2304), and the camera then fails
             // feeding it: say so now, and the stream goes to MJPEG instead. Only the size: encoders often claim lower
             // frame rates than they manage.
@@ -184,7 +195,7 @@ class H264Encoder(
             try {
                 mc.setCallback(callback, Handler(thread.looper))
                 mc.configure(format(width, height, fps, bitrate, attempt), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                surface = mc.createInputSurface()
+                surface = lastingSurface?.also { mc.setInputSurface(it) } ?: mc.createInputSurface()
                 profile = attempt.profile
                 intraRefresh = Extra.INTRA_REFRESH in attempt.extras
                 mc.start()
@@ -195,7 +206,7 @@ class H264Encoder(
             } catch (e: Exception) {
                 failure = e
                 try { mc.release() } catch (_: Exception) {}
-                surface?.release()
+                if (lastingSurface == null) surface?.release()
             }
         }
         if (opened == null) {
@@ -207,17 +218,22 @@ class H264Encoder(
         inputSurface = opened.second
     }
 
+    // The H.265 one by name: a phone may list a software encoder first
+    private fun create(width: Int, height: Int, fps: Int): MediaCodec =
+        if (format == LightFormat.H264) MediaCodec.createEncoderByType(mime)
+        else MediaCodec.createByCodecName(H265Choice.encoder(width, height, fps) ?: throw IllegalArgumentException("no H.265 encoder for ${width}x$height at $fps fps"))
+
     // Only where KEY_MAX_B_FRAMES exists (Android 10) and the encoder lists High; never again once one reordered
     private fun highOk(mc: MediaCodec): Boolean {
         if (highReorders || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         return try {
-            mc.codecInfo.getCapabilitiesForType(MIME).profileLevels
+            mc.codecInfo.getCapabilitiesForType(mime).profileLevels
                 .any { it.profile == MediaCodecInfo.CodecProfileLevel.AVCProfileHigh }
         } catch (_: Exception) { false }
     }
 
     private fun refreshOk(mc: MediaCodec): Boolean = try {
-        mc.codecInfo.getCapabilitiesForType(MIME).isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_IntraRefresh)
+        mc.codecInfo.getCapabilitiesForType(mime).isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_IntraRefresh)
     } catch (_: Exception) { false }
 
     // The packet in an output buffer, or null when there's nothing to send; on the encoder's thread
@@ -229,30 +245,29 @@ class H264Encoder(
             checkOrder(info.presentationTimeUs)
             outputRate.tick()
             encoded++
-            if (PhoneStats.shared.active()) {
-                PhoneStats.delayMs(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)?.let { PhoneStats.shared.addEncode(it) }
-            }
+            val delay = PhoneStats.delayMs(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)
+            onEncoded(delay)
         }
         if (!config && !onFrameAllowed(info.presentationTimeUs * 1000, key)) return null
         return if (config) ByteArray(info.size).also { buf.get(it) }
         else {
             val clock = PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)
             val tag = tagFor(info.presentationTimeUs, CROP_WAIT_MS)
-            H264Stream.packet(buf, clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens, tag?.switch ?: 0)
+            H264Stream.packet(buf, clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens, tag?.switch ?: 0, format)
         }
     }
 
     private fun checkOrder(ptsUs: Long) {
-        if (ptsUs < lastPtsUs && !reordered && profile == Profile.HIGH && ++backwards >= REORDERS_TO_DROP_HIGH) {
+        if (ptsUs < lastPtsUs && !reordered && (profile == Profile.HIGH || profile == Profile.MAIN) && ++backwards >= REORDERS_TO_DROP_HIGH) {
             reordered = true
-            highReorders = true
+            if (profile == Profile.HIGH) highReorders = true
             onReorder()
         }
         lastPtsUs = maxOf(lastPtsUs, ptsUs)
     }
 
     private fun format(width: Int, height: Int, fps: Int, bitrate: Int, attempt: Attempt): MediaFormat =
-        MediaFormat.createVideoFormat(MIME, width, height).apply {
+        MediaFormat.createVideoFormat(mime, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate.coerceIn(bitrateRange.lower, bitrateRange.upper))
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
@@ -271,6 +286,10 @@ class H264Encoder(
                 Profile.BASELINE -> setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
                 Profile.HIGH -> {
                     setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
+                    setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
+                }
+                Profile.MAIN -> {
+                    setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.HEVCProfileMain)
                     setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
                 }
                 Profile.ANY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
@@ -308,7 +327,7 @@ class H264Encoder(
         synchronized(buffers) { released = true }  // after any packet being copied out; none starts after this
         try { codec.stop() } catch (_: Exception) {}
         try { codec.release() } catch (_: Exception) {}
-        try { inputSurface.release() } catch (_: Exception) {}  // createInputSurface's Surface isn't freed with the codec
+        if (lastingSurface == null) try { inputSurface.release() } catch (_: Exception) {}  // createInputSurface's Surface isn't freed with the codec
         thread.quitSafely()
     }
 }

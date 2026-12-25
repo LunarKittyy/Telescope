@@ -47,6 +47,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val GAP_MS = 2_000L        // samples further apart than this (no viewer meanwhile) start over
         const val RECENT_MS = 500L       // the link's speed right now is measured over this long
         const val STALL_MS = 1_500L      // a stall this long counts as the worst link there is
+        const val BACK_MS = 400L         // clear for this long after a stall's cut: the link is what it was, and so is the bitrate
         const val STALL_GRACE_MS = 1_000L  // after a stall the backlog drains first: no cuts meanwhile
         const val PROBE_MS = 10_000L     // after a cut, stays under where it filled up this long before looking higher,
         const val PROBE_MAX_MS = 30_000L // and longer each time looking higher only found the same wall; a rate that failed stays out of reach as long
@@ -56,6 +57,14 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val LOSS_CLEAR = 0.03      // under this lately it keeps up
         const val LOSS_CONGESTED = 0.08  // a queue of CONGESTED_MS
         const val LOSS_SEVERE = 0.25     // SEVERE_MS
+        const val LOSS_TRIAL_AFTER_MS = 1_000L  // loss still there this long after the first cut for it: the next cut is a trial
+        const val LOSS_TRIAL_MS = 1_500L        // this long after it shows whether sending less made it lose less
+        const val STILL_LOST = 0.6         // still this much of the loss then: a microwave oven or a busy channel, not a full link...
+        const val BLAMELESS_MS = 10_000L   // ...so for this long loss alone doesn't count, and the bitrate is what it was
+        const val WORSE = 1.5              // but loss growing by this much is something else...
+        const val LESS_THROUGH = 0.7       // ...and so is this much less of the video getting through than while on trial
+        const val LOSS_FULL = 0.65         // a microwave oven costs about half: more than this and the link is full, which spare data would only make worse
+        const val FULL_MS = 30_000L        // for this long after that or a queue, loss means that the link is full
         const val DRAIN_MS = 2_000L      // over UDP a cut also drains a queue in the router in about this long
 
         /** How long a queue the sample amounts to: its own, or what its loss counts as, whichever is longer. */
@@ -88,6 +97,14 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
     private var lastStepMs = Long.MIN_VALUE / 2
     private var clearSinceMs = -1L
     private var stallSinceMs = -1L
+    private var lossCutMs = -1L    // the first cut for loss alone, -1 once the loss is gone
+    private var beforeLoss = 0.0   // and the target before it
+    private var lossTrialMs = -1L      // the cut on trial, -1 = none
+    private var trialLoss = 0.0    // the share lost when it was made
+    private var lossTriedMs = Long.MIN_VALUE / 2  // when the last trial ended without a change
+    private var trialShare = 0.0   // the share of the video that got through during it
+    private var blamelessUntilMs = Long.MIN_VALUE / 2
+    private var queuedMs = Long.MIN_VALUE / 2  // when there last was a queue
     private var climbs = 0  // steps up in a row since the last cut
     private var trialSinceMs = -1L  // the last step up, still on trial; -1 = none
     private var trialMs = TRIAL_MS
@@ -119,11 +136,42 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         bitrate = rounded(target)
     }
 
+    // The share lost over the window, without what was lost before it
+    private fun recentLoss(): Double = window.map { it.loss }.average()
+
+    // The share of the video that got through over the window
+    private fun through(): Double = rate { it.sentBytes } / rate { it.encodedBytes }.coerceAtLeast(1.0)
+
+    // Whether a cut for loss alone turns out to have changed nothing. A full link loses less when less is sent, and has a queue
+    private fun judgeLoss(s: Sample): Boolean {
+        if (s.queueMs >= CONGESTED_MS && s.sentBytes > 0 || s.lossLately >= LOSS_FULL) { queuedMs = s.nowMs; blamelessUntilMs = s.nowMs; lossTrialMs = -1; lossCutMs = -1 }
+        if (s.lossLately < LOSS_CLEAR && lossTrialMs < 0) lossCutMs = -1
+        if (lossTrialMs >= 0 && s.nowMs - lossTrialMs >= LOSS_TRIAL_MS) {
+            lossTrialMs = -1
+            if (recentLoss() in trialLoss * STILL_LOST..trialLoss * WORSE) {
+                blamelessUntilMs = s.nowMs + BLAMELESS_MS
+                lossCutMs = -1
+                trialShare = through()
+                lossTriedMs = s.nowMs
+                return true
+            }
+        }
+        if (s.nowMs < blamelessUntilMs) {
+            val less = s.nowMs - lossTriedMs >= WINDOW_MS + CUT_GAP_MS && through() < trialShare * LESS_THROUGH  // once the bitrate that's back shows
+            if (less || recentLoss() > trialLoss * WORSE) { blamelessUntilMs = s.nowMs; queuedMs = s.nowMs }
+            else if (s.lossLately >= LOSS_CLEAR) blamelessUntilMs = s.nowMs + BLAMELESS_MS
+        }
+        return false
+    }
+
     /** Feed one sample; returns the new bitrate when the encoder should change, else null. */
     @Synchronized
     fun update(sample: Sample): Int? {
         // Everything below goes by the queue; over UDP that's the one its loss amounts to as well
-        val s = sample.copy(queueMs = pressureMs(sample))
+        val useless = judgeLoss(sample)
+        // Loss that sending less doesn't cure, or that's on trial for it, neither cuts nor lets it climb
+        val aside = lossTrialMs >= 0 || sample.nowMs < blamelessUntilMs
+        val s = sample.copy(queueMs = if (aside && pressureMs(sample) > CLEAR_MS) maxOf(sample.queueMs, CLEAR_MS + 1) else pressureMs(sample))
         var prev = window.lastOrNull()
         if (prev != null && s.nowMs <= prev.nowMs) return null
         if (prev != null && s.nowMs - prev.nowMs > GAP_MS) {  // nobody watched for a while: measure afresh
@@ -137,6 +185,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         // Reports can be late, so the last two samples stay even when they're further apart than that
         while (window.size > 2 && s.nowMs - window.first().nowMs > WINDOW_MS) { window.removeFirst(); stalled.removeFirst() }
         if (prev == null) return null
+        if (useless) return set(maxOf(beforeLoss, target), force = true)
         // What the encoder actually spends of its budget (a VBR encoder rarely spends all of it).
         val usage = (rate { it.encodedBytes } / target).coerceIn(0.3, 1.2)
 
@@ -189,7 +238,12 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             val slower = s.queueMs >= SEVERE_MS || sentRate(s.nowMs, WINDOW_MS) < target * usage * 0.8
             val next = if (slower) minOf(target * 0.9, toSent) else maxOf(target * 0.7, minOf(target * 0.9, toSent))
             // Where the wall is: what got through on a slower link, or after a dip, about where the output ran into it.
+            if (sample.queueMs < CONGESTED_MS && s.nowMs - queuedMs >= FULL_MS) {
+                if (lossCutMs < 0) { lossCutMs = s.nowMs; beforeLoss = target }
+                else if (s.nowMs - lossCutMs >= LOSS_TRIAL_AFTER_MS) { lossTrialMs = s.nowMs; trialLoss = recentLoss() }
+            }
             capacity = if (slower) sent else maxOf(sent, target * usage * 0.9)
+            beforeStall = 0.0
             full = true
             lastCutMs = s.nowMs
             climbs = 0
@@ -204,6 +258,8 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         val returning = capacity > 0 && output < capacity * 0.85
         // Back up to where it was before a stall goes quicker: that rate kept up
         if (target >= beforeStall * 0.95 || s.nowMs - lastStallCutMs > QUICK_BACK_MS) beforeStall = 0.0
+        // Nothing got through and now everything does: that was an outage, so no climbing back a step a second
+        if (beforeStall > 0 && s.nowMs - clearSinceMs >= BACK_MS) return beforeStall.let { beforeStall = 0.0; set(maxOf(it, target), force = true) }
         val quick = returning && (beforeStall > 0 || output < capacity * 0.5)
         val stepMs = if (quick) RETURN_STEP_MS else STEP_MS
         val calm = s.nowMs - clearSinceMs >= (if (quick) CLEAR_FOR_MS / 2 else CLEAR_FOR_MS) && s.nowMs - lastCutMs >= HOLD_MS && s.nowMs - backMs >= HOLD_MS &&

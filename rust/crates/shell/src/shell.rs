@@ -156,6 +156,10 @@ pub enum Effect {
     ResolutionPending { width: u32, height: u32 },
     /// The phone is restarting its camera (a lens switch, a new size).
     SettleStream,
+    /// Event::H265Again: this phone may use H.265 again now.
+    H265Again(String),
+    /// Event::SettingsSaved: whether phones may use H.265 may have changed with them.
+    H265Setting,
     /// The mic was switched, or another source was picked: what the camera can do may have changed.
     MicChanged,
     SourceSelected,
@@ -2102,6 +2106,12 @@ impl State {
                 }
                 if let Event::SettingsTouched { ids, changed } = &event {
                     self.effects.push(Effect::TouchSettings { ids: ids.clone(), changed: *changed });
+                }
+                if let Event::H265Again { source_id } = &event {
+                    self.effects.push(Effect::H265Again(source_id.clone()));
+                }
+                if matches!(event, Event::SettingsSaved) {
+                    self.effects.push(Effect::H265Setting);
                 }
                 if matches!(event, Event::AddSourceClosed) {
                     self.effects.push(Effect::AddSourceClosed);

@@ -391,6 +391,10 @@ events! {
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },
+    /// Whether H.265 went badly with this phone, which then gets H.264 for a while: why as a code ("late", "card"), or "" when it may use H.265.
+    "h265_rests" => H265Rests { source_id: String, why: String },
+    /// Adjustments asks to let this phone use H.265 again now.
+    "h265_again" => H265Again { source_id: String },
     /// The same as stream_size_trimmed with the camera it is about, for a list of several.
     "camera_size_trimmed" => CameraSizeTrimmed { source_id: String, trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
     /// Adjustments asks Stream output to keep to what was picked for one camera (on), or to go back to adjusting it: pick is "size" (no smaller picture
