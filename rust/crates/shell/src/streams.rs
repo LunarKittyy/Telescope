@@ -1780,8 +1780,7 @@ impl Window {
             self.with_flow(|_, host| host.select_device(next.as_deref()));
         }
         // Waiting for the extra cameras or a start under way, it would be taken for a phone when its turn came
-        self.streams.slots.forget(id);
-        self.with_flow(|flow, _| flow.forget_queued(id));
+        self.with_flow(|flow, host| flow.forget_queued(host, id));
         self.streams.plugin_sources.borrow_mut().remove(id);
         self.streams.sources.borrow_mut().remove(id);
         self.note_changes_only();
@@ -2311,6 +2310,9 @@ impl FlowHost for Host<'_> {
     }
     fn setting_up_slots(&self) -> bool {
         self.w.streams.slots.setting_up()
+    }
+    fn stop_waiting(&mut self, source_id: &str) -> bool {
+        self.w.streams.slots.forget(source_id)
     }
     fn slot_came(&mut self, source_id: &str) {
         self.w.state.borrow_mut().banners.source_is_back(source_id);

@@ -141,6 +141,17 @@ fn a_camera_only_in_the_picture_needs_no_virtual_camera_and_no_password() {
 }
 
 #[test]
+fn a_running_fifth_camera_never_goes_to_a_virtual_camera_that_isnt_there() {
+    let r = opened("pic-fifth", json!([{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}, {"source": "third", "output": 4}]), true);
+    r.cameras.extras.store(0, std::sync::atomic::Ordering::SeqCst);
+    stream(&r, 2);
+    is_going(&r, &[("pixel", 0), ("third", 4)]);
+    pick(&r, 4, "oneplus");
+    is_going(&r, &[("pixel", 0), ("third", 4)]);
+    assert!(r.w.slots_question().is_some(), "it asks to set that one up");
+}
+
+#[test]
 fn what_is_hidden_is_hidden_in_a_camera_that_is_only_in_the_picture_too() {
     let r = opened("pic-hide", joined(), true);
     stream(&r, 2);

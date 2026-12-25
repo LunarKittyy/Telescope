@@ -350,6 +350,52 @@ fn a_fifth_camera_stays_off_and_says_so_until_something_shows_it() {
 }
 
 #[test]
+fn cameras_five_and_six_start_and_change_places_while_the_virtual_ones_are_set_up() {
+    let r = with_five("cams-six-setup");
+    pick(&r, 5, "p6");
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    sends(&r, &["p5"]);
+    r.cameras.held.store(true, Ordering::SeqCst);
+    call(&r, "camera-set-up", &[SValue::Number(1.0)]);
+    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    r.until("the setup runs", |r| !r.cameras.asked.lock().unwrap().is_empty());
+    start_all(&r, 2);
+    is_going(&r, &[("pixel", 0), ("p5", 4)]);
+    assert_eq!(place(&r, 4)["problem"], "");
+    let swap = |a: f64, b: f64| call(&r, "camera-swap", &[SValue::Number(a), SValue::Number(b)]);
+    // One that streams stays: there is no virtual camera to go to yet
+    swap(1.0, 4.0);
+    is_going(&r, &[("pixel", 0), ("p5", 4)]);
+    assert_eq!(names(&r)[1], "OnePlus");
+    // One that is off waits in the other's place, and that one is off now
+    swap(2.0, 5.0);
+    assert_eq!((names(&r)[2].as_str(), place(&r, 5)["name"].as_str(), place(&r, 5)["problem"].as_str()), ("p6", "third", "Off until you pick where it goes."));
+    // Sent on, it starts without the setup
+    sends(&r, &["p5", "third"]);
+    r.until("it streams", |r| going(r).len() == 3);
+    is_going(&r, &[("pixel", 0), ("p5", 4), ("third", 5)]);
+    r.cameras.held.store(false, Ordering::SeqCst);
+    r.until("the rest stream", |r| going(r).len() == 6);
+    let mut all = going(&r);
+    all.sort_by_key(|(_, n)| *n);
+    assert_eq!(all, [("pixel", 0), ("oneplus", 1), ("p6", 2), ("p4", 3), ("p5", 4), ("third", 5)].map(|(id, n)| (id.to_string(), n)));
+}
+
+#[test]
+fn a_camera_whose_place_another_took_during_the_setup_doesnt_start_after_it() {
+    let r = opened("cams-setup-replaced", json!({"cameras": [{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}]}));
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    r.cameras.held.store(true, Ordering::SeqCst);
+    call(&r, "camera-set-up", &[SValue::Number(1.0)]);
+    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    start_all(&r, 1);
+    pick(&r, 1, "third");
+    r.cameras.held.store(false, Ordering::SeqCst);
+    r.until("the other one streams", |r| going(r).len() == 2);
+    is_going(&r, &[("pixel", 0), ("third", 1)]);
+}
+
+#[test]
 fn swapped_with_a_virtual_camera_the_fifth_starts_and_the_other_stops() {
     let r = with_five("cams-fifth-swap");
     start_all(&r, 4);

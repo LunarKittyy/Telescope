@@ -303,11 +303,16 @@ impl Window {
         self.schedule_save();
         if self.is_streaming() {
             let (id, used) = (id.to_string(), grid.borrow().holds(id));
-            self.with_flow(move |flow, host| match there.filter(|old| flow.runs(old)) {
-                Some(old) if used => flow.replace(host, &old, &id, output),
-                Some(old) => flow.stop_stream(host, old.id.as_deref()),
-                None if used => flow.start_next_to(host, &id),
-                None => {}
+            self.with_flow(move |flow, host| match there {
+                Some(old) if flow.runs(&old) => if used { flow.replace(host, &old, &id, output) } else { flow.stop_stream(host, old.id.as_deref()) },
+                waiting => {
+                    if let Some(old) = waiting {
+                        flow.forget_queued(host, old.id_str()); // its place is gone
+                    }
+                    if used {
+                        flow.start_next_to(host, &id);
+                    }
+                }
             });
             return self.process();
         }
@@ -321,12 +326,13 @@ impl Window {
     /// put_camera while the joined picture is on, or for a camera that was only in it. Whoever leaves a place stays in the picture if it's
     /// to be seen there, and a camera picked for the first place takes that from the picture.
     fn put_beside_picture(self: &Rc<Self>, output: u32, id: &str) {
-        if self.is_streaming() && !self.slot_is_ready(output) {
+        let grid = self.state.borrow().grid.clone();
+        let from = grid.borrow().output_of(id);
+        if (self.is_streaming() && !self.slot_is_ready(output)) || from.is_some_and(|from| self.runs_into_nothing(output, from)) {
             return self.set_up_slots(None);
         }
         let picture = self.state.borrow().picture.clone();
         let takes_over = picture.on && output == 0;
-        let grid = self.state.borrow().grid.clone();
         let before = grid.borrow().sources();
         let gone: Vec<String> = {
             let mut grid = grid.borrow_mut();
@@ -406,7 +412,7 @@ impl Window {
         }
         self.with_flow(move |flow, host| {
             if let Some(id) = &picked {
-                flow.forget_queued(id);
+                flow.forget_queued(host, id);
             }
             if let Some(source) = running {
                 flow.stop_reason = "taking the camera out of the Cameras window";
@@ -440,14 +446,19 @@ impl Window {
         true
     }
 
+    /// A running camera would go from one place to another whose virtual camera isn't there yet.
+    fn runs_into_nothing(&self, from: u32, to: u32) -> bool {
+        !self.slot_is_ready(to) && self.streaming_to(from).is_some()
+    }
+
     /// Two virtual cameras' cameras change places, the running ones without starting again.
     pub fn swap_cameras(self: &Rc<Self>, a: u32, b: u32) {
         // The joined picture only goes out on the first one
         if a == b || a.max(b) >= MAX_STREAMS || (self.state.borrow().picture.on && a.min(b) == 0) {
             return;
         }
-        if self.is_streaming() && ![a, b].into_iter().all(|n| self.slot_is_ready(n)) {
-            return self.set_up_slots(None); // a running camera can't go where there's no virtual camera yet
+        if self.runs_into_nothing(a, b) || self.runs_into_nothing(b, a) {
+            return self.set_up_slots(None);
         }
         // One that goes past the virtual cameras can have nothing to show it there, and one that comes from there can start
         let grid = self.state.borrow().grid.clone();

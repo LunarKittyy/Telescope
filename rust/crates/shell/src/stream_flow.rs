@@ -112,6 +112,8 @@ pub trait FlowHost {
     fn look_for(&mut self, _source_ids: &[String]) {}
     /// The extra cameras are being asked for or set up right now.
     fn setting_up_slots(&self) -> bool;
+    /// source_id doesn't start once the extra cameras are there any more. Whether it was to.
+    fn stop_waiting(&mut self, source_id: &str) -> bool;
     /// The camera this source couldn't start for is set up, so nothing says it isn't any more.
     fn slot_came(&mut self, source_id: &str);
     /// The Microphone plugin is switched on.
@@ -348,7 +350,7 @@ impl StreamFlow {
             }
             let among_others = self.all.is_some() || !self.sessions.streams.is_empty();
             let later = among_others && !host.slot_ready(self.slot_for(&source)) && host.setting_up_slots();
-            if later {
+            if later && !self.after_setup.iter().any(|id| id == source.id_str()) {
                 self.after_setup.extend(source.id.clone());
             }
             let ready = !later && self.slot_is_there(host, &source) && source.kind.prepare(interactive);
@@ -385,7 +387,9 @@ impl StreamFlow {
     }
 
     fn decide_size(&mut self, source: &SourceRef) {
-        let others = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, source)).count();
+        let running = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, source)).count();
+        // Those that wait for their virtual camera stream next to it soon
+        let others = running + self.after_setup.iter().filter(|id| *id != source.id_str()).count();
         let comes_back = source.state.borrow().keep_slot.is_some() && self.small.contains(source.id_str());
         if goes_nowhere(self.slot_for(source)) && (others >= MAX_SLOTS as usize || comes_back) {
             self.small.insert(source.id_str().into());
@@ -807,7 +811,8 @@ impl StreamFlow {
     }
 
     /// source_id is gone for good: nothing queued for it starts later.
-    pub fn forget_queued(&mut self, source_id: &str) {
+    pub fn forget_queued(&mut self, host: &mut dyn FlowHost, source_id: &str) {
+        host.stop_waiting(source_id);
         self.sessions.restart_later.remove(source_id);
         self.sessions.start_later.retain(|id| id != source_id);
         self.after_setup.retain(|id| id != source_id);
@@ -1166,6 +1171,31 @@ impl StreamFlow {
             self.move_streams(host, &moving);
             self.streams_changed(host);
         }
+        self.past_the_setup(host);
+    }
+
+    /// Cameras that waited for a virtual camera, or couldn't start without one, and have gone where they need none: they start if anything shows them.
+    fn past_the_setup(&mut self, host: &mut dyn FlowHost) {
+        let past: Vec<String> = {
+            let grid = self.grid.borrow();
+            grid.kept().into_iter().filter(|id| grid.past_cameras(id) || grid.only_in_picture(id)).collect()
+        };
+        let mut start = false;
+        for id in &past {
+            if self.without_slot.contains(id) {
+                self.without_slot.retain(|other| other != id);
+                host.slot_came(id);
+            }
+            let waited = host.stop_waiting(id) | self.after_setup.contains(id);
+            self.after_setup.retain(|other| other != id);
+            if waited && self.grid.borrow().has_use(id) {
+                self.start_soon(id);
+                start = true;
+            }
+        }
+        if start {
+            self.after_start(host);
+        }
     }
 
     /// Streams go over to other virtual cameras without starting again.
@@ -1193,7 +1223,7 @@ impl StreamFlow {
     /// start next to the others.
     pub fn settle(&mut self, host: &mut dyn FlowHost, gone: &[String], start: &[String]) {
         for id in gone {
-            self.forget_queued(id);
+            self.forget_queued(host, id);
         }
         let leaves = |s: &SourceRef| gone.iter().any(|id| id == s.id_str());
         let places: Vec<(SourceRef, Option<u32>)> = {
@@ -1247,6 +1277,7 @@ impl StreamFlow {
             self.stop(host, true, Some(source), false);
         }
         self.after_stop(host);
+        self.past_the_setup(host);
         if !self.sessions.streams.is_empty() || self.sessions.is_starting() {
             let shown = self.sessions.focus.clone();
             for id in start {
@@ -1713,6 +1744,11 @@ mod tests {
         }
         fn setting_up_slots(&self) -> bool {
             self.setting_up
+        }
+        fn stop_waiting(&mut self, source_id: &str) -> bool {
+            let before = self.slots_asked.len();
+            self.slots_asked.retain(|id| id != source_id);
+            self.slots_asked.len() != before
         }
         fn slot_came(&mut self, source_id: &str) {
             self.failed.retain(|id| id != source_id);
@@ -2622,6 +2658,83 @@ mod tests {
         assert_eq!(flow.small.iter().collect::<Vec<_>>(), ["e"]);
         flow.stop_stream(&mut host, Some("e"));
         assert!(flow.small.is_empty());
+    }
+
+    /// Six cameras started while virtual cameras two to four are being set up, with these sent on.
+    fn six_during_the_setup(sent: &[&str]) -> (StreamFlow, Host) {
+        let (mut flow, mut host) = setup();
+        ["c", "d", "e", "f"].iter().for_each(|id| stand(&mut host, id));
+        fill(&flow, &[("a", 0), ("b", 1), ("c", 2), ("d", 3), ("e", 4), ("f", 5)]);
+        flow.grid.borrow_mut().set_sent(sent.iter().map(|id| id.to_string()).collect());
+        (host.cameras, host.setting_up) = (1, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        (flow, host)
+    }
+
+    fn set_up(flow: &mut StreamFlow, host: &mut Host) {
+        (host.cameras, host.setting_up) = (4, false);
+        let waiting = std::mem::take(&mut host.slots_asked);
+        flow.slots_ready(host, waiting);
+        go_on(flow, host);
+    }
+
+    #[test]
+    fn cameras_past_the_virtual_ones_dont_wait_for_those_to_be_set_up() {
+        let (mut flow, mut host) = six_during_the_setup(&["e", "f"]);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("f", 5)]);
+        assert_eq!(flow.after_setup, ["b", "c", "d"]);
+        assert!(host.failed.is_empty() && host.slots_asked.is_empty() && flow.without_slot.is_empty());
+        assert_eq!(flow.small, ["e", "f"].map(String::from).into(), "the ones that wait count too");
+        set_up(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("f", 5), ("b", 1), ("c", 2), ("d", 3)]);
+
+        let (mut flow, mut host) = six_during_the_setup(&["e", "f"]);
+        host.setting_up = false;
+        flow.slots_refused();
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("f", 5)], "a no leaves them running");
+        assert!(host.failed.is_empty());
+    }
+
+    #[test]
+    fn a_camera_that_waits_for_the_setup_starts_at_once_where_it_needs_none() {
+        let (mut flow, mut host) = six_during_the_setup(&["b", "e"]);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4)]);
+        // f is off, and takes the place b waits at
+        flow.swap_slots(&mut host, 1, 5);
+        flow.settle(&mut host, &[], &["f".into()]);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("b", 5)]);
+        assert_eq!((flow.after_setup.clone(), host.slots_asked.clone()), (vec!["c".to_string(), "d".into()], vec!["f".to_string()]));
+        set_up(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("b", 5), ("c", 2), ("d", 3), ("f", 1)]);
+        assert!(host.failed.is_empty());
+    }
+
+    #[test]
+    fn a_camera_that_waits_for_the_setup_stays_off_where_nothing_shows_it() {
+        let (mut flow, mut host) = six_during_the_setup(&["e"]);
+        flow.swap_slots(&mut host, 1, 5);
+        flow.settle(&mut host, &["b".into()], &["f".into()]);
+        go_on(&mut flow, &mut host);
+        // One that asked for the setup itself is no different
+        flow.swap_slots(&mut host, 1, 6);
+        assert!(host.slots_asked.is_empty(), "f went to a place with nothing to show it");
+        set_up(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("c", 2), ("d", 3)]);
+    }
+
+    #[test]
+    fn a_camera_that_had_no_virtual_camera_doesnt_say_so_where_it_needs_none() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 0), ("b", 1)]);
+        host.cameras = 1;
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(host.failed, ["b"]);
+        flow.swap_slots(&mut host, 1, 4);
+        assert!(host.failed.is_empty() && flow.without_slot.is_empty());
     }
 
     #[test]
