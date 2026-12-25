@@ -1,15 +1,20 @@
 // A window put away in the tray against one that was only hidden: what happened meanwhile, and what it was in the middle of, looks the same.
 use crate::rig;
 
+use i_slint_backend_testing::ElementHandle;
 use rig::Rig;
+use serde_json::json;
 use slint::wgpu_30::wgpu;
 use slint::{ComponentHandle, Model};
 use slint_interpreter::{ComponentInstance, Value as SValue};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
+use telescope_core::event::Event;
 use telescope_core::frame::{Frame, PixelFormat};
-use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
+use telescope_core::host::Host;
+use telescope_core::plugin::{Plugin, PluginInfo};
+use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 use telescope_shell::{asleep, controls, input, offscreen};
 
 fn show(r: &Rig, title: &str) {
@@ -314,5 +319,63 @@ fn a_window_the_processor_draws_gets_no_painter_on_a_card() {
     r.w.show_window();
     settle(&r);
     assert_eq!(CARD_PAINTERS.load(Ordering::Relaxed), 0);
+    r.w.shut_down();
+}
+
+const STUBBORN: &str = r#"
+    import { Card, Switch } from "@ui-kit/ui-kit.slint";
+    export component Stubborn inherits Card {
+        in property <bool> on;
+        callback picked(bool);
+        title: "Stubborn";
+        Switch { label: "Zz stubborn"; checked: root.on; toggled(on) => { root.picked(on); } }
+    }"#;
+
+/// A card that says no to every click on its switch, half a second later.
+struct Stubborn;
+
+impl Plugin for Stubborn {
+    fn info(&self) -> PluginInfo {
+        PluginInfo { name: "stubborn".into(), title: "Stubborn".into(), ..Default::default() }
+    }
+    fn card(&mut self) -> Option<CardSpec> {
+        Some(CardSpec { ui: UiSpec { source: SlintSource::Text(STUBBORN.into()), component: "Stubborn".into(), props: json!({"on": false}) }, region: "left".into() })
+    }
+    fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
+        if event.callback == "picked" {
+            host.schedule(500, "answer");
+        }
+    }
+    fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
+        if matches!(event, Event::TimerFired { token, .. } if token == "answer") {
+            host.set_ui_props("card", &json!({"on": false}));
+        }
+    }
+}
+
+#[test]
+fn a_refused_change_jumps_back_after_a_return_too() {
+    let r = Rig::built_tray("return-refused", |_, _| vec![Box::new(Stubborn) as Box<dyn Plugin>]);
+    r.w.ui.window().set_size(slint::LogicalSize::new(1300.0, 900.0));
+    r.w.show_window();
+    settle(&r);
+    let switch = || ElementHandle::find_by_accessible_label(&r.w.ui, "Zz stubborn").next().expect("the switch");
+    let pick = || {
+        switch().invoke_accessible_default_action();
+        r.w.process();
+        assert_eq!(switch().accessible_checked(), Some(true), "what was picked shows until the card answers");
+    };
+    for back in 0..3 {
+        pick();
+        settle(&r);
+        assert_eq!(switch().accessible_checked(), Some(false), "after {back} returns");
+        while_away(&r, true, || ());
+    }
+    pick();
+    while_away(&r, true, || r.skip(1000));
+    assert_eq!(switch().accessible_checked(), Some(false), "refused while the window was away");
+    pick();
+    settle(&r);
+    assert_eq!(switch().accessible_checked(), Some(false), "and once more after that");
     r.w.shut_down();
 }
