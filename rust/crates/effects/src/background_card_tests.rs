@@ -191,8 +191,9 @@ fn a_frame_with_no_mask_gets_the_whole_blur_on_the_card_as_on_the_cpu() {
         return;
     }
     let (w, h) = (1280, 720);
-    let mask = person(w, h);
-    let frame = room(w, h, &mask);
+    // A bright post in it for the blur to soften, and nobody
+    let post: Vec<u8> = (0..w * h).map(|i| if (200..260).contains(&(i % w)) { 255 } else { 0 }).collect();
+    let frame = room(w, h, &post);
     let ctx = Ctx::new(None);
     for strength in [1, 10] {
         let (card, cpu) = both(&mut plugin(strength, 3), &frame, &ctx);
@@ -350,7 +351,7 @@ fn a_frame_with_no_mask_is_all_picture_on_the_card_as_on_the_cpu() {
         return;
     }
     let (w, h) = (1280, 720);
-    let frame = room(w, h, &person(w, h));
+    let frame = room(w, h, &vec![0; w * h]);
     let (card, cpu) = both(&mut picture_plugin(3), &frame, &Ctx::new(None));
     let (max, mean, _) = gap(&card, &cpu, &vec![0; w * h], 24);
     eprintln!("picture, no mask: card vs CPU max {max} levels, mean {mean:.3}");

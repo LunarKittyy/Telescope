@@ -1,9 +1,9 @@
-// The Cameras window: one place per virtual camera, with the source that goes to it. The window puts it over itself (doc.rs) and cameras.rs
+// The Cameras window: one place per virtual camera, with the source that goes to it, and more places for cameras that have none. The window puts it over itself (doc.rs) and cameras.rs
 // keeps the places. How many there are and how many go side by side are values, so more of them only fill more rows.
 // The first one can show several cameras in one picture. The plugin that draws that hands over its editor, which comes up in here in place of
 // the places, in a window of the same size.
 
-import { Theme, Icons, Icon, SourceIcon, Button, IconButton, DialogFrame, FlickBar, FlickWheel, KeyFocus, Tip, Settle, Spoken, MenuSurface, MenuItem, DragTile, RowHover } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, SourceIcon, Button, IconButton, ToggleTile, DialogFrame, FlickBar, FlickWheel, KeyFocus, Tip, Settle, Spoken, MenuSurface, MenuItem, DragTile, RowHover } from "@ui-kit/ui-kit.slint";
 import { StatusColors } from "frame.slint";
 
 // A camera in the joined picture: dim while it isn't to be seen in it
@@ -55,6 +55,15 @@ export struct CameraPlace {
     missing: string,
     // The camera is in the joined picture as well
     also: bool,
+    // It has no virtual camera and nothing shows it, so it's off
+    unused: bool,
+    // What sends a camera with no virtual camera on to other programs ("" when it has one), whether it does, and whether that is off in Plugins
+    sender: string,
+    sender-icon: string,
+    sent: bool,
+    sender-off: bool,
+    // One picture is off in Plugins
+    picture-off: bool,
 }
 
 export struct CameraChoice {
@@ -196,11 +205,17 @@ component PlaceTile inherits Rectangle {
     callback set-up;
     callback remove;
     callback edit;
+    callback send;
+    callback join;
     callback drag-started;
     callback drag-moved(length, length);
     callback drag-ended;
     callback nudge(int, int);
     public function take-focus() { tile.take-focus(); }
+    // Nine in a small window: no room for sentences or for more than one button, and taking a camera out and picking again does what the others do
+    property <bool> tight: self.width < Theme.u(110);
+    property <string> send-detail: place.sender-off ? @tr("Off in Plugins. This opens the switch for it.") : @tr("OBS and other programs on this computer get it as a source of its own.");
+    property <string> join-detail: place.picture-off ? @tr("Off in Plugins. This opens the switch for it.") : @tr("Opens its editor with this camera in it.");
     accessible-role: groupbox;
     accessible-label: place.output;
     accessible-description: place.filled ? (place.state != "" ? place.name + ", " + place.state : place.name) + (place.missing != "" ? ". " + place.missing : "") : @tr("Nothing picked");
@@ -219,7 +234,8 @@ component PlaceTile inherits Rectangle {
         mark-icon: Icons.named(place.picture-icon);
         fixed: place.joined;
         icon-tint: Theme.source-hue(place.system, place.colour);
-        problem: place.problem;
+        problem: place.unused && root.tight ? "" : place.problem;
+        problem-below: place.unused ? Theme.u(21) : 0px;
         badge: place.state;
         badge-ink: StatusColors.of(place.kind);
         tip: place.filled ? place.output : @tr("Pick a camera");
@@ -233,9 +249,9 @@ component PlaceTile inherits Rectangle {
         drag-ended => { root.drag-ended(); }
         nudge(dx, dy) => { root.nudge(dx, dy); }
         HorizontalLayout {
-            padding-left: Theme.u(6);
-            padding-right: Theme.u(5);
-            spacing: Theme.u(3);
+            padding-left: root.tight ? Theme.u(4) : Theme.u(6);
+            padding-right: root.tight ? Theme.u(2) : Theme.u(5);
+            spacing: root.tight ? Theme.u(1) : Theme.u(3);
             VerticalLayout {
                 horizontal-stretch: 1;
                 min-width: 0px;
@@ -256,8 +272,8 @@ component PlaceTile inherits Rectangle {
                     spacing: Theme.u(2.5);
                     if place.filled: SourceIcon { y: (parent.height - self.height) / 2; named: place.icon; system: place.system; colour: place.colour; width: Theme.icon-small; height: Theme.icon-small; }
                     source-text := Text {
-                        horizontal-stretch: place.also ? 0 : 1;
-                        max-width: place.also ? self.preferred-width : 10000px;
+                        horizontal-stretch: place.also || place.sent ? 0 : 1;
+                        max-width: place.also || place.sent ? self.preferred-width : 10000px;
                         min-width: 0px;
                         text: place.filled ? place.name : @tr("Nothing picked");
                         font-family: Theme.font;
@@ -268,9 +284,13 @@ component PlaceTile inherits Rectangle {
                         accessible-role: none;
                         if source-text.preferred-width > source-text.width + 0.5px: Tip { says: place.name; inert: true; }
                     }
+                    if place.sent: Rectangle { width: Theme.u(2); }
+                    if place.sent: Icon { y: (parent.height - self.height) / 2; source: Icons.named(place.sender-icon); tint: Theme.ink2; width: Theme.icon-small; height: Theme.icon-small; }
+                    if place.sent && !root.tight: Text { horizontal-stretch: 1; min-width: 0px; text: place.sender; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none; }
                     if place.also: Rectangle { width: Theme.u(2); }
                     if place.also: Icon { y: (parent.height - self.height) / 2; source: Icons.named(place.picture-icon); tint: Theme.ink2; width: Theme.icon-small; height: Theme.icon-small; }
-                    if place.also: Text { horizontal-stretch: 1; min-width: 0px; text: place.picture-name; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                    if place.also && !root.tight: Text { horizontal-stretch: 1; min-width: 0px; text: place.picture-name; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                    if root.tight && (place.sent || place.also): Rectangle { horizontal-stretch: 1; min-width: 0px; }
                 }
             }
             if place.can-start: VerticalLayout {
@@ -305,7 +325,31 @@ component PlaceTile inherits Rectangle {
                     clicked => { root.edit(); }
                 }
             }
-            if place.filled: VerticalLayout {
+            if place.filled && !place.unused && place.sender != "" && !root.tight: VerticalLayout {
+                alignment: center;
+                // With the plugin off there is nothing to switch on here yet, so it's a button that leads there
+                if place.sender-off: IconButton {
+                    on-strip: true;
+                    icon: Icons.named(place.sender-icon);
+                    label: place.sender;
+                    tip: place.sender;
+                    tip-detail: root.send-detail;
+                    clicked => { root.send(); }
+                }
+                if !place.sender-off: ToggleTile {
+                    width: Theme.row;
+                    height: Theme.row;
+                    horizontal-stretch: 0;
+                    on-strip: true;
+                    icon: Icons.named(place.sender-icon);
+                    name: place.sender;
+                    checked: place.sent;
+                    tip: place.sender;
+                    tip-detail: place.sent ? @tr("Other programs get this camera. Click to stop that.") : root.send-detail;
+                    toggled => { root.send(); }
+                }
+            }
+            if place.filled && !root.tight: VerticalLayout {
                 alignment: center;
                 IconButton {
                     on-strip: true;
@@ -328,6 +372,41 @@ component PlaceTile inherits Rectangle {
                     clicked => { root.remove(); }
                 }
             }
+        }
+    }
+    // Where a camera with no virtual camera can go
+    if place.unused: HorizontalLayout {
+        x: Theme.u(4);
+        y: root.height - root.foot-h - self.height - Theme.u(4);
+        width: root.width - Theme.u(8);
+        height: Theme.row;
+        spacing: Theme.u(3);
+        alignment: center;
+        if place.sender != "" && root.tight: IconButton {
+            icon: Icons.named(place.sender-icon);
+            label: place.sender;
+            tip: place.sender;
+            tip-detail: root.send-detail;
+            clicked => { root.send(); }
+        }
+        if root.tight && (place.picture-name != "" || place.picture-off): IconButton {
+            icon: Icons.named(place.picture-off ? "layout" : place.picture-icon);
+            label: @tr("One picture");
+            tip: @tr("One picture");
+            tip-detail: root.join-detail;
+            clicked => { root.join(); }
+        }
+        if place.sender != "" && !root.tight: Button {
+            text: place.sender;
+            tip: place.sender;
+            tip-detail: root.send-detail;
+            clicked => { root.send(); }
+        }
+        if !root.tight && (place.picture-name != "" || place.picture-off): Button {
+            text: @tr("One picture");
+            tip: @tr("One picture");
+            tip-detail: root.join-detail;
+            clicked => { root.join(); }
         }
     }
 }
@@ -356,6 +435,11 @@ export component CamerasDialog inherits Rectangle {
     callback set-up(int);
     callback remove(int);
     callback swap(int, int);
+    callback send(int);
+    callback join(int);
+    // Every virtual camera has a source: there are more places to be had
+    in property <bool> can-add;
+    callback more;
     callback picture-edit;
     callback picture-back;
     callback picture-show;
@@ -457,6 +541,8 @@ export component CamerasDialog inherits Rectangle {
                         set-up => { root.set-up(i); }
                         remove => { root.remove(i); }
                         edit => { root.picture-edit(); }
+                        send => { root.send(i); }
+                        join => { root.join(i); }
                         drag-started => { root.held-x = 0px; root.held-y = 0px; root.held = i; }
                         drag-moved(dx, dy) => { root.held-x += dx; root.held-y += dy; grid.aim(); }
                         drag-ended => {
@@ -485,6 +571,7 @@ export component CamerasDialog inherits Rectangle {
                 spacing: Theme.gap;
                 padding-top: Theme.u(2);
                 alignment: end;
+                if root.can-add && !root.editing: Button { text: @tr("More cameras"); tip: @tr("More cameras"); tip-detail: @tr("Five more, with no virtual camera each. They go into One picture or to programs such as OBS."); dialog: true; clicked => { root.more(); } }
                 if !(root.editing && root.picture-unseen): Button { text: @tr("Done"); tip: @tr("Done"); tip-detail: root.editing && root.picture-changed ? @tr("Closing this doesn't stop a camera.") : @tr("Everything here is saved already. Closing this doesn't stop a camera."); dialog: true; role: "primary"; clicked => { frame.leave(); } }
                 if root.editing && root.picture-unseen: Button { text: root.picture-show-text; tip: root.picture-show-text; tip-detail: root.picture-can-show ? @tr("Every app that uses the camera shows this picture from then on.") : @tr("Put at least two cameras in the picture first."); dialog: true; role: "primary"; enabled: root.picture-can-show; clicked => { root.picture-show(); } }
             }

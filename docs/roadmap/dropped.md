@@ -8,6 +8,8 @@ A stream that an OBS Browser Source or a second Telescope could open would let a
 
 ## More than four cameras (October 2026)
 
+Partly back in 5.5: nine cameras can stream with the same four virtual cameras. The ones past that go out in One picture or through PipeWire output and Spout send. More virtual cameras are still dropped for the reasons below.
+
 The limit itself is a few constants (`vcam.MAX_SLOTS`, `composite.MAX_TILES` and `kSlots` in the Windows camera DLL). The work is in adding virtual cameras for people who already have four set up (root on Linux, a rebuilt and re-registered camera on Windows) and in laptops that can't keep up once every extra stream gets decoded and run through effects.
 
 ## The decoder in a child process (November 2026)

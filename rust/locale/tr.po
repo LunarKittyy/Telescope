@@ -301,6 +301,10 @@ msgstr "Tüm yayınlar"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "En sağdaki Dinamik seçeneği bağlantına göre kendini ayarlar."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "İzin ver"
 
@@ -881,6 +885,10 @@ msgstr "Kamera {id} (arka)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "Kamera {id} (ön)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2290,6 +2298,9 @@ msgstr "Güvenlik duvarı"
 msgid "Fit its shape"
 msgstr "Kendi boyutuna sığdır"
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr "Kod yazmadan bir metni düzelt veya bir dil ekle."
 
@@ -3156,6 +3167,9 @@ msgstr "Önde başka bir uygulama varken kısayolun çalışmaya devam etmesini 
 msgid "Keep this copy where it is"
 msgstr "Bu kopyayı olduğu yerde tut"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "Çekirdek modülü"
 
@@ -3431,6 +3445,10 @@ msgstr "Canlı yığınlama"
 
 msgid "Load"
 msgstr "Yükle"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "LUT yükle"
@@ -3785,6 +3803,9 @@ msgstr "Tek renkli"
 
 msgid "More"
 msgstr "Daha fazla"
+
+msgid "More cameras"
+msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
@@ -4232,6 +4253,9 @@ msgstr "Seri çekimdeki fotoğraf sayısı."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Pozlama serisindeki fotoğraf sayısı, videonun pozlaması etrafında eşit dağıtılır."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4258,6 +4282,9 @@ msgstr "Yayında değil"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Eklentiyi açtıktan sonra dosyaları değiştiği için kapalı. Yeni sürüme güveniyorsan tekrar aç."
 
@@ -4268,6 +4295,9 @@ msgstr "{size} GB'lık fotoğraf sınırına ulaşıldığı için kapalı"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Sürücüde {size} GB'den az boş alan kaldığı için kapalı"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Ekran kartı arızalandığı için Telescope'u yeniden başlatana kadar kapalı"
@@ -4356,6 +4386,10 @@ msgid "Only needed when the status isn't Ready."
 msgstr "Sadece durum Hazır olmadığında gerekir."
 
 msgid "Only seen while the border is thicker than 0."
+msgstr ""
+
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
@@ -4494,6 +4528,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Seçenek"
 
@@ -4507,6 +4544,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4820,6 +4860,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr "Arkana gelecek görüntüyü seç."
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Telefonun hangi kamerasından yayın yapılacağını seç."
 
@@ -4854,6 +4897,9 @@ msgstr "Görüntü önizlemesi"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Görüntüler (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "Kapsül"
@@ -5071,6 +5117,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Yayınları tek bir sanal kamerada yan yana veya iç içe yerleştir."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "Bu yayını görüntüye ekle."
@@ -5774,6 +5823,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Videoyu Wi-Fi üzerinden, kayıp paketleri beklemek yerine onları atlayan UDP ile gönder"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "Telefona gönder"
@@ -6792,9 +6844,6 @@ msgstr "Bu bilgisayara takılı web kameralarından ve yakalama kartlarından ya
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Sanal kamera {n} üzerindeki yayın"
@@ -6806,6 +6855,9 @@ msgid "Stream reconnected"
 msgstr "Yayın yeniden bağlandı"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7332,7 +7384,7 @@ msgstr "Telescope burada 8 bit H.264 okur. Uygulama {codec} gönderiyor. Ayarlar
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope bu kullanıcının Telescope komutundan gelmediği için isteği reddetti."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7678,6 +7730,9 @@ msgstr "Görüntünün keskin kısımlarını işaretleyen renk"
 msgid "The computer is low on memory."
 msgstr "Bilgisayarın belleği azalıyor."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "Bilgisayar pil ile çalışıyor."
 
@@ -7686,6 +7741,9 @@ msgstr "Bilgisayar güç tasarrufu yapıyor"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "Bilgisayar, kullanılan efektler için çok yavaş."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7769,6 +7827,9 @@ msgstr "Ekran kartı"
 
 msgid "The graphics card is busy"
 msgstr "Grafik kartı meşgul"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "Grafik kartı çok yavaştı"
@@ -8099,6 +8160,9 @@ msgstr "İşlemci"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Grafik kartı çok yavaş olduğu için işlemci bir süre kod çözüyor. Kart sonrasında tekrar sıra alır."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "Çözünürlük ve FPS zaten en düşük seviyede."
@@ -10335,6 +10399,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "tema klasik koyu karanlık mavi görünüm eski oled siyah açık beyaz theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "{output} hedefine"
@@ -10672,6 +10737,10 @@ msgid "{name} isn't streaming."
 msgstr ""
 
 #, python-brace-format
+msgid "{name} joined"
+msgstr ""
+
+#, python-brace-format
 msgid "{name} paired as a new phone. This happens after Telescope is reinstalled on the phone or the app's data is cleared. Yes moves {name}'s settings and presets to the new entry and removes the old one."
 msgstr "{name} yeni bir telefon olarak eşleştirildi. Bu durum, Telescope telefona yeniden yüklendiğinde veya uygulamanın verileri temizlendiğinde ortaya çıkar. Evet, {name} için yapılan ayarları ve ön ayarları yeni girişe taşır ve eskisini kaldırır."
 
@@ -10776,6 +10845,10 @@ msgstr "{total} eklentiden {on} açık"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} yakınlaştırma ve kaydırmayı değiştiriyor"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

@@ -126,6 +126,14 @@ impl Drop for Gpu {
     }
 }
 
+/// All the memory there is and what a program could still get.
+pub(super) fn memory_mb() -> Option<(u64, Option<u64>)> {
+    let mut memory = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: the struct is MEMORYSTATUSEX with its length set
+    unsafe { GlobalMemoryStatusEx(&mut memory) }.ok()?;
+    Some((memory.ullTotalPhys / (1024 * 1024), Some(memory.ullAvailPhys / (1024 * 1024))))
+}
+
 pub(super) struct Reader {
     me: u32,
     user: Option<UserSid>,
@@ -147,11 +155,9 @@ impl Reader {
         // SAFETY: the pseudo handle of this process is always valid
         let own = process_ticks(unsafe { GetCurrentProcess() });
         let mut sample = Sample { cpu: system_times(), own_ticks: own.map(|(_, ticks)| ticks), ..Sample::default() };
-        let mut memory = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
-        // SAFETY: the struct is MEMORYSTATUSEX with its length set
-        if unsafe { GlobalMemoryStatusEx(&mut memory) }.is_ok() {
-            sample.memory_total_mb = memory.ullTotalPhys / (1024 * 1024);
-            sample.memory_available_mb = Some(memory.ullAvailPhys / (1024 * 1024));
+        if let Some((total, available)) = memory_mb() {
+            sample.memory_total_mb = total;
+            sample.memory_available_mb = available;
         }
         sample.on_battery = crate::machine::on_battery();
         sample.power_saver = power_saver();

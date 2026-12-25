@@ -295,6 +295,10 @@ msgstr ""
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr ""
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr ""
 
@@ -871,6 +875,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Camera {id} (front)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {n}"
 msgstr ""
 
 msgid "Cameras"
@@ -2281,6 +2289,9 @@ msgstr ""
 msgid "Fit its shape"
 msgstr ""
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr ""
 
@@ -3147,6 +3158,9 @@ msgstr ""
 msgid "Keep this copy where it is"
 msgstr ""
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr ""
 
@@ -3420,6 +3434,10 @@ msgstr ""
 msgid "Live stack"
 msgstr ""
 
+msgid "Load"
+msgstr ""
+
+msgctxt "how busy"
 msgid "Load"
 msgstr ""
 
@@ -3775,6 +3793,9 @@ msgid "Monochrome"
 msgstr ""
 
 msgid "More"
+msgstr ""
+
+msgid "More cameras"
 msgstr ""
 
 #, python-brace-format
@@ -4223,6 +4244,9 @@ msgstr ""
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr ""
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4249,6 +4273,9 @@ msgstr ""
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr ""
 
@@ -4258,6 +4285,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
+msgstr ""
+
+msgid "Off until you pick where it goes."
 msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
@@ -4347,6 +4377,10 @@ msgid "Only needed when the status isn't Ready."
 msgstr ""
 
 msgid "Only seen while the border is thicker than 0."
+msgstr ""
+
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
@@ -4485,6 +4519,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr ""
 
@@ -4498,6 +4535,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4811,6 +4851,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr ""
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr ""
 
@@ -4844,6 +4887,9 @@ msgid "Picture preview"
 msgstr ""
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
+msgstr ""
+
+msgid "Pictures start to come late at 100%."
 msgstr ""
 
 msgid "Pill"
@@ -5061,6 +5107,9 @@ msgid "Put it one layer up, on top of the stream that covers it."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
+msgstr ""
+
+msgid "Put this one in One picture."
 msgstr ""
 
 msgid "Put this stream in the picture."
@@ -5764,6 +5813,9 @@ msgid "Send the script to the phone first"
 msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
+msgstr ""
+
+msgid "Send this one to other programs or put it in One picture."
 msgstr ""
 
 msgid "Send to phone"
@@ -6783,9 +6835,6 @@ msgstr ""
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr ""
@@ -6797,6 +6846,9 @@ msgid "Stream reconnected"
 msgstr ""
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7313,7 +7365,7 @@ msgstr ""
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr ""
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7652,6 +7704,9 @@ msgstr ""
 msgid "The computer is low on memory."
 msgstr ""
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr ""
 
@@ -7659,6 +7714,9 @@ msgid "The computer is saving power"
 msgstr ""
 
 msgid "The computer is too slow for the effects in use."
+msgstr ""
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
 msgstr ""
 
 #, python-brace-format
@@ -7742,6 +7800,9 @@ msgid "The graphics card"
 msgstr ""
 
 msgid "The graphics card is busy"
+msgstr ""
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
 msgstr ""
 
 msgid "The graphics card was too slow"
@@ -8057,6 +8118,9 @@ msgid "The processor"
 msgstr ""
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+msgstr ""
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
 msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
@@ -10294,6 +10358,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr ""
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr ""
@@ -10631,6 +10696,10 @@ msgid "{name} isn't streaming."
 msgstr ""
 
 #, python-brace-format
+msgid "{name} joined"
+msgstr ""
+
+#, python-brace-format
 msgid "{name} paired as a new phone. This happens after Telescope is reinstalled on the phone or the app's data is cleared. Yes moves {name}'s settings and presets to the new entry and removes the old one."
 msgstr ""
 
@@ -10734,6 +10803,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
+msgstr ""
+
+#, python-brace-format
+msgid "{part}, load"
 msgstr ""
 
 #, python-brace-format

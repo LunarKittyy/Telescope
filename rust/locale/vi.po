@@ -301,6 +301,10 @@ msgstr "Tất cả luồng phát"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Kéo hết sang phải là Linh hoạt, tự điều chỉnh theo kết nối của bạn."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "Cho phép"
 
@@ -880,6 +884,10 @@ msgstr "Camera {id} (sau)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "Camera {id} (trước)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2287,6 +2295,9 @@ msgstr "Tường lửa"
 msgid "Fit its shape"
 msgstr "Khớp khung gốc"
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr "Sửa một văn bản hoặc thêm ngôn ngữ mà không cần lập trình."
 
@@ -3150,6 +3161,9 @@ msgstr "Duy trì hoạt động của phím tắt khi một ứng dụng khác �
 msgid "Keep this copy where it is"
 msgstr "Giữ bản sao này ở vị trí hiện tại"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "Mô-đun nhân"
 
@@ -3425,6 +3439,10 @@ msgstr "Ghép trực tiếp"
 
 msgid "Load"
 msgstr "Nạp"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "Nạp LUT"
@@ -3778,6 +3796,9 @@ msgstr "Đơn sắc"
 
 msgid "More"
 msgstr "Thêm"
+
+msgid "More cameras"
+msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
@@ -4223,6 +4244,9 @@ msgstr "Số lượng ảnh trong loạt chụp liên tiếp."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Số ảnh trong dải phơi sáng, trải đều quanh độ phơi sáng của video."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4249,6 +4273,9 @@ msgstr "Không lên sóng"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Đã tắt do các tệp của tiện ích bổ sung đã thay đổi sau khi bạn bật. Hãy bật lại nếu bạn tin tưởng phiên bản mới."
 
@@ -4259,6 +4286,9 @@ msgstr "Đã tắt vì đã đạt giới hạn ảnh {size} GB"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Đã tắt vì ổ đĩa còn trống dưới {size} GB"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Tắt cho đến khi bạn khởi động lại Telescope vì card đồ họa gặp sự cố"
@@ -4347,6 +4377,10 @@ msgid "Only needed when the status isn't Ready."
 msgstr "Chỉ cần thiết khi trạng thái không phải là Sẵn sàng."
 
 msgid "Only seen while the border is thicker than 0."
+msgstr ""
+
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
 msgstr ""
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
@@ -4485,6 +4519,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Tùy chọn"
 
@@ -4498,6 +4535,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4811,6 +4851,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr "Chọn ảnh làm nền phía sau bạn."
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Chọn camera nào của điện thoại để truyền phát."
 
@@ -4845,6 +4888,9 @@ msgstr "Xem trước ảnh"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Ảnh (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "Viên thuốc"
@@ -5062,6 +5108,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Đặt các luồng phát đang chạy cạnh nhau hoặc lồng vào nhau trên một camera ảo."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "Đưa luồng này vào hình."
@@ -5762,6 +5811,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Gửi video qua Wi-Fi bằng giao thức UDP, bỏ qua các gói tin bị mất thay vì chờ đợi chúng"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "Gửi đến điện thoại"
@@ -6777,9 +6829,6 @@ msgstr "Truyền phát từ webcam và thẻ ghi hình cắm vào máy tính nà
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Luồng phát trên camera ảo {n}"
@@ -6791,6 +6840,9 @@ msgid "Stream reconnected"
 msgstr "Luồng phát đã kết nối lại"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7316,7 +7368,7 @@ msgstr "Telescope chỉ đọc H.264 8-bit ở đây. Ứng dụng đang gửi {
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope đã từ chối yêu cầu vì yêu cầu không đến từ lệnh Telescope của người dùng này."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7661,6 +7713,9 @@ msgstr "Màu sắc đánh dấu các phần rõ nét của hình ảnh"
 msgid "The computer is low on memory."
 msgstr "Máy tính đang thiếu bộ nhớ."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "Máy tính đang dùng pin."
 
@@ -7669,6 +7724,9 @@ msgstr "Máy tính đang tiết kiệm pin"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "Máy tính quá chậm cho các hiệu ứng đang dùng."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7752,6 +7810,9 @@ msgstr "Card đồ họa"
 
 msgid "The graphics card is busy"
 msgstr "Card đồ họa đang bận"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "Card đồ họa quá chậm"
@@ -8081,6 +8142,9 @@ msgstr "Bộ xử lý"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Bộ xử lý đang giải mã trong một lúc vì card đồ họa quá chậm. Sau đó card sẽ được xử lý tiếp."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "Độ phân giải và FPS đã ở mức thấp nhất."
@@ -10316,6 +10380,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "giao diện chủ đề cổ điển tối xanh diện mạo cũ oled đen sáng trắng theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "tới {output}"
@@ -10651,6 +10716,10 @@ msgid "{name} isn't streaming."
 msgstr ""
 
 #, python-brace-format
+msgid "{name} joined"
+msgstr ""
+
+#, python-brace-format
 msgid "{name} paired as a new phone. This happens after Telescope is reinstalled on the phone or the app's data is cleared. Yes moves {name}'s settings and presets to the new entry and removes the old one."
 msgstr "{name} đã ghép nối như một điện thoại mới. Điều này xảy ra sau khi Telescope được cài đặt lại trên điện thoại hoặc dữ liệu ứng dụng bị xóa. Chọn Có sẽ chuyển các cài đặt và cài đặt sẵn của {name} sang mục mới và gỡ bỏ mục cũ."
 
@@ -10751,6 +10820,10 @@ msgstr "{on}/{total} đã bật"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} đang điều chỉnh thu phóng và lia"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

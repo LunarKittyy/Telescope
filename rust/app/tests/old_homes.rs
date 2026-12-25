@@ -9,12 +9,13 @@ use telescope_core::json as text;
 const BROWSER: &str = "browser:aaaaaaaaaaaaaaaaaaaaaaaa";
 
 /// What changes on purpose: the last release that saved it the old way, and where. `moved_on_purpose` checks where each went.
-const MEANT: [(&str, &str); 8] = [
+const MEANT: [(&str, &str); 9] = [
     ("5.0.0", "collapsed.2"),                         // the Notes card is called Teleprompter
     ("5.0.0", "plugin_configs.photos"),               // each phone has its own
     ("5.0.0", "plugin_configs.privacy_blur.mode"),    // blurring only some people went away
     ("5.4.1", "plugin_configs.browser_camera.known"), // cameras with a link each
     ("5.4.1", "plugin_configs.preview.smooth"),       // the preview always shows every frame
+    ("5.4.1", "bar_pins.right"),                      // the load joins the pins once
     // Names nobody typed come from what the stream is
     ("5.4.1", "plugin_configs.network_stream.streams.0.numbered"),
     ("5.4.1", "plugin_configs.network_stream.streams.1.numbered"),
@@ -58,6 +59,8 @@ fn number(version: &str) -> Vec<u32> {
 }
 
 fn moved_on_purpose(old: &Value, new: &Value) {
+    let pins = |v: &Value| v["bar_pins"]["right"].as_array().unwrap().clone();
+    assert_eq!(pins(new), [vec![json!("load")], pins(old)].concat());
     assert!(new["collapsed"].as_array().unwrap().contains(&json!("notes/Teleprompter")));
     assert!(new["plugin_configs"]["browser_camera"]["cameras"].as_array().unwrap().iter().any(|c| c["id"] == BROWSER && c["name"] == "Safari on iPad"));
     if let Some(shared) = old["plugin_configs"].get("photos") {

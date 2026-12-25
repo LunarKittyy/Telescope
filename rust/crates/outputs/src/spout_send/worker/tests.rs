@@ -16,6 +16,9 @@ pub struct Log {
     pub resize_busy: AtomicBool,
     /// While set, opening a sender waits.
     pub hold_open: AtomicBool,
+    /// Whether an open sender can be renamed, and what to.
+    pub renames: AtomicBool,
+    pub renamed: Mutex<Vec<String>>,
     /// How many times a sender was asked for.
     pub open_asked: AtomicUsize,
 }
@@ -25,6 +28,10 @@ pub struct Mock(pub Arc<Log>);
 struct MockSender(Arc<Log>);
 
 impl Backend for Mock {
+    fn renames_senders(&self) -> bool {
+        self.0.renames.load(Ordering::SeqCst)
+    }
+
     fn open(&self, name: &str, width: u32, height: u32) -> Result<Box<dyn Sender>, String> {
         if self.0.panic_open.load(Ordering::SeqCst) {
             panic!("a backend that broke");
@@ -44,6 +51,10 @@ impl Backend for Mock {
 impl Sender for MockSender {
     fn wants_frame(&self) -> bool {
         !self.0.no_reader.load(Ordering::SeqCst)
+    }
+
+    fn rename(&mut self, name: &str) {
+        self.0.renamed.lock().unwrap().push(name.to_string());
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<Resized, String> {
@@ -90,7 +101,7 @@ fn spawn(log: &Arc<Log>, idle: Duration) -> (Worker, Arc<Mutex<Vec<State>>>) {
 fn spawn_keeping(log: &Arc<Log>, idle: Duration, keep: bool) -> (Worker, Arc<Mutex<Vec<State>>>) {
     let told = Arc::new(Mutex::new(Vec::new()));
     let t = told.clone();
-    let worker = Worker::spawn("Telescope - Pixel".into(), Arc::new(Mock(log.clone())), Arc::new(move |s| t.lock().unwrap().push(s)), idle, Duration::from_millis(20), keep).unwrap();
+    let worker = Worker::spawn("Telescope - Pixel".to_string(), Arc::new(Mock(log.clone())), Arc::new(move |s| t.lock().unwrap().push(s)), idle, Duration::from_millis(20), keep).unwrap();
     (worker, told)
 }
 
@@ -304,7 +315,7 @@ fn a_picture_that_waited_while_something_began_hiding_is_never_sent() {
 }
 
 fn slot() -> Slot {
-    Slot { latest: Mutex::new(None), ready: Condvar::new(), stop: AtomicBool::new(false), alive: AtomicBool::new(true) }
+    Slot { latest: Mutex::new(None), ready: Condvar::new(), renamed: Mutex::default(), stop: AtomicBool::new(false), alive: AtomicBool::new(true) }
 }
 
 #[test]

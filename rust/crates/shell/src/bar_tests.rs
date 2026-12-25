@@ -1,5 +1,5 @@
 use super::*;
-use telescope_core::bar::{BarStat, Side, CAMERA, FPS, THROUGHPUT};
+use telescope_core::bar::{BarStat, Side, CAMERA, FPS, LOAD, THROUGHPUT};
 
 fn stat(id: &str, value: &str) -> BarStat {
     BarStat::new(id, id, "", value)
@@ -18,16 +18,18 @@ fn row<'a>(v: &'a View, id: &str) -> &'a PinRow {
 }
 
 #[test]
-fn the_defaults_are_the_camera_on_the_left_and_the_frame_rate_and_throughput_on_the_right() {
+fn the_defaults_are_the_camera_on_the_left_and_the_load_frame_rate_and_throughput_on_the_right() {
     let mut b = bar(600.0);
-    assert_eq!(b.persisted(), (vec!["camera".to_string()], vec!["fps".to_string(), "throughput".to_string()]));
+    assert_eq!(b.persisted(), (vec!["camera".to_string()], vec!["load".to_string(), "fps".to_string(), "throughput".to_string()]));
     let v = b.view();
     assert_eq!(row(&v, CAMERA).x, 16.0);
     assert_eq!(row(&v, CAMERA).side, Side::Left);
     // The right side stacks from the right edge: throughput last, the frame rate before it
     assert_eq!(row(&v, THROUGHPUT).x, 600.0 - 16.0 - 40.0);
     assert_eq!(row(&v, FPS).x, 600.0 - 16.0 - 40.0 - 16.0 - 40.0);
-    assert!(v.rows.iter().all(|r| r.state == State::Shown) && v.left.is_none() && v.right.is_none());
+    // The load says nothing until a stream has settled
+    assert_eq!(row(&v, LOAD).state, State::Hidden);
+    assert!(v.rows.iter().filter(|r| r.id != LOAD).all(|r| r.state == State::Shown) && v.left.is_none() && v.right.is_none());
 }
 
 #[test]
@@ -37,7 +39,7 @@ fn each_side_stacks_from_its_own_edge() {
     assert!(b.pin("stats.cpu", true));
     let v = b.view();
     // A new pin goes to the inner end of the right side
-    assert_eq!(b.persisted().1, ["stats.cpu", "fps", "throughput"]);
+    assert_eq!(b.persisted().1, ["stats.cpu", "load", "fps", "throughput"]);
     assert!(row(&v, "stats.cpu").x < row(&v, FPS).x);
     // On the left, a second pin sits after the first
     b.drag_start("stats.cpu");
@@ -147,7 +149,7 @@ fn the_pins_come_back_when_the_bar_widens() {
     b.set_metrics(Metrics { width: 100.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
     assert!(b.view().rows.iter().any(|r| r.state == State::Folded));
     b.set_metrics(Metrics { width: 600.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 });
-    assert!(b.view().rows.iter().all(|r| r.state == State::Shown));
+    assert!(b.view().rows.iter().filter(|r| r.id != LOAD).all(|r| r.state == State::Shown));
 }
 
 #[test]
@@ -161,12 +163,12 @@ fn a_pin_moves_to_a_slot_and_the_others_make_room() {
     assert_eq!(b.dragging(), Some(FPS));
     assert!(row(&v, THROUGHPUT).x < row(&v, FPS).x, "while it is held its slot is at the edge and the throughput made room");
     assert!(b.drag_end(FPS));
-    assert_eq!(b.persisted().1, ["throughput", "fps"]);
+    assert_eq!(b.persisted().1, ["load", "throughput", "fps"]);
     // Across to the left side, in front of the camera
     b.drag_start(FPS);
     b.drag_to(FPS, 5.0);
     assert!(b.drag_end(FPS));
-    assert_eq!(b.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["throughput".to_string()]));
+    assert_eq!(b.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["load".to_string(), "throughput".to_string()]));
     // Let go where it was: nothing changed
     b.drag_start(CAMERA);
     b.drag_to(CAMERA, 120.0);

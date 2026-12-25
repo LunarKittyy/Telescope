@@ -521,6 +521,9 @@ impl Window {
         }).collect();
         st.streams.running.sort_by_key(|c| s.focus.as_ref().is_none_or(|f| f.id_str() != c.source_id));
         (st.streams.waking, st.streams.preparing) = (s.waking, s.preparing);
+        if st.streams.small != flow.small {
+            st.streams.small = flow.small.clone();
+        }
         let labels = self.services.as_ref().map(|sv| sv.outputs.slots()).unwrap_or_default();
         st.streams.can_hand_over = s.streams.iter().filter(|src| {
             let Some(session) = src.session() else { return false };
@@ -1098,9 +1101,13 @@ impl Window {
         let Some((source, worker)) = self.find_worker(id) else { return }; // a worker that's been let go
         match event {
             WorkerEvent::Status(kind, msg) => self.worker_status(&source, &kind, &msg, None),
-            WorkerEvent::Running(running) => {
+            WorkerEvent::Running(mut running) => {
                 if let Some(phone) = source.kind.as_phone() {
                     phone.picture_came();
+                }
+                // The worker only knows that it has no virtual camera
+                if telescope_core::output::goes_nowhere(source.slot()) && self.state.borrow().grid.borrow().is_sent(source.id_str()) {
+                    running.camera = self.sender_words().map(|s| s.name).unwrap_or(running.camera);
                 }
                 self.worker_status(&source, "ok", &running.sentence(), Some(running));
             }
@@ -1405,12 +1412,18 @@ impl Window {
                 entries.push((src.clone(), flow.slot_for(&src), tr("Waiting"), "status_dim"));
             }
         }
-        let label = |slot| self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(slot));
         let joined = self.state.try_borrow().map(|st| st.picture.clone()).ok().filter(|p| p.on);
         // Translators: under a stream's tile, the virtual camera it goes to
-        let goes_to = |slot| fill(&tr("to {output}"), &[("output", &label(slot))]);
+        let goes_to = |slot| fill(&tr("to {output}"), &[("output", &self.output_name(slot))]);
+        let grid = self.state.try_borrow().map(|st| st.grid.borrow().clone()).unwrap_or_default();
+        let sender = || self.sender_words().map(|s| s.name).unwrap_or_default();
         let where_to = |id: &str, slot: u32| {
             let inside = joined.as_ref().map(|p| p.cameras.iter().any(|(camera, _)| camera == id));
+            if telescope_core::output::goes_nowhere(slot) && grid.is_sent(id) {
+                // Translators: under a stream's tile, what it goes out through: "to PipeWire output"
+                let out = fill(&tr("to {output}"), &[("output", &sender())]);
+                return if inside == Some(true) { tr("{place}, in One picture").field("place", out) } else { out };
+            }
             match inside {
                 Some(inside) if slot == 0 || telescope_core::output::goes_nowhere(slot) => if inside { tr("in One picture") } else { tr("not in this layout") },
                 Some(true) => tr("{place}, in One picture").field("place", goes_to(slot)),
@@ -1495,7 +1508,7 @@ impl Window {
         for src in &flow.sessions.streams {
             let Some(stream) = self.worker_of(src) else { continue };
             let latest = stream.inner.slot().latest_picture();
-            let on_place = big.filter(|_| src.slot() < crate::stream_flow::MAX_SLOTS).unwrap_or(THUMB);
+            let on_place = big.filter(|_| self.place_shown(src).is_some()).unwrap_or(THUMB);
             match own.as_ref().filter(|_| src.slot() == 0) {
                 Some(own) => {
                     self.ask_thumbnail(worker, crate::cameras::PICTURE_ID, latest, on_place);
@@ -1540,8 +1553,8 @@ impl Window {
             let Some(source) = source.filter(|_| self.streams.thumb_runs.borrow().get(&id) == Some(&run)) else { continue };
             let image = slint::Image::from_rgb8(buffer);
             self.streams.thumbs.borrow_mut().insert(id.clone(), (image.clone(), number));
-            if joined || source.slot() != 0 || !self.state.borrow().picture.on {
-                self.show_camera_picture(source.slot(), &image);
+            if let Some(place) = if joined { Some(0) } else { self.place_shown(&source) } {
+                self.show_camera_picture(place, &image);
             }
             for row in 0..tiles.row_count() {
                 let Some(SValue::Struct(mut tile)) = tiles.row_data(row) else { continue };
@@ -1767,8 +1780,7 @@ impl Window {
             self.with_flow(|_, host| host.select_device(next.as_deref()));
         }
         // Waiting for the extra cameras or a start under way, it would be taken for a phone when its turn came
-        self.streams.slots.forget(id);
-        self.with_flow(|flow, _| flow.forget_queued(id));
+        self.with_flow(|flow, host| flow.forget_queued(host, id));
         self.streams.plugin_sources.borrow_mut().remove(id);
         self.streams.sources.borrow_mut().remove(id);
         self.note_changes_only();
@@ -1852,6 +1864,7 @@ impl Window {
         let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         // From here on a control carries the revisions this state shows
         session.client.note_state(&mut state);
+        telescope_core::stats::Hub::global().note_phone(source.id_str(), &state);
         if shown {
             self.take_in_phone_controls(&state);
         } else {
@@ -1923,6 +1936,7 @@ impl Window {
         }
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         session.client.note_state(&mut state);
+        telescope_core::stats::Hub::global().note_phone(source.id_str(), &state);
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
@@ -2281,8 +2295,26 @@ impl FlowHost for Host<'_> {
     fn set_up_slots(&mut self, source_id: &str) {
         self.w.set_up_slots(Some(source_id));
     }
+    fn nowhere_to_go(&mut self, source_id: &str) {
+        let (w, id) = (self.w.clone(), source_id.to_string());
+        slint::Timer::single_shot(Duration::ZERO, move || w.nowhere_to_go(&id));
+    }
+    fn look_for(&mut self, source_ids: &[String]) {
+        let Some(link) = self.w.services.as_ref().map(|s| s.link.clone()) else { return };
+        if source_ids.is_empty() {
+            return link.forget_looks();
+        }
+        let phones = source_ids.iter().filter(|id| telescope_core::source::is_phone_id(id));
+        for id in phones {
+            let (link, id) = (link.clone(), id.clone());
+            let _ = std::thread::Builder::new().name("look-for-phone".into()).spawn(move || link.look_for(&id));
+        }
+    }
     fn setting_up_slots(&self) -> bool {
         self.w.streams.slots.setting_up()
+    }
+    fn stop_waiting(&mut self, source_id: &str) -> bool {
+        self.w.streams.slots.forget(source_id)
     }
     fn slot_came(&mut self, source_id: &str) {
         self.w.state.borrow_mut().banners.source_is_back(source_id);

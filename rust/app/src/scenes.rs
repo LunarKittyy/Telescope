@@ -6,6 +6,7 @@ mod many;
 
 use serde_json::{json, Value};
 use std::sync::Arc;
+use telescope_core::load::{Load, Part, PartLoad};
 use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
 use telescope_core::frame::PixelFormat;
 use telescope_core::host::HostShell;
@@ -44,7 +45,8 @@ struct SceneLink {
     paired: usize,
 }
 
-const CAMERA_PHONES: [(&str, &str); 4] = [("phone-1", "Pixel 8"), ("phone-2", "Desk phone"), ("phone-3", "Old phone"), ("phone-4", "Kitchen phone")];
+const CAMERA_PHONES: [(&str, &str); 9] = [("phone-1", "Pixel 8"), ("phone-2", "Desk phone"), ("phone-3", "Old phone"), ("phone-4", "Kitchen phone"), ("phone-5", "Door"),
+    ("phone-6", "Tablet"), ("phone-7", "Stage left"), ("phone-8", "Stage right"), ("phone-9", "Balcony")];
 
 /// How a phone on the cable without USB debugging goes in Add a source.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -320,6 +322,19 @@ impl Outputs for StatusOutputs {
     fn setup_status(&self) -> telescope_core::output::SetupStatus {
         self.0.clone()
     }
+}
+
+/// PipeWire output with nobody on the other end.
+struct NoPrograms;
+
+impl telescope_outputs::spout_send::Backend for NoPrograms {
+    fn open(&self, _name: &str, _width: u32, _height: u32) -> Result<Box<dyn telescope_outputs::spout_send::Sender>, String> {
+        Err("nothing is sent in scenes".into())
+    }
+}
+
+fn send_backend(changes: &Changes) -> Option<Arc<dyn telescope_outputs::spout_send::Backend>> {
+    if changes.all { Some(Arc::new(ScenePrograms)) } else if changes.one_picture { Some(Arc::new(NoPrograms)) } else { None }
 }
 
 /// The firewall Add a source finds in the way, and what comes of Allow on Windows.
@@ -835,7 +850,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
             let mut plugins = vec![
                 Box::new(setup_plugin(changes.module_ready, changes.graphics.then_some("vaapi"))) as Box<dyn telescope_core::plugin::Plugin>,
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
-                Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(changes.all.then(|| Arc::new(ScenePrograms) as Arc<dyn telescope_outputs::spout_send::Backend>))),
+                Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(send_backend(&changes))),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)
                     .with_firewall(Arc::new(changes.firewall)).with_downloader(telescope_link::adb_download::AdbDownloader::new(changes.download.job()))
                     .with_outputs(Arc::new(RuleOutputs { asks: changes.rule_asks }))),
@@ -962,7 +977,38 @@ fn cameras_window(how: u8, cameras: usize, (width, height): (f32, f32)) -> Setup
         page: Page::Dialog { frame: "DialogFrame".into(), owner: "CamerasDialog".into() },
         then: Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, how))),
         // The third one is gone since it was picked
-        ..Setup::window(Some(services_with(SceneLink { paired: if how == 2 { 2 } else { 4 }, ..quiet() }, changes)), config, width, height)
+        ..Setup::window(Some(services_with(SceneLink { paired: if how == 2 { 2 } else { cameras.max(4) }, ..quiet() }, changes)), config, width, height)
+    }
+}
+
+/// The Cameras window with cameras past the four virtual ones: eight picked, of which `running` stream and one has nothing that shows it.
+fn nine_cameras(running: usize, size: (f32, f32)) -> Setup {
+    let mut setup = cameras_window(0, 8, size);
+    let changes = Changes { four_cameras: Some(4), links: true, one_picture: true, ..Changes::default() };
+    setup.services = Some(services_with(SceneLink { paired: 9, ..quiet() }, changes));
+    setup.then = Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, if running == 0 { 0 } else { 3 })));
+    setup
+}
+
+/// One picture's editor with nine cameras in a grid.
+fn nine_in_one_picture() -> Setup {
+    let mut setup = picture_editor(Vec::new, (WIDTH_THREE_COL, 900.0));
+    let streams: Vec<telescope_effects::composite::Stream> = CAMERA_PHONES.iter().map(|(id, name)| (id.to_string(), name.to_string(), 16.0 / 9.0)).collect();
+    let layout = |name: String, tiles| telescope_effects::composite::layout_dict(&telescope_effects::composite::Layout::named(&name, tiles));
+    let layouts = json!([layout(tr("Grid"), telescope_effects::composite::grid(&streams, 16.0 / 9.0)), layout(tr("Big and small"), telescope_effects::composite::big_and_small(&streams, 16.0 / 9.0))]);
+    setup.config["plugin_configs"]["composite"] = json!({"on": true, "layout": layouts[0], "layouts": layouts});
+    setup.config["cameras"] = CAMERA_PHONES.iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
+    let changes = Changes { four_cameras: Some(4), links: true, one_picture: true, hotkeys: true, ..Changes::default() };
+    setup.services = Some(services_with(SceneLink { paired: 9, ..quiet() }, changes));
+    setup
+}
+
+/// The row of tiles with this many streams.
+fn tile_row(count: usize, (width, height): (f32, f32)) -> Setup {
+    Setup {
+        page: Page::WindowTop,
+        then: Some(Box::new(move |w| telescope_shell::scenes::pretend_tiles(w, &CAMERA_PHONES.map(|(_, name)| name)[..count]))),
+        ..Setup::window(Some(services(quiet())), main_window_config(true), width, height)
     }
 }
 
@@ -1602,6 +1648,29 @@ fn first_start(width: f32) -> Setup {
     }
 }
 
+/// The bottom bar of a stream with these parts of the load, or the tooltip of its readout.
+fn load_bar(parts: &'static [(Part, u32)], tip: bool) -> Setup {
+    let (width, height) = (1300.0, 760.0);
+    Setup {
+        page: if tip { Page::ControlTip { label: "Load".into(), from: (200.0, 136.0), size: (420.0, 156.0) } } else { Page::WindowTop },
+        then: Some(Box::new(move |w| {
+            telescope_shell::scenes::hold_still(w);
+            start_stream(w, "phone:a", None);
+            w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
+            w.process();
+            telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+            let parts: Vec<PartLoad> = parts.iter().map(|&(part, percent)| PartLoad { part, percent }).collect();
+            let load = Load { percent: parts[0].percent, limit: parts[0].part, parts };
+            let mut snapshot = telescope_core::stats::Snapshot::default();
+            snapshot.app.load = Some(load);
+            w.emit(telescope_core::event::Event::StatsUpdated { snapshot });
+            w.process();
+            wait(w, 400);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), width, height)
+    }
+}
+
 /// The same scene in another look.
 fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup.config["plugin_configs"]["setup"] = json!({"look": look});
@@ -1797,6 +1866,12 @@ pub fn all() -> Vec<Scene> {
     // The footer says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
     for (id, live, size) in [("refused-key", false, (1300.0, 760.0)), ("refused-key-live", true, (1300.0, 760.0)), ("refused-key-small", true, SMALLEST)] {
         scenes.push(Scene::new(id, move || refused_key(live, size)));
+    }
+    // The load in the bottom bar, with room left and past its limit, and what its tooltip lists
+    const ROOM: &[(Part, u32)] = &[(Part::Connection, 45), (Part::Card, 22), (Part::Processor, 9), (Part::Memory, 2)];
+    const LATE: &[(Part, u32)] = &[(Part::Connection, 118), (Part::Card, 22), (Part::Processor, 9), (Part::Memory, 2)];
+    for (id, parts, tip) in [("load", ROOM, false), ("load-late", LATE, false), ("load-tip", ROOM, true), ("load-late-tip", LATE, true)] {
+        scenes.push(Scene::new(id, move || load_bar(parts, tip)));
     }
     // The Webcam card for a DSLR, a webcam, and a narrow card (where the strip of tiles wraps)
     for (id, camera, width) in [("webcam-dslr", Webcam::Dslr, CARD_WIDTH), ("webcam-dslr-narrow", Webcam::Dslr, 350.0), ("webcam-usb", Webcam::Usb, CARD_WIDTH),
@@ -2006,8 +2081,16 @@ pub fn all() -> Vec<Scene> {
     // The same with One picture on the first virtual camera, and its list open
     scenes.push(Scene::new("cameras-picture", || cameras_with_picture(0)));
     scenes.push(Scene::new("cameras-picture-picking", || cameras_with_picture(4)));
-    // Nine places, which there may be one day
-    scenes.push(Scene::new("cameras-running-nine", || cameras_window(3, 4, (WIDTH_THREE_COL, 900.0))));
+    // The places past the four virtual cameras: eight cameras of which one has nothing that shows it, streaming or not, and in the smallest window
+    scenes.push(Scene::new("cameras-nine", || nine_cameras(7, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("cameras-nine-idle", || nine_cameras(0, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("cameras-nine-narrow", || nine_cameras(7, SMALLEST)));
+    scenes.push(Scene::new("cameras-four", || cameras_window(0, 4, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("composite-editor-nine", nine_in_one_picture));
+    // The row of tiles with nine streams, and with four as before
+    scenes.push(Scene::new("tiles-nine", || tile_row(9, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("tiles-nine-narrow", || tile_row(9, SMALLEST)));
+    scenes.push(Scene::new("tiles-four", || tile_row(4, (WIDTH_THREE_COL, 900.0))));
     // Two that stream in a window too small for tall pictures
     scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
     // Only the first virtual camera is set up, the question about the others over it, over the main window alone, and in the smallest window at the largest text
@@ -3050,17 +3133,14 @@ mod tests {
         let mut plugins = telescope_shell::plugins::builtins(Some(&s), &bus.sender());
         plugins.extend((s.plugins)());
         assert!(plugins.len() > 25, "{} plugins", plugins.len());
-        let icons = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/ui-kit/ui/icons"));
         for plugin in &plugins {
             let info = plugin.info();
             assert!(telescope_core::plugin::PLUGIN_CATEGORIES.iter().any(|(id, _)| *id == info.category), "{} needs a category", info.name);
             // Extras and the plug are what a plugin gets by saying nothing
             assert!(info.category != "extras" || IN_EXTRAS.contains(&info.name.as_str()), "{} needs a category, not Extras by default", info.name);
             assert_ne!(info.icon, "plug", "{} needs an icon, not the plug by default", info.name);
-            // The row draws Icons.named(name), so the name has to be in that table (anything else falls back to the sliders)
-            let table = std::fs::read_to_string(icons.join("../icons.slint")).unwrap_or_default();
-            let known = table.contains(&format!("name == \"{}\"", info.icon));
-            assert!(known, "{} needs an icon the kit has, not {:?}", info.name, info.icon);
+            // The row and the plugin's pins draw Icons.named(name)
+            assert!(telescope_ui_kit::is_named(&info.icon), "{} needs an icon the kit has, not {:?}", info.name, info.icon);
         }
     }
 

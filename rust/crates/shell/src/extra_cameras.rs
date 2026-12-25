@@ -52,13 +52,16 @@ impl SlotSetup {
         *self.waiting.borrow_mut() = None;
     }
 
-    /// source_id is gone, so it isn't started once the cameras are ready.
-    pub(crate) fn forget(&self, source_id: &str) {
+    /// source_id isn't started once the cameras are ready. Whether it was to.
+    pub(crate) fn forget(&self, source_id: &str) -> bool {
+        let mut waited = false;
         for queue in [&self.waiting, &self.removing] {
             if let Some(ids) = queue.borrow_mut().as_mut() {
+                waited |= ids.iter().any(|id| id == source_id);
                 ids.retain(|id| id != source_id);
             }
         }
+        waited
     }
 
     fn finish(&self) -> Vec<String> {
