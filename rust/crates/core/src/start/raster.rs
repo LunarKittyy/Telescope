@@ -3,21 +3,33 @@
 use super::path::{Ring, Streak};
 use super::{split, Carry, Colour, Look, Moment, Picture, Scene, Shape};
 use crate::text::{app_font, Face, Weight};
+use std::time::{Duration, Instant};
 
 /// Draws scenes over pictures of one size and keeps what it can use again.
 #[derive(Default)]
 pub struct Canvas {
     carry: Option<Box<dyn Carry>>,
+    /// Frames of the opening so far, how many of the first ones took too long, and whether the rest is a plain fade for it.
+    opened: u32,
+    long: u32,
+    slow: bool,
 }
+
+/// The longest one frame of an opening may take, with time left for the rest of a frame at 60 a second.
+const LONGEST: Duration = Duration::from_millis(12);
 
 impl Canvas {
     /// The look at this moment over picture. `words` is its line of text.
     pub fn paint(&mut self, look: &Look, m: &Moment, words: &str, picture: &mut Picture) {
-        let scene = (look.draw)(m);
-        match look.carry.filter(|_| m.through && m.open(look.opens) > 0.0) {
-            Some(make) => self.carry.get_or_insert_with(make).open(m, &mut |onto| lay(&scene, words, onto), picture),
-            None => lay(&scene, words, picture),
-        }
+        let plain = Moment { through: m.through && !self.slow, ..m.clone() };
+        let scene = (look.draw)(&plain);
+        let Some(make) = look.carry.filter(|_| plain.through && m.open(look.opens) > 0.0) else { return lay(&scene, words, picture) };
+        let started = Instant::now();
+        self.carry.get_or_insert_with(make).open(m, &mut |onto| lay(&scene, words, onto), picture);
+        self.opened += 1;
+        // The first also makes what the others use, and after the third a change to the plain fade would show
+        self.long += u32::from((2..=3).contains(&self.opened) && started.elapsed() > LONGEST);
+        self.slow = self.opened == 3 && self.long == 2;
     }
 }
 

@@ -23,7 +23,7 @@ fn draw(m: &Moment) -> Scene {
     let shapes = vec![
         Shape::filled(Path::around(m.size, (x, y), 0.0), m.colours.ground.alpha(cover)),
         Shape::drawn(bar(1.0), m.colours.ink.alpha(0.13 * words), thick),
-        Shape::drawn(bar(done), m.colours.accent.alpha(words), thick),
+        Shape::drawn(bar(done), m.colours.accent.alpha(words * (0.88 + 0.12 * m.swing())), thick),
     ];
     Scene { shapes, text: Some(((x, y - u * 0.035), (u * 0.048).max(11.0), m.colours.ink.alpha(words))) }
 }

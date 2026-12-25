@@ -101,26 +101,42 @@ impl Moment<'_> {
         self.marks.iter().rev().find(|m| m.0 <= self.now).map_or(0, |m| m.1.min(LIVE))
     }
 
-    /// Every change of a value that is to[step] at each step: when, and by how much.
-    fn changes<'b>(&'b self, to: &'b [f32; 5]) -> impl Iterator<Item = (f64, f32)> + 'b {
-        let before = std::iter::once(0).chain(self.marks.iter().map(|m| m.1.min(LIVE)));
-        self.marks.iter().zip(before).filter(|(m, _)| m.0 <= self.now).map(|(m, was)| (self.now - m.0, to[m.1.min(LIVE)] - to[was]))
+    /// Every change of a value that is to[step] at each step: when, and by how much. While a step lasts it creeps on to `creeps` of the way to the next.
+    fn changes(&self, to: &[f32; 5], creeps: f32) -> Vec<(f64, f32)> {
+        const EVERY: f64 = 0.5;
+        let (mut all, mut was) = (Vec::new(), to[0]);
+        for (i, (at, step)) in self.marks.iter().copied().enumerate().filter(|(_, m)| m.0 <= self.now) {
+            let until = self.marks.get(i + 1).map_or(self.now, |next| next.0.min(self.now));
+            let more = if creeps > 0.0 && (1..LIVE).contains(&step) { ((until - at) / EVERY).min(80.0) as i32 } else { 0 };
+            for n in 0..=more {
+                let level = to[step.min(LIVE)];
+                let level = if n == 0 { level } else { level + (to[step + 1] - level) * creeps * (1.0 - 0.94f32.powi(n)) };
+                all.push((self.now - at - n as f64 * EVERY, level - was));
+                was = level;
+            }
+        }
+        all
     }
 
     /// A value that eases to its number for each step, without a jump however fast they come.
     pub fn follow(&self, to: [f32; 5], pace: f64) -> f32 {
+        self.speed(to, 0.0, pace)
+    }
+
+    /// `follow` for a speed, which never quite settles while a step takes long (`changes`).
+    pub fn speed(&self, to: [f32; 5], creeps: f32, pace: f64) -> f32 {
         if self.still {
             return to[self.at()];
         }
-        to[0] + self.changes(&to).map(|(t, by)| by * (1.0 - (1.0 + pace * t) * (-pace * t).exp()) as f32).sum::<f32>()
+        to[0] + self.changes(&to, creeps).into_iter().map(|(t, by)| by * (1.0 - (1.0 + pace * t) * (-pace * t).exp()) as f32).sum::<f32>()
     }
 
-    /// How far something has come that goes at `follow`'s speed.
-    pub fn travelled(&self, speed: [f32; 5], pace: f64) -> f32 {
+    /// How far something has come that goes at that `speed`.
+    pub fn travelled(&self, to: [f32; 5], creeps: f32, pace: f64) -> f32 {
         if self.still {
             return 0.0;
         }
-        self.changes(&speed).map(|(t, by)| by as f64 * (t - 2.0 / pace + (t + 2.0 / pace) * (-pace * t).exp())).sum::<f64>() as f32
+        self.changes(&to, creeps).into_iter().map(|(t, by)| by as f64 * (t - 2.0 / pace + (t + 2.0 / pace) * (-pace * t).exp())).sum::<f64>() as f32
     }
 
     /// How far the picture has come through, 0 to 1. A stream that ends closes over it again.

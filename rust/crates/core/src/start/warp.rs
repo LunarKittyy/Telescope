@@ -10,7 +10,9 @@ pub const LOOK: Look = Look { id: "warp", name: n_("Warp"), opens: 0.75, draw, c
 
 const STARS: u32 = 1800;
 /// Depths a second at each step, and how gently it changes.
-const SPEED: [f32; 5] = [0.0, 0.10, 0.34, 0.85, 1.9];
+const SPEED: [f32; 5] = [0.0, 0.10, 0.34, 0.75, 1.9];
+/// How much of the way to the next step's speed a long wait still gains, never all of it.
+const CREEPS: f32 = 0.55;
 const PACE: f64 = 3.2;
 /// The nearest a star comes before it starts again far away.
 const NEAR: f32 = 0.08;
@@ -39,7 +41,7 @@ fn draw(m: &Moment) -> Scene {
         }
         streak(&star, m.middle(), &mut layers[if star.tinted { 3 } else if star.shine < 0.05 { 0 } else if star.shine < 0.3 { 1 } else { 2 }]);
     }
-    let lit = stays * (1.0 + 0.4 * part(m.follow(SPEED, PACE), 0.0, 0.8));
+    let lit = stays * (1.0 + 0.4 * part(m.speed(SPEED, CREEPS, PACE), 0.0, 0.8));
     let white = Colour([0xf2, 0xf3, 0xf8], 1.0);
     let blue = Colour([0xbc, 0xb8, 0xff], 1.0);
     let tints = [white.alpha(0.42 * lit), white.alpha(0.68 * lit), white.alpha(0.95 * lit), blue.alpha(0.85 * lit), blue.alpha(0.12 * lit)];
@@ -50,7 +52,7 @@ fn draw(m: &Moment) -> Scene {
 
 /// The stars on the stage now.
 fn stars(m: &Moment) -> Vec<Star> {
-    let (gone, speed) = (m.travelled(SPEED, PACE), m.follow(SPEED, PACE));
+    let (gone, speed) = (m.travelled(SPEED, CREEPS, PACE), m.speed(SPEED, CREEPS, PACE));
     let (corner, pixel) = (m.corner(), (m.unit() / 640.0).max(0.6));
     let long = 0.05 * speed + 0.13 * speed * speed;
     let (w, h) = (m.size.0 / 2.0 + 4.0, m.size.1 / 2.0 + 4.0);

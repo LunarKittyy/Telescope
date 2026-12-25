@@ -17,7 +17,7 @@ fn draw(m: &Moment) -> Scene {
     let pole = (mix(w * 0.57, w * 0.5, centred), mix(h * 0.40, h * 0.47, centred));
     let reach = pole.0.max(w - pole.0).hypot(pole.1.max(h - pole.1));
     let gap = reach * 1.03 * ease(part(open, 0.0, 0.92)).powf(0.7);
-    let turned = m.follow([13.0, 40.0, 80.0, 125.0, 150.0], 7.0) + m.travelled([0.0, 2.5, 2.5, 2.5, 0.0], 6.0).min(60.0);
+    let turned = m.follow([13.0, 40.0, 80.0, 125.0, 150.0], 7.0) + m.travelled([0.0, 2.5, 2.5, 2.5, 0.0], 0.0, 6.0).min(60.0);
     let c = &m.colours;
     let tints = [(c.ink.alpha(0.82), 1.5), (c.ink.alpha(0.36), 1.0), (c.warm.over(c.ink, 0.55).alpha(0.6), 1.0), (c.accent.alpha(0.7), 1.0)];
     let pixel = (m.unit() / 620.0).max(1.0);
