@@ -1049,7 +1049,6 @@ impl CompositePlugin {
         self.show_editor(host);
     }
 
-    /// The live picture, about 15 times a second while the window is open.
     /// The editor's picture stands still while the window is away.
     pub(super) fn editor_seen(&mut self, host: &mut dyn Host, seen: bool) {
         self.window_hidden = !seen;
@@ -1058,6 +1057,7 @@ impl CompositePlugin {
         }
     }
 
+    /// The live picture, about 15 times a second while the window is open.
     pub(super) fn editor_timer(&mut self, host: &mut dyn Host) {
         if self.editor.is_none() || self.window_hidden {
             return;
