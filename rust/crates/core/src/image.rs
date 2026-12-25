@@ -484,6 +484,39 @@ pub fn drop_alpha(rgba: &[u8], w: usize, rgb: &mut [u8]) {
     over_rows(rgb, w * 3, |y, line| drop_alpha_row(&rgba[y * w * 4..][..w * 4], line));
 }
 
+/// Drops alpha from strided RGBA rows (`stride` bytes apart, `w` pixels per row) into tightly packed RGB24 `rgb`.
+pub fn drop_alpha_strided(rgba: &[u8], w: usize, stride: usize, rgb: &mut [u8]) {
+    for (y, line) in rgb.chunks_exact_mut(w * 3).enumerate() {
+        drop_alpha_row(&rgba[y * stride..][..w * 4], line);
+    }
+}
+
+/// Interleaves equal-length U and V planes into NV12 UV bytes (`out.len() >= 2 * u.len()`).
+pub fn interleave_uv(u: &[u8], v: &[u8], out: &mut [u8]) {
+    let n = u.len().min(v.len()).min(out.len() / 2);
+    #[cfg(target_arch = "x86_64")]
+    let i = {
+        use std::arch::x86_64::*;
+        let mut i = 0;
+        // SAFETY: SSE2 is baseline on x86_64; bounds checked by i + 16 <= n
+        unsafe {
+            while i + 16 <= n {
+                let uu = _mm_loadu_si128(u.as_ptr().add(i).cast());
+                let vv = _mm_loadu_si128(v.as_ptr().add(i).cast());
+                _mm_storeu_si128(out.as_mut_ptr().add(2 * i).cast(), _mm_unpacklo_epi8(uu, vv));
+                _mm_storeu_si128(out.as_mut_ptr().add(2 * i + 16).cast(), _mm_unpackhi_epi8(uu, vv));
+                i += 16;
+            }
+        }
+        i
+    };
+    #[cfg(not(target_arch = "x86_64"))]
+    let i = 0;
+    for (dst, (&a, &b)) in out[2 * i..2 * n].as_chunks_mut::<2>().0.iter_mut().zip(u[i..n].iter().zip(&v[i..n])) {
+        *dst = [a, b];
+    }
+}
+
 /// R, G, B rows `w` pixels wide as RGBA with alpha 255 into `rgba`.
 pub fn add_alpha(rgb: &[u8], w: usize, rgba: &mut [u8]) {
     over_rows(rgba, w * 4, |y, line| add_alpha_row(&rgb[y * w * 3..][..w * 3], line));
@@ -759,7 +792,10 @@ fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
 pub struct Enlarged<'a> {
     src: &'a [u8],
     w: usize,
-    xs: Vec<Across>,
+    first: Vec<u32>,
+    second: Vec<u32>,
+    p: Vec<i16>,
+    q: Vec<i16>,
     ys: Vec<Tap>,
 }
 
@@ -774,13 +810,65 @@ pub struct EnlargedRows<'a> {
 impl<'a> Enlarged<'a> {
     pub fn new(src: &'a [u8], (w, h): (usize, usize), (w2, h2): (usize, usize)) -> Enlarged<'a> {
         assert!(w > 0 && h > 0 && src.len() >= w * h);
-        let xs = linear_taps(w, w2, false).iter().map(|t| Across { first: t.0 as u32, second: t.1 as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
-        Enlarged { src, w, xs, ys: linear_taps(h, h2, true) }
+        let taps = linear_taps(w, w2, false);
+        let last = (w - 1) as u32;
+        let mut first = Vec::with_capacity(taps.len());
+        let mut second = Vec::with_capacity(taps.len());
+        let mut p = Vec::with_capacity(taps.len());
+        let mut q = Vec::with_capacity(taps.len());
+        for t in taps {
+            first.push((t.0 as u32).min(last));
+            second.push((t.1 as u32).min(last));
+            p.push(t.2 as i16);
+            q.push(t.3 as i16);
+        }
+        Enlarged { src, w, first, second, p, q, ys: linear_taps(h, h2, true) }
     }
 
     pub fn rows(&'a self) -> EnlargedRows<'a> {
-        let none = || (usize::MAX, vec![0; self.xs.len()]);
+        let none = || (usize::MAX, vec![0; self.first.len()]);
         EnlargedRows { of: self, top: none(), bottom: none(), weights: (0, 0) }
+    }
+}
+
+/// Single-channel horizontal two-tap blend matching `blend_across(..., ch=1)` bit for bit.
+fn blend_across_1(row: &[u8], first: &[u32], second: &[u32], p: &[i16], q: &[i16], into: &mut [i16]) {
+    let n = into.len().min(first.len()).min(second.len()).min(p.len()).min(q.len());
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::*;
+        let mut i = 0;
+        // SAFETY: SSE2 is baseline on x86_64; Enlarged::new clamps first and second to w - 1 < row.len()
+        unsafe {
+            let zero = _mm_setzero_si128();
+            let src = row.as_ptr();
+            let dst = into.as_mut_ptr();
+            while i + 8 <= n {
+                let mut a_bytes = 0u64;
+                let mut b_bytes = 0u64;
+                for k in 0..8 {
+                    let fa = *first.get_unchecked(i + k) as usize;
+                    let fb = *second.get_unchecked(i + k) as usize;
+                    a_bytes |= u64::from(*src.add(fa)) << (k * 8);
+                    b_bytes |= u64::from(*src.add(fb)) << (k * 8);
+                }
+                let a16 = _mm_unpacklo_epi8(_mm_cvtsi64_si128(a_bytes as i64), zero);
+                let b16 = _mm_unpacklo_epi8(_mm_cvtsi64_si128(b_bytes as i64), zero);
+                let pv = _mm_loadu_si128(p.as_ptr().add(i).cast());
+                let qv = _mm_loadu_si128(q.as_ptr().add(i).cast());
+                let lo = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpacklo_epi16(a16, b16), _mm_unpacklo_epi16(pv, qv)));
+                let hi = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpackhi_epi16(a16, b16), _mm_unpackhi_epi16(pv, qv)));
+                _mm_storeu_si128(dst.add(i).cast(), _mm_packs_epi32(lo, hi));
+                i += 8;
+            }
+        }
+        for k in i..n {
+            into[k] = ((row[first[k] as usize] as i32 * p[k] as i32 + row[second[k] as usize] as i32 * q[k] as i32) >> 4) as i16;
+        }
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    for k in 0..n {
+        into[k] = ((row[first[k] as usize] as i32 * p[k] as i32 + row[second[k] as usize] as i32 * q[k] as i32) >> 4) as i16;
     }
 }
 
@@ -794,7 +882,7 @@ impl EnlargedRows<'_> {
         }
         for (row, y) in [(&mut self.top, y0), (&mut self.bottom, y1)] {
             if row.0 != y {
-                blend_across(&self.of.src[y * self.of.w..][..self.of.w], &self.of.xs, 1, &mut row.1);
+                blend_across_1(&self.of.src[y * self.of.w..][..self.of.w], &self.of.first, &self.of.second, &self.of.p, &self.of.q, &mut row.1);
                 row.0 = y;
             }
         }

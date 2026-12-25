@@ -3,7 +3,7 @@
 
 use crate::colour::{Baked, LEVELS};
 use crate::frame::{CpuStep, Frame, FrameContext, PixelFormat};
-use crate::blocks::{byte, each_block_row, luma_of, on_planes, Planes};
+use crate::blocks::{byte, each_block_row_with, luma_of, on_planes, Planes};
 use crate::image::over_rows;
 use std::sync::Arc;
 
@@ -98,16 +98,21 @@ impl Graded {
     /// The planes graded by 2 x 2 blocks. Tables take each block's darkest and brightest pixel. The cube costs a lot more to look things up in, so a block with little
     /// between those is looked up once, in its middle, and its pixels follow how brightness goes there.
     fn planar(&self, planes: &mut Planes) {
-        each_block_row(planes, |_, blocks| {
+        struct Scratch {
+            r: Vec<u8>,
+            g: Vec<u8>,
+            b: Vec<u8>,
+            busy: Vec<usize>,
+            rise: Vec<i16>,
+        }
+        each_block_row_with(planes, |half| {
+            let room = 3 * half;
+            Scratch { r: vec![0; room], g: vec![0; room], b: vec![0; room], busy: Vec::with_capacity(half), rise: vec![0; room] }
+        }, |_, blocks, s| {
             let n = blocks.r.len();
             let half = n / 2;
-            // Room for a middle, a darkest and a brightest of every block
-            let room = n + half;
-            let mut bytes = vec![0u8; 3 * room];
-            let (r, rest) = bytes.split_at_mut(room);
-            let (g, b) = rest.split_at_mut(room);
             let Tables::Cube(cube) = &*self.tables else {
-                let (r, g, b) = (&mut r[..n], &mut g[..n], &mut b[..n]);
+                let (r, g, b) = (&mut s.r[..n], &mut s.g[..n], &mut s.b[..n]);
                 to_bytes(&blocks.r, r);
                 to_bytes(&blocks.g, g);
                 to_bytes(&blocks.b, b);
@@ -118,21 +123,28 @@ impl Graded {
                 return;
             };
             let (dark, bright) = blocks.level.split_at(half);
-            let busy: Vec<usize> = (0..half).filter(|i| bright[*i] - dark[*i] > ONE_LOOK).collect();
-            // The middles, then the darkest of the busy blocks, then their brightest
-            let looks = half + 2 * busy.len();
-            for (c, out) in [&blocks.r, &blocks.g, &blocks.b].into_iter().zip([&mut *r, &mut *g, &mut *b]) {
-                middles(&c[..half], &c[half..], &mut out[..half]);
-                for (k, i) in busy.iter().enumerate() {
-                    (out[half + k], out[half + busy.len() + k]) = (byte(c[*i] * 255.0), byte(c[half + *i] * 255.0));
+            s.busy.clear();
+            for i in 0..half {
+                if bright[i] - dark[i] > ONE_LOOK {
+                    s.busy.push(i);
                 }
             }
-            let mut rise = vec![0i16; looks];
-            cube_row(cube, &mut r[..looks], &mut g[..looks], &mut b[..looks], &mut rise);
-            for (c, seen) in [&mut blocks.r, &mut blocks.g, &mut blocks.b].into_iter().zip([&*r, &*g, &*b]) {
-                around_middles(&seen[..half], &rise[..half], &blocks.luma, c);
-                for (k, i) in busy.iter().enumerate() {
-                    (c[*i], c[half + *i]) = (seen[half + k] as f32 / 255.0, seen[half + busy.len() + k] as f32 / 255.0);
+            let nb = s.busy.len();
+            // The middles, then the darkest of the busy blocks, then their brightest
+            let looks = half + 2 * nb;
+            for (c, out) in [&blocks.r, &blocks.g, &blocks.b].into_iter().zip([&mut s.r, &mut s.g, &mut s.b]) {
+                middles(&c[..half], &c[half..], &mut out[..half]);
+                for (k, &i) in s.busy.iter().enumerate() {
+                    out[half + k] = byte(c[i] * 255.0);
+                    out[half + nb + k] = byte(c[half + i] * 255.0);
+                }
+            }
+            cube_row(cube, &mut s.r[..looks], &mut s.g[..looks], &mut s.b[..looks], &mut s.rise[..looks]);
+            for (c, seen) in [&mut blocks.r, &mut blocks.g, &mut blocks.b].into_iter().zip([&s.r, &s.g, &s.b]) {
+                around_middles(&seen[..half], &s.rise[..half], &blocks.luma, c);
+                for (k, &i) in s.busy.iter().enumerate() {
+                    c[i] = seen[half + k] as f32 * (1.0 / 255.0);
+                    c[half + i] = seen[half + nb + k] as f32 * (1.0 / 255.0);
                 }
             }
         });
@@ -213,31 +225,76 @@ fn cube_row_plain(cube: &Cube, r: &mut [u8], g: &mut [u8], b: &mut [u8], rise: &
     }
 }
 
-/// The same a third the price, which the compiler doesn't find by itself: four neighbours along red in one go, then a rounding multiply.
+/// Packs all 4 red pairs of a pixel into a single 256-bit AVX2 lerp and both green pairs into a single 128-bit lerp,
+/// and computes the final 15-to-8-bit rounding multiply in SIMD (identical arithmetic to `cube_row_plain`).
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 fn cube_row_wide(cube: &Cube, r: &mut [u8], g: &mut [u8], b: &mut [u8], rise: &mut [i16]) {
     use std::arch::x86_64::*;
     let n = cube.size;
     let (dg, db) = (n, n * n);
-    let last = cube.points.len() - (db + dg + 2);
-    for ((r, rise), (g, b)) in r.iter_mut().zip(rise).zip(g.iter_mut().zip(b.iter_mut())) {
-        let (sr, sg, sb) = (cube.spots[*r as usize], cube.spots[*g as usize], cube.spots[*b as usize]);
-        let at = (sb.low as usize * db + sg.low as usize * dg + sr.low as usize).min(last);
-        // SAFETY: at is at most last, so each load's two points are inside points
-        let pair = |i: usize| unsafe { _mm_loadu_si128(cube.points.as_ptr().add(i).cast()) };
-        let (near, high) = (_mm256_set_m128i(pair(at + dg), pair(at)), _mm256_set_m128i(pair(at + db + dg), pair(at + db)));
-        let weight = _mm256_set1_epi16(sr.weight);
-        let along_red = |v: __m256i| {
-            let (from, to) = (_mm256_unpacklo_epi64(v, v), _mm256_unpackhi_epi64(v, v));
-            _mm256_add_epi16(from, _mm256_mulhrs_epi16(_mm256_sub_epi16(to, from), weight))
+    let len = r.len().min(g.len()).min(b.len()).min(rise.len());
+    let pts = cube.points.as_ptr();
+    assert!(cube.points.len() >= n * n * n && cube.spots.iter().all(|s| (s.low as usize) + 2 <= n));
+    let scale255 = _mm_set1_epi16(255);
+    #[target_feature(enable = "avx2")]
+    #[inline]
+    unsafe fn one(pts: *const [i16; 4], dg: usize, db: usize, sr: Spot, sg: Spot, sb: Spot, scale255: __m128i) -> (u8, u8, u8, i16) {
+        let at = sb.low as usize * db + sg.low as usize * dg + sr.low as usize;
+        // SAFETY: all spot.low <= n - 2 and pts.len() >= n^3, so at + db + dg + 1 < pts.len()
+        let (p0, p1, p2, p3) = unsafe {
+            (
+                _mm_loadu_si128(pts.add(at).cast()),
+                _mm_loadu_si128(pts.add(at + dg).cast()),
+                _mm_loadu_si128(pts.add(at + db).cast()),
+                _mm_loadu_si128(pts.add(at + db + dg).cast()),
+            )
         };
-        let (near, high) = (along_red(near), along_red(high));
-        let lerp = |from: __m128i, to: __m128i, weight: i16| _mm_add_epi16(from, _mm_mulhrs_epi16(_mm_sub_epi16(to, from), _mm_set1_epi16(weight)));
-        let near = lerp(_mm256_castsi256_si128(near), _mm256_extracti128_si256::<1>(near), sg.weight);
-        let high = lerp(_mm256_castsi256_si128(high), _mm256_extracti128_si256::<1>(high), sg.weight);
-        let out = _mm_cvtsi128_si64(lerp(near, high, sb.weight)) as u64;
-        (*r, *g, *b, *rise) = (down((out & 0xffff) as i32), down((out >> 16 & 0xffff) as i32), down((out >> 32 & 0xffff) as i32), (out >> 48) as i16);
+        let from = _mm256_set_m128i(_mm_unpacklo_epi64(p2, p3), _mm_unpacklo_epi64(p0, p1));
+        let to = _mm256_set_m128i(_mm_unpackhi_epi64(p2, p3), _mm_unpackhi_epi64(p0, p1));
+        let red = _mm256_add_epi16(from, _mm256_mulhrs_epi16(_mm256_sub_epi16(to, from), _mm256_set1_epi16(sr.weight)));
+        let r_lo = _mm256_castsi256_si128(red);
+        let r_hi = _mm256_extracti128_si256::<1>(red);
+        let g_from = _mm_unpacklo_epi64(r_lo, r_hi);
+        let g_to = _mm_unpackhi_epi64(r_lo, r_hi);
+        let gb = _mm_add_epi16(g_from, _mm_mulhrs_epi16(_mm_sub_epi16(g_to, g_from), _mm_set1_epi16(sg.weight)));
+        let high = _mm_unpackhi_epi64(gb, gb);
+        let out = _mm_add_epi16(gb, _mm_mulhrs_epi16(_mm_sub_epi16(high, gb), _mm_set1_epi16(sb.weight)));
+        // _mm_mulhrs_epi16(v, 255) == ((v * 255 + 16384) >> 15) for all v in 0..=32767
+        let rgb = _mm_cvtsi128_si64(_mm_mulhrs_epi16(out, scale255)) as u64;
+        let rise = _mm_extract_epi16::<3>(out) as i16;
+        (rgb as u8, (rgb >> 16) as u8, (rgb >> 32) as u8, rise)
+    }
+    let spots = &cube.spots;
+    let mut i = 0;
+    while i + 2 <= len {
+        // SAFETY: i + 1 < len <= all four slices; one() is called inside target_feature(avx2)
+        unsafe {
+            let (sr0, sg0, sb0) = (*spots.get_unchecked(*r.get_unchecked(i) as usize), *spots.get_unchecked(*g.get_unchecked(i) as usize), *spots.get_unchecked(*b.get_unchecked(i) as usize));
+            let (sr1, sg1, sb1) = (*spots.get_unchecked(*r.get_unchecked(i + 1) as usize), *spots.get_unchecked(*g.get_unchecked(i + 1) as usize), *spots.get_unchecked(*b.get_unchecked(i + 1) as usize));
+            let (r0, g0, b0, ri0) = one(pts, dg, db, sr0, sg0, sb0, scale255);
+            let (r1, g1, b1, ri1) = one(pts, dg, db, sr1, sg1, sb1, scale255);
+            *r.get_unchecked_mut(i) = r0;
+            *g.get_unchecked_mut(i) = g0;
+            *b.get_unchecked_mut(i) = b0;
+            *rise.get_unchecked_mut(i) = ri0;
+            *r.get_unchecked_mut(i + 1) = r1;
+            *g.get_unchecked_mut(i + 1) = g1;
+            *b.get_unchecked_mut(i + 1) = b1;
+            *rise.get_unchecked_mut(i + 1) = ri1;
+        }
+        i += 2;
+    }
+    if i < len {
+        // SAFETY: i < len
+        unsafe {
+            let (sr0, sg0, sb0) = (*spots.get_unchecked(*r.get_unchecked(i) as usize), *spots.get_unchecked(*g.get_unchecked(i) as usize), *spots.get_unchecked(*b.get_unchecked(i) as usize));
+            let (r0, g0, b0, ri0) = one(pts, dg, db, sr0, sg0, sb0, scale255);
+            *r.get_unchecked_mut(i) = r0;
+            *g.get_unchecked_mut(i) = g0;
+            *b.get_unchecked_mut(i) = b0;
+            *rise.get_unchecked_mut(i) = ri0;
+        }
     }
 }
 

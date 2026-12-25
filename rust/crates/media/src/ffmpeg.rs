@@ -1330,28 +1330,51 @@ impl Default for CpuScaler {
 impl CpuScaler {
     pub fn rgb(&mut self, frame: &Frame, out_w: u32, out_h: u32) -> Vec<u8> {
         let mut rgb = vec![0u8; (out_w * out_h * 3) as usize];
-        let Some(planes) = frame.i420_planes() else { return rgb };
-        let (w, h) = (frame.width as i32, frame.height as i32);
-        let (row, stride) = ((out_w * 3) as usize, padded_stride((out_w * 3) as usize));
-        // swscale runs on padded copies of both sides, then the picture is copied out tight
-        let (src, src_stride) = self.src.load_i420(w as usize, h as usize, planes);
-        let out = self.dst.reserve(stride * out_h as usize);
-        // SAFETY: src and out are padded buffers laid out as the strides say, with swscale's SIMD tail behind them
+        self.rgb_into(frame, out_w, out_h, &mut rgb);
+        rgb
+    }
+
+    /// Scales an I420 frame directly into tightly packed RGB24 `out` using swscale's SIMD RGBA path
+    /// (avoiding scalar `yuv2rgb24_X_c`) and zero-copy Y/U planes when row widths are SIMD-aligned.
+    pub fn rgb_into(&mut self, frame: &Frame, out_w: u32, out_h: u32, out_rgb: &mut [u8]) -> bool {
+        let need = (out_w * out_h * 3) as usize;
+        if out_rgb.len() != need || out_w == 0 || out_h == 0 {
+            return false;
+        }
+        let Some(planes) = frame.i420_planes() else { return false };
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+        // When Y and U are 64-byte-stride aligned and followed by >= SIMD_TAIL readable bytes (U and V in the same I420 buffer),
+        // only V needs copying into the padded tail buffer (saves ~2.6 MB memcpy per 1080p frame).
+        let (src, src_stride) = if w.is_multiple_of(SIMD_ALIGN)
+            && cw.is_multiple_of(SIMD_ALIGN)
+            && cw * ch >= SIMD_TAIL
+            && planes.0.as_ptr().wrapping_add(w * h) == planes.1.as_ptr()
+            && planes.1.as_ptr().wrapping_add(cw * ch) == planes.2.as_ptr()
+        {
+            let v_dst = self.src.reserve(cw * ch);
+            // SAFETY: v_dst has cw * ch + SIMD_TAIL bytes allocated and planes.2 has cw * ch bytes
+            unsafe { ptr::copy_nonoverlapping(planes.2.as_ptr(), v_dst, cw * ch) };
+            ([planes.0.as_ptr(), planes.1.as_ptr(), v_dst as *const u8, ptr::null()], [w as i32, cw as i32, cw as i32, 0])
+        } else {
+            self.src.load_i420(w, h, planes)
+        };
+        let rgba_stride = padded_stride((out_w * 4) as usize);
+        let out = self.dst.reserve(rgba_stride * out_h as usize);
+        // SAFETY: src and out have padded strides and SIMD_TAIL behind them
         unsafe {
-            self.sws = ff::sws_getCachedContext(self.sws, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, out_w as i32, out_h as i32,
-                                                ff::AVPixelFormat::AV_PIX_FMT_RGB24, ff::SwsFlags::SWS_BILINEAR as i32,
+            self.sws = ff::sws_getCachedContext(self.sws, w as i32, h as i32, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, out_w as i32, out_h as i32,
+                                                ff::AVPixelFormat::AV_PIX_FMT_RGBA, ff::SwsFlags::SWS_BILINEAR as i32,
                                                 ptr::null_mut(), ptr::null_mut(), ptr::null());
             if self.sws.is_null() {
-                return rgb;
+                return false;
             }
             let dst = [out, ptr::null_mut(), ptr::null_mut(), ptr::null_mut()];
-            let dst_stride = [stride as i32, 0, 0, 0];
-            ff::sws_scale(self.sws, src.as_ptr(), src_stride.as_ptr(), 0, h, dst.as_ptr(), dst_stride.as_ptr());
+            let dst_stride = [rgba_stride as i32, 0, 0, 0];
+            ff::sws_scale(self.sws, src.as_ptr(), src_stride.as_ptr(), 0, h as i32, dst.as_ptr(), dst_stride.as_ptr());
         }
-        for (i, line) in rgb.chunks_exact_mut(row).enumerate() {
-            line.copy_from_slice(self.dst.bytes(i * stride, row));
-        }
-        rgb
+        telescope_core::image::drop_alpha_strided(self.dst.bytes(0, rgba_stride * out_h as usize), out_w as usize, rgba_stride, out_rgb);
+        true
     }
 }
 

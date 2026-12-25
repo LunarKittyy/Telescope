@@ -1022,24 +1022,31 @@ avx2_too! {
 
 avx2_too! {
     /// The mean of the five by five pixels around each one, the picture's last ones again past its edge.
+    /// Uses a 5-row sliding ring on the stack (fitting L1 cache, avoiding the full-plane `across` heap allocation).
     fn five(of: &[f32], w: usize) -> Plane {
         let h = of.len() / w;
-        let mut wide = vec![0.0f32; w + 4];
-        let mut across = vec![0.0f32; of.len()];
-        for (line, own) in across.chunks_exact_mut(w).zip(of.chunks_exact(w)) {
-            wide[2..w + 2].copy_from_slice(own);
-            wide[..2].fill(own[0]);
-            wide[w + 2..].fill(own[w - 1]);
-            let (a, b, c, d, e) = (&wide[..w], &wide[1..][..w], &wide[2..][..w], &wide[3..][..w], &wide[4..][..w]);
-            for i in 0..w {
-                line[i] = (a[i] + b[i] + c[i] + d[i] + e[i]) / 25.0;
-            }
-        }
         let mut out = vec![0.0f32; of.len()];
-        for (y, line) in out.chunks_exact_mut(w).enumerate() {
-            let [a, b, c, d, e] = [0, 1, 2, 3, 4].map(|k| &across[(y + k).saturating_sub(2).min(h - 1) * w..][..w]);
+        let mut wide = [0.0f32; WIDTH + 4];
+        let mut ring = [[0.0f32; WIDTH]; 5];
+        for at in 0..h + 4 {
+            let from = at.saturating_sub(2).min(h - 1);
+            let row = &mut ring[at % 5][..w];
+            let own = &of[from * w..][..w];
+            wide[2..w + 2].copy_from_slice(own);
+            wide[0] = own[0];
+            wide[1] = own[0];
+            wide[w + 2] = own[w - 1];
+            wide[w + 3] = own[w - 1];
+            let (a, b, c, d, e) = (&wide[..w], &wide[1..w + 1], &wide[2..w + 2], &wide[3..w + 3], &wide[4..w + 4]);
             for i in 0..w {
-                line[i] = a[i] + b[i] + c[i] + d[i] + e[i];
+                row[i] = (a[i] + b[i] + c[i] + d[i] + e[i]) * (1.0 / 25.0);
+            }
+            if at >= 4 {
+                let [r0, r1, r2, r3, r4] = ring.each_ref().map(|r| &r[..w]);
+                let line = &mut out[(at - 4) * w..][..w];
+                for i in 0..w {
+                    line[i] = r0[i] + r1[i] + r2[i] + r3[i] + r4[i];
+                }
             }
         }
         out

@@ -312,14 +312,23 @@ impl Scaler for PreviewScaler {
     }
 
     fn rgb_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
-        let rgb = match self.card_rgba(frame, width, height) {
-            Some(rgba) if out.len() == width as usize * height as usize * 3 && rgba.len() == out.len() / 3 * 4 => {
+        if let Some(rgba) = self.card_rgba(frame, width, height) {
+            if out.len() == width as usize * height as usize * 3 && rgba.len() == out.len() / 3 * 4 {
                 telescope_core::image::drop_alpha(&rgba, width as usize, out);
                 return true;
             }
-            Some(rgba) => rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect(),
-            None => self.processor_rgb(frame, width, height),
-        };
+            let rgb: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+            let fits = rgb.len() == out.len();
+            if fits {
+                out.copy_from_slice(&rgb);
+            }
+            return fits;
+        }
+        #[cfg(ffmpeg)]
+        if let (Some(cpu), PixelFormat::I420) = (&mut self.cpu, frame.format) {
+            return cpu.rgb_into(frame, width, height, out);
+        }
+        let rgb = plain_scale::rgb(frame, width, height);
         let fits = rgb.len() == out.len();
         if fits {
             out.copy_from_slice(&rgb);
