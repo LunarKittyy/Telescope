@@ -64,6 +64,10 @@ class RandomLinkTest {
                 val quiet = r.nextInt(4) == 0
                 if (!quiet) { link.sent(frame++, now - r.nextLong(0, 400), now, now - r.nextLong(0, 50)) }
                 if (r.nextInt(40) == 0) link.stale(r.nextLong(0, 2_000))
+                if (r.nextInt(6) == 0) {
+                    val count = r.nextInt(1, 60)
+                    link.repaired(frame - r.nextInt(0, 130), (0 until count).filter { r.nextInt(4) == 0 }, count, now)
+                }
                 if (i % 3 == 0) {
                     if (!quiet) { val n = r.nextLong(0, 200); highest += n; val got = r.nextLong(0, n + 1); received += got; bytes += got * 1_200 }
                     if (r.nextInt(30) == 0) gaveUp += r.nextInt(1, 4)
@@ -79,6 +83,7 @@ class RandomLinkTest {
                 if (i % 8 != 0) return@repeat
                 val peak = link.peakBps(now)
                 val hint = "seed $seed, step $i"
+                assertTrue(link.spareShare(now) in 0.0..1.0, hint)
                 assertTrue(peak >= 0 && peak.isFinite(), hint)
                 assertTrue(UdpVideoClient.paceFor(d.bitrate * 1.0, d.bitrate, peak, roomy = !d.full) >= 0, hint)
                 val take = link.take(now, r.some(0, 30, 300)) ?: return@repeat

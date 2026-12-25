@@ -1438,16 +1438,20 @@ mod tests {
                 let mut data = vec![seq as u8; size.max(4)];
                 data[..4].copy_from_slice(&seq.to_be_bytes());
                 sent.push_back((seq, fragments(seq, &data, key, 1_200)));
+                // Spare data comes along half of the time, for all of the frame or a part of it
+                let count = sent.back().unwrap().1.len() as u64;
+                let extra = if roll(2) == 0 { spares(seq, &data, key, 1_200, 1 + roll(count) as u16) } else { Vec::new() };
                 if sent.len() > 90 {
                     sent.pop_front();
                 }
-                for mut piece in sent.back().unwrap().1.clone() {
+                for mut piece in sent.back().unwrap().1.clone().into_iter().chain(extra) {
                     match roll(100) {
                         n if n < loss => continue,
                         n if n < loss + 4 => late.push(piece),
                         n if n < loss + 6 => (0..2).for_each(|_| r.add(&piece, now)),
                         99 if damaged => {
-                            piece[4 + roll(5) as usize] = roll(256) as u8;
+                            let at = 4 + roll(9).min(piece.len() as u64 - 5) as usize;
+                            piece[at] = roll(256) as u8;
                             piece.truncate(roll(piece.len() as u64 + 1) as usize);
                             r.add(&piece, now);
                         }
