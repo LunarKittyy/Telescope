@@ -825,6 +825,9 @@ msgstr "Wird aus jeder Änderung gebaut. Erhält Korrekturen zuerst, ist aber we
 msgid "Burst"
 msgstr "Serienbild"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "Um"
 
@@ -1195,6 +1198,9 @@ msgstr "Klicke auf der Karte QR-Codes auf „Kopieren“, um den Code zu kopiere
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Klicke oben rechts im Fenster auf „Streaming starten“."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klicke auf eine Farbe in der Vorschau. Esc bricht ab."
@@ -2040,6 +2046,9 @@ msgstr "Kanten"
 msgid "Edit"
 msgstr "Bearbeiten"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Bild bearbeiten"
 
@@ -2705,6 +2714,9 @@ msgstr "In der Quellenauswahl ausblenden"
 msgid "Hide preview"
 msgstr "Vorschau ausblenden"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "{name} in der Quellenauswahl ausblenden"
@@ -3113,6 +3125,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3209,9 +3224,6 @@ msgstr "Groß"
 msgid "Layout"
 msgstr "Layout"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Layout {n}"
@@ -3240,6 +3252,9 @@ msgid "Left"
 msgstr "Links"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6204,6 +6219,9 @@ msgstr "Alle Plugins anzeigen"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Jeden messbaren Wert anzeigen, einschließlich des Aufwands für jedes Plugin."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Fokus-Peaking, Zebras, Falschfarben, Scopes, Hilfslinien und eine Wasserwaage in der Vorschau zeigen."
 
@@ -6677,6 +6695,15 @@ msgstr "Strichmännchen"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Die letzten Reihen werden noch zusammengeführt. Versuch es gleich noch mal."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7700,6 +7727,9 @@ msgstr "Die Fotoeinstellungen der Kamera konnten nicht wiederhergestellt werden.
 msgid "The cameras weren't removed: {message}"
 msgstr "Die Kameras wurden nicht entfernt: {message}"
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7878,6 +7908,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Das Licht ist gemischt oder farbig. Der Weißabgleich wurde nicht geändert."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8218,9 +8251,6 @@ msgstr "Der Sound-Server hat nicht geantwortet (pactl list fehlgeschlagen)."
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Der Stream von {name} wurde unerwartet beendet"
@@ -8301,6 +8331,9 @@ msgstr "Das virtuelle Mikrofon nimmt kein Audio mehr an."
 
 msgid "The vision pack couldn't be installed."
 msgstr "Das Vision-Paket konnte nicht installiert werden."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Die Webadresse, die eine Anfrage erhält, wenn das Schild auf Sendung geht oder diese beendet"
@@ -9382,7 +9415,7 @@ msgstr "Wann das Streaming automatisch starten soll"
 msgid "When to stop streaming automatically"
 msgstr "Wann das Streaming automatisch stoppen soll"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10024,6 +10057,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "hilfe support problembehandlung frage faq problem funktioniert nicht haengt fragen help support troubleshooting question faq problem not working stuck ask"
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr "Lichter"
 
@@ -10336,10 +10373,6 @@ msgstr "frühlingsgrün"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "stabil nightly beta release kanal versionen testen stable nightly beta release track builds testing"
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -10783,6 +10816,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} Bild"
 msgstr[1] "{n} Bilder"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"
