@@ -101,7 +101,7 @@ Any thread can emit (`BusSender`) and the host delivers on a thread of its own i
 
 Each stream's worker counts into a `core::stats::SourceStats` with relaxed atomics only, which leaves locks and allocation off the frame path. `perf::record` also adds a stage's time to the stream the thread is bound to (`stats::bind`). The link and decoder note drops the same way (`stats::note_drop`). Once a second `Hub` reads them into a `Snapshot` (numbers, with the last 60 s of every series) and puts it on the bus as `Event::StatsUpdated`. What costs something to measure (each plugin's frame step and hook time) only runs while a plugin has asked with `Host::want_stats`, like `want_people`.
 
-When the computer or the network can't carry every stream, Stream output uses these numbers to decide which phones send less (`outputs/src/stream_output/others.rs`). One rule covers all the streams and orders them by how much their picture matters:
+When the computer or the network can't carry every stream, Stream output uses these numbers to decide which phones send less (`outputs/src/stream_output/others.rs`). One rule covers all the streams and orders them by how much of their picture people see:
 
 - `SourceSnapshot::camera_read` is whether an app reads the stream's camera.
 - `Event::PicturesUsed` is how big the stream is in a picture made of several. A plugin that puts streams together has to emit it. The stream it draws into keeps its rate, since the picture is drawn once for each of its frames.
