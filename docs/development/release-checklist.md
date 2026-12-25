@@ -204,7 +204,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Starting, stopping and the camera button
 
-<!-- due: android/app/src/main/kotlin/com/telescope/BlackScreen.kt android/app/src/main/kotlin/com/telescope/BlackScreenState.kt rust/crates/outputs/src/wait_screen*.rs rust/crates/outputs/ui/wait_screen.slint rust/crates/system/src/startup.rs rust/crates/system/ui/startup.slint rust/crates/system/src/single_instance.rs android/app/src/main/kotlin/com/telescope/CameraOwnership.kt -->
+<!-- due: android/app/src/main/kotlin/com/telescope/BlackScreen.kt android/app/src/main/kotlin/com/telescope/BlackScreenState.kt rust/crates/outputs/src/wait_screen*.rs rust/crates/outputs/src/start_show.rs rust/crates/outputs/ui/wait_screen.slint rust/crates/system/src/startup.rs rust/crates/system/ui/startup.slint rust/crates/system/src/single_instance.rs android/app/src/main/kotlin/com/telescope/CameraOwnership.kt -->
 
 - [ ] Start set to "When the phone is ready": opening the phone app (or plugging it in) starts the stream, Stop ends the stream and it doesn't restart until the phone leaves and returns, and closing the window leaves it running in the tray.
 - [ ] With Start set to "When an app opens the camera" and Stop to "When no app uses the camera, if it started the stream" on Linux and Windows, opening the camera in OBS or a call starts the stream and closing it stops it 15 s later.
@@ -214,6 +214,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With the mic on and Stop set to "when no app uses the camera": turn the camera off in the call. After the wait only the camera turns off and turning it back on in the call restores the picture.
 - [ ] With a phone in the background (screen off, **Wait for my computer** on), turn the camera off and on again. It resumes and if another app holds the camera it remains off with a banner explaining why.
 - [ ] With the wait screen, a chosen image and a GIF reach apps and Mirror flips them. Starting and stopping a stream while a call has the camera open leaves the call showing the picture.
+- [ ] With the camera open in a call and a Start animation picked, pressing Start plays it over the wait screen and opens onto the live picture without a black or frozen frame. With Blur now on, only the blurred picture shows through it. After Wi-Fi drops out for a moment the picture returns without the animation.
 - [ ] Tray minimise and restore work.
 - [ ] For the phone app's Black screen, tap it next to Preview while streaming and once with no stream. The screen goes pure black at the lowest brightness without the status and nav bars and the stream doesn't stutter going in or out. One tap shows the hint, a double tap or Back shows the app again and the brightness returns. Starting or stopping the stream from the computer leaves it black. The power button and the Home button leave it black too: the app is still black with the hint showing when you return, and only a double tap or Back shows it.
 
