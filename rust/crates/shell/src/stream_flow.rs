@@ -13,10 +13,10 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 use telescope_core::event::Event;
 use telescope_core::i18n::{tr, Fields};
-use telescope_core::output::goes_nowhere;
+use telescope_core::output::{goes_nowhere, MAX_STREAMS};
 use telescope_core::plugin::StreamInfo;
 
-/// Virtual cameras streams can go to at once: the usual one and up to three more.
+/// Virtual cameras streams can go to at once: the usual one and up to three more. More cameras than that stream without one.
 pub const MAX_SLOTS: u32 = telescope_core::output::MAX_SLOTS;
 /// Before any stream has said how big the camera is (most phones stream 1080p).
 pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
@@ -106,6 +106,16 @@ pub trait FlowHost {
     }
     /// Sets up the extra virtual cameras (asking first), then add_stream(source_id) goes again.
     fn set_up_slots(&mut self, source_id: &str);
+    /// source_id was to start, but every virtual camera is taken and nothing else would show it.
+    fn nowhere_to_go(&mut self, _source_id: &str) {}
+    /// These are about to start one after another: how each can be reached is looked up now, all at once. None are any more: empty.
+    fn look_for(&mut self, _source_ids: &[String]) {}
+    /// The extra cameras are being asked for or set up right now.
+    fn setting_up_slots(&self) -> bool;
+    /// source_id doesn't start once the extra cameras are there any more. Whether it was to.
+    fn stop_waiting(&mut self, source_id: &str) -> bool;
+    /// The camera this source couldn't start for is set up, so nothing says it isn't any more.
+    fn slot_came(&mut self, source_id: &str);
     /// The Microphone plugin is switched on.
     fn mic_enabled(&self) -> bool;
     fn apply_state(&mut self, session_id: u64, state: &Value, source: &SourceRef);
@@ -139,10 +149,17 @@ pub struct StreamFlow {
     pub mic_only: Rc<RefCell<BTreeSet<String>>>,
     /// Source id: the banner action to tell once the panels show it, as it starts next to the others.
     befores: BTreeMap<String, (String, String)>,
+    /// Cameras started while the extra virtual cameras were being set up, which go once those are there.
+    after_setup: Vec<String>,
+    /// Cameras that didn't start for want of a virtual camera.
+    without_slot: Vec<String>,
     /// The stream whose worker is just being made: it's on its virtual camera already, for the plugins told of it first.
     pub opening: RefCell<Option<SourceRef>>,
     /// A camera picked while another one starts: the panels go to it once that start is through.
     show_later: Option<String>,
+    /// Sources that stream small unless someone picked a size: they started with no virtual camera next to four others. Decided at the start and
+    /// kept, as a phone opens its camera again for another size.
+    pub small: BTreeSet<String>,
     /// What asked for the next stop, for the log. A stop nobody labelled is a restart.
     pub stop_reason: &'static str,
 }
@@ -222,6 +239,7 @@ impl StreamFlow {
         left.sort_by_key(|id| Some(id) != picked.as_ref());
         let shown = left.iter().find(|id| host.source_there(id)).cloned();
         host.clear_issue("start");
+        host.look_for(&left);
         let stand_in = host.stands_in().filter(|id| interactive && host.source_there(id)); // a start by itself can come before the webcams are found
         self.all = Some(StartAll { left, shown, stand_in, interactive });
         self.next_of_all(host);
@@ -236,6 +254,7 @@ impl StreamFlow {
                     let interactive = all.interactive;
                     return self.start_first(host, &id, interactive);
                 }
+                host.look_for(&[]);
                 let shown = self.all.take().and_then(|all| all.shown);
                 return self.show_after_all(host, shown.as_deref());
             }
@@ -320,6 +339,7 @@ impl StreamFlow {
             host.emit(Event::CameraOnChanged { on: true });
         }
         host.clear_issue(&format!("stopped:{}", source.id_str()));
+        self.decide_size(&source);
         host.emit(Event::StreamStartBegan); // before the phone wakes, so nothing takes the camera or the phone's connection from under it
         self.each_plugin(host, Hook::StreamStartBegan); // the event only gets there after the wake has begun, this is at once
         self.sessions.preparing = true;
@@ -328,8 +348,13 @@ impl StreamFlow {
                 self.again_all = self.all.take().is_some(); // the others need the driver just as much
                 return false;
             }
-            let ready = self.slot_is_there(host, &source) && source.kind.prepare(interactive);
-            if !ready && !source.kind.waiting() {
+            let among_others = self.all.is_some() || !self.sessions.streams.is_empty();
+            let later = among_others && !host.slot_ready(self.slot_for(&source)) && host.setting_up_slots();
+            if later && !self.after_setup.iter().any(|id| id == source.id_str()) {
+                self.after_setup.extend(source.id.clone());
+            }
+            let ready = !later && self.slot_is_there(host, &source) && source.kind.prepare(interactive);
+            if !ready && !later && !source.kind.waiting() {
                 host.start_came_to_nothing(source.id_str());
             }
             ready
@@ -361,14 +386,27 @@ impl StreamFlow {
         source.kind.wake(&source);
     }
 
+    fn decide_size(&mut self, source: &SourceRef) {
+        let running = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, source)).count();
+        // Those that wait for their virtual camera stream next to it soon
+        let others = running + self.after_setup.iter().filter(|id| *id != source.id_str()).count();
+        let comes_back = source.state.borrow().keep_slot.is_some() && self.small.contains(source.id_str());
+        if goes_nowhere(self.slot_for(source)) && (others >= MAX_SLOTS as usize || comes_back) {
+            self.small.insert(source.id_str().into());
+        } else {
+            self.small.remove(source.id_str());
+        }
+    }
+
     /// Whether the virtual camera source goes to is set up; a start says so and never asks for it, as that takes a password.
-    fn slot_is_there(&self, host: &mut dyn FlowHost, source: &SourceRef) -> bool {
+    fn slot_is_there(&mut self, host: &mut dyn FlowHost, source: &SourceRef) -> bool {
         let slot = self.slot_for(source);
         if host.slot_ready(slot) {
             return true;
         }
         let text = tr("The virtual camera {name} isn't set up yet.").field("name", host.slot_name(slot));
         host.start_problem(source.id.as_deref(), &tr("Couldn't start streaming"), &text);
+        self.without_slot.extend(source.id.clone());
         false
     }
 
@@ -474,16 +512,22 @@ impl StreamFlow {
     /// the usual one alone, and next to others the one it had before or the first free one, sparing those the grid needs.
     pub fn slot_for(&self, source: &SourceRef) -> u32 {
         let used: Vec<u32> = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, source)).map(|s| s.slot()).collect();
-        if let Some(keep) = source.state.borrow().keep_slot {
-            if !used.contains(&keep) {
-                return keep;
-            }
-        }
         let grid = self.grid.borrow();
-        if grid.only_in_picture(source.id_str()) {
+        // Left over from a start that was called off, it can differ from the place the camera has among several now
+        let moved = |keep: u32| grid.len() > 1 && grid.output_of(source.id_str()).is_some_and(|place| place != keep);
+        if let Some(keep) = source.state.borrow().keep_slot.filter(|keep| !used.contains(keep) && !moved(*keep)) {
+            return keep;
+        }
+        let past_cameras = grid.past_cameras(source.id_str());
+        if past_cameras || grid.only_in_picture(source.id_str()) {
             // The picture is drawn in the stream on the first virtual camera, which is one of these when no other camera is
             let carries = grid.joined() && !used.contains(&0) && !grid.at(0).is_some_and(|c| self.is_coming(&c.source));
-            return if carries { 0 } else { self.nowhere(&used) };
+            if carries && !grid.is_sent(source.id_str()) {
+                return 0;
+            }
+            if !past_cameras {
+                return self.nowhere(&used);
+            }
         }
         let place = grid.output_of(source.id_str()).or_else(|| grid.only_output().filter(|_| used.is_empty()));
         if let Some(place) = place.filter(|n| !used.contains(n)) {
@@ -497,12 +541,14 @@ impl StreamFlow {
         }
         let remembered = self.slot_memory.borrow().get(source.id_str()).copied().filter(|n| (1..MAX_SLOTS).contains(n));
         let free = || (0..MAX_SLOTS).filter(|n| !used.contains(n));
-        remembered.filter(|n| !used.contains(n) && !grid.takes(*n)).or_else(|| free().find(|n| !grid.takes(*n))).or_else(|| free().next()).unwrap_or(0)
+        let more = || (MAX_SLOTS..MAX_STREAMS).find(|n| !used.contains(n) && !grid.takes(*n));
+        remembered.filter(|n| !used.contains(n) && !grid.takes(*n)).or_else(|| free().find(|n| !grid.takes(*n))).or_else(|| free().next()).or_else(more)
+            .unwrap_or_else(|| self.nowhere(&used))
     }
 
-    /// A slot that is no virtual camera and that no stream has.
+    /// A slot that no place has and that no stream is on, for one that is only in the picture.
     fn nowhere(&self, used: &[u32]) -> u32 {
-        (MAX_SLOTS..).find(|n| !used.contains(n)).unwrap_or(MAX_SLOTS)
+        (MAX_STREAMS..).find(|n| !used.contains(n)).unwrap_or(MAX_STREAMS)
     }
 
     /// Whether this source is starting, or is about to.
@@ -723,6 +769,13 @@ impl StreamFlow {
     /// What streams to a virtual camera, or is about to.
     pub fn at(&self, slot: u32) -> Option<SourceRef> {
         let s = &self.sessions;
+        // Past the virtual cameras a place is its camera's, which can be on the first one for the picture
+        if goes_nowhere(slot) {
+            let picked = self.grid.borrow().at(slot).map(|c| c.source.clone());
+            if let Some(id) = picked {
+                return s.streams.iter().chain(s.wake_source.iter().filter(|_| s.waking)).chain(&s.pending).find(|x| x.id_str() == id).cloned();
+            }
+        }
         let waking = s.wake_source.as_ref().filter(|_| s.waking);
         s.streams.iter().find(|x| x.slot() == slot).or_else(|| waking.into_iter().chain(&s.pending).find(|x| self.slot_for(x) == slot)).cloned()
     }
@@ -730,7 +783,15 @@ impl StreamFlow {
     /// new goes into the grid where old streams, or next to the others if that's another camera's place there. The virtual camera it gets.
     fn take_place(&self, old: &SourceRef, new: &str, slot: u32) -> u32 {
         let mut grid = self.grid.borrow_mut();
-        if goes_nowhere(slot) {
+        // One nothing showed takes the place, and the one that had it goes where that was
+        if let Some(from) = grid.output_of(new).filter(|_| grid.past_cameras(new)) {
+            if let Some(to) = grid.output_of(old.id_str()) {
+                grid.swap(from, to);
+                return to;
+            }
+        }
+        let known = grid.keeps(old.id_str());
+        if grid.past_cameras(old.id_str()) || (goes_nowhere(slot) && (known || slot >= MAX_STREAMS)) {
             grid.trade(old.id_str(), new);
             return slot;
         }
@@ -750,13 +811,20 @@ impl StreamFlow {
     }
 
     /// source_id is gone for good: nothing queued for it starts later.
-    pub fn forget_queued(&mut self, source_id: &str) {
+    pub fn forget_queued(&mut self, host: &mut dyn FlowHost, source_id: &str) {
+        host.stop_waiting(source_id);
         self.sessions.restart_later.remove(source_id);
         self.sessions.start_later.retain(|id| id != source_id);
+        self.after_setup.retain(|id| id != source_id);
         if let Some(all) = &mut self.all {
             all.left.retain(|id| id != source_id);
         }
         self.befores.remove(source_id);
+    }
+
+    /// The extra cameras aren't coming after all.
+    pub fn slots_refused(&mut self) {
+        self.after_setup.clear();
     }
 
     /// The start a banner asked for isn't coming, so neither is its action.
@@ -767,6 +835,8 @@ impl StreamFlow {
     /// _on_slots_ready: the extra cameras are there, so what waited for them starts, one at a time.
     pub fn slots_ready(&mut self, host: &mut dyn FlowHost, waiting: Vec<String>) {
         self.announce_idle_outputs(host, &[]);
+        std::mem::take(&mut self.without_slot).iter().for_each(|id| host.slot_came(id));
+        self.sessions.start_later.extend(std::mem::take(&mut self.after_setup));
         self.sessions.start_later.extend(waiting);
         self.after_start(host);
     }
@@ -774,13 +844,18 @@ impl StreamFlow {
     /// Start streaming source_id next to what streams already, to a virtual camera of its own.
     pub fn add_stream(&mut self, host: &mut dyn FlowHost, source_id: &str) {
         let s = &self.sessions;
-        if s.is_starting() || s.streams.is_empty() || s.streams.len() as u32 >= MAX_SLOTS
+        if s.is_starting() || s.streams.is_empty() || s.streams.len() as u32 >= MAX_STREAMS
             || s.is_streaming_from(Some(source_id)) {
             self.befores.remove(source_id);
             return;
         }
         let source = host.source_by_id(Some(source_id));
-        if !host.slot_ready(self.slot_for(&source)) {
+        let slot = self.slot_for(&source);
+        if goes_nowhere(slot) && !self.grid.borrow().has_use(source_id) {
+            self.befores.remove(source_id);
+            return host.nowhere_to_go(source_id);
+        }
+        if !host.slot_ready(slot) {
             host.set_up_slots(source_id);
             return;
         }
@@ -1096,6 +1171,31 @@ impl StreamFlow {
             self.move_streams(host, &moving);
             self.streams_changed(host);
         }
+        self.past_the_setup(host);
+    }
+
+    /// Cameras that waited for a virtual camera, or couldn't start without one, and have gone where they need none: they start if anything shows them.
+    fn past_the_setup(&mut self, host: &mut dyn FlowHost) {
+        let past: Vec<String> = {
+            let grid = self.grid.borrow();
+            grid.kept().into_iter().filter(|id| grid.past_cameras(id) || grid.only_in_picture(id)).collect()
+        };
+        let mut start = false;
+        for id in &past {
+            if self.without_slot.contains(id) {
+                self.without_slot.retain(|other| other != id);
+                host.slot_came(id);
+            }
+            let waited = host.stop_waiting(id) | self.after_setup.contains(id);
+            self.after_setup.retain(|other| other != id);
+            if waited && self.grid.borrow().has_use(id) {
+                self.start_soon(id);
+                start = true;
+            }
+        }
+        if start {
+            self.after_start(host);
+        }
     }
 
     /// Streams go over to other virtual cameras without starting again.
@@ -1123,7 +1223,7 @@ impl StreamFlow {
     /// start next to the others.
     pub fn settle(&mut self, host: &mut dyn FlowHost, gone: &[String], start: &[String]) {
         for id in gone {
-            self.forget_queued(id);
+            self.forget_queued(host, id);
         }
         let leaves = |s: &SourceRef| gone.iter().any(|id| id == s.id_str());
         let places: Vec<(SourceRef, Option<u32>)> = {
@@ -1138,6 +1238,14 @@ impl StreamFlow {
         // Those with a virtual camera of their own first; one that finds it taken is only in the picture
         let mut own: Vec<(SourceRef, u32)> = places.iter().filter_map(|(s, place)| Some((s.clone(), (*place)?))).collect();
         own.sort_by_key(|(s, _)| self.grid.borrow().output_of(s.id_str()).is_none()); // before any that joined by itself
+        // With no other camera to carry the picture, one past the virtual cameras does, unless its own stream is sent on
+        let needs_carrier = self.grid.borrow().joined() && !own.iter().any(|(_, n)| *n == 0) && !places.iter().any(|(s, place)| place.is_none() && !leaves(s));
+        if needs_carrier {
+            let carrier = own.iter_mut().filter(|(s, n)| goes_nowhere(*n) && !self.grid.borrow().is_sent(s.id_str())).min_by_key(|(s, _)| s.slot());
+            if let Some((_, n)) = carrier {
+                *n = 0;
+            }
+        }
         for (source, n) in own {
             if !taken.contains(&n) {
                 taken.push(n);
@@ -1169,6 +1277,7 @@ impl StreamFlow {
             self.stop(host, true, Some(source), false);
         }
         self.after_stop(host);
+        self.past_the_setup(host);
         if !self.sessions.streams.is_empty() || self.sessions.is_starting() {
             let shown = self.sessions.focus.clone();
             for id in start {
@@ -1177,7 +1286,7 @@ impl StreamFlow {
                 }
             }
             // Nobody picked those that start for the picture: the panels go back to the camera they show
-            let for_picture = start.iter().any(|id| self.grid.borrow().only_in_picture(id));
+            let for_picture = start.iter().any(|id| { let grid = self.grid.borrow(); grid.only_in_picture(id) || (grid.past_cameras(id) && !grid.is_sent(id)) });
             if for_picture && self.show_later.is_none() && (self.sessions.is_starting() || !shown.as_ref().is_some_and(|s| same(&self.sessions.focus, s))) {
                 self.show_later = shown.and_then(|s| s.id.clone());
             }
@@ -1187,11 +1296,26 @@ impl StreamFlow {
         }
     }
 
+    /// What takes the streams past the virtual cameras has changed: those nothing takes any more stop, and those something takes now start.
+    pub fn follow_uses(&mut self, host: &mut dyn FlowHost) {
+        let running: Vec<(String, u32)> = self.sessions.streams.iter().map(|s| (s.id_str().to_string(), s.slot())).collect();
+        let (gone, start) = {
+            let grid = self.grid.borrow();
+            let past = |id: &str, slot: u32| grid.past_cameras(id) || grid.only_in_picture(id) || (grid.output_of(id).is_none() && goes_nowhere(slot));
+            let mut gone: Vec<String> = running.into_iter().filter(|(id, slot)| past(id, *slot) && !grid.has_use(id)).map(|(id, _)| id).collect();
+            let kept = grid.kept();
+            gone.extend(kept.iter().filter(|id| past(id, 0) && !grid.has_use(id)).cloned()); // one that waits for its start
+            (gone, grid.sources().into_iter().filter(|id| grid.past_cameras(id) || grid.only_in_picture(id)).collect::<Vec<_>>())
+        };
+        self.settle(host, &gone, &start);
+    }
+
     /// The stream that carried the joined picture is gone: another one that is only in it does that now.
     fn carry_picture(&mut self, host: &mut dyn FlowHost) {
         let joined = self.grid.borrow().joined();
         let free = joined && !self.sessions.restarting && !self.sessions.stopping_all && !self.sessions.streams.iter().any(|s| s.slot() == 0);
-        if let Some(next) = self.sessions.streams.iter().find(|s| free && goes_nowhere(s.slot())).cloned() {
+        let next = self.sessions.streams.iter().filter(|s| free && goes_nowhere(s.slot()) && !self.grid.borrow().is_sent(s.id_str()));
+        if let Some(next) = next.max_by_key(|s| s.slot()).cloned() {
             self.move_streams(host, &[(next, 0)]);
         }
     }
@@ -1212,6 +1336,8 @@ impl StreamFlow {
             self.drop_pending(host);
         }
         self.sessions.drop_queued();
+        host.look_for(&[]);
+        self.after_setup.clear();
         (self.all, self.again_all) = (None, false);
         let shown = self.active_source(host);
         let main = self.sessions.main.clone();
@@ -1261,6 +1387,9 @@ impl StreamFlow {
             log::info!("{}: Stopped by {}", stream_label(&source), if why.is_empty() { "a restart" } else { why });
         }
         self.sessions.forget(&source);
+        if !self.sessions.restarting {
+            self.small.remove(source.id_str());
+        }
         source.kind.stopped(&source, remote_stop, session.is_some() || was_waking);
         if let Some(session) = session {
             if let Some(worker) = session.worker {
@@ -1492,6 +1621,7 @@ mod tests {
         /// How many virtual cameras are set up, and who asked for more.
         cameras: u32,
         slots_asked: Vec<String>,
+        setting_up: bool,
         /// Whether the virtual camera is ready, and what asked.
         no_camera: bool,
         camera_asked: Vec<(bool, Option<String>)>,
@@ -1612,6 +1742,17 @@ mod tests {
         fn set_up_slots(&mut self, source_id: &str) {
             self.slots_asked.push(source_id.into());
         }
+        fn setting_up_slots(&self) -> bool {
+            self.setting_up
+        }
+        fn stop_waiting(&mut self, source_id: &str) -> bool {
+            let before = self.slots_asked.len();
+            self.slots_asked.retain(|id| id != source_id);
+            self.slots_asked.len() != before
+        }
+        fn slot_came(&mut self, source_id: &str) {
+            self.failed.retain(|id| id != source_id);
+        }
         fn mic_enabled(&self) -> bool {
             true
         }
@@ -1646,7 +1787,7 @@ mod tests {
         }
         let host = Host { log, plugins: vec![("camera".into(), true), ("mic".into(), false)], sources, stands,
                           selected: "a".into(), problems: vec![], saved: vec![], applied: vec![], packet_makers: vec![], frozen: vec![],
-                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], no_camera: false, camera_asked: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
+                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], setting_up: false, no_camera: false, camera_asked: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
         (StreamFlow::new(), host)
     }
 
@@ -2155,6 +2296,51 @@ mod tests {
     }
 
     #[test]
+    fn cameras_started_while_their_virtual_cameras_are_set_up_go_once_those_are_there() {
+        let (mut flow, mut host) = setup();
+        stand(&mut host, "c");
+        fill(&flow, &[("a", 0), ("b", 1), ("c", 2)]);
+        (host.selected, host.cameras, host.setting_up) = ("b".into(), 1, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0)]);
+        assert!(host.failed.is_empty(), "nothing went wrong: {:?}", host.failed);
+        (host.cameras, host.setting_up) = (4, false);
+        flow.slots_ready(&mut host, Vec::new());
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("b", 1), ("c", 2)]);
+    }
+
+    #[test]
+    fn stopping_while_virtual_cameras_are_set_up_starts_nothing_later() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 0), ("b", 1)]);
+        (host.cameras, host.setting_up) = (1, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        flow.stop_all(&mut host, true);
+        (host.cameras, host.setting_up) = (4, false);
+        flow.slots_ready(&mut host, Vec::new());
+        go_on(&mut flow, &mut host);
+        assert!(flow.sessions.streams.is_empty(), "it was stopped");
+    }
+
+    #[test]
+    fn a_virtual_camera_set_up_later_ends_what_said_it_isnt() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 0), ("b", 1)]);
+        host.cameras = 1;
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(host.failed, ["b"]);
+        host.cameras = 4;
+        flow.slots_ready(&mut host, Vec::new());
+        go_on(&mut flow, &mut host);
+        assert!(host.failed.is_empty());
+        assert_eq!(slots(&flow), [("a", 0)], "but it doesn't start by itself long after");
+    }
+
+    #[test]
     fn a_camera_that_cant_start_doesnt_keep_the_others_from_it() {
         let (mut flow, mut host) = setup();
         stand(&mut host, "c");
@@ -2273,6 +2459,25 @@ mod tests {
     }
 
     #[test]
+    fn one_whose_turn_never_came_goes_where_it_is_moved_after_that() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 0), ("phone", 1)]);
+        flow.start(&mut host, true, None);
+        go_on(&mut flow, &mut host);
+        flow.start_next_to(&mut host, "phone");
+        let a = host.sources["a"].clone();
+        flow.grid.borrow_mut().put("b", 0);
+        flow.replace(&mut host, &a, "b", 0);
+        flow.stop_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert!(flow.sessions.streams.is_empty());
+        flow.swap_slots(&mut host, 0, 2);
+        let b = host.sources["b"].clone();
+        flow.start(&mut host, true, Some(b));
+        assert_eq!(slots(&flow), [("b", 2)]);
+    }
+
+    #[test]
     fn swapping_moves_the_running_ones_without_a_new_start() {
         let (mut flow, mut host) = setup();
         fill(&flow, &[("a", 0), ("b", 1)]);
@@ -2318,7 +2523,7 @@ mod tests {
     #[test]
     fn a_camera_only_in_the_picture_runs_without_a_virtual_camera_and_asks_for_none() {
         let (flow, host) = joined();
-        assert_eq!(slots(&flow), [("a", 0), ("b", MAX_SLOTS)]);
+        assert_eq!(slots(&flow), [("a", 0), ("b", MAX_STREAMS)]);
         assert!(host.slots_asked.is_empty() && flow.slot_memory.borrow().is_empty());
     }
 
@@ -2347,7 +2552,7 @@ mod tests {
         assert_eq!(slots(&flow), [("b", 0)]);
         assert_eq!(host.worker("b").moved.get(), Some(0));
         flow.start_next_to(&mut host, "a");
-        assert_eq!(slots(&flow), [("b", 0), ("a", MAX_SLOTS)], "the picture stays where it is");
+        assert_eq!(slots(&flow), [("b", 0), ("a", MAX_STREAMS)], "the picture stays where it is");
         flow.grid.borrow_mut().set_joined(false, false);
         let worker = host.worker("b");
         flow.settle(&mut host, &["b".into()], &[]);
@@ -2363,7 +2568,7 @@ mod tests {
         assert_eq!(slots(&flow), [("a", 0), ("b", 2)]);
         flow.grid.borrow_mut().keep_in_picture("b");
         flow.settle(&mut host, &[], &[]);
-        assert_eq!(slots(&flow), [("a", 0), ("b", MAX_SLOTS)]);
+        assert_eq!(slots(&flow), [("a", 0), ("b", MAX_STREAMS)]);
         assert_eq!(host.workers.len(), 2, "nothing started again");
     }
 
@@ -2371,7 +2576,7 @@ mod tests {
     fn a_restart_of_the_camera_on_telescope_keeps_it_there() {
         let (mut flow, mut host) = joined();
         flow.reconnect_stream(&mut host, Some("a"));
-        assert_eq!(slots(&flow), [("b", MAX_SLOTS), ("a", 0)]);
+        assert_eq!(slots(&flow), [("b", MAX_STREAMS), ("a", 0)]);
     }
 
     #[test]
@@ -2407,6 +2612,190 @@ mod tests {
         flow.grid.borrow_mut().set_joined(false, true);
         flow.start(&mut host, true, None);
         flow.settle(&mut host, &[], &["b".into()]);
-        assert_eq!(slots(&flow), [("a", 1), ("b", MAX_SLOTS)]);
+        assert_eq!(slots(&flow), [("a", 1), ("b", MAX_STREAMS)]);
+    }
+
+    /// Four cameras stream to the four virtual cameras and a fifth, `e`, has a place past them.
+    fn five() -> (StreamFlow, Host) {
+        let (mut flow, mut host) = setup();
+        ["c", "d", "e", "f"].iter().for_each(|id| stand(&mut host, id));
+        fill(&flow, &[("a", 0), ("b", 1), ("c", 2), ("d", 3), ("e", 4)]);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        (flow, host)
+    }
+
+    fn sends(flow: &mut StreamFlow, host: &mut Host, ids: &[&str]) {
+        flow.grid.borrow_mut().set_sent(ids.iter().map(|id| id.to_string()).collect());
+        flow.follow_uses(host);
+        go_on(flow, host);
+    }
+
+    #[test]
+    fn a_camera_past_the_virtual_ones_runs_only_while_something_shows_it() {
+        let (mut flow, mut host) = five();
+        assert_eq!(slots(&flow).len(), 4, "Start leaves it out");
+        assert!(host.slots_asked.is_empty());
+        flow.start_next_to(&mut host, "e");
+        assert!(flow.sessions.find(Some("e")).is_none(), "nor does anything else start it");
+        sends(&mut flow, &mut host, &["e"]);
+        assert_eq!(slots(&flow).last(), Some(&("e", 4)));
+        sends(&mut flow, &mut host, &[]);
+        assert_eq!(slots(&flow).len(), 4);
+        flow.grid.borrow_mut().set_joined(false, true); // the picture's editor opens
+        flow.follow_uses(&mut host);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow).last(), Some(&("e", 4)));
+        assert!(host.slots_asked.is_empty(), "and none of it asks for a password");
+    }
+
+    #[test]
+    fn one_that_joins_by_itself_as_the_fifth_goes_to_the_picture_or_stays_off() {
+        let (mut flow, mut host) = five();
+        flow.start_next_to(&mut host, "f");
+        assert_eq!(slots(&flow).len(), 4);
+        flow.grid.borrow_mut().set_joined(true, true);
+        flow.start_next_to(&mut host, "f");
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow).last(), Some(&("f", 5)), "the place after the one that's taken");
+        assert!(host.slots_asked.is_empty());
+        flow.grid.borrow_mut().set_joined(false, false);
+        flow.follow_uses(&mut host);
+        assert_eq!(slots(&flow).len(), 4, "with the picture off nothing shows it");
+    }
+
+    #[test]
+    fn only_a_camera_from_the_fifth_on_streams_small_and_it_stays_that_way() {
+        assert!(joined().0.small.is_empty(), "the second camera doesn't, though it has no virtual camera");
+        let (mut flow, mut host) = five();
+        sends(&mut flow, &mut host, &["e"]);
+        assert_eq!(flow.small.iter().collect::<Vec<_>>(), ["e"]);
+        flow.stop_stream(&mut host, Some("b"));
+        flow.reconnect_stream(&mut host, Some("e"));
+        assert_eq!(flow.small.len(), 1, "one that comes back keeps its size");
+        flow.reconnect_stream(&mut host, Some("a"));
+        assert_eq!(flow.small.iter().collect::<Vec<_>>(), ["e"]);
+        flow.stop_stream(&mut host, Some("e"));
+        assert!(flow.small.is_empty());
+    }
+
+    /// Six cameras started while virtual cameras two to four are being set up, with these sent on.
+    fn six_during_the_setup(sent: &[&str]) -> (StreamFlow, Host) {
+        let (mut flow, mut host) = setup();
+        ["c", "d", "e", "f"].iter().for_each(|id| stand(&mut host, id));
+        fill(&flow, &[("a", 0), ("b", 1), ("c", 2), ("d", 3), ("e", 4), ("f", 5)]);
+        flow.grid.borrow_mut().set_sent(sent.iter().map(|id| id.to_string()).collect());
+        (host.cameras, host.setting_up) = (1, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        (flow, host)
+    }
+
+    fn set_up(flow: &mut StreamFlow, host: &mut Host) {
+        (host.cameras, host.setting_up) = (4, false);
+        let waiting = std::mem::take(&mut host.slots_asked);
+        flow.slots_ready(host, waiting);
+        go_on(flow, host);
+    }
+
+    #[test]
+    fn cameras_past_the_virtual_ones_dont_wait_for_those_to_be_set_up() {
+        let (mut flow, mut host) = six_during_the_setup(&["e", "f"]);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("f", 5)]);
+        assert_eq!(flow.after_setup, ["b", "c", "d"]);
+        assert!(host.failed.is_empty() && host.slots_asked.is_empty() && flow.without_slot.is_empty());
+        assert_eq!(flow.small, ["e", "f"].map(String::from).into(), "the ones that wait count too");
+        set_up(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("f", 5), ("b", 1), ("c", 2), ("d", 3)]);
+
+        let (mut flow, mut host) = six_during_the_setup(&["e", "f"]);
+        host.setting_up = false;
+        flow.slots_refused();
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("f", 5)], "a no leaves them running");
+        assert!(host.failed.is_empty());
+    }
+
+    #[test]
+    fn a_camera_that_waits_for_the_setup_starts_at_once_where_it_needs_none() {
+        let (mut flow, mut host) = six_during_the_setup(&["b", "e"]);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4)]);
+        // f is off, and takes the place b waits at
+        flow.swap_slots(&mut host, 1, 5);
+        flow.settle(&mut host, &[], &["f".into()]);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("b", 5)]);
+        assert_eq!((flow.after_setup.clone(), host.slots_asked.clone()), (vec!["c".to_string(), "d".into()], vec!["f".to_string()]));
+        set_up(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("b", 5), ("c", 2), ("d", 3), ("f", 1)]);
+        assert!(host.failed.is_empty());
+    }
+
+    #[test]
+    fn a_camera_that_waits_for_the_setup_stays_off_where_nothing_shows_it() {
+        let (mut flow, mut host) = six_during_the_setup(&["e"]);
+        flow.swap_slots(&mut host, 1, 5);
+        flow.settle(&mut host, &["b".into()], &["f".into()]);
+        go_on(&mut flow, &mut host);
+        // One that asked for the setup itself is no different
+        flow.swap_slots(&mut host, 1, 6);
+        assert!(host.slots_asked.is_empty(), "f went to a place with nothing to show it");
+        set_up(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("c", 2), ("d", 3)]);
+    }
+
+    #[test]
+    fn a_camera_that_had_no_virtual_camera_doesnt_say_so_where_it_needs_none() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 0), ("b", 1)]);
+        host.cameras = 1;
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(host.failed, ["b"]);
+        flow.swap_slots(&mut host, 1, 4);
+        assert!(host.failed.is_empty() && flow.without_slot.is_empty());
+    }
+
+    #[test]
+    fn with_no_other_camera_for_it_one_past_the_virtual_ones_carries_the_picture_unless_it_is_sent_on() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 4), ("b", 5)]);
+        flow.grid.borrow_mut().set_joined(true, true);
+        flow.grid.borrow_mut().set_sent(["a".to_string()].into());
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 4), ("b", 0)]);
+        assert_eq!(flow.at(5).map(|s| s.id_str().to_string()), Some("b".into()), "its place shows it all the same");
+        flow.grid.borrow_mut().set_joined(false, true);
+        flow.follow_uses(&mut host);
+        assert_eq!(slots(&flow), [("a", 4), ("b", 5)]);
+    }
+
+    #[test]
+    fn one_past_the_virtual_ones_that_carries_the_picture_still_does_after_a_restart() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 4), ("b", 5)]);
+        flow.grid.borrow_mut().set_joined(true, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("b", 5)]);
+        flow.reconnect_stream(&mut host, Some("a"));
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("b", 5), ("a", 0)]);
+    }
+
+    #[test]
+    fn nine_cameras_run_and_a_tenth_does_not() {
+        let (mut flow, mut host) = setup();
+        let ids: Vec<String> = (1..=10).map(|n| format!("cam{n}")).collect();
+        ids.iter().for_each(|id| stand(&mut host, id));
+        ids[..9].iter().enumerate().for_each(|(n, id)| assert!(flow.grid.borrow_mut().put(id, n as u32)));
+        flow.grid.borrow_mut().set_joined(true, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow).iter().map(|s| s.1).collect::<Vec<_>>(), (0..9).collect::<Vec<_>>());
+        flow.start_next_to(&mut host, "cam10");
+        assert_eq!(slots(&flow).len(), 9);
+        assert_eq!(flow.small.len(), 5);
     }
 }

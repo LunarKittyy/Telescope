@@ -168,7 +168,8 @@ fn a_browser_that_joins_while_the_extra_cameras_are_set_up_streams_after() {
     r.until("the first browser streams", |r| r.streaming().len() == 1);
     r.cameras.held.store(true, Ordering::SeqCst);
     arrive(&r, &b, &second, "Firefox"); // sets up the extra cameras
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
     r.until("the cameras are being set up", |r| !r.cameras.asked.lock().unwrap().is_empty());
     arrive(&r, &b, &third, "Safari"); // while that's under way
     r.cameras.held.store(false, Ordering::SeqCst);
@@ -186,7 +187,8 @@ fn a_camera_removed_while_the_extra_cameras_are_set_up_isnt_started_as_a_phone()
     arrive(&r, &b, &second, "Firefox"); // asks about the extra cameras
     r.emit(Event::ForgetSourceRequested { source_id: second.clone() });
     r.pump();
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
     r.until("the cameras are set up", |r| !r.cameras.asked.lock().unwrap().is_empty());
     r.pump();
     r.pump();

@@ -43,7 +43,7 @@ export component DragRow inherits Rectangle {
     callback drag-started(length);
     callback drag-moved(length, length);
     callback drag-ended;
-    // Where it is in words ("Left rail, 2/6"), said after a key has moved it
+    // Where it is in words ("Left column, 2/6"), said after a key has moved it
     in property <string> spot;
     changed spot => { if (focus.has-focus) { Spoken.say(spot, false); } }
     // An arrow key, with Alt or without: which way (-1, 0 or 1 across and down)
@@ -409,6 +409,8 @@ export component DragTile inherits Rectangle {
     in property <image> icon;
     in property <color> icon-tint: Theme.faint;
     in property <string> problem;
+    // What the window puts under that sentence, or in its place, takes this much of the picture's height
+    in property <length> problem-below;
     // A word or two over the picture's corner
     in property <string> badge;
     in property <color> badge-ink: Theme.ink;
@@ -460,7 +462,7 @@ export component DragTile inherits Rectangle {
             }
         }
         if root.has-picture: Image { source: root.picture; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
-        if root.filled && !root.has-picture && root.problem == "": Icon {
+        if root.filled && !root.has-picture && root.problem == "" && root.problem-below == 0px: Icon {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             width: Theme.u(14);
@@ -470,8 +472,9 @@ export component DragTile inherits Rectangle {
         }
         if root.problem != "" && !root.has-picture: Text {
             x: Theme.u(8);
+            y: 0px;
             width: parent.width - Theme.u(16);
-            height: parent.height;
+            height: parent.height - root.problem-below;
             text: root.problem;
             font-family: Theme.font;
             font-size: Theme.body;

@@ -88,7 +88,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 - [ ] With the AppImage on the previous nightly, Update and restart replaces the file in place, it reopens on the new version and the app menu entry still starts it.
 - [ ] Update is refused while streaming, on both apps.
 - [ ] With the phone on the previous nightly, the update card offers the new build, asks once to allow installs from Telescope and the installed app shows the new version.
-- [ ] With a phone app older than the desktop, a different session protocol and the cable plugged in, the Connection panel says to update the phone, no stream starts and Update over USB installs the bundled APK.
+- [ ] With a phone app older than the desktop, a different session protocol and the cable plugged in, the Connection card says to update the phone, no stream starts and Update over USB installs the bundled APK.
 - [ ] With the last release on the computer and the new phone app, the computer says it has to be updated and the phone's main screen shows "Computer app is out of date", with the computer's name on Wi-Fi. No stream starts and the pairing works again once the computer is updated.
 - [ ] Settings are preserved across a restart, including each phone's own after switching between phones. After updating from the previous release every phone is still paired and streams, with its presets and settings.
 
@@ -133,7 +133,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 - [ ] With H.264 on a real phone, a fresh phone starts on Light and switching Format between Light and Heavy reconnects and streams on Wi-Fi and USB. Compare latency (a clock on screen) and the Mbps readout with MJPEG at the same size. A 30-minute run remains smooth, a reconnect (unplug, Wi-Fi off and on) recovers and changing resolution or lens mid-stream still works.
 - [ ] With the H.264 fallback, a size the encoder refuses (4:3 4K on most phones) stops with a banner to try a lower resolution or FPS and its Switch to Heavy button streams on Heavy. A phone without an encoder switches to Heavy without a banner.
-- [ ] In the FPS dropdown, rates the camera doesn't list are greyed out. On a phone that lists 60, picking 60 shows about 60 in the footer and Copy diagnostics shows what the camera did.
+- [ ] In the FPS dropdown, rates the camera doesn't list are greyed out. On a phone that lists 60, picking 60 shows about 60 in the status bar and Copy diagnostics shows what the camera did.
 - [ ] Copy diagnostics lists RAW (or no RAW) on each camera line and a Video encoders line with hardware and software H.264 and HEVC.
 - [ ] Plugging in mid-stream over Wi-Fi (Connect via Automatic) moves the stream to USB a few seconds later without a gap in the video and the mic moves with it.
 - [ ] With UDP and the mic off, the phone shows Streaming. Removing the computer on the phone stops its video within a second and a lost desktop releases its UDP session within 5 seconds.
@@ -254,7 +254,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/core/src/h264.rs rust/crates/streams/src/network/** rust/crates/streams/src/mic.rs rust/crates/media/src/sound.rs -->
 
-- [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. A camera that sends HEVC shows the H.264 note.
+- [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. So does a camera that sends H.265. One that sends 10-bit H.265 gets a note about 8-bit instead.
 - [ ] **SRT** and **RTMP** with a port: the address under the port is this computer's and follows the port typed. Start waits for the app, the picture arrives once it sends to the copied address and returns after the app stops and starts again.
 - [ ] With sound in the stream the **Microphone** card can be switched on once it runs and an app hears it in time with the picture, also after 10 minutes. A stream without sound leaves the card as it is for a webcam.
 - [ ] Added streams are still there after a restart, can be renamed, hidden and removed. `dev --keep --srt-listen 9000` still lists a Network stream source.
@@ -263,10 +263,10 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/cable.rs rust/crates/core/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
 
-- [ ] Go live in Moblin with a Mobcam stream set to H.264/AVC and plug the iPhone in. **Add a source**, **iPhone and iPad**, **Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
-- [ ] Change the resolution in Moblin and the picture carries on at the new size. Close Moblin and open it again and the picture returns. Stop works at any point and the source is still there after Telescope restarts.
+- [ ] Go live in Moblin with a new Mobcam stream (it starts on H.265) and plug the iPhone in. **Add a source**, **iPhone and iPad**, **Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
+- [ ] Change the resolution in Moblin and the picture carries on at the new size. Change the codec to H.264/AVC and it returns. Close Moblin and open it again and the picture returns. Stop works at any point and the source is still there after Telescope restarts.
 - [ ] Pull the cable and the card reads Not plugged in. Plug it in again and the stream resumes.
-- [ ] Before tapping Trust, and with the stream on H.265, the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.
+- [ ] Before tapping Trust the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.
 - [ ] With both **Moblin** and **LensLink Camera** on, each one's step lists the same plugged-in iPhone. Switch one off and restart. The other still lists it and streams.
 - [ ] The **Microphone** card can be switched on once the stream runs and an app hears the iPhone in time with the picture. Try AAC and Opus in Moblin, after 10 minutes and after pulling the cable.
 - [ ] `dev --keep --mobcam` still streams from the iPhone on a cable.
@@ -342,8 +342,8 @@ On Linux the two plugins are called PipeWire output and PipeWire input.
 - [ ] With the plugin off, `telescope mcp` started by an AI app still starts and shows where to switch it on. After switching **MCP server** on and restarting, the same app connects without restarting it and Telescope shows a notification for the first connection.
 - [ ] In Claude Desktop and one other MCP client (set up as in `site-docs/reference/mcp.md`): `status`, `describe` and `get` answer and `set` with Colour grading's Contrast moves the slider in the card and the picture at once. A wrong value names the problem and changes nothing. `revert` restores the old value and leaves a slider moved manually untouched.
 - [ ] With a phone streaming and Colour grading on, `measure` gives numbers while sitting still and explains why when the stream is off. Asking a model to colour grade the picture ends with sensible sliders and nothing outside the ranges.
-- [ ] With a phone streaming, `stats` and `watch` give the numbers the Stats panel shows (also with the Stats plugin off), and the stream and phone camera actions are refused.
-- [ ] On the **MCP** button in the top bar, the dot shows when an AI app is connected, it lights while the AI reads or changes something, the left side opens the MCP tab and the right side undoes what the AI changed (greyed out with nothing to undo). On the MCP tab, **Read only** makes `set`, `revert` and `run_action` refuse with a line in the activity list marked as refused, and the last 30 calls are listed newest first.
+- [ ] With a phone streaming, `stats` and `watch` give the numbers the Stats card shows (also with the Stats plugin off), and the stream and phone camera actions are refused.
+- [ ] On the **MCP** button in the header bar, the dot shows when an AI app is connected, it lights while the AI reads or changes something, the left side opens the MCP tab and the right side undoes what the AI changed (greyed out with nothing to undo). On the MCP tab, **Read only** makes `set`, `revert` and `run_action` refuse with a line in the activity list marked as refused, and the last 30 calls are listed newest first.
 - [ ] When the AI sets Colour grading's Contrast and Temperature, those two sliders get an outline for about a second and a half. With the card folded nothing opens.
 
 ### Several cameras in one picture
@@ -364,7 +364,7 @@ On Linux the two plugins are called PipeWire output and PipeWire input.
 
 ### Vision effects
 
-<!-- due: rust/crates/core/src/yuv.rs rust/crates/core/src/person_*.rs rust/crates/media/src/gpu_person.rs rust/tools/person_net.py rust/crates/vision/** rust/crates/effects/src/background.rs rust/crates/effects/src/framing.rs rust/crates/effects/src/fun_*.rs rust/crates/effects/src/face_exposure.rs rust/crates/effects/src/privacy_blur.rs rust/crates/effects/src/vision_row.rs rust/tools/build_vision_pack.py rust/tools/vision-pack-requirements.txt rust/tools/build_matting_pack.py ; packages: mediapipe -->
+<!-- due: rust/crates/core/src/yuv.rs rust/crates/core/src/person_*.rs rust/crates/media/src/gpu_person.rs rust/tools/teach_person_net.* rust/crates/vision/** rust/crates/effects/src/background.rs rust/crates/effects/src/framing.rs rust/crates/effects/src/fun_*.rs rust/crates/effects/src/face_exposure.rs rust/crates/effects/src/privacy_blur.rs rust/crates/effects/src/vision_row.rs rust/tools/build_vision_pack.py rust/tools/vision-pack-requirements.txt rust/tools/build_matting_pack.py ; packages: mediapipe -->
 
 - [ ] With Auto framing (Linux and Windows), switching it on under **People** asks before downloading, shows the progress and after **Restart now** its card shows. Auto framing follows you while streaming from a real phone, widens when you hold a hand out and zooms back out when you leave, also at 90, 180 and 270 degrees and flipped. Zoom and Pan in Transforms grey out while it's on. With it off **Remove download** deletes the download.
 - [ ] Background blurs and puts a picture behind you without a download, on Linux and Windows, with a separate graphics card and with an integrated chip. Wave a hand in front of a detailed background: the edge follows it and no sharp patches of the room show, also in the first second after switching it on.
@@ -397,7 +397,7 @@ On Linux the two plugins are called PipeWire output and PipeWire input.
 
 <!-- due: rust/crates/effects/src/colour_grading.rs rust/crates/effects/src/grade.rs rust/crates/effects/src/cube.rs -->
 
-- [ ] On Linux and Windows, streaming 1080p60 from a real phone, switch Colour grading on under **Look**, drag the wheels and curves and load a `.cube` LUT. The frame rate in the footer remains at 60 and Copy diagnostics shows the colour pipeline's time a frame.
+- [ ] On Linux and Windows, streaming 1080p60 from a real phone, switch Colour grading on under **Look**, drag the wheels and curves and load a `.cube` LUT. The frame rate in the status bar remains at 60 and Copy diagnostics shows the colour pipeline's time a frame.
 - [ ] Compare shows the ungraded picture left of the line on the preview while a call sees the whole picture graded. The header switch switches the grade off and on again.
 - [ ] Export grade… writes a `.cube` that gives the same look in another program (OBS's LUT filter or Resolve). Two phones each have their own grades and a preset restores its grade.
 
@@ -405,7 +405,7 @@ On Linux the two plugins are called PipeWire output and PipeWire input.
 
 <!-- due: rust/crates/effects/src/filters.rs rust/crates/effects/src/filters_cpu.rs rust/crates/effects/src/filter_*.wgsl -->
 
-- [ ] On Linux and Windows, streaming 1080p60 from a real phone in a dim room, Denoise and Over time clean up the noise without a ghost behind a hand waved in front, Sharpen and Clarity make the picture crisper with no white outline, and Vignette, Glow and Film grain show in a call after the grade. The frame rate in the footer remains at 60 and the filters still work with a game in front (the card busy).
+- [ ] On Linux and Windows, streaming 1080p60 from a real phone in a dim room, Denoise and Over time clean up the noise without a ghost behind a hand waved in front, Sharpen and Clarity make the picture crisper with no white outline, and Vignette, Glow and Film grain show in a call after the grade. The frame rate in the status bar remains at 60 and the filters still work with a game in front (the card busy).
 - [ ] Skin smoothing with the vision download softens a face and leaves the eyes, brows and hair sharp. Without the download the card explains why it can't. A preset restores the filters and two phones each have their own.
 
 ### Notes next to the lens

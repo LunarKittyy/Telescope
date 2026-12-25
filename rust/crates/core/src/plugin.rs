@@ -220,7 +220,7 @@ pub trait Plugin: Send {
     fn joined_picture(&mut self) -> Option<crate::joined::PictureSpec> {
         None
     }
-    /// For the list of what's on in the bottom bar: on when it changes the picture or the sound now, or acts by itself. Read after the plugin was
+    /// For the list of what's on in the status bar: on when it changes the picture or the sound now, or acts by itself. Read after the plugin was
     /// called, so it only looks at fields. None keeps it out of the list, and app/tests/whats_on.rs wants the reason for a built-in one with a card.
     fn switched_on(&self) -> Option<Switched> {
         self.card_controls().and_then(Controls::header_switch).map(Switched::from)
@@ -230,6 +230,11 @@ pub trait Plugin: Send {
         if let Some(key) = self.card_controls_mut().and_then(|c| c.set_header_switch(host, on)) {
             self.on_control(host, &key);
         }
+    }
+    /// How the Cameras window names this plugin where a camera with no virtual camera can go. Asked for once, after card(). A person's click there
+    /// is the UiEvent joined::SEND of the ui joined::SENDER, with the source's id, its name and whether to send it (Host::sends_streams answers).
+    fn stream_sender(&mut self) -> Option<crate::joined::StreamSender> {
+        None
     }
     /// Asked for once when the settings window first opens.
     fn settings_sections(&mut self) -> Vec<SettingsSection> {

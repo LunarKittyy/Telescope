@@ -240,6 +240,8 @@ export component ToggleTile inherits Rectangle {
         triggered => { quick = false; }
     }
     in property <bool> enabled: true;
+    // On a raised strip, as IconButton has it: the card's colour at rest
+    in property <bool> on-strip;
     // A tooltip for the whole tile: say why it can't be used, or what an icon alone means
     in property <string> tip;
     in property <string> tip-detail;
@@ -289,7 +291,7 @@ export component ToggleTile inherits Rectangle {
     border-color: !enabled ? Theme.dis-outline : lit > 0.01 ? hue.with-alpha(lit) : Theme.ctl-outline(touch.has-hover, held);
     property <color> at-rest: !enabled ? Theme.raise.mix(Theme.card, 0.4)
         : held ? Theme.press
-        : touch.has-hover ? Theme.hover : Theme.raise;
+        : touch.has-hover ? Theme.hover : on-strip ? Theme.card : Theme.raise;
     animate at-rest { duration: Motion.tone-for(held || quick); easing: Motion.tone; }
     background: (held ? Theme.held(hue) : Theme.tint(hue)).mix(at-rest, lit);
     accessible-role: switch;

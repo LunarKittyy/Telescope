@@ -304,7 +304,7 @@ impl VideoOutput for PreviewOnly {
         self.size
     }
 
-    /// The footer's "Streaming ... to ...".
+    /// The status bar's "Streaming ... to ...".
     fn device(&self) -> String {
         telescope_core::i18n::tr("the preview only")
     }

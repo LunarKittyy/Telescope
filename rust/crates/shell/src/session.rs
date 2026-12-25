@@ -72,7 +72,7 @@ pub struct SourceState {
     pub settling_reports: u32,
     /// Frames coming in under the rate asked for.
     pub arrival_slow: bool,
-    /// What the footer shows for it while the panels show another: (text, kind).
+    /// What the status bar shows for it while the panels show another: (text, kind).
     pub status: (String, String),
     /// What `status` says, while it is the running stream's sentence.
     pub running: Option<Running>,
@@ -96,7 +96,7 @@ impl Default for SourceState {
 }
 
 impl SourceState {
-    /// What the footer shows for this stream while the panels show another, back to before it started.
+    /// What the status bar shows for this stream while the panels show another, back to before it started.
     pub fn forget_stream_status(&mut self) {
         self.status = (tr("Not streaming"), "dim".into());
         self.running = None;
@@ -111,7 +111,7 @@ impl SourceState {
         self.running = Some(running.clone());
     }
 
-    /// A status report from this stream's worker, kept for the footer and its tile.
+    /// A status report from this stream's worker, kept for the status bar and its tile.
     pub fn note_status(&mut self, kind: &str, msg: &str) {
         if !matches!(kind, "net" | "net_warn") {
             self.running = None;
@@ -336,7 +336,7 @@ pub struct Sessions {
 pub fn output_label(slot: u32) -> String {
     match slot {
         0 => "Telescope".into(),
-        n if telescope_core::output::goes_nowhere(n) => "One picture".into(),
+        n if telescope_core::output::goes_nowhere(n) => "no virtual camera".into(),
         n => format!("Telescope #{}", n + 1),
     }
 }

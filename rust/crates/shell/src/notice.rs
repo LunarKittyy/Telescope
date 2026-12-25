@@ -13,7 +13,7 @@ export component Notice inherits Window {
     in property <string> body;
     in property <string> ok;
     callback close;
-    title: heading;
+    title: "Telescope";
     background: Theme.ground;
     preferred-width: 480px;
     min-width: 360px;

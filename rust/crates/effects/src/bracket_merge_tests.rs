@@ -174,10 +174,11 @@ fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote
     // a big stack with several photos that can't be lined up: every photo goes, with its RAW
     let mut stack = Vec::new();
     let odd = [3usize, 17, 31, 44];
+    let grey = encode_jpeg(&Image { width: W, height: H, rgb: vec![128; W * H * 3] }, 92, None).unwrap();
+    let three = [0, 1, 2].map(|i| encode_jpeg(&photo(i, 0.0, (0.0, 0.0)), 92, None).unwrap());
     for i in 0..48 {
         let path = folder.join(format!("BIG_{i:02}.jpg"));
-        let image = if odd.contains(&i) { Image { width: W, height: H, rgb: vec![128; W * H * 3] } } else { photo(i % 3, 0.0, (0.0, 0.0)) };
-        std::fs::write(&path, encode_jpeg(&image, 92, None).unwrap()).unwrap();
+        std::fs::write(&path, if odd.contains(&i) { &grey } else { &three[i % 3] }).unwrap();
         std::fs::write(folder.join(format!("BIG_{i:02}.dng")), b"raw").unwrap();
         stack.push(path.display().to_string());
         stack.push(folder.join(format!("BIG_{i:02}.dng")).display().to_string());

@@ -516,6 +516,8 @@ export component RailRow inherits HorizontalLayout {
     in property <bool> changed;
     // Its name as text beside the icon, for a row whose icon alone says little (a lone switch row: SwitchRow)
     in property <bool> named;
+    // For a named row whose controls don't carry its name ("Reinstall", "Ready"): a screen reader reads it as text
+    in property <bool> read-name;
     // False for a row that is found by a marker of its own around it (a plugin's row), so the search never lists it twice
     in property <bool> searchable: true;
     // A row of several lines: its icon sits on the first one instead of in the row's middle
@@ -573,11 +575,12 @@ export component RailRow inherits HorizontalLayout {
             color: enabled ? Theme.ink2 : Theme.dis;
             vertical-alignment: center;
             overflow: elide;
-            // The row is named by it already
+            // The row's control says it already, or the rectangle below does
             accessible-role: none;
             property <bool> cut: self.preferred-width > self.width + 0.5px;
             if tip != "" || cut: Tip { says: tip; detail: tip-detail; hint: tip-hint; cut: name-text.cut ? label : ""; inert: true; }
         }
+        if read-name: Rectangle { accessible-role: text; accessible-label: label; }
     }
     if named && tags.length > 0: HorizontalLayout {
         spacing: Theme.u(2);

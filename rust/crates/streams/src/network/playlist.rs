@@ -210,14 +210,22 @@ fn read_media(text: &str) -> Result<Media, HttpError> {
 }
 
 /// Whether CODECS names H.264. Left out, it may be.
-fn plays(codecs: &str) -> bool {
+fn is_h264(codecs: &str) -> bool {
     codecs.is_empty() || codecs.split(',').any(|c| matches!(c.trim().get(..4), Some("avc1" | "avc3")))
+}
+
+/// Whether CODECS names H.265 with 8 bits, which is its profile 1.
+fn is_h265(codecs: &str) -> bool {
+    codecs.split(',').any(|c| {
+        let mut parts = c.trim().split('.');
+        matches!(parts.next(), Some("hvc1" | "hev1")) && parts.next().is_none_or(|profile| profile.trim_start_matches(['A', 'B', 'C']) == "1")
+    })
 }
 
 /// The picture format in CODECS that can't be read, by the name people know.
 fn other_codec(codecs: &str) -> Option<&'static str> {
     codecs.split(',').find_map(|c| match c.trim().get(..4)? {
-        "hvc1" | "hev1" | "dvh1" | "dvhe" => Some("H.265"),
+        "hvc1" | "hev1" | "dvh1" | "dvhe" => Some("H.265 with 10 bits"),
         "vp09" => Some("VP9"),
         "av01" => Some("AV1"),
         _ => None,
@@ -230,7 +238,10 @@ pub fn pick(variants: &[Variant], wanted: (u32, u32), below: Option<u64>) -> Res
     let area = |v: &Variant| v.size.map_or(0, |(w, h)| u64::from(w) * u64::from(h));
     // Long side against long side, for a camera held upright
     let covers = |v: &Variant| v.size.is_some_and(|(w, h)| w.max(h) >= wanted.0.max(wanted.1) && w.min(h) >= wanted.0.min(wanted.1));
-    let playable = || variants.iter().filter(|v| plays(&v.codecs) && v.size.is_none_or(|(w, h)| telescope_core::h264::check_size(w.into(), h.into()).is_ok()));
+    let allowed = || variants.iter().filter(|v| v.size.is_none_or(|(w, h)| telescope_core::h264::check_size(w.into(), h.into()).is_ok()));
+    // Every computer decodes H.264 with the least work, so H.265 is only for a stream that has nothing else
+    let plays = if allowed().any(|v| is_h264(&v.codecs)) { is_h264 } else { is_h265 };
+    let playable = || allowed().filter(|v| plays(&v.codecs));
     // Sound alone is listed among them too, with no size where the others have one
     let sized = playable().any(|v| v.size.is_some());
     let fits = |v: &&Variant| (v.size.is_some() || !sized) && below.is_none_or(|b| v.bandwidth < b);
@@ -317,8 +328,11 @@ mod tests {
             assert_eq!(picked(text, wanted, below).unwrap(), want, "{wanted:?} {below:?}");
         }
         assert!(picked(text, (640, 360), Some(800_000)).is_err());
-        let only_h265 = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS=\"hvc1.1.6.L120,mp4a.40.2\"\nx\n";
-        assert_eq!(picked(only_h265, (1920, 1080), None), Err(HttpError::Codec("H.265".into())));
+        let only = |codec: &str| picked(&format!("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS=\"{codec},mp4a.40.2\"\nx\n"), (1920, 1080), None);
+        assert_eq!(only("hvc1.1.6.L120").unwrap(), "x");
+        assert_eq!(only("hev1.A1.6.L120").unwrap(), "x");
+        assert_eq!(only("hvc1.2.4.L120"), Err(HttpError::Codec("H.265 with 10 bits".into())));
+        assert_eq!(only("av01.0.08M.08"), Err(HttpError::Codec("AV1".into())));
         // Without sizes the best is taken
         assert_eq!(picked("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na\n#EXT-X-STREAM-INF:BANDWIDTH=2\nb\n", (1920, 1080), None).unwrap(), "b");
     }

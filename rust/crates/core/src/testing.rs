@@ -196,6 +196,9 @@ pub struct FakeHost {
     pub camera_off: bool,
     /// What background_streams() lists.
     pub background: Vec<BackgroundStream>,
+    /// What camera_name() knows, and the stream carries_picture() is true for.
+    pub names: HashMap<String, String>,
+    pub carrier: Option<String>,
     /// What running_cameras() lists; the focused one alone when this is left empty.
     pub running: Vec<crate::host::RunningCamera>,
     /// Whether pick_on_preview() says there is a preview to pick on.
@@ -290,6 +293,9 @@ pub struct FakeHost {
     pub frame_store: Option<Arc<dyn FrameStore>>,
     /// The owners that want_frames says need frames now.
     pub frames_wanted: std::collections::BTreeSet<String>,
+    /// What Host::sends_streams said last, and the sources Host::streams_small says yes to.
+    pub sends: Vec<String>,
+    pub small: std::collections::BTreeSet<String>,
     /// What phone_state() answers for any stream: the last /v1/state, or None.
     pub phone_state: Option<Value>,
     /// How many frames of history each owner asked for with want_frame_history (owners asking for 0 are left out).
@@ -306,13 +312,11 @@ pub struct FakeHost {
     pub appearance: Option<crate::host::Appearance>,
     /// What set_power_saving last said (None until it's called).
     pub power_saving: Option<bool>,
-    /// What the plugin last offered the bottom bar (offer_bar_stats), and the ids pinned to it (bar_pins), which pin_to_bar changes.
+    /// What the plugin last offered the status bar (offer_bar_stats), and the ids pinned to it (bar_pins), which pin_to_bar changes.
     pub bar_offers: Vec<crate::bar::BarStat>,
     /// What the window itself reads out (the camera, frame rate and throughput), which bar_stat() answers besides the offers.
     pub bar_own: Vec<crate::bar::BarStat>,
     pub bar_pinned: Vec<String>,
-    /// Runs inside stop_stream, for a test that looks at what the plugin holds at that moment.
-    pub on_stop: Option<Box<dyn FnMut() + Send>>,
     next_request: u64,
 }
 
@@ -446,9 +450,6 @@ impl HostStreams for FakeHost {
     fn stop_stream(&mut self, source_id: Option<&str>) {
         self.note(format!("stop_stream {source_id:?}"));
         self.starting = false;
-        if let Some(on_stop) = self.on_stop.as_mut() {
-            on_stop();
-        }
     }
     fn stop_all_streams(&mut self) {
         self.note("stop_all_streams");
@@ -466,8 +467,17 @@ impl HostStreams for FakeHost {
     fn focused_source_id(&self) -> Option<String> {
         self.focused.clone()
     }
+    fn streams_small(&self, source_id: &str) -> bool {
+        self.small.contains(source_id)
+    }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.background.clone()
+    }
+    fn camera_name(&self, source_id: &str) -> Option<String> {
+        self.names.get(source_id).cloned()
+    }
+    fn carries_picture(&self, source_id: &str) -> bool {
+        self.carrier.as_deref() == Some(source_id)
     }
     fn running_cameras(&self) -> Vec<crate::host::RunningCamera> {
         if self.running.is_empty() {
@@ -679,6 +689,9 @@ impl HostUi for FakeHost {
     }
     fn open_window(&mut self, id: &str, window: &crate::ui::WindowSpec) {
         self.note(format!("open_window {id} {}", window.ui.component));
+    }
+    fn sends_streams(&mut self, sources: &[String]) {
+        self.sends = sources.to_vec();
     }
     fn show_picture(&mut self, now: &crate::joined::PictureNow) {
         self.picture = Some(now.clone());

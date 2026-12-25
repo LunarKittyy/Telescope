@@ -697,6 +697,17 @@ pub fn planes_up_to_420(planes: &[Vec<u8>; 3], (sw, sh): (usize, usize), out: &m
     resize_linear_into(&planes[2], sw, sh, 1, v, cw, (0, 0, cw, ch));
 }
 
+/// The frame as a w x h I420 one of nothing but a few soft patches, in which nobody can be recognised; None for an empty one.
+pub fn soft_patches(frame: &Frame, w: u32, h: u32) -> Option<Frame> {
+    // At most sixteen a side, and never as many as the frame has pixels
+    let patches = |side: u32| (side as usize / 16).clamp(1, 16);
+    let small = (patches(frame.width), patches(frame.height));
+    let planes = small_yuv(frame, small.0, small.1)?;
+    let mut out = vec![0; PixelFormat::I420.size(w, h)];
+    planes_up_to_420(&planes, small, &mut out, (w as usize, h as usize));
+    Some(Frame::new(w, h, PixelFormat::I420, out))
+}
+
 /// The frame as grey (what grey_of makes of its R, G, B) shrunk by area to w x h, from the luma plane alone when the frame is YUV.
 pub fn small_grey(frame: &Frame, w: usize, h: usize) -> Option<Vec<u8>> {
     let (fw, fh) = (frame.width as usize, frame.height as usize);
@@ -1344,6 +1355,19 @@ mod tests {
             assert_ne!(at, libc::MAP_FAILED);
             assert_eq!(libc::mprotect(at.byte_add(page), page, libc::PROT_NONE), 0);
             std::slice::from_raw_parts_mut(at.cast::<u8>().add(page - len), len)
+        }
+    }
+
+    #[test]
+    fn soft_patches_leave_the_colours_and_no_edge_at_any_size_and_format() {
+        for (w, h) in [(1280u32, 720u32), (722, 1281), (3840, 2160), (40, 20), (2, 2)] {
+            let stripes: Vec<u8> = (0..w * h).flat_map(|i| if i % w < w / 2 { [200, 40, 40, 255] } else { [40, 40, 200, 255] }).collect();
+            let rgb = Frame::new(w, h, PixelFormat::Rgba, stripes);
+            let out = soft_patches(&rgb, 640, 360).unwrap();
+            assert_eq!((out.width, out.height, out.format), (640, 360, PixelFormat::I420));
+            let row = &out.data[..640];
+            assert!(row.windows(2).all(|y| y[0].abs_diff(y[1]) < 4), "{w}x{h}");
+            assert!(out.data[..640 * 360].iter().all(|y| *y > 40), "{w}x{h} went dark");
         }
     }
 

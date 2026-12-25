@@ -62,6 +62,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
     out.push_str("import { CamerasDialog, CameraPlace, CameraChoice } from \"shell/cameras.slint\";\n");
+    out.push_str("import { AskOver } from \"shell/ask.slint\";\n");
     let mut imported = Vec::new();
     for piece in cards.iter().map(|c| &c.piece).chain(headers.iter().map(|h| &h.piece)) {
         let line = format!("import {{ {} as {}C }} from {};\n", piece.component, piece.id, quote(&piece.file));
@@ -133,7 +134,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
         out.push_str(&format!("    public function show-{id}() {{\n        if ({id}.y >= 0px && {id}.y + {id}.height <= root.view-h) {{ return; }}\n{modes}    }}\n"));
     }
 
-    // What the top bar's pieces can give up, for deciding when its buttons drop to their icons
+    // What the header bar's pieces can give up, for deciding when its buttons drop to their icons
     let room = |name: &str| -> String {
         let parts = headers.iter().filter(|h| h.piece.iface.outs.iter().any(|o| o == name)).map(|h| format!(" + {}.{name}", h.piece.id));
         format!("0px{}", parts.collect::<String>())
@@ -142,10 +143,16 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     out.push_str(&format!("    property <length> bar-saving: start-button.bar-saving + {};\n", room("bar-saving")));
     out.push_str(&format!("    property <length> bar-give: start-button.bar-give + {};\n", room("bar-give")));
     out.push_str(&format!("    property <length> bar-label: start-button.bar-label + {};\n", room("bar-label")));
+    out.push_str(&format!("    property <length> bar-words: settings-button.word-room + plugins-button.word-room + cameras-button.word-room + {};\n", room("bar-words")));
 
     // What closing up the bar's gaps gains: those inside the left group, and those between the groups
     let left = headers.iter().filter(|h| !h.right).count().saturating_sub(1);
-    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + 5 * Theme.u(2);\n"));
+    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + 6 * Theme.u(2);\n"));
+    // And what closing them further gains once every button is its icon, which is the room the Plugins button takes
+    let right = headers.iter().filter(|h| h.right).count().saturating_sub(1);
+    out.push_str(&format!("    property <length> bar-tighten: {} * Theme.u(2);\n", left + right + 6));
+    // The Plugins button is 18 units and a gap of 4, so 11 gaps have to close by 2 each: these and the picker's own, or the picker gives the rest
+    out.push_str(&format!("    property <int> bar-missing: {};\n", 11usize.saturating_sub(left + right + 6 + 1)));
 
     // The header
     let header = |right: bool| -> String {
@@ -385,7 +392,7 @@ export component TelescopeWindow inherits Window {
     // The ones that lie over the preview (PICTURE_BANNERS)
     in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
-    // The last status in full, for a screen reader: the footer shows a running stream by its camera alone
+    // The last status in full, for a screen reader: the status bar shows a running stream by its camera alone
     in property <string> spoken-status;
     in property <string> status;
     in property <string> status-kind: "status_dim";
@@ -400,7 +407,7 @@ export component TelescopeWindow inherits Window {
     in property <string> fps-tip;
     in property <string> net: "-";
     in property <string> net-tone;
-    // The bottom bar's pins as bar.rs placed them, and what folded
+    // The status bar's pins as bar.rs placed them, and what folded
     in property <[BarPin]> bar-pins;
     in property <int> bar-left-folded;
     in property <length> bar-left-chip-x;
@@ -452,6 +459,7 @@ export component TelescopeWindow inherits Window {
     public function open-card-order() { card-order.open(); }
     callback start-clicked;
     callback settings-clicked;
+    callback plugins-clicked;
     // The Cameras window (cameras.slint): its places, the one whose list is open and what it lists, and what the person does in it
     in property <[CameraPlace]> camera-places;
     in property <int> camera-columns: 2;
@@ -477,11 +485,19 @@ export component TelescopeWindow inherits Window {
     callback camera-set-up(int);
     callback camera-remove(int);
     callback camera-swap(int, int);
+    in property <bool> cameras-can-add;
+    callback cameras-more;
+    callback camera-send(int);
+    callback camera-join(int);
     callback picture-edit;
     callback picture-back;
     callback picture-show;
     public function open-cameras() { cameras.open(); }
     public function close-cameras() { cameras.close(); }
+    // The question about more virtual cameras, over whatever is up
+    in property <string> slots-text;
+    callback slots-answered(bool);
+    public function ask-slots() { slots-ask.open(); }
     callback banner-action(string, int);
     callback banner-dismissed(string);
     callback banner-closed(string);
@@ -521,6 +537,8 @@ export component TelescopeWindow inherits Window {
     init => {
         WindowBox.width = self.width;
         WindowBox.height = self.height;
+        TopBar.missing = bar-missing;
+        TopBar.bare = short-of-room;
         TopBar.short = short-of-labels;
         TopBar.icons = short-of-words;
     }
@@ -538,13 +556,16 @@ export component TelescopeWindow inherits Window {
     preferred-height: 900px;
     in property <length> least-width: 560px;
     in property <length> least-height: 520px;
-    // Never narrower than the top bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
-    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse));
-    // What the bar needs with everything in full. It doesn't follow what is showing, so showing less can't undo itself
-    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px);
-    // Gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
+    // Never narrower than the header bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
+    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse + bar-tighten) - (TopBar.bare ? 0px : bar-words));
+    // What the bar needs with everything but bar-words in full. It doesn't follow what is showing, so showing less can't undo itself
+    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px) + (TopBar.icons ? bar-tighten : 0px) - (TopBar.bare ? 0px : bar-words);
+    // The words on Sources, Settings, Plugins and Cameras go before anything else gives way (the half pixel keeps a rounded sum from flipping them back)
+    property <bool> short-of-room: root.mode == 2 || root.width < in-full + bar-give + bar-words - (TopBar.bare ? 0px : 0.5px);
+    // Then gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
     property <bool> short-of-labels: root.width < in-full;
     property <bool> short-of-words: root.width < in-full - bar-squeeze - bar-label;
+    changed short-of-room => { TopBar.bare = self.short-of-room; }
     changed short-of-labels => { TopBar.short = self.short-of-labels; }
     changed short-of-words => { TopBar.icons = self.short-of-words; }
     min-width: narrowest;
@@ -580,13 +601,13 @@ const HEADER: &str = r#"
             padding-right: Theme.pad;
             padding-top: Theme.u(4);
             padding-bottom: Theme.u(4);
-            spacing: TopBar.short ? Theme.u(4) : Theme.u(6);
+            spacing: TopBar.icons ? Theme.u(2) : TopBar.short ? Theme.u(4) : Theme.u(6);
             // Every control is centred on the bar's height by a layout of its own: a y in a layout is ignored
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
                     // Header widgets keep their own width, like Qt's header row; the gap takes the rest
-                    spacing: TopBar.short ? Theme.u(4) : Theme.u(7);
+                    spacing: TopBar.icons ? Theme.u(2) : TopBar.short ? Theme.u(4) : Theme.u(7);
 {left}                }
             }
             // Takes all the spare room, so nothing that can shrink grows
@@ -594,26 +615,35 @@ const HEADER: &str = r#"
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
-                    spacing: Theme.u(4);
+                    spacing: TopBar.icons ? Theme.u(2) : Theme.u(4);
 {right}                }
             }
             VerticalLayout {
                 alignment: center;
-                HeaderIconButton {
+                settings-button := HeaderIconButton {
                     icon: Icons.v-gear;
-                    icon-size: Theme.icon;
-                    label: @tr("Settings");
-                    tip: @tr("Settings");
+                    text: @tr("Settings");
+                    collapsed: TopBar.bare;
+                    tip-detail: @tr("Pick the look and language and set up keyboard shortcuts.");
                     clicked => { root.settings-clicked(); }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                HeaderIconButton {
+                plugins-button := HeaderIconButton {
+                    icon: Icons.plug;
+                    text: @tr("Plugins");
+                    collapsed: TopBar.bare;
+                    tip-detail: @tr("Add cards and features and switch off those you don't use.");
+                    clicked => { root.plugins-clicked(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                cameras-button := HeaderIconButton {
                     icon: Icons.grid;
-                    icon-size: Theme.icon;
-                    label: @tr("Cameras");
-                    tip: @tr("Cameras");
+                    text: @tr("Cameras");
+                    collapsed: TopBar.bare;
                     tip-detail: @tr("Choose what goes to each virtual camera and stream several at the same time.");
                     clicked => { root.cameras-clicked(); }
                 }
@@ -780,11 +810,30 @@ const BODY_BOTTOM: &str = r#"        }
         set-up(i) => { root.camera-set-up(i); }
         remove(i) => { root.camera-remove(i); }
         swap(a, b) => { root.camera-swap(a, b); }
+        can-add: root.cameras-can-add;
+        more => { root.cameras-more(); }
+        send(i) => { root.camera-send(i); }
+        join(i) => { root.camera-join(i); }
         picture-edit => { root.picture-edit(); }
         picture-back => { root.picture-back(); }
         picture-show => { root.picture-show(); }
         closed => { root.cameras-closed(); }
 {editor}    }
+    slots-ask := AskOver {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        title: @tr("Set up more virtual cameras");
+        text: root.slots-text;
+        yes: @tr("OK");
+        over: cameras.up;
+        over-x: cameras.frame-x;
+        over-y: cameras.frame-y;
+        over-w: cameras.frame-w;
+        over-h: cameras.frame-h;
+        answered(yes) => { root.slots-answered(yes); }
+    }
     // Last, so a tooltip draws over everything
     TipLayer { }
     PeekLayer { }
@@ -994,7 +1043,7 @@ export component Wide inherits Rectangle {
                     win.set_property(&format!("bar{c}"), Value::Bool(bars)).unwrap();
                 }
                 let (left, stage, right) = (edges("p0"), edges("p1"), edges("p2"));
-                // The left bar sits in the rail's gutter with the same small gap each side, to the cards and to the stage; the stage is a column gap from the right rail
+                // The left bar sits in the column's gutter with the same small gap each side, to the cards and to the stage; the stage is a column gap from the right column
                 let bar = num("bar0x") + 17.0;
                 assert_eq!(bar - left.1, 3.0, "left cards to the left bar at {width}");
                 assert_eq!(stage.0 - (bar + 11.0), 3.0, "left bar to the stage at {width}");
@@ -1032,7 +1081,7 @@ export component Wide inherits Rectangle {
         win.window().set_size(slint::LogicalSize::new(1300.0, 900.0));
         let num = |name: &str| match win.get_property(name).unwrap() { Value::Number(n) => n, v => panic!("{name}: {v:?}") };
         assert_eq!(num("mode"), 0.0);
-        // Three columns: the stage takes what the right rail leaves, narrower than the Qt render since the margins and column gap are 17 now
+        // Three columns: the stage takes what the right column leaves, narrower than the Qt render since the margins and column gap are 17 now
         assert_eq!(num("c1x"), 0.0);
         assert_eq!(num("c1w"), 837.0);
         assert_eq!(num("c2x"), 854.0);
@@ -1070,7 +1119,8 @@ pub struct SectionPlace {
 /// plugin's sections on them. The General tab (general_tab) ends with the Reset card, which is the shell's own.
 pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usize>, sections: &[SectionPlace]) -> String {
     let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Voice, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
-    out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, Ask, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
+    out.push_str("import { Ask } from \"shell/ask.slint\";\n");
+    out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
     out.push_str("import { RestartBar } from \"shell/restart-bar.slint\";\n");
     let mut imported = Vec::new();
     for piece in sections.iter().flat_map(|s| std::iter::once(&s.piece).chain(s.footer.as_ref())) {

@@ -991,7 +991,7 @@ export component CompositeEditor inherits Rectangle {
                             HorizontalLayout {
                                 padding-left: Theme.u(5);
                                 spacing: Theme.u(5);
-                                Text { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; }
+                                lost-text := Text { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; if lost-text.preferred-width > lost-text.width + 0.5px: Tip { says: lost-text.text; inert: true; } }
                                 VerticalLayout {
                                     alignment: center;
                                     Button { text: @tr("Undo"); accessible-label: lost-name != "" ? @tr("Undo") + ": " + lost-name : @tr("Undo"); tip: @tr("Undo"); tip-detail: lost-deleted ? @tr("Bring the deleted layout back. That works until this window is closed.") : @tr("Bring the changes back. That works until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }
@@ -1091,7 +1091,7 @@ export component CompositeEditor inherits Rectangle {
                         follows: true;
                         enabled: add-enabled;
                         tip: @tr("Add a camera");
-                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs four cameras at once. Take one out first.");
+                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs nine cameras at once. Take one out first.");
                         picked(i) => { root.add-camera(i); }
                     }
                 }
