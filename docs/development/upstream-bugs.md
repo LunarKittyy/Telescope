@@ -70,6 +70,14 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** `acquire` in [`rust/vendor/wgpu-hal/src/vulkan/swapchain/native.rs`](../../rust/vendor/wgpu-hal/src/vulkan/swapchain/native.rs)
 - **Fixed when:** a wgpu release does the same on Linux.
 
+### wgpu gives up on a window while a stream sends work
+
+- **Bug:** `Surface::configure` in wgpu 30 waits for the work it knows of, then fails with "Failed to wait for GPU to come idle" when another thread has sent more by then. If a new window has no surface yet, its first frame panics, past the error handler of the device. The failed call also forgets the readbacks that were under way ([gfx-rs/wgpu#11111](https://github.com/gfx-rs/wgpu/issues/11111)). On Vulkan the work isn't allowed to overlap the call at all ([gfx-rs/wgpu#10675](https://github.com/gfx-rs/wgpu/pull/10675)).
+- **Symptom:** Telescope could close when a window opened during a stream. Slint sets a new window up twice before its first frame, and only failing both times was fatal. One of them failed in 16 of 1,000 returns from the tray with a 1080p stream.
+- **Workaround:** a window that is setting itself up holds back what streams send the card. Every submission goes through `Gpu::submit`, which clippy checks. `rust/vendor/i-slint-core` runs the setup inside `alone_on_card` (see its `PATCH.txt`).
+- **Code:** `alone_on_card` in [`rust/crates/core/src/busy.rs`](../../rust/crates/core/src/busy.rs), [`rust/crates/media/src/gpu_turns.rs`](../../rust/crates/media/src/gpu_turns.rs)
+- **Fixed when:** a wgpu release has gfx-rs/wgpu#10296 and gfx-rs/wgpu#10675, both merged on trunk and missing from 30.0.2.
+
 ### wgpu keeps every command buffer an encoder has used
 
 - **Bug:** wgpu-hal's Vulkan backend allocates command buffers as they're needed and doesn't free them. wgpu reuses its encoders, and each one holds on to the most it has ever needed.

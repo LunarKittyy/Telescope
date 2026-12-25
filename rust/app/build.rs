@@ -53,6 +53,11 @@ fn find_shipped_ffmpeg() {
     }
 }
 
+/// Windows' newer heap (Windows 10 2004 and later, older ones ignore it) gives memory back when it's freed. The old one kept about 1 MB more
+/// each time the window went and came.
+#[cfg(windows)]
+const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings><heapType xmlns="http://schemas.microsoft.com/SMI/2020/WindowsSettings">SegmentHeap</heapType></windowsSettings></application></assembly>"#;
+
 /// The icon the tray and the window load as resource 1, the name Windows shows for the program, as telescope.spec's icon, and the version
 /// Explorer shows, the same four numbers as the setup's VersionInfoVersion.
 #[cfg(windows)]
@@ -70,7 +75,7 @@ fn program_resources() {
     let dotted = numbers.map(|n| n.to_string()).join(".");
     let packed = numbers.iter().fold(0u64, |all, n| (all << 16) | (n & 0xffff));
     let mut resources = winresource::WindowsResource::new();
-    resources.set_icon("resources/telescope.ico")
+    resources.set_icon("resources/telescope.ico").set_manifest(MANIFEST)
         .set("ProductName", "Telescope").set("FileDescription", "Telescope").set("CompanyName", "LunarKittyy")
         .set("InternalName", "TelescopeDesktop").set("OriginalFilename", "TelescopeDesktop.exe")
         .set("FileVersion", &dotted).set("ProductVersion", &dotted)

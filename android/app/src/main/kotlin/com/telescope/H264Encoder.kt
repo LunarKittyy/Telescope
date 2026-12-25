@@ -29,8 +29,7 @@ class H264Encoder(
 ) {
     // Optional settings. Some encoders refuse one of them outright (an Exynos S10+ threw IllegalArgumentException
     // at 1080p), so a refused setup is retried with a fresh encoder and fewer of them.
-    // INTRA_REFRESH spreads the picture's refresh over a second of frames instead of a keyframe burst every second,
-    // which a thin link swallows more easily; only where the encoder lists it, and dropped first when a setup fails.
+    // INTRA_REFRESH spreads the picture's refresh over a second of frames; only where the encoder lists it, and dropped first when a setup fails.
     // ENCODER_LATENCY asks the encoder to hold no frames back (KEY_LATENCY, Android 11+, which many encoders ignore);
     // dropped before the others, so an encoder that refuses it still gets the rest.
     enum class Extra { LOW_LATENCY, REALTIME, INTRA_REFRESH, ENCODER_LATENCY }
@@ -79,8 +78,8 @@ class H264Encoder(
         // Set once an encoder ignored KEY_MAX_B_FRAMES at High; Baseline from then on, until the app restarts
         @Volatile var highReorders = false
         private const val REORDERS_TO_DROP_HIGH = 3
-        // With intra refresh a keyframe is only needed when a viewer joins or skips ahead, and the server asks for one
-        private const val REFRESHED_KEYFRAME_S = 10
+        // A keyframe is several times a frame's size and arrives late for it. Viewers that join, skip ahead or change decoder ask for one, so the encoder's own can be rare
+        const val KEYFRAME_S = 10
 
         fun isAvailable(): Boolean = try {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
@@ -257,12 +256,8 @@ class H264Encoder(
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate.coerceIn(bitrateRange.lower, bitrateRange.upper))
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            if (Extra.INTRA_REFRESH in attempt.extras) {
-                setInteger(MediaFormat.KEY_INTRA_REFRESH_PERIOD, fps)
-                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, REFRESHED_KEYFRAME_S)
-            } else {
-                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-            }
+            if (Extra.INTRA_REFRESH in attempt.extras) setInteger(MediaFormat.KEY_INTRA_REFRESH_PERIOD, fps)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, KEYFRAME_S)
             setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
             if (Extra.REALTIME in attempt.extras) setInteger(MediaFormat.KEY_PRIORITY, 0)
             if (Extra.LOW_LATENCY in attempt.extras && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

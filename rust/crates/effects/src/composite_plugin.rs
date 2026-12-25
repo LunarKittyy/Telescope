@@ -443,6 +443,8 @@ pub struct CompositePlugin {
     reader: PictureReader,
     /// The editor's state while its window is open.
     editor: Option<editor::Editor>,
+    /// Telescope's window is in the tray or minimised, so nobody sees the editor.
+    window_hidden: bool,
     /// Setup's Max zoom: a tile zooms in at most this far.
     max_zoom: f64,
     /// The streams whose Cut out was last announced on (Event::CutOutWantedBy), so only a change is announced again.
@@ -489,7 +491,7 @@ impl CompositePlugin {
         let shared = Arc::new(Shared { hub: Mutex::new(hub), gate: RwLock::new((false, None)), fed_at: AtomicU64::new(0), wake: Condvar::new(), store: Mutex::new(Arc::new(NoFrames)) });
         let mut plugin = CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
-            clock: None, camera_label, note: String::new(), note_short: String::new(), brought: Vec::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
+            clock: None, camera_label, note: String::new(), note_short: String::new(), brought: Vec::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None, window_hidden: false,
             max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
             director: director::Director::new(), left: None, draft: None, pick_shows: false, thumbs: Default::default(), lost: Vec::new(), cameras: Vec::new(),
         };
@@ -1328,6 +1330,7 @@ impl Plugin for CompositePlugin {
             Event::SourceShown { .. } => self.tell_cut_outs(host, true),
             Event::CameraOpened { slot: 0, .. } => self.follow_camera(host),
             Event::TimerFired { owner, token } if owner == NAME && token == Self::EDITOR_TIMER => self.editor_timer(host),
+            Event::WindowShown { shown } => self.editor_seen(host, *shown),
             Event::RequestDone { request, ok, data, .. } => {
                 self.editor_picked(host, *request, *ok, data);
             }

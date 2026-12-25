@@ -143,7 +143,7 @@ impl Packed {
             for (plane, mode) in planes.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
                 gpu.convert_pass_encoded(&mut enc, &views, mode, plane, texture.width(), (w, h), false, UNPACK);
             }
-            gpu.queue.submit([enc.finish()]);
+            gpu.submit([enc.finish()]);
             Ok::<_, String>(planes)
         })?)?;
         // Two that asked at once made the same ones
@@ -288,7 +288,7 @@ impl Gpu {
             }
             let mut release = self.device.create_command_encoder(&Default::default());
             crate::vaapi_import::Surface::ownership(&self.device, &mut release, &planes, false)?;
-            let index = self.queue.submit([acquire.finish(), enc.finish(), release.finish()]);
+            let index = self.submit([acquire.finish(), enc.finish(), release.finish()]);
             // Keep both the decoder's AVFrame and its imported images until the submission has finished
             self.queue.on_submitted_work_done(move || drop((held, planes)));
             Ok((texture, i420, small, buffer, index))
@@ -413,7 +413,7 @@ mod tests {
                     gpu.give_back([texture]);
                 }
                 let began = monotonic_ns();
-                let index = gpu.queue.submit([enc.finish()]);
+                let index = gpu.submit([enc.finish()]);
                 buffer.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
                 gpu.wait_for(index, &|| false).unwrap();
                 card.push(monotonic_ns() - began);

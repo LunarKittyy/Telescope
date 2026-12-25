@@ -3301,11 +3301,11 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera tas bort från Lägg till en källa och dess telefoner från källistan."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Mindre intervall ger finare steg. Större intervall hjälper en tyst telefon."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Låt Dynamisk sänka bithastigheten och bildfrekvensen när anslutningen är långsam. Det gäller bara när Bithastighet är inställd på Dynamisk."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3330,6 +3330,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Släpp igenom nästa nyckelbildruta för att återställa bilden."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Låt webbkameran sänka bildfrekvensen i svagt ljus för en ljusare bild."
@@ -3667,8 +3670,8 @@ msgstr "Framhäv texten"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Gör att telefonen skickar med en jämn bithastighet tills du stänger Telescope, i stället för Dynamisk."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Manuell"
@@ -8939,9 +8942,6 @@ msgstr "Skriv eller klistra in ditt manus."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP kan hacka mer än TCP. Prova båda och jämför."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP på Wi-Fi"
 
@@ -12008,6 +12008,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera tas bort från enhetsväljaren."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Låt Dynamisk sänka bithastigheten och bildfrekvensen när anslutningen är långsam. Det gäller bara när Bithastighet är inställd på Dynamisk."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Låt Telescope be telefonen om en mindre bild när bildrutor släpar och den virtuella kameran inte kan använda hela den valda storleken."
 
@@ -12097,6 +12100,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Gör telefonmikrofonen högre eller tystare för andra appar. Omfånget finns i Avancerade inställningar."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Gör att telefonen skickar med en jämn bithastighet tills du stänger Telescope, i stället för Dynamisk."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Markera arkets hörn för att räta ut det."
@@ -13481,6 +13487,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Skriv eller klistra in dina anteckningar. Nästa och Föregående flyttar en rad i taget."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP kan hacka mer än TCP. Prova båda och jämför."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "USB kan inte användas förrän adb har installerats (Lägg till enhet kan hämta det)"

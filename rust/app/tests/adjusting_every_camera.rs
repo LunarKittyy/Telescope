@@ -103,7 +103,7 @@ fn an_undo_in_the_list_reaches_the_phone_of_its_row_and_not_the_shown_one() {
     find(&r, "Use a fixed bitrate, Door").expect("Door's undo").invoke_accessible_default_action();
     r.until("Door gets its fixed bitrate", |_| !bitrates("door").is_empty());
     turns(&r, 3);
-    assert_eq!((bitrates("door"), bitrates("pixel")), (vec![json!(0)], Vec::new()));
+    assert_eq!((bitrates("door"), bitrates("pixel")), (vec![json!(-2)], Vec::new()));
     assert_eq!(chip(&r).accessible_label().as_deref(), Some("Adjusting · 1"), "its row goes at once");
 }
 

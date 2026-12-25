@@ -3293,10 +3293,10 @@ msgstr ""
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
-msgid "Less range gives finer steps. More range helps a quiet phone."
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
 msgstr ""
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr ""
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
@@ -3321,6 +3321,9 @@ msgid "Let the camera set the white balance or set it yourself."
 msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
+msgstr ""
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3659,7 +3662,7 @@ msgstr ""
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
 msgid "Manual"
@@ -8897,9 +8900,6 @@ msgid "Type or paste your script."
 msgstr ""
 
 msgid "UDP"
-msgstr ""
-
-msgid "UDP can stutter more than TCP. Try both and compare."
 msgstr ""
 
 msgid "UDP on Wi-Fi"

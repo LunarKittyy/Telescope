@@ -299,7 +299,7 @@ impl Gpu {
             used.push(shrunk);
         }
         draw(&mut enc, &kit.tint, &[&bind(&work, &marks)], &dst.create_view(&Default::default()));
-        self.queue.submit([enc.finish()]);
+        self.submit([enc.finish()]);
         Ok(used)
     }
 
@@ -339,7 +339,7 @@ impl Gpu {
                 buffer: &buffer,
                 layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
             }, from.size());
-            self.queue.submit([enc.finish()]);
+            self.submit([enc.finish()]);
             let (tx, done) = mpsc::channel();
             buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
                 let _ = tx.send(r.map_err(|e| e.to_string()));

@@ -2653,7 +2653,7 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
 
 /// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5), --controls to write where
 /// each picture's controls are next to it, and --width N to draw the scenes that are a whole window at another width; or
-/// --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
+/// --hidden to put each window away and back and compare it (check_hidden); or --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
     if words.first().map(String::as_str) == Some("--list") {
         println!("{}", list());
@@ -2682,13 +2682,15 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut width) = (Vec::new(), Vec::new(), false, false, false, None);
+    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut hidden, mut width) = (Vec::new(), Vec::new(), false, false, false, false, None);
     let mut rest = words[1..].iter();
     while let Some(w) = rest.next() {
         if w == "--controls" {
             controls = true;
         } else if w == "--check" {
             check = true;
+        } else if w == "--hidden" {
+            hidden = true;
         } else if w == "--width" {
             width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
         } else if w == "--scale" {
@@ -2716,12 +2718,40 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if check {
         return check_scenes(&scenes, std::path::Path::new(out));
     }
+    if hidden {
+        return check_hidden(&scenes, std::path::Path::new(out));
+    }
     let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
     println!("{n} pictures in {out}");
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
+}
+
+/// `scenes OUT --hidden`: what isn't as it was once a scene's window was put away and built again, with both pictures in OUT.
+fn check_hidden(scenes: &[Scene], out: &std::path::Path) -> Result<(), String> {
+    use telescope_shell::scenes::Hidden;
+    let (mut same, mut stays, mut wrong) = (0, 0, 0);
+    for (id, found) in telescope_shell::scenes::check_hidden(scenes, out)? {
+        match found {
+            Ok(Hidden::Same) => same += 1,
+            Ok(Hidden::Stays(why)) => {
+                println!("{id} isn't put away: {why}");
+                stays += 1;
+            }
+            Ok(Hidden::Changed(what)) => {
+                println!("{id} CHANGED: {}", what.join("; "));
+                wrong += 1;
+            }
+            Err(why) => {
+                println!("{id} FAILED: {why}");
+                wrong += 1;
+            }
+        }
+    }
+    println!("{same} came back the same, {stays} aren't put away in that state, {wrong} changed or failed");
+    if wrong == 0 { Ok(()) } else { Err(format!("{wrong} scenes don't come back as they were")) }
 }
 
 /// `scenes OUT --check`: what is wrong in each scene for someone who can't see it or can't use a mouse, and OUT/<id>.txt with what Tab stops at.

@@ -228,6 +228,7 @@ mod tests {
             commit: || "",
             release_memory: count,
             release_memory_soon: || {},
+            frames_are_coming: |_| {},
             relaunch: |_| Ok(()),
             save_windows: |_, _| Err(io::ErrorKind::Unsupported.into()),
         });

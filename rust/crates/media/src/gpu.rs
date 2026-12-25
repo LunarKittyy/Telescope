@@ -69,6 +69,8 @@ const WHOLE_TRIAL_APART: std::time::Duration = std::time::Duration::from_millis(
 mod tint;
 #[path = "gpu_fit.rs"]
 mod fit;
+#[path = "gpu_turns.rs"]
+mod turns;
 #[path = "gpu_person.rs"]
 mod person;
 #[path = "gpu_compose.rs"]
@@ -425,6 +427,11 @@ impl Gpu {
                 None
             }
         }).clone()
+    }
+
+    /// Lets go of the shared connection; streams that run keep theirs and the next one opens it again.
+    pub fn unshare() {
+        *SHARED_GPU.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Use the window's connection for new pipelines; existing streams keep their own device. Not when the pipeline wants another API on this
@@ -1192,7 +1199,7 @@ impl Gpu {
             }
             // On DX12 the queue waits for the copy into the shared texture on the card
             imported.wait_on(&self.queue)?;
-            self.queue.submit([acquire.finish(), enc.finish(), release.finish()]);
+            self.submit([acquire.finish(), enc.finish(), release.finish()]);
             // Keep the decoder's AVFrame, the shared texture's slot and the imported image until the conversion submission has finished.
             self.queue.on_submitted_work_done(move || drop((source, imported)));
             Ok(out)
@@ -1447,7 +1454,7 @@ impl Gpu {
         self.guarded("painting a card picture", || self.scoped(|| {
             let mut enc = self.device.create_command_encoder(&Default::default());
             self.paint_into(&mut enc, picture, size, target);
-            self.queue.submit([enc.finish()]);
+            self.submit([enc.finish()]);
         }))
     }
 
@@ -1537,7 +1544,7 @@ impl Gpu {
         transfers::preview_up();
         let taps = (frame.width.div_ceil(out_w)).max(frame.height.div_ceil(out_h)).clamp(1, 8);
         self.convert_pass(&mut enc, &planes.views, planes.mode, target, taps, (planes.width, planes.height));
-        self.queue.submit([enc.finish()]);
+        self.submit([enc.finish()]);
         self.give_back(used);
         Ok(())
     }
@@ -1884,7 +1891,7 @@ impl CardFrame {
             for (plane, mode) in planes.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
                 gpu.convert_pass(&mut enc, &work, mode, plane, 1, (w, h));
             }
-            gpu.queue.submit([enc.finish()]);
+            gpu.submit([enc.finish()]);
             planes
         }).clone()
     }
@@ -2590,7 +2597,7 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
         keep.push(t);
         staging.extend(used);
     }
-    gpu.queue.submit([enc.finish()]);
+    gpu.submit([enc.finish()]);
     // Only the converted pictures are used from here; wgpu frees the upload textures once the submit is done with them
     drop(staging);
     let ubuf = has_uniforms.then(|| gpu.uniform(&params));
@@ -3608,7 +3615,7 @@ mod timing {
                 written.push(start.elapsed().as_nanos() as u64);
                 let t = gpu.texture(w, h, WORK);
                 gpu.convert_pass(&mut enc, &planes.views, planes.mode, &t, 1, (w, h));
-                gpu.queue.submit([enc.finish()]);
+                gpu.submit([enc.finish()]);
                 gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
                 converted.push(start.elapsed().as_nanos() as u64);
                 used.push(t);
@@ -3618,7 +3625,7 @@ mod timing {
                 let slot = &mut ShaderSlot::new(ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }".into(), uniforms: serde_json::json!({}), textures: vec![] });
                 slot.prepare(&gpu).unwrap();
                 gpu.shade(&mut held, slot, 0.0, None).unwrap();
-                gpu.queue.submit([]);
+                gpu.submit([]);
                 let start = Instant::now();
                 gpu.land(&mut held).unwrap();
                 landed.push(start.elapsed().as_nanos() as u64);
