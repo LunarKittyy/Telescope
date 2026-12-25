@@ -63,7 +63,7 @@ pub struct HeaderPlace {
 /// The window's document. cards are in registration order; panels says where each one shows. editor is the joined picture's, which the Cameras window shows.
 pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], editor: Option<&Piece>) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Answers, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, OnEntry, CardOrder, TopBar, Announce, Voice, ButtonEdit, ButtonSlot, EditRoom, EditPart } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Answers, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, OnEntry, CardOrder, TopBar, Announce, Spoken, Voice, ButtonEdit, ButtonSlot, EditRoom, EditPart } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
     out.push_str("import { EditButtons } from \"shell/edit-buttons.slint\";\n");
@@ -79,7 +79,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     }
     let (editor_import, editor_props, editor_element) = editor.map(handed_on).unwrap_or_default();
     out.push_str(&editor_import);
-    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Answers, Touched, Tips, Motion, CardOrder, ButtonEdit }\n");
+    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Answers, Touched, Tips, Motion, CardOrder, ButtonEdit, Spoken }\n");
     out.push_str(&FRAME_TOP.field("three", WIDTH_THREE_COL).field("two", WIDTH_TWO_COL).field("margin_sum", MARGIN + MARGIN_RIGHT));
 
     // Column geometry for each mode, relative to the body's left edge

@@ -1,5 +1,5 @@
-//! Experimental H.264 over UDP for Wi-Fi (/v1/video.udp, docs/development/protocol.md), falling back to the TCP stream
-//! . Each packet handed on is one whole frame, in order.
+//! H.264 over UDP for Wi-Fi (/v1/video.udp, docs/development/protocol.md), falling back to the TCP stream.
+//! Each packet handed on is one whole frame, in order.
 
 use crate::feeds::{H264Feed, StopHandle, MAX_FRAME_BYTES};
 use crate::https::{Aborter, PhoneAuth, Request, Url};
@@ -31,11 +31,18 @@ pub const REPORT_S: f64 = 0.1;
 pub const FIRST_FRAME_S: f64 = 3.0;
 /// Datagrams arrive but no frame comes whole by then (a link too thin for a keyframe): TCP too.
 pub const FIRST_DECODE_S: f64 = 10.0;
-/// A frame behind newer ones this long is missing pieces...
-pub const NACK_AFTER_S: f64 = 0.015;
-/// ...asked for again this often...
+/// A piece that newer ones overtook this long ago is lost: Wi-Fi hands them over in order, so this only rides out a small shuffle.
+pub const NACK_AFTER_S: f64 = 0.003;
+/// The end of the newest frame counts as lost once nothing more of it came for this long, plus twice the usual gap between pieces...
+pub const TAIL_AFTER_S: f64 = 0.01;
+/// ...and at most this.
+pub const TAIL_AFTER_MAX_S: f64 = 0.06;
+/// How long an answer may take before a piece is asked for again, until answers have shown their usual time...
 pub const NACK_AGAIN_S: f64 = 0.05;
-/// ...and given up on after this: freeze until a keyframe.
+/// ...which is kept within these.
+pub const NACK_AGAIN_MIN_S: f64 = 0.012;
+pub const NACK_AGAIN_MAX_S: f64 = 0.4;
+/// A frame that held up the picture this long may be passed over for a keyframe, whichever is whole first.
 pub const GIVE_UP_S: f64 = 0.25;
 pub const KEY_ASK_S: f64 = 0.3;
 /// In reassembly at once.
@@ -169,7 +176,12 @@ struct Frame {
     /// When it was first seen holding up newer frames.
     noticed: Option<f64>,
     asked: Option<f64>,
-    asks: u32,
+    /// When it was first asked for since a piece last answered.
+    first_asked: Option<f64>,
+    /// When a piece of it last came.
+    grew: Option<f64>,
+    /// The longest gap between its pieces.
+    gap: f64,
     progress: usize,
 }
 
@@ -194,8 +206,48 @@ impl Frame {
         }
     }
 
-    fn asked_long_ago(&self, now: f64) -> bool {
-        self.asked.is_none_or(|t| now - t >= NACK_AGAIN_S)
+    /// Whether a piece is missing that a later one of the same frame overtook.
+    fn has_hole(&self) -> bool {
+        self.parts.last_key_value().is_some_and(|(last, _)| *last as usize + 1 > self.parts.len())
+    }
+
+    /// Whether to ask for what's missing now: `patience` after its last sign of life, then each time an answer is overdue.
+    fn due(&self, now: f64, patience: f64, again: f64) -> bool {
+        let quiet = now - self.grew.or(self.noticed).unwrap_or(now);
+        quiet >= patience && self.asked.is_none_or(|t| now - t >= again)
+    }
+
+    fn ask(&mut self, now: f64) -> Vec<u16> {
+        self.asked = Some(now);
+        self.first_asked.get_or_insert(now);
+        self.missing()
+    }
+}
+
+/// How long a piece asked for takes to come, smoothed with its spread as TCP does it (RFC 6298).
+#[derive(Default)]
+struct Trip {
+    usual: Option<f64>,
+    spread: f64,
+}
+
+impl Trip {
+    /// A piece came at now for a frame last asked for at `last` and first at `first`.
+    fn answered(&mut self, now: f64, first: f64, last: f64) {
+        // Much sooner than usual after asking again, it answers the first time
+        let took = if self.usual.is_some_and(|u| now - last >= u / 2.0) { now - last } else { now - first };
+        match self.usual {
+            None => (self.usual, self.spread) = (Some(took), took / 2.0),
+            Some(usual) => {
+                self.spread += ((took - usual).abs() - self.spread) / 4.0;
+                self.usual = Some(usual + (took - usual) / 8.0);
+            }
+        }
+    }
+
+    /// How long to wait for an answer before asking again.
+    fn again(&self) -> f64 {
+        self.usual.map_or(NACK_AGAIN_S, |u| (u + 4.0 * self.spread).clamp(NACK_AGAIN_MIN_S, NACK_AGAIN_MAX_S))
     }
 }
 
@@ -205,6 +257,13 @@ pub struct Reassembler {
     frames: BTreeMap<u32, Frame>,
     /// The next frame to hand on; None while waiting for a keyframe.
     next: Option<u32>,
+    /// Frames before this one were handed on already. While `next` is None, a late one of those would turn the picture back.
+    past: u32,
+    /// The next frame took too long: a whole keyframe after it takes over, unless its pieces come first.
+    stuck: bool,
+    trip: Trip,
+    /// The usual longest gap between the pieces of a frame.
+    gap: f64,
     newest: i64,
     /// Bytes of pieces held across all frames.
     held: usize,
@@ -247,7 +306,7 @@ impl Reassembler {
         let idx = u16::from_be_bytes(plain[4..6].try_into().unwrap());
         let count = u16::from_be_bytes(plain[6..8].try_into().unwrap());
         let flags = plain[8];
-        if count == 0 || idx >= count || self.next.is_some_and(|n| seq < n) {
+        if count == 0 || idx >= count || seq < self.past || self.next.is_some_and(|n| seq < n) {
             return;
         }
         if count as usize > MAX_PARTS {
@@ -298,6 +357,12 @@ impl Reassembler {
         f.key = flags & FLAG_KEY != 0;
         if !f.parts.contains_key(&idx) {
             self.bytes += (plain.len() - HEADER_LEN) as u64;
+            if let (Some(first), Some(last)) = (f.first_asked.take(), f.asked) {
+                self.trip.answered(now, first, last);
+            } else if let Some(grew) = f.grew {
+                f.gap = f.gap.max(now - grew);
+            }
+            f.grew = Some(now);
         }
         let mut part = self.spare.pop().unwrap_or_default();
         part.clear();
@@ -310,6 +375,9 @@ impl Reassembler {
         }
         self.held += incoming;
         self.newest = self.newest.max(seq as i64);
+        if f.complete() && f.asked.is_none() {
+            self.gap += (f.gap - self.gap) / 8.0;
+        }
         if seq as i64 > self.whole && f.complete() {
             self.whole = seq as i64;
             self.whole_at = now;
@@ -318,6 +386,16 @@ impl Reassembler {
 
     /// (frame bytes, how many frames it stands for) for the next whole frame in order.
     pub fn take(&mut self) -> Option<(Vec<u8>, u32)> {
+        if let Some(next) = self.next.filter(|_| self.stuck) {
+            if self.frames.get(&next).is_some_and(Frame::complete) {
+                self.stuck = false;
+            } else if self.frames.values().any(|f| f.key && f.complete()) {
+                self.dropped += 1;
+                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, 1);
+                self.forget_before(next + 1);
+                self.next = None;
+            }
+        }
         let skipped = match self.next {
             Some(_) => 0,
             None => {
@@ -325,6 +403,7 @@ impl Reassembler {
                 let skipped = self.frames.keys().filter(|s| **s < start).count() as u32;
                 self.forget_before(start);
                 self.next = Some(start);
+                self.stuck = false;
                 skipped
             }
         };
@@ -335,6 +414,7 @@ impl Reassembler {
         let f = self.frames.remove(&next).unwrap();
         self.held -= f.bytes();
         self.next = Some(next.wrapping_add(1));
+        self.past = next.saturating_add(1);
         let mut data = Vec::with_capacity(f.bytes());
         for part in f.parts.values() {
             data.extend_from_slice(part);
@@ -345,28 +425,23 @@ impl Reassembler {
 
     /// (NACKs to send, whether to ask for a keyframe).
     pub fn chase(&mut self, now: f64) -> (Vec<Nack>, bool) {
+        let again = self.trip.again();
+        let tail = (TAIL_AFTER_S + 2.0 * self.gap).min(TAIL_AFTER_MAX_S);
         let Some(next) = self.next else {
             let Some(seq) = self.frames.iter().filter(|(_, f)| f.key).map(|(s, _)| *s).max() else {
                 return (Vec::new(), self.newest >= 0);
             };
             // Repair the newest partial keyframe instead of replacing it with another large burst
+            let newest = self.newest;
             let f = self.frames.get_mut(&seq).unwrap();
             if f.complete() {
                 return (Vec::new(), false);
             }
             f.notice(now);
-            let noticed = f.noticed.unwrap();
-            if now - noticed >= GIVE_UP_S {
-                let before = self.frames.len();
-                self.forget_before(seq + 1);
-                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, (before - self.frames.len()) as u64);
-                return (Vec::new(), true);
-            }
-            if now - noticed >= NACK_AFTER_S && f.asked_long_ago(now) {
-                f.asked = Some(now);
-                return (vec![(seq, f.missing())], false);
-            }
-            return (Vec::new(), false);
+            let late = now - f.noticed.unwrap() >= GIVE_UP_S;
+            let patience = if (seq as i64) < newest || f.has_hole() { NACK_AFTER_S } else { tail };
+            let nacks = if f.due(now, patience, again) { vec![(seq, f.ask(now))] } else { Vec::new() };
+            return (nacks, late);
         };
         let mut nacks = Vec::new();
         let mut seq = next as i64;
@@ -385,23 +460,14 @@ impl Reassembler {
                 continue;
             }
             f.notice(now);
-            let waited = now - f.noticed.unwrap();
-            if waited >= GIVE_UP_S {
-                self.dropped += 1;
-                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, 1);
-                self.next = None; // freeze until a keyframe rather than decode on a broken reference
-                self.forget_before(s + 1);
-                return (Vec::new(), true);
-            }
-            // The newest may still be arriving
-            let patience = if (s as i64) < newest { NACK_AFTER_S } else { NACK_AFTER_S * 4.0 };
-            if waited >= patience && f.asked_long_ago(now) {
-                f.asked = Some(now);
-                f.asks += 1;
-                nacks.push((s, f.missing()));
+            // Still worth repairing: its pieces are often here before the keyframe is
+            self.stuck |= s == next && now - f.noticed.unwrap() >= GIVE_UP_S;
+            let patience = if (s as i64) < newest || f.has_hole() { NACK_AFTER_S } else { tail };
+            if f.due(now, patience, again) {
+                nacks.push((s, f.ask(now)));
             }
         }
-        (nacks, false)
+        (nacks, self.stuck)
     }
 
     fn forget_before(&mut self, seq: u32) {
@@ -535,7 +601,7 @@ impl Udp {
 
     /// How long to wait for a datagram before the timers get a look: short while pieces are missing (their NACKs are timed in milliseconds), long otherwise.
     fn patience(&self) -> Duration {
-        Duration::from_millis(if self.frames.frames_held() > 0 { 5 } else { 20 })
+        Duration::from_millis(if self.frames.frames_held() > 0 { 2 } else { 20 })
     }
 
     fn receive(&mut self, origin: Instant) {
@@ -814,10 +880,10 @@ mod tests {
             r.add(p, 0.0);
         }
         assert_eq!(r.take(), None);
-        assert_eq!(r.chase(100.0), (vec![], false));
-        assert_eq!(r.chase(100.0 + NACK_AFTER_S), (vec![(1, vec![1])], false));
-        assert_eq!(r.chase(100.0 + NACK_AFTER_S + 0.001), (vec![], false));
-        r.add(&one[1], 0.0);
+        assert_eq!(r.chase(0.001), (vec![], false));
+        assert_eq!(r.chase(NACK_AFTER_S), (vec![(1, vec![1])], false));
+        assert_eq!(r.chase(NACK_AFTER_S + 0.001), (vec![], false));
+        r.add(&one[1], 0.01);
         assert_eq!(r.take(), Some((vec![b'P'; 30], 1)));
         assert_eq!(r.take(), Some((vec![b'Q'; 10], 1)));
     }
@@ -841,8 +907,7 @@ mod tests {
         }
         r.take();
         r.chase(0.0);
-        assert_eq!(r.chase(GIVE_UP_S), (vec![], true));
-        assert_eq!(r.dropped, 1);
+        assert_eq!(r.chase(GIVE_UP_S), (vec![(1, vec![])], true));
         for p in fragments(3, b"R", false, 10) {
             r.add(&p, 0.0);
         }
@@ -851,7 +916,48 @@ mod tests {
             r.add(&p, 0.0);
         }
         assert_eq!(r.take(), Some((b"K2".to_vec(), 3)));
+        assert_eq!(r.dropped, 1);
         assert_eq!(r.chase(1000.0), (vec![], false));
+    }
+
+    #[test]
+    fn pieces_that_come_after_giving_up_still_beat_the_keyframe() {
+        let mut r = Reassembler::new();
+        for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
+            r.add(&p, 0.0);
+        }
+        r.take();
+        r.chase(0.0);
+        assert!(r.chase(GIVE_UP_S).1);
+        r.add(&fragments(1, b"P", false, 10)[0], 0.3);
+        assert_eq!((r.take(), r.take()), (Some((b"P".to_vec(), 1)), Some((b"Q".to_vec(), 1))));
+        assert_eq!((r.dropped, r.chase(0.31)), (0, (vec![], false)));
+    }
+
+    #[test]
+    fn the_end_of_the_newest_frame_is_asked_for_once_it_has_been_quiet() {
+        let mut r = Reassembler::new();
+        r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+        r.take();
+        let one = fragments(1, &[b'P'; 30], false, 10);
+        r.add(&one[0], 0.1);
+        r.add(&one[1], 0.101);
+        assert_eq!(r.chase(0.105), (vec![], false));
+        assert_eq!(r.chase(0.102 + TAIL_AFTER_S), (vec![(1, vec![2])], false));
+    }
+
+    #[test]
+    fn asking_again_follows_how_long_answers_take() {
+        let mut trip = Trip::default();
+        assert_eq!(trip.again(), NACK_AGAIN_S);
+        for i in 0..40 {
+            trip.answered(i as f64 + 0.005, i as f64, i as f64);
+        }
+        assert_eq!(trip.again(), NACK_AGAIN_MIN_S);
+        for i in 0..40 {
+            trip.answered(i as f64 + 0.2, i as f64, i as f64);
+        }
+        assert!((0.2..NACK_AGAIN_MAX_S).contains(&trip.again()), "{}", trip.again());
     }
 
     #[test]
@@ -862,8 +968,8 @@ mod tests {
         for p in &pieces[..pieces.len() - 1] {
             r.add(p, 0.0);
         }
-        assert_eq!(r.chase(1.0), (vec![], false));
-        assert_eq!(r.chase(1.1), (vec![(0, vec![pieces.len() as u16 - 1])], false));
+        assert_eq!(r.chase(0.001), (vec![], false));
+        assert_eq!(r.chase(0.02), (vec![(0, vec![pieces.len() as u16 - 1])], false));
         r.add(pieces.last().unwrap(), 0.0);
         assert_eq!(r.take(), Some((data, 1)));
     }
@@ -926,6 +1032,24 @@ mod tests {
     }
 
     #[test]
+    fn a_keyframe_that_was_shown_doesnt_come_back_while_a_new_one_is_awaited() {
+        let mut r = Reassembler::new();
+        let shown = fragments(0, b"K", true, 10);
+        r.add(&shown[0], 0.0);
+        assert_eq!(r.take(), Some((b"K".to_vec(), 1)));
+        // Frame 1 never comes, too many pile up behind it, and half a keyframe makes room for itself
+        for seq in 2..2 + MAX_FRAMES as u32 {
+            r.add(&fragments(seq, b"P", false, 10)[0], 0.0);
+        }
+        let fresh = fragments(500, b"A new keyframe", true, 10);
+        r.add(&fresh[0], 0.0);
+        r.add(&shown[0], 0.0);
+        assert_eq!(r.take(), None, "the old one, whose pieces were sent twice");
+        r.add(&fresh[1], 0.0);
+        assert_eq!(r.take().map(|(data, _)| data), Some(b"A new keyframe".to_vec()));
+    }
+
+    #[test]
     fn a_keyframe_can_replace_a_full_backlog() {
         let mut r = Reassembler::new();
         for seq in 0..MAX_FRAMES as u32 {
@@ -965,7 +1089,78 @@ mod tests {
             r.add(&piece, 0.0);
             r.chase(0.0);
             r.add(&piece, 0.0); // a duplicate isn't progress
-            assert_eq!(r.chase(GIVE_UP_S + 0.01), (vec![], true));
+            assert!(r.chase(GIVE_UP_S + 0.01).1);
+        }
+    }
+
+    /// Pieces lost, late, twice, damaged in their header and with silences in between, on a clock that jumps ahead now and then.
+    #[test]
+    fn whatever_the_link_does_the_frames_come_out_in_order_and_nothing_panics() {
+        for seed in 1..=60u64 {
+            let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut roll = move |below: u64| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                state % below
+            };
+            let (mut r, mut now, mut seq) = (Reassembler::new(), 0.0f64, roll(1000) as u32);
+            let (mut late, mut shown) = (Vec::<Vec<u8>>::new(), None::<u32>);
+            let mut sent = std::collections::VecDeque::<(u32, Vec<Vec<u8>>)>::new();
+            let loss = roll(60);
+            // A damaged header can pass one piece off as another, and what's in the frame then says nothing about the order
+            let damaged = seed % 2 == 0;
+            for _ in 0..600 {
+                let key = roll(40) == 0;
+                let size = if key { 1 + roll(40_000) } else { roll(9_000) } as usize;
+                let mut data = vec![seq as u8; size.max(4)];
+                data[..4].copy_from_slice(&seq.to_be_bytes());
+                sent.push_back((seq, fragments(seq, &data, key, 1_200)));
+                if sent.len() > 90 {
+                    sent.pop_front();
+                }
+                for mut piece in sent.back().unwrap().1.clone() {
+                    match roll(100) {
+                        n if n < loss => continue,
+                        n if n < loss + 4 => late.push(piece),
+                        n if n < loss + 6 => (0..2).for_each(|_| r.add(&piece, now)),
+                        99 if damaged => {
+                            piece[4 + roll(5) as usize] = roll(256) as u8;
+                            piece.truncate(roll(piece.len() as u64 + 1) as usize);
+                            r.add(&piece, now);
+                        }
+                        _ => r.add(&piece, now),
+                    }
+                }
+                seq += if roll(200) == 0 { 1 + roll(500) as u32 } else { 1 };
+                for _ in 0..1 + roll(4) {
+                    now += if roll(300) == 0 { roll(20_000) } else { roll(20) } as f64 / 1000.0;
+                    let (nacks, _) = r.chase(now);
+                    assert!(nacks.iter().all(|(s, missing)| nack(*s, missing).len() <= 805), "seed {seed}");
+                    for (wanted, missing) in nacks {
+                        let Some((_, pieces)) = sent.iter().find(|(seq, _)| *seq == wanted) else { continue };
+                        for (_, piece) in pieces.iter().enumerate().filter(|(i, _)| missing.is_empty() || missing.contains(&(*i as u16))) {
+                            match roll(100) {
+                                n if n < loss => {}
+                                n if n < 80 => r.add(piece, now),
+                                _ => late.push(piece.clone()),
+                            }
+                        }
+                    }
+                    if roll(8) == 0 {
+                        late.drain(..).for_each(|piece| r.add(&piece, now));
+                    }
+                    while let Some((data, stands_for)) = r.take() {
+                        assert!(stands_for >= 1, "seed {seed}");
+                        if let Some(number) = data.first_chunk().map(|n| u32::from_be_bytes(*n)).filter(|_| !damaged) {
+                            assert!(shown.is_none_or(|before| number > before), "seed {seed}: {number} after {shown:?}");
+                            shown = Some(number);
+                        }
+                    }
+                    assert_eq!(report(1, seq as i64, &r, now).len(), 25);
+                }
+            }
+            assert!(shown.is_some() || damaged || loss > 30, "seed {seed}: nothing was shown with {loss}% lost");
         }
     }
 

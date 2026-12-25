@@ -28,6 +28,18 @@ const MAX_BITRATE_MBPS: i64 = 100;
 /// One past the top of the slider: Dynamic, as much as the connection carries. -1 in the config and to the phone.
 const DYNAMIC_POS: i64 = MAX_BITRATE_MBPS + 1;
 const DYNAMIC: i64 = -1;
+/// Auto's bitrate, held there even over Wi-Fi, where Auto otherwise follows the connection down.
+const STEADY: i64 = -2;
+
+/// What the phone is told for a picked bitrate (Mbps, 0 for Auto or DYNAMIC). While it's to be a fixed one, neither of those follows the connection.
+fn bitrate_value(picked: i64, fixed: bool) -> i64 {
+    match picked {
+        DYNAMIC | 0 if fixed => STEADY,
+        DYNAMIC | 0 => picked,
+        mbps => mbps * 1_000_000,
+    }
+}
+
 const BITRATE_TIP: &str = n_("All the way right is Dynamic, which adjusts to your connection.");
 const LIGHT_TIP: &str = n_("H.264 from the phone's hardware encoder, with much less data than Heavy.");
 const HEAVY_TIP: &str = n_("Send every frame as a full JPEG (MJPEG). Sharper in fast motion but uses several times more data than Light.");
@@ -247,7 +259,7 @@ pub struct StreamOutputPlugin {
     quality: i64,
     bitrate: i64,
     stop_for: Option<Option<String>>,
-    /// Adjustments asked for a fixed bitrate in place of Dynamic, for now.
+    /// Adjustments asked for a bitrate that doesn't follow the connection, for now.
     fixed_bitrate: bool,
     /// The shown stream's frame steps or decoder can't keep up, so the slowdown isn't the network's.
     computer_slow: bool,
@@ -309,7 +321,7 @@ impl StreamOutputPlugin {
     }
 
     fn bitrate_bps(&self) -> i64 {
-        if self.dynamic() && !self.fixed_bitrate && !self.held(PICK_BITRATE) { DYNAMIC } else if self.dynamic() { 0 } else { self.bitrate * 1_000_000 }
+        bitrate_value(if self.dynamic() { DYNAMIC } else { self.bitrate }, self.fixed_bitrate || self.held(PICK_BITRATE))
     }
 
     /// Until the phone has reported, assume it can: nearly every phone has an encoder, and one without falls back.
@@ -666,10 +678,11 @@ impl StreamOutputPlugin {
         }
     }
 
-    /// A phone behind the panels sends at a fixed bitrate or follows Dynamic again; only one set to Dynamic is told.
+    /// A phone behind the panels sends at a fixed bitrate or follows its connection again; one with a bitrate of its own isn't told.
     fn send_behind(&self, host: &mut dyn Host, source_id: &str, fixed: bool) {
-        if host.device_config(Some(source_id), NAME).get("bitrate_mbps").and_then(Value::as_f64) == Some(DYNAMIC as f64) {
-            host.phone_control(Some(source_id), &json!({"action": "bitrate", "value": if fixed { 0 } else { DYNAMIC }}));
+        let picked = host.device_config(Some(source_id), NAME).get("bitrate_mbps").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+        if picked <= 0 {
+            host.phone_control(Some(source_id), &json!({"action": "bitrate", "value": bitrate_value(picked, fixed)}));
         }
     }
 
@@ -928,8 +941,8 @@ impl StreamOutputPlugin {
         let plugin = |label: String, id: &str| IssueAction { label, does: IssueDoes::Plugin { id: id.into() } };
         let (mut text, action) = if !on_light && self.h264_offered() {
             (tr("Try Light or lower quality."), Some(plugin(tr("Switch to Light"), A_LIGHT)))
-        } else if on_light && self.dynamic() {
-            (self.less_to_send(), None) // Dynamic already lowered what it could
+        } else if on_light && (self.dynamic() || (self.bitrate == 0 && !self.over_usb)) {
+            (self.less_to_send(), None) // Dynamic, or Auto over Wi-Fi, already lowered what it could
         } else if on_light {
             (tr("Try Dynamic or lower quality."), Some(plugin(tr("Switch to Dynamic"), A_DYNAMIC)))
         } else {

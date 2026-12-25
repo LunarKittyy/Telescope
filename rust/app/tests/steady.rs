@@ -53,9 +53,8 @@ fn banner(title: &str) -> Issue {
 
 fn few_cards(name: &str) -> Rig {
     use telescope_core::plugin::Plugin;
-    let r = Rig::seeded(name, json!({"plugins": {"on": ["cinema", "colour_grading", "name_tag"]}}), |_, _| vec![
-        Box::new(telescope_effects::cinema::CinemaPlugin::new()) as Box<dyn Plugin>,
-        Box::new(telescope_effects::colour_grading::ColourGradingPlugin::new()),
+    let r = Rig::seeded(name, json!({"plugins": {"on": ["colour_grading", "name_tag"]}}), |_, _| vec![
+        Box::new(telescope_effects::colour_grading::ColourGradingPlugin::new()) as Box<dyn Plugin>,
         Box::new(telescope_effects::name_tag::NameTagPlugin::new()),
     ]);
     r.w.ui.window().set_size(slint::LogicalSize::new(1300.0, 700.0));
