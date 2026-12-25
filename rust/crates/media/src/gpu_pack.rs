@@ -297,20 +297,26 @@ impl Gpu {
         self.map_packed(buffer, index, (w, h), texture, (i420, small), cancel)
     }
 
-    /// Sends a picture that is laid out in planes off with a copy the camera can write from, None when it has no planes. The preview draws from its planes.
+    /// Sends a picture off with a copy the camera can write from, None for one that isn't I420.
     pub(crate) fn pack_held(self: &Arc<Self>, held: &mut Held, cancel: &dyn Fn() -> bool) -> Result<Option<Arc<dyn telescope_core::media::CardPicture>>, String> {
-        let Some(planes) = held.planes.clone().filter(|_| held.format == PixelFormat::I420) else { return Ok(None) };
-        self.guarded("packing a layout", || {
+        if held.format != PixelFormat::I420 {
+            return Ok(None);
+        }
+        self.guarded("packing a picture for the camera", || {
             held.usable()?;
             let size = held.size();
             let began = monotonic_ns();
-            let (texture, buffer) = self.scoped(|| {
+            let (planes, texture, buffer) = self.scoped(|| {
+                self.draw_small(held);
+                let planes = held.planes.clone().unwrap_or_else(|| {
+                    let rgba = self.ensure_rgba(held);
+                    self.planes_of(&mut held.enc, &rgba)
+                });
                 let (texture, buffer) = self.packing(size);
                 let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
                 self.convert_pass_encoded(&mut held.enc, &views, Mode::ToY, &texture, texture.width(), size, false, PACK);
                 copy_down(&mut held.enc, &texture, &buffer);
-                self.draw_small(held);
-                (texture, buffer)
+                (planes, texture, buffer)
             })?;
             let index = self.send(held)?;
             span("submit", began);

@@ -1195,6 +1195,17 @@ impl Gpu {
         Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new(), small: None }))
     }
 
+    /// An RGBA picture's I420 planes.
+    fn planes_of(&self, enc: &mut wgpu::CommandEncoder, rgba: &wgpu::Texture) -> [wgpu::Texture; 3] {
+        let (w, h) = (rgba.width(), rgba.height());
+        let views = [rgba.create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
+        [(Mode::ToY, w, h), (Mode::ToU, chroma(w), chroma(h)), (Mode::ToV, chroma(w), chroma(h))].map(|(mode, across, down)| {
+            let plane = self.texture(across, down, wgpu::TextureFormat::R8Unorm);
+            self.convert_pass(enc, &views, mode, &plane, 1, (w, h));
+            plane
+        })
+    }
+
     /// One shader step on the held picture. Nothing runs yet; land sends it all to the card in one go.
     pub fn shade(&self, held: &mut Held, slot: &ShaderSlot, time: f32, mask: Option<&MaskPlane>) -> Result<(), String> {
         self.shade_with(held, slot, time, mask, true)
@@ -1319,13 +1330,9 @@ impl Gpu {
                 self.download_until(Work { enc, decoders }, &[&y, &u, &v], &[1, 1, 1], cancel)?
             }
             PixelFormat::I420 => {
-                let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
-                let (y, u, v) = (target(w, h, wgpu::TextureFormat::R8Unorm), target(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm),
-                                 target(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm));
-                self.convert_pass(&mut enc, &work, Mode::ToY, &y, 1, (w, h));
-                self.convert_pass(&mut enc, &work, Mode::ToU, &u, 1, (w, h));
-                self.convert_pass(&mut enc, &work, Mode::ToV, &v, 1, (w, h));
-                self.download_until(Work { enc, decoders }, &[&y, &u, &v], &[1, 1, 1], cancel)?
+                let planes = self.planes_of(&mut enc, rgba.as_ref().unwrap());
+                targets.extend(planes.iter().cloned());
+                self.download_until(Work { enc, decoders }, &planes.each_ref(), &[1, 1, 1], cancel)?
             }
             PixelFormat::Nv12 => {
                 let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];

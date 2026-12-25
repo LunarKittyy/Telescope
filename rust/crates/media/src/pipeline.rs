@@ -619,8 +619,8 @@ impl Pipeline {
         }
         if picture.is_none() && matches!(finish, Finish::Card) && chain.pending() && !ctx.stopped() {
             let gpu = self.gpu.clone().flatten().unwrap();
-            // A layout at the camera's size goes there from where the card puts it, made in the same go
-            let to_camera = matches!(&chain.laid, Some(Laid { own: Some(_), .. })) && frame.alpha().is_none() && self.camera_size() == Some((frame.width, frame.height));
+            // One at the camera's size goes there from where the card puts it, made in the same go
+            let to_camera = frame.alpha().is_none() && self.camera_size() == Some((frame.width, frame.height));
             let held = chain.held.as_mut().unwrap();
             let sent = if to_camera { gpu.pack_held(held, &|| ctx.stopped()) } else { Ok(None) };
             let packed = sent.and_then(|packed| match packed {
