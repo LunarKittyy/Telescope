@@ -497,7 +497,17 @@ fn an_unpinned_pin_fades_where_it_was_and_the_one_beside_it_glides_over() {
 
 #[test]
 fn the_pins_of_a_stream_that_goes_live_fade_in_where_they_stay() {
-    let r = with_stats("bar-motion-live");
+    pins_fade_in_where_they_stay("bar-motion-live", 0);
+}
+
+/// It draws nothing until the pins should be there already.
+#[test]
+fn the_pins_fade_in_where_they_stay_on_a_slow_computer_too() {
+    pins_fade_in_where_they_stay("bar-motion-live-late", 40);
+}
+
+fn pins_fade_in_where_they_stay(name: &str, late: u64) {
+    let r = with_stats(name);
     let _still = offscreen::freeze_clock(); // a busy computer would let them in between two of the reports
     for round in 0..2 {
         r.start();
@@ -506,6 +516,7 @@ fn the_pins_of_a_stream_that_goes_live_fade_in_where_they_stay() {
         w.rate(30.0, (1920, 1080));
         w.says("net", "7.8 Mbps");
         r.pump();
+        offscreen::skip(std::time::Duration::from_millis(late));
         let seen: Vec<Vec<(f32, f32)>> = (0..45).map(|_| {
             offscreen::skip(std::time::Duration::from_millis(16));
             r.w.process();
