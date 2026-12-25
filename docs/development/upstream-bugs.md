@@ -60,7 +60,15 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Symptom:** Telescope closes at start on laptops with these Intel cards (#489). wgpu 29 was fine.
 - **Workaround:** `rust/vendor/wgpu-hal` is wgpu-hal with the same small fix as [gfx-rs/wgpu#10124](https://github.com/gfx-rs/wgpu/pull/10124) (see its `PATCH.txt`). Intel cards on Windows can then draw the window on Vulkan, where DX12 leaks memory. Their frame pipeline stays on DX12 first, where decoded pictures are shared on the card, and Intel cards ignore the Windows Graphics API preference in Settings. If Vulkan fails to open, the card's DX12 adapter is next in the list.
 - **Code:** `[patch.crates-io]` in [`rust/Cargo.toml`](../../rust/Cargo.toml)
-- **Fixed when:** a wgpu release has gfx-rs/wgpu#10124 (merged on trunk in September 2026 and missing from 30.0.2). Then this entry goes. The vendored folder and the `[patch]` stay as long as the entry below needs them.
+- **Fixed when:** a wgpu release has gfx-rs/wgpu#10124 (merged on trunk in September 2026 and missing from 30.0.2). Then this entry goes. The vendored folder and the `[patch]` stay as long as the two entries below need them.
+
+### A window waiting for its next image delays other work on the card
+
+- **Bug:** on Linux wgpu-hal leaves the wait for the next image of a window to the queue. If the compositor hasn't let go of the image yet, the driver can block `vkQueueSubmit`, and wgpu holds a lock that every other submission needs.
+- **Symptom:** with a busy graphics card, pictures reached the camera a little less evenly while the window was open (Linux, AMD).
+- **Workaround:** `rust/vendor/wgpu-hal` waits for the image before the window is drawn, as wgpu already does on Windows.
+- **Code:** `acquire` in [`rust/vendor/wgpu-hal/src/vulkan/swapchain/native.rs`](../../rust/vendor/wgpu-hal/src/vulkan/swapchain/native.rs)
+- **Fixed when:** a wgpu release does the same on Linux.
 
 ### wgpu keeps every command buffer an encoder has used
 
