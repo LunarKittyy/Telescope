@@ -1523,6 +1523,7 @@ impl Shared {
         let began = Instant::now();
         self.scaled_ns.store(0, Ordering::Relaxed);
         let published = self.publish(seq, frame);
+        self.stats.steps_busy(began.elapsed().as_nanos() as u64);
         // What the steps cost tells the effects whether to work less; a frame that never went out says nothing
         if published && self.settle.lock().unwrap().over(began) {
             let interval_ns = 1_000_000_000 / self.fps.load(Ordering::SeqCst).max(1) as u64;

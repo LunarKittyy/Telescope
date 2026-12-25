@@ -273,6 +273,10 @@ This one is an output and not a source: it shares a stream's picture with other 
 Name
 : **Telescope**, a dash and the phone's name. On Windows it's a Spout sender and on Linux a PipeWire video source, which programs inside Proton can't see.
 
+{% <upcoming version="5.5.0"> %}
+Two cameras with the same name get a number, like **Telescope - Door (2)**. On Linux a new name goes out right away and OBS keeps the source. An OBS that was already open lists the new name after a restart. With several cameras in one picture, the stream going to **Telescope** is called **Telescope - One picture**. On Windows a new name comes with the next start and has to be picked again in OBS. The combined picture keeps the phone's name there.
+{% </upcoming> %}
+
 What's shared
 : The same picture the virtual camera gets, after every effect. With several cameras in one picture, the stream going to **Telescope** shares the combined one.
 
