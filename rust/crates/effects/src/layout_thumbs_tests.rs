@@ -49,13 +49,16 @@ fn ends(line: &[f64], middle: usize) -> (f64, f64) {
     (middle as f64 - line[..middle].iter().map(share).sum::<f64>(), middle as f64 + line[middle..].iter().map(share).sum::<f64>())
 }
 
-/// How far the box's four edges in the small picture are from where they are in what goes out, in pixels of the small one.
-fn edges_off(tile: &Tile, output: (u32, u32), size: (u32, u32)) -> f64 {
-    let alone = Layout { background: "#000000".into(), ..Layout::of(vec![Tile { radius: 0, border: 0, cut_out: false, ..tile.clone() }]) };
-    let white = [[255; 3]];
-    let small = draw(&alone, size, &white, &no_pictures()).unwrap();
+/// The box alone, white on black.
+fn alone(tile: &Tile) -> Layout {
+    Layout { background: "#000000".into(), ..Layout::of(vec![Tile { radius: 0, border: 0, cut_out: false, ..tile.clone() }]) }
+}
+
+/// How far the box's four edges in the small picture are from where they are in `sent`, what goes out of it, in pixels of the small one.
+fn edges_off(tile: &Tile, sent: &Rgb, size: (u32, u32)) -> f64 {
+    let small = draw(&alone(tile), size, &[[255; 3]], &no_pictures()).unwrap();
     let small: Vec<f64> = small.data.as_chunks::<3>().0.iter().map(|p| f64::from(p[1])).collect();
-    let real = shrunk(&sent(&alone, output, &white), size);
+    let real = shrunk(sent, size);
     let (w, h) = (size.0 as usize, size.1 as usize);
     let (cx, cy) = (((tile.x + tile.w / 2.0) * w as f64) as usize, ((tile.y + tile.h / 2.0) * h as f64) as usize);
     let across = |p: &[f64]| ends(&p[cy * w..(cy + 1) * w], cx);
@@ -68,11 +71,13 @@ fn edges_off(tile: &Tile, output: (u32, u32), size: (u32, u32)) -> f64 {
 fn every_box_is_where_it_is_in_what_goes_out() {
     let mut worst: (f64, String) = (0.0, String::new());
     for output in OUTPUTS {
-        for room in ROOMS {
-            let size = fit(room, output);
-            for layout in layouts() {
-                for tile in &layout.tiles {
-                    let off = edges_off(tile, output, size);
+        for layout in layouts() {
+            for tile in &layout.tiles {
+                // What goes out is the same whatever room the list has
+                let full = sent(&alone(tile), output, &[[255; 3]]);
+                for room in ROOMS {
+                    let size = fit(room, output);
+                    let off = edges_off(tile, &full, size);
                     if off > worst.0 {
                         worst = (off, format!("{} of {} at {output:?} in {size:?}", tile.source_id, layout.name));
                     }
