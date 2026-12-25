@@ -1,5 +1,5 @@
 //! The frame the system draws around a window: on Windows the title bar is the header bar's colour in the look that is on (Windows 11; Windows
-//! 10 keeps its own) and shows the app's icon. On KDE Plasma it's the same colours (kde.rs). GNOME and the other desktops keep the system's
+//! 10 keeps its own) and shows the app's icon. On a Mac and on KDE Plasma (kde.rs) it's the same colours. GNOME and the other desktops keep the system's
 //! own frame.
 
 use slint_interpreter::ComponentInstance;
@@ -16,8 +16,10 @@ pub(crate) fn dress(ui: &ComponentInstance) {
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     crate::kde::dress(ui);
-    #[cfg(not(any(windows, all(unix, not(target_os = "macos")))))]
-    let _ = ui;
+    #[cfg(target_os = "macos")]
+    if let Some(bar) = chrome(ui) {
+        crate::screen::when_made(ui, mac::window_of, move |_, window| mac::dress(&window, bar));
+    }
 }
 
 /// Windows only: a cloaked window is there and gets drawn, but nobody sees it.
@@ -69,12 +71,52 @@ fn switch(ui: &ComponentInstance, what: windows::Win32::Graphics::Dwm::DWMWINDOW
 /// A Theme colour as 0xBBGGRR, the order Windows wants colours in.
 #[cfg(windows)]
 fn colour(ui: &ComponentInstance, name: &str) -> Option<u32> {
+    rgb(ui, name).map(|[r, g, b]| u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16)
+}
+
+/// The header bar's colour in the look that is on.
+#[cfg(any(target_os = "macos", test))]
+fn chrome(ui: &ComponentInstance) -> Option<[u8; 3]> {
+    rgb(ui, "chrome")
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
+fn rgb(ui: &ComponentInstance, name: &str) -> Option<[u8; 3]> {
     match ui.get_global_property("Theme", name) {
         Ok(slint_interpreter::Value::Brush(b)) => {
             let c = b.color();
-            Some(c.red() as u32 | (c.green() as u32) << 8 | (c.blue() as u32) << 16)
+            Some([c.red(), c.green(), c.blue()])
         }
         _ => None,
+    }
+}
+
+/// Whether a bar of this colour needs light words and buttons on it.
+#[cfg(any(windows, target_os = "macos", test))]
+fn is_dark(bar: [u8; 3]) -> bool {
+    bar.into_iter().map(u32::from).sum::<u32>() < 3 * 128
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use objc2::rc::Retained;
+    use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSColor, NSView, NSWindow};
+    use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    pub(super) fn window_of(w: &slint::winit_030::winit::window::Window) -> Option<Retained<NSWindow>> {
+        let RawWindowHandle::AppKit(handle) = w.window_handle().ok()?.as_raw() else { return None };
+        // SAFETY: winit's handle is its live NSView, and windows are only touched on the main thread
+        unsafe { handle.ns_view.cast::<NSView>().as_ref() }.window()
+    }
+
+    /// The bar shows the window's own colour, and the appearance picks its words and the system's menus over the window.
+    pub(super) fn dress(window: &NSWindow, bar: [u8; 3]) {
+        // SAFETY: both names are constants AppKit sets before the program starts
+        let name = unsafe { if super::is_dark(bar) { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } };
+        window.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
+        let [r, g, b] = bar.map(|c| f64::from(c) / 255.0);
+        window.setTitlebarAppearsTransparent(true);
+        window.setBackgroundColor(Some(&NSColor::colorWithSRGBRed_green_blue_alpha(r, g, b, 1.0)));
     }
 }
 
@@ -99,7 +141,7 @@ fn windows_frame(hwnd: isize, (caption, text): (Option<u32>, Option<u32>)) {
     };
     // A dark look gets a dark title bar (it darkens the buttons as well), Light a light one; the caption takes the header bar's colour and the
     // text the bar's ink, both Windows 11 only
-    let dark = caption.is_none_or(|c| c != DWMWA_COLOR_DEFAULT && (c & 0xff) + (c >> 8 & 0xff) + (c >> 16 & 0xff) < 3 * 128);
+    let dark = caption.is_none_or(|c| c != DWMWA_COLOR_DEFAULT && is_dark([c as u8, (c >> 8) as u8, (c >> 16) as u8]));
     set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark));
     if let Some(c) = caption {
         set(DWMWA_CAPTION_COLOR, c);
@@ -133,6 +175,21 @@ fn set_icons(hwnd: windows::Win32::Foundation::HWND) {
                     SendMessageW(hwnd, WM_SETICON, Some(WPARAM(kind as usize)), Some(LPARAM(icon.0 as isize)));
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use telescope_core::host::Look;
+
+    #[test]
+    fn the_title_bar_is_dark_in_the_dark_looks_and_light_in_light() {
+        i_slint_backend_testing::init_no_event_loop();
+        let ui = crate::compile::compile("popout.slint", crate::window::POPOUT, Vec::new(), "PreviewPopout").unwrap().create().unwrap();
+        for look in [Look::Dark, Look::Classic, Look::Oled, Look::Light] {
+            ui.set_global_property("Theme", "look", slint_interpreter::Value::Number(look.index() as f64)).unwrap();
+            assert_eq!(super::is_dark(super::chrome(&ui).unwrap()), look != Look::Light, "{look:?}");
         }
     }
 }

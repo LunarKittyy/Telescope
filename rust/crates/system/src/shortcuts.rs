@@ -1752,7 +1752,7 @@ mod tests {
         assert_eq!((props["picked"].clone(), props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(""), json!("Pick a control.")), "nothing is picked and nothing is wrong yet");
         let mute = row_of(&plugin, "Microphone", "Mute");
         ui(&mut plugin, &mut host, "control-picked", json!([mute]));
-        let meta = if cfg!(windows) { "Win" } else { "Meta" };
+        let meta = keys::META_NAME;
         let props = plugin.section_props();
         assert_eq!((props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(format!("Press a key, optionally with Ctrl, Alt, Shift or {meta}."))));
         ui(&mut plugin, &mut host, "param-picked", json!([0, 3]));

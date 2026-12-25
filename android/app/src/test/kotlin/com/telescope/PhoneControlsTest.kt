@@ -502,7 +502,7 @@ class PhoneControlsTest {
         val tracker = DeviceOrientation()
         var smoothed: FloatArray? = null
         fun feed(x: Float, y: Float): Int {
-            smoothed = OrientationWatcher.smooth(smoothed, floatArrayOf(x, y, 0f))
+            smoothed = CoarseOrientation.smooth(smoothed, floatArrayOf(x, y, 0f))
             return tracker.update(smoothed!![0], smoothed!![1], smoothed!![2])
         }
         assertEquals(0, feed(0f, 9.8f))
@@ -515,9 +515,9 @@ class PhoneControlsTest {
 
     @Test
     fun `only Android's own gravity sensor counts as software`() {
-        assertTrue(OrientationWatcher.isSoftware("AOSP"))
-        assertFalse(OrientationWatcher.isSoftware("STMicro"))
-        assertFalse(OrientationWatcher.isSoftware(null))
+        assertTrue(CoarseOrientation.isSoftware("AOSP"))
+        assertFalse(CoarseOrientation.isSoftware("STMicro"))
+        assertFalse(CoarseOrientation.isSoftware(null))
     }
 }
 

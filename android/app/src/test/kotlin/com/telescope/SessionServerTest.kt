@@ -230,6 +230,30 @@ class SessionServerTest {
     }
 
     @Test
+    fun `either session port that Android ended answers again once it is started anew`() {
+        val makes = listOf<(Int, javax.net.ServerSocketFactory, () -> Unit) -> SessionServer>(
+            { port, sockets, dead -> SessionServer(port, { computersOf("t") }, FakeCommands(), socketFactory = sockets, onDead = dead) },
+            { port, sockets, dead -> SessionServer.forOldPort(port, { computersOf("t") }, FakeCommands(), sockets, { false }, {}, dead) },
+        )
+        for (make in makes) {
+            val dead = java.util.concurrent.LinkedBlockingQueue<Unit>()
+            val first = make(0, failing("Socket closed")) { dead += Unit }
+            first.start()
+            val port = actualPort(first)
+            assertEquals(Unit, dead.poll(5, java.util.concurrent.TimeUnit.SECONDS))
+            first.stop()
+            val second = make(port, failing()) {}
+            second.start()
+            try {
+                assertTrue(second.listening)
+                assertTrue(get(port, "/v1/ping", "t").status >= 200)
+            } finally {
+                second.stop()
+            }
+        }
+    }
+
+    @Test
     fun `a server that was stopped does not report itself dead`() {
         val dead = java.util.concurrent.LinkedBlockingQueue<Unit>()
         val server = SessionServer(0, { computersOf("t") }, FakeCommands(), onDead = { dead += Unit })
