@@ -14,10 +14,21 @@ use telescope_core::names::clean_name;
 use telescope_core::source::{ControlClient, CONTROLS, MISSING_CONTROLS};
 use url::Url;
 
-/// How long one request may take from its start to the last byte of the answer.
-const ANSWER_TIME: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 });
-/// How often the camera is asked again, for what was changed on it.
-const ASK_EVERY: Duration = Duration::from_secs(3);
+/// How patient Telescope is with a camera.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Asking {
+    /// How long one request may take from its start to the last byte of the answer.
+    pub answer: Duration,
+    /// How often the camera is asked again, for what was changed on it.
+    pub every: Duration,
+}
+
+impl Default for Asking {
+    fn default() -> Self {
+        Self { answer: Duration::from_secs(5), every: Duration::from_secs(3) }
+    }
+}
+
 /// While the camera is still on its way to a value, like a zoom with a motor.
 const ASK_MOVING: Duration = Duration::from_millis(300);
 /// By then it's there, or going somewhere else.
@@ -71,15 +82,15 @@ impl From<HttpError> for Trouble {
 }
 
 /// One request: how the camera is, or `changes` to it. Both are answered with how it is then.
-fn ask(client: &Client, api: &Url, changes: Option<&[(String, Value)]>) -> Result<Camera, Trouble> {
+fn ask(client: &Client, api: &Url, changes: Option<&[(String, Value)]>, time: Duration) -> Result<Camera, Trouble> {
     let changed = changes.is_some();
     let changes = changes.map(|changes| Value::Object(changes.iter().cloned().collect::<Map<_, _>>()).to_string());
-    let answer = client.ask_camera(api, changes, ANSWER_TIME, MAX_ANSWER)?;
+    let answer = client.ask_camera(api, changes, time, MAX_ANSWER)?;
     match answer.status {
         401 if !answer.wants_login => Err(Trouble::Key),
         200..=299 => match Camera::read(&answer.body) {
             // Many devices only say OK to a change
-            Err(BadAnswer::NotACamera) if changed => ask(client, api, None),
+            Err(BadAnswer::NotACamera) if changed => ask(client, api, None, time),
             read => read.map_err(|bad| if bad == BadAnswer::TooNew { Trouble::TooNew } else { Trouble::NotACamera }),
         },
         status => {
@@ -138,6 +149,7 @@ struct Inner {
 pub(super) struct Control {
     inner: Mutex<Inner>,
     changed: Condvar,
+    asking: Asking,
 }
 
 /// One connection to the camera, over when this is dropped.
@@ -338,6 +350,11 @@ impl Inner {
 }
 
 impl Control {
+    #[cfg(test)]
+    pub fn asking(asking: Asking) -> Self {
+        Self { asking, ..Self::default() }
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -405,11 +422,11 @@ impl Control {
             match step {
                 Step::Ask(key) => {
                     client.use_key(&key);
-                    self.answered(number, ask(client, api, None), &[], met);
+                    self.answered(number, ask(client, api, None, self.asking.answer), &[], met);
                 }
                 Step::Change(key, changes) => {
                     client.use_key(&key);
-                    self.answered(number, ask(client, api, Some(&changes)), &changes, met);
+                    self.answered(number, ask(client, api, Some(&changes), self.asking.answer), &changes, met);
                     std::thread::sleep(PACE);
                 }
                 Step::Tell(watcher, state, whole) => watcher(state, whole),
@@ -426,7 +443,7 @@ impl Control {
             }
             inner = match inner.next() {
                 Ok(step) => return Some(step),
-                Err(time) => self.changed.wait_timeout(inner, time.unwrap_or(ASK_EVERY)).unwrap_or_else(|e| e.into_inner()).0,
+                Err(time) => self.changed.wait_timeout(inner, time.unwrap_or(self.asking.every)).unwrap_or_else(|e| e.into_inner()).0,
             };
         }
     }
@@ -457,7 +474,7 @@ impl Control {
             Err(Trouble::Said(text)) if !ours.is_empty() => inner.turned_down(ours, text),
             Err(_) => inner.check = true,
         }
-        inner.ask_at = Some(Instant::now() + if inner.moving.is_empty() { ASK_EVERY } else { ASK_MOVING });
+        inner.ask_at = Some(Instant::now() + if inner.moving.is_empty() { self.asking.every } else { ASK_MOVING });
         drop(inner);
         self.changed.notify_all();
     }
