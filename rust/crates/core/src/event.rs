@@ -267,6 +267,9 @@ events! {
     "camera_watched" => CameraWatched { watched: bool },
     /// Something asks for the wait screen in place of the shown stream's picture, or lets go. `note` is the line to show under the name instead of the usual one (the default screen only).
     "cover_requested" => CoverRequested { owner: String, on: bool, note: Option<String> },
+    /// Every stream one owner wants the wait screen on, shown or not, in place of those it named before; none lets go. Whoever asks hides them by itself
+    /// too: there may be no Wait screen, and a stream's changes over once its wait screen has been made. `note` as in cover_requested.
+    "streams_cover_requested" => StreamsCoverRequested { owner: String, streams: Vec<String>, note: Option<String> },
     /// Wait screen shows in place of the shown stream's picture for a cover_requested, or stopped.
     "stream_covered" => StreamCovered { covered: bool },
     /// The main window came on screen, or went to the tray or was minimized.

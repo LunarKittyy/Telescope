@@ -176,8 +176,8 @@ impl Entry {
     }
 
     /// Whether this step puts a picture of its own over the whole frame, so what runs before it on this frame is thrown away.
-    fn covers(&self) -> bool {
-        !self.skipped() && match &self.kind {
+    fn covers(&self, source: &str) -> bool {
+        !self.skipped() && !self.idle_on(Some(source), false) && match &self.kind {
             Kind::Cpu(step) | Kind::Either(_, step) => step.covers(),
             Kind::Shader(_) => false,
         }
@@ -495,7 +495,7 @@ impl Pipeline {
         // Asked once a frame: a step is only timed while the stats panel wants every plugin's time
         let timing = self.stats.as_ref().is_some_and(|s| s.steps().on());
         // A step that covers the whole picture makes what pixel-only steps before it did on this frame pointless; the cover itself always runs
-        let covered_by = self.steps.iter().position(Entry::covers);
+        let covered_by = self.steps.iter().position(|e| e.covers(ctx.source_id()));
         for i in 0..self.steps.len() {
             if ctx.stopped() {
                 // Stop is waiting for this worker: nothing more is done, and what's left goes out dark in case it is published after all
@@ -1801,7 +1801,7 @@ impl FramePipeline for Pipeline {
     }
 
     fn shows_others(&self, source_id: &str) -> bool {
-        !self.steps.iter().any(Entry::covers) && self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
+        !self.steps.iter().any(|e| e.covers(source_id)) && self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
     }
 
     fn forget_history(&mut self) {

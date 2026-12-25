@@ -640,7 +640,7 @@ fn blank(w: u32, h: u32, format: PixelFormat) -> Frame {
 /// The step the stream would run, as the host asks for it.
 fn step_of(plugin: &mut WaitScreenPlugin) -> Option<Box<dyn CpuStep>> {
     match plugin.frame_step()? {
-        FrameStep::Cpu(step) => Some(step),
+        FrameStep::Cpu(step) => Some(step).filter(|s| !s.idle(Some(Ctx.source_id()), false)),
         FrameStep::Shader(_) | FrameStep::Either(..) => panic!("a shader"),
     }
 }
@@ -669,7 +669,7 @@ fn answers(host: &FakeHost) -> Vec<bool> {
 fn it_stands_in_for_the_streams_picture_when_asked() {
     let mut r = Rig::new();
     let frame = blank(320, 180, PixelFormat::I420);
-    assert!(r.plugin.frame_step().is_none());
+    assert!(step_of(&mut r.plugin).is_none());
     r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
     assert_eq!(answers(&r.host), [true]);
     assert!(r.host.calls.iter().any(|c| c == "refresh_frame_step"));
@@ -679,10 +679,10 @@ fn it_stands_in_for_the_streams_picture_when_asked() {
     r.event(Event::CoverRequested { owner: "Other".into(), on: true, note: None });
     r.event(Event::CoverRequested { owner: "Blur".into(), on: false, note: None });
     assert_eq!(answers(&r.host), [true, true, true]);
-    assert!(r.plugin.frame_step().is_some(), "someone still wants it");
+    assert!(step_of(&mut r.plugin).is_some(), "someone still wants it");
     r.event(Event::CoverRequested { owner: "Other".into(), on: false, note: None });
     assert_eq!(answers(&r.host).last(), Some(&false));
-    assert!(r.plugin.frame_step().is_none());
+    assert!(step_of(&mut r.plugin).is_none());
 }
 
 #[test]
@@ -943,7 +943,7 @@ fn the_declared_settings_round_trip() {
 #[test]
 fn the_host_is_told_the_moment_the_picture_is_covered_or_let_go() {
     let mut r = Rig::new();
-    assert!(r.host.hiding.is_empty(), "no step and nothing to say while it isn't covering");
+    assert_eq!(r.host.hiding, [(NAME.to_string(), None, false)], "its step is there, and hides nothing");
     r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
     assert_eq!(r.host.hiding.last(), Some(&(NAME.to_string(), None, true)));
     r.event(Event::CoverRequested { owner: "Other".into(), on: true, note: None });
@@ -978,4 +978,61 @@ fn a_report_from_the_watch_of_an_extra_camera_that_stopped_idling_is_ignored() {
     r.idle(&[]);
     r.app_reads_slot(1, true);
     assert!(r.watched(1).is_empty());
+}
+
+/// Asks for the wait screen on these streams.
+fn cover_streams(r: &mut Rig, streams: &[&str]) {
+    r.event(Event::StreamsCoverRequested { owner: "Blur".into(), streams: streams.iter().map(|s| s.to_string()).collect(), note: None });
+}
+
+#[test]
+fn a_step_handed_out_long_ago_follows_which_streams_are_asked_for() {
+    let mut r = Rig::new();
+    let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let covers = |ids: &[&str]| ids.iter().map(|id| !step.idle(Some(id), false)).collect::<Vec<_>>();
+    assert_eq!(covers(&["a", "b"]), [false, false]);
+    cover_streams(&mut r, &["a"]);
+    assert_eq!(covers(&["a", "b"]), [true, false]);
+    cover_streams(&mut r, &["b"]);
+    assert_eq!(covers(&["a", "b"]), [false, true]);
+    // Another's request for the shown stream says nothing about this one, and letting go of it takes nothing away
+    r.event(Event::CoverRequested { owner: "Other".into(), on: true, note: None });
+    r.event(Event::CoverRequested { owner: "Other".into(), on: false, note: None });
+    assert_eq!(covers(&["a", "b"]), [false, true]);
+    cover_streams(&mut r, &[]);
+    assert_eq!(covers(&["a", "b"]), [false, false]);
+}
+
+#[test]
+fn a_named_stream_is_told_hidden_by_itself_and_with_all_the_others() {
+    let mut r = Rig::new();
+    let said = |r: &Rig, id: Option<&str>| r.host.hiding.iter().rev().find(|(_, s, _)| s.as_deref() == id).map(|(_, _, on)| *on);
+    cover_streams(&mut r, &["a"]);
+    assert_eq!((said(&r, Some("a")), said(&r, None)), (Some(true), Some(false)));
+    cover_streams(&mut r, &[]);
+    assert_eq!(said(&r, Some("a")), Some(false));
+    // Its own answer counts before the one for every stream, so it has to follow
+    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+    assert_eq!((said(&r, Some("a")), said(&r, None)), (Some(true), Some(true)));
+}
+
+#[test]
+fn a_named_stream_keeps_what_hides_it_until_its_wait_screen_is_made() {
+    let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+    let gate = release.clone();
+    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+        let (open, cv) = &*gate;
+        let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
+        Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
+    }));
+    let named = Ctx.source_id().to_string();
+    cover_streams(&mut r, &[&named]);
+    let hidden = Frame::new(64, 36, PixelFormat::Rgba, vec![99; 64 * 36 * 4]);
+    let mut step = step_of(&mut r.plugin).unwrap();
+    let mut out = hidden.clone();
+    step.process(&mut out, &Ctx);
+    assert_eq!(out.data, hidden.data, "it went dark in between");
+    *release.0.lock().unwrap() = true;
+    release.1.notify_all();
+    assert!(covered(&mut r.plugin, &hidden).data.as_chunks::<4>().0.iter().all(|p| p[..3] == [200, 200, 200]));
 }
