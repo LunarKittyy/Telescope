@@ -1145,6 +1145,29 @@ fn a_picture_from_before_blur_now_is_never_drawn_from_the_card() {
     assert_eq!(drawn(&mut step, 9), Some(1));
 }
 
+// ── How big each stream is in the picture ──
+
+#[test]
+fn it_says_how_big_each_stream_is_in_the_picture_and_when_it_draws_none() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let used = |r: &mut Rig| {
+        let said: Vec<_> = r.host.events.drain(..).filter_map(|e| if let Event::PicturesUsed { owner, into, shares } = e { assert_eq!(owner, NAME); Some((into, shares)) } else { None }).collect();
+        said
+    };
+    used(&mut r);
+    let small = Tile::boxed("b", "Phone B", 0.7, 0.7, 0.25, 0.25);
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("a", "Phone A", 0.0, 0.0, 1.0, 1.0), small.clone()]));
+    assert_eq!(used(&mut r), [("a".to_string(), BTreeMap::from([("a".to_string(), 1.0), ("b".to_string(), 0.25)]))]);
+    // Moved it is as big as before, zoomed in twice it needs twice the picture
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("a", "Phone A", 0.0, 0.0, 1.0, 1.0), Tile { x: 0.1, ..small.clone() }]));
+    assert_eq!(used(&mut r), []);
+    r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("a", "Phone A", 0.0, 0.0, 1.0, 1.0), Tile { zoom: 2.0, ..small }]));
+    assert_eq!(used(&mut r)[0].1["b"], 0.5);
+    r.switch(false);
+    assert_eq!(used(&mut r), [(String::new(), BTreeMap::new())]);
+}
+
 impl Rig {
     /// Ready for a stream of a, which has no tile in the layout of b and c. Nothing streams yet.
     fn hidden_carrier(on: bool) -> Rig {

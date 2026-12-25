@@ -301,6 +301,10 @@ const STEPS_UNKNOWN: u8 = 0;
 const STEPS_ON_CARD: u8 = 1;
 const STEPS_ON_CPU: u8 = 2;
 
+const READ_UNKNOWN: u8 = 0;
+const READ: u8 = 1;
+const UNREAD: u8 = 2;
+
 /// One stream's live numbers, written by its threads and read by the hub. Everything is a relaxed atomic.
 pub struct SourceStats {
     started_ns: u64,
@@ -329,6 +333,8 @@ pub struct SourceStats {
     fps: AtomicU32,
     /// Where this stream's frame steps that can run either way ran last: STEPS_UNKNOWN, STEPS_ON_CARD or STEPS_ON_CPU.
     steps_on: AtomicU8,
+    /// Whether an app reads this stream's camera: READ_UNKNOWN, READ or UNREAD.
+    read: AtomicU8,
     steps: Timers,
     /// Goes up whenever this stream's frame steps change.
     steps_epoch: AtomicU64,
@@ -356,6 +362,7 @@ impl SourceStats {
             stages: std::array::from_fn(|_| StageAcc::default()),
             fps: AtomicU32::new(0),
             steps_on: AtomicU8::new(STEPS_UNKNOWN),
+            read: AtomicU8::new(READ_UNKNOWN),
             steps: Timers::new(detailed),
             steps_epoch: AtomicU64::new(0),
             meta: Mutex::new(Meta { source_id: source_id.into(), slot, url: String::new(), plugin_source: false, target_fps: 0, transport: None, phone: None, phone_fresh: false }),
@@ -461,6 +468,11 @@ impl SourceStats {
     /// Where this stream's frame steps that can run either way ran on its last frame.
     pub fn set_steps_on_card(&self, on_card: bool) {
         self.steps_on.store(if on_card { STEPS_ON_CARD } else { STEPS_ON_CPU }, Ordering::Relaxed);
+    }
+
+    /// Whether an app reads this stream's camera, None where that can't be told.
+    pub fn set_camera_read(&self, read: Option<bool>) {
+        self.read.store(read.map_or(READ_UNKNOWN, |read| if read { READ } else { UNREAD }), Ordering::Relaxed);
     }
 
     /// The rate the stream is meant to keep, 0 before it is set.
@@ -655,8 +667,8 @@ impl SourceSnapshot {
         self.decoder_is_slow() || (effort.at_the_limit() && self.computer_is_slow())
     }
 
-    /// The share of the last second the busiest of this stream's threads was at work, or the processor's cores together if that is more, 0 to 1.
-    pub fn busy_share(&self, cores: usize) -> f32 {
+    /// How much of the last second this stream worked, 0 to 1: its share of the processor's cores together, and its busiest thread.
+    pub fn busy_shares(&self, cores: usize) -> (f32, f32) {
         let stage = |name: &str| self.stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.mean_ms * s.timing.count as f32 / 1000.0);
         let decoder = match self.series.decoder_busy.last() {
             Some(&busy) if busy > 0.0 => busy,
@@ -664,7 +676,7 @@ impl SourceSnapshot {
             _ => stage("decode") / cores.max(1) as f32,
         };
         let (steps, camera) = (stage("pipeline"), stage("camera"));
-        ((decoder + steps + camera) / cores.max(1) as f32).max(decoder).max(steps).max(camera).min(1.0)
+        ((decoder + steps + camera) / cores.max(1) as f32, decoder.max(steps).max(camera).min(1.0))
     }
 
     /// Whether the decoder has hardly any room left, whether or not it falls behind already: the preview makes room for it before pictures are lost.
@@ -713,6 +725,9 @@ pub struct SourceSnapshot {
     /// Whether this stream's frame steps that can run either way run on the card, None before it said.
     #[serde(default)]
     pub steps_on_card: Option<bool>,
+    /// Whether an app reads its camera, None where that can't be told.
+    #[serde(default)]
+    pub camera_read: Option<bool>,
     /// Whether the processor decodes it and it's in H.265.
     #[serde(default)]
     pub h265_on_processor: bool,
@@ -1163,6 +1178,11 @@ fn sample(e: &mut Entry, now_ns: u64) -> (SourceSnapshot, Work) {
         steps_on_card: match e.stats.steps_on.load(Ordering::Relaxed) {
             STEPS_ON_CARD => Some(true),
             STEPS_ON_CPU => Some(false),
+            _ => None,
+        },
+        camera_read: match e.stats.read.load(Ordering::Relaxed) {
+            READ => Some(true),
+            UNREAD => Some(false),
             _ => None,
         },
     };

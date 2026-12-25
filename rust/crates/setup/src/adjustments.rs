@@ -93,6 +93,8 @@ pub enum Kind {
     StreamSize,
     /// A smaller size or a lower rate than the ones picked, which this computer can hold.
     Lighter,
+    /// The same for a camera that matters less than the main one, so that one stays smooth.
+    ForMain,
     /// H.264 where H.265 would look better, because that went badly with this phone.
     Format,
 }
@@ -130,6 +132,8 @@ pub enum Reason {
     /// Frames ran late and the camera fits them to less than the size picked: the size sent and the one picked.
     SizeNotUsed { sent: (u32, u32), picked: (u32, u32) },
     TooMuch(Sent),
+    /// Lighter so the main camera stays smooth.
+    ForMain(Sent),
     /// What went wrong with H.265, as the code H265Rests came with.
     H265(String),
 }
@@ -143,6 +147,8 @@ pub struct Sent {
     pub picked_fps: u32,
     /// The computer couldn't hold the pick.
     pub slow: bool,
+    /// It is lighter so the main camera stays smooth.
+    pub for_main: bool,
 }
 
 impl Sent {
@@ -184,7 +190,7 @@ fn switches() -> Controls {
             .keywords(n_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
         switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."))
             .keywords(n_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
-        switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."))
+        switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."))
             .keywords(n_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
     ]).resets(n_("Switch every automatic adjustment back on."))
     .in_settings("video", 10, "streaming", tr_ctx("search", "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"))
@@ -288,7 +294,7 @@ fn camera_items(id: &str, seen: &Camera) -> Vec<Item> {
         _ => {}
     }
     if let Some(sent) = seen.trimmed {
-        let (kind, reason) = if sent.slow { (Kind::Lighter, Reason::TooMuch(sent)) } else { (Kind::StreamSize, Reason::SizeNotUsed { sent: sent.size, picked: sent.picked }) };
+        let (kind, reason) = if sent.for_main { (Kind::ForMain, Reason::ForMain(sent)) } else if sent.slow { (Kind::Lighter, Reason::TooMuch(sent)) } else { (Kind::StreamSize, Reason::SizeNotUsed { sent: sent.size, picked: sent.picked }) };
         add(kind, reason, vec![Override::KeepPickedSize, Override::TurnOff]);
     }
     // With plenty of bits nobody misses H.265
@@ -459,7 +465,7 @@ fn name_of(kind: Kind) -> String {
         Kind::FrameRate | Kind::Heat => tr("Lower frame rate"),
         Kind::Decoding => tr("Decoding on the processor"),
         Kind::StreamSize => tr("Smaller stream size"),
-        Kind::Lighter => tr("Lighter stream"),
+        Kind::Lighter | Kind::ForMain => tr("Lighter stream"),
         Kind::Format => tr("H.264 in place of H.265"),
     }
 }
@@ -483,6 +489,7 @@ fn why_of(reason: &Reason) -> String {
         },
         Reason::SizeNotUsed { sent, .. } => tr("Frames ran late: {size}").field("size", format!("{} × {}", sent.0, sent.1)),
         Reason::TooMuch(s) => tr("{sent}, too slow for more").field("sent", Sent::text(s.size, s.fps)),
+        Reason::ForMain(s) => tr("{sent}, for the main camera").field("sent", Sent::text(s.size, s.fps)),
     }
 }
 
@@ -508,6 +515,7 @@ fn row_tip_of(kind: Kind) -> String {
         Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."),
         Kind::Format => tr("H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."),
         Kind::Lighter => tr("This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."),
+        Kind::ForMain => tr("When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."),
     }
 }
 
@@ -520,14 +528,14 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
         Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection.")),
         Override::OpenVideoSettings => ("sliders", tr("Open Video settings"), tr("Hardware acceleration is set there.")),
         Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
-        Override::KeepPickedSize if kind == Kind::Lighter => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
+        Override::KeepPickedSize if matches!(kind, Kind::Lighter | Kind::ForMain) => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
         Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Sends the size you picked until you close Telescope, even while frames run late.")),
         Override::TryH265 => ("repeat", tr("Try again"), tr("Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264.")),
         Override::TurnOff => ("power", tr("Turn this off"), match kind {
             Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
             Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),
             Kind::Balance => tr("Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."),
-            Kind::StreamSize | Kind::Lighter => tr("Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."),
+            Kind::StreamSize | Kind::Lighter | Kind::ForMain => tr("Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."),
             _ => tr("Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."),
         }),
     }
@@ -705,7 +713,7 @@ impl AdjustmentsPlugin {
                 Kind::Effects => "effects",
                 Kind::Heads => "heads",
                 Kind::Balance => "balance",
-                Kind::StreamSize | Kind::Lighter => "stream_size",
+                Kind::StreamSize | Kind::Lighter | Kind::ForMain => "stream_size",
                 _ => "dynamic",
             }),
         }
@@ -895,11 +903,12 @@ impl AdjustmentsPlugin {
     fn on_sent(&mut self, host: &mut dyn Host, id: &str, sent: Option<Sent>, now: u64) {
         self.sync_cameras(host);
         let Some(camera) = self.cameras.get_mut(id) else { return };
-        let slow = sent.is_some_and(|s| s.slow);
-        if slow || camera.trimmed.is_some_and(|s| s.slow) {
+        if sent.or(camera.trimmed).is_some_and(|s| s.slow) || camera.trimmed.is_some_and(|s| s.slow) {
             self.lightened = Some(now);
         }
         camera.trimmed = sent;
+        // The main camera is as it was, which needs no banner
+        let slow = sent.is_some_and(|s| s.slow && !s.for_main);
         if !slow {
             self.lighter.retain(|other| other != id);
         } else if !std::mem::replace(&mut camera.said_lighter, true) {
@@ -1086,8 +1095,8 @@ impl Plugin for AdjustmentsPlugin {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
             Event::StatsUpdated { snapshot } => self.on_stats(host, snapshot),
-            Event::CameraSizeTrimmed { source_id, trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow } => {
-                let sent = Sent { size: (*width, *height), fps: *fps, picked: (*picked_width, *picked_height), picked_fps: *picked_fps, slow: *slow };
+            Event::CameraSizeTrimmed { source_id, trimmed, width, height, picked_width, picked_height, fps, picked_fps, slow, for_main } => {
+                let sent = Sent { size: (*width, *height), fps: *fps, picked: (*picked_width, *picked_height), picked_fps: *picked_fps, slow: *slow, for_main: *for_main };
                 self.on_sent(host, source_id, trimmed.then_some(sent), monotonic_ns());
             }
             Event::TimerFired { token, .. } if token == FOLDED => {

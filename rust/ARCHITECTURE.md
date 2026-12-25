@@ -101,6 +101,13 @@ Any thread can emit (`BusSender`) and the host delivers on a thread of its own i
 
 Each stream's worker counts into a `core::stats::SourceStats` with relaxed atomics only, which leaves locks and allocation off the frame path. `perf::record` also adds a stage's time to the stream the thread is bound to (`stats::bind`). The link and decoder note drops the same way (`stats::note_drop`). Once a second `Hub` reads them into a `Snapshot` (numbers, with the last 60 s of every series) and puts it on the bus as `Event::StatsUpdated`. What costs something to measure (each plugin's frame step and hook time) only runs while a plugin has asked with `Host::want_stats`, like `want_people`.
 
+When the computer or the network can't carry every stream, Stream output uses these numbers to decide which phones send less (`outputs/src/stream_output/others.rs`). One rule covers all the streams and orders them by how much of their picture people see:
+
+- `SourceSnapshot::camera_read` is whether an app reads the stream's camera.
+- `Event::PicturesUsed` is how big the stream is in a picture made of several. A plugin that puts streams together has to emit it. The stream it draws into keeps its rate, since the picture is drawn once for each of its frames.
+
+`pace.rs` turns that order into plans, from everything as picked down to the lowest, with the main camera last. It also holds the rules against swinging. Only one phone at a time gets a new size, because its camera reopens. A phone in its slow motion mode is only asked for the sizes and rates that mode has. With a single stream the plans are that stream's own levels.
+
 How the whole computer is doing (processor, graphics card, memory, power, the user's busiest programs) comes from `core::monitor`, which `Hub` only reads into `AppSnapshot::system` while a plugin has asked with `Host::want_system`. It needs no admin rights and is live only: never logged, saved, put in Copy diagnostics or the MCP server's tools, and left out when a snapshot becomes JSON for a script plugin. Telescope's own vision models are always timed (`stats::note_model`) into `AppSnapshot::models`.
 
 `core::load` turns the same counters into the load in the status bar (`AppSnapshot::load`): the time or room needed over the time or room there is, for the fullest of the connection, the graphics card, the processor and memory. An estimate stops at 100. Only pictures that were lost or came late take it further. A part that can't be measured is left out.

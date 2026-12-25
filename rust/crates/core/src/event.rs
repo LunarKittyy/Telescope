@@ -5,6 +5,7 @@ use crate::source::SourceAbout;
 use crate::stats::Snapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// The picks camera_pick_held can keep for a camera.
 pub const PICK_SIZE: &str = "size";
@@ -390,6 +391,9 @@ events! {
     /// Stream output sends a smaller size or a lower rate than the ones picked while frames run late (trimmed) or went back to the pick. The sizes and
     /// rates are the ones sent now and the ones picked. slow says the computer couldn't hold the pick, not that the camera can't use all of it.
     "stream_size_trimmed" => StreamSizeTrimmed { trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
+    /// The pictures a plugin puts in stream into's picture ("" when each goes out by itself): how big each is in it by source id, 0 to 1 for the whole height
+    /// or width. Replaces what the same owner said before; empty when it stops.
+    "pictures_used" => PicturesUsed { owner: String, into: String, shares: BTreeMap<String, f32> },
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },
@@ -397,8 +401,9 @@ events! {
     "h265_rests" => H265Rests { source_id: String, why: String },
     /// Adjustments asks to let this phone use H.265 again now.
     "h265_again" => H265Again { source_id: String },
-    /// The same as stream_size_trimmed with the camera it is about, for a list of several.
-    "camera_size_trimmed" => CameraSizeTrimmed { source_id: String, trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
+    /// The same as stream_size_trimmed with the camera it is about, for a list of several. for_main says it is lighter so the main camera stays smooth,
+    /// because the computer or the network can't carry them all.
+    "camera_size_trimmed" => CameraSizeTrimmed { source_id: String, trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool, for_main: bool },
     /// Adjustments asks Stream output to keep to what was picked for one camera (on), or to go back to adjusting it: pick is "size" (no smaller picture
     /// or lower rate) or "bitrate" (Auto's, whatever the connection carries). It stays through a stop, a switch to another camera and back. Not saved by the one that hears it.
     "camera_pick_held" => CameraPickHeld { source_id: String, pick: String, on: bool },

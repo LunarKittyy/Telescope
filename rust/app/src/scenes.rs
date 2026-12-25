@@ -1207,7 +1207,7 @@ fn turned_off(names: &[&str]) -> Setup {
 /// A computer that can't hold the 1080p60 picked and gets 720p30.
 fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
     use telescope_core::Event;
-    let sent = Event::CameraSizeTrimmed { source_id: "phone-1".into(), trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true };
+    let sent = Event::CameraSizeTrimmed { source_id: "phone-1".into(), trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true, for_main: false };
     start_stream(w, "phone-1", None);
     w.emit(sent);
     let mut snapshot = example_stats();
@@ -1256,9 +1256,9 @@ fn adjusting_cameras(w: &std::rc::Rc<telescope_shell::window::Window>, more: boo
     says("phone-3", json!({"bitrate": 2.4e6, "dynamic_fps": 24}));
     if more {
         for id in ["phone-1", "phone-2", "phone-3"] {
-            w.emit(Event::CameraSizeTrimmed { source_id: id.into(), trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true });
+            w.emit(Event::CameraSizeTrimmed { source_id: id.into(), trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true, for_main: id != "phone-1" });
         }
-        w.emit(Event::CameraSizeTrimmed { source_id: "webcam:1".into(), trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false });
+        w.emit(Event::CameraSizeTrimmed { source_id: "webcam:1".into(), trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false, for_main: false });
     }
     w.emit(Event::StatsUpdated { snapshot });
     wait(w, 600);

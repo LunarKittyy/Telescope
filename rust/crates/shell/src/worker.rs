@@ -2188,6 +2188,7 @@ impl Shared {
             }
             // The gap while the steps are paused isn't a stall of the stream
             let paused = self.paused();
+            self.stats.set_camera_read(reader.certain().then(|| !reader.nobody()));
             self.slot.set_resting(paused);
             if paused {
                 watch.rest();
@@ -2537,7 +2538,11 @@ impl Reader {
     /// Whether it's certain that nobody has read it for a while.
     fn nobody(&self) -> bool {
         let gone = self.gone_at.load(Ordering::SeqCst);
-        gone != 0 && telescope_core::time::monotonic_ns().saturating_sub(gone) >= self.after.as_nanos() as u64 && self.watch.as_ref().is_some_and(|w| w.certain())
+        gone != 0 && telescope_core::time::monotonic_ns().saturating_sub(gone) >= self.after.as_nanos() as u64 && self.certain()
+    }
+
+    fn certain(&self) -> bool {
+        self.watch.as_ref().is_some_and(|w| w.certain())
     }
 }
 
