@@ -874,8 +874,10 @@ impl StreamFlow {
         }
         if let Some(old) = old {
             host.let_go();
+            if old.has_session() || same(&self.sessions.pending, &old) || host.source_there(old.id_str()) {
+                host.save_profile(old.id.as_deref(), &Self::followers(host)); // as it was, before the stop hooks, or set up while it started or waited
+            }
             if let Some(session) = old.session() {
-                host.save_profile(old.id.as_deref(), &Self::followers(host)); // as it was, before the stop hooks
                 if let Some(worker) = &session.worker {
                     host.freeze_steps(&old);
                     worker.set_pipeline(false);
@@ -884,8 +886,6 @@ impl StreamFlow {
                     }
                 }
                 self.each_follower(host, Hook::FocusLost); // it streams on, behind
-            } else if same(&self.sessions.pending, &old) {
-                host.save_profile(old.id.as_deref(), &Self::followers(host)); // set up while it waited
             }
             if old.state.borrow().behind {
                 old.state.borrow_mut().behind = false;
@@ -1430,6 +1430,7 @@ impl StreamFlow {
                 host.show_stopped();
                 if !keep_focus {
                     let first = self.sessions.streams[0].clone();
+                    self.sessions.focus = None; // saved above: the stop hooks may have changed what the panels hold
                     self.move_focus(host, &first);
                 }
             }
