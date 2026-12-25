@@ -1,9 +1,11 @@
 package com.telescope
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 // A held update installs once the screen is back from "Allow from this source", but never over a stream that started meanwhile
@@ -18,6 +20,20 @@ fun streamBusyNow(): Boolean {
 
 fun streamBusy(state: StreamState, startWindowOpen: Boolean): Boolean =
     startWindowOpen || (state != StreamState.Idle && state != StreamState.Failed)
+
+// What the main screen's card and Settings say about an update; found is their own words for one that's ready
+fun Context.showUpdate(state: Updater.State, manifest: UpdateManifest, streaming: Boolean, text: TextView, button: TextView, found: (String) -> String) {
+    val version = "Telescope ${UpdateLogic.displayVersion(manifest)}"
+    text.show(when (state) {
+        is Updater.State.Downloading -> getString(R.string.update_downloading, version, state.percent)
+        is Updater.State.Installing -> getString(R.string.update_installing, version)
+        is Updater.State.Failed -> state.message
+        else -> if (streaming) getString(R.string.update_stop_streaming_first, version) else found(version)
+    })
+    val busy = state is Updater.State.Downloading || state is Updater.State.Installing
+    button.show(getString(if (busy) R.string.updating else if (state is Updater.State.Failed) R.string.try_again else R.string.update))
+    button.isEnabled = !busy && !streaming
+}
 
 fun AppCompatActivity.canInstallUpdates(): Boolean = packageManager.canRequestPackageInstalls()
 

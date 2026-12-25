@@ -2,9 +2,12 @@ package com.telescope
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.math.BigInteger
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -15,6 +18,7 @@ import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
+import java.security.spec.PKCS8EncodedKeySpec
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -44,17 +48,13 @@ class TlsIdentity(val privateKey: PrivateKey, val certificate: X509Certificate) 
 
     fun serverSocketFactory(): ServerSocketFactory = socketFactory
 
-    fun toPkcs12(): ByteArray {
-        val keyStore = KeyStore.getInstance("PKCS12").apply {
-            load(null, null)
-            setKeyEntry(ALIAS, privateKey, PASSWORD, arrayOf(certificate))
-        }
-        return ByteArrayOutputStream().also { keyStore.store(it, PASSWORD) }.toByteArray()
-    }
+    // Its saved form. Plain, as the app-private, no-backup storage protects it: PKCS12 with a password that's in this file only cost time at every start
+    fun toBytes(): ByteArray = ByteArrayOutputStream().also { out ->
+        DataOutputStream(out).apply { writeInt(privateKey.encoded.size); write(privateKey.encoded); write(certificate.encoded) }
+    }.toByteArray()
 
     companion object {
         private const val ALIAS = "telescope"
-        // The file lives in app-private, no-backup storage; the sandbox protects it, not this password.
         private val PASSWORD = "telescope".toCharArray()
 
         fun generate(commonName: String = "Telescope phone"): TlsIdentity {
@@ -63,6 +63,16 @@ class TlsIdentity(val privateKey: PrivateKey, val certificate: X509Certificate) 
         }
 
         // Null when the bytes aren't an identity this app wrote.
+        fun fromBytes(bytes: ByteArray): TlsIdentity? = try {
+            val from = DataInputStream(ByteArrayInputStream(bytes))
+            val key = ByteArray(from.readInt().also { require(it in 1..bytes.size) }).also(from::readFully)
+            TlsIdentity(KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(key)),
+                CertificateFactory.getInstance("X.509").generateCertificate(from) as X509Certificate)
+        } catch (_: Exception) {
+            null
+        }
+
+        // LEGACY MIGRATION PATH: the saved form up to 5.4.1. Remove with TlsStore's old file once the next stable release has been out a while
         fun fromPkcs12(bytes: ByteArray): TlsIdentity? = try {
             val keyStore = KeyStore.getInstance("PKCS12").apply { load(ByteArrayInputStream(bytes), PASSWORD) }
             val key = keyStore.getKey(ALIAS, PASSWORD) as? PrivateKey

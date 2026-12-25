@@ -590,6 +590,7 @@ fn test_frames_for_people_are_spaced_out_and_made_small() {
     let r = ready();
     r.v.want_people("x", true);
     r.v.inner.hold_people.store(true, Ordering::SeqCst);
+    r.v.stream("a").people.lock().unwrap().looks = FIRST_LOOKS;
     let frame = Rgb::filled(1920, 1080, 0);
     let mut sizes = Vec::new();
     for _ in 0..5 {
@@ -609,7 +610,26 @@ fn test_frames_for_people_are_spaced_out_and_made_small() {
 fn hold_people_clock(v: &Vision) {
     let s = sv(v, "a");
     let mut p = s.people.lock().unwrap();
-    (p.at, p.probed) = (p.at + HELD, p.probed + HELD);
+    (p.at, p.probed, p.looks) = (p.at + HELD, p.probed + HELD, FIRST_LOOKS);
+}
+
+#[test]
+fn a_stream_that_starts_is_looked_at_in_every_picture_until_it_had_its_first_looks() {
+    let r = ready();
+    r.v.want_people("x", true);
+    let still = Rgb::filled(1280, 720, 80);
+    let looks = || sv(&r.v, "a").people.lock().unwrap().looks;
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    for had in 1..=FIRST_LOOKS {
+        assert!(r.v.people_due("a"), "after {} looks", had - 1);
+        feed(&r.v, "a", &still);
+        while looks() < had {
+            assert!(std::time::Instant::now() < until, "no look {had}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+    hold_people_clock(&r.v);
+    assert!(!r.v.people_due("a"));
 }
 
 #[test]
@@ -668,6 +688,7 @@ fn test_people_due_follows_the_cadence_so_a_caller_can_skip_making_the_frame() {
 }
 
 fn sent_each(r: &Ready, frames: &[(&Rgb, f64)]) -> Vec<bool> {
+    r.v.stream("a").people.lock().unwrap().looks = FIRST_LOOKS;
     frames.iter().map(|(frame, ago)| {
         feed(&r.v, "a", frame);
         let s = sv(&r.v, "a");
@@ -2057,6 +2078,7 @@ fn someone_still_and_turned_away_costs_a_pose_run_a_second_at_the_lightest_level
     r.v.want_people("Auto framing", true);
     r.v.want_heads("Auto framing", true);
     r.v.fake_clock();
+    r.v.stream("a").people.lock().unwrap().looks = FIRST_LOOKS;
     let still = Rgb::filled(1280, 720, 80);
     let (mut sent, mut posed_at) = (0, Vec::new());
     for _ in 0..300 {

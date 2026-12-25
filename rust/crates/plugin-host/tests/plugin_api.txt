@@ -7,6 +7,8 @@ event bar_pins_changed(pinned: Vec<String>)
 event camera_fit(source_id: String, width: u32, height: u32)
 event camera_on_changed(on: bool)
 event camera_opened(source_id: String, slot: u32, width: u32, height: u32)
+event camera_pick_held(source_id: String, pick: String, on: bool)
+event camera_size_trimmed(source_id: String, trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool)
 event camera_switched(camera: Value)
 event camera_watched(watched: bool)
 event card_folded(key: String, folded: bool)
@@ -100,6 +102,7 @@ event stream_state(source_id: String, state: Value)
 event stream_stopped()
 event stream_transport_changed()
 event streams_changed(count: u32)
+event streams_cover_requested(owner: String, streams: Vec<String>, note: Option<String>)
 event timer_fired(owner: String, token: String)
 event update_requested()
 event usb_link_phone(plugged: bool)
@@ -333,6 +336,7 @@ payload RememberedSource.name: text
 payload SourceName.about.added: true or false
 payload SourceName.about.description: text
 payload SourceName.about.icon: text
+payload SourceName.about.system: text
 payload SourceName.id: text
 payload SourceName.name: text
 payload StillCaps.shot.freezes_from_ns: number

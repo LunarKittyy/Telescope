@@ -21,11 +21,12 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, n_ctx, tr, Fields};
+use telescope_core::joined::{StreamSender, SEND, SENDER};
 use telescope_core::media::PipelineFrame;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use crate::spout_shared::here;
-use worker::{Problem, State, Worker};
+use worker::{Called, Problem, State, Worker};
 
 pub const NAME: &str = "spout_send";
 const UI: &str = include_str!("../../ui/spout_send.slint");
@@ -47,6 +48,14 @@ pub trait Backend: Send + Sync {
     fn keeps_idle_senders(&self) -> bool {
         false
     }
+    /// Whether an open sender can be called something else (Sender::rename) without anyone who reads it losing it.
+    fn renames_senders(&self) -> bool {
+        false
+    }
+    /// open with what programs remember the sender by, where that isn't its name.
+    fn open_as(&self, _key: &str, name: &str, width: u32, height: u32) -> Result<Box<dyn Sender>, String> {
+        self.open(name, width, height)
+    }
 }
 
 /// What Sender::resize did.
@@ -66,6 +75,8 @@ pub trait Sender: Send {
     fn wants_frame(&self) -> bool {
         true
     }
+    /// Calls the sender this from now on (Backend::renames_senders).
+    fn rename(&mut self, _name: &str) {}
     /// Changes the size the sender takes where it is, so whoever reads it stays connected. Remake when it can't and has to be made again, Busy when a reader holds it just now and it can be asked again a moment later (the sender stays as it is).
     fn resize(&mut self, _width: u32, _height: u32) -> Result<Resized, String> {
         Ok(Resized::Remake)
@@ -115,11 +126,32 @@ struct Entry {
     generation: u64,
     /// What the stream is called to the person, kept so the name shows while the stream is stopped.
     stream: String,
-    /// The sender's name.
+    /// The sender's name, and what that was made from: the camera's name or the joined picture's.
     name: String,
+    named_after: String,
+    /// What programs remember it by: its first name (Backend::open_as).
+    key: String,
     /// Whether the cut-out goes out as the picture's alpha, so what is behind the person is see-through.
     transparent: bool,
     worker: Option<Worker>,
+}
+
+impl Entry {
+    /// What the settings keep: the name and key only where they aren't what the camera's name gives, so the same one is "(2)" next time.
+    fn saved(&self) -> Value {
+        let plain = sender_name(&self.stream, &[]);
+        let mut saved = json!({"name": self.stream});
+        if self.transparent {
+            saved["transparent"] = true.into();
+        }
+        if self.name != plain && self.named_after == self.stream {
+            saved["sender"] = self.name.clone().into();
+        }
+        if self.key != plain {
+            saved["key"] = self.key.clone().into();
+        }
+        saved
+    }
 }
 
 /// What the plugin and the frame steps of every stream share.
@@ -159,7 +191,7 @@ impl Shared {
                 }
             });
             let keep = backend.keeps_idle_senders();
-            entry.worker = Worker::spawn(entry.name.clone(), backend, tell, self.idle, self.retry, keep);
+            entry.worker = Worker::spawn(Called { key: entry.key.clone(), name: entry.name.clone() }, backend, tell, self.idle, self.retry, keep);
         }
         if let Some(worker) = &entry.worker {
             worker.put(picture.clone(), entry.transparent, may_go);
@@ -178,9 +210,17 @@ impl Shared {
         }
     }
 
+    fn sources(&self) -> Vec<String> {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+    }
+
     /// The streams whose senders want their cut-out.
     fn transparent(&self) -> std::collections::BTreeSet<String> {
         self.entries.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|(_, e)| e.transparent).map(|(id, _)| id.clone()).collect()
+    }
+
+    fn has(&self, source: &str) -> bool {
+        self.entries.lock().unwrap_or_else(|e| e.into_inner()).contains_key(source)
     }
 
     fn state(&self, source: &str) -> State {
@@ -189,6 +229,11 @@ impl Shared {
 
     /// Starts or stops sharing a stream. Returns whether anything changed.
     fn set(&self, source: &str, stream: &str, on: bool) -> bool {
+        self.set_as(source, stream, on, None, None)
+    }
+
+    /// set with the name and the key the sender had, if no other has them now.
+    fn set_as(&self, source: &str, stream: &str, on: bool, name: Option<&str>, key: Option<&str>) -> bool {
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         if !on {
             let gone = entries.remove(source);
@@ -201,11 +246,32 @@ impl Shared {
         if entries.contains_key(source) {
             return false;
         }
-        let taken: Vec<&str> = entries.values().map(|e| e.name.as_str()).collect();
-        let name = sender_name(stream, &taken);
+        let before = |had: Option<&str>, taken: &[&str]| had.filter(|had| !had.is_empty() && !taken.contains(had)).map_or_else(|| sender_name(stream, taken), String::from);
+        let name = before(name, &entries.values().map(|e| e.name.as_str()).collect::<Vec<_>>());
+        let key = before(key, &entries.values().map(|e| e.key.as_str()).collect::<Vec<_>>());
         let generation = self.generations.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        entries.insert(source.to_string(), Entry { generation, stream: stream.to_string(), name, transparent: false, worker: None });
+        entries.insert(source.to_string(), Entry { generation, stream: stream.to_string(), name, named_after: stream.to_string(), key, transparent: false, worker: None });
         true
+    }
+
+    /// The stream's camera is called this now, and its picture is the joined one or its own. Whether there's a new name to save.
+    fn call(&self, source: &str, camera: &str, joined: bool) -> bool {
+        let live = self.backend.as_ref().is_some_and(|b| b.renames_senders());
+        let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        // A reader finds a sender that can't be renamed by its name, so that only follows the camera's, between two streams
+        let after = if joined && live { tr("One picture") } else { camera.to_string() };
+        let others: Vec<String> = entries.iter().filter(|(id, _)| *id != source).map(|(_, e)| e.name.clone()).collect();
+        let Some(entry) = entries.get_mut(source) else { return false };
+        let news = entry.stream != camera;
+        entry.stream = camera.to_string();
+        if entry.named_after != after && (live || !entry.worker.as_ref().is_some_and(Worker::alive)) {
+            entry.name = sender_name(&after, &others.iter().map(String::as_str).collect::<Vec<_>>());
+            entry.named_after = after;
+            if let Some(worker) = &entry.worker {
+                worker.rename(&entry.name);
+            }
+        }
+        news
     }
 
     /// A phone paired again under a new id goes on being shared, under the name its sender had. Whether it was shared.
@@ -304,6 +370,28 @@ impl SpoutSendPlugin {
         host.background_streams().into_iter().find(|s| s.source_id == source).map(|s| s.name)
     }
 
+    /// Every sender goes by its camera's name as it is now, or the joined picture's while that is what it sends.
+    fn follow_names(&self, host: &mut dyn Host) {
+        let mut news = false;
+        for id in self.shared.sources() {
+            if let Some(name) = host.camera_name(&id).filter(|n| !n.trim().is_empty()) {
+                news |= self.shared.call(&id, &name, host.carries_picture(&id));
+            }
+        }
+        if news {
+            host.schedule_save();
+        }
+    }
+
+    fn share(&mut self, host: &mut dyn Host, on: bool) {
+        let stream = host.camera_name(&self.shown).or_else(|| Self::stream_name(host, &self.shown)).unwrap_or_default();
+        if self.shared.set(&self.shown, &stream, on) {
+            self.sync_sharing(host);
+            host.schedule_save();
+            self.tell_cut_outs(host, false);
+        }
+    }
+
     fn props(&self) -> Value {
         let entries = self.shared.entries.lock().unwrap_or_else(|e| e.into_inner());
         let entry = entries.get(&self.shown);
@@ -381,6 +469,9 @@ impl SpoutSendPlugin {
 
     fn sync_sharing(&mut self, host: &mut dyn Host) {
         let on = !self.stopped && self.shared.any();
+        // Nothing is sent where there is no way to
+        let sent = if on && self.shared.backend.is_some() { self.shared.sources() } else { Vec::new() };
+        host.sends_streams(&sent);
         host.want_frames(NAME, on);
         if on {
             host.schedule(STATUS_MS, T_STATUS);
@@ -429,6 +520,7 @@ impl Plugin for SpoutSendPlugin {
     fn shutdown(&mut self, host: &mut dyn Host) {
         self.stopped = true;
         host.want_frames(NAME, false);
+        host.sends_streams(&[]);
         host.cancel_schedule(T_STATUS);
         self.shared.stop_all();
         // The steps that cut a person out stop doing it, and Background goes back from the Blur it was given for this
@@ -442,6 +534,10 @@ impl Plugin for SpoutSendPlugin {
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "SpoutSendCard".into(), props: self.props() }, region: "right".into() })
     }
 
+    fn stream_sender(&mut self) -> Option<StreamSender> {
+        self.shared.backend.as_ref().map(|_| StreamSender { name: tr(&self.info().title), icon: self.info().icon })
+    }
+
     fn frame_step(&mut self) -> Option<FrameStep> {
         self.shared.any().then(|| FrameStep::Cpu(Box::new(Tap(self.shared.clone()))))
     }
@@ -453,6 +549,7 @@ impl Plugin for SpoutSendPlugin {
         match event {
             Event::TimerFired { owner, token } if owner == NAME && token == T_STATUS => {
                 if !self.stopped && self.shared.any() {
+                    self.follow_names(host);
                     self.tell_cut_outs(host, false);
                     self.solid = if matches!(self.shared.state(&self.shown), State::Solid(..)) { self.solid + 1 } else { 0 };
                     self.render(host);
@@ -470,6 +567,7 @@ impl Plugin for SpoutSendPlugin {
             Event::Custom { name, data } if name == telescope_core::event::SOURCE_MOVED => {
                 let (Some(old), Some(new)) = (data["old"].as_str(), data["new"].as_str()) else { return };
                 if self.shared.follow_source(old, new) {
+                    self.sync_sharing(host);
                     self.tell_cut_outs(host, false);
                     host.schedule_save();
                     self.render(host);
@@ -504,23 +602,40 @@ impl Plugin for SpoutSendPlugin {
         self.follow(host, &stream.source_id);
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        let on = self.shared.backend.is_some() && self.shared.has(&self.shown);
+        Some(Switched::from(on).set_to(json!({"clear": self.shared.transparent().contains(&self.shown)})))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        if self.shown.is_empty() {
+            return;
+        }
+        self.share(host, on);
+        if on && was["clear"] == true && self.shared.set_transparent(&self.shown, true) {
+            self.tell_cut_outs(host, false);
+        }
+    }
+
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
         if self.config_changed {
             self.on_profile_applied(host);
+        }
+        if event.ui == SENDER && event.callback == SEND {
+            let text = |i: usize| event.args.get(i).and_then(Value::as_str).unwrap_or_default();
+            if !text(0).is_empty() && self.shared.set(text(0), text(1), event.args.get(2).and_then(Value::as_bool).unwrap_or(false)) {
+                self.sync_sharing(host);
+                host.schedule_save();
+                self.tell_cut_outs(host, false);
+            }
+            return self.render(host);
         }
         if self.shown.is_empty() {
             return;
         }
         let on = event.args.first().and_then(Value::as_bool).unwrap_or(false);
         match event.callback.as_str() {
-            "toggled" => {
-                let stream = Self::stream_name(host, &self.shown).unwrap_or_default();
-                if self.shared.set(&self.shown, &stream, on) {
-                    self.sync_sharing(host);
-                    host.schedule_save();
-                    self.tell_cut_outs(host, false);
-                }
-            }
+            "toggled" => self.share(host, on),
             "transparent-toggled" => {
                 if self.shared.set_transparent(&self.shown, on) {
                     self.solid = 0;
@@ -546,7 +661,7 @@ impl Plugin for SpoutSendPlugin {
 
     fn get_config(&self) -> Value {
         let entries = self.shared.entries.lock().unwrap_or_else(|e| e.into_inner());
-        json!({"streams": entries.iter().map(|(id, e)| (id.clone(), if e.transparent { json!({"name": e.stream, "transparent": true}) } else { json!({"name": e.stream}) })).collect::<Map<String, Value>>()})
+        json!({"streams": entries.iter().map(|(id, e)| (id.clone(), e.saved())).collect::<Map<String, Value>>()})
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
@@ -554,7 +669,8 @@ impl Plugin for SpoutSendPlugin {
         self.shared.stop_all();
         if let Some(streams) = cfg.get("streams").and_then(Value::as_object) {
             for (id, entry) in streams {
-                self.shared.set(id, entry.get("name").and_then(Value::as_str).unwrap_or(""), true);
+                let text = |key: &str| entry.get(key).and_then(Value::as_str);
+                self.shared.set_as(id, text("name").unwrap_or(""), true, text("sender"), text("key"));
                 self.shared.set_transparent(id, entry.get("transparent").and_then(Value::as_bool).unwrap_or(false));
             }
         }

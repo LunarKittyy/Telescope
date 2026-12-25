@@ -198,6 +198,33 @@ fn clicking_a_tile_brings_its_settings_back() {
 }
 
 #[test]
+fn what_changed_while_the_disk_was_full_is_there_again_and_saved_once_there_is_room() {
+    let r = moved_on("two-full-disk");
+    let zooms = |r: &Rig| {
+        let devices = r.w.state.borrow().file.load()["devices"].clone();
+        ["pixel", "oneplus"].map(|id| devices[id]["plugin_configs"]["panel"]["zoom"].clone())
+    };
+    r.w.state.borrow().file.refuse_saves(true);
+    r.configure("panel", json!({"zoom": 5}));
+    focus(&r, "pixel");
+    assert_eq!(zoom(&r), 2);
+    r.configure("panel", json!({"zoom": 6}));
+    focus(&r, "oneplus");
+    assert_eq!(zoom(&r), 5, "back on it");
+    r.configure("panel", json!({"zoom": 7}));
+    focus(&r, "pixel");
+    assert_eq!(zoom(&r), 6);
+    assert_eq!(zooms(&r), [json!(2), json!(3)], "nothing could be saved yet");
+    r.w.state.borrow().file.refuse_saves(false);
+    r.until("it is saved by itself", |r| zooms(r) == [json!(6), json!(7)]);
+    // An older change that waited doesn't come back over what was saved since
+    r.configure("panel", json!({"zoom": 8}));
+    focus(&r, "oneplus");
+    assert!(r.w.state.borrow_mut().save_now());
+    assert_eq!(zooms(&r), [json!(8), json!(7)]);
+}
+
+#[test]
 fn a_stream_behind_the_panels_keeps_its_own_zoom() {
     let r = Rig::with("two-own-zoom", |link, _| {
         vec![Box::new(telescope_effects::transforms::TransformsPlugin::default()) as Box<dyn Plugin>, Box::new(rig::Picker(link.clone()))]
@@ -588,18 +615,19 @@ fn one_camera(name: &str) -> Rig {
 }
 
 fn answer(r: &Rig, yes: bool) {
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(yes)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(yes)]).unwrap();
 }
 
 #[test]
 fn an_extra_camera_that_isnt_set_up_asks_first() {
     let r = one_camera("extra-asks");
-    assert!(r.w.slots_question().is_some());
+    assert!(r.w.asks_for_slots());
     assert_eq!(r.workers_made(), 1);
     assert_eq!(r.shown().as_deref(), Some("pixel"));
     answer(&r, false);
     r.pump();
-    assert!(r.w.slots_question().is_none());
+    assert!(!r.w.asks_for_slots());
     assert_eq!(r.workers_made(), 1, "the answer was no");
 }
 
@@ -699,9 +727,9 @@ fn a_camera_started_while_the_extra_ones_are_removed_waits_for_that() {
     r.until("they are being removed", |r| !r.cameras.asked.lock().unwrap().is_empty());
     r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
     r.pump();
-    assert_eq!((r.workers_made(), r.w.slots_question().is_some()), (made, false), "nothing opens a camera that is going");
+    assert_eq!((r.workers_made(), r.w.asks_for_slots()), (made, false), "nothing opens a camera that is going");
     r.cameras.held.store(false, Ordering::SeqCst);
-    r.until("the cameras are gone and it asks for new ones", |r| r.w.slots_question().is_some());
+    r.until("the cameras are gone and it asks for new ones", |r| r.w.asks_for_slots());
     assert_eq!(r.workers_made(), made);
     answer(&r, true);
     r.until("both stream", |r| r.streaming().len() == 2);

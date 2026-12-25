@@ -283,6 +283,12 @@ impl Connection {
         Connection::connect_to(&[])
     }
 
+    /// A connection to the daemon with this socket.
+    #[cfg(test)]
+    pub(crate) fn connect_at(socket: &std::path::Path) -> Result<Arc<Connection>, String> {
+        Connection::connect_to(&[("remote.name", &socket.to_string_lossy())])
+    }
+
     /// A connection to the daemon these properties name.
     fn connect_to(remote: &[(&str, &str)]) -> Result<Arc<Connection>, String> {
         /// The loop and context of the last try that found no daemon: some of PipeWire's modules leave memory behind with every context.

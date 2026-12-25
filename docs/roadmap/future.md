@@ -91,6 +91,7 @@ For 5.5:
 
 - [x] **Sound** from network streams on the **Microphone** card, in time with the picture (AAC, Opus and the G.711 many IP cameras use)
 - [x] **Sound from Moblin over USB** on the **Microphone** card, in time with the picture (AAC and Opus)
+- [x] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. 8-bit only
 - [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
 - [x] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP: MJPEG, HLS, MPEG-TS, FLV, MP4 and Matroska
 - [ ] **RTSP over UDP** when a camera refuses TCP
@@ -99,10 +100,6 @@ For 5.5:
 - [x] **Anti-flicker for webcams on Windows**, if Windows passes it on
 - [ ] **A torch button** in Preview on the phone
 - [x] **Zoom on the Browser camera's page** where the browser allows it
-
-After 5.5:
-
-- [x] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. 8-bit only
 
 Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
 

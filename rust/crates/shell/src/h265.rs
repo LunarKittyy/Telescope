@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use telescope_core::event::Event;
-use telescope_core::media::H265Trouble;
+use telescope_core::media::{H265Card, H265Trouble};
 
 /// Where the settings file keeps the phones that rest, by id.
 const RESTS: &str = "h265_rests";
@@ -22,8 +22,8 @@ const FRESH: Duration = Duration::from_secs(5);
 /// What is known of a stream that runs now.
 #[derive(Default)]
 pub struct Stream {
-    /// The graphics card here decodes H.265.
-    takes: bool,
+    /// What the graphics card here makes of H.265.
+    takes: H265Card,
     /// The phone's app knows about it.
     known: bool,
     /// Why the phone stays on H.264 for now, as it was when the stream opened or something changed since.
@@ -69,8 +69,8 @@ fn forget(cfg: &mut Value, id: &str) {
 }
 
 impl Window {
-    /// A phone's stream is open and its decoder runs: whether the card here decodes H.265 too.
-    pub(crate) fn h265_takes(self: &Rc<Self>, source: &SourceRef, takes: bool) {
+    /// A phone's stream is open and its decoder runs: what the card here makes of H.265.
+    pub(crate) fn h265_takes(self: &Rc<Self>, source: &SourceRef, takes: H265Card) {
         let rests = resting(&self.state.borrow().file.load(), source.id_str(), now_s());
         {
             let mut streams = self.streams.h265.borrow_mut();
@@ -84,11 +84,22 @@ impl Window {
     }
 
     pub(crate) fn h265_trouble(self: &Rc<Self>, source: &SourceRef, trouble: H265Trouble) {
-        self.h265_failed(source, match trouble {
+        let why = match trouble {
             H265Trouble::Card => "card",
             H265Trouble::TooSlow => "computer_slow",
             H265Trouble::Setup => "refused",
-        });
+            H265Trouble::CardStuck => return self.h265_ends(source),
+        };
+        self.h265_failed(source, why);
+    }
+
+    /// The card is out of use until Telescope starts again: H.264 from here on, with nothing held against the phone.
+    fn h265_ends(self: &Rc<Self>, source: &SourceRef) {
+        if let Some(stream) = self.streams.h265.borrow_mut().get_mut(source.id_str()) {
+            stream.takes = H265Card::No;
+        }
+        self.sync_h265(source);
+        self.tell_h265_rest(source.id_str());
     }
 
     /// The phone's state came in: it may have given H.265 up.
@@ -111,8 +122,14 @@ impl Window {
     /// Someone asked for another try from the Adjusting list.
     pub(crate) fn h265_again(self: &Rc<Self>, id: &str) {
         self.state.borrow().file.update(|cfg| forget(cfg, id));
+        if let Some(services) = &self.services {
+            services.media.h265_again();
+        }
         if let Some(stream) = self.streams.h265.borrow_mut().get_mut(id) {
             (stream.rests, stream.sent) = (None, None);
+            if stream.takes == H265Card::Failed {
+                stream.takes = H265Card::Yes;
+            }
         }
         let source = self.streams.flow.borrow().sessions.find(Some(id));
         if let Some(source) = source {
@@ -148,7 +165,7 @@ impl Window {
         let steps = !self.streams.packet_makers.borrow().owners().is_empty();
         let mut streams = self.streams.h265.borrow_mut();
         let Some(stream) = streams.get_mut(source.id_str()).filter(|stream| stream.known) else { return };
-        let may = stream.takes && !never && !steps && stream.rests.is_none();
+        let may = stream.takes == H265Card::Yes && !never && !steps && stream.rests.is_none();
         // A phone does H.264 until it's told otherwise, and one that restarted has forgotten a yes
         if stream.sent.map_or(!may && !stream.had_yes, |sent| sent == may) {
             return;
@@ -159,8 +176,9 @@ impl Window {
         }
     }
 
+    /// A phone that rests is listed where another try could work, which takes a card that decodes H.265.
     fn tell_h265_rest(self: &Rc<Self>, id: &str) {
-        let why = self.streams.h265.borrow().get(id).and_then(|stream| stream.rests.clone()).unwrap_or_default();
+        let why = self.streams.h265.borrow().get(id).filter(|stream| stream.takes != H265Card::No).and_then(|stream| stream.rests.clone()).unwrap_or_default();
         self.state.borrow().bus.emit(Event::H265Rests { source_id: id.into(), why });
         self.process();
     }

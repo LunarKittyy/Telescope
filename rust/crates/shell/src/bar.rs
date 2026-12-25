@@ -1,4 +1,4 @@
-//! The bottom bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
+//! The status bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
 //!
 //! This holds no Slint. The bar's Slint (frame.slint) draws what `Bar::view` says, reports how wide each pin really is and where a drag
 //! is, and the window turns that into calls here. Plugins reach it only through `Host::offer_bar_stats`, `pin_to_bar` and
@@ -25,11 +25,13 @@ pub struct Metrics {
     pub gap: f32,
     /// How wide the "+N" chip is.
     pub chip: f32,
+    /// What the pins leave free between the two sides: the status text and the active cards' button, or 0.
+    pub free: f32,
 }
 
 impl Default for Metrics {
     fn default() -> Metrics {
-        Metrics { width: 0.0, pad: 16.0, gap: 16.0, chip: 24.0 }
+        Metrics { width: 0.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 }
     }
 }
 
@@ -318,7 +320,8 @@ impl Bar {
         };
         let (l, r) = (outer_in(&left_ids, false), outer_in(&right_ids, true));
         let sticky = |p: &Vec<(String, f32, bool)>| p.iter().map(|x| (x.1, x.2)).collect::<Vec<_>>();
-        let fit = fold(&sticky(&l), &sticky(&r), room, m.gap, m.chip);
+        let free = if m.free > 0.0 { m.free + m.gap } else { 0.0 };
+        let fit = fold(&sticky(&l), &sticky(&r), (room - free).max(0.0), m.gap, m.chip);
 
         let mut placed: BTreeMap<String, (State, Side, f32, f32)> = BTreeMap::new();
         let mut cursor = m.pad;
@@ -371,10 +374,11 @@ impl Bar {
                 None => (State::Hidden, self.side_of(&id).unwrap_or(Side::Right), self.last_x.get(&id).copied().unwrap_or(m.pad), self.widths.get(&id).copied().unwrap_or(GUESS_WIDTH)),
             };
             if state != State::Hidden {
-                if had.contains(&id) && !self.drawn.contains(&id) {
+                // One that comes back where it was, maybe still fading out there, is in its place already
+                let moved = self.last_x.insert(id.clone(), x) != Some(x);
+                if moved && had.contains(&id) && !self.drawn.contains(&id) {
                     returning.push(id.clone());
                 }
-                self.last_x.insert(id.clone(), x);
                 drawn.insert(id.clone());
             }
             let stat = self.stat(&id).cloned().unwrap_or_default();

@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::Arc;
 use telescope_core::canvas;
 use telescope_core::event::Event;
-use telescope_core::host::{Appearance, Corners, Density, FileDialog, FileDialogKind, Host, Look, MotionChoice, Poster, RequestId, TextSize, TIP_DELAY_MAX_MS};
+use telescope_core::host::{Appearance, ContrastChoice, Corners, Density, FileDialog, FileDialogKind, Host, Look, MotionChoice, Poster, RequestId, TextSize, TIP_DELAY_MAX_MS};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::link::{CableAccess, Link};
 use telescope_core::media::Media;
@@ -117,6 +117,9 @@ impl Line {
 
 /// The banner offering the USB link's Set up.
 const USB_OFFER: &str = "usb_offer";
+/// The setup guide, and what tells it to look for the virtual camera again.
+const GUIDE: &str = "onboarding";
+const CAMERA_CHANGED: &str = "camera_changed";
 
 /// What decides whether that banner shows.
 #[derive(Default)]
@@ -569,7 +572,7 @@ impl SetupPlugin {
             "corners-current": self.appearance.corners as usize,
             "text-current": self.appearance.text as usize,
             "density-current": self.appearance.density as usize,
-            "contrast-checked": self.appearance.contrast,
+            "contrast-current": self.appearance.contrast as usize,
             "motion-current": self.appearance.motion as usize,
             "tip-delay": self.appearance.tip_delay_ms,
             "tip-delay-text": self.tip_delay_text(),
@@ -1524,6 +1527,9 @@ impl Plugin for SetupPlugin {
             Event::StreamStopped => self.update_usb_offer(host),
             Event::Posted { owner, token, data } if owner == NAME => {
                 let sections = self.on_posted(host, token, data);
+                if matches!(token.as_str(), "uc-done" | "v4l-loaded" | "v4l-unloaded" | "persisted" | "removed-all") {
+                    host.emit(Event::Posted { owner: GUIDE.into(), token: CAMERA_CHANGED.into(), data: Value::Null });
+                }
                 self.refresh(host, &sections);
             }
             Event::TimerFired { owner, token } if owner == NAME && token == "copied" => {
@@ -1658,7 +1664,7 @@ impl Plugin for SetupPlugin {
             ("look", "corners-picked") => self.on_appearance(host, |a| a.corners = [Corners::Sharp, Corners::Normal, Corners::Round][index.clamp(0, 2) as usize]),
             ("look", "text-picked") => self.on_appearance(host, |a| a.text = [TextSize::Small, TextSize::Normal, TextSize::Large][index.clamp(0, 2) as usize]),
             ("look", "density-picked") => self.on_appearance(host, |a| a.density = [Density::Compact, Density::Normal, Density::Comfortable][index.clamp(0, 2) as usize]),
-            ("look", "contrast-toggled") => self.on_appearance(host, |a| a.contrast = on),
+            ("look", "contrast-picked") => self.on_appearance(host, |a| a.contrast = [ContrastChoice::System, ContrastChoice::On, ContrastChoice::Off][index.clamp(0, 2) as usize]),
             ("look", "motion-picked") => self.on_appearance(host, |a| a.motion = [MotionChoice::System, MotionChoice::Full, MotionChoice::Reduced, MotionChoice::Off][index.clamp(0, 3) as usize]),
             ("look", "tip-delay-moved") => {
                 let ms = event.args.first().and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, f64::from(TIP_DELAY_MAX_MS));

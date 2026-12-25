@@ -251,7 +251,7 @@ impl StreamSource for SpoutSource {
         self.name.lock().unwrap().clone()
     }
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("monitor", sharing_text())
+        SourceAbout::found("monitor", sharing_text()).from_system("program")
     }
     fn url(&self) -> String {
         SOURCE_PREFIX.into()

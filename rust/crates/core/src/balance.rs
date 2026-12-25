@@ -605,6 +605,11 @@ impl Lane {
         self.0.balance.place_of(self.0.id)
     }
 
+    /// Whether nothing (the environment, a setting) holds the steps in one place.
+    pub fn is_free(&self) -> bool {
+        self.0.balance.free_now()
+    }
+
     /// What one of this stream's frames just waited for the card.
     pub fn note_wait(&self, wait_ns: u64) {
         self.0.balance.note_frame(self.0.id, wait_ns);

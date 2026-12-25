@@ -158,10 +158,23 @@ pub struct Decoded {
 pub enum H265Trouble {
     /// The graphics card doesn't decode it (any more), so the processor would have to.
     Card,
+    /// The card got stuck and decodes nothing more this run, which isn't the phone's doing.
+    CardStuck,
     /// The card decodes it more slowly than it comes.
     TooSlow,
     /// It says it may hold pictures back, or isn't 8-bit.
     Setup,
+}
+
+/// What the graphics card makes of H.265.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum H265Card {
+    /// There's none that decodes it, or it got stuck this run.
+    #[default]
+    No,
+    /// It can, but went wrong at it this run: only when someone asks for another try (h265_again).
+    Failed,
+    Yes,
 }
 
 /// Encoded audio to 48 kHz mono s16le, the PCM the phone's /v1/audio sends.
@@ -174,6 +187,10 @@ pub trait Decoder: Send {
     fn decode(&mut self, packet: &Packet) -> Decoded;
     /// Whether it really ended up on the graphics card.
     fn hardware(&self) -> bool;
+    /// Whether it reads H.265, which costs the processor more than H.264.
+    fn h265(&self) -> bool {
+        false
+    }
     /// For a decoder that may change horses mid-stream: ask gets the stream a keyframe, so a new decoder has something to start from.
     fn on_keyframe_needed(&mut self, ask: Box<dyn Fn() + Send>) {
         let _ = ask;
@@ -440,9 +457,11 @@ pub trait Media: Send + Sync {
         DecodingStatus::default()
     }
     /// Whether the graphics card decodes H.265, found out once by giving it a small picture. Blocking the first time.
-    fn h265_on_card(&self) -> bool {
-        false
+    fn h265_on_card(&self) -> H265Card {
+        H265Card::No
     }
+    /// Someone asked for H.265 again: a card that failed at it this run may be used for it once more.
+    fn h265_again(&self) {}
     /// A picture file's bytes (PNG, JPEG, WebP or BMP) as an RGBA frame, for the pictures plugins put behind the person.
     fn decode_picture(&self, bytes: &[u8]) -> Result<Frame, String> {
         let _ = bytes;
@@ -715,8 +734,8 @@ pub trait FramePipeline: Send {
     fn hiding(&self, _ctx: &dyn FrameContext) -> Vec<(String, crate::frame::FrameStage)> {
         Vec::new()
     }
-    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result.
-    fn shows_others(&self, _source_id: &str) -> bool {
+    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result. That is decided here for the frame, and kept to.
+    fn shows_others(&mut self, _source_id: &str) -> bool {
         false
     }
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.

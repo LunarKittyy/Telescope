@@ -120,6 +120,7 @@ export component VirtualCameraSettings inherits Card {
             tip: @tr("The Linux part that provides the virtual camera");
             tip-detail: @tr("Only needed when the status isn't Ready.");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "v4l2loopback linux virtual camera driver load unload check status not ready /dev/video missing fix modprobe");
             if !own-line: ModuleButtons { load-tip: root.load-tip; check-clicked => { root.check-clicked(); } load-clicked => { root.load-clicked(); } unload-clicked => { root.unload-clicked(); } }
@@ -192,6 +193,7 @@ export component VirtualCameraSettings inherits Card {
             label: @tr("Driver");
             tip: @tr("The Windows part that provides the virtual camera");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom");
             Button { text: uc-button; tip: uc-tip != "" ? @tr("Driver") : ""; tip-detail: uc-tip; role: uc-primary ? "primary" : ""; hue: root.hue; enabled: uc-enabled; clicked => { root.uc-clicked(); } }
@@ -206,6 +208,7 @@ export component VirtualCameraSettings inherits Card {
             tip: @tr("Android's tool for talking to a phone over USB");
             tip-detail: @tr("Google's licence doesn't allow bundling adb. Download it or pick a copy you already have.");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "adb android debug bridge usb pairing download get platform-tools google own cable");
             HorizontalLayout {
@@ -565,6 +568,7 @@ export component PhoneAppSettings inherits Card {
             label: "Telescope.apk";
             tip: @tr("The phone app that streams the camera to this computer");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "phone app install usb android reinstall newer version sideload cable");
             Button {
@@ -624,7 +628,7 @@ export component LookSettings inherits Card {
     in-out property <int> corners-current;
     in-out property <int> text-current;
     in-out property <int> density-current;
-    in-out property <bool> contrast-checked;
+    in-out property <int> contrast-current;
     in-out property <int> motion-current;
     in property <float> tip-delay;
     in property <string> tip-delay-text;
@@ -638,7 +642,7 @@ export component LookSettings inherits Card {
     callback corners-picked(int);
     callback text-picked(int);
     callback density-picked(int);
-    callback contrast-toggled(bool);
+    callback contrast-picked(int);
     callback motion-picked(int);
     callback tip-delay-moved(float);
     callback tip-warm-toggled(bool);
@@ -693,15 +697,24 @@ export component LookSettings inherits Card {
             picked(i) => { root.hues-current = i; root.hues-picked(i); }
         }
     }
-    SwitchRow {
+    RailRow {
         icon: Icons.contrast;
         label: @tr("Higher contrast");
         tip: @tr("Higher contrast");
-        tip-detail: @tr("Use full colours with brighter text and lines.");
+        tip-detail: @tr("Use full colours with brighter text and lines. System follows your desktop's contrast setting.");
+        named: true;
         keywords: @tr("search" => "contrast accessibility vision bright text lines outline colours");
         hue: root.hue;
-        checked <=> root.contrast-checked;
-        toggled(on) => { root.contrast-checked = on; root.contrast-toggled(on); }
+        ChoiceField {
+            preferred-width: Theme.control-w;
+            min-width: Theme.control-min;
+            max-width: Theme.control-w;
+            compact: true;
+            name: @tr("Higher contrast");
+            items: [@tr("System"), @tr("On"), @tr("Off")];
+            current <=> root.contrast-current;
+            picked(i) => { root.contrast-current = i; root.contrast-picked(i); }
+        }
     }
     RailRow {
         icon: Icons.radius;
@@ -925,6 +938,7 @@ export component AboutSettings inherits Card {
         tip: @tr("Info about your setup to include in a bug report");
         tip-detail: @tr("Pairing tokens, addresses and file paths are left out.");
         named: true;
+        read-name: true;
         hue: root.hue;
         keywords: @tr("search" => "copy diagnostics info system details");
         Button {
@@ -939,6 +953,7 @@ export component AboutSettings inherits Card {
         label: @tr("Bug reports");
         tip: @tr("Report a problem on GitHub");
         named: true;
+        read-name: true;
         hue: root.hue;
         keywords: @tr("search" => "bug report diagnostics logs debug support problem issue help copy log file");
         Button { text: @tr("Report a bug"); tip: @tr("Report a bug"); tip-detail: @tr("Copy the diagnostics and open the bug form on GitHub."); clicked => { root.bug-clicked(); } }
@@ -948,6 +963,7 @@ export component AboutSettings inherits Card {
         label: @tr("Need help?");
         tip: @tr("Fixes for the common problems");
         named: true;
+        read-name: true;
         hue: root.hue;
         keywords: @tr("search" => "help support troubleshooting question faq problem not working stuck ask");
         Button { text: @tr("Troubleshooting"); clicked => { root.help-clicked(); } }

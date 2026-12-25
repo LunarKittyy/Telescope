@@ -176,9 +176,9 @@ impl Entry {
     }
 
     /// Whether this step puts a picture of its own over the whole frame, so what runs before it on this frame is thrown away.
-    fn covers(&self) -> bool {
-        !self.skipped() && match &self.kind {
-            Kind::Cpu(step) | Kind::Either(_, step) => step.covers(),
+    fn covers(&mut self, source: &str) -> bool {
+        !self.skipped() && match &mut self.kind {
+            Kind::Cpu(step) | Kind::Either(_, step) => catch_unwind(AssertUnwindSafe(|| step.covers(source))).unwrap_or(false),
             Kind::Shader(_) => false,
         }
     }
@@ -362,6 +362,8 @@ pub struct Pipeline {
     /// The steps that hide as they are now, and as the frame last through the steps had them (a frame sent again is only missing the difference).
     hiding: Arc<Vec<Applied>>,
     applied: Arc<Vec<Applied>>,
+    /// Which step covers the next frame, if any, once that has been asked for it (shows_others).
+    cover: Option<Option<usize>>,
     /// What the window's view steps do to the picture's geometry as of the last steps (None before any), and whether it changed since
     /// the last frame: the pictures that steps keep (denoising over time) no longer line up with the next one, so they start again.
     view_key: Option<u64>,
@@ -416,7 +418,7 @@ impl Pipeline {
 
     /// One that listens to this balance instead of the app's, so tests of the card don't move each other's steps.
     pub fn with_balance(balance: Arc<Balance>) -> Pipeline {
-        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false, composed: gpu::Composed::default() };
+        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), cover: None, view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false, composed: gpu::Composed::default() };
         // Asked before the first picture, which sizes the decoder's pool: a stream with no steps yet takes them in on the card
         pipeline.note_surface_wish();
         pipeline
@@ -488,6 +490,8 @@ impl Pipeline {
         let mut chain = Chain::default();
         // Asked once, so a frame doesn't change its mind halfway
         let on_card = self.balance.place() == Place::Card;
+        // A card drawn in software is the processor itself, only much slower at what a step can do without it
+        let free = self.balance.is_free();
         if let Some(stats) = &self.stats {
             stats.set_steps_on_card(on_card);
         }
@@ -495,7 +499,7 @@ impl Pipeline {
         // Asked once a frame: a step is only timed while the stats panel wants every plugin's time
         let timing = self.stats.as_ref().is_some_and(|s| s.steps().on());
         // A step that covers the whole picture makes what pixel-only steps before it did on this frame pointless; the cover itself always runs
-        let covered_by = self.steps.iter().position(Entry::covers);
+        let covered_by = self.cover.take().unwrap_or_else(|| self.covered_by(ctx.source_id()));
         for i in 0..self.steps.len() {
             if ctx.stopped() {
                 // Stop is waiting for this worker: nothing more is done, and what's left goes out dark in case it is published after all
@@ -536,7 +540,7 @@ impl Pipeline {
             if let (Some(way), Kind::Cpu(step)) = (turned, &mut self.steps[i].kind) {
                 frame = way.of_surface(&frame);
                 step.card_frame(&mut frame);
-            } else if either && !(on_card && self.gpu().is_some()) {
+            } else if either && !(on_card && self.gpu().is_some_and(|gpu| !(free && gpu.is_software()))) {
                 if !lays {
                     self.ready_on_card(i);
                 }
@@ -776,6 +780,17 @@ impl Pipeline {
         }
     }
 
+    /// Which step covers the next frame. Every step is asked, since a yes holds for the frame.
+    fn covered_by(&mut self, source: &str) -> Option<usize> {
+        let mut first = None;
+        for (i, entry) in self.steps.iter_mut().enumerate() {
+            if entry.covers(source) {
+                first = first.or(Some(i));
+            }
+        }
+        first
+    }
+
     /// Asks every step whether it has something to do on this stream. One that woke up or went idle changes what a frame costs, as new steps would.
     fn note_idle(&mut self, source: &str) {
         if self.source.as_deref() != Some(source) {
@@ -970,7 +985,8 @@ impl Pipeline {
             Some(None) => false,
             None => true,
         };
-        let on_card = card && self.balance.place() == Place::Card && !self.card_lost;
+        let software = self.balance.is_free() && self.gpu.as_ref().is_some_and(|gpu| gpu.as_ref().is_some_and(|gpu| gpu.is_software()));
+        let on_card = card && self.balance.place() == Place::Card && !self.card_lost && !software;
         match self.steps.iter().find(|e| !e.passes_through()) {
             None => self.plain_on_card(),
             Some(e) => match &e.kind {
@@ -1068,6 +1084,7 @@ impl Pipeline {
     }
 
     fn steps_changed(&mut self) {
+        self.cover = None;
         self.balance.work_changed();
         self.note_surface_wish();
         let mut now = self.hiding_now();
@@ -1800,8 +1817,10 @@ impl FramePipeline for Pipeline {
         self.steps.iter().filter(hides).map(|e| (e.owner.clone(), e.stage)).collect()
     }
 
-    fn shows_others(&self, source_id: &str) -> bool {
-        !self.steps.iter().any(Entry::covers) && self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
+    fn shows_others(&mut self, source_id: &str) -> bool {
+        let covered_by = self.covered_by(source_id);
+        self.cover = Some(covered_by);
+        covered_by.is_none() && self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
     }
 
     fn forget_history(&mut self) {
@@ -3458,6 +3477,21 @@ pub(crate) mod tests {
         (p, balance)
     }
 
+    /// WARP on a computer without a graphics driver took 0.9 s for a frame of a step that costs the processor a few ms.
+    #[test]
+    fn a_step_that_can_run_either_way_never_waits_for_a_card_drawn_in_software() {
+        if Gpu::shared().is_none_or(|gpu| !gpu.is_software()) {
+            return eprintln!("no card drawn in software; skipped");
+        }
+        let mut p = either(Place::Card).0;
+        p.balance = Arc::new(Balance::free()).lane();
+        let picture = p.process_picture(grey(16, 16, 100), &NoContext);
+        assert!(picture.picture().is_none(), "the frame went to the card");
+        assert_eq!(picture.land().data[0], 167);
+        let mut held = either(Place::Card).0;
+        assert!(held.process_picture(grey(16, 16, 100), &NoContext).picture().is_some(), "a setting still holds it there");
+    }
+
     /// A busy card is left, and a step the card finds the person for only comes back after a try with that in it.
     #[test]
     fn a_step_that_finds_the_person_on_the_card_is_tried_whole_beside_the_frames() {
@@ -3514,7 +3548,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_busy_card_moves_the_step_from_the_next_frame_on() {
-        if Gpu::shared().is_none() {
+        if Gpu::shared().is_none_or(|gpu| gpu.is_software()) {
             return eprintln!("no graphics card; skipped");
         }
         let balance = Arc::new(Balance::free());
@@ -4676,7 +4710,7 @@ pub(crate) mod tests {
         fn hides(&self) -> bool {
             true
         }
-        fn covers(&self) -> bool {
+        fn covers(&mut self, _source_id: &str) -> bool {
             true
         }
     }
@@ -4697,6 +4731,33 @@ pub(crate) mod tests {
         assert_eq!((*pure.lock().unwrap(), *other.lock().unwrap(), *after_cover.lock().unwrap()), (0, 1, 1), "a pixel-only step before the cover is skipped, one that isn't and one after it run");
         after(steps(false));
         assert_eq!(*pure.lock().unwrap(), 2, "without a cover they run as ever");
+    }
+
+    /// Says yes once, and covers that frame only.
+    struct CoversOnce(bool, bool);
+
+    impl CpuStep for CoversOnce {
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            if std::mem::take(&mut self.1) {
+                frame.data_mut().fill(5);
+            }
+        }
+        fn hides(&self) -> bool {
+            true
+        }
+        fn covers(&mut self, _source_id: &str) -> bool {
+            self.1 = std::mem::take(&mut self.0);
+            self.1
+        }
+    }
+
+    #[test]
+    fn a_frame_said_to_show_no_others_is_the_one_that_gets_covered() {
+        let mut p = Pipeline::new();
+        p.set_steps(vec![step("wait", FrameStage::Cover, CoversOnce(true, false))]);
+        assert!(!p.shows_others("phone"));
+        assert_eq!(p.process(grey(8, 8, 100), &NoContext).data[0], 5, "it isn't asked again for the same frame");
+        assert_eq!(p.process(grey(8, 8, 100), &NoContext).data[0], 100, "but it is for the next");
     }
 
     fn after(steps: Vec<StagedStep>) -> Frame {

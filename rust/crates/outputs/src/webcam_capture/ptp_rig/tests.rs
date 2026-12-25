@@ -616,3 +616,55 @@ fn an_iso_and_shutter_the_camera_holds_read_only_are_not_offered() {
     assert_eq!(caps.shutter_now.as_deref(), Some("0.0040s"));
     assert!(caps.json().get("iso").is_none() && caps.json().get("shutter").is_none());
 }
+
+/// Telescope killed right after the shutter: the session, live view and the photo are left in the camera, and nothing is closed.
+fn killed_after_the_shutter(mock: &Mock) {
+    let mut rig = open(mock);
+    rig.preview().unwrap();
+    rig.end_live_view();
+    match rig.maker() {
+        Maker::Canon => rig.canon_trigger().unwrap(),
+        _ => rig.nikon_trigger(Instant::now() + Duration::from_secs(1)).unwrap(),
+    }
+    std::mem::forget(rig);
+    let mut s = mock.state();
+    assert!(s.session && !s.objects.is_empty(), "left as it was");
+    if s.maker == Some(Maker::Canon) {
+        // It says so once the exposure is over, with nobody there to hear it
+        s.canon_announced = vec![(0x1000, "IMG_0001.JPG".into(), true)];
+    }
+    s.log.clear();
+}
+
+#[test]
+fn a_nikon_left_in_the_middle_of_a_photo_starts_clean_and_gives_the_next_one() {
+    let mock = Mock::nikon();
+    killed_after_the_shutter(&mock);
+    let mut rig = open(&mock);
+    assert!(mock.state().objects.is_empty(), "the lost photo still fills the camera's memory");
+    assert_eq!(rig.preview().unwrap(), JPEG);
+    mock.state().photo_files = vec![("DSC_0002.JPG".into(), JPEG.to_vec())];
+    let names: Vec<String> = rig.capture(1, &|| false).unwrap().into_iter().map(|s| s.name).collect();
+    assert_eq!(names, ["DSC_0002.JPG"]);
+}
+
+#[test]
+fn a_canon_left_in_the_middle_of_a_photo_starts_clean_and_gives_the_next_one() {
+    let mock = Mock::canon();
+    killed_after_the_shutter(&mock);
+    let mut rig = open(&mock);
+    assert!(mock.state().log.iter().any(|(op, params, _)| *op == 0x9117 && params == &[0x1000]), "the camera still waits for the lost photo to be fetched");
+    assert_eq!(rig.preview().unwrap(), JPEG);
+    mock.state().photo_files = vec![("IMG_0002.JPG".into(), JPEG.to_vec())];
+    let names: Vec<String> = rig.capture(1, &|| false).unwrap().into_iter().map(|s| s.name).collect();
+    assert_eq!(names, ["IMG_0002.JPG"]);
+}
+
+#[test]
+fn a_file_a_nikon_put_on_its_card_before_a_kill_stays_there() {
+    let mock = Mock::nikon();
+    mock.state().to_card = true;
+    killed_after_the_shutter(&mock);
+    open(&mock);
+    assert_eq!(mock.state().objects.len(), 1);
+}

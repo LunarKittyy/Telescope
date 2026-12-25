@@ -200,17 +200,27 @@ pub struct VideoSender {
 }
 
 impl VideoSender {
-    /// A source called `description` (its node is "telescope-" and the sanitised name) for BGRA pictures of this size.
+    /// A source called `description` for BGRA pictures of this size.
     pub fn open(connection: &Arc<Connection>, description: &str, width: u32, height: u32) -> Result<VideoSender, String> {
-        let readable: String = description.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
+        VideoSender::open_as(connection, description, description, width, height)
+    }
+
+    /// The same with a node made from `key` ("telescope-" and the sanitised key), which programs remember the source by whatever it's called.
+    pub fn open_as(connection: &Arc<Connection>, key: &str, description: &str, width: u32, height: u32) -> Result<VideoSender, String> {
+        let readable: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
         // Names that differ only in letters a node name can't hold (accents, other scripts) still get different nodes
-        let hash = description.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+        let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
         let node = format!("{OWN_NODE}{readable}-{:08x}", hash >> 32);
         let props = [("media.class", "Video/Source"), ("node.name", node.as_str()), ("node.description", description), ("media.role", "Camera")];
         let latest = Arc::new(Latest { streaming: AtomicBool::new(false), error: Mutex::new(None), width: AtomicU32::new(width), height: AtomicU32::new(height), ready_width: AtomicU32::new(0), ready_height: AtomicU32::new(0), agreed: Mutex::new(None), bytes: Mutex::new(Arc::default()) });
         let config = StreamConfig { name: description, props: &props, direction: PW_DIRECTION_OUTPUT, target: SPA_ID_INVALID, flags: PW_STREAM_FLAG_DRIVER | PW_STREAM_FLAG_MAP_BUFFERS };
         let stream = Stream::connect(connection, &config, &latest.offers(), Box::new(Producer { latest: latest.clone(), fitted: Vec::new() }))?;
         Ok(VideoSender { connection: connection.clone(), stream, latest })
+    }
+
+    /// Calls the source something else where it is: its node and whoever reads it stay.
+    pub fn rename(&self, description: &str) {
+        self.stream.locked(|stream| stream.update_properties(&[("node.description", description), ("media.name", description)]));
     }
 
     /// Whether a reader is ready for pictures, or a send needs to report a lost connection or a failed stream.

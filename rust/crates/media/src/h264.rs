@@ -4,6 +4,7 @@
 //! picture resumes right away instead of at the next one the phone was going to send.
 //! Our phone may change between the two while it streams (change_to), which its parameter sets show.
 
+use crate::card_wait;
 use crate::ffmpeg::{Codec, Fault, Forced, Hw};
 use crate::packets::{Steps, Tap};
 use crate::slow::{self, Rate, Timings};
@@ -18,7 +19,7 @@ use telescope_core::stats::SourceStats;
 use telescope_core::clock::PhoneClock;
 use telescope_core::frame::Frame;
 use telescope_core::h264::{start_codes, Standard};
-use telescope_core::media::{Decoded, Decoder, DecodingStatus, H265Trouble, Packet, TimingProbe};
+use telescope_core::media::{Decoded, Decoder, DecodingStatus, H265Card, H265Trouble, Packet, TimingProbe};
 
 /// Card decoders to try, best first: D3D11 works on any Windows card; VA-API covers AMD and Intel on Linux; macOS has VideoToolbox.
 #[cfg(windows)]
@@ -53,6 +54,7 @@ static FOUND: Mutex<Option<Option<Hw>>> = Mutex::new(None);
 
 pub(crate) fn refresh_hardware_probe() {
     *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *H265_WORKS.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// The first card decoder that opens, in the order they're tried. One this build or this computer doesn't have just doesn't open.
@@ -67,9 +69,9 @@ fn failed(standard: Standard) -> &'static AtomicBool {
     }
 }
 
-/// Whether the card failed at H.264, which every one of them has.
+/// Whether the card failed at H.264, which every one of them has, or got stuck on either.
 pub fn hardware_failed() -> bool {
-    HW_FAILED.load(Ordering::SeqCst)
+    HW_FAILED.load(Ordering::SeqCst) || card_wait::lost()
 }
 
 /// The card was too slow lately and software decodes until the wait is over, or is being tried to see whether it's better.
@@ -85,16 +87,31 @@ pub fn hardware_slow() -> bool {
 /// One small grey picture in H.265, 8-bit Main, as x265 made it.
 const H265_PICTURE: &[u8] = include_bytes!("h265_picture.hevc");
 
-/// Whether the card decodes H.265: it's given a picture to decode the first time, and one that failed at it since doesn't.
-pub fn h265_on_card() -> bool {
-    static WORKS: Mutex<Option<bool>> = Mutex::new(None);
-    let Some(hw) = hardware_device() else { return false };
-    let works = *WORKS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| {
+/// Whether the card decoded H265_PICTURE, forgotten with FOUND as another card may not.
+static H265_WORKS: Mutex<Option<bool>> = Mutex::new(None);
+
+/// Whether the card decodes H.265: it's given a picture to decode the first time.
+pub fn h265_on_card() -> H265Card {
+    // A stuck card isn't given anything any more
+    if card_wait::lost() {
+        return H265Card::No;
+    }
+    let Some(hw) = hardware_device() else { return H265Card::No };
+    let works = *H265_WORKS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| {
         let works = decodes(hw);
         log::info!("The graphics card ({}) {} H.265", hw.name(), if works { "decodes" } else { "doesn't decode" });
         works
     });
-    works && !failed(Standard::H265).load(Ordering::SeqCst)
+    match works {
+        false => H265Card::No,
+        true if failed(Standard::H265).load(Ordering::SeqCst) => H265Card::Failed,
+        true => H265Card::Yes,
+    }
+}
+
+/// Someone asked for another try: the card may have H.265 again. One that got stuck stays out of use.
+pub fn h265_again() {
+    failed(Standard::H265).store(false, Ordering::SeqCst);
 }
 
 fn decodes(hw: Hw) -> bool {
@@ -637,6 +654,7 @@ impl H264 {
     }
 
     fn tell(&mut self, trouble: H265Trouble) {
+        let trouble = if card_wait::lost() { H265Trouble::CardStuck } else { trouble };
         if self.can_go_back() && !std::mem::replace(&mut self.told, true) {
             log::warn!("The phone's H.265 doesn't go well here ({trouble:?}): asking for H.264");
             if let Some(tell) = &self.trouble {
@@ -647,7 +665,7 @@ impl H264 {
 
     /// new, with how a computer finds its card decoder and opens a codec.
     fn opening(standard: Standard, hardware: bool, device: impl FnOnce() -> Option<Hw>, open: impl Fn(Option<Hw>) -> Result<Codec, String>, tap: Option<Arc<Tap>>) -> Result<H264, String> {
-        let card_failed = failed(standard).load(Ordering::SeqCst);
+        let card_failed = failed(standard).load(Ordering::SeqCst) || card_wait::lost();
         if hardware && card_failed {
             log::info!("Decoding this stream in software: the graphics card failed earlier this run");
         }
@@ -863,7 +881,7 @@ impl H264 {
             self.drop_candidate(cand, "the card failed");
         }
         // A decoder on the picked card's render node can reject a stream the default node takes: software meanwhile, the default node at the next keyframe
-        if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi) {
+        if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi && !card_wait::lost()) {
             log::warn!("Hardware decoding ({}) failed on the picked card ({why}); trying the default render node at the next keyframe", hw.name());
             let fed = self.swap_to_software(hw, data);
             if self.codec.hw.is_none() {
@@ -1131,15 +1149,21 @@ impl H264 {
             }
             Plan::Card(hw) => {
                 // A decoder on the picked card's render node can reject a stream the default node takes: the next candidate is on the default node
-                if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi) {
+                if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi && !card_wait::lost()) {
                     log::warn!("Hardware decoding ({}) failed on the picked card ({why}); trying the default render node", hw.name());
                     return;
                 }
-                failed(self.headers.standard).store(true, Ordering::SeqCst);
-                self.retry_hw = None;
-                log::warn!("Hardware decoding ({}) didn't start again ({why}); decoding in software from now on", hw.name());
+                self.card_gone(hw, why);
             }
         }
+    }
+
+    /// The card that software was standing in for doesn't have the stream back.
+    fn card_gone(&mut self, hw: Hw, why: &str) {
+        failed(self.headers.standard).store(true, Ordering::SeqCst);
+        self.retry_hw = None;
+        log::warn!("Hardware decoding ({}) didn't start again ({why}); decoding in software from now on", hw.name());
+        self.tell(H265Trouble::Card);
     }
 
     /// The candidate isn't wanted any more, for a reason that isn't its fault: the card is still to be tried again, and a trial is no verdict.
@@ -1235,9 +1259,7 @@ impl H264 {
         match self.open_beside(Some(hw)).and_then(|codec| self.start_candidate(codec, Plan::Card(hw))) {
             Ok(()) => {}
             Err(why) => {
-                failed(self.headers.standard).store(true, Ordering::SeqCst);
-                self.retry_hw = None;
-                log::warn!("Hardware decoding ({}) didn't start again ({why}); decoding in software from now on", hw.name());
+                self.card_gone(hw, &why);
             }
         }
     }
@@ -1506,6 +1528,10 @@ impl Decoder for H264 {
 
     fn hardware(&self) -> bool {
         self.codec.hw.is_some()
+    }
+
+    fn h265(&self) -> bool {
+        self.codec.standard() == Standard::H265
     }
 
     fn on_h265_trouble(&mut self, tell: Box<dyn Fn(H265Trouble) + Send>) {
@@ -1801,6 +1827,7 @@ pub(crate) mod tests {
     fn reset_cards() {
         HW_FAILED.store(false, Ordering::SeqCst);
         HW_FAILED_H265.store(false, Ordering::SeqCst);
+        card_wait::forget();
     }
 
     fn card_test() -> CardTest {
@@ -1926,7 +1953,7 @@ pub(crate) mod tests {
         let _turn = card_test();
         for hardware in [false, true] {
             let mut dec = H264::new(Standard::H264, hardware, None).unwrap();
-            let on_card = dec.hw().is_some() && h265_on_card();
+            let on_card = dec.hw().is_some() && h265_on_card() == H265Card::Yes;
             let told = told(&mut dec);
             for packets in [&first, &second, &first, &second] {
                 assert_eq!(pictures_by_push(&mut dec, packets, &values), [0, 1, 2, 3].map(Some), "hardware {hardware}");
@@ -1948,7 +1975,43 @@ pub(crate) mod tests {
         let told = told(&mut dec);
         assert_eq!(pictures_by_push(&mut dec, &packets, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
         assert_eq!(*told.lock().unwrap(), [H265Trouble::Card]);
-        assert!(!h265_on_card(), "this run is done with it");
+        assert_ne!(h265_on_card(), H265Card::Yes, "this run is done with it");
+        // Until someone asks for another try
+        assert!(failed(Standard::H265).load(Ordering::SeqCst));
+        h265_again();
+        assert!(!failed(Standard::H265).load(Ordering::SeqCst));
+        assert_eq!(h265_on_card() == H265Card::Yes, hardware_device().is_some() && H265_WORKS.lock().unwrap().unwrap());
+    }
+
+    #[test]
+    fn a_card_stuck_on_anything_ends_h265_from_phones_without_blaming_them() {
+        let values = [60, 90, 120, 150, 180];
+        let (Some(h264), Some(h265)) = (testenc::greys(Standard::H264, &values, 320, 240, 100), testenc::greys(Standard::H265, &values, 320, 240, 100)) else { return };
+        let _turn = card_test();
+        // One phone is in H.265 when another stream's picture gets the card stuck, and one changes to it after that
+        let mut running = H264::with_codec(Codec::video(Standard::H265, None).unwrap(), None);
+        running.codec.hw = Some(Hw::Cuda);
+        let mut later = H264::new(Standard::H264, false, None).unwrap();
+        (later.asked.0, later.codec.hw) = (true, None);
+        let (first, second) = (told(&mut running), told(&mut later));
+        running.feed(&h265[0]);
+        card_wait::set_lost();
+        assert_eq!(pictures_by_push(&mut running, &h265, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
+        assert_eq!(pictures_by_push(&mut later, &h264, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
+        assert_eq!(pictures_by_push(&mut later, &h265, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
+        assert_eq!((&*first.lock().unwrap(), &*second.lock().unwrap()), (&vec![H265Trouble::CardStuck], &vec![H265Trouble::CardStuck]));
+        h265_again();
+        assert_eq!(h265_on_card(), H265Card::No, "asking again doesn't bring a stuck card back");
+        assert!(running.hw().is_none() && later.hw().is_none());
+    }
+
+    #[test]
+    fn a_phones_h265_that_the_card_doesnt_take_back_is_given_up() {
+        let _turn = card_test();
+        let mut dec = H264::with_codec(Codec::video(Standard::H265, None).unwrap(), None);
+        let told = told(&mut dec);
+        dec.card_gone(Hw::Cuda, "a test");
+        assert_eq!(*told.lock().unwrap(), [H265Trouble::Card], "the processor would keep it for good");
     }
 
     #[test]
@@ -2125,6 +2188,38 @@ pub(crate) mod tests {
     #[test]
     fn a_card_that_stops_giving_pictures_hands_over_mid_stream() {
         fails_mid_stream(Forced::Silent);
+    }
+
+    #[test]
+    fn a_card_stuck_on_a_picture_hands_over_and_no_card_is_opened_again() {
+        fails_mid_stream(Forced::Stuck);
+        let _turn = card_test();
+        card_wait::set_lost();
+        assert!(Codec::h264(Some(HW_TYPES[0])).err().unwrap().contains("stuck"));
+    }
+
+    #[test]
+    fn a_card_stuck_on_h265_leaves_every_stream_to_the_processor() {
+        let values: Vec<u8> = (60..75).collect();
+        let (Some(h265), Some(h264)) = (testenc::greys(Standard::H265, &values, 320, 240, 5), testenc::greys(Standard::H264, &values, 320, 240, 5)) else { return };
+        let _turn = card_test();
+        let pretend = |standard| {
+            let mut codec = Codec::video(standard, None).unwrap();
+            codec.hw = Some(Hw::Cuda);
+            H264::with_codec(codec, None)
+        };
+        let (mut stuck, mut second, mut other) = (pretend(Standard::H265), pretend(Standard::H265), pretend(Standard::H264));
+        stuck.codec.forced = Some((Forced::Stuck, 5));
+        let mut shown = [0; 3];
+        for (new, old) in h265.iter().zip(&h264) {
+            for (n, (dec, packet)) in [(&mut stuck, new), (&mut second, new), (&mut other, old)].into_iter().enumerate() {
+                shown[n] += dec.feed(packet).0.is_some() as usize;
+            }
+        }
+        assert!([&stuck, &second, &other].iter().all(|dec| dec.hw().is_none()) && status().hardware_failed);
+        // The next keyframe is at most five pictures away
+        assert!(shown.iter().all(|&n| n + 5 >= values.len()), "{shown:?} of {} pictures", values.len());
+        assert!(H264::opening(Standard::H265, true, || panic!("looked for a card"), |hw| Codec::video(Standard::H265, hw), None).unwrap().hw().is_none());
     }
 
     #[test]

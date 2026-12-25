@@ -8,6 +8,8 @@ mod netfeed;
 #[cfg(ffmpeg)]
 mod rtmp;
 mod decode_card;
+#[cfg(ffmpeg)]
+mod card_wait;
 mod cut;
 pub mod frames;
 pub mod gpu;
@@ -61,6 +63,14 @@ use telescope_core::frame::Frame;
 #[cfg(ffmpeg)]
 use telescope_core::frame::PixelFormat;
 use telescope_core::media::*;
+
+/// Whether a graphics card's driver has a thread that is held for good, which a normal exit would wait for.
+pub fn driver_stopped() -> bool {
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    return card_wait::driver_stopped();
+    #[cfg(not(all(target_os = "linux", ffmpeg)))]
+    false
+}
 
 /// H.264 made with this build's encoder for tests in other crates (None where it has none): a grey square moving over a picture
 /// that changes every 6 frames, as raw packets with no delimiters.
@@ -357,11 +367,17 @@ impl Media for FfmpegMedia {
         Some(frames())
     }
 
-    fn h265_on_card(&self) -> bool {
+    fn h265_on_card(&self) -> telescope_core::media::H265Card {
         #[cfg(ffmpeg)]
-        return ffmpeg_available() && h264::h265_on_card();
-        #[cfg(not(ffmpeg))]
-        false
+        if ffmpeg_available() {
+            return h264::h265_on_card();
+        }
+        Default::default()
+    }
+
+    fn h265_again(&self) {
+        #[cfg(ffmpeg)]
+        h264::h265_again();
     }
 
     fn decoding_status(&self) -> DecodingStatus {

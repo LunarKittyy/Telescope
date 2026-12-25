@@ -10,7 +10,7 @@ use telescope_core::i18n::{number, tr, tr_ctx, Fields};
 /// Seconds the phone's reading keeps being asked for while the card is up (its own lease is longer, so one missed ask costs nothing).
 pub const ASK_MS: u64 = 3_000;
 
-/// The ids the phone's lines go by in the bottom bar.
+/// The ids the phone's lines go by in the status bar.
 pub(crate) const PIN_DELAY: &str = "stats.phone_delay";
 pub(crate) const PIN_FORMAT: &str = "stats.phone_format";
 pub(crate) const PIN_WIFI: &str = "stats.phone_wifi";

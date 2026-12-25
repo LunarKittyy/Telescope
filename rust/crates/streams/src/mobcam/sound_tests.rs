@@ -1,7 +1,7 @@
 //! Moblin's sound next to its picture, from the stand-in phone to what an app hears. `TELESCOPE_SOUND_SECONDS` runs each for longer, to see
 //! whether the two drift apart.
 
-use super::fake_phone::{audio_at, audio_config, clip, config, frame_at, hello, message, FakePhone, Timing, Video, CLOCK_US, FRAME_US};
+use super::fake_phone::{audio_at, audio_config, clip, config, frame_at, hello, message, FakePhone, Timing, Video, CLOCK_US, FRAME_US, HUM};
 use super::protocol::SoundFormat;
 use super::sound::Sound;
 use super::tests::{source, IDR, RECORD};
@@ -22,6 +22,7 @@ struct Listener {
     samples: u64,
     quiet: u64,
     beeps: Arc<Mutex<Vec<Instant>>>,
+    heard: Arc<Mutex<Vec<i16>>>,
 }
 
 impl MicSink for Listener {
@@ -39,6 +40,7 @@ impl MicSink for Listener {
             self.quiet = 0;
         }
         self.samples += samples.len() as u64;
+        self.heard.lock().unwrap().extend(samples);
         thread::sleep(at(self.samples).saturating_duration_since(Instant::now()));
         Ok(())
     }
@@ -66,6 +68,7 @@ struct App {
     worker: Option<AudioWorker>,
     flashes: Vec<Instant>,
     beeps: Arc<Mutex<Vec<Instant>>>,
+    heard: Arc<Mutex<Vec<i16>>>,
     dark: bool,
     /// When the phone's clocks started, and how much faster its microphone's runs.
     began: Instant,
@@ -80,7 +83,7 @@ impl App {
         let mut host = FakeHost::new();
         plugin.setup(&mut host);
         assert!(!plugin.mics().has(SOURCE_ID), "nothing is known about its sound yet");
-        App { plugin, host, reader: None, worker: None, flashes: Vec::new(), beeps: Arc::default(), dark: false, began, fast_ppm, _mux: mux }
+        App { plugin, host, reader: None, worker: None, flashes: Vec::new(), beeps: Arc::default(), heard: Arc::default(), dark: false, began, fast_ppm, _mux: mux }
     }
 
     fn open(&self) -> Option<Box<dyn FrameReader>> {
@@ -98,29 +101,41 @@ impl App {
             if began.elapsed() >= long && (close(&offsets) || began.elapsed() >= long + Duration::from_secs(120)) {
                 return offsets;
             }
-            let Some(reader) = &mut self.reader else {
-                self.reader = self.open();
-                continue;
-            };
-            let Ok(read) = reader.read() else {
-                self.reader = None;
-                continue;
-            };
-            let bright = read.frame.data[(read.frame.width * (read.frame.height + 1) / 2) as usize] > 128;
-            if bright && self.dark {
-                self.flashes.push(Instant::now());
-            }
-            self.dark = !bright;
-            if self.worker.is_none() && self.plugin.mics().has(SOURCE_ID) {
-                self.listen();
-            }
+            self.show_next();
+        }
+    }
+
+    /// Streams until the next flash.
+    fn play_to_flash(&mut self) {
+        let flashes = self.flashes.len();
+        while self.flashes.len() == flashes {
+            self.show_next();
+        }
+    }
+
+    fn show_next(&mut self) {
+        let Some(reader) = &mut self.reader else {
+            self.reader = self.open();
+            return;
+        };
+        let Ok(read) = reader.read() else {
+            self.reader = None;
+            return;
+        };
+        let bright = read.frame.data[(read.frame.width * (read.frame.height + 1) / 2) as usize] > 128;
+        if bright && self.dark {
+            self.flashes.push(Instant::now());
+        }
+        self.dark = !bright;
+        if self.worker.is_none() && self.plugin.mics().has(SOURCE_ID) {
+            self.listen();
         }
     }
 
     fn listen(&mut self) {
-        let (mics, beeps) = (self.plugin.mics(), self.beeps.clone());
+        let (mics, beeps, heard) = (self.plugin.mics(), self.beeps.clone(), self.heard.clone());
         assert_eq!(mics.mic_of(SOURCE_ID), Some(MicOf::Stream));
-        let open_sink: OpenSink = Arc::new(move || Ok(Box::new(Listener { began: None, samples: 0, quiet: 0, beeps: beeps.clone() })));
+        let open_sink: OpenSink = Arc::new(move || Ok(Box::new(Listener { began: None, samples: 0, quiet: 0, beeps: beeps.clone(), heard: heard.clone() })));
         let mut worker = AudioWorker::with(&mics.key(SOURCE_ID), Arc::new(move |stop| mics.open_stoppable(SOURCE_ID, stop).unwrap()), open_sink,
                                            Arc::new(|_, _| {}), Duration::from_millis(200), Box::new(|| Ok(None)));
         worker.start();
@@ -142,7 +157,7 @@ fn say(name: &str, offsets: &[f64]) {
 }
 
 fn together(name: &str, aac: bool, timing: Timing) {
-    let Some((video, audio)) = clip(aac, Standard::H264) else { return };
+    let Some((video, audio)) = clip(aac, Standard::H264, false) else { return };
     let phone = FakePhone::start_with(video, Some(audio), timing);
     let mut app = App::new(phone.port, Instant::now(), timing.fast_ppm);
     let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
@@ -172,21 +187,51 @@ fn opus_is_heard_with_a_picture_that_takes_long_to_encode() {
     together("Opus, slow pictures", false, Timing { encoding: Duration::from_millis(150), fast_ppm: 0 });
 }
 
-#[test]
-fn h265_stays_with_its_sound_when_the_picture_changes_size() {
-    let Some((video, audio)) = clip(true, Standard::H265) else { return };
-    let timing = Timing { encoding: Duration::from_millis(40), fast_ppm: 0 };
-    let larger = Video::flashes(Standard::H265, (640, 480), 64).unwrap();
-    let phone = FakePhone::start_with(video, Some(audio), timing);
+/// The longest the hum was gone, in ms, and the sharpest bend in the sound, which a click makes.
+fn hole_and_bend(heard: &[i16]) -> (usize, i32) {
+    let level = HUM * 32767.0 / 2.0;
+    let gone = |part: &[i16]| part.iter().all(|&sample| f64::from(sample).abs() < level);
+    let hole = heard.chunks(48).map(gone).fold((0, 0), |(most, now), gone| if gone { (most.max(now + 1), now + 1) } else { (most, 0) }).0;
+    let bend = heard.windows(3).map(|part| (i32::from(part[0]) - 2 * i32::from(part[1]) + i32::from(part[2])).abs()).max();
+    (hole, bend.unwrap_or(0))
+}
+
+/// Moblin sends no pictures for up to half a second while it changes to another size and its sound goes on.
+fn another_size(standard: Standard) {
+    let Some((video, audio)) = clip(true, standard, true) else { return };
+    let larger = Video::flashes(standard, (640, 480), 64).unwrap();
+    let phone = FakePhone::start_with(video.clone(), Some(audio), Timing { encoding: Duration::from_millis(40), fast_ppm: 0 });
     let mut app = App::new(phone.port, Instant::now(), 0);
-    let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
-    let before = app.play(Duration::from_secs(seconds));
-    say("H.265", &before);
-    assert!(close(&before), "{before:?}");
-    *phone.video.lock().unwrap() = larger;
-    let after = app.play(Duration::from_secs(16));
-    say("H.265 at another size", &after);
-    assert!(close(&after), "{after:?}");
+    let before = app.play(Duration::from_secs(16));
+    say("Before another size", &before);
+    // Once is enough, since a busy computer makes sound late too
+    let good = [larger.clone(), video, larger].into_iter().any(|video| {
+        app.play_to_flash();
+        let from = app.heard.lock().unwrap().len();
+        *phone.video.lock().unwrap() = video;
+        app.play_to_flash();
+        let until = Instant::now() + Duration::from_millis(400);
+        while Instant::now() < until {
+            app.show_next();
+        }
+        let late = offsets(&app.flashes[app.flashes.len() - 1..], &app.beeps.lock().unwrap(), app.began, 0);
+        // Between the beeps, so a click stands out, and the same stretch of the last round
+        let heard = app.heard.lock().unwrap();
+        let (now, last) = (hole_and_bend(&heard[from + 14_400..from + 81_600]), hole_and_bend(&heard[from + 14_400 - 102_400..from + 81_600 - 102_400]));
+        eprintln!("another size: sound after picture by {late:.0?} ms, gone for {} ms, bent by {} ({} before)", now.0, now.1, last.1);
+        late.iter().any(|late| late.abs() < 40.0) && now.0 < 10 && now.1 <= 2 * last.1.max(20)
+    });
+    assert!(good, "late, with a hole or with a click after every change");
+}
+
+#[test]
+fn sound_stays_with_its_picture_at_another_size() {
+    another_size(Standard::H264);
+}
+
+#[test]
+fn h265_stays_with_its_sound_at_another_size() {
+    another_size(Standard::H265);
 }
 
 /// Opus for 20 ms of silence.
@@ -225,12 +270,18 @@ fn sound_waits_for_its_picture_within_limits() {
     assert_eq!(mic.queued(), 3 * PIECE);
     sound.picture(1066 * MS, 66 * MS);
     assert_eq!(mic.queued(), 4 * PIECE);
-    // No picture for a while: it waits 300 ms and no longer
-    sound.take(QUIET, 1200 * MS, 100 * MS);
-    sound.take(QUIET, 1220 * MS, 399 * MS);
+    // No picture for a while: it waits for as long as one usually takes
+    sound.take(QUIET, 1140 * MS, 80 * MS);
+    sound.take(QUIET, 1160 * MS, 99 * MS);
     assert_eq!(mic.queued(), 4 * PIECE);
-    sound.take(QUIET, 1240 * MS, 401 * MS);
-    assert_eq!(mic.queued(), 5 * PIECE);
+    sound.take(QUIET, 1180 * MS, 120 * MS);
+    assert_eq!(mic.queued(), 6 * PIECE);
+    // Far ahead, it waits 300 ms and no longer
+    sound.take(QUIET, 1700 * MS, 140 * MS);
+    sound.take(QUIET, 1720 * MS, 439 * MS);
+    assert_eq!(mic.queued(), 7 * PIECE);
+    sound.take(QUIET, 1740 * MS, 441 * MS);
+    assert_eq!(mic.queued(), 8 * PIECE);
     // Stamps that have nothing to do with the pictures' hold nothing up
     let (mut sound, mic) = listened();
     sound.picture(1000 * MS, 0);

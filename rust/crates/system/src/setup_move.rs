@@ -541,13 +541,13 @@ fn ours(entry: &Path) -> io::Result<bool> {
     Ok(name.strip_prefix(update_guard::LIB_PREFIX).is_some_and(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_digit())) && entry.join("PyQt6").is_dir())
 }
 
-/// Whether everything under dir is a kind of file the ui-kit folder is made of: .slint, the .saved windows made from them, .svg, .ttf and its licence text.
+/// Whether everything under dir is a kind of file the ui-kit folder is made of: .slint, the .saved windows made from them, .svg, .png, .ttf and its licence text.
 fn only_kit_files(dir: &Path) -> io::Result<bool> {
     for e in std::fs::read_dir(dir)? {
         let path = e?.path();
         let meta = std::fs::symlink_metadata(&path)?;
         let kind = path.extension().and_then(|x| x.to_str()).unwrap_or("");
-        let fine = if meta.is_dir() { only_kit_files(&path)? } else { meta.is_file() && ["slint", "saved", "svg", "ttf", "txt"].contains(&kind) };
+        let fine = if meta.is_dir() { only_kit_files(&path)? } else { meta.is_file() && ["slint", "saved", "svg", "png", "ttf", "txt"].contains(&kind) };
         if !fine {
             return Ok(false);
         }
