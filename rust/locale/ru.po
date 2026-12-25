@@ -826,6 +826,9 @@ msgstr "Собирается из каждого изменения. Первы�
 msgid "Burst"
 msgstr "Серия"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "На"
 
@@ -1202,6 +1205,9 @@ msgstr "Нажми «Скопировать» на карточке «QR-код�
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Нажми «Начать трансляцию» в правом верхнем углу этого окна."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Выбери цвет на предпросмотре. Esc — отмена."
@@ -2052,6 +2058,9 @@ msgstr "Края"
 msgid "Edit"
 msgstr "Изменить"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Редактировать картинку"
 
@@ -2720,6 +2729,9 @@ msgstr "Скрыть из списка"
 msgid "Hide preview"
 msgstr "Скрыть предпросмотр"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "Скрыть {name} из списка"
@@ -3131,6 +3143,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3227,9 +3242,6 @@ msgstr "Большой"
 msgid "Layout"
 msgstr "Макет"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Макет {n}"
@@ -3258,6 +3270,9 @@ msgid "Left"
 msgstr "Слева"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6231,6 +6246,9 @@ msgstr "Показать все плагины"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Показывать все измеряемые показатели, включая нагрузку от каждого плагина."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Показывать на предпросмотре фокус-пикинг, зебру, ложные цвета, приборы, сетку и уровень."
 
@@ -6712,6 +6730,15 @@ msgstr "Схематичный человечек"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Последние серии еще совмещаются. Попробуй через минуту."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7738,6 +7765,9 @@ msgstr "Не удалось вернуть настройки снимка ка�
 msgid "The cameras weren't removed: {message}"
 msgstr "Камеры не убраны: {message}"
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7916,6 +7946,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Свет смешанный или цветной. Баланс белого не изменялся."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8257,9 +8290,6 @@ msgstr "Звуковой сервер не ответил (сбой pactl list).
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Трансляция с {name} неожиданно остановилась"
@@ -8340,6 +8370,9 @@ msgstr "Виртуальный микрофон перестал принима�
 
 msgid "The vision pack couldn't be installed."
 msgstr "Не удалось установить пакет Vision."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Веб-адрес, на который отправляется запрос при включении или выключении таблички"
@@ -9427,7 +9460,7 @@ msgstr "Когда начинать трансляцию автоматичес�
 msgid "When to stop streaming automatically"
 msgstr "Когда останавливать трансляцию автоматически"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10070,6 +10103,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "помощь поддержка устранение неполадок вопрос частые вопросы не работает спросить help support troubleshooting question faq problem not working stuck ask"
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr "светлые участки"
 
@@ -10385,10 +10422,6 @@ msgstr "стабильный стабильная nightly бета релиз к
 
 msgctxt "search"
 msgid "start animation loading intro warp stars space iris constellation opening transition call"
-msgstr ""
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
 msgstr ""
 
 msgctxt "search"
@@ -10836,6 +10869,10 @@ msgid_plural "{n} frames"
 msgstr[0] "{n} кадр"
 msgstr[1] "{n} кадра"
 msgstr[2] "{n} кадров"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

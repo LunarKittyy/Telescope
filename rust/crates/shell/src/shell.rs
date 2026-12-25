@@ -508,6 +508,8 @@ pub struct State {
     pub panels: Panels,
     /// The custom card order the settings file holds. The running order only follows it from the next start.
     saved_layout: Option<CardLayout>,
+    /// The parts of the bars hidden in Edit buttons (edit_buttons.rs).
+    pub hidden_parts: std::collections::BTreeSet<String>,
     /// The cards this start came up with (next_start::cards).
     pub(crate) started_with: Value,
     pub collapse: Collapsing,
@@ -515,8 +517,6 @@ pub struct State {
     /// The pins in the status bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
     pub whats_on: crate::whats_on::WhatsOn,
-    /// The person hid it (Active cards in Settings).
-    pub hides_active_cards: bool,
     /// A plugin was called since what's on was last asked for.
     pub(crate) on_stale: bool,
     pub file: ConfigFile,
@@ -687,13 +687,13 @@ impl State {
             slots: Vec::new(),
             panels: Panels::default(),
             saved_layout: None,
+            hidden_parts: Default::default(),
             started_with: Value::Null,
             start_cfg: None,
             collapse: Collapsing::default(),
             banners: Banners::default(),
             bar: crate::bar::Bar::new(),
             whats_on: Default::default(),
-            hides_active_cards: false,
             on_stale: true,
             file,
             bus,
@@ -1369,6 +1369,12 @@ impl State {
         self.saved_card_layout() != self.running_card_layout()
     }
 
+    /// Pins a readout to the bar or takes it off; pinning one that Edit buttons hid shows it again. False when nothing changed.
+    pub fn pin_to_bar(&mut self, id: &str, on: bool) -> bool {
+        let shown = self.hidden_parts.remove(&format!("{}{id}", crate::edit_buttons::PIN));
+        self.bar.pin(id, on) || shown
+    }
+
     fn apply_config(&mut self, cfg: &mut Value) {
         // Settings of a phone removed on an earlier run go before anything reads them (Connection's list says who is paired)
         let cleaned = profiles::drop_unpaired_phones(cfg);
@@ -1381,8 +1387,8 @@ impl State {
         *self.mic_only.borrow_mut() = profiles::mic_only(cfg);
         self.selected = window.selected_device.clone();
         self.bar.load(window.bar_pins.clone());
-        self.hides_active_cards = window.hides_active_cards;
         self.saved_layout = window.card_layout.clone();
+        self.hidden_parts = window.hidden_parts.clone();
         if let Some(ids) = self.bar.pins_changed() {
             self.bus.emit(Event::BarPinsChanged { pinned: ids });
         }
@@ -1895,7 +1901,7 @@ impl State {
         }
         sections.extend(self.unsaved_profiles.iter().cloned());
         sections.extend(self.profile_sections(&cfg, self.selected.as_deref()));
-        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), hides_active_cards: self.hides_active_cards, card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved() };
+        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved(), hidden_parts: self.hidden_parts.clone() };
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());

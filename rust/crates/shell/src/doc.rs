@@ -51,16 +51,22 @@ pub struct CardPlace {
 
 #[derive(Clone, Debug)]
 pub struct HeaderPlace {
+    /// The plugin and what it's called, in English: the part's id and name in Edit buttons.
+    pub name: String,
+    pub title: String,
     pub piece: Piece,
     pub right: bool,
+    /// It puts its parts in ButtonSlots itself, because it has several.
+    pub own_slots: bool,
 }
 
 /// The window's document. cards are in registration order; panels says where each one shows. editor is the joined picture's, which the Cameras window shows.
 pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], editor: Option<&Piece>) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, OnEntry, CardOrder, TopBar, Announce, Voice, StartArt } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, OnEntry, CardOrder, TopBar, Announce, Voice, StartArt, ButtonEdit, ButtonSlot, EditRoom, EditPart } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
+    out.push_str("import { EditButtons } from \"shell/edit-buttons.slint\";\n");
     out.push_str("import { CamerasDialog, CameraPlace, CameraChoice } from \"shell/cameras.slint\";\n");
     out.push_str("import { AskOver } from \"shell/ask.slint\";\n");
     let mut imported = Vec::new();
@@ -73,7 +79,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     }
     let (editor_import, editor_props, editor_element) = editor.map(handed_on).unwrap_or_default();
     out.push_str(&editor_import);
-    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Touched, Tips, Motion, CardOrder, StartArt }\n");
+    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Touched, Tips, Motion, CardOrder, StartArt, ButtonEdit }\n");
     out.push_str(&FRAME_TOP.field("three", WIDTH_THREE_COL).field("two", WIDTH_TWO_COL).field("margin_sum", MARGIN + MARGIN_RIGHT));
 
     // Column geometry for each mode, relative to the body's left edge
@@ -136,28 +142,45 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
 
     // What the header bar's pieces can give up, for deciding when its buttons drop to their icons
     let room = |name: &str| -> String {
-        let parts = headers.iter().filter(|h| h.piece.iface.outs.iter().any(|o| o == name)).map(|h| format!(" + {}.{name}", h.piece.id));
+        let parts = headers.iter().filter(|h| h.piece.iface.outs.iter().any(|o| o == name)).map(|h| {
+            let counts = if h.own_slots { String::new() } else { format!("{}-slot.counts * ", h.piece.id) };
+            format!(" + {counts}{}.{name}", h.piece.id)
+        });
         format!("0px{}", parts.collect::<String>())
     };
     out.push_str(&format!("    property <length> bar-collapse: {};\n", room("bar-collapse")));
     out.push_str(&format!("    property <length> bar-saving: start-button.bar-saving + {};\n", room("bar-saving")));
     out.push_str(&format!("    property <length> bar-give: start-button.bar-give + {};\n", room("bar-give")));
     out.push_str(&format!("    property <length> bar-label: start-button.bar-label + {};\n", room("bar-label")));
-    out.push_str(&format!("    property <length> bar-words: settings-button.word-room + plugins-button.word-room + cameras-button.word-room + {};\n", room("bar-words")));
+    out.push_str(&format!("    property <length> bar-words: settings-button.word-room + plugins-slot.counts * plugins-button.word-room + cameras-slot.counts * cameras-button.word-room + {};\n", room("bar-words")));
 
-    // What closing up the bar's gaps gains: those inside the left group, and those between the groups
-    let left = headers.iter().filter(|h| !h.right).count().saturating_sub(1);
-    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + 6 * Theme.u(2);\n"));
-    // And what closing them further gains once every button is its icon, which is the room the Plugins button takes
-    let right = headers.iter().filter(|h| h.right).count().saturating_sub(1);
-    out.push_str(&format!("    property <length> bar-tighten: {} * Theme.u(2);\n", left + right + 6));
-    // The Plugins button is 18 units and a gap of 4, so 11 gaps have to close by 2 each: these and the picker's own, or the picker gives the rest
-    out.push_str(&format!("    property <int> bar-missing: {};\n", 11usize.saturating_sub(left + right + 6 + 1)));
+    // What closing up the bar's gaps gains, what closing them further gains once every button is its icon, and the least room of what is hidden
+    for name in ["bar-squeeze", "bar-tighten", "bar-hidden"] {
+        let slots = headers.iter().filter(|h| !h.own_slots).map(|h| h.piece.id.as_str()).chain(["settings", "plugins", "cameras", "start"]).map(|id| format!(" + {id}-slot.{name}")).collect::<String>();
+        out.push_str(&format!("    property <length> {name}: {}{slots};\n", room(name)));
+    }
+    // The Plugins button is 18 units and a gap of 4, so 11 gaps have to close by 2 each: one for each part and the picker's own, or the picker gives the rest
+    out.push_str(&format!("    property <int> bar-missing: {};\n", 11usize.saturating_sub(headers.len() + 5)));
 
     // The header
     let header = |right: bool| -> String {
         headers.iter().filter(|h| h.right == right)
-            .map(|h| format!("                {} := {}C {{ y: (parent.height - self.height) / 2; }}\n", h.piece.id, h.piece.id))
+            .map(|h| {
+                let id = &h.piece.id;
+                if h.own_slots {
+                    return format!("                {id} := {id}C {{ }}\n");
+                }
+                let says = |out: &str| h.piece.iface.outs.iter().any(|o| o == out);
+                let comes = if says("part-comes-up") { format!("comes-up: {id}.part-comes-up; ") } else { String::new() };
+                let speaks = if says("part-speaks") { format!("speaks: {id}.part-speaks; ") } else { String::new() };
+                let returns = if says("part-returns") { format!("returns: {id}.part-returns; ") } else { String::new() };
+                let worded = if says("bar-collapse") { "worded: !TopBar.icons; " } else { "" };
+                // What it can still give up in a narrow bar
+                let folds: Vec<String> = [("bar-collapse", "icons"), ("bar-words", "bare")].iter().filter(|(out, _)| says(out)).map(|(out, stage)| format!("(TopBar.{stage} ? 0px : {id}.{out})")).collect();
+                let folds = if folds.is_empty() { String::new() } else { format!("folds: {}; ", folds.join(" + ")) };
+                let gap = if right { "before: Theme.u(4);" } else { "after: Theme.u(7);" };
+                format!("                {id}-slot := ButtonSlot {{ part: {}; name: {}; gone: !{id}.visible; {comes}{speaks}{returns}{worded}{folds}{gap} {id} := {id}C {{ }} }}\n", quote(&h.name), telescope_core::controls::text(&h.title))
+            })
             .collect()
     };
     let glow = cards.iter().find(|c| c.fold_key.starts_with("onboarding/")).map_or("false".into(), |c| format!("root.{}-start-next", c.piece.id));
@@ -175,7 +198,11 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     if let Some(preview) = cards.iter().find(|c| c.fold_key.starts_with("preview/")) {
         out.push_str(&PICTURE_BANNERS.field("preview", &preview.piece.id));
     }
-    out.push_str(&BODY_BOTTOM.replace("{editor}", &editor_element));
+    let clear = cards.iter().find(|c| c.fold_key.starts_with("preview/")).map_or(String::new(), |c| {
+        let p = &c.piece.id;
+        format!("        clear-x: {MARGIN}px + {p}.x;\n        clear-y: root.view-top + {p}.y;\n        clear-w: {p}.width;\n        clear-h: {p}.height;\n")
+    });
+    out.push_str(&BODY_BOTTOM.replace("{editor}", &editor_element).replace("{clear}", &clear));
     out
 }
 
@@ -457,6 +484,17 @@ export component TelescopeWindow inherits Window {
     callback order-restart;
     out property <float> order-bar-room: card-order.bar-room;
     public function open-card-order() { card-order.open(); }
+    // Edit buttons (edit-buttons.slint): the parts of the bars that are on screen, and what the person does with them
+    in property <[EditPart]> edit-parts;
+    in property <int> edit-hidden-count;
+    in property <string> edit-hidden-text;
+    callback edit-toggled(string);
+    callback edit-dragged(string, string, length);
+    callback edit-nudged(string, bool);
+    callback edit-show-all;
+    callback edit-done;
+    public function open-edit-buttons() { edit-buttons.open(); }
+    public function leave-edit-buttons() { edit-buttons.leave(); }
     callback start-clicked;
     callback settings-clicked;
     callback plugins-clicked;
@@ -557,7 +595,7 @@ export component TelescopeWindow inherits Window {
     in property <length> least-width: 560px;
     in property <length> least-height: 520px;
     // Never narrower than the header bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
-    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse + bar-tighten) - (TopBar.bare ? 0px : bar-words));
+    out property <length> narrowest: max(least-width, bar-row.min-width + bar-hidden - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse + bar-tighten) - (TopBar.bare ? 0px : bar-words));
     // What the bar needs with everything but bar-words in full. It doesn't follow what is showing, so showing less can't undo itself
     property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px) + (TopBar.icons ? bar-tighten : 0px) - (TopBar.bare ? 0px : bar-words);
     // The words on Sources, Settings, Plugins and Cameras go before anything else gives way (the half pixel keeps a rounded sum from flipping them back)
@@ -596,18 +634,18 @@ const HEADER: &str = r#"
         // Like the cards: every picture of the preview draws the whole window again
         cache-rendering-hint: true;
         background: Theme.chrome;
+        EditRoom { bar: "bar:header"; }
+        // The parts bring the gaps between them
         bar-row := HorizontalLayout {
             padding-left: {margin_left}px;
             padding-right: Theme.pad;
             padding-top: Theme.u(4);
             padding-bottom: Theme.u(4);
-            spacing: TopBar.icons ? Theme.u(2) : TopBar.short ? Theme.u(4) : Theme.u(6);
             // Every control is centred on the bar's height by a layout of its own: a y in a layout is ignored
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
                     // Header widgets keep their own width, like Qt's header row; the gap takes the rest
-                    spacing: TopBar.icons ? Theme.u(2) : TopBar.short ? Theme.u(4) : Theme.u(7);
 {left}                }
             }
             // Takes all the spare room, so nothing that can shrink grows
@@ -615,52 +653,79 @@ const HEADER: &str = r#"
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
-                    spacing: TopBar.icons ? Theme.u(2) : Theme.u(4);
 {right}                }
             }
             VerticalLayout {
                 alignment: center;
-                settings-button := HeaderIconButton {
-                    icon: Icons.v-gear;
-                    text: @tr("Settings");
-                    collapsed: TopBar.bare;
-                    tip-detail: @tr("Pick the look and language and set up keyboard shortcuts.");
-                    clicked => { root.settings-clicked(); }
+                settings-slot := ButtonSlot {
+                    part: "settings";
+                    name: @tr("Settings");
+                    stays: @tr("The way back here when the other buttons are hidden.");
+                    before: Theme.u(6);
+                    settings-button := HeaderIconButton {
+                        icon: Icons.v-gear;
+                        text: @tr("Settings");
+                        collapsed: TopBar.bare;
+                        tip-detail: @tr("Pick the look and language and set up keyboard shortcuts.");
+                        clicked => { root.settings-clicked(); }
+                    }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                plugins-button := HeaderIconButton {
-                    icon: Icons.plug;
-                    text: @tr("Plugins");
-                    collapsed: TopBar.bare;
-                    tip-detail: @tr("Add cards and features and switch off those you don't use.");
-                    clicked => { root.plugins-clicked(); }
+                plugins-slot := ButtonSlot {
+                    part: "plugins";
+                    name: @tr("Plugins");
+                    worded: !TopBar.bare;
+                    before: Theme.u(6);
+                    folds: TopBar.bare ? 0px : plugins-button.word-room;
+                    plugins-button := HeaderIconButton {
+                        icon: Icons.plug;
+                        text: @tr("Plugins");
+                        collapsed: TopBar.bare;
+                        tip-detail: @tr("Add cards and features and switch off those you don't use.");
+                        clicked => { root.plugins-clicked(); }
+                    }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                cameras-button := HeaderIconButton {
-                    icon: Icons.grid;
-                    text: @tr("Cameras");
-                    collapsed: TopBar.bare;
-                    tip-detail: @tr("Choose what goes to each virtual camera and stream several at the same time.");
-                    clicked => { root.cameras-clicked(); }
+                cameras-slot := ButtonSlot {
+                    part: "cameras";
+                    name: @tr("Cameras");
+                    worded: !TopBar.bare;
+                    before: Theme.u(6);
+                    folds: TopBar.bare ? 0px : cameras-button.word-room;
+                    cameras-button := HeaderIconButton {
+                        icon: Icons.grid;
+                        text: @tr("Cameras");
+                        collapsed: TopBar.bare;
+                        tip-detail: @tr("Choose what goes to each virtual camera and stream several at the same time.");
+                        clicked => { root.cameras-clicked(); }
+                    }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                start-button := StartButton {
-                    text: start-text;
-                    short-text: start-short;
-                    narrow: root.mode == 2;
-                    tip: start-tip;
-                    tip-detail: start-tip-detail;
-                    streaming: root.streaming;
+                start-slot := ButtonSlot {
+                    part: "start";
+                    name: root.start-text;
+                    stays: @tr("It's how you stop and how you see that you're live.");
                     shortcut: "streaming.start_stop";
-                    enabled: start-enabled;
-                    glow: {glow};
-                    clicked => { root.start-clicked(); }
+                    before: Theme.u(6);
+                    horizontal-stretch: 10000000;
+                    start-button := StartButton {
+                        text: start-text;
+                        short-text: start-short;
+                        narrow: root.mode == 2;
+                        tip: start-tip;
+                        tip-detail: start-tip-detail;
+                        streaming: root.streaming;
+                        shortcut: "streaming.start_stop";
+                        enabled: start-enabled;
+                        glow: {glow};
+                        clicked => { root.start-clicked(); }
+                    }
                 }
             }
         }
@@ -834,6 +899,23 @@ const BODY_BOTTOM: &str = r#"        }
         over-h: cameras.frame-h;
         answered(yes) => { root.slots-answered(yes); }
     }
+    edit-buttons := EditButtons {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        parts: root.edit-parts;
+        hidden-count: root.edit-hidden-count;
+        hidden-text: root.edit-hidden-text;
+        view-top: root.view-top;
+        view-height: root.view-height;
+{clear}        toggled(id) => { root.edit-toggled(id); }
+        dragged(id, what, x) => { root.edit-dragged(id, what, x); }
+        nudged(id, right) => { root.edit-nudged(id, right); }
+        show-all => { root.edit-show-all(); }
+        reorder => { root.open-card-order(); }
+        done => { root.edit-done(); }
+    }
     // Last, so a tooltip draws over everything
     TipLayer { }
     PeekLayer { }
@@ -971,7 +1053,7 @@ export component Wide inherits Rectangle {
     fn the_window_never_gets_narrower_than_its_top_bar() {
         i_slint_backend_testing::init_no_event_loop();
         let (p0, f0) = piece("p0", "plugins/a/header.slint", "Wide", WIDE_BUTTON);
-        let text = window(&[], &Panels::default(), &[HeaderPlace { piece: p0, right: true }], None);
+        let text = window(&[], &Panels::default(), &[HeaderPlace { name: "a".into(), title: "A".into(), piece: p0, right: true, own_slots: false }], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();

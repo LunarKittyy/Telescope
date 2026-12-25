@@ -703,6 +703,10 @@ pub trait FramePipeline: Send {
     }
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.
     fn forget_history(&mut self) {}
+    /// True once after pictures stopped being worked on in memory a while ago: what that freed can go back to the system.
+    fn take_freed(&mut self) -> bool {
+        false
+    }
     /// Where to count what each step costs while the stats ask for it (Timers::on); a pipeline that can't just doesn't.
     fn set_stats(&mut self, _stats: Arc<crate::stats::SourceStats>) {}
     /// Set while the first step to run does it on the graphics card: the only frames a decoder may leave on the card are the ones this wants.

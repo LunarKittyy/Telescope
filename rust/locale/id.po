@@ -824,6 +824,9 @@ msgstr "Dibuat dari setiap perubahan. Mendapat perbaikan lebih dulu tetapi kuran
 msgid "Burst"
 msgstr "Burst"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "Sebesar"
 
@@ -1200,6 +1203,9 @@ msgstr "Klik Salin pada kartu Kode QR untuk menyalin kode."
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Klik Mulai streaming di sudut kanan atas jendela ini."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klik warna pada pratinjau. Esc untuk batal."
@@ -2046,6 +2052,9 @@ msgstr "Tepi"
 msgid "Edit"
 msgstr "Edit"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Edit gambar"
 
@@ -2714,6 +2723,9 @@ msgstr "Sembunyikan dari daftar sumber"
 msgid "Hide preview"
 msgstr "Sembunyikan pratinjau"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "Sembunyikan {name} dari daftar sumber"
@@ -3119,6 +3131,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3215,9 +3230,6 @@ msgstr "Besar"
 msgid "Layout"
 msgstr "Tata letak"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Tata letak {n}"
@@ -3246,6 +3258,9 @@ msgid "Left"
 msgstr "Kiri"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6207,6 +6222,9 @@ msgstr "Tampilkan semua plugin"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Tampilkan setiap angka yang dapat diukur, termasuk beban tiap plugin."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Tampilkan focus peaking, zebra, false colour, scope, garis bantu, dan waterpas pada pratinjau."
 
@@ -6684,6 +6702,15 @@ msgstr "Orang lidi"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Masih menggabungkan bracket terakhir. Coba lagi sebentar lagi."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7704,6 +7731,9 @@ msgstr "Pengaturan foto kamera tidak dapat dipulihkan. Periksa ISO dan kecepatan
 msgid "The cameras weren't removed: {message}"
 msgstr "Kamera tidak bisa dihapus: {message}"
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7882,6 +7912,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Pencahayaan tercampur atau berwarna. White balance tidak diubah."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8221,9 +8254,6 @@ msgstr "Server suara tidak merespons (pactl list gagal)."
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Stream dari {name} berhenti secara tak terduga"
@@ -8304,6 +8334,9 @@ msgstr "Mikrofon virtual berhenti menerima audio."
 
 msgid "The vision pack couldn't be installed."
 msgstr "Paket vision tidak dapat diinstal."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Alamat web yang menerima permintaan saat tanda menjadi on air atau off air"
@@ -9391,7 +9424,7 @@ msgstr "Kapan harus mulai streaming secara otomatis"
 msgid "When to stop streaming automatically"
 msgstr "Kapan harus menghentikan streaming secara otomatis"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10032,6 +10065,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "bantuan pemecahan masalah pertanyaan masalah tidak berfungsi tanya help support troubleshooting question faq problem not working stuck ask"
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr "sorotan"
 
@@ -10347,10 +10384,6 @@ msgstr "stabil kanal rilis pengujian stable nightly beta release track builds te
 
 msgctxt "search"
 msgid "start animation loading intro warp stars space iris constellation opening transition call"
-msgstr ""
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
 msgstr ""
 
 msgctxt "search"
@@ -10792,6 +10825,10 @@ msgstr "{n} fps"
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} frame"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

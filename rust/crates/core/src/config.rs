@@ -639,6 +639,9 @@ pub struct GridCamera {
     pub name: String,
 }
 
+/// The id the status bar's active cards have among the hidden parts.
+pub const ACTIVE_CARDS: &str = "active-cards";
+
 /// What the window keeps outside the plugins' own sections, as TelescopeWindow.save_now() writes it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WindowState {
@@ -650,12 +653,12 @@ pub struct WindowState {
     /// The readouts pinned to the status bar, as (left side, right side) in the order they are drawn. None is the default pins, which
     /// a settings file doesn't spell out (so one written by the Python app, or by a version before the pins, stays as it was).
     pub bar_pins: Option<(Vec<String>, Vec<String>)>,
-    /// The status bar leaves out what is on. Written only when it does.
-    pub hides_active_cards: bool,
     /// The custom card order. None is the default order, which a settings file doesn't spell out.
     pub card_layout: Option<CardLayout>,
     /// The cameras Start starts. Empty is the selected source alone on the first virtual camera, which a settings file doesn't spell out.
     pub cameras: Vec<GridCamera>,
+    /// The buttons of the window's bars people hid in Edit buttons, by id. One that no button has now is kept, for when its plugin is back.
+    pub hidden_parts: std::collections::BTreeSet<String>,
 }
 
 impl WindowState {
@@ -675,9 +678,11 @@ impl WindowState {
             collapsed,
             output_slots,
             bar_pins: bar_pins_from(cfg.get("bar_pins")),
-            hides_active_cards: cfg.get("active_cards") == Some(&Value::Bool(false)),
             card_layout: cfg.get("card_layout").and_then(|v| serde_json::from_value(v.clone()).ok()),
             cameras: cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().filter_map(|c| serde_json::from_value(c.clone()).ok()).collect(),
+            hidden_parts: cfg.get("hidden_parts").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str)
+                // Up to 5.4 the active cards had a switch of their own
+                .chain((cfg.get("active_cards") == Some(&Value::Bool(false))).then_some(ACTIVE_CARDS)).map(str::to_string).collect(),
         }
     }
 }
@@ -748,10 +753,11 @@ pub fn merge_for_save(cfg: &mut Value, window: &WindowState, sections: &[PluginS
             map.shift_remove("bar_pins");
         }
     }
-    if window.hides_active_cards {
-        map.insert("active_cards".into(), json!(false));
+    map.shift_remove("active_cards");
+    if window.hidden_parts.is_empty() {
+        map.shift_remove("hidden_parts");
     } else {
-        map.shift_remove("active_cards");
+        map.insert("hidden_parts".into(), json!(window.hidden_parts));
     }
     match &window.card_layout {
         Some(layout) => {
@@ -941,6 +947,20 @@ mod tests {
         merge_for_save(&mut out, &w, &[PluginSection { plugin: "t".into(), device: Some("p".into()), config: json!({"k": 1}) }]);
         assert_eq!(out["devices"], json!({"p": {"plugin_configs": {"t": {"k": 1}}}}));
         assert_eq!(out["output_slots"], json!({"x": 1, "z": true}));
+    }
+
+    #[test]
+    fn active_cards_hidden_by_their_old_switch_are_a_hidden_part_now() {
+        let mut cfg = json!({"active_cards": false, "hidden_parts": ["presets", 5]});
+        let w = WindowState::from_config(&cfg);
+        assert_eq!(w.hidden_parts, [ACTIVE_CARDS, "presets"].map(str::to_string).into());
+        merge_for_save(&mut cfg, &w, &[]);
+        assert_eq!((cfg.get("active_cards"), &cfg["hidden_parts"]), (None, &json!([ACTIVE_CARDS, "presets"])));
+        for shown in [json!({}), json!({"active_cards": true}), json!({"active_cards": "no", "hidden_parts": "all"})] {
+            assert!(WindowState::from_config(&shown).hidden_parts.is_empty(), "{shown}");
+        }
+        merge_for_save(&mut cfg, &WindowState::default(), &[]);
+        assert!(cfg.get("hidden_parts").is_none());
     }
 
     #[test]

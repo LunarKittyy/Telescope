@@ -208,6 +208,9 @@ impl Entry {
 /// How many pictures' worth of RGB the shared spare pool keeps between steps.
 const SPARE_POOL_FRAMES: usize = 2;
 
+/// Frames without use after which what a stream kept in memory is let go.
+const REST_FRAMES: u32 = 300;
+
 /// Frames between two looks at what a frame costs.
 const TALLY_FRAMES: u32 = 300;
 
@@ -355,6 +358,11 @@ pub struct Pipeline {
     stats: Option<Arc<SourceStats>>,
     /// The spare buffers every CPU step of this stream draws on.
     pool: SparePool,
+    /// Frames in a row that asked for no spare buffer, and that never were in memory (nothing is left behind before the first that was).
+    spares_unused: u32,
+    off_memory: u32,
+    /// What take_freed answers next.
+    freed: bool,
     /// Whether this pipeline is counted in ON_THE_CARD.
     on_card: bool,
     /// How long the last frame spent bringing pictures down from the card.
@@ -418,7 +426,7 @@ impl Pipeline {
 
     /// One that listens to this balance instead of the app's, so tests of the card don't move each other's steps.
     pub fn with_balance(balance: Arc<Balance>) -> Pipeline {
-        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), cover: None, view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false, composed: gpu::Composed::default() };
+        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), spares_unused: 0, off_memory: u32::MAX, freed: false, on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), cover: None, view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false, composed: gpu::Composed::default() };
         // Asked before the first picture, which sizes the decoder's pool: a stream with no steps yet takes them in on the card
         pipeline.note_surface_wish();
         pipeline
@@ -476,6 +484,7 @@ impl Pipeline {
                 cpu_ns += monotonic_ns().saturating_sub(began);
             }
         }
+        let in_memory = frame.surface().is_none();
         if let Some(fps) = self.stats.as_ref().map(|s| s.target_fps()).filter(|fps| *fps > 0) {
             self.balance.set_interval(1_000_000_000 / fps as u64);
         }
@@ -679,6 +688,7 @@ impl Pipeline {
         }
         self.was_off_card = off_card;
         self.count(chain.ups, chain.downs);
+        self.note_memory(in_memory);
         self.applied = self.hiding.clone();
         self.note_surface_wish();
         span("pipeline", began);
@@ -1522,6 +1532,14 @@ impl Pipeline {
         }
     }
 
+    /// Lets go of the spare buffers once no step has asked for one in a while, so a stream that went back to the card doesn't keep them.
+    fn note_memory(&mut self, in_memory: bool) {
+        self.spares_unused = if self.pool.take_asked() { 0 } else { self.spares_unused.saturating_add(1) };
+        self.off_memory = if in_memory { 0 } else { self.off_memory.saturating_add(1) };
+        let cleared = self.spares_unused == REST_FRAMES && self.pool.clear();
+        self.freed |= cleared || self.off_memory == REST_FRAMES;
+    }
+
     fn count(&mut self, ups: u32, downs: u32) {
         transfers::frame(ups, downs);
         self.last_transfers = (ups, downs);
@@ -1829,6 +1847,10 @@ impl FramePipeline for Pipeline {
         self.balance.resumed();
         // What the last frame carried can't be vouched for after a gap or a discarded replay, so every hiding step counts as new until a frame goes through them
         self.applied = Arc::default();
+    }
+
+    fn take_freed(&mut self) -> bool {
+        std::mem::take(&mut self.freed)
     }
 
     fn set_stats(&mut self, stats: Arc<SourceStats>) {
@@ -2437,6 +2459,28 @@ pub(crate) mod tests {
         p.process(grey(256, 256, 1), &NoContext);
         let cap = SPARE_POOL_FRAMES * 256 * 256 * 3;
         assert!(p.pool.bytes() > 0 && p.pool.bytes() <= cap, "{} of {cap}", p.pool.bytes());
+    }
+
+    #[test]
+    fn spare_buffers_nobody_asks_for_any_more_are_let_go() {
+        struct Draws;
+        impl CpuStep for Draws {
+            fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {
+                telescope_core::image::keep_bytes(telescope_core::image::spare_bytes(60_000));
+            }
+        }
+        let mut p = Pipeline::new();
+        p.set_steps(vec![step("a", FrameStage::Effects, Draws)]);
+        for _ in 0..=REST_FRAMES {
+            p.process(grey(256, 256, 1), &NoContext);
+        }
+        assert!(p.pool.bytes() > 0 && !p.take_freed(), "kept while a step uses them");
+        p.set_steps(Vec::new());
+        for _ in 0..REST_FRAMES {
+            p.process(grey(256, 256, 1), &NoContext);
+        }
+        assert_eq!(p.pool.bytes(), 0);
+        assert!(p.take_freed() && !p.take_freed(), "told once");
     }
 
     const INVERT: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { let c = sample(uv); return vec4<f32>(1.0 - c.rgb, 1.0); }";
