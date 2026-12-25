@@ -117,6 +117,16 @@ fn show(r: &Rig, n: usize) {
     r.until("it's shown", |r| r.shown() == Some(id(n)));
 }
 
+/// A property of the Camera card's. A wait asks these first, since every look of `find` writes dozens of lines to the test's log.
+fn card(r: &Rig, name: &str) -> String {
+    format!("p{}-{name}", r.w.state.borrow().index("camera_control").unwrap())
+}
+
+/// Whether the card has these controls of the camera's own, and the torch or not.
+fn offers(r: &Rig, own: &[&str], torch: bool) -> bool {
+    r.rows(&card(r, "own-rows")).iter().map(|row| row["label"].as_str()).eq(own.iter().copied()) && r.flag(&card(r, "has-torch")) == torch
+}
+
 fn find(r: &Rig, label: &str) -> Option<ElementHandle> {
     offscreen::redraw(r.w.ui.window());
     ElementHandle::find_by_accessible_label(&r.w.ui, label).next()
@@ -155,10 +165,10 @@ fn the_window_follows_cameras_that_differ_change_and_wait() {
 
     // Someone changes the lens
     show(&r, 1);
-    r.until("the second lens", |r| find(r, "Macro").is_some() && find(r, "Torch").is_none());
+    r.until("the second lens", |r| offers(r, &["Macro"], false) && find(r, "Macro").is_some() && find(r, "Torch").is_none());
     assert_eq!(zoom(&r), 1.0);
     shot(&r, "swap");
-    r.until("the first lens", |r| find(r, "Macro").is_none() && find(r, "Torch").is_some());
+    r.until("the first lens", |r| offers(r, &[], true) && find(r, "Macro").is_none() && find(r, "Torch").is_some());
 
     // The key goes in on the card
     r.w.open_cameras();
@@ -166,7 +176,7 @@ fn the_window_follows_cameras_that_differ_change_and_wait() {
     assert_eq!(r.rows("camera-places")[3]["problem"], "Enter the camera's key on the Camera card");
     shot(&r, "cameras");
     show(&r, 3);
-    r.until("the field", |r| find(r, "Key").is_some());
+    r.until("the field", |r| r.flag(&card(r, "needs-key")) && find(r, "Key").is_some());
     shot(&r, "locked");
     let field = |r: &Rig| ElementHandle::find_by_accessible_label(&r.w.ui, "Key").find(|e| e.accessible_role() == Some(AccessibleRole::TextInput));
     field(&r).expect("the field").set_accessible_value("cat");
