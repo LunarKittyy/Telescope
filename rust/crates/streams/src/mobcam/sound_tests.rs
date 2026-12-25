@@ -120,10 +120,15 @@ impl App {
     /// Streams for `long`, or up to two minutes more until sound and picture are close, since a busy computer leaves the sound late for a few
     /// seconds. Gives how much later than its flash each beep since then was heard, in ms.
     fn play(&mut self, long: Duration) -> Vec<f64> {
+        self.play_until(long, close)
+    }
+
+    /// The same up to when the offsets are `good`.
+    fn play_until(&mut self, long: Duration, good: impl Fn(&[f64]) -> bool) -> Vec<f64> {
         let (began, first) = (Instant::now(), self.flashes.len());
         loop {
             let offsets = offsets(&self.flashes[first..], &self.beeps.lock().unwrap(), self.began, self.fast_ppm);
-            if began.elapsed() >= long && (close(&offsets) || began.elapsed() >= long + Duration::from_secs(120)) {
+            if began.elapsed() >= long && (good(&offsets) || began.elapsed() >= long + Duration::from_secs(120)) {
                 return offsets;
             }
             self.show_next();
@@ -223,19 +228,46 @@ fn hole_and_bend(heard: &[i16]) -> (usize, i32) {
     (hole, bend.unwrap_or(0))
 }
 
+/// Notes how long the computer keeps this program waiting, by a thread that sleeps a few milliseconds at a time.
+struct Stalls(Arc<Mutex<Duration>>);
+
+impl Stalls {
+    fn watch() -> Stalls {
+        let longest = Arc::new(Mutex::new(Duration::ZERO));
+        let noted = Arc::downgrade(&longest);
+        thread::spawn(move || {
+            const NAP: Duration = Duration::from_millis(5);
+            while noted.strong_count() > 0 {
+                let began = Instant::now();
+                thread::sleep(NAP);
+                let Some(longest) = noted.upgrade() else { return };
+                let mut longest = longest.lock().unwrap();
+                *longest = longest.max(began.elapsed().saturating_sub(NAP));
+            }
+        });
+        Stalls(longest)
+    }
+
+    fn longest(&self) -> Duration {
+        *self.0.lock().unwrap()
+    }
+}
+
 /// Moblin sends no pictures for up to half a second while it changes to another size and its sound goes on.
 fn another_size(standard: Standard) {
     let Some((video, audio)) = clip(true, standard, true, 1) else { return };
     let larger = Video::flashes(standard, (640, 480), 32, 1).unwrap();
     let phone = FakePhone::start_with(video.clone(), Some(audio), Timing { encoding: Duration::from_millis(40), fast_ppm: 0 });
     let mut app = App::new(phone.port, Instant::now(), 0);
-    let before = app.play(Duration::ZERO);
-    say("Before another size", &before);
-    // Once is enough, since a busy computer makes sound late too
-    let good = [larger.clone(), video, larger].into_iter().any(|video| {
+    say("Before another size", &app.play(Duration::ZERO));
+    // Once is enough, since a busy computer makes sound late too. A failed try while the computer stood still says nothing about Telescope
+    let (started, mut failed) = (Instant::now(), 0);
+    for size in [&larger, &video].into_iter().cycle() {
+        // Late sound catches up a little at a time while nobody pauses, and has to before a try
+        app.play_until(Duration::ZERO, |offsets| offsets.last().is_some_and(|late| late.abs() < 30.0));
         app.play_to_flash();
-        let from = app.heard.lock().unwrap().len();
-        *phone.video.lock().unwrap() = video;
+        let (from, stalls) = (app.heard.lock().unwrap().len(), Stalls::watch());
+        *phone.video.lock().unwrap() = size.clone();
         app.play_to_flash();
         let until = Instant::now() + Duration::from_millis(400);
         while Instant::now() < until {
@@ -243,12 +275,18 @@ fn another_size(standard: Standard) {
         }
         let late = offsets(&app.flashes[app.flashes.len() - 1..], &app.beeps.lock().unwrap(), app.began, 0);
         // Between the beeps, so a click stands out, and the same stretch of the last round, a loop of 51,200 samples earlier
-        let heard = app.heard.lock().unwrap();
-        let (now, last) = (hole_and_bend(&heard[from + 14_400..from + 45_600]), hole_and_bend(&heard[from + 14_400 - 51_200..from + 45_600 - 51_200]));
-        eprintln!("another size: sound after picture by {late:.0?} ms, gone for {} ms, bent by {} ({} before)", now.0, now.1, last.1);
-        late.iter().any(|late| late.abs() < 40.0) && now.0 < 10 && now.1 <= 2 * last.1.max(20)
-    });
-    assert!(good, "late, with a hole or with a click after every change");
+        let (now, last) = {
+            let heard = app.heard.lock().unwrap();
+            (hole_and_bend(&heard[from + 14_400..from + 45_600]), hole_and_bend(&heard[from + 14_400 - 51_200..from + 45_600 - 51_200]))
+        };
+        let stall = stalls.longest();
+        eprintln!("another size: sound after picture by {late:.0?} ms, gone for {} ms, bent by {} ({} before), the computer stood still for {stall:.0?}", now.0, now.1, last.1);
+        if late.iter().any(|late| late.abs() < 40.0) && now.0 < 10 && now.1 <= 2 * last.1.max(20) {
+            return;
+        }
+        failed += u32::from(stall < Duration::from_millis(40));
+        assert!(failed < 3 && started.elapsed() < Duration::from_secs(120), "late, with a hole or with a click after every change");
+    }
 }
 
 #[test]
