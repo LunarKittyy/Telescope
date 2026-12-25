@@ -367,6 +367,19 @@ impl Media for FfmpegMedia {
         Some(frames())
     }
 
+    fn h265_on_card(&self) -> telescope_core::media::H265Card {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return h264::h265_on_card();
+        }
+        Default::default()
+    }
+
+    fn h265_again(&self) {
+        #[cfg(ffmpeg)]
+        h264::h265_again();
+    }
+
     fn decoding_status(&self) -> DecodingStatus {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {

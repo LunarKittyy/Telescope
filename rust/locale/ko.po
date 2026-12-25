@@ -357,6 +357,9 @@ msgstr "다른 앱을 사용 중일 때도 작동해요"
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "항상 렌즈 왜곡을 보정해요."
 
@@ -586,6 +589,9 @@ msgstr "자동"
 
 msgid "Automatic adjustments"
 msgstr "자동 조정"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "자동은 시스템이 고른 것을 따라요. 시스템이 잘못 고르면 여기에서 그래픽 카드를 고르세요. 변경 사항은 다시 시작한 후에 적용돼요."
@@ -2649,12 +2655,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "이 휴대폰에서 {size}의 H.264로 인해 카메라가 중지됨"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "휴대폰의 하드웨어 인코더를 통한 H.264로, 무겁게 모드보다 데이터 사용량이 훨씬 적어요."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "이 휴대폰에서는 {size}에서 H.264를 사용할 수 없음"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3376,6 +3388,9 @@ msgstr "가볍게"
 msgctxt "camera section"
 msgid "Light"
 msgstr "조명"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "'가볍게' 형식이 필요해요. '무겁게' 형식은 참조할 키프레임 없이 전체 화면을 전송해요."
@@ -7872,6 +7887,9 @@ msgstr "사진이 저장되는 폴더 경로예요."
 msgid "The graphics card"
 msgstr "그래픽 카드"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "그래픽 카드가 바빠요"
 
@@ -8077,6 +8095,12 @@ msgstr "휴대폰에서 사진을 촬영하는 데 시간이 너무 오래 걸�
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "휴대폰의 H.264 인코더가 중지됨"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "휴대폰의 Wi-Fi 신호가 약해요. 라우터 가까이로 이동하거나 케이블을 연결하는 것이 가장 효과적이에요."
@@ -8545,6 +8569,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "이 컴퓨터가 현재 네트워크에 연결되어 있지 않아요. USB로 페어링하세요."
+
+msgid "This computer was too slow for H.265"
+msgstr ""
 
 msgid "This counts for every camera."
 msgstr ""
@@ -9167,6 +9194,9 @@ msgstr "줌 사용"
 msgid "Use {phone} over the cable?"
 msgstr "케이블로 {phone}을(를) 사용할까요?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "adb 사용 중"
 
@@ -9229,6 +9259,9 @@ msgstr "생동감"
 
 msgid "Video"
 msgstr "비디오"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "노출하는 동안 영상 일시 중지"
@@ -9475,6 +9508,9 @@ msgstr "미리보기에 표시할 스코프를 선택해요."
 
 msgid "Which source to stream from"
 msgstr "스트리밍할 소스"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "띠가 지나가는 방향이에요."
@@ -10070,6 +10106,10 @@ msgstr "GPU 그래픽 카드 엔비디아 AMD 인텔 내장 외장 노트북 하
 
 msgid "green"
 msgstr "초록색"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "수동으로 고정됨"
@@ -11701,6 +11741,9 @@ msgstr "∞"
 
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "영상 통화처럼 휴대폰의 하드웨어 인코더를 사용하는 H.264예요."
+
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "휴대폰의 하드웨어 인코더를 통한 H.264로, 무겁게 모드보다 데이터 사용량이 훨씬 적어요."
 
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. 이 컴퓨터에 PyAV가 필요해요(pip install av)."

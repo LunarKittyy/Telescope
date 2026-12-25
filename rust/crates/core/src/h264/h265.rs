@@ -67,7 +67,20 @@ pub(super) fn sps_info(escaped: &[u8]) -> Option<SpsInfo> {
     if luma > 8 || other > 8 {
         return None;
     }
-    Some(SpsInfo { width, height, depth: 8 + luma.max(other), chroma })
+    Some(SpsInfo { width, height, depth: 8 + luma.max(other), chroma, reorder: reorder(&mut bits, sub_layers) })
+}
+
+/// How many pictures the whole stream may have out of order, read on from after the bit depths.
+fn reorder(bits: &mut Bits, sub_layers: u32) -> Option<u32> {
+    bits.ue()?;
+    let each = bits.read(1)? != 0;
+    let mut most = 0;
+    for _ in 0..if each { sub_layers + 1 } else { 1 } {
+        bits.ue()?;
+        most = bits.ue()?;
+        bits.ue()?;
+    }
+    Some(most)
 }
 
 /// The 88 bits of a profile, tier and its flags.

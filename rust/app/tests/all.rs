@@ -66,6 +66,7 @@ mod outside_changes;
 mod pan_lens_shots;
 mod peek_cards;
 mod phone_auto_rotate;
+mod phone_h265;
 mod phone_mic;
 mod phone_texts;
 mod photos_per_phone;

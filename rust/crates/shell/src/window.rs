@@ -2382,6 +2382,8 @@ impl Window {
             Effect::PhoneControl { source_id, body } => self.phone_control(source_id.as_deref(), &body),
             Effect::RequestPhoneState { source_id } => self.request_phone_state(source_id.as_deref()),
             Effect::Packets(makers) => self.change_packets(makers),
+            Effect::H265Again(id) => self.h265_again(&id),
+            Effect::H265Setting => self.h265_setting(),
             Effect::Quit(reason) => self.quit(&reason),
             Effect::Restart => {
                 self.restart_app();

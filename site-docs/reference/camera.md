@@ -164,6 +164,13 @@ Hardware acceleration
   Any graphics card on Windows. VA-API or NVIDIA's CUDA on Linux. It's on by default on Linux with VA-API and off everywhere else. If the card falls behind, Telescope decodes on the processor for a few minutes and then tries the card again.
   {% </fold> %}
 
+{% <upcoming version="5.5.0"> %}
+Light format
+: **Automatic** starts every stream in H.264 and changes to H.265 when the bitrate is low for the size: on slow Wi-Fi, at 4K and 60 fps, or with a low bitrate you picked. The picture is sharper at the same bitrate then. **Always H.264** turns it off.
+
+  The phone needs Android 10 or newer and an H.265 encoder. The computer needs a graphics card that decodes H.265, with **Hardware acceleration** on. If H.265 fails or runs late, the stream returns to H.264. That phone gets H.265 again a day later, after another failure a week later, then once a month. **Try again** under **Adjusting** in the header bar skips the wait.
+{% </upcoming> %}
+
 Graphics card
 : Picks which card Telescope uses, after a restart. **Automatic** follows the system.
 

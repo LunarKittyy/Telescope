@@ -357,6 +357,9 @@ msgstr "Работает, даже когда открыто другое при
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "Всегда исправлять искажения объектива."
 
@@ -588,6 +591,9 @@ msgstr "Автоматически"
 
 msgid "Automatic adjustments"
 msgstr "Автоматические корректировки"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "«Автоматически» выбирает то, что выбрала система. Выбери видеокарту здесь, если система выбрала не ту. Изменение применится после перезапуска."
@@ -2655,12 +2661,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "H.264 при {size} привел к остановке камеры на этом телефоне"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "Сжатие H.264 аппаратным кодировщиком телефона; передает намного меньше данных, чем «Тяжелый»."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "H.264 недоступен при {size} на этом телефоне"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3388,6 +3400,9 @@ msgstr "Легкий"
 msgctxt "camera section"
 msgid "Light"
 msgstr "Освещение"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "Требуется формат «Легкий». В формате «Тяжелый» передаются полные картинки без ключевых кадров для обработки."
@@ -7906,6 +7921,9 @@ msgstr "Путь к папке, в которую сохраняются фот�
 msgid "The graphics card"
 msgstr "Видеокарта"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "Видеокарта занята"
 
@@ -8111,6 +8129,12 @@ msgstr "Съемка фото на телефоне заняла слишком 
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "Кодировщик H.264 на телефоне остановился"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "Сигнал Wi-Fi у телефона слабый. Лучше всего подойти ближе к роутеру или подключить кабель."
@@ -8581,6 +8605,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Этот компьютер сейчас не в сети. Выполни подключение по USB."
+
+msgid "This computer was too slow for H.265"
+msgstr ""
 
 msgid "This counts for every camera."
 msgstr ""
@@ -9203,6 +9230,9 @@ msgstr "Использовать зум"
 msgid "Use {phone} over the cable?"
 msgstr "Использовать {phone} через кабель?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "Используется adb"
 
@@ -9265,6 +9295,9 @@ msgstr "Сочность"
 
 msgid "Video"
 msgstr "Видео"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "Видео на паузе на время экспозиции"
@@ -9511,6 +9544,9 @@ msgstr "Какой прибор отображается на предпросм
 
 msgid "Which source to stream from"
 msgstr "Из какого источника транслировать"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "В каком направлении идут полосы."
@@ -10108,6 +10144,10 @@ msgstr "gpu видеокарта nvidia amd intel встроенная диск�
 
 msgid "green"
 msgstr "зеленый"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "закреплено специально"
@@ -11757,6 +11797,9 @@ msgstr "∞"
 
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "H.264 с аппаратного кодировщика телефона, как в видеозвонках."
+
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "Сжатие H.264 аппаратным кодировщиком телефона; передает намного меньше данных, чем «Тяжелый»."
 
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. Требуется PyAV на этом компьютере (pip install av)."
