@@ -87,6 +87,12 @@ fn env() -> Env {
     env_with(vec![cam()])
 }
 
+/// An idle sender's last picture goes out again after a tenth of a second.
+fn quickly(env: Env) -> Env {
+    assert_eq!(std::mem::replace(&mut *env.plugin.shared.keep_alive.lock().unwrap(), Duration::from_millis(100)), Duration::from_secs(1));
+    env
+}
+
 fn pick(env: &mut Env, key: Option<&str>) {
     let source_id = key.map(|k| format!("{SOURCE_PREFIX}{k}")).unwrap_or_default();
     env.plugin.on_event(&mut env.host, &Event::SourceSelected { source_id });
@@ -313,7 +319,7 @@ fn pictures_come_no_faster_than_the_frame_rate() {
 
 #[test]
 fn an_idle_sender_gets_its_last_picture_sent_again() {
-    let env = env();
+    let env = quickly(env());
     env.backend.script.lock().unwrap().push(Ok(Some(picture(4, 2, "RGBA", [9, 9, 9, 9]))));
     let mut feed = open(&env);
     let first = feed.read().unwrap();
@@ -340,7 +346,7 @@ fn a_new_size_is_reported_and_packets_carry_it() {
 
 #[test]
 fn a_reader_that_gets_stuck_says_so_in_the_row_and_says_ok_again_when_it_recovers() {
-    let mut env = env();
+    let mut env = quickly(env());
     pick(&mut env, Some("Cam"));
     stream(&mut env, "Cam");
     env.backend.script.lock().unwrap().push(Ok(Some(picture(2, 2, "RGBA", [0; 4]))));
@@ -592,7 +598,7 @@ fn a_broken_packet_of_planes_gives_no_frame() {
 
 #[test]
 fn a_feed_carries_planes_and_sends_them_again_when_the_sender_is_idle() {
-    let env = env();
+    let env = quickly(env());
     let planar = planes_of(&colourful(5, 3));
     env.backend.script.lock().unwrap().push(Ok(Some(planar.clone())));
     let mut feed = open(&env);

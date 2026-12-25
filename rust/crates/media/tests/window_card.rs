@@ -20,6 +20,7 @@ impl log::Log for Listener {
 
 /// Shapes with holes are counted into the stencil buffer first, which never looks at the reference value.
 #[test]
+#[allow(clippy::disallowed_methods)] // no window here to wait for
 fn counting_into_the_stencil_buffer_is_fine_with_validation() {
     log::set_logger(&Listener).unwrap();
     log::set_max_level(log::LevelFilter::Error);

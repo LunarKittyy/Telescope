@@ -57,7 +57,7 @@ impl MicHost for TestHost {
     fn focused_source_id(&self) -> Option<String> {
         self.shown.clone()
     }
-    fn is_streaming_from(&self, _source_id: Option<&str>) -> bool {
+    fn is_up(&self, _source_id: Option<&str>) -> bool {
         !self.not_streaming
     }
     fn stream_count(&self) -> u32 {

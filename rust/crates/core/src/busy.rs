@@ -1,5 +1,6 @@
 //! Work on other threads that the process mustn't end in the middle of: held while it runs, waited for (never for long) at the end.
-use std::sync::{Condvar, Mutex};
+use std::cell::Cell;
+use std::sync::{Condvar, Mutex, RwLock};
 use std::time::Duration;
 
 /// Threads that may be using the graphics card: a process that ends under one can crash in the card's driver.
@@ -41,9 +42,52 @@ impl Drop for Held {
     }
 }
 
+/// Shared by everything that sends the card work, held alone by a window that is setting itself up on it.
+static SENDING: RwLock<()> = RwLock::new(());
+
+thread_local! {
+    /// This thread has its turn, so what is called back from inside it doesn't wait for another.
+    static IN_TURN: Cell<bool> = const { Cell::new(false) };
+}
+
+struct Turn;
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        IN_TURN.set(false);
+    }
+}
+
+fn in_turn<G, T>(take: impl FnOnce() -> G, work: impl FnOnce() -> T) -> T {
+    if IN_TURN.get() {
+        return work();
+    }
+    let _held = take();
+    IN_TURN.set(true);
+    let _turn = Turn;
+    work()
+}
+
+/// Sends the card work, once no window is setting itself up on it.
+pub fn sending_to_card<T>(send: impl FnOnce() -> T) -> T {
+    in_turn(|| SENDING.read().unwrap_or_else(|e| e.into_inner()), send)
+}
+
+/// Sets a window up on the card while nothing sends it work: wgpu gives up on the window otherwise (upstream-bugs.md, "wgpu gives up on a window").
+pub fn alone_on_card(set_up: &mut dyn FnMut()) {
+    in_turn(|| SENDING.write().unwrap_or_else(|e| e.into_inner()), set_up)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_turn_inside_a_turn_waits_for_nothing() {
+        let mut ran = false;
+        alone_on_card(&mut || sending_to_card(|| alone_on_card(&mut || ran = true)));
+        assert!(ran && !IN_TURN.get());
+    }
 
     #[test]
     fn the_end_waits_for_what_is_held_and_only_so_long() {

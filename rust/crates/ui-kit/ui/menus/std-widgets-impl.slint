@@ -86,6 +86,8 @@ export component PopupMenuImpl inherits Window {
                     wrap-at: widest.preferred-width > root.most - Theme.u(13) ? root.most - Theme.u(13) : 0px;
                     preferred-width: (self.wrap-at > 0px ? self.wrap-at : widest.preferred-width) + Theme.u(8);
                     title: entry.title;
+                    // Slint's MenuItem can't say so itself, which leaves its words
+                    danger: entry.title == @tr("Remove") || entry.title == @tr("Delete");
                     separator: entry.is-separator;
                     enabled: entry.enabled;
                     current: root.current == i;

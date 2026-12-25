@@ -5,6 +5,7 @@
 
 use crate::pool::Pool;
 use crate::transfers;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -12,6 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use telescope_core::gpu_marker::{self, Card};
 use telescope_core::gpu_pick::{self, Api, Candidate, Kind};
 use telescope_core::frame::{Frame, PersonCut, PixelFormat, ShaderStep};
+use telescope_core::person_cut::Area;
 use telescope_core::image::{spare_bytes, spare_room};
 use telescope_core::orientation::unturned;
 use telescope_core::shader;
@@ -65,6 +67,8 @@ const WHOLE_TRIAL_APART: std::time::Duration = std::time::Duration::from_millis(
 mod tint;
 #[path = "gpu_fit.rs"]
 mod fit;
+#[path = "gpu_turns.rs"]
+mod turns;
 #[path = "gpu_person.rs"]
 mod person;
 #[path = "gpu_compose.rs"]
@@ -108,6 +112,44 @@ pub(crate) enum Fault {
 // wgpu compares devices by id alone, and two instances hand out the same ids, so each connection gets its own number
 static NEXT_SERIAL: AtomicU64 = AtomicU64::new(1);
 
+thread_local! {
+    /// The first error of each `CardErrors` that is catching on this thread, the innermost last.
+    static CAUGHT: RefCell<Vec<Option<String>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// One wait with a time limit. wgpu before 31 panics when another thread cleans up the last finished work right after the time ran out, which is only a wait that has to go on.
+fn wait_once(wait: impl FnOnce() -> Result<wgpu::PollStatus, wgpu::PollError>) -> Result<wgpu::PollStatus, wgpu::PollError> {
+    catch_unwind(AssertUnwindSafe(wait)).unwrap_or_else(|panic| match panic.downcast_ref::<String>() {
+        Some(said) if said.starts_with("If the queue is empty, the current submission index") => Err(wgpu::PollError::Timeout),
+        _ => std::panic::resume_unwind(panic),
+    })
+}
+
+/// Catches what the card refuses on this thread until it goes. wgpu's own error scopes keep an entry for every thread that ever used one, and each stream has new threads.
+struct CardErrors(());
+
+impl CardErrors {
+    fn catch() -> CardErrors {
+        CAUGHT.with_borrow_mut(|c| c.push(None));
+        CardErrors(())
+    }
+
+    /// Keeps the error for whoever is catching on this thread; false when nobody is.
+    fn take(e: &wgpu::Error) -> bool {
+        CAUGHT.with_borrow_mut(|c| c.last_mut().map(|first| { first.get_or_insert_with(|| e.to_string()); }).is_some())
+    }
+
+    fn first(self) -> Option<String> {
+        CAUGHT.with_borrow_mut(|c| c.last_mut().and_then(Option::take))
+    }
+}
+
+impl Drop for CardErrors {
+    fn drop(&mut self) {
+        CAUGHT.with_borrow_mut(|c| c.pop());
+    }
+}
+
 pub struct Gpu {
     serial: u64,
     device: wgpu::Device,
@@ -127,6 +169,8 @@ pub struct Gpu {
     linear: wgpu::Sampler,
     /// Stands in for planes a format doesn't have.
     blank: wgpu::TextureView,
+    /// And where a texture with layers is bound but not read.
+    blank_layers: wgpu::TextureView,
     pool: Mutex<Pool<(u32, u32, wgpu::TextureFormat), wgpu::Texture>>,
     /// The tint shader's pipelines (gpu_tint.rs), built when a picture is first tinted.
     tint_kit: Mutex<Option<Arc<tint::Kit>>>,
@@ -176,6 +220,14 @@ fn tex_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
             multisampled: false,
         },
         count: None,
+    }
+}
+
+/// A texture with layers.
+fn layers_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false },
+        ..tex_entry(binding)
     }
 }
 
@@ -371,6 +423,11 @@ impl Gpu {
         }).clone()
     }
 
+    /// Lets go of the shared connection; streams that run keep theirs and the next one opens it again.
+    pub fn unshare() {
+        *SHARED_GPU.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
     /// Use the window's connection for new pipelines; existing streams keep their own device. Not when the pipeline wants another API on this
     /// card (Intel in Windows: the window draws on Vulkan, the pipeline opens its own DX12 device to share decoded pictures on the card).
     pub fn share_with_streams(gpu: Arc<Gpu>) {
@@ -450,7 +507,7 @@ impl Gpu {
 
     fn on(device: wgpu::Device, queue: wgpu::Queue, adapter_name: String, wait_limit: std::time::Duration) -> Gpu {
         // Without this a mistake in a plugin's shader that slips past the checks would end the app
-        device.on_uncaptured_error(Arc::new(|e: wgpu::Error| log::error!("Graphics card error: {e}")));
+        device.on_uncaptured_error(Arc::new(|e: wgpu::Error| if !CardErrors::take(&e) { log::error!("Graphics card error: {e}") }));
 
         let convert_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("convert"),
@@ -470,9 +527,9 @@ impl Gpu {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let blank = device.create_texture(&wgpu::TextureDescriptor {
+        let blank = |layers| device.create_texture(&wgpu::TextureDescriptor {
             label: Some("blank"),
-            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: layers },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -480,6 +537,7 @@ impl Gpu {
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         }).create_view(&Default::default());
+        let (blank, blank_layers) = (blank(1), blank(2));
         let lost = Arc::new(AtomicBool::new(false));
         let flag = lost.clone();
         device.set_device_lost_callback(move |reason, why| {
@@ -502,6 +560,7 @@ impl Gpu {
             frame_layout,
             linear,
             blank,
+            blank_layers,
             pool: Mutex::new(Pool::new(POOL_BUDGET)),
             tint_kit: Mutex::default(),
             fit_kit: OnceLock::new(),
@@ -648,9 +707,8 @@ impl Gpu {
 
     /// Runs work that sends pictures to the card with the card's errors caught: a refused allocation or write comes out as an error, not only a line in the log with the card's old contents left to be used.
     fn scoped<T>(&self, work: impl FnOnce() -> T) -> Result<T, String> {
-        let scopes: Vec<_> = [wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::Validation].into_iter().map(|f| self.device.push_error_scope(f)).collect();
+        let errors = CardErrors::catch();
         let out = work();
-        let errors: Vec<String> = scopes.into_iter().rev().filter_map(|scope| pollster::block_on(scope.pop())).map(|e| e.to_string()).collect();
         match errors.first() {
             Some(first) => Err(format!("the card refused a picture ({first})")),
             None => Ok(out),
@@ -876,7 +934,7 @@ impl Gpu {
             }, t.size());
         }
         // A refused submission leaves a reused buffer holding another picture, so every error from here on is caught and the buffer isn't kept
-        let scopes: Vec<_> = [wgpu::ErrorFilter::OutOfMemory, wgpu::ErrorFilter::Internal, wgpu::ErrorFilter::Validation].into_iter().map(|f| self.device.push_error_scope(f)).collect();
+        let errors = CardErrors::catch();
         #[cfg(test)]
         let fault = self.fault();
         #[cfg(test)]
@@ -884,7 +942,7 @@ impl Gpu {
             enc.copy_buffer_to_buffer(&buf, 0, &buf, 0, Some(size));
         }
         let began = monotonic_ns();
-        let index = self.queue.submit([enc.finish()]);
+        let index = self.submit([enc.finish()]);
         span("submit", began);
         let began = monotonic_ns();
         let slice = buf.slice(..);
@@ -905,7 +963,6 @@ impl Gpu {
         if matches!(fault, Some(Fault::Lost)) {
             self.lost.store(true, Ordering::SeqCst);
         }
-        let errors: Vec<String> = scopes.into_iter().rev().filter_map(|scope| pollster::block_on(scope.pop())).map(|e| e.to_string()).collect();
         if let Some(first) = errors.first() {
             return Err(format!("the card refused the readback ({first})"));
         }
@@ -956,7 +1013,7 @@ impl Gpu {
                 return Err("stopped while waiting for the graphics card".into());
             }
             let slice = until.saturating_duration_since(std::time::Instant::now()).min(WAIT_SLICE);
-            match self.device.poll(wgpu::PollType::Wait { submission_index: Some(index.clone()), timeout: Some(slice) }) {
+            match wait_once(|| self.device.poll(wgpu::PollType::Wait { submission_index: Some(index.clone()), timeout: Some(slice) })) {
                 Ok(_) => return Ok(()),
                 Err(wgpu::PollError::Timeout) if !until.saturating_duration_since(std::time::Instant::now()).is_zero() => {}
                 Err(e) => return Err(e.to_string()),
@@ -1062,7 +1119,7 @@ impl Gpu {
             };
             let mut release = self.device.create_command_encoder(&Default::default());
             crate::vaapi_import::Surface::ownership(&self.device, &mut release, &planes, false)?;
-            let index = self.queue.submit([acquire.finish(), enc.finish(), release.finish()]);
+            let index = self.submit([acquire.finish(), enc.finish(), release.finish()]);
             // Keep both the decoder's AVFrame and its imported images until the conversion submission has finished.
             self.queue.on_submitted_work_done(move || drop((source, planes)));
             Ok((out.0, out.1, index))
@@ -1120,7 +1177,7 @@ impl Gpu {
             }
             // On DX12 the queue waits for the copy into the shared texture on the card
             imported.wait_on(&self.queue)?;
-            self.queue.submit([acquire.finish(), enc.finish(), release.finish()]);
+            self.submit([acquire.finish(), enc.finish(), release.finish()]);
             // Keep the decoder's AVFrame, the shared texture's slot and the imported image until the conversion submission has finished.
             self.queue.on_submitted_work_done(move || drop((source, imported)));
             Ok(out)
@@ -1377,7 +1434,7 @@ impl Gpu {
                     self.convert_pass_with(&mut enc, &views, Mode::I420, target, taps, (width, height), *block_chroma);
                 }
             }
-            self.queue.submit([enc.finish()]);
+            self.submit([enc.finish()]);
         }))
     }
 
@@ -1431,7 +1488,7 @@ impl Gpu {
         transfers::preview_up();
         let taps = (frame.width.div_ceil(out_w)).max(frame.height.div_ceil(out_h)).clamp(1, 8);
         self.convert_pass(&mut enc, &planes.views, planes.mode, target, taps, (planes.width, planes.height));
-        self.queue.submit([enc.finish()]);
+        self.submit([enc.finish()]);
         self.give_back(used);
         Ok(())
     }
@@ -1733,7 +1790,7 @@ impl CardFrame {
             for (plane, mode) in planes.iter().zip([Mode::ToY, Mode::ToU, Mode::ToV]) {
                 gpu.convert_pass(&mut enc, &work, mode, plane, 1, (w, h));
             }
-            gpu.queue.submit([enc.finish()]);
+            gpu.submit([enc.finish()]);
             planes
         }).clone()
     }
@@ -1915,7 +1972,7 @@ impl BlurKit {
     fn new(gpu: &Gpu) -> BlurKit {
         let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("blur"),
-            entries: &[tex_entry(0), tex_entry(1), uniform_entry(2), tex_entry(3), tex_entry(4), tex_entry(5), sampler_entry(6)],
+            entries: &[tex_entry(0), tex_entry(1), uniform_entry(2), tex_entry(3), tex_entry(4), tex_entry(5), sampler_entry(6), layers_entry(7)],
         });
         let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("blur"), source: wgpu::ShaderSource::Wgsl(BLUR.into()) });
         let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("blur"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
@@ -1930,14 +1987,15 @@ impl BlurKit {
         }
     }
 
-    /// One pass into target; the textures (up to five) are bound in order, what's left over is blank, and the settings are the Pass struct in blur.wgsl.
-    fn pass(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, inputs: &[&wgpu::TextureView], target: &wgpu::Texture, settings: Pass) {
-        let mut bytes = Vec::with_capacity(48);
+    /// One pass into target; the textures (up to five) are bound in order, what's left over is blank, `edges` is what the person's edge is drawn from, and the settings are the Pass struct in blur.wgsl.
+    fn pass(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, inputs: &[&wgpu::TextureView], edges: Option<&wgpu::TextureView>, target: &wgpu::Texture, settings: Pass) {
+        let mut bytes = Vec::with_capacity(64);
         for v in [settings.src.0, settings.src.1, target.width(), target.height(), settings.dir.0, settings.dir.1, settings.chroma.0, settings.chroma.1, settings.taps, settings.weighted] {
             bytes.extend(v.to_le_bytes());
         }
         bytes.extend((settings.sigma as f32).to_le_bytes());
         bytes.extend(settings.plane.to_le_bytes());
+        bytes.extend([settings.piece.x, settings.piece.y, settings.piece.w, settings.piece.h].iter().flat_map(|v| v.to_le_bytes()));
         let buf = gpu.uniform(&bytes);
         let at = |i: usize| inputs.get(i).copied().unwrap_or(&gpu.blank);
         let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1951,6 +2009,7 @@ impl BlurKit {
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(at(3)) },
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(at(4)) },
                 wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(&gpu.linear) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(edges.unwrap_or(&gpu.blank_layers)) },
             ],
         });
         draw(enc, pipeline, &[&bind], &target.create_view(&Default::default()));
@@ -1967,11 +2026,13 @@ struct Pass {
     weighted: u32,
     sigma: f64,
     plane: u32,
+    /// The piece of the picture a composite's cutout covers.
+    piece: Area,
 }
 
 impl Pass {
     fn of(src: (u32, u32)) -> Pass {
-        Pass { src, dir: (0, 0), chroma: (0, 0), taps: 1, weighted: 0, sigma: 1.0, plane: 0 }
+        Pass { src, dir: (0, 0), chroma: (0, 0), taps: 1, weighted: 0, sigma: 1.0, plane: 0, piece: Area::WHOLE }
     }
 }
 
@@ -2185,13 +2246,13 @@ impl ShaderSlot {
         }
     }
 
-    /// Records the finding of the person where set_person asked for it, and gives the cutout and what is room.
-    fn find_person(&self, gpu: &Gpu, held: &mut Held, planes: &[wgpu::Texture; 3]) -> Option<(wgpu::TextureView, wgpu::TextureView)> {
+    /// Records the finding of the person where set_person asked for it, and gives the cutout with the piece of the picture it covers and what is room.
+    fn find_person(&self, gpu: &Gpu, held: &mut Held, planes: &[wgpu::Texture; 3]) -> Option<((wgpu::TextureView, Area), wgpu::TextureView)> {
         let ((cut, effort), Some(person::Kit::Ready(kit))) = (self.cut.as_ref()?, gpu.person_kit.get()) else { return None };
         let mut state = self.person.lock().unwrap();
         let state = state.get_or_insert_with(|| kit.state(gpu, (held.width, held.height)));
         kit.find(gpu, &mut held.enc, state, planes, (held.width, held.height), held.time_ns, (cut, *effort));
-        Some((state.fit.clone(), state.room.clone()))
+        Some(((state.fit.clone(), state.piece()), state.room.clone()))
     }
 
     /// The step's picture for the room (shader::ROOM_PICTURE) as it is bound now.
@@ -2234,13 +2295,13 @@ impl ShaderSlot {
         match planes {
             Some(planes) => {
                 let [y, u, v] = planes.each_ref().map(view);
-                kit.pass(gpu, enc, &kit.shrink_planes, &[&y, &u, &v], &small, Pass { chroma: (planes[1].width(), planes[1].height()), ..Pass::of(size) });
+                kit.pass(gpu, enc, &kit.shrink_planes, &[&y, &u, &v], None, &small, Pass { chroma: (planes[1].width(), planes[1].height()), ..Pass::of(size) });
             }
-            None => kit.pass(gpu, enc, &kit.shrink, &[&view(src.expect("blur without planes needs RGBA source"))], &small, Pass::of(size)),
+            None => kit.pass(gpu, enc, &kit.shrink, &[&view(src.expect("blur without planes needs RGBA source"))], None, &small, Pass::of(size)),
         }
         let blur = |dir, weighted| Pass { src: (sw, sh), dir, taps, weighted, sigma, ..Pass::of((sw, sh)) };
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small)], &across, blur((1, 0), 0));
-        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &plain, blur((0, 1), 0));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&small)], None, &across, blur((1, 0), 0));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], None, &plain, blur((0, 1), 0));
         // Weights count only at the size the blur is worked at, whether the step declared them or its CPU half gave them
         let weights = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_WEIGHTS)
             .filter(|&i| (views[i].texture().width(), views[i].texture().height()) == (sw, sh)).map(|i| &views[i]);
@@ -2248,21 +2309,21 @@ impl ShaderSlot {
         let weights = room.or(weights);
         let Some(weights) = weights else { return Some((view(&plain), view(&plain))) };
         let total = texture();
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small), weights], &across, blur((1, 0), 1));
-        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], &total, blur((0, 1), 0));
-        kit.pass(gpu, enc, &kit.combine, &[&view(&plain), &view(&total)], &across, Pass::of((sw, sh)));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&small), weights], None, &across, blur((1, 0), 1));
+        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], None, &total, blur((0, 1), 0));
+        kit.pass(gpu, enc, &kit.combine, &[&view(&plain), &view(&total)], None, &across, Pass::of((sw, sh)));
         Some((view(&plain), view(&across)))
     }
 
     /// The picture's own planes laid over the blur plane by plane where the step's cutout says (shader::BLUR_CUTOUT, nothing where it has none), made as the CPU makes them so what the cutout keeps is the picture's samples untouched; the three planes as textures.
-    fn compose(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::Texture; 3], room: &wgpu::TextureView, fit: Option<&wgpu::TextureView>) -> Option<[wgpu::Texture; 3]> {
+    fn compose(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::Texture; 3], room: &wgpu::TextureView, fit: Option<&(wgpu::TextureView, Area)>) -> Option<[wgpu::Texture; 3]> {
         let Some(Ok(Built { blur: Some(kit), views, .. })) = &self.built else { return None };
         let cutout = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_CUTOUT).map_or(&gpu.blank, |i| &views[i]);
-        let cutout = fit.unwrap_or(cutout);
+        let (edges, piece) = fit.map_or((None, Area::WHOLE), |(edges, piece)| (Some(edges), *piece));
         let own = planes.each_ref().map(|t| t.create_view(&Default::default()));
         let out = planes.each_ref().map(|t| gpu.texture(t.width(), t.height(), wgpu::TextureFormat::R8Unorm));
         for (plane, target) in out.iter().enumerate() {
-            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], target, Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), ..Pass::of((target.width(), target.height())) });
+            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], edges, target, Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), piece, ..Pass::of((target.width(), target.height())) });
         }
         Some(out)
     }
@@ -2384,7 +2445,7 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
     let params = shader::pack_uniforms(&step.wgsl, &step.uniforms)?;
     let has_uniforms = !params.is_empty();
     validate(&src)?;
-    let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let errors = CardErrors::catch();
     let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("plugin shader"),
         source: wgpu::ShaderSource::Wgsl(src.clone().into()),
@@ -2427,14 +2488,14 @@ fn build(gpu: &Gpu, step: &ShaderStep) -> Result<Built, String> {
         keep.push(t);
         staging.extend(used);
     }
-    gpu.queue.submit([enc.finish()]);
+    gpu.submit([enc.finish()]);
     // Only the converted pictures are used from here; wgpu frees the upload textures once the submit is done with them
     drop(staging);
     let ubuf = has_uniforms.then(|| gpu.uniform(&params));
     // With a blur the group is made for each frame, as its copies are new each time
     let extras = extras_layout.as_ref().filter(|_| blur_bindings.is_none() && kinds.is_empty()).map(|l| extras_group(gpu, l, ubuf.as_ref(), &views, &[]));
     let blur = (blur_bindings.is_some() || step.textures.iter().any(|(n, _)| n == shader::ROOM_PICTURE)).then(|| BlurKit::new(gpu));
-    if let Some(e) = pollster::block_on(scope.pop()) {
+    if let Some(e) = errors.first() {
         return Err(e.to_string());
     }
     let n = views.len();
@@ -2980,6 +3041,13 @@ mod tests {
     }
 
     #[test]
+    fn a_wait_wgpu_panics_on_goes_on_and_any_other_panic_comes_out() {
+        let told = |said: &str| { let said = said.to_string(); catch_unwind(AssertUnwindSafe(|| wait_once(|| panic!("{said}")))) };
+        assert!(matches!(told("If the queue is empty, the current submission index (3) should be at least the wait submission index (9)"), Ok(Err(wgpu::PollError::Timeout))));
+        assert!(told("the driver was reset").is_err());
+    }
+
+    #[test]
     fn bad_upload_fault_fires_on_a_one_by_one_r8_mask() {
         let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
         let step = ShaderStep {
@@ -3401,7 +3469,7 @@ mod timing {
                 written.push(start.elapsed().as_nanos() as u64);
                 let t = gpu.texture(w, h, WORK);
                 gpu.convert_pass(&mut enc, &planes.views, planes.mode, &t, 1, (w, h));
-                gpu.queue.submit([enc.finish()]);
+                gpu.submit([enc.finish()]);
                 gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
                 converted.push(start.elapsed().as_nanos() as u64);
                 used.push(t);
@@ -3411,7 +3479,7 @@ mod timing {
                 let slot = &mut ShaderSlot::new(ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }".into(), uniforms: serde_json::json!({}), textures: vec![] });
                 slot.prepare(&gpu).unwrap();
                 gpu.shade(&mut held, slot, 0.0, None).unwrap();
-                gpu.queue.submit([]);
+                gpu.submit([]);
                 let start = Instant::now();
                 gpu.land(&mut held).unwrap();
                 landed.push(start.elapsed().as_nanos() as u64);

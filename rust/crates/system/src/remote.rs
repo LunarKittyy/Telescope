@@ -45,11 +45,8 @@ pub(crate) fn run_own(host: &mut dyn Host, id: &str, p: &Value) -> Option<String
                 host.start_stream(false);
                 return Some(tr("Streaming: starting"));
             }
-            if !running {
-                return Some(tr("Not streaming"));
-            }
-            host.stop_all_streams();
-            Some(tr("Streaming: stopped"))
+            host.stop_all_streams(); // with nothing streaming, a camera can still be waiting for its virtual camera
+            Some(if running { tr("Streaming: stopped") } else { tr("Not streaming") })
         }
         "streaming.camera" => {
             let on = host.is_camera_on();

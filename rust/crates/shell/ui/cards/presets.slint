@@ -1,4 +1,4 @@
-// The Presets button in the header: the preset in use, a menu of all of them with Update, Save as new and Edit presets under them, and the
+// The Presets button in the header bar: the preset in use, a menu of all of them with Update, Save as new and Edit presets under them, and the
 // questions Save as new asks (a name, and whether to replace a preset). The plugin says which question is open. "Edit presets" opens the window in
 // presets_window.slint, which is part of this source.
 
@@ -225,7 +225,7 @@ export component PresetsHeader inherits HorizontalLayout {
                 if names.length > 0: Rectangle {
                     y: root.menu-h - root.foot-h;
                     height: Theme.stroke / 2;
-                    background: Theme.line;
+                    background: Theme.line-strong;
                 }
                 VerticalLayout {
                     x: 0px;

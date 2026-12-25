@@ -50,6 +50,7 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | Pairing and reaching the phone | `link/src/plugin.rs` (Connection), `pairing.rs`, `phones.rs` (`RouteResolver`) |
 | Receiving and decoding video | `link/src/feeds.rs`, `core/src/h264.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
 | LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
+| Cameras with [the camera API](camera-api.md) | `streams/src/network/camera_api.rs` checks what a camera says and `camera.rs` talks to it |
 | Moblin (an iPhone as the source) | `streams/src/mobcam/`, where `sound.rs` keeps its sound in time with the picture and `fake_phone.rs` is a stand-in sender for the tests |
 | An iPhone's USB cable (LensLink and Moblin) | `streams/src/usbmux/`, and `cable.rs` for what the two plugins share |
 | The virtual camera | `outputs/src/v4l2.rs`, `pipewire_camera.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
@@ -133,7 +134,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 |---|---|
 | UI | Slint, with the cards interpreted at start-up |
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
-| H.264 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
+| H.264 and H.265 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
 | RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. RTMP senders connect to `media/src/rtmp.rs`, which passes them on to FFmpeg and limits the memory a stream may take. Their sound (AAC, Opus or G.711) becomes 48 kHz mono in `media/src/sound.rs` and `netfeed.rs` keeps it in time with the picture. Without FFmpeg the Network stream source can't open |
 | Streams over HTTP and HTTPS | `streams/src/network/http.rs` tells what an address holds from its first bytes. `client.rs` does every request (ureq, login, redirects), over connections of its own (`connection.rs`) because shutting a socket down ends no waiting read on Windows. `lookup.rs` stops a stream from the internet leading into the home network. MJPEG goes through `multipart.rs` to the same decoder as the phone's. `hls.rs` and `playlist.rs` follow an HLS playlist's live end. FFmpeg only gets the downloaded bytes (`Media::open_byte_stream`) and `media/src/netfeed/paced.rs` plays HLS at its own speed |
 | Frame steps and the preview | wgpu |
@@ -147,9 +148,9 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 ### How it works
 
 - **Plugins.** The window is a thin host. Each part with a card is a `Plugin`. Plugins never call each other. They use the event bus and the host. The rules are in [rust/ARCHITECTURE.md](../../rust/ARCHITECTURE.md)
-- **Layout.** A plugin names a column (left, right or center) and the window picks where it lands. Wide windows get three columns, below about 1300 px the rails merge and below about 900 px all of it stacks
+- **Layout.** A plugin names a column (left, right or center) and the window picks where it lands. Wide windows get three columns, below about 1300 px the left and right columns merge and below about 900 px all of it stacks
 - **Frame pipeline.** Each frame runs through every plugin's frame step, in the order of the stages, on the stream's own thread, each on the graphics card or the processor as the step needs. The last step letterboxes it to the canvas. When the picture is still on the graphics card it's letterboxed there and only the canvas's size is read back. A plugin hands out a new step when its settings change. Every stream (shown or not) runs the settings it had when the step was made
-- **Several streams.** Each streaming source has its own session and `StreamWorker`, feeding one of up to four virtual cameras. One is focused (the panels show it). `Sessions` holds the bookkeeping and the stream flow does the starting, stopping and focus changes
+- **Several streams.** Each streaming source has its own session and `StreamWorker`, feeding one of up to four virtual cameras. A fifth to ninth stream has no virtual camera. One is focused (the cards show it). `Sessions` holds the bookkeeping and the stream flow does the starting, stopping and focus changes
 - **Work off the frame path.** Cinema tools draw on the preview's smaller copy and work out their scopes on their own thread about 12 times a second. The QR code reader looks at a smaller copy about three times a second
 - **Spout.** Senders share 8-bit pictures in any byte order. On Windows the graphics card converts them unless it's busy or the conversion fails, and on a laptop with two cards Telescope uses the one the sender draws on
 - **3D.** Pictures are paired by capture time, and without one the Timing slider delays one eye. Red/cyan uses the Dubois matrices. Size starts from the ratio of the two lenses' fields of view. Match gives both phones the same manual shutter, adjusts the right one's ISO until the middles are about 3% apart and then fits a colour curve for the right eye
@@ -160,5 +161,5 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 - **Config.** One versioned JSON file with a debounced save. Camera, output, transform and monitoring settings are stored per phone id, connection settings and the canvas are global. A config from the previous major version carries over its global settings and drops pairings. An unreadable config is backed up as `telescope_config.json.invalid-<timestamp>`
 - **Linux root commands.** Every v4l2loopback operation is one `pkexec sh -c "..."` call so there's one password prompt. Without pkexec or an agent `sudo -n` is tried, and otherwise a command to paste is handed back. `sudo` never runs where it could wait for a password
 - **Single instance.** A local lock (a Unix socket on Linux, port 47823 on Windows). A second launch raises the first window
-- **Bitrate.** Auto is about 8 Mbps at 1080p30 scaled by size and fps and capped at 30 Mbps. Dynamic goes up to about 2.5 times that and follows the link. An encoder that fails mid-stream falls back to Heavy
+- **Bitrate.** Auto is about 8 Mbps at 1080p30 scaled by size and fps and capped at 30 Mbps. Over Wi-Fi it goes under that while the link can't carry it. Dynamic follows the link too and goes up to about 2.5 times Auto. An encoder that fails mid-stream falls back to Heavy
 - **Phone address discovery.** `pairing_addresses()` in `link/src/net.rs` lists the machine's real network adapters instead of asking the routing table, since under a VPN the default route belongs to the VPN. Containers and VM adapters are dropped, the rest are ranked LAN first then Tailscale, and the QR code contains at most 8

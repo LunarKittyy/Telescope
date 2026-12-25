@@ -17,7 +17,7 @@ use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
 use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -193,7 +193,12 @@ struct Step {
     card_mask: Option<CardMask>,
     /// The picture covering a frame of this size, as the card takes it (the same data for as long as nothing changes, so it goes up once).
     card_room: Option<((usize, usize), Frame)>,
+    /// Pictures in a row the card did on its own.
+    on_card: u32,
 }
+
+/// Pictures in a row on the card after which the step lets go of what only the processor's way uses: a little before the pipeline hands freed memory back to the system.
+const CARD_FOR_A_WHILE: u32 = 240;
 
 struct CardMask {
     source: String,
@@ -306,6 +311,7 @@ impl CpuStep for Step {
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
+        self.on_card = 0;
         let mut spares = std::mem::take(&mut self.spares);
         with_spares(&mut spares, || self.run(frame, ctx));
         self.spares = spares;
@@ -331,6 +337,10 @@ impl CpuStep for Step {
     fn card_person(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
         if self.settings.high_quality || self.wants_cut_out(frame, ctx) {
             return None;
+        }
+        self.on_card = self.on_card.saturating_add(1);
+        if self.on_card == CARD_FOR_A_WHILE {
+            (self.finder, self.covered, self.covered_yuv, self.derived, self.quarter, self.spares) = (None, None, None, None, None, Vec::new());
         }
         let room = self.card_room_picture((frame.width as usize, frame.height as usize)).map(|f| (ROOM_PICTURE.to_string(), f));
         Some((person_cut(self.settings.edges, self.settings.cut_in), room.into_iter().collect()))
@@ -994,6 +1004,18 @@ impl Plugin for BackgroundPlugin {
         }
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        // Blur that only a cut-out switched on isn't shown behind anyone
+        let mode = if self.auto_on { 0 } else { self.mode };
+        Some(Switched::new(mode != 0, &tr(MODES[mode].1)).set_to(json!(MODES[mode].0)))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.mode = if on { MODES.iter().position(|m| was == m.0).unwrap_or(0) } else { 0 };
+        self.auto_on = false;
+        self.changed(host);
+    }
+
     fn card(&mut self) -> Option<CardSpec> {
         let props = with_props(BackgroundPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "BackgroundCard".into(), props }, region: "right".into() })
@@ -1102,7 +1124,7 @@ impl Plugin for BackgroundPlugin {
             // What was kept goes with the last step that uses it
             self.finders = Finders::default();
         }
-        let step = Box::new(Step { settings, finder: None, finders: self.finders.clone(), wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None });
+        let step = Box::new(Step { settings, finder: None, finders: self.finders.clone(), wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 });
         // Both go to the graphics card while it has room; a picture that can't be read leaves Picture mode on the CPU, where it blurs
         Some(match (MODES[mode].0, &self.picture) {
             ("picture", Some(_)) => FrameStep::Either(card_picture_step(), step),

@@ -108,8 +108,8 @@ impl MobcamPlugin {
             systems: vec!["ios".into()],
             source: String::new(),
             icon: "video".into(),
-            how_to: tr("Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."),
-            card_hint: tr("Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."),
+            how_to: tr("Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."),
+            card_hint: tr("Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."),
             link_text: tr("Get Moblin"),
             link_url: APP_URL.into(),
             // A cable is the only way to the phone, so there's no address to type
@@ -236,6 +236,7 @@ struct MobcamSource {
     problem: Mutex<String>,
     /// The sender's rate as the last feed found it.
     rate: crate::feed::LastRate,
+    limits: crate::feed::Limits,
     media: Arc<dyn Media>,
     mic: Arc<mic::Mic>,
     poster: Option<Arc<dyn Poster>>,
@@ -243,7 +244,7 @@ struct MobcamSource {
 
 impl MobcamSource {
     fn new(usb: usbmux::Daemon, media: Arc<dyn Media>) -> Self {
-        Self { saved: None, usb, problem: Mutex::new(String::new()), rate: Default::default(), media, mic: Arc::new(mic::Mic::new(&SOUND)), poster: None }
+        Self { saved: None, usb, problem: Mutex::new(String::new()), rate: Default::default(), limits: Default::default(), media, mic: Arc::new(mic::Mic::new(&SOUND)), poster: None }
     }
 
     /// Where a new connection's sound goes.
@@ -283,7 +284,7 @@ impl StreamSource for MobcamSource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("video", tr("iPhone with Moblin"))
+        SourceAbout::found("video", tr("iPhone with Moblin")).from_system("ios")
     }
 
     fn url(&self) -> String {
@@ -300,14 +301,14 @@ impl StreamSource for MobcamSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
-        let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open, self.sound()));
-        if matches!(&opened, Err(error) if error.ends_with(feed::UNSUPPORTED)) {
-            problem = tr("The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin.");
+        let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open, self.sound(), self.limits));
+        if matches!(&opened, Err(error) if error.contains(feed::UNSUPPORTED)) {
+            problem = tr("The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin.");
         }
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
-        let opened = opened?;
-        self.rate.remember(&opened);
-        Ok((Codec::H264, Box::new(opened)))
+        let (codec, feed) = opened?;
+        self.rate.remember(&feed);
+        Ok((codec, Box::new(feed)))
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {

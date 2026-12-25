@@ -1,12 +1,14 @@
 //! Testing a plugin without Telescope: drive its hooks against a host that writes everything down, and check it the way
 //! the Python app checked its plugins. `check-plugin path/to/plugin` runs check() from the command line.
 
-use crate::load::{load_unchecked, LuaPlugin};
+use crate::load::{load_limited, load_unchecked, LuaPlugin};
+use crate::lua::HOOK_LIMIT;
 use crate::manifest::{self, MANIFEST};
 use crate::package::{Installed, PluginFolder};
 use crate::switches::Switches;
 use serde_json::{json, Value};
 use std::path::Path;
+use std::time::Duration;
 use telescope_core::controls::Controls;
 use telescope_core::frame::{FrameStep, ShaderStep};
 use telescope_core::plugin::{Plugin, StreamInfo};
@@ -50,11 +52,20 @@ impl PluginTest {
 
     /// The plugin in folder with its texts in lang (its locale/<lang>.po).
     pub fn open_in(folder: impl AsRef<Path>, lang: &str) -> Result<PluginTest, String> {
+        PluginTest::open_with(folder, lang, HOOK_LIMIT)
+    }
+
+    /// The plugin with another limit for each hook, from its first one on.
+    pub fn open_limited(folder: impl AsRef<Path>, limit: Duration) -> Result<PluginTest, String> {
+        PluginTest::open_with(folder, "en", limit)
+    }
+
+    fn open_with(folder: impl AsRef<Path>, lang: &str, limit: Duration) -> Result<PluginTest, String> {
         let installed = inspect(folder.as_ref());
         if !installed.problem.is_empty() {
             return Err(installed.problem);
         }
-        let plugin = load_unchecked(&installed, lang)?;
+        let plugin = load_limited(&installed, lang, limit)?;
         Ok(PluginTest { installed, plugin, host: FakeHost::new() })
     }
 
@@ -78,7 +89,7 @@ impl PluginTest {
     }
 
     /// Shortens how long a hook may run, for tests that hit the limit.
-    pub fn set_hook_limit(&self, limit: std::time::Duration) {
+    pub fn set_hook_limit(&self, limit: Duration) {
         self.plugin_guest(|g| g.set_hook_limit(limit));
     }
 

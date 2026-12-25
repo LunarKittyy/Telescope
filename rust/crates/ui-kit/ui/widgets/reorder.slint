@@ -43,7 +43,7 @@ export component DragRow inherits Rectangle {
     callback drag-started(length);
     callback drag-moved(length, length);
     callback drag-ended;
-    // Where it is in words ("Left rail, 2/6"), said after a key has moved it
+    // Where it is in words ("Left column, 2/6"), said after a key has moved it
     in property <string> spot;
     changed spot => { if (focus.has-focus) { Spoken.say(spot, false); } }
     // An arrow key, with Alt or without: which way (-1, 0 or 1 across and down)
@@ -407,10 +407,18 @@ export component DragTile inherits Rectangle {
     in property <image> picture;
     // In place of the picture: an icon, or a sentence that says why there is none
     in property <image> icon;
+    in property <color> icon-tint: Theme.faint;
     in property <string> problem;
+    // What the window puts under that sentence, or in its place, takes this much of the picture's height
+    in property <length> problem-below;
     // A word or two over the picture's corner
     in property <string> badge;
     in property <color> badge-ink: Theme.ink;
+    // The same in the other corner, with an icon: what sort of thing it is, when it isn't the usual one
+    in property <string> mark;
+    in property <image> mark-icon;
+    // One that stays where it is
+    in property <bool> fixed;
     in property <string> tip;
     in property <string> tip-detail;
     in property <length> foot-h;
@@ -437,7 +445,7 @@ export component DragTile inherits Rectangle {
         clip: true;
         accessible-role: button;
         accessible-label: root.label;
-        accessible-description: root.filled ? Spoken.more(root.label, root.detail, "", @tr("The arrow keys move it")) : root.detail;
+        accessible-description: root.filled && !root.fixed ? Spoken.more(root.label, root.detail, "", @tr("The arrow keys move it")) : root.detail;
         accessible-action-default => { if (!root.filled) { root.clicked(); } }
         focus := FocusScope {
             key-pressed(e) => {
@@ -445,6 +453,7 @@ export component DragTile inherits Rectangle {
                     if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
                     return reject;
                 }
+                if (root.fixed) { return reject; }
                 if (e.text == Key.UpArrow) { root.nudge(0, -1); return accept; }
                 if (e.text == Key.DownArrow) { root.nudge(0, 1); return accept; }
                 if (e.text == Key.LeftArrow) { root.nudge(-1, 0); return accept; }
@@ -453,18 +462,19 @@ export component DragTile inherits Rectangle {
             }
         }
         if root.has-picture: Image { source: root.picture; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
-        if root.filled && !root.has-picture && root.problem == "": Icon {
+        if root.filled && !root.has-picture && root.problem == "" && root.problem-below == 0px: Icon {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             width: Theme.u(14);
             height: Theme.u(14);
             source: root.icon;
-            tint: Theme.faint;
+            tint: root.icon-tint;
         }
         if root.problem != "" && !root.has-picture: Text {
             x: Theme.u(8);
+            y: 0px;
             width: parent.width - Theme.u(16);
-            height: parent.height;
+            height: parent.height - root.problem-below;
             text: root.problem;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -494,7 +504,7 @@ export component DragTile inherits Rectangle {
             property <length> from-y;
             property <bool> down;
             property <bool> dragging;
-            mouse-cursor: !root.filled ? MouseCursor.pointer : dragging ? MouseCursor.grabbing : MouseCursor.grab;
+            mouse-cursor: !root.filled ? MouseCursor.pointer : root.fixed ? MouseCursor.default : dragging ? MouseCursor.grabbing : MouseCursor.grab;
             pointer-event(e) => {
                 if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
                     down = true;
@@ -509,7 +519,7 @@ export component DragTile inherits Rectangle {
                 }
             }
             moved => {
-                if (root.filled && down && !dragging && abs(self.mouse-x - from-x) + abs(self.mouse-y - from-y) > Theme.u(3)) {
+                if (root.filled && !root.fixed && down && !dragging && abs(self.mouse-x - from-x) + abs(self.mouse-y - from-y) > Theme.u(3)) {
                     dragging = true;
                     root.drag-started();
                 }
@@ -535,6 +545,29 @@ export component DragTile inherits Rectangle {
                 font-size: Theme.small;
                 font-weight: Theme.w-value;
                 color: root.badge-ink;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if root.mark != "": Rectangle {
+            x: parent.width - self.width - Theme.u(4);
+            y: Theme.u(4);
+            width: min(mark-text.preferred-width + Theme.icon-small + Theme.u(10.5), parent.width / 2);
+            height: Theme.u(11);
+            border-radius: Theme.r-handle;
+            background: Theme.stage.with-alpha(0.82);
+            Icon { x: Theme.u(4); y: (parent.height - self.height) / 2; width: Theme.icon-small; height: Theme.icon-small; source: root.mark-icon; tint: Theme.plugin-hue("streaming"); }
+            mark-text := Text {
+                x: Theme.icon-small + Theme.u(6.5);
+                y: -1phx;
+                width: parent.width - self.x - Theme.u(4);
+                height: parent.height;
+                text: root.mark;
+                font-family: Theme.font;
+                font-size: Theme.small;
+                font-weight: Theme.w-value;
+                color: Theme.ink;
                 vertical-alignment: center;
                 overflow: elide;
                 accessible-role: none;

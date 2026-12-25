@@ -24,8 +24,8 @@
  {
   "name": "camera_control",
   "title": "Camera",
-  "about": "Exposure, white balance, focus, lenses and the phone camera's other settings.",
-  "when_off": "Without it there's no Camera card and the phone uses its own automatic settings.",
+  "about": "Exposure, white balance, focus, lenses and the camera's other settings.",
+  "when_off": "Without it there's no Camera card and the camera uses its own automatic settings.",
   "required": false,
   "optional": false,
   "needs_vision": false,

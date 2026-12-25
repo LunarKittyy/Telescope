@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      # The tests already passed on exactly these files, so only the build that pull requests start from is made
+      kept_only:
+        type: boolean
 
 permissions:
   contents: read
@@ -28,6 +32,7 @@ jobs:
     outputs:
       run: ${{ steps.diff.outputs.run || 'true' }}
       line: ${{ steps.line.outputs.line }}
+      tree: ${{ steps.diff.outputs.tree }}
     steps:
       # GitHub runs 20 jobs at once. Each test job of a draft waits in one of three lines, which leaves machines for finished work
       - id: line
@@ -42,6 +47,7 @@ jobs:
       - id: diff
         if: github.event_name == 'pull_request'
         run: |
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           files=$(git diff --name-only HEAD^1 HEAD)
           echo "$files"
           if echo "$files" | grep -qE '^(rust/|docs/[a-z-]+\.json$|docs/development/release-checklist\.md$|installer/Telescope\.iss$|\.github/checklist_due\.py$|\.github/workflows/rust\.yml$)'; then
@@ -59,18 +65,28 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 .github/checklist_due.py --check-map
 
-  # The tests take about 20 minutes on one runner, so they're split in two by nextest, each part building the
-  # workspace itself (a shared build would wait for an upload and the downloads, which costs about the same)
+  # The tests are split by test program and hashed across 3 Linux and 4 Windows shards so each part only builds what it runs while
+  # leaving room for 2 to 4 pull requests under GitHub's 20-job limit (app/tests/architecture.rs checks that no test is missing).
+  # --workspace stays in all of them so feature unification matches the kept build. The part with Clippy also saves it.
   linux-tests:
-    name: linux (${{ matrix.part }}/2)
+    name: linux (${{ matrix.part }}/3)
     needs: changes
     # Runs unless changes said there's nothing to check, so a changes job that failed doesn't pass this silently
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.kept_only }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        include:
+          - part: 1
+            programs: &units --lib --bins --test connection_ui --test cutout_cost --test i18n --test microphone_ui --test motion_parity --test network_streams --test parity --test pipeline_cost --test terminate --test view_parity --test window_card
+          - part: 2
+            programs: --test all
+            slice: --partition hash:1/2
+          - part: 3
+            programs: --test all
+            slice: --partition hash:2/2
+            clippy: true
     # A new push to a ready pull request cancels the check still running for the old one. Every push to a draft
     # waits in its line without holding a machine, finishes and reports.
     concurrency:
@@ -80,11 +96,13 @@ jobs:
     defaults:
       run:
         working-directory: rust
-    steps:
+    steps: &linux-steps
       - uses: actions/checkout@v7
 
-      # The package mirror is sometimes slow enough to run out the install's time, so the downloaded packages are kept
-      - uses: actions/cache@v6
+      # The package mirror is sometimes too slow for 160 MB, so the downloaded packages are kept. Only merges save them: a copy for every pull
+      # request would push the shared one out of GitHub's 10 GB
+      - uses: actions/cache/restore@v6
+        id: apt
         with:
           path: ~/apt-archives
           key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/rust.yml') }}
@@ -95,14 +113,16 @@ jobs:
         timeout-minutes: 16
         run: |
           mkdir -p ~/apt-archives/partial
-          apt="sudo timeout 420 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Dir::Cache::Archives=$HOME/apt-archives"
-          for try in 1 2; do
+          # It takes 15 seconds on a good day. After two minutes Azure's mirror is left out, and the others go on with what's there
+          for limit in 120 600; do
+            apt="sudo timeout $limit apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Dir::Cache::Archives=$HOME/apt-archives"
             $apt update && $apt install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libfontconfig1-dev libxkbcommon-dev \
             fonts-inter fonts-noto-core fonts-noto-cjk libegl1 libgl1 libdbus-1-3 && break
-            echo "apt try $try failed"
+            echo "apt failed or took more than $limit seconds"
             sudo dpkg --configure -a || true
-            [ "$try" = 2 ] && exit 1
+            [ "$limit" = 600 ] && exit 1
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt || true
           done
           sudo rm -rf ~/apt-archives/partial ~/apt-archives/lock
           sudo chown -R "$USER" ~/apt-archives
@@ -110,14 +130,46 @@ jobs:
           # after it. The versions are in the cache's key, so an update still builds it all again
           sudo find /usr/lib/x86_64-linux-gnu -newermt 2020-01-02 -exec touch -h -d 2020-01-01 {} + -exec touch -c -d 2020-01-01 {} +
 
+      - uses: actions/cache/save@v6
+        if: matrix.part == 1 && github.ref == 'refs/heads/master' && steps.apt.outputs.cache-hit != 'true'
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt.outputs.cache-primary-key }}
+
       - name: Name the kept build
         id: kept
         run: echo "tools=$( (rustc -vV; dpkg-query -W 'libav*-dev' 'libsw*-dev' libfontconfig1-dev) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      # The whole build folder of the last merge, Telescope's own crates included. Swatinem/rust-cache would leave out the vendored crates
+      # Shared across OSes and keyed only on Cargo.lock so crates aren't duplicated in every build cache
       - uses: actions/cache/restore@v6
+        id: registry
         with:
-          path: &kept |
+          path: &registry |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      # The whole build folder of the last merge, packed with long-range zstd so shared code across test binaries deduplicates
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      # Fallback for the first run upgrading from an older unpacked cache (path must match the old cache's version hash)
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             rust/target
@@ -143,15 +195,21 @@ jobs:
 
       # Lints switched off on purpose are in rust/Cargo.toml under [workspace.lints.clippy]
       - name: Clippy
-        if: matrix.part == 1
+        if: matrix.clippy
         run: cargo clippy --workspace --locked --all-targets -- -D warnings
 
       - name: Build
-        run: cargo nextest run --workspace --locked --no-run
+        run: cargo nextest run --workspace --locked ${{ matrix.programs }} --no-run
 
       # Tests run side by side and only failures print. rust/.config/nextest.toml has what can't share a machine
       - name: Test
-        run: cargo nextest run --workspace --locked --profile ci --partition slice:${{ matrix.part }}/2
+        # Many tests open the same window. The first one leaves the compiled window here for the others, as a start does for the next
+        # (saved.rs). The kept build brings the last merge's, and a window made from anything else is compiled again
+        env:
+          TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
+          # Every case of the tests that try fewer of them on your own computer
+          TELESCOPE_FULL_SWEEPS: "true"
+        run: cargo nextest run --workspace --locked ${{ matrix.programs }} --profile ci ${{ matrix.slice }}
 
       # How long each test took, to find the slow ones
       - uses: actions/upload-artifact@v7
@@ -162,17 +220,30 @@ jobs:
           retention-days: 7
 
       # Only from runs after a merge: pull requests read it and never write one
-      - name: Note what this build was made from
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+      - name: Build the other part's programs for the kept build
+        if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        run: cargo nextest run --workspace --locked --no-run
+
+      - name: Note and pack what this build was made from
+        if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         working-directory: .
         shell: bash
-        run: rm -rf rust/target/nextest && rust/.config/build_dates.sh note
+        run: |
+          rust/.config/build_dates.sh prune
+          rust/.config/build_dates.sh note
+          rust/.config/build_dates.sh pack "$RUNNER_TEMP/kept/target.tar.zst"
 
       - uses: actions/cache/save@v6
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        if: matrix.clippy && github.ref == 'refs/heads/master' && steps.registry.outputs.cache-hit != 'true'
         with:
-          path: *kept
-          key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          path: *registry
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+
+      - uses: actions/cache/save@v6
+        if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
 
   # The required check: green when every part passed, or when changes skipped them all
   linux:
@@ -187,9 +258,9 @@ jobs:
           [ "${{ needs.linux-tests.result }}" = success ] || [ "${{ needs.linux-tests.result }}" = skipped ]
 
   windows-tests:
-    name: windows (${{ matrix.part }}/2)
+    name: windows (${{ matrix.part }}/4)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.kept_only }}
     runs-on: windows-latest
     # Rust's own copy of LLD links the test programs in about half the time of Microsoft's linker
     env:
@@ -197,7 +268,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        include:
+          - part: 1
+            programs: *units
+            slice: --partition hash:1/2
+          - part: 2
+            programs: *units
+            slice: --partition hash:2/2
+          - part: 3
+            programs: --test all
+            slice: --partition hash:1/2
+          - part: 4
+            programs: --test all
+            slice: --partition hash:2/2
+            clippy: true
     concurrency:
       group: rust-windows-${{ matrix.part }}-${{ github.event.pull_request.draft && format('draft-{0}', needs.changes.outputs.line) || github.event.pull_request.number || github.run_id }}
       queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
@@ -205,11 +289,21 @@ jobs:
     defaults:
       run:
         working-directory: rust
-    steps:
+    steps: &windows-steps
       # Tests read the sources, fixtures and installer script as text, with the line endings they have in the repository
       - name: Keep line endings as they are
         working-directory: .
         run: git config --global core.autocrlf false
+
+      # Unpacking the crates on the system drive held up the first build by 40 seconds
+      - name: Keep Cargo's crates and temporary files on the fast drive
+        working-directory: .
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/tmp"
+          echo "CARGO_HOME=$RUNNER_TEMP\\cargo" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP\\tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP\\tmp" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
 
@@ -232,8 +326,36 @@ jobs:
         run: echo "tools=$( (rustc -vV; echo "$FFMPEG_DIR") | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v6
+        id: registry
         with:
-          path: *kept
+          path: |
+            ${{ runner.temp }}/cargo/registry/index
+            ${{ runner.temp }}/cargo/registry/cache
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-windows-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        shell: bash
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: |
+            ${{ runner.temp }}/cargo/registry/index
+            ${{ runner.temp }}/cargo/registry/cache
+            rust/target
           key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
@@ -250,14 +372,20 @@ jobs:
           tool: cargo-nextest@0.9.150
 
       - name: Clippy
-        if: matrix.part == 1
+        if: matrix.clippy
         run: cargo clippy --workspace --locked --all-targets --features telescope-app/ffmpeg-windows -- -D warnings
 
       - name: Build
-        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --no-run
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows ${{ matrix.programs }} --no-run
 
       - name: Test
-        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --profile ci --partition slice:${{ matrix.part }}/2
+        # Many tests open the same window. The first one leaves the compiled window here for the others, as a start does for the next
+        # (saved.rs). The kept build brings the last merge's, and a window made from anything else is compiled again
+        env:
+          TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
+          # Every case of the tests that try fewer of them on your own computer
+          TELESCOPE_FULL_SWEEPS: "true"
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows ${{ matrix.programs }} --profile ci ${{ matrix.slice }}
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -267,17 +395,24 @@ jobs:
           retention-days: 7
 
       # Only from runs after a merge: pull requests read it and never write one
-      - name: Note what this build was made from
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+      - name: Build the other part's programs for the kept build
+        if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --no-run
+
+      - name: Note and pack what this build was made from
+        if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         working-directory: .
         shell: bash
-        run: rm -rf rust/target/nextest && rust/.config/build_dates.sh note
+        run: |
+          rust/.config/build_dates.sh prune --features telescope-app/ffmpeg-windows
+          rust/.config/build_dates.sh note
+          rust/.config/build_dates.sh pack "$RUNNER_TEMP/kept/target.tar.zst"
 
       - uses: actions/cache/save@v6
-        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.dates.outputs.stale
+        if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         with:
-          path: *kept
-          key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
 
   windows:
     name: windows
@@ -289,3 +424,56 @@ jobs:
         run: |
           echo "Tests: ${{ needs.windows-tests.result }}"
           [ "${{ needs.windows-tests.result }}" = success ] || [ "${{ needs.windows-tests.result }}" = skipped ]
+
+  # Marks these exact files as tested for a day. If the merge has the same ones, its nightly doesn't wait for a second run (release.yml).
+  # Only when every part really ran: a skipped one says nothing
+  tested:
+    name: mark as tested
+    needs: [changes, linux-tests, windows-tests]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.result == 'success'
+      && needs.linux-tests.result == 'success' && needs.windows-tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: date > tested
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-${{ needs.changes.outputs.tree }}
+          path: tested
+          retention-days: 1
+          overwrite: true
+
+  # The part with Clippy again, for a merge whose tests are skipped: it saves the build that pull requests start from
+  linux-kept:
+    name: kept build (linux)
+    if: ${{ inputs.kept_only }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - part: 3
+            programs: --test all
+            slice: --partition hash:2/2
+            clippy: true
+    defaults:
+      run:
+        working-directory: rust
+    steps: *linux-steps
+
+  windows-kept:
+    name: kept build (windows)
+    if: ${{ inputs.kept_only }}
+    runs-on: windows-latest
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+    strategy:
+      matrix:
+        include:
+          - part: 4
+            programs: --test all
+            slice: --partition hash:2/2
+            clippy: true
+    defaults:
+      run:
+        working-directory: rust
+    steps: *windows-steps

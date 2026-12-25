@@ -3,6 +3,7 @@
 
 import { Theme } from "../theme.slint";
 import { Motion, Fade, Pop } from "motion.slint";
+import { SoftShadow } from "shadow.slint";
 import { Grip } from "fine.slint";
 import { FlickBar } from "scroll.slint";
 import { Icon, KeyFocus } from "basics.slint";
@@ -15,7 +16,7 @@ global MenuDrag {
     in-out property <length> y;
 }
 
-// Kind "menu": a raised surface with `r-ctl` corners and a soft shadow, no line round it. It pops in from a little under its size and
+// Kind "menu": a surface of its own (`menu`) with `r-ctl` corners and a soft shadow, no line round it. It pops in from a little under its size and
 // fades in when it is made, and goes the same way when `leaving` is set (the owner keeps the pop-up until a `Gone` says it has gone).
 export component MenuSurface inherits Rectangle {
     out property <string> control-kind: "menu";
@@ -27,15 +28,20 @@ export component MenuSurface inherits Rectangle {
     init => { arrived = true; MenuDrag.known = false; }
     fade := Fade { shown: arrived && !root.leaving; }
     pop := Pop { to: arrived && !root.leaving ? 1 : 0; }
-    background: Theme.raise;
-    border-radius: Theme.r-ctl;
-    border-width: Theme.pop-outline-w;
-    border-color: Theme.pop-outline;
     opacity: fade.value;
     transform-scale: pop.scale;
     transform-origin: { x: root.width / 2, y: 0px };
-    drop-shadow-blur: Theme.u(6);
-    drop-shadow-color: Theme.shadow;
+    SoftShadow { }
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        background: Theme.menu;
+        border-radius: Theme.r-ctl;
+        border-width: Theme.pop-outline-w;
+        border-color: Theme.pop-outline;
+    }
     // A drag that was under way in it lets go
     changed leaving => { if (leaving) { Grip.leave(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
     @children
@@ -45,6 +51,13 @@ export component MenuSurface inherits Rectangle {
         height: parent.height;
         mouse-cursor: MouseCursor.default;
     }
+}
+
+// Kind "helper". Under a menu in a pop-up that covers the window, which a tooltip in it needs to know where it is: a press beside the menu.
+export component MenuAround inherits Rectangle {
+    out property <string> control-kind: "helper";
+    callback pressed;
+    TouchArea { pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.pressed(); } } }
 }
 
 // Kind "helper". The rows of a menu, which scroll with a bar beside them where there are more than fit. A row says when it becomes the
@@ -96,7 +109,12 @@ export component MenuItem inherits Rectangle {
     in property <string> title;
     // An icon in front and a dim word at the right, for a list of things to pick from
     in property <image> icon;
+    in property <color> icon-tint: Theme.ink2;
     in property <string> detail;
+    // What a screen reader says after the title, for a row with a tooltip
+    in property <string> spoken: detail;
+    // It deletes something: its words and its icon are red
+    in property <bool> danger;
     in property <bool> separator;
     // The room a title has before it goes on to another line; 0 keeps it on one
     in property <length> wrap-at;
@@ -118,11 +136,11 @@ export component MenuItem inherits Rectangle {
     if separator: Rectangle {
         y: Theme.u(2);
         height: Theme.stroke / 2;
-        background: Theme.line;
+        background: Theme.line-strong;
     }
     if !separator: Rectangle {
         border-radius: Theme.r-handle;
-        background: root.current && root.enabled ? Theme.hover : transparent;
+        background: root.current && root.enabled ? Theme.menu-hover : transparent;
         border-width: root.current && root.enabled ? Theme.outline-w-over : 0px;
         border-color: Theme.outline-hover;
         animate background { duration: Motion.tone-for(false); easing: Motion.tone; }
@@ -130,7 +148,7 @@ export component MenuItem inherits Rectangle {
         accessible-item-selectable: true;
         accessible-item-selected: root.current;
         accessible-label: root.title;
-        accessible-description: root.ticked ? @tr("In use") : root.detail;
+        accessible-description: root.ticked ? @tr("In use") : root.spoken;
         accessible-enabled: root.enabled;
         accessible-action-default => { if (root.enabled) { root.activate(); } }
         touch := TouchArea {
@@ -174,13 +192,15 @@ export component MenuItem inherits Rectangle {
             width: self.preferred-width;
             height: Theme.u(8);
             keys: root.keys;
+            // On Light the menu and a cap are both white, except on the lit row
+            on-white: Theme.light && !root.current;
         }
         property <length> icon-room: root.icon.width > 0 ? Theme.icon + Theme.u(4) : 0px;
         if root.icon.width > 0: Icon {
             x: Theme.u(4);
             y: (parent.height - self.height) / 2;
             source: root.icon;
-            tint: Theme.ink2;
+            tint: root.danger ? words.color : root.icon-tint;
             width: Theme.icon;
             height: Theme.icon;
         }
@@ -208,7 +228,7 @@ export component MenuItem inherits Rectangle {
             text: root.title;
             font-family: Theme.font;
             font-size: Theme.body;
-            color: root.enabled ? Theme.ink : Theme.dis;
+            color: !root.enabled ? Theme.menu-dis : !root.danger ? Theme.ink : root.current ? Theme.err-menu-lit : Theme.err-menu;
             vertical-alignment: center;
             wrap: root.wrap-at > 0px ? word-wrap : no-wrap;
             overflow: elide;

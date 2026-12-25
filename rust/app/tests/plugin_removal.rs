@@ -279,8 +279,29 @@ pub fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
 
 /// build() on a computer with these virtual cameras.
 fn build_on(folder: &Path, left_out: Option<&str>, outputs: Arc<dyn Outputs>) -> Rc<Window> {
+    build_without(folder, &left_out.map(String::from).into_iter().collect(), outputs)
+}
+
+/// build() with only what can't be left out, for a test that brings the plugin it is about.
+pub fn build_bare(folder: &Path) -> Rc<Window> {
+    build_with(folder, &[], Arc::new(OneCamera))
+}
+
+/// build_on() with only these of the plugins that can be left out, for a test about them: a window takes the longer to compile and to start the more cards it has.
+fn build_with(folder: &Path, only: &[&str], outputs: Arc<dyn Outputs>) -> Rc<Window> {
+    let left_out = optional().into_iter().filter(|name| !only.contains(&name.as_str())).collect();
+    build_without(folder, &left_out, outputs)
+}
+
+/// build_with() the ones whose sources people add.
+fn build_adding(folder: &Path) -> Rc<Window> {
+    build_with(folder, &["lenslink", "network_stream"], Arc::new(OneCamera))
+}
+
+/// build_on() with any number of plugins left out.
+fn build_without(folder: &Path, left_out: &BTreeSet<String>, outputs: Arc<dyn Outputs>) -> Rc<Window> {
     init();
-    let left_out = left_out.map(String::from);
+    let left_out = left_out.clone();
     let services = Arc::new(Services {
         link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: outputs.clone(), audio: None, notifier: None, autostart: None,
         tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
@@ -291,7 +312,7 @@ fn build_on(folder: &Path, left_out: Option<&str>, outputs: Arc<dyn Outputs>) ->
     }));
     let w = window::build(file, move |bus| {
         let mut plugins = every_plugin_on(bus, outputs, Arc::new(NoLink));
-        plugins.retain(|p| Some(p.info().name) != left_out);
+        plugins.retain(|p| !left_out.contains(&p.info().name));
         plugins.push(Box::new(Offers));
         telescope_shell::plugins::in_order(plugins)
     }, Some(services), None).unwrap();
@@ -304,6 +325,11 @@ fn every_name() -> BTreeSet<String> {
     init();
     let bus = telescope_core::EventBus::default();
     every_plugin(&bus.sender()).iter().map(|p| p.info().name).collect()
+}
+
+/// Every plugin that can be left out.
+fn optional() -> Vec<String> {
+    every_name().into_iter().filter(|n| !REQUIRED.contains(&n.as_str())).collect()
 }
 
 struct Errors(Mutex<Vec<String>>);
@@ -323,12 +349,12 @@ impl log::Log for Errors {
 
 static ERRORS: Errors = Errors(Mutex::new(Vec::new()));
 
-fn starts_streams_and_quits(left_out: Option<&str>) {
+fn starts_streams_and_quits(left_out: &BTreeSet<String>) {
     let dir = telescope_core::testing::scratch_dir("plugin-removal");
-    let w = build(&dir, left_out);
-    let names: Vec<String> = w.state.borrow().slots.iter().map(|s| s.info.name.clone()).collect();
-    assert!(left_out.is_none_or(|n| !names.iter().any(|x| x == n)));
-    assert!(names.iter().any(|n| n == "connection"));
+    let w = build_without(&dir, left_out, Arc::new(OneCamera));
+    let names: BTreeSet<String> = w.state.borrow().slots.iter().map(|s| s.info.name.clone()).collect();
+    assert!(names.is_disjoint(left_out));
+    assert!(names.contains("connection"));
 
     // Every tab builds and comes up, whatever's missing
     telescope_shell::settings::open(&w, "general");
@@ -338,9 +364,9 @@ fn starts_streams_and_quits(left_out: Option<&str>) {
         assert!(settings.show_tab(tab), "{tab}");
         w.process();
     }
-    assert_eq!(tabs.iter().any(|t| t == "shortcuts"), left_out != Some("shortcuts"), "{tabs:?}");
     let has = |t: &str| tabs.iter().any(|x| x == t);
-    assert_eq!(has("video") && has("audio") && has("devices"), left_out != Some("setup"), "{tabs:?}");
+    assert_eq!(has("shortcuts"), !left_out.contains("shortcuts"), "{tabs:?}");
+    assert_eq!(has("video") && has("audio") && has("devices"), !left_out.contains("setup"), "{tabs:?}");
     assert!(has("plugins"));
     telescope_shell::settings::forget();
 
@@ -364,16 +390,33 @@ fn starts_streams_and_quits(left_out: Option<&str>) {
     window::forget(); // the window is kept for callbacks from other threads until it's let go
 }
 
-telescope_core::shares!(the_app_starts_streams_and_quits_without_any_one_optional_plugin: a, b, c, d, e, f, g, h);
+/// Sets to leave out that between them have every plugin on while each other one is off, so one that can't do without another shows in at
+/// least one of them: each is off in half of the sets, and no two in the same ones.
+fn halves(names: &[String], sets: u32) -> Vec<BTreeSet<String>> {
+    let off_in: Vec<u32> = (0..1 << sets).filter(|n: &u32| n.count_ones() == sets / 2).collect();
+    assert!(names.len() <= off_in.len(), "{} plugins need more sets", names.len());
+    let sets: Vec<BTreeSet<String>> = (0..sets).map(|set| names.iter().zip(&off_in).filter(|(_, off)| *off >> set & 1 == 1).map(|(n, _)| n.clone()).collect()).collect();
+    for (a, b) in names.iter().flat_map(|a| names.iter().map(move |b| (a, b))).filter(|(a, b)| a != b) {
+        assert!(sets.iter().any(|off| off.contains(a) && !off.contains(b)), "{b} is never tried without {a}");
+    }
+    sets
+}
 
+telescope_core::shares!(the_app_starts_streams_and_quits_without_any_one_optional_plugin: a, b, c, d, e, f, g, h, i);
+
+/// With everything on and with each plugin that can be left out off, which is what GitHub runs (TELESCOPE_FULL_SWEEPS=true, on pull requests too).
+/// Without that, for a quick run on your own computer, half of them are off at a time, eight times over.
 fn the_app_starts_streams_and_quits_without_any_one_optional_plugin(share: telescope_core::testing::Share) {
     let _ = log::set_logger(&ERRORS);
     log::set_max_level(log::LevelFilter::Error);
-    let mut all: Vec<Option<String>> = vec![None];
-    all.extend(every_name().into_iter().filter(|n| !REQUIRED.contains(&n.as_str())).map(Some));
+    let full = std::env::var("TELESCOPE_FULL_SWEEPS").is_ok_and(|v| v == "true");
+    let mut all = vec![BTreeSet::new()];
+    all.extend(if full { optional().into_iter().map(|name| BTreeSet::from([name])).collect() } else { halves(&optional(), 8) });
     std::thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || {
         for left_out in share.of(all) {
-            starts_streams_and_quits(left_out.as_deref());
+            // A panic says nothing of what was off
+            println!("without {left_out:?}");
+            starts_streams_and_quits(&left_out);
             // Compiling a window leaves most of a gigabyte freed but held by glibc
             telescope_system::memory::release_freed_memory();
         }
@@ -437,13 +480,14 @@ fn every_card_takes_the_props_a_plugin_may_set_on_it() {
 #[test]
 fn a_plugin_switched_off_and_on_again_has_its_folds_as_it_left_them() {
     let dir = telescope_core::testing::scratch_dir("plugin-removal-off-and-on");
-    let first = build(&dir, None);
+    let start = |only: &[&str]| build_with(&dir, only, Arc::new(OneCamera));
+    let first = start(&["transforms", "camera_control", "monitoring"]);
     first.state.borrow_mut().collapse.set_folded("transforms/Transforms", true);
     first.state.borrow_mut().collapse.set_folded("camera_control/Camera", true);
     assert!(first.state.borrow_mut().save_now());
     first.shut_down();
 
-    let without = build(&dir, Some("transforms")); // Transforms is off for this run
+    let without = start(&["camera_control", "monitoring"]); // Transforms is off for this run
     assert!(without.state.borrow().index("transforms").is_none());
     assert!(without.state.borrow().collapse.is_folded("camera_control/Camera"));
     assert!(without.state.borrow_mut().save_now());
@@ -451,7 +495,7 @@ fn a_plugin_switched_off_and_on_again_has_its_folds_as_it_left_them() {
     assert!(saved["collapsed"].as_array().unwrap().contains(&Value::String("transforms/Transforms".into())));
     without.shut_down();
 
-    let again = build(&dir, None);
+    let again = start(&["transforms", "camera_control", "monitoring"]);
     assert!(again.state.borrow().collapse.is_folded("transforms/Transforms"));
     assert!(!again.state.borrow().collapse.is_folded("monitoring/Phone"));
     again.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
@@ -731,7 +775,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let dir = telescope_core::testing::scratch_dir("lenslink-removal");
-    let w = build(&dir, Some("lenslink"));
+    let w = build_bare(&dir);
     let plugin = telescope_streams::lenslink::LensLinkPlugin::new(Some(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()))).without_discovery();
     assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
     w.state.borrow_mut().register(Box::new(plugin)).unwrap();
@@ -791,13 +835,13 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
 #[test]
 fn an_added_iphone_is_still_a_source_after_a_restart() {
     let dir = telescope_core::testing::scratch_dir("lenslink-restart");
-    let w = build(&dir, None);
+    let w = build_adding(&dir);
     let id = add_source(&w, "lenslink", "", "192.168.1.20");
     assert!(w.state.borrow_mut().save_now());
     w.shut_down();
     window::forget();
 
-    let again = build(&dir, None);
+    let again = build_adding(&dir);
     assert_eq!(added(&again, "lenslink"), BTreeSet::from([id]));
     again.shut_down();
     window::forget();
@@ -806,13 +850,13 @@ fn an_added_iphone_is_still_a_source_after_a_restart() {
 #[test]
 fn an_added_network_stream_is_still_a_source_after_a_restart() {
     let dir = telescope_core::testing::scratch_dir("network-restart");
-    let w = build(&dir, None);
+    let w = build_adding(&dir);
     let id = add_source(&w, "network", "srt", "9000");
     assert!(w.state.borrow_mut().save_now());
     w.shut_down();
     window::forget();
 
-    let again = build(&dir, None);
+    let again = build_adding(&dir);
     assert_eq!(added(&again, "network"), BTreeSet::from([id]));
     again.shut_down();
     window::forget();
@@ -844,14 +888,14 @@ const SOURCES: [(&str, &str, &str, &str); 5] = [
 ];
 
 /// A window with everything but left_out, with the id each plugin in SOURCES gave its source.
-fn with_every_source(left_out: Option<&str>) -> (Rc<Window>, Vec<(&'static str, &'static str, String)>) {
+fn with_every_source(left_out: &BTreeSet<String>) -> (Rc<Window>, Vec<(&'static str, &'static str, String)>) {
     let dir = telescope_core::testing::scratch_dir("source-removal");
     // An iPhone with Moblin is only added from a cable, so this one is in the settings already
     let phones = serde_json::json!({"phones": [{"id": "mobcam:1", "name": "Desk iPhone", "udid": "00008030-000000000001"}]});
     assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| cfg["plugin_configs"]["mobcam"] = phones.clone()));
-    let w = build(&dir, left_out);
+    let w = build_without(&dir, left_out, Arc::new(OneCamera));
     w.process();
-    let sources = SOURCES.iter().filter(|(plugin, ..)| Some(*plugin) != left_out).map(|&(plugin, mic, icon, description)| {
+    let sources = SOURCES.iter().filter(|(plugin, ..)| !left_out.contains(*plugin)).map(|&(plugin, mic, icon, description)| {
         let id = match plugin {
             "lenslink" => add_source(&w, "lenslink", "", "192.168.1.20"),
             "network_stream" => add_source(&w, "network", "srt", "9000"),
@@ -881,7 +925,7 @@ fn pick(w: &Rc<Window>, id: &str) {
 fn a_sources_plugin_can_go_while_its_source_is_picked() {
     // Browser camera only stops its server here: it goes at a restart, which the next test covers
     for (plugin, ..) in SOURCES.into_iter().filter(|(plugin, ..)| *plugin != "browser_camera") {
-        let (w, sources) = with_every_source(None);
+        let (w, sources) = with_every_source(&BTreeSet::new());
         let offered = |id: &str| w.streams.plugin_sources.borrow().contains_key(id);
         let (_, mic, id) = sources.iter().find(|(p, ..)| *p == plugin).unwrap();
         pick(&w, id);
@@ -903,12 +947,16 @@ fn a_sources_plugin_can_go_while_its_source_is_picked() {
 
 #[test]
 fn a_source_can_be_picked_without_the_microphone_card_or_any_other_sources_plugin() {
-    for left_out in ["microphone"].into_iter().chain(SOURCES.map(|(plugin, ..)| plugin)) {
-        let (w, sources) = with_every_source(Some(left_out));
+    let about_sources: Vec<String> = ["microphone"].into_iter().chain(SOURCES.map(|(plugin, ..)| plugin)).map(String::from).collect();
+    // The other optional plugins have nothing to do with sources, and with them each window takes three times as long to compile
+    let others: BTreeSet<String> = optional().into_iter().filter(|n| !about_sources.contains(n)).collect();
+    for left_out in halves(&about_sources, 4) {
+        let (w, sources) = with_every_source(&left_out.union(&others).cloned().collect());
+        assert!(!sources.is_empty());
         for (plugin, mic, id) in &sources {
             pick(&w, id);
-            assert_eq!(w.state.borrow().selected.as_deref(), Some(id.as_str()), "{plugin} without {left_out}");
-            assert_eq!(mic_name(&w).as_deref(), (left_out != "microphone").then_some(*mic), "{plugin} without {left_out}");
+            assert_eq!(w.state.borrow().selected.as_deref(), Some(id.as_str()), "{plugin} without {left_out:?}");
+            assert_eq!(mic_name(&w).as_deref(), (!left_out.contains("microphone")).then_some(*mic), "{plugin} without {left_out:?}");
         }
         w.shut_down();
         window::forget();
@@ -928,9 +976,9 @@ fn a_source_added_after_a_reset_or_a_removal_never_gets_an_old_ones_settings() {
         let restart = |w: Rc<Window>| {
             w.shut_down();
             window::forget();
-            build(&dir, None)
+            build_adding(&dir)
         };
-        let w = build(&dir, None);
+        let w = build_adding(&dir);
         let old = add_source(&w, kind, choice, first);
         assert!(w.state.borrow_mut().save_now());
         w.shut_down();
@@ -943,7 +991,7 @@ fn a_source_added_after_a_reset_or_a_removal_never_gets_an_old_ones_settings() {
         let before = saved_under(&dir, &old);
         assert!(before.iter().all(|v| !v.is_null()), "{before:?}");
 
-        let w = build(&dir, None);
+        let w = build_adding(&dir);
         w.state.borrow_mut().reset_all_settings().unwrap();
         let w = restart(w);
         assert_eq!(added(&w, kind), BTreeSet::from([old.clone()]), "a reset keeps the {kind} sources people added");
@@ -974,7 +1022,7 @@ fn a_new_source_skips_what_an_earlier_reset_left_behind() {
             cfg["output_slots"][id] = 2.into();
         }
     }));
-    let w = build(&dir, None);
+    let w = build_adding(&dir);
     assert_ne!(add_source(&w, "lenslink", "", "192.168.1.20"), "lenslink:1");
     assert_ne!(add_source(&w, "network", "srt", "9000"), "network:1");
     w.shut_down();
@@ -990,8 +1038,12 @@ fn automatic_streaming_starts_for_a_camera_app_without_any_one_optional_plugin()
             cfg["plugin_configs"]["startup"]["start_on"] = "watched".into();
         }));
         let camera = Arc::new(WatchedCamera::default());
-        let w = build_on(&dir, left_out, camera.clone());
-        w.state.borrow_mut().selected = Some("test:cam".into()); // as picked in the header
+        let w = match left_out {
+            None => build_on(&dir, None, camera.clone()),
+            // The one it is about, so the smallest window it can start in
+            Some(_) => build_with(&dir, &["startup"], camera.clone()),
+        };
+        w.state.borrow_mut().selected = Some("test:cam".into()); // as picked in the header bar
         let workers: Arc<Mutex<Vec<Arc<rig::FakeWorker>>>> = Arc::default();
         *w.streams.maker.borrow_mut() = Some(rig::worker_maker(workers.clone()));
         w.emit(telescope_core::Event::PhoneReady { phone_id: "test:cam".into(), ready: true });
@@ -1046,7 +1098,7 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     let port = telescope_core::testing::free_port();
     let free = || TcpListener::bind(("0.0.0.0", port)).is_ok();
     let dir = telescope_core::testing::scratch_dir("network-stream-removal");
-    let w = build(&dir, Some("network_stream"));
+    let w = build_bare(&dir);
     let media: Arc<dyn telescope_core::media::Media> = Arc::new(telescope_media::FfmpegMedia);
     let plugin = telescope_streams::network::NetworkStreamPlugin::new(media, Some(NetworkStream::RtmpListen { port }));
     w.state.borrow_mut().register(Box::new(plugin)).unwrap();

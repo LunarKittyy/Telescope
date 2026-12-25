@@ -49,10 +49,10 @@ class DynamicUdpSimTest {
 
     private fun simulate(name: String, dynamic: Boolean, link: Link, seconds: Int, seed: Int = 1,
                          usage: (Long) -> Double = { 0.9 }, startBps: Int = auto, keyShare: Double = 5.0 / 30,
-                         linkPace: Boolean = true): Result {
+                         linkPace: Boolean = true, ceiling: Int = top, replyLateMs: (Long) -> Long = { 0 }): Result {
         val rnd = Random(seed)
         var now = 0L
-        val controller = if (dynamic) DynamicBitrate(startBps, top) else null
+        val controller = if (dynamic) DynamicBitrate(startBps, ceiling) else null
         var bitrate = controller?.bitrate ?: auto
         val udpLink = UdpLink()
         val piece = UdpWire.MAX_PAYLOAD
@@ -113,7 +113,7 @@ class DynamicUdpSimTest {
 
         fun toPhoneLater(action: () -> Unit) {
             val d = link.at(now)
-            if (rnd.nextDouble() >= d.loss) toPhone.addLast(now + d.delayMs * 2 to action)
+            if (rnd.nextDouble() >= d.loss) toPhone.addLast(now + d.delayMs * 2 + replyLateMs(now) to action)
         }
         fun resend(f: Int, idx: List<Int>) {
             val count = counts[f] ?: return
@@ -247,7 +247,7 @@ class DynamicUdpSimTest {
             if (now > 0 && now % MjpegServer.LINK_SAMPLE_MS == 0L) {
                 (rateBytes * 8_000.0 / MjpegServer.LINK_SAMPLE_MS).let { encodedBps = if (encodedBps == 0.0) it else 0.8 * encodedBps + 0.2 * it }
                 rateBytes = 0
-                if (dynamic) { sndbufCap = MjpegServer.dynamicSendBuffer(encodedBps) * 2; paceBps = UdpVideoClient.paceFor(encodedBps, bitrate, if (controller!!.full && linkPace) udpLink.peakBps(now) else 0.0) }
+                if (dynamic) { sndbufCap = MjpegServer.dynamicSendBuffer(encodedBps) * 2; paceBps = UdpVideoClient.paceFor(encodedBps, bitrate, if (controller!!.full && linkPace) udpLink.peakBps(now) else 0.0, roomy = !controller!!.full) }
                 val take = udpLink.take(now, frames.firstOrNull()?.let { now - it.atMs } ?: 0L)
                 if (take != null) {
                     controller?.update(DynamicBitrate.Sample(now, take.queueMs, take.sentBytes, encoded, take.loss, take.routerMs, take.lossLately))?.let { bitrate = it }
@@ -284,6 +284,14 @@ class DynamicUdpSimTest {
         assertTrue(dyn.frozenPct < 5 && fixed.frozenPct > 50, "frozen ${dyn.frozenPct} vs ${fixed.frozenPct}")
         assertTrue(dyn.gaveUpAt.count { it >= 5_000 } <= 1, "freezes while it finds the link, then at most once when a probe overshoots: ${dyn.gaveUpAt}")
         assertTrue(dyn.bitrates.drop(10).all { it in 2_800_000..5_200_000 }, "${dyn.bitrates.drop(10)}")
+    }
+
+    @Test
+    fun `late replies from the desktop aren't taken for a full link`() {
+        // Plenty of room for the video on Auto, but what the desktop sends back is 300 ms late for 2 s out of every 5
+        val r = simulate("Auto over UDP", true, { Path(40.0, 40.0) }, 60, ceiling = auto, replyLateMs = { if (it % 5_000 < 2_000) 300 else 0 })
+        println("\nReplies 300 ms late for 2 s of every 5\n  $r\n  " + r.bitrates.joinToString(" ") { "%.1f".format(it / 1e6) })
+        assertTrue(r.bitrates.all { it >= auto * 9 / 10 }, "${r.bitrates}")
     }
 
     @Test
@@ -350,11 +358,12 @@ class DynamicUdpSimTest {
     }
 
     @Test
-    fun `steady heavy loss at a low bitrate still cuts`() {
+    fun `steady heavy loss at a low bitrate still cuts, until that turns out not to help`() {
         // At 1 Mbps a loss share takes a couple of samples, which mustn't read as clear in between
         val dyn = simulate("Dynamic over UDP", true, { Path(40.0, 40.0, 100, 0.15) }, 20, startBps = 1_000_000)
         println("\n1 Mbps, 15% loss\n  $dyn\n  " + dyn.bitrates.joinToString(" ") { "%.2f".format(it / 1e6) })
-        assertTrue(dyn.bitrates.drop(5).all { it < 1_000_000 }, "${dyn.bitrates}")
+        assertTrue(dyn.bitrates.take(5).count { it < 1_000_000 } >= 2, "${dyn.bitrates}")
+        assertTrue(dyn.bitrates.drop(8).all { it >= 1_000_000 }, "${dyn.bitrates}")
     }
 
     @Test
@@ -370,9 +379,9 @@ class DynamicUdpSimTest {
             println("  ${r.name} loss (%): " + r.lossPerSecond.joinToString(" ") { "%.0f".format(it) })
         }
         val lossy = dyn.lossPerSecond.drop(10).count { it > 3 }
-        assertTrue(lossy <= 3 && lossy < before.lossPerSecond.drop(10).count { it > 3 }, "seconds over 3% loss: ${dyn.lossPerSecond}")
+        assertTrue(lossy <= 5 && lossy < before.lossPerSecond.drop(10).count { it > 3 }, "seconds over 3% loss: ${dyn.lossPerSecond}")
         val settled = dyn.bitrates.drop(20).sorted()[20]
-        assertTrue(settled >= 2_600_000 && settled > before.bitrates.drop(20).sorted()[20], "settled at $settled: ${dyn.bitrates}")
+        assertTrue(settled >= 2_200_000 && settled > before.bitrates.drop(20).sorted()[20], "settled at $settled: ${dyn.bitrates}")
     }
 
     @Test

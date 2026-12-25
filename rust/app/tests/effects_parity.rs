@@ -6,10 +6,11 @@
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
+use telescope_core::balance::{Balance, Place};
 use telescope_core::colour::ColourPipeline;
 use telescope_core::frame::{Frame, FrameContext, FrameStage, FrameStep, PixelFormat};
 use telescope_core::host::View;
-use telescope_core::media::{Media, StagedStep};
+use telescope_core::media::{FramePipeline, Media, StagedStep};
 use telescope_core::plugin::Plugin;
 use telescope_core::view;
 use telescope_effects::chroma_key::{chroma_of, key_tables, keyable, ChromaKeyPlugin};
@@ -57,7 +58,7 @@ fn gpu_here() -> bool {
 }
 
 fn run(steps: Vec<StagedStep>, frame: Frame) -> Frame {
-    let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+    let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
     pipeline.set_steps(steps);
     pipeline.process(frame, &Ctx)
 }
@@ -381,7 +382,7 @@ fn each_retro_look_keeps_the_size_and_changes_the_picture() {
     let big = big_room();
     for effect in ["game_boy", "webcam", "vhs", "crt", "ascii"] {
         let (mut plugin, _host) = fun_pack(effect);
-        let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+        let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
         pipeline.set_steps(vec![StagedStep { owner: "fun_pack".into(), stage: FrameStage::Effects, step: plugin.frame_step().expect("a step") }]);
         pipeline.process(big.clone(), &Ctx);
         let out = pipeline.process(big.clone(), &Ctx);

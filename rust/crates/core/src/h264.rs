@@ -1,14 +1,173 @@
-//! H.264 from outside, checked and turned into the Annex B access units the decoder reads. Phones, cameras and other apps send
+//! H.264 and H.265 from outside, checked and turned into the Annex B access units the decoder reads. Phones, cameras and other apps send
 //! it and none of them are trusted: each length is checked against what is left, and every sequence parameter set is read for the
 //! picture's size and colour depth before anything is decoded.
 
-use crate::media::ACCESS_UNIT_DELIMITER;
+use crate::media::{Codec, ACCESS_UNIT_DELIMITER};
+
+mod h265;
 
 const START: [u8; 4] = [0, 0, 0, 1];
 
 const IDR: u8 = 5;
 const SPS: u8 = 7;
 const PPS: u8 = 8;
+
+/// Which of the two a stream is. They share the framing and differ in the NAL units' headers and what the units hold.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Standard {
+    #[default]
+    H264,
+    H265,
+}
+
+impl Standard {
+    pub fn name(self) -> &'static str {
+        match self {
+            Standard::H264 => "H.264",
+            Standard::H265 => "H.265",
+        }
+    }
+
+    pub fn codec(self) -> Codec {
+        match self {
+            Standard::H264 => Codec::H264,
+            Standard::H265 => Codec::H265,
+        }
+    }
+
+    /// The standard a parameter set with these first two bytes belongs to, None for anything that both could have. H.265's video parameter set
+    /// would be a type H.264 leaves undefined, and H.264's sequence parameter set a layer our H.265 never has.
+    pub fn begun_by(header: u8, next: u8) -> Option<Standard> {
+        match (header, next) {
+            (0x40, 1) => Some(Standard::H265),
+            (0x27 | 0x47 | 0x67, _) => Some(Standard::H264),
+            _ => None,
+        }
+    }
+
+    /// The standard the stream is in from this data on, when the data opens with parameter sets that say so.
+    pub fn of(data: &[u8]) -> Option<Standard> {
+        let head = &data[..data.len().min(HEAD)];
+        start_codes(head).into_iter().find_map(|(_, at)| Standard::begun_by(*head.get(at)?, *head.get(at + 1)?))
+    }
+
+    /// Whether our phone's parameter sets are ones to decode: 8 bits, and no promise of pictures out of order, which a decoder would wait for.
+    pub fn check_live(self, sets: &[u8]) -> Result<(), Refusal> {
+        for nal in nal_units(sets) {
+            if self == Standard::H265 && nal.first().is_some_and(|&header| self.kind(header) == h265::SPS) {
+                self.check_sps(nal)?;
+                if h265::sps_info(&nal[2..]).and_then(|sps| sps.reorder) != Some(0) {
+                    return Err("the stream may hold pictures back".into());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The access unit delimiter, with its start code.
+    pub fn delimiter(self) -> &'static [u8] {
+        match self {
+            Standard::H264 => &ACCESS_UNIT_DELIMITER,
+            Standard::H265 => &h265::DELIMITER,
+        }
+    }
+
+    /// The type of a NAL unit by the first byte of its header.
+    pub fn kind(self, header: u8) -> u8 {
+        match self {
+            Standard::H264 => header & 0x1f,
+            Standard::H265 => header >> 1 & 0x3f,
+        }
+    }
+
+    /// The types of the parameter sets, in the order a decoder needs them.
+    pub fn sets(self) -> &'static [u8] {
+        match self {
+            Standard::H264 => &[SPS, PPS],
+            Standard::H265 => &h265::SETS,
+        }
+    }
+
+    /// How long a NAL unit's header is.
+    pub fn header_len(self) -> usize {
+        match self {
+            Standard::H264 => 1,
+            Standard::H265 => 2,
+        }
+    }
+
+    fn is_picture(self, kind: u8) -> bool {
+        match self {
+            Standard::H264 => matches!(kind, 1..=5),
+            Standard::H265 => matches!(kind, 0..=9 | 16..=21),
+        }
+    }
+
+    /// A picture that needs none before it.
+    pub fn is_key(self, kind: u8) -> bool {
+        match self {
+            Standard::H264 => kind == IDR,
+            Standard::H265 => matches!(kind, 16..=21),
+        }
+    }
+
+    /// Whether a decoder has a use for the NAL unit. The sender's delimiters aren't among them (see `annex_b`).
+    fn keeps(self, nal: &[u8]) -> bool {
+        match self {
+            Standard::H264 => nal.first().is_some_and(|header| matches!(header & 0x1f, 1..=8 | 10..=12)),
+            Standard::H265 => h265::keeps(nal),
+        }
+    }
+
+    fn check_sps(self, nal: &[u8]) -> Result<(), Refusal> {
+        let escaped = nal.get(self.header_len()..).unwrap_or_default();
+        let info = match self {
+            Standard::H264 => sps_info(escaped),
+            Standard::H265 => h265::sps_info(escaped),
+        };
+        let sps = info.ok_or_else(|| Refusal::Bad(format!("unreadable {} sequence parameter set", self.name())))?;
+        self.check_colour(sps.depth, sps.chroma == 1)?;
+        check_size(sps.width, sps.height)
+    }
+
+    /// Only 8 bits are taken, and H.265 only with 4:2:0 colour, which is what graphics cards decode.
+    pub fn check_colour(self, depth: u32, chroma_420: bool) -> Result<(), Refusal> {
+        if depth > 8 {
+            return Err(Refusal::Unsupported(format!("{} with {depth} bits", self.name())));
+        }
+        if self == Standard::H265 && !chroma_420 {
+            return Err(Refusal::Unsupported("H.265 without 4:2:0 colour".into()));
+        }
+        Ok(())
+    }
+
+    /// Whether a picture that needs none before it is in Annex B data.
+    pub fn has_key(self, data: &[u8]) -> bool {
+        has_kind(data, |header| self.is_key(self.kind(header)))
+    }
+
+    /// Whether an access unit in Annex B still has the slice its picture begins with.
+    pub fn has_first_slice(self, data: &[u8]) -> bool {
+        let slice = nal_units(data).into_iter().find(|nal| nal.first().is_some_and(|&header| self.is_picture(self.kind(header))));
+        slice.is_some_and(|slice| self.begins_picture(slice))
+    }
+
+    /// Whether a NAL unit is the slice its picture begins with.
+    pub fn begins_picture(self, nal: &[u8]) -> bool {
+        // H.264 begins a slice with the number of its first macroblock, where 0 is a single 1 bit. H.265 has a bit for it
+        nal.first().is_some_and(|&header| self.is_picture(self.kind(header))) && nal.get(self.header_len()).is_some_and(|byte| byte & 0x80 != 0)
+    }
+
+    /// Whether decoding can start at this access unit: such a picture with its parameter sets in front.
+    pub fn starts_decoding(self, data: &[u8]) -> bool {
+        let mut holds = Holds::default();
+        nal_units(data).iter().filter_map(|nal| nal.first()).for_each(|&header| holds.see(self, self.kind(header)));
+        holds.starts_decoding
+    }
+}
+
+/// How far into data `Standard::of` looks: parameter sets come before the picture.
+const HEAD: usize = 512;
 
 /// The largest coded picture taken.
 const MAX_SIDE: u64 = 4096;
@@ -19,6 +178,8 @@ const MAX_AREA: u64 = 4096 * 2304;
 pub enum Refusal {
     /// The coded picture is outside the sizes allowed.
     TooLarge { width: u64, height: u64 },
+    /// A kind of video Telescope doesn't take, by name ("H.265 with 10 bits").
+    Unsupported(String),
     Bad(String),
 }
 
@@ -26,7 +187,7 @@ impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             Refusal::TooLarge { width, height } => write!(f, "the picture's size is outside what is allowed ({width}x{height})"),
-            Refusal::Bad(why) => f.write_str(why),
+            Refusal::Unsupported(why) | Refusal::Bad(why) => f.write_str(why),
         }
     }
 }
@@ -80,98 +241,76 @@ fn nal_units(data: &[u8]) -> Vec<&[u8]> {
     }).collect()
 }
 
-/// Whether an IDR picture is in Annex B data.
-pub fn has_idr(data: &[u8]) -> bool {
-    has_kind(data, |kind| kind == IDR)
+/// Whether an IDR picture or a sequence parameter set is in H.264. A phone sends one just ahead of an IDR.
+pub fn has_idr_or_sps(data: &[u8]) -> bool {
+    has_kind(data, |header| matches!(header & 0x1f, IDR | SPS))
 }
 
-/// Whether an IDR picture or a sequence parameter set is in it. A phone sends one just ahead of an IDR.
-pub fn has_idr_or_sps(data: &[u8]) -> bool {
-    has_kind(data, |kind| matches!(kind, IDR | SPS))
+/// The same for H.265, by its video parameter set. No H.264 header looks like it.
+pub fn has_h265_vps(data: &[u8]) -> bool {
+    data.windows(5).any(|w| w == [0, 0, 1, 0x40, 1])
 }
 
 fn has_kind(data: &[u8], wanted: impl Fn(u8) -> bool) -> bool {
-    data.windows(4).any(|w| w[..3] == [0, 0, 1] && wanted(w[3] & 0x1f))
-}
-
-/// Whether decoding can start at this access unit: an IDR picture with its parameter sets in front.
-pub fn starts_decoding(data: &[u8]) -> bool {
-    let mut holds = Holds::default();
-    nal_units(data).iter().filter_map(|nal| nal.first()).for_each(|header| holds.see(header & 0x1f));
-    holds.starts_decoding
+    data.windows(4).any(|w| w[..3] == [0, 0, 1] && wanted(w[3]))
 }
 
 /// What an access unit holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Holds {
-    sps: bool,
-    pps: bool,
-    picture: bool,
-    idr: bool,
-    /// The picture is an IDR one and both parameter sets came before it.
+    /// The parameter sets seen, a bit for each of `Standard::sets`.
+    sets: u8,
+    /// The first picture's type.
+    picture: Option<u8>,
+    /// The picture needs none before it and all parameter sets came first.
     starts_decoding: bool,
 }
 
 impl Holds {
-    fn see(&mut self, kind: u8) {
-        match kind {
-            SPS => self.sps = true,
-            PPS => self.pps = true,
-            1..=5 if !self.picture => {
-                self.picture = true;
-                self.idr = kind == IDR;
-                self.starts_decoding = self.idr && self.sps && self.pps;
-            }
-            _ => {}
+    fn see(&mut self, standard: Standard, kind: u8) {
+        if let Some(at) = standard.sets().iter().position(|&set| set == kind) {
+            self.sets |= 1 << at;
+        } else if standard.is_picture(kind) && self.picture.is_none() {
+            self.picture = Some(kind);
+            self.starts_decoding = standard.is_key(kind) && self.sets.count_ones() as usize == standard.sets().len();
         }
     }
 }
 
-fn check_start(data: &[u8]) -> Result<(), Refusal> {
-    if data.starts_with(&START) || data.starts_with(&START[1..]) { Ok(()) } else { Err("the video isn't Annex B H.264".into()) }
+fn check_start(standard: Standard, data: &[u8]) -> Result<(), Refusal> {
+    if data.starts_with(&START) || data.starts_with(&START[1..]) { Ok(()) } else { Err(Refusal::Bad(format!("the video isn't Annex B {}", standard.name()))) }
 }
 
 /// Checks every NAL unit in Annex B data and tells what's there.
-fn check(data: &[u8]) -> Result<Holds, Refusal> {
-    check_start(data)?;
+fn check(standard: Standard, data: &[u8]) -> Result<Holds, Refusal> {
+    check_start(standard, data)?;
+    let name = standard.name();
     let mut holds = Holds::default();
     for nal in nal_units(data) {
-        let header = *nal.first().ok_or("empty H.264 NAL unit")?;
+        let header = *nal.first().ok_or_else(|| Refusal::Bad(format!("empty {name} NAL unit")))?;
         if header & 0x80 != 0 {
-            return Err("invalid H.264 NAL header".into());
+            return Err(Refusal::Bad(format!("invalid {name} NAL header")));
         }
-        match header & 0x1f {
-            SPS => check_sps(&nal[1..])?,
-            1..=12 => {}
-            kind => return Err(Refusal::Bad(format!("unsupported H.264 NAL type {kind}"))),
+        let kind = standard.kind(header);
+        // A delimiter is fine in a unit that is only checked
+        if !standard.keeps(nal) && !(standard == Standard::H264 && kind == 9) {
+            return Err(Refusal::Bad(format!("unsupported {name} NAL type {kind}")));
         }
-        holds.see(header & 0x1f);
+        if matches!((standard, kind), (Standard::H264, SPS) | (Standard::H265, h265::SPS)) {
+            standard.check_sps(nal)?;
+        }
+        holds.see(standard, kind);
     }
     Ok(holds)
 }
 
-/// Whether an access unit in Annex B still has the slice its picture begins with.
-pub fn has_first_slice(data: &[u8]) -> bool {
-    // A slice begins with the number of its first macroblock, and 0 is written as a single 1 bit
-    nal_units(data).into_iter().find(|nal| matches!(nal.first().map(|h| h & 0x1f), Some(1 | 5))).is_some_and(|slice| slice.get(1).is_some_and(|b| b & 0x80 != 0))
-}
-
-/// Checks one access unit in Annex B and tells whether decoding can start at it.
+/// Checks one H.264 access unit in Annex B and tells whether decoding can start at it.
 pub fn check_access_unit(data: &[u8]) -> Result<bool, Refusal> {
-    let holds = check(data)?;
-    if !holds.picture {
+    let holds = check(Standard::H264, data)?;
+    if holds.picture.is_none() {
         return Err("H.264 access unit has no picture".into());
     }
     Ok(holds.starts_decoding)
-}
-
-/// A sequence parameter set (after its header byte) must be readable, 8-bit and of an allowed size.
-fn check_sps(escaped: &[u8]) -> Result<(), Refusal> {
-    let sps = sps_info(escaped).ok_or("unreadable H.264 sequence parameter set")?;
-    if sps.depth > 8 {
-        return Err(Refusal::Bad(format!("H.264 with {} bits", sps.depth)));
-    }
-    check_size(sps.width, sps.height)
 }
 
 struct SpsInfo {
@@ -179,19 +318,23 @@ struct SpsInfo {
     height: u64,
     /// Bits per sample, the larger of luma and chroma.
     depth: u32,
+    /// 1 for 4:2:0.
+    chroma: u32,
+    /// How many pictures may come before one they are shown after (H.265), None where it isn't read or is cut short.
+    reorder: Option<u32>,
 }
 
-/// What the sequence parameter set says about the picture. None when it is cut short or odd.
+/// What an H.264 sequence parameter set (after its header byte) says about the picture. None when it is cut short or odd.
 fn sps_info(escaped: &[u8]) -> Option<SpsInfo> {
     let mut bits = Bits::new(escaped);
     let profile = bits.read(8)?;
     bits.read(16)?;
     bits.ue()?;
-    let mut depth = 8;
+    let (mut depth, mut chroma) = (8, 1);
     match profile {
         66 | 77 | 88 => {}
         100 | 110 | 122 | 244 | 44 | 83 | 86 | 118 | 128 | 138 | 139 | 134 | 135 | 144 => {
-            let chroma = bits.ue()?;
+            chroma = bits.ue()?;
             if chroma > 3 {
                 return None;
             }
@@ -239,7 +382,7 @@ fn sps_info(escaped: &[u8]) -> Option<SpsInfo> {
     let width = (u64::from(bits.ue()?) + 1) * 16;
     let height = (u64::from(bits.ue()?) + 1) * 16;
     let frame_only = u64::from(bits.read(1)?);
-    Some(SpsInfo { width, height: height * (2 - frame_only), depth })
+    Some(SpsInfo { width, height: height * (2 - frame_only), depth, chroma, reorder: None })
 }
 
 /// Reads bits out of NAL unit bytes, dropping the emulation prevention bytes.
@@ -308,51 +451,63 @@ impl<'a> Bits<'a> {
 /// How a stream's packets are laid out, and its checked parameter sets.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Config {
+    standard: Standard,
     /// Bytes each NAL unit's length takes (1, 2 or 4) when the packets are length-prefixed; None when they are Annex B already.
     length_size: Option<usize>,
-    /// The sequence and picture parameter sets in Annex B, for a keyframe that has none of its own.
+    /// The parameter sets in Annex B, for a keyframe that has none of its own.
     parameter_sets: Vec<u8>,
 }
 
 impl Config {
-    /// An `avcC` record (first byte 1), Annex B parameter sets or nothing: a codec's extradata.
-    pub fn from_extradata(extra: &[u8]) -> Result<Config, Refusal> {
+    /// An `avcC` or `hvcC` record (first byte 1), Annex B parameter sets or nothing: a codec's extradata.
+    pub fn from_extradata(standard: Standard, extra: &[u8]) -> Result<Config, Refusal> {
         match extra.first() {
-            None => Ok(Config::default()),
-            Some(1) => Config::from_avcc(extra),
+            None => Ok(Config { standard, ..Config::default() }),
+            Some(1) => Config::from_record(standard, extra),
             Some(_) => {
-                check_start(extra)?;
-                let parameter_sets = annex_b(nal_units(extra));
-                if !parameter_sets.is_empty() {
-                    check(&parameter_sets)?;
-                }
-                Ok(Config { length_size: None, parameter_sets })
+                check_start(standard, extra)?;
+                Config { standard, length_size: None, parameter_sets: annex_b(standard, nal_units(extra)) }.checked()
             }
         }
     }
 
-    /// An AVCDecoderConfigurationRecord (ISO 14496-15).
-    pub fn from_avcc(record: &[u8]) -> Result<Config, Refusal> {
-        let config = read_avcc(record).ok_or("invalid H.264 configuration record")?;
-        check(&config.parameter_sets)?;
-        Ok(config)
+    /// An AVCDecoderConfigurationRecord or HEVCDecoderConfigurationRecord (ISO 14496-15).
+    pub fn from_record(standard: Standard, record: &[u8]) -> Result<Config, Refusal> {
+        let read = match standard {
+            Standard::H264 => read_avcc(record),
+            Standard::H265 => h265::read_hvcc(record),
+        };
+        let (length_size, sets) = read.ok_or_else(|| Refusal::Bad(format!("invalid {} configuration record", standard.name())))?;
+        Config { standard, length_size: Some(length_size), parameter_sets: annex_b(standard, sets) }.checked()
+    }
+
+    fn checked(self) -> Result<Config, Refusal> {
+        if !self.parameter_sets.is_empty() {
+            check(self.standard, &self.parameter_sets)?;
+        }
+        Ok(self)
+    }
+
+    pub fn standard(&self) -> Standard {
+        self.standard
     }
 
     /// The packet's NAL units as Annex B.
     fn units(&self, packet: &[u8]) -> Result<Vec<u8>, Refusal> {
         let Some(size) = self.length_size else {
-            check_start(packet)?;
-            return Ok(annex_b(nal_units(packet)));
+            check_start(self.standard, packet)?;
+            return Ok(annex_b(self.standard, nal_units(packet)));
         };
         let (mut units, mut rest) = (Vec::new(), packet);
         while !rest.is_empty() {
-            units.push(take_prefixed(&mut rest, size).ok_or("H.264 NAL length doesn't fit the packet")?);
+            units.push(take_prefixed(&mut rest, size).ok_or_else(|| Refusal::Bad(format!("{} NAL length doesn't fit the packet", self.standard.name())))?);
         }
-        Ok(annex_b(units))
+        Ok(annex_b(self.standard, units))
     }
 }
 
-fn read_avcc(record: &[u8]) -> Option<Config> {
+/// The length size and parameter sets of an `avcC` record.
+fn read_avcc(record: &[u8]) -> Option<(usize, Vec<&[u8]>)> {
     // Version, profile, compatibility and level, then the length size in the low 2 bits and the SPS count in the low 5
     let (head, mut rest) = record.split_first_chunk::<6>()?;
     let length_size = usize::from(head[4] & 3) + 1;
@@ -370,15 +525,17 @@ fn read_avcc(record: &[u8]) -> Option<Config> {
             return None;
         }
         for _ in 0..count {
-            let nal = take_prefixed(&mut rest, 2)?;
-            // A start code inside one would give the decoder a second unit under the name of the first
-            if nal[0] & 0x9f != kind || nal.windows(3).any(|w| w == [0, 0, 1]) {
-                return None;
-            }
-            sets.push(nal);
+            sets.push(take_set(&mut rest, |header| header & 0x9f == kind)?);
         }
     }
-    Some(Config { length_size: Some(length_size), parameter_sets: annex_b(sets) })
+    Some((length_size, sets))
+}
+
+/// The next parameter set of a record, with the header its place in the record calls for.
+fn take_set<'a>(rest: &mut &'a [u8], header: impl Fn(u8) -> bool) -> Option<&'a [u8]> {
+    let nal = take_prefixed(rest, 2)?;
+    // A start code inside one would give the decoder a second unit under the name of the first
+    (header(nal[0]) && !nal.windows(3).any(|w| w == [0, 0, 1])).then_some(nal)
 }
 
 /// The next non-empty piece after a big-endian length of `size` bytes.
@@ -392,10 +549,10 @@ fn take_prefixed<'a>(data: &mut &'a [u8], size: usize) -> Option<&'a [u8]> {
 
 /// NAL units with start codes. What a decoder skips (types it has no use for) is left out, and so are the sender's delimiters: one
 /// would come before the parameter sets a keyframe gets, and `Converter` ends each unit with its own.
-fn annex_b(units: Vec<&[u8]>) -> Vec<u8> {
-    let mut out = Vec::with_capacity(units.iter().map(|nal| START.len() + nal.len()).sum::<usize>() + ACCESS_UNIT_DELIMITER.len());
+fn annex_b(standard: Standard, units: Vec<&[u8]>) -> Vec<u8> {
+    let mut out = Vec::with_capacity(units.iter().map(|nal| START.len() + nal.len()).sum::<usize>() + standard.delimiter().len());
     for nal in units {
-        if nal.first().is_some_and(|header| matches!(header & 0x1f, 1..=8 | 10..=12)) {
+        if standard.keeps(nal) {
             out.extend_from_slice(&START);
             out.extend_from_slice(nal);
         }
@@ -417,11 +574,15 @@ pub struct Unit {
 pub struct Converter {
     config: Config,
     synced: bool,
+    /// Decoding started at the last key picture and nothing shown after it came yet, so ones that need what was before it can't be read (H.265).
+    fresh: bool,
+    /// The sender has pictures that are sent after a key picture and need the ones before it (H.265's open GOP).
+    open_gop: bool,
 }
 
 impl Converter {
     pub fn new(config: Config) -> Converter {
-        Converter { config, synced: false }
+        Converter { config, ..Converter::default() }
     }
 
     pub fn config(&self) -> &Config {
@@ -442,27 +603,47 @@ impl Converter {
         self.synced
     }
 
+    /// Whether what came before this access unit can be dropped.
+    pub fn can_start_at(&self, unit: &[u8]) -> bool {
+        self.config.standard.has_key(unit) && !(self.open_gop && has_kind(unit, |header| self.config.standard.kind(header) == h265::CRA))
+    }
+
     /// The packet as an access unit to decode, or None when it is dropped.
     pub fn unit(&mut self, packet: &[u8]) -> Result<Option<Unit>, Refusal> {
+        let standard = self.config.standard;
         if packet.is_empty() {
-            return Err("empty H.264 packet".into());
+            return Err(Refusal::Bad(format!("empty {} packet", standard.name())));
         }
         let mut data = self.config.units(packet)?;
         if data.is_empty() {
             return Ok(None);
         }
-        let mut holds = check(&data)?;
-        if holds.idr && !holds.starts_decoding && !self.config.parameter_sets.is_empty() {
+        let mut holds = check(standard, &data)?;
+        if holds.picture.is_some_and(|kind| standard.is_key(kind)) && !holds.starts_decoding && !self.config.parameter_sets.is_empty() {
             data.splice(0..0, self.config.parameter_sets.iter().copied());
             // What the decoder gets is checked as a whole
-            holds = check(&data)?;
+            holds = check(standard, &data)?;
         }
-        self.synced |= holds.starts_decoding;
+        let starts = holds.starts_decoding && !self.synced;
+        self.synced |= starts;
         if !self.synced {
             return Ok(None);
         }
-        data.extend_from_slice(&ACCESS_UNIT_DELIMITER);
-        Ok(Some(Unit { data, picture: holds.picture }))
+        if standard == Standard::H265 {
+            self.fresh |= starts;
+            match holds.picture {
+                Some(h265::RASL_N | h265::RASL_R) => {
+                    self.open_gop = true;
+                    if self.fresh {
+                        return Ok(None);
+                    }
+                }
+                Some(kind) if !starts && (kind <= 5 || standard.is_key(kind)) => self.fresh = false,
+                _ => {}
+            }
+        }
+        data.extend_from_slice(standard.delimiter());
+        Ok(Some(Unit { data, picture: holds.picture.is_some() }))
     }
 }
 

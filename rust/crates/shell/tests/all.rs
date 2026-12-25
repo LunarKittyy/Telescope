@@ -18,6 +18,7 @@ mod kit_controls;
 mod kit_fine;
 mod kit_fix0912;
 mod kit_hammer;
+mod kit_layers;
 mod kit_leftovers;
 mod kit_motion;
 mod kit_motion_controls;

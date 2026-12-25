@@ -10,8 +10,9 @@ use telescope_core::i18n::{number, tr, tr_ctx, Fields};
 /// Seconds the phone's reading keeps being asked for while the card is up (its own lease is longer, so one missed ask costs nothing).
 pub const ASK_MS: u64 = 3_000;
 
-/// The ids the phone's lines go by in the bottom bar.
+/// The ids the phone's lines go by in the status bar.
 pub(crate) const PIN_DELAY: &str = "stats.phone_delay";
+pub(crate) const PIN_FORMAT: &str = "stats.phone_format";
 pub(crate) const PIN_WIFI: &str = "stats.phone_wifi";
 pub(crate) const PIN_TEMPERATURE: &str = "stats.phone_temperature";
 pub(crate) const PIN_THROTTLING: &str = "stats.phone_throttling";
@@ -29,6 +30,8 @@ pub struct PhoneReading {
     pub wifi_rssi: Option<i64>,
     pub wifi_mbps: Option<i64>,
     pub battery_temp_c: Option<f64>,
+    /// What the video comes in, by the name people know: "H.264", "H.265" or "MJPEG".
+    pub format: Option<&'static str>,
     /// The frame rate asked of the camera, what it makes, and what the encoder puts out.
     pub asked_fps: Option<f64>,
     pub camera_fps: Option<f64>,
@@ -56,6 +59,12 @@ impl PhoneReading {
             wifi_rssi: whole(state.get("wifi_rssi")),
             wifi_mbps: whole(state.get("wifi_mbps")).filter(|n| *n > 0),
             battery_temp_c: number_of(state.get("battery_temp_c")),
+            format: match state.get("codec").and_then(Value::as_str) {
+                Some("h264") if state.get("h265") == Some(&Value::Bool(true)) => Some("H.265"),
+                Some("h264") => Some("H.264"),
+                Some("mjpeg") => Some("MJPEG"),
+                _ => None,
+            },
             asked_fps: positive(number_of(state.get("phone_fps"))),
             camera_fps: positive(number_of(state.get("camera_fps"))),
             encoder_fps: positive(number_of(in_stats("encoder_fps"))),
@@ -123,6 +132,9 @@ pub fn rows(p: &PhoneReading, nerd: bool, delay: &[f32], period_ms: f32) -> Vec<
     } else {
         out.push(Row::line(&tr("Delay on the phone"), tr("Measuring")).kind("status_dim"));
     }
+    if let Some(format) = p.format {
+        out.push(Row::line(&tr("Video format"), format.into()).pin(PIN_FORMAT));
+    }
     if let Some(rssi) = p.wifi_rssi {
         let value = match &p.wifi_band {
             Some(band) => tr("{band} GHz, {n} dBm").field("band", band.clone()).field("n", rssi),
@@ -187,6 +199,9 @@ pub fn summary(p: &PhoneReading) -> Vec<(String, String)> {
     let mut put = |name: &str, value: String| out.push((format!("Stats phone {name}"), value));
     if let Some(d) = p.phone_delay_ms() {
         put("delay", format!("{d:.1} ms on the phone (from the camera {:.1}, waiting to go out {:.1}, slowest {:.1})", p.encode_ms.unwrap_or(0.0), p.queue_ms.unwrap_or(0.0), p.encode_max_ms.unwrap_or(0.0)));
+    }
+    if let Some(format) = p.format {
+        put("format", format.into());
     }
     if p.wifi_band.is_some() || p.wifi_rssi.is_some() {
         put("wifi", format!("{} GHz, {} dBm, {} Mbps", p.wifi_band.as_deref().unwrap_or("?"), p.wifi_rssi.map_or("?".into(), |n| n.to_string()), p.wifi_mbps.map_or("?".into(), |n| n.to_string())));

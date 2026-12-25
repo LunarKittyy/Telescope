@@ -452,6 +452,7 @@ lib_functions! {
     stream_new: "pw_stream_new" = unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void) -> *mut c_void;
     stream_add_listener: "pw_stream_add_listener" = unsafe extern "C" fn(*mut c_void, *mut SpaHook, *const StreamEvents, *mut c_void);
     stream_connect: "pw_stream_connect" = unsafe extern "C" fn(*mut c_void, c_int, u32, u32, *mut *const u8, u32) -> c_int;
+    stream_update_properties: "pw_stream_update_properties" = unsafe extern "C" fn(*mut c_void, *const SpaDict) -> c_int;
     stream_update_params: "pw_stream_update_params" = unsafe extern "C" fn(*mut c_void, *mut *const u8, u32) -> c_int;
     stream_dequeue_buffer: "pw_stream_dequeue_buffer" = unsafe extern "C" fn(*mut c_void) -> *mut PwBuffer;
     stream_queue_buffer: "pw_stream_queue_buffer" = unsafe extern "C" fn(*mut c_void, *mut PwBuffer) -> c_int;

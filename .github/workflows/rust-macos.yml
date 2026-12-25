@@ -20,6 +20,9 @@ env:
   CARGO_TERM_COLOR: always
   RUST_MIN_STACK: 8388608
   CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 0
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
 
 # On master a running check finishes and the newest merge goes next
 concurrency:
@@ -27,18 +30,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The tests are split in three by nextest, each part building the workspace itself like on Linux. "start" opens the app beside them
+  # Split by test program and hashed across 3 test shards plus "start", reusing the kept workspace build
   macos:
     name: macos (${{ matrix.part == 'start' && 'start' || format('{0}/3', matrix.part) }})
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, start]
+        include:
+          - part: 1
+            programs: &units --lib --bins --test connection_ui --test cutout_cost --test i18n --test microphone_ui --test motion_parity --test network_streams --test parity --test pipeline_cost --test terminate --test view_parity --test window_card
+            cache_writer: true
+          - part: 2
+            programs: --test all
+            slice: --partition hash:1/2
+          - part: 3
+            programs: --test all
+            slice: --partition hash:2/2
+          - part: start
+            programs: --bin telescope-rs
     # The checks after a merge go one at a time, to leave the machines to pull requests
     concurrency:
-      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('macos-{0}-{1}', github.run_id, matrix.part) }}
+      group: ${{ github.ref == 'refs/heads/master' && 'after-merge' || format('macos-{0}-{1}', github.run_id, matrix.part) }}
       queue: max
     defaults:
       run:
@@ -49,19 +63,43 @@ jobs:
       # ffmpeg@8, the major version the bindings are for
       - name: Install system libraries
         run: |
-          brew install ffmpeg@8 pkgconf
+          brew install --quiet ffmpeg@8 pkgconf zstd
           echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@8)/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "FFMPEG_VERSION=$(brew list --versions ffmpeg@8 | cut -d' ' -f2)" >> "$GITHUB_ENV"
           # The fonts the Linux job installs, since the text tests carry Inter's and Noto's measurements
-          brew install --cask font-inter font-noto-sans font-noto-sans-arabic
+          brew install --quiet --cask font-inter font-noto-sans font-noto-sans-arabic
 
-      # One cache for the test parts. "full" in the key leaves behind a partial one that a cancelled run saved under the old key
-      - uses: Swatinem/rust-cache@v2
+      - name: Name the kept build
+        id: kept
+        run: echo "tools=$( (rustc -vV; echo "$FFMPEG_VERSION") | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
         with:
-          workspaces: rust
-          # Cached build scripts hold ffmpeg's versioned Cellar path, and runner images don't all have the same version
-          key: full-ffmpeg-${{ env.FFMPEG_VERSION }}
-          save-if: ${{ matrix.part != 'start' }}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      # Keep the workspace target folder packed with long-range zstd so shared code across test binaries deduplicates
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-macos-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - name: Tell Cargo what is unchanged since the kept build
+        id: dates
+        working-directory: .
+        run: rust/.config/build_dates.sh apply
 
       - uses: taiki-e/install-action@v2
         if: matrix.part != 'start'
@@ -74,11 +112,13 @@ jobs:
 
       # Split from the tests so a log shows whether it was the build or a test that failed
       - name: Build
-        run: cargo build --workspace --locked ${{ matrix.part != 'start' && '--all-targets' || '' }}
-
-      # From here the cache is saved even if a test fails. A run stopped mid-build must not save one: it would never be completed
-      - name: Keep the build's cache
-        run: echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+        id: build
+        run: |
+          if [ "${{ matrix.part }}" = "start" ]; then
+            cargo build --workspace --locked --bin telescope-rs
+          else
+            cargo nextest run --workspace --locked ${{ matrix.programs }} --no-run
+          fi
 
       # The window has to open and hold the single-copy lock. A command and a second launch have to reach it. It then closes by itself
       - name: Start the app
@@ -86,10 +126,11 @@ jobs:
         timeout-minutes: 5
         env:
           TELESCOPE_RS_PROFILE: ${{ runner.temp }}/profile
+          TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
         run: |
           app=target/debug/telescope-rs
           mkdir -p smoke
-          "$app" --quit-after 120 > smoke/app.log 2>&1 &
+          "$app" --quit-after 30 > smoke/app.log 2>&1 &
           running=$!
           answered=
           for _ in $(seq 40); do
@@ -115,7 +156,11 @@ jobs:
 
       - name: Test
         if: matrix.part != 'start'
-        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci --partition slice:${{ matrix.part }}/3
+        env:
+          TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
+          # Every case of the tests that try fewer of them on your own computer
+          TELESCOPE_FULL_SWEEPS: "true"
+        run: cargo nextest run --workspace --locked ${{ matrix.programs }} --no-fail-fast --profile ci --test-threads 9 ${{ matrix.slice }}
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && matrix.part != 'start' }}
@@ -130,3 +175,22 @@ jobs:
           name: start-macos
           path: rust/smoke
           retention-days: 7
+
+      # Save the kept build even if a known flaky macOS test fails, as long as the build succeeded
+      - name: Build the other part's programs for the kept build
+        if: ${{ !cancelled() && matrix.cache_writer && github.event_name != 'pull_request' && steps.dates.outputs.stale && steps.build.outcome == 'success' }}
+        run: cargo nextest run --workspace --locked --no-run
+
+      - name: Note and pack what this build was made from
+        if: ${{ !cancelled() && matrix.cache_writer && github.event_name != 'pull_request' && steps.dates.outputs.stale && steps.build.outcome == 'success' }}
+        working-directory: .
+        run: |
+          rust/.config/build_dates.sh prune --no-clippy
+          rust/.config/build_dates.sh note
+          rust/.config/build_dates.sh pack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && matrix.cache_writer && github.event_name != 'pull_request' && steps.dates.outputs.stale && steps.build.outcome == 'success' }}
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}

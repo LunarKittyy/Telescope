@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { Reveal } from "folds.slint";
 import { Tip } from "tip.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -18,11 +19,30 @@ export component Icon inherits Image {
     accessible-role: none;
 }
 
+// One source's icon (a phone, a webcam, a stream) in the colour a person gave it, else its kind's. Never on a tile, which means a kind.
+export component SourceIcon inherits Icon {
+    // An icon's name, what the source comes from (SourceAbout::system) and the person's colour ("" for none)
+    in property <string> named;
+    in property <string> system;
+    in property <string> colour;
+    // Kept out of the picker, or gone
+    in property <bool> off;
+    source: Icons.named(named);
+    tint: off ? Theme.dis : Theme.source-hue(system, colour);
+    width: Theme.icon;
+    height: Theme.icon;
+}
+
 // What the focus last came from: true after Tab or an arrow key, false after a pointer press. The window's input watch
 // sets it (shell's input.rs). A window that holds a scope for shortcuts takes the focus back when given-back goes up.
 export global KeyFocus {
     in-out property <bool> keyboard;
     in-out property <int> given-back;
+}
+
+// Goes up when a plugin answers a click with something else than was picked. A control then shows what its card holds, not the pick.
+export global Answers {
+    in-out property <int> count;
 }
 
 // A setting an outside caller (the MCP server) just read or changed, by its id ("colour_grading.contrast"). The window fills items
@@ -41,15 +61,17 @@ export global Touched {
 export component TouchRing inherits Rectangle {
     in property <string> setting;
     in property <length> radius: Theme.r-ctl;
+    // How far outside its parent it goes
+    in property <length> outside: Theme.u(1.5);
     out property <string> control-kind: "outline";
     if setting != "": Rectangle {
         for t in Touched.items: Rectangle {
             if t.id == root.setting: Rectangle {
-                x: -Theme.u(1.5);
-                y: -Theme.u(1.5);
-                width: root.width + Theme.u(3);
-                height: root.height + Theme.u(3);
-                border-radius: radius + Theme.u(1.5);
+                x: -outside;
+                y: -outside;
+                width: root.width + 2 * outside;
+                height: root.height + 2 * outside;
+                border-radius: radius + outside;
                 border-width: t.changed ? Theme.stroke : Theme.u(0.5);
                 border-color: Theme.accent;
                 opacity: t.on ? 1 : 0;
@@ -187,6 +209,8 @@ export component Button inherits Rectangle {
     property <length> tail: (opens ? gap + Theme.u(8) : 0px) + (note != "" ? gap + note-measure.preferred-width : 0px);
     // Only the icon, in a square: the word is never cut short (needs an icon and a tooltip)
     in property <bool> collapsed;
+    // The icon's size there
+    in property <length> collapsed-icon-size: icon-size;
     // How much narrower that makes it
     out property <length> word-room: widest + tail + 2 * padding-x + icon-size + gap - self.height;
     // Every text the label can be, so the button is as wide as the widest of them and never changes width when the label does
@@ -272,8 +296,8 @@ export component Button inherits Rectangle {
     if collapsed: Icon {
         source: icon;
         tint: !enabled && !at-full ? Theme.dis : filled ? ink-on-fill : icon-tint;
-        width: icon-size;
-        height: icon-size;
+        width: collapsed-icon-size;
+        height: collapsed-icon-size;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2 + press-t.value * 1px;
     }

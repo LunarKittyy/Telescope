@@ -1,10 +1,29 @@
-# Test code and the test tools use fixed keys, passwords and weak TLS on purpose
+# Test code, test tools and vendored upstream crates are out of scope for security alerts
 paths-ignore:
   - '**/*_tests.rs'
+  - '**/tests.rs'
   - '**/tests/**'
   - 'rust/tools/**'
+  - 'rust/vendor/**'
   - 'automation/**'
   - 'android/app/src/test/**'
   - 'android/app/src/androidTest/**'
   # Somebody else's library, used as released
   - 'site/static/js/three/**'
+
+# Skip CodeQL's internal Rust consistency, diagnostic and telemetry queries; all 18 security queries stay enabled
+query-filters:
+  - exclude:
+      id:
+        - rust/diagnostics/ast-consistency-counts
+        - rust/diagnostics/cfg-consistency-counts
+        - rust/diagnostics/ssa-consistency-counts
+        - rust/diagnostics/data-flow-consistency-counts
+        - rust/diagnostics/type-inference-consistency-counts
+        - rust/diagnostics/unresolved-macro-calls
+        - rust/summary/nodes-at-type-path-length-limit
+        - rust/summary/summary-statistics
+        - rust/summary/reduced-summary-statistics
+        - rust/summary/query-sink-counts
+        - rust/summary/lines-of-code
+        - rust/summary/lines-of-user-code

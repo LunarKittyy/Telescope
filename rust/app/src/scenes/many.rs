@@ -91,7 +91,7 @@ pub fn banner(w: &Window, i: usize) {
 /// A list with n entries, open in a window of this size.
 pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup {
     let mut config = main_window_config(true);
-    let changes = Changes { on_air: list == "addresses", addresses: n, four_cameras: list == "cameras", ..Changes::default() };
+    let changes = Changes { on_air: list == "addresses", addresses: n, four_cameras: (list == "cameras").then_some(4), ..Changes::default() };
     match list {
         "shortcuts" => config["plugin_configs"]["shortcuts"] = json!({"bindings": bindings(n)}),
         "menu" => {
@@ -152,6 +152,8 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
         "addresses" => format!("192.0.2.{n}"),
         // As many as a search shows
         "search" => name(n.min(12)),
+        // So few phones have short names (SceneLink::phones)
+        "cameras" if paired <= CAMERA_PHONES.len() => CAMERA_PHONES[n].1.to_string(),
         _ => name(n),
     };
     let click = |label: &str| (label.to_string(), false);

@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::i18n::tr;
-use telescope_core::host::{Appearance, Corners, Density, Look, MotionChoice, TextSize};
+use telescope_core::host::{Appearance, ContrastChoice, Corners, Density, Look, MotionChoice, TextSize};
 use telescope_core::link::Link;
 use telescope_core::media::Media;
 use telescope_core::output::Outputs;
@@ -192,13 +192,12 @@ fn choose(w: &Rc<Window>, a: Appearance) {
     control(&settings.ui, &chip("Corners", corners[a.corners as usize])).invoke_accessible_default_action();
     control(&settings.ui, &chip("Text size", text[a.text as usize])).invoke_accessible_default_action();
     control(&settings.ui, &chip("Density", density[a.density as usize])).invoke_accessible_default_action();
-    for (name, on) in [("Higher contrast", a.contrast), ("Show the next tooltip sooner", a.tip_warm)] {
-        let flip = switch(&settings.ui, &tr(name));
-        if flip.accessible_checked() != Some(on) {
-            flip.invoke_accessible_default_action();
-        }
+    let flip = switch(&settings.ui, &tr("Show the next tooltip sooner"));
+    if flip.accessible_checked() != Some(a.tip_warm) {
+        flip.invoke_accessible_default_action();
     }
-    // The Motion list and the slider have no accessible action: their callbacks go to the plugin as the controls would send them
+    // The two lists and the slider have no accessible action: their callbacks go to the plugin as the controls would send them
+    assert!(settings.call_with("setup", "look", "contrast-picked", &[Value::Number(a.contrast as usize as f64)]));
     assert!(settings.call_with("setup", "look", "motion-picked", &[Value::Number(a.motion as usize as f64)]));
     assert!(settings.call_with("setup", "look", "tip-delay-moved", &[Value::Number(f64::from(a.tip_delay_ms))]));
     w.process();
@@ -220,7 +219,7 @@ fn wears(w: &Rc<Window>, a: &Appearance) {
         assert_eq!(number("Theme", "radius"), a.radius(), "{what}: Theme.radius for {a:?}");
         assert_eq!(number("Theme", "body"), a.body(), "{what}: Theme.body for {a:?}");
         assert_eq!(number("Theme", "unit"), a.unit(), "{what}: Theme.unit for {a:?}");
-        assert_eq!(flag("Theme", "contrast"), a.contrast, "{what}: Theme.contrast for {a:?}");
+        assert_eq!(flag("Theme", "contrast"), telescope_shell::appearance::contrast_of(a), "{what}: Theme.contrast for {a:?}");
         assert_eq!(number("Tips", "delay"), f64::from(a.tip_delay_ms), "{what}: Tips.delay for {a:?}");
         assert_eq!(flag("Tips", "warm"), a.tip_warm, "{what}: Tips.warm for {a:?}");
         assert_eq!((flag("Motion", "reduced"), flag("Motion", "off")), (reduced, off), "{what}: Motion for {a:?}");
@@ -236,7 +235,7 @@ fn applied(w: &Rc<Window>, a: &Appearance) {
     assert_eq!(prop("corners-current"), Some(Value::Number(a.corners as usize as f64)), "the Corners chip");
     assert_eq!(prop("text-current"), Some(Value::Number(a.text as usize as f64)), "the Text size chip");
     assert_eq!(prop("density-current"), Some(Value::Number(a.density as usize as f64)), "the Density chip");
-    assert_eq!(prop("contrast-checked"), Some(Value::Bool(a.contrast)), "the Higher contrast switch");
+    assert_eq!(prop("contrast-current"), Some(Value::Number(a.contrast as usize as f64)), "the Higher contrast list");
     assert_eq!(prop("tip-warm-checked"), Some(Value::Bool(a.tip_warm)), "the next tooltip switch");
     // And the controls as drawn: the chips and switches say the same through their accessibility
     let (corners, text, density) = (["Sharp", "Default", "Round"], ["Small", "Default", "Large"], ["Compact", "Default", "Comfortable"]);
@@ -246,7 +245,9 @@ fn applied(w: &Rc<Window>, a: &Appearance) {
             assert_eq!(checked, Some(i == at), "the {row} chip {item} for {a:?}");
         }
     }
-    assert_eq!(switch(&settings.ui, &tr("Higher contrast")).accessible_checked(), Some(a.contrast), "the Higher contrast switch as drawn");
+    let picked = ["System", "On", "Off"][a.contrast as usize];
+    let shows = ElementHandle::find_by_accessible_label(&settings.ui, &tr("Higher contrast")).find_map(|e| e.accessible_value().filter(|v| !v.is_empty()));
+    assert_eq!(shows.as_deref(), Some(tr(picked).as_str()), "the Higher contrast list as drawn");
 }
 
 fn shots() -> Option<PathBuf> {
@@ -302,9 +303,13 @@ fn text_fit(ui: &ComponentInstance) -> (Vec<Cut>, Vec<String>) {
     (cut, elided)
 }
 
+/// Every element that shows, found once for all that looks at them: a search goes through the whole window.
+fn everything_in(ui: &ComponentInstance) -> Vec<ElementHandle> {
+    ui.root_element().query_descendants().find_all()
+}
+
 /// The accessible things that are drawn partly outside the card they sit in (their middle is in it, an edge is not).
-fn leaving_cards(ui: &ComponentInstance) -> Vec<String> {
-    let all = ui.root_element().query_descendants().find_all();
+fn leaving_cards(all: &[ElementHandle]) -> Vec<String> {
     let cards: Vec<(f32, f32, f32, f32)> = all.iter()
         .filter(|e| e.accessible_role() == Some(AccessibleRole::Groupbox) && e.accessible_id().as_deref() == Some("card"))
         .map(|e| {
@@ -313,7 +318,7 @@ fn leaving_cards(ui: &ComponentInstance) -> Vec<String> {
         })
         .collect();
     let mut found = Vec::new();
-    for e in &all {
+    for e in all {
         let (p, s) = (e.absolute_position(), e.size());
         if s.width <= 0.0 || s.height <= 0.0 || matches!(e.accessible_role(), None | Some(AccessibleRole::None) | Some(AccessibleRole::Groupbox)) {
             continue;
@@ -329,9 +334,9 @@ fn leaving_cards(ui: &ComponentInstance) -> Vec<String> {
 }
 
 /// The cards' columns: where each card sits across, so a step that only changes how things look can be told not to move them.
-fn columns(ui: &ComponentInstance) -> Vec<(i32, i32)> {
-    let mut found: Vec<(i32, i32)> = ui.root_element().query_descendants().match_predicate(|e| e.accessible_role() == Some(AccessibleRole::Groupbox) && e.accessible_id().as_deref() == Some("card"))
-        .find_all().iter().map(|e| (e.absolute_position().x.round() as i32, e.size().width.round() as i32)).collect();
+fn columns(all: &[ElementHandle]) -> Vec<(i32, i32)> {
+    let mut found: Vec<(i32, i32)> = all.iter().filter(|e| e.accessible_role() == Some(AccessibleRole::Groupbox) && e.accessible_id().as_deref() == Some("card"))
+        .map(|e| (e.absolute_position().x.round() as i32, e.size().width.round() as i32)).collect();
     found.sort_unstable();
     found.dedup();
     found
@@ -365,8 +370,9 @@ fn look_at(ui: &ComponentInstance, label: &str, width: f32, fixed_height: Option
     let picture = draw(ui, width, height);
     let (cut, elided) = text_fit(ui);
     let mut problems: Vec<String> = cut.iter().map(|c| format!("{label}: \"{}\" is cut without an ellipsis ({:.0} px of room for {:.0})", c.text.replace('\n', " "), c.width, c.wanted)).collect();
-    problems.extend(leaving_cards(ui).into_iter().map(|p| format!("{label}: {p}")));
-    Seen { picture, skip_x: if fixed_height.is_some() { 0 } else { 240 }, columns: columns(ui), problems, elided }
+    let all = everything_in(ui);
+    problems.extend(leaving_cards(&all).into_iter().map(|p| format!("{label}: {p}")));
+    Seen { picture, skip_x: if fixed_height.is_some() { 0 } else { 240 }, columns: columns(&all), problems, elided }
 }
 
 /// The main window and every Settings tab, as they are now.
@@ -394,13 +400,14 @@ fn differ(a: &Seen, b: &Seen) -> String {
         return format!("{}x{} against {}x{}", a.width, a.height, b.width, b.height);
     }
     let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in 0..a.height {
-        for x in skip..a.width {
-            let i = ((y * a.width + x) * 4) as usize;
-            if a.rgba[i..i + 3] != b.rgba[i..i + 3] {
-                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
-            }
-        }
+    let row = a.width as usize * 4;
+    let rows = a.rgba.chunks_exact(row).zip(b.rgba.chunks_exact(row)).map(|(a, b)| (&a[skip as usize * 4..], &b[skip as usize * 4..]));
+    // A whole row at a time first: this is unoptimised code, and nearly every row is the same
+    for (y, (a, b)) in rows.enumerate().filter(|(_, (a, b))| a != b) {
+        let other = |(a, b): (&[u8; 4], &[u8; 4])| a != b;
+        let pixels = || a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0);
+        let (first, last) = (pixels().position(other).unwrap(), pixels().rposition(other).unwrap());
+        (x0, y0, x1, y1) = (x0.min(skip + first as u32), y0.min(y as u32), x1.max(skip + last as u32), y as u32);
     }
     if x0 == u32::MAX { String::new() } else { format!("{x0},{y0} to {x1},{y1}") }
 }
@@ -470,10 +477,10 @@ fn steps() -> Vec<(&'static str, Appearance)> {
         ("text-large", Appearance { text: TextSize::Large, ..base }),
         ("density-compact", Appearance { density: Density::Compact, ..base }),
         ("density-comfortable", Appearance { density: Density::Comfortable, ..base }),
-        ("contrast", Appearance { contrast: true, ..base }),
+        ("contrast", Appearance { contrast: ContrastChoice::On, ..base }),
         ("motion-off", Appearance { motion: MotionChoice::Off, ..base }),
         ("tips-slow", Appearance { tip_delay_ms: 1500, tip_warm: false, ..base }),
-        ("everything-largest", Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: true, ..base }),
+        ("everything-largest", Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, ..base }),
         ("everything-smallest", Appearance { corners: Corners::Sharp, text: TextSize::Small, density: Density::Compact, ..base }),
     ]
 }
@@ -556,7 +563,7 @@ fn contrast_is_drawn_in_each_look() {
         look(&w, l);
         choose(&w, Appearance::default());
         let normal = everything(&w, &format!("{name}-normal"));
-        choose(&w, Appearance { contrast: true, ..Default::default() });
+        choose(&w, Appearance { contrast: ContrastChoice::On, ..Default::default() });
         let high = everything(&w, &format!("{name}-contrast"));
         for ((n, a), (_, b)) in normal.iter().zip(&high) {
             if same(a, b) {
@@ -584,6 +591,30 @@ fn contrast_is_drawn_in_each_look() {
     problems.sort();
     problems.dedup();
     assert!(problems.is_empty(), "{} things wrong:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// The desktop's contrast setting changes while Telescope runs: on System every window follows at once, and a pick of the person's stays.
+#[test]
+fn higher_contrast_follows_the_system_and_a_pick_stays() {
+    let w = build("appearance-contrast-system");
+    let pick = |contrast| choose(&w, Appearance { contrast, ..Default::default() });
+    let settings = look_card(&w);
+    let high = || [&w.ui, &settings.ui].map(|ui| ui.get_global_property("Theme", "contrast") == Ok(Value::Bool(true)));
+    assert_eq!(high(), [false; 2]);
+    w.system_contrast(true);
+    assert_eq!(high(), [true; 2], "on by itself");
+    pick(ContrastChoice::Off);
+    assert_eq!(high(), [false; 2], "switched off for good");
+    w.system_contrast(false);
+    w.system_contrast(true);
+    assert_eq!(high(), [false; 2], "and a change of the system's doesn't bring it back");
+    pick(ContrastChoice::On);
+    w.system_contrast(false);
+    assert_eq!(high(), [true; 2]);
+    pick(ContrastChoice::System);
+    assert_eq!(high(), [false; 2]);
+    telescope_shell::settings::forget();
+    w.shut_down();
 }
 
 telescope_core::shares!(the_longest_languages_fit_at_the_largest_text: a, b, c, d, e, f);
@@ -639,7 +670,7 @@ fn the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_an
     let w = build("appearance-narrow");
     let mut all: Vec<(String, Seen)> = Vec::new();
     let mut problems = Vec::new();
-    let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: true, ..Default::default() };
+    let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, ..Default::default() };
     for (name, l) in [("dark", Look::Dark), ("light", Look::Light), ("oled", Look::Oled), ("classic", Look::Classic)] {
         look(&w, l);
         choose(&w, big);
@@ -711,7 +742,7 @@ fn the_motion_choice_overrides_the_system_and_reaches_every_window() {
 /// A Settings window made after the pick, or after a restart with the pick saved, wears it and its Look card shows it.
 #[test]
 fn a_settings_window_made_after_the_pick_wears_it() {
-    let big = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: true, tip_delay_ms: 900, tip_warm: false, motion: MotionChoice::Reduced };
+    let big = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, tip_delay_ms: 900, tip_warm: false, motion: MotionChoice::Reduced };
     // The effect alone (nobody used the card) dresses the open Settings window and the main window, and leaves the card's own state behind
     let w = build("appearance-effect");
     look_card(&w);
@@ -828,7 +859,7 @@ fn found_at(ui: &ComponentInstance, label: &str, role: AccessibleRole) -> Option
 #[test]
 fn settings_on_a_1280_by_720_work_area_scrolls_to_language_and_its_chips_keep_their_room() {
     let w = build("appearance-workarea");
-    let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: true, ..Default::default() };
+    let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, ..Default::default() };
     let mut problems = Vec::new();
     let mut seen_scroll = false;
     for (name, l) in [("dark", Look::Dark), ("light", Look::Light), ("oled", Look::Oled), ("classic", Look::Classic)] {
@@ -944,7 +975,7 @@ fn the_main_window_on_a_short_screen_gets_as_short_as_the_screen_and_its_columns
         let top = draw(&w.ui, width, height);
         let (cut, _) = text_fit(&w.ui);
         problems.extend(cut.iter().map(|c| format!("{name}: \"{}\" is cut without an ellipsis ({:.0} px of room for {:.0})", c.text.replace('\n', " "), c.width, c.wanted)));
-        problems.extend(leaving_cards(&w.ui).into_iter().map(|p| format!("{name}: {p}")));
+        problems.extend(leaving_cards(&everything_in(&w.ui)).into_iter().map(|p| format!("{name}: {p}")));
         // Scrolled to the end every column has its last card whole inside the view
         for column in ["scroll0", "scroll1", "scroll2"] {
             let _ = w.ui.set_property(column, Value::Number(100_000.0));
@@ -999,7 +1030,7 @@ fn the_graphics_priority_row_fits_the_narrowest_settings_window_on_windows() {
         }
     }
     // The same at the largest text and loosest density, picked through the Look card on the General tab
-    let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: true, ..Default::default() };
+    let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, ..Default::default() };
     for (name, l) in [("dark", Look::Dark), ("light", Look::Light)] {
         assert!(settings.show_tab("general"));
         look(&w, l);

@@ -1,7 +1,7 @@
 //! Drawing windows without putting anything on screen, for the scene renders and the UI tests: Slint's software
 //! renderer behind a platform of our own.
 
-use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType};
+use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType, SoftwareRenderer, TargetPixel};
 use slint::platform::{EventLoopProxy, Platform, WindowAdapter, WindowEvent};
 use slint::{EventLoopError, PlatformError};
 use std::rc::Rc;
@@ -99,6 +99,26 @@ pub fn pump() -> bool {
     ran
 }
 
+/// Whether another thread of this program, or a program one of them started, is at work (none of them waits for something): None where the
+/// system can't be asked this simply.
+pub fn others_at_work() -> Option<bool> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let this = std::fs::read_link("/proc/thread-self").ok()?;
+    let me = this.file_name()?;
+    for task in std::fs::read_dir("/proc/self/task").ok()?.flatten().filter(|t| t.file_name() != me) {
+        // One that ended meanwhile has no files any more
+        let read = |file: &str| std::fs::read_to_string(task.path().join(file)).unwrap_or_default();
+        // Its name in brackets can hold anything, the letter after it says what it does
+        let waits = read("stat").rsplit_once(") ").is_none_or(|(_, rest)| !rest.starts_with(['R', 'D']));
+        if !waits || !read("children").trim().is_empty() {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
 /// Stops real time from moving the clock until the guard is dropped, so a test can check a timer's edges exactly.
 pub fn freeze_clock() -> FrozenClock {
     let now = Platform::duration_since_start(&Offscreen);
@@ -155,6 +175,23 @@ fn blank(len: usize) -> Vec<PremultipliedRgbaColor> {
     bytemuck::zeroed_vec(len)
 }
 
+/// The pixels of a frame nobody looks at: they take no room, and blending over them is no work.
+#[derive(Clone, Copy)]
+struct Unseen;
+
+impl TargetPixel for Unseen {
+    fn blend(&mut self, _: PremultipliedRgbaColor) {}
+    fn blend_slice(_: &mut [Self], _: PremultipliedRgbaColor) {}
+    fn from_rgb(_: u8, _: u8, _: u8) -> Self {
+        Unseen
+    }
+}
+
+/// Draws a frame for what drawing does to the window (it is laid out, animations and changed handlers go on), not for its picture.
+fn go_through(renderer: &SoftwareRenderer, width: u32, height: u32) {
+    renderer.render(&mut vec![Unseen; (width * height) as usize], width as usize);
+}
+
 /// The pixels as RGBA bytes with full alpha
 fn opaque(buffer: &[PremultipliedRgbaColor]) -> Vec<u8> {
     let mut rgba = bytemuck::cast_slice::<PremultipliedRgbaColor, u8>(buffer).to_vec();
@@ -183,10 +220,7 @@ pub fn frame(width: f32, height: f32, scale: f32) -> Option<Picture> {
 pub fn redraw(window: &slint::Window) -> bool {
     let Some(adapter) = WINDOWS.with(|w| w.borrow().iter().find(|a| std::ptr::eq(a.window(), window)).cloned()) else { return false };
     let size = adapter.size();
-    let mut buffer = blank((size.width * size.height) as usize);
-    adapter.draw_if_needed(|r| {
-        r.render(&mut buffer, size.width as usize);
-    })
+    adapter.draw_if_needed(|r| go_through(r, size.width, size.height))
 }
 
 /// One frame of `window` at the size and scale draw() gave it: None when nothing in it changed since the last one, unless `whole`.
@@ -205,6 +239,19 @@ pub fn repaint(window: &slint::Window, whole: bool) -> Option<Picture> {
     rgba.map(|rgba| Picture { width: size.width, height: size.height, rgba })
 }
 
+/// Paints what changed in `window` since the last call over `kept`, its picture then (empty the first time), as a window without a graphics
+/// card is painted. The window can't go back to draw() after it.
+pub fn repaint_over(window: &slint::Window, kept: &mut Vec<PremultipliedRgbaColor>) -> Option<Picture> {
+    let adapter = WINDOWS.with(|w| w.borrow().iter().find(|a| std::ptr::eq(a.window(), window)).cloned())?;
+    let size = adapter.size();
+    kept.resize((size.width * size.height) as usize, PremultipliedRgbaColor::default());
+    adapter.draw_if_needed(|r| {
+        r.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+        r.render(kept, size.width as usize);
+    });
+    Some(Picture { width: size.width, height: size.height, rgba: opaque(kept) })
+}
+
 /// Draws `window` (the most recently created one if it isn't one of this platform's) at width x height logical pixels and scale.
 pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Option<Picture> {
     let adapter = WINDOWS.with(|w| w.borrow().iter().find(|a| std::ptr::eq(a.window(), window)).or(w.borrow().last()).cloned())?;
@@ -218,18 +265,16 @@ pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Opti
             continue;
         }
         adapter.request_redraw();
-        let mut scratch = blank((pw * ph) as usize);
-        adapter.draw_if_needed(|r| {
-            r.render(&mut scratch, pw as usize);
-        });
+        adapter.draw_if_needed(|r| go_through(r, pw, ph));
+    }
+    if ONLY_LAID_OUT.get() {
+        return Some(Picture { width: pw, height: ph, rgba: vec![0; (pw * ph * 4) as usize] });
     }
     let mut buffer = blank((pw * ph) as usize);
-    if !ONLY_LAID_OUT.get() {
-        adapter.request_redraw();
-        adapter.draw_if_needed(|r| {
-            r.render(&mut buffer, pw as usize);
-        });
-    }
+    adapter.request_redraw();
+    adapter.draw_if_needed(|r| {
+        r.render(&mut buffer, pw as usize);
+    });
     let rgba = opaque(&buffer);
     Some(Picture { width: pw, height: ph, rgba })
 }

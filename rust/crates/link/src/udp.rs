@@ -1,13 +1,13 @@
-//! Experimental H.264 over UDP for Wi-Fi (/v1/video.udp, docs/development/protocol.md), falling back to the TCP stream
-//! . Each packet handed on is one whole frame, in order.
+//! H.264 over UDP for Wi-Fi (/v1/video.udp, docs/development/protocol.md), falling back to the TCP stream.
+//! Each packet handed on is one whole frame, in order.
 
 use crate::feeds::{H264Feed, StopHandle, MAX_FRAME_BYTES};
 use crate::https::{Aborter, PhoneAuth, Request, Url};
 use base64::Engine;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::net::{SocketAddr, UdpSocket};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -16,28 +16,61 @@ use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
 /// frame (u32), index (u16), count (u16), flags (u8).
 pub const HEADER_LEN: usize = 9;
 pub const FLAG_KEY: u8 = 1;
+/// Not a piece but spare data for one: every piece of the frame whose index leaves the same rest (this one's index) when divided by the number of
+/// groups, XORed together. After the header: groups (u16), the pieces' lengths XORed (u16), then their bytes.
+pub const FLAG_SPARE: u8 = 2;
+const SPARE_HEADER: usize = 4;
 pub const TO_DESKTOP: u8 = 1;
 pub const TO_PHONE: u8 = 2;
 pub const NACK: u8 = 1;
 pub const KEYFRAME: u8 = 2;
 pub const HELLO: u8 = 3;
 pub const REPORT: u8 = 4;
+pub const BYE: u8 = 5;
+/// After HELLO: nothing comes in from the phone any more.
+pub const KNOCK: u8 = 1;
 /// Replay window, in datagrams.
 pub const WINDOW: i64 = 4096;
 /// Keeps the desktop's firewall open for the phone's datagrams.
 pub const HELLO_S: f64 = 0.5;
-pub const REPORT_S: f64 = 0.1;
+/// Not a multiple of the mains period (20 ms, or 16.7): a microwave oven loses what goes out in one half of it, and would get every report.
+pub const REPORT_S: f64 = 0.09;
 /// No datagram by then: they don't get here (usually a firewall), use TCP.
 pub const FIRST_FRAME_S: f64 = 3.0;
 /// Datagrams arrive but no frame comes whole by then (a link too thin for a keyframe): TCP too.
 pub const FIRST_DECODE_S: f64 = 10.0;
-/// A frame behind newer ones this long is missing pieces...
-pub const NACK_AFTER_S: f64 = 0.015;
-/// ...asked for again this often...
+/// A piece that newer ones overtook this long ago is lost: Wi-Fi hands them over in order, so this only rides out a small shuffle.
+pub const NACK_AFTER_S: f64 = 0.003;
+/// The end of the newest frame counts as lost once nothing more of it came for this long, plus twice the usual gap between pieces...
+pub const TAIL_AFTER_S: f64 = 0.01;
+/// ...and at most this.
+pub const TAIL_AFTER_MAX_S: f64 = 0.06;
+/// How long an answer may take before a piece is asked for again, until answers have shown their usual time...
 pub const NACK_AGAIN_S: f64 = 0.05;
-/// ...and given up on after this: freeze until a keyframe.
+/// ...which is kept within these.
+pub const NACK_AGAIN_MIN_S: f64 = 0.012;
+pub const NACK_AGAIN_MAX_S: f64 = 0.4;
+/// A frame that held up the picture this long may be passed over for a keyframe, whichever is whole first.
 pub const GIVE_UP_S: f64 = 0.25;
 pub const KEY_ASK_S: f64 = 0.3;
+/// No datagram for this long ends the session: a little less than the phone's own limit (FEEDBACK_TIMEOUT_MS).
+pub const SILENT_S: f64 = 4.0;
+/// Datagrams come but no whole picture for this long: open it afresh.
+pub const NO_PICTURE_S: f64 = 10.0;
+/// Nothing from the phone for this long: the link is gone, and a hello goes out every KNOCK_S so the phone knows the moment it's back.
+pub const QUIET_S: f64 = 0.15;
+pub const KNOCK_S: f64 = 0.015;
+/// While the phone sends spare data, what the desktop tells it goes out again this much later: a microwave oven radiates for 10 of every 20 ms,
+/// or 8.3 of 16.7 where the mains has 60 Hz.
+pub const TWICE_AFTER_S: f64 = 0.009;
+/// While pieces come twice, a missing one isn't asked for until this much later: its second copy may still be on the way.
+pub const SETTLE_S: f64 = 0.01;
+/// Spare data came this recently: the link loses datagrams.
+pub const LOSSY_S: f64 = 0.5;
+/// A frame that held newer ones up this long is passed over for a whole keyframe behind it.
+pub const PASS_OVER_S: f64 = 0.02;
+/// This many frames missing in a row are an outage: a keyframe is quicker than having them all sent again.
+pub const OUTAGE_FRAMES: i64 = 10;
 /// In reassembly at once.
 pub const MAX_FRAMES: usize = 300;
 /// The most video bytes a datagram carries (the phone's fragment size).
@@ -82,6 +115,19 @@ impl Failed {
 /// Whether this phone's video is left on TCP for now.
 pub fn udp_failed(host: &str) -> bool {
     VIDEO_FAILED.has(host)
+}
+
+/// Phones whose video goes on from another address than the one it was opened at: that one, and where the phone is now.
+static MOVED: Mutex<BTreeMap<String, IpAddr>> = Mutex::new(BTreeMap::new());
+
+/// Where the phone whose video was opened at `host` sends it from now, if that's somewhere else.
+pub fn moved(host: &str) -> Option<IpAddr> {
+    MOVED.lock().unwrap().get(host).copied()
+}
+
+#[cfg(test)]
+pub(crate) fn set_moved(host: &str, now: IpAddr) {
+    MOVED.lock().unwrap().insert(host.into(), now);
 }
 
 #[cfg(test)]
@@ -166,10 +212,17 @@ struct Frame {
     count: u16,
     parts: BTreeMap<u16, Vec<u8>>,
     key: bool,
+    /// Spare data by (groups, group).
+    spares: BTreeMap<(u16, u16), Vec<u8>>,
     /// When it was first seen holding up newer frames.
     noticed: Option<f64>,
     asked: Option<f64>,
-    asks: u32,
+    /// When it was first asked for since a piece last answered.
+    first_asked: Option<f64>,
+    /// When a piece of it last came.
+    grew: Option<f64>,
+    /// The longest gap between its pieces.
+    gap: f64,
     progress: usize,
 }
 
@@ -179,7 +232,24 @@ impl Frame {
     }
 
     fn bytes(&self) -> usize {
-        self.parts.values().map(Vec::len).sum()
+        self.parts.values().chain(self.spares.values()).map(Vec::len).sum()
+    }
+
+    /// The one piece a group lacks, made from its spare data and its other pieces.
+    fn mend(&self, groups: u16, group: u16) -> Option<(u16, Vec<u8>)> {
+        let spare = self.spares.get(&(groups, group))?;
+        let mut missing = (group..self.count).step_by(groups as usize).filter(|i| !self.parts.contains_key(i));
+        let (Some(lost), None) = (missing.next(), missing.next()) else { return None };
+        let mut len = u16::from_be_bytes([spare[2], spare[3]]);
+        let mut piece = spare[SPARE_HEADER..].to_vec();
+        for part in (group..self.count).step_by(groups as usize).filter_map(|i| self.parts.get(&i)) {
+            len ^= part.len() as u16;
+            piece.iter_mut().zip(part).for_each(|(a, b)| *a ^= b);
+        }
+        (len as usize <= piece.len()).then(|| {
+            piece.truncate(len as usize);
+            (lost, piece)
+        })
     }
 
     fn missing(&self) -> Vec<u16> {
@@ -194,8 +264,50 @@ impl Frame {
         }
     }
 
-    fn asked_long_ago(&self, now: f64) -> bool {
-        self.asked.is_none_or(|t| now - t >= NACK_AGAIN_S)
+    /// Whether a piece is missing that a later one of the same frame overtook.
+    fn has_hole(&self) -> bool {
+        self.parts.last_key_value().is_some_and(|(last, _)| *last as usize + 1 > self.parts.len())
+    }
+
+    /// Whether to ask for what's missing now: `patience` after its last sign of life, then each time an answer is overdue.
+    fn due(&self, now: f64, patience: f64, again: f64) -> bool {
+        let quiet = now - self.grew.or(self.noticed).unwrap_or(now);
+        quiet >= patience && self.asked.is_none_or(|t| now - t >= again)
+    }
+
+    fn ask(&mut self, now: f64) -> Vec<u16> {
+        self.asked = Some(now);
+        self.first_asked.get_or_insert(now);
+        self.missing()
+    }
+}
+
+/// How long a piece asked for takes to come, smoothed with its spread as TCP does it (RFC 6298).
+#[derive(Default)]
+struct Trip {
+    usual: Option<f64>,
+    spread: f64,
+}
+
+impl Trip {
+    /// A piece came at now for a frame last asked for at `last` and first at `first`.
+    fn answered(&mut self, now: f64, first: f64, last: f64) {
+        // Much sooner than usual after asking again, it answers the first time
+        let took = if self.usual.is_some_and(|u| now - last >= u / 2.0) { now - last } else { now - first };
+        match self.usual {
+            None => (self.usual, self.spread) = (Some(took), took / 2.0),
+            Some(usual) => {
+                self.spread += ((took - usual).abs() - self.spread) / 4.0;
+                self.usual = Some(usual + (took - usual) / 8.0);
+            }
+        }
+    }
+
+    /// How long to wait for an answer before asking again.
+    fn again(&self, lossy: bool) -> f64 {
+        // On a link that loses datagrams an answer that's late is probably lost
+        let spreads = if lossy { 1.0 } else { 4.0 };
+        self.usual.map_or(NACK_AGAIN_S, |u| (u + spreads * self.spread).clamp(NACK_AGAIN_MIN_S, NACK_AGAIN_MAX_S))
     }
 }
 
@@ -205,12 +317,25 @@ pub struct Reassembler {
     frames: BTreeMap<u32, Frame>,
     /// The next frame to hand on; None while waiting for a keyframe.
     next: Option<u32>,
+    /// Frames before this one were handed on already. While `next` is None, a late one of those would turn the picture back.
+    past: u32,
+    /// The next frame took too long: a whole keyframe after it takes over, unless its pieces come first.
+    stuck: bool,
+    trip: Trip,
+    /// The usual longest gap between the pieces of a frame.
+    gap: f64,
     newest: i64,
     /// Bytes of pieces held across all frames.
     held: usize,
     /// Frames given up on.
     pub dropped: u32,
-    /// Video taken, each piece once.
+    /// Pieces made from spare data instead of waiting for them to be sent again.
+    pub mended: u64,
+    /// When spare data last came.
+    spare_at: Option<f64>,
+    /// When it last came for at least every other piece.
+    twice_at: Option<f64>,
+    /// Video taken, each piece once, whether it came or was made.
     pub bytes: u64,
     /// The newest frame that's whole...
     pub whole: i64,
@@ -218,6 +343,11 @@ pub struct Reassembler {
     pub whole_at: f64,
     /// Piece buffers from frames that are gone, kept for the next frame's pieces instead of allocating each.
     spare: Vec<Vec<u8>>,
+}
+
+/// Whether that kind of spare data came within LOSSY_S.
+fn recent(at: Option<f64>, now: f64) -> bool {
+    at.is_some_and(|t| now - t < LOSSY_S)
 }
 
 /// How many piece buffers are kept: a few 4K keyframes' worth.
@@ -247,14 +377,25 @@ impl Reassembler {
         let idx = u16::from_be_bytes(plain[4..6].try_into().unwrap());
         let count = u16::from_be_bytes(plain[6..8].try_into().unwrap());
         let flags = plain[8];
-        if count == 0 || idx >= count || self.next.is_some_and(|n| seq < n) {
+        let spare = flags & FLAG_SPARE != 0;
+        if count == 0 || idx >= count || seq < self.past || self.next.is_some_and(|n| seq < n) {
             return;
         }
         if count as usize > MAX_PARTS {
             return;
         }
         let incoming = plain.len() - HEADER_LEN;
-        let replaced = self.frames.get(&seq).and_then(|f| f.parts.get(&idx)).map_or(0, Vec::len);
+        if spare {
+            self.spare_at = Some(now);
+        }
+        let groups = if spare && incoming > SPARE_HEADER { u16::from_be_bytes([plain[HEADER_LEN], plain[HEADER_LEN + 1]]) } else { 0 };
+        if spare && (idx >= groups || groups > count || self.frames.get(&seq).is_some_and(|f| f.complete() || f.spares.contains_key(&(groups, idx)))) {
+            return;
+        }
+        if spare && count > 1 && groups * 2 >= count {
+            self.twice_at = Some(now);
+        }
+        let replaced = self.frames.get(&seq).filter(|_| !spare).and_then(|f| f.parts.get(&idx)).map_or(0, Vec::len);
         if self.held - replaced + incoming > MAX_HELD_BYTES {
             // Only a keyframe may push older frames out; the stream resyncs on it
             if flags & FLAG_KEY == 0 {
@@ -296,20 +437,45 @@ impl Reassembler {
         let f = self.frames.get_mut(&seq).unwrap();
         f.count = count;
         f.key = flags & FLAG_KEY != 0;
-        if !f.parts.contains_key(&idx) {
+        if !spare && !f.parts.contains_key(&idx) {
             self.bytes += (plain.len() - HEADER_LEN) as u64;
+            if let (Some(first), Some(last)) = (f.first_asked.take(), f.asked) {
+                // Asked for more than once, nobody knows which one it answers: on a link that loses many it would look slower and slower
+                if first == last || !recent(self.spare_at, now) {
+                    self.trip.answered(now, first, last);
+                }
+            } else if let Some(grew) = f.grew {
+                f.gap = f.gap.max(now - grew);
+            }
+            f.grew = Some(now);
         }
         let mut part = self.spare.pop().unwrap_or_default();
         part.clear();
         part.extend_from_slice(&plain[HEADER_LEN..]);
-        if let Some(old) = f.parts.insert(idx, part) {
+        if spare {
+            // One size of groups for a frame, or a flood of different ones would pile up
+            if f.spares.keys().next().is_some_and(|(g, _)| *g != groups) {
+                return;
+            }
+            f.spares.insert((groups, idx), part);
+        } else if let Some(old) = f.parts.insert(idx, part) {
             self.held -= old.len();
             if self.spare.len() < MAX_SPARE {
                 self.spare.push(old);
             }
         }
         self.held += incoming;
+        let known = f.spares.keys().next().map(|(groups, _)| *groups);
+        if let Some((lost, piece)) = known.filter(|_| !f.complete()).and_then(|groups| f.mend(groups, idx % groups)) {
+            self.held += piece.len();
+            self.bytes += piece.len() as u64;
+            f.parts.insert(lost, piece);
+            self.mended += 1;
+        }
         self.newest = self.newest.max(seq as i64);
+        if f.complete() && f.asked.is_none() {
+            self.gap += (f.gap - self.gap) / 8.0;
+        }
         if seq as i64 > self.whole && f.complete() {
             self.whole = seq as i64;
             self.whole_at = now;
@@ -317,7 +483,19 @@ impl Reassembler {
     }
 
     /// (frame bytes, how many frames it stands for) for the next whole frame in order.
-    pub fn take(&mut self) -> Option<(Vec<u8>, u32)> {
+    pub fn take(&mut self, now: f64) -> Option<(Vec<u8>, u32)> {
+        if self.next.is_some_and(|n| self.frames.get(&n).is_some_and(Frame::complete)) {
+            self.stuck = false;
+        }
+        if let Some(next) = self.next {
+            let stuck = self.frames.get(&next).is_some_and(|f| !f.complete() && f.noticed.is_some_and(|t| now - t >= PASS_OVER_S));
+            if stuck && self.frames.range(next + 1..).any(|(_, f)| f.key && f.complete()) {
+                self.dropped += 1;
+                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, 1);
+                self.forget_before(next + 1);
+                self.next = None;
+            }
+        }
         let skipped = match self.next {
             Some(_) => 0,
             None => {
@@ -325,6 +503,7 @@ impl Reassembler {
                 let skipped = self.frames.keys().filter(|s| **s < start).count() as u32;
                 self.forget_before(start);
                 self.next = Some(start);
+                self.stuck = false;
                 skipped
             }
         };
@@ -335,6 +514,7 @@ impl Reassembler {
         let f = self.frames.remove(&next).unwrap();
         self.held -= f.bytes();
         self.next = Some(next.wrapping_add(1));
+        self.past = next.saturating_add(1);
         let mut data = Vec::with_capacity(f.bytes());
         for part in f.parts.values() {
             data.extend_from_slice(part);
@@ -345,29 +525,32 @@ impl Reassembler {
 
     /// (NACKs to send, whether to ask for a keyframe).
     pub fn chase(&mut self, now: f64) -> (Vec<Nack>, bool) {
+        let again = self.trip.again(recent(self.spare_at, now));
+        let tail = (TAIL_AFTER_S + 2.0 * self.gap).min(TAIL_AFTER_MAX_S);
+        let settle = if recent(self.twice_at, now) { SETTLE_S } else { 0.0 };
         let Some(next) = self.next else {
             let Some(seq) = self.frames.iter().filter(|(_, f)| f.key).map(|(s, _)| *s).max() else {
                 return (Vec::new(), self.newest >= 0);
             };
             // Repair the newest partial keyframe instead of replacing it with another large burst
+            let newest = self.newest;
             let f = self.frames.get_mut(&seq).unwrap();
             if f.complete() {
                 return (Vec::new(), false);
             }
             f.notice(now);
-            let noticed = f.noticed.unwrap();
-            if now - noticed >= GIVE_UP_S {
-                let before = self.frames.len();
-                self.forget_before(seq + 1);
-                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, (before - self.frames.len()) as u64);
-                return (Vec::new(), true);
-            }
-            if now - noticed >= NACK_AFTER_S && f.asked_long_ago(now) {
-                f.asked = Some(now);
-                return (vec![(seq, f.missing())], false);
-            }
-            return (Vec::new(), false);
+            let late = now - f.noticed.unwrap() >= GIVE_UP_S;
+            let patience = if (seq as i64) < newest || f.has_hole() { NACK_AFTER_S } else { tail };
+            let nacks = if f.due(now, patience, again) { vec![(seq, f.ask(now))] } else { Vec::new() };
+            return (nacks, late);
         };
+        if self.newest - next as i64 >= OUTAGE_FRAMES && (next..next + OUTAGE_FRAMES as u32).all(|s| self.frames.get(&s).is_none_or(|f| f.parts.is_empty())) {
+            telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, OUTAGE_FRAMES as u64);
+            self.dropped += 1;
+            self.next = None;
+            self.forget_before(next + OUTAGE_FRAMES as u32);
+            return (Vec::new(), !self.frames.values().any(|f| f.key));
+        }
         let mut nacks = Vec::new();
         let mut seq = next as i64;
         while seq <= self.newest {
@@ -385,23 +568,17 @@ impl Reassembler {
                 continue;
             }
             f.notice(now);
-            let waited = now - f.noticed.unwrap();
-            if waited >= GIVE_UP_S {
-                self.dropped += 1;
-                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, 1);
-                self.next = None; // freeze until a keyframe rather than decode on a broken reference
-                self.forget_before(s + 1);
-                return (Vec::new(), true);
+            // Still worth repairing: its pieces are often here before the keyframe is
+            self.stuck |= s == next && now - f.noticed.unwrap() >= GIVE_UP_S;
+            let mut patience = if (s as i64) < newest || f.has_hole() { NACK_AFTER_S } else { tail };
+            if f.asked.is_none() {
+                patience += settle;
             }
-            // The newest may still be arriving
-            let patience = if (s as i64) < newest { NACK_AFTER_S } else { NACK_AFTER_S * 4.0 };
-            if waited >= patience && f.asked_long_ago(now) {
-                f.asked = Some(now);
-                f.asks += 1;
-                nacks.push((s, f.missing()));
+            if f.due(now, patience, again) {
+                nacks.push((s, f.ask(now)));
             }
         }
-        (nacks, false)
+        (nacks, self.stuck)
     }
 
     fn forget_before(&mut self, seq: u32) {
@@ -415,7 +592,7 @@ impl Reassembler {
 
     fn recycle(&mut self, f: Frame) {
         let room = MAX_SPARE.saturating_sub(self.spare.len());
-        self.spare.extend(f.parts.into_values().take(room));
+        self.spare.extend(f.parts.into_values().chain(f.spares.into_values()).take(room));
     }
 }
 
@@ -510,6 +687,19 @@ struct Udp {
     decoded_any: Arc<AtomicBool>,
     /// Frames skipped when the reassembler resynced on a keyframe, for the reader to count as arrived.
     skipped: Arc<AtomicU32>,
+    /// When the phone's last datagram came.
+    heard: f64,
+    /// The address in the URL it was opened with.
+    opened_host: String,
+    /// What goes out a second time, and when.
+    again: VecDeque<(f64, Vec<u8>)>,
+}
+
+impl Drop for Udp {
+    fn drop(&mut self) {
+        MOVED.lock().unwrap().remove(&self.opened_host);
+        self.send(&[BYE]); // lost, the phone's side ends once it has been quiet for a while
+    }
 }
 
 impl Udp {
@@ -518,10 +708,26 @@ impl Udp {
         let _ = self.sock.send_to(&sealed, self.phone);
     }
 
+    /// Sends it, and once more a little later on a link that loses datagrams.
+    fn tell(&mut self, plain: Vec<u8>, now: f64) {
+        self.send(&plain);
+        if recent(self.frames.spare_at, now) {
+            self.again.push_back((now + TWICE_AFTER_S, plain));
+        }
+    }
+
+    fn tell_again(&mut self, now: f64) {
+        while self.again.front().is_some_and(|(at, _)| *at <= now) {
+            let (_, plain) = self.again.pop_front().unwrap();
+            self.send(&plain);
+        }
+    }
+
     fn hello(&mut self, now: f64, force: bool) {
-        if force || now - self.last_hello >= HELLO_S {
+        let quiet = self.received > 0 && now - self.heard >= QUIET_S;
+        if force || now - self.last_hello >= if quiet { KNOCK_S } else { HELLO_S } {
             self.last_hello = now;
-            self.send(&[HELLO]);
+            self.send(if quiet { &[HELLO, KNOCK] } else { &[HELLO] });
         }
     }
 
@@ -529,13 +735,13 @@ impl Udp {
         if due(now, self.last_report, REPORT_S) {
             self.last_report = now;
             let body = report(self.received, self.seal_in.highest(), &self.frames, now);
-            self.send(&body);
+            self.tell(body, now);
         }
     }
 
     /// How long to wait for a datagram before the timers get a look: short while pieces are missing (their NACKs are timed in milliseconds), long otherwise.
     fn patience(&self) -> Duration {
-        Duration::from_millis(if self.frames.frames_held() > 0 { 5 } else { 20 })
+        Duration::from_millis(if self.frames.frames_held() > 0 || !self.again.is_empty() { 2 } else { 20 })
     }
 
     fn receive(&mut self, origin: Instant) {
@@ -559,21 +765,28 @@ impl Udp {
                 }
                 Err(_) => break,
             };
-            if addr.ip() != self.phone.ip() {
-                continue;
-            }
+            let before = self.seal_in.highest();
             if let Some(plain) = self.seal_in.open_in_place(&mut buf[..n]) {
-                // The phone's port as a NAT on the way sees it, like the phone does for ours
-                self.phone = addr;
                 self.received += 1;
-                self.frames.add(plain, clock(origin));
+                self.heard = clock(origin);
+                self.frames.add(plain, self.heard);
+                // The phone's port as a NAT on the way sees it, or its address on another network. Only the newest says where it is now
+                if self.seal_in.highest() > before && addr != self.phone {
+                    let moved = addr.ip() != self.phone.ip();
+                    self.phone = addr;
+                    if moved {
+                        log::info!("The phone's video comes from another address now");
+                        MOVED.lock().unwrap().insert(self.opened_host.clone(), addr.ip());
+                        self.send(&[HELLO, KNOCK]); // the ones before went to the old address
+                    }
+                }
             }
         }
     }
 
     /// The next whole frame in order, if one is waiting.
-    fn take(&mut self) -> Option<Packet> {
-        let (data, frames) = self.frames.take()?;
+    fn take(&mut self, now: f64) -> Option<Packet> {
+        let (data, frames) = self.frames.take(now)?;
         self.skipped.fetch_add(frames - 1, Ordering::Relaxed);
         Some(Packet { data, time_ns: telescope_core::time::monotonic_ns() })
     }
@@ -581,11 +794,11 @@ impl Udp {
     fn chase(&mut self, now: f64) {
         let (nacks, want_key) = self.frames.chase(now);
         for (seq, missing) in nacks {
-            self.send(&nack(seq, &missing));
+            self.tell(nack(seq, &missing), now);
         }
         if want_key && due(now, self.last_key_ask, KEY_ASK_S) {
             self.last_key_ask = now;
-            self.send(&[KEYFRAME]);
+            self.tell(vec![KEYFRAME], now);
         }
     }
 }
@@ -600,14 +813,15 @@ pub struct UdpFeed {
     tcp: Option<H264Feed>,
     pub fell_back: bool,
     stop: StopHandle,
-    /// How long frames that arrive may take to make a picture before UDP gives up (FIRST_DECODE_S).
+    /// How long the first datagram may take, and frames that arrive to make a picture, before UDP gives up.
+    first_frame_s: f64,
     first_decode_s: f64,
 }
 
 impl UdpFeed {
     pub fn open(url: &str, auth: &PhoneAuth, timeout: Duration, stop: StopHandle) -> Result<UdpFeed, String> {
         let mut feed = UdpFeed { url: url.to_string(), auth: auth.clone(), timeout, origin: Instant::now(), udp: None, tcp: None,
-                                 fell_back: false, stop, first_decode_s: FIRST_DECODE_S };
+                                 fell_back: false, stop, first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
         let host = Url::hostname(url).unwrap_or_default();
         if !udp_failed(&host) {
             match feed.open_udp() {
@@ -629,10 +843,11 @@ impl UdpFeed {
     fn open_udp(&mut self) -> Result<(), String> {
         let watch = |a: Aborter| self.stop.watch(a);
         let Session { sock, response, phone, seal_in, seal_out } = open_session(&self.url, &self.auth, self.timeout, RECEIVE_BUFFER, &watch)?;
+        let host = Url::hostname(&self.url).unwrap_or_default();
         let now = clock(self.origin);
         let mut udp = Udp { sock, _response: Some(response), phone, seal_in, seal_out, frames: Reassembler::new(), opened_at: now, received: 0,
                             last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
-                            skipped: Arc::new(AtomicU32::new(0)) };
+                            skipped: Arc::new(AtomicU32::new(0)), heard: now, opened_host: host, again: VecDeque::new() };
         udp.hello(now, true);
         self.udp = Some(udp);
         Ok(())
@@ -668,14 +883,14 @@ impl VideoFeed for UdpFeed {
             return tcp.read();
         }
         let origin = self.origin;
-        let deadline = clock(origin) + self.timeout.as_secs_f64();
+        let began = clock(origin);
         loop {
             if self.stop.stopped() {
                 return Err(FeedEnd::Stopped);
             }
             let Some(udp) = self.udp.as_mut() else { return Err(FeedEnd::Closed) };
             let now = clock(origin);
-            let limit = if udp.received > 0 { self.first_decode_s } else { FIRST_FRAME_S };
+            let limit = if udp.received > 0 { self.first_decode_s } else { self.first_frame_s };
             if !udp.decoded_any.load(Ordering::SeqCst) && now - udp.opened_at > limit {
                 // Likely a firewall: don't wait for it again
                 VIDEO_FAILED.mark(&udp.phone.ip().to_string());
@@ -685,17 +900,19 @@ impl VideoFeed for UdpFeed {
                 self.fall_back().map_err(FeedEnd::Error)?;
                 return self.read();
             }
-            if now > deadline && udp.decoded_any.load(Ordering::SeqCst) {
-                return Err(FeedEnd::Closed); // the phone stopped sending: the session's over
+            // Opening it again over the same bad link takes longer than going on, so only silence ends it
+            if (now - udp.heard > SILENT_S || now - began > NO_PICTURE_S) && udp.decoded_any.load(Ordering::SeqCst) {
+                return Err(FeedEnd::Closed);
             }
             udp.hello(now, false);
             udp.report(now);
+            udp.tell_again(now);
             // A picture that came whole with the last datagrams goes out before waiting for any more
-            if let Some(packet) = udp.take() {
+            if let Some(packet) = udp.take(now) {
                 return Ok(packet);
             }
             udp.receive(origin);
-            if let Some(packet) = udp.take() {
+            if let Some(packet) = udp.take(clock(origin)) {
                 return Ok(packet);
             }
             udp.chase(now);
@@ -796,9 +1013,9 @@ mod tests {
         for p in pieces.iter().rev() {
             r.add(p, 0.0);
         }
-        assert_eq!(r.take(), Some((vec![b'K'; 25], 1)));
-        assert_eq!(r.take(), Some((vec![b'P'; 15], 1)));
-        assert_eq!(r.take(), None);
+        assert_eq!(r.take(0.0), Some((vec![b'K'; 25], 1)));
+        assert_eq!(r.take(0.0), Some((vec![b'P'; 15], 1)));
+        assert_eq!(r.take(0.0), None);
     }
 
     #[test]
@@ -807,18 +1024,18 @@ mod tests {
         for p in fragments(0, &[b'K'; 10], true, 10) {
             r.add(&p, 0.0);
         }
-        assert!(r.take().is_some());
+        assert!(r.take(0.0).is_some());
         let one = fragments(1, &[b'P'; 30], false, 10);
         for p in [&one[0], &one[2]].into_iter().chain(&fragments(2, &[b'Q'; 10], false, 10)) {
             r.add(p, 0.0);
         }
-        assert_eq!(r.take(), None);
-        assert_eq!(r.chase(100.0), (vec![], false));
-        assert_eq!(r.chase(100.0 + NACK_AFTER_S), (vec![(1, vec![1])], false));
-        assert_eq!(r.chase(100.0 + NACK_AFTER_S + 0.001), (vec![], false));
-        r.add(&one[1], 0.0);
-        assert_eq!(r.take(), Some((vec![b'P'; 30], 1)));
-        assert_eq!(r.take(), Some((vec![b'Q'; 10], 1)));
+        assert_eq!(r.take(0.0), None);
+        assert_eq!(r.chase(0.001), (vec![], false));
+        assert_eq!(r.chase(NACK_AFTER_S), (vec![(1, vec![1])], false));
+        assert_eq!(r.chase(NACK_AFTER_S + 0.001), (vec![], false));
+        r.add(&one[1], 0.01);
+        assert_eq!(r.take(0.0), Some((vec![b'P'; 30], 1)));
+        assert_eq!(r.take(0.0), Some((vec![b'Q'; 10], 1)));
     }
 
     #[test]
@@ -827,9 +1044,140 @@ mod tests {
         for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
             r.add(&p, 0.0);
         }
-        r.take();
+        r.take(0.0);
         r.chase(0.0);
         assert_eq!(r.chase(NACK_AFTER_S), (vec![(1, vec![])], false));
+    }
+
+    /// The phone's spare data for a frame (UdpWire.writeSpare).
+    fn spares(seq: u32, data: &[u8], key: bool, size: usize, groups: u16) -> Vec<Vec<u8>> {
+        let pieces: Vec<&[u8]> = data.chunks(size).collect();
+        (0..groups).map(|g| {
+            let of: Vec<_> = pieces.iter().skip(g as usize).step_by(groups as usize).collect();
+            let (mut len, mut sum) = (0u16, vec![0u8; of.iter().map(|p| p.len()).max().unwrap()]);
+            for p in of {
+                len ^= p.len() as u16;
+                sum.iter_mut().zip(p.iter()).for_each(|(a, b)| *a ^= b);
+            }
+            [&header(seq, g, pieces.len() as u16, key as u8 | FLAG_SPARE)[..], &groups.to_be_bytes(), &len.to_be_bytes(), &sum].concat()
+        }).collect()
+    }
+
+    #[test]
+    fn lost_pieces_are_made_from_spare_data_whatever_comes_first() {
+        let data: Vec<u8> = (0..95u8).collect();
+        for groups in [1, 3, 10] {
+            for lost in 0..10usize {
+                let mut r = Reassembler::new();
+                let mut sent = fragments(0, &data, true, 10);
+                // As many pieces in a row as there are groups
+                sent = sent.into_iter().enumerate().filter(|(i, _)| *i < lost || *i >= lost + groups as usize).map(|(_, p)| p).collect();
+                sent.extend(spares(0, &data, true, 10, groups));
+                if lost % 2 == 1 {
+                    sent.reverse();
+                }
+                for p in &sent {
+                    r.add(p, 0.0);
+                }
+                assert_eq!(r.held_bytes(), r.frames.values().map(Frame::bytes).sum::<usize>());
+                assert_eq!(r.bytes, data.len() as u64);
+                assert_eq!(r.take(0.0), Some((data.clone(), 1)), "{groups} groups, {lost} lost");
+                assert_eq!(r.held_bytes(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn spare_data_that_makes_no_sense_is_ignored() {
+        let mut r = Reassembler::new();
+        let good = &spares(0, &[7; 40], true, 10, 2)[0];
+        let mut no_groups = good.clone();
+        no_groups[HEADER_LEN..HEADER_LEN + 2].copy_from_slice(&[0, 0]);
+        let mut too_many = good.clone();
+        too_many[HEADER_LEN..HEADER_LEN + 2].copy_from_slice(&[0xFF, 0xFF]);
+        for p in [&good[..HEADER_LEN], &good[..HEADER_LEN + SPARE_HEADER], &no_groups, &too_many] {
+            r.add(p, 0.0);
+        }
+        assert_eq!((r.frames_held(), r.held_bytes()), (0, 0));
+        // A length its bytes can't have
+        let mut long = spares(0, &[7; 10], true, 10, 1)[0].clone();
+        long[HEADER_LEN + 2] = 0xFF;
+        r.add(&long, 0.0);
+        assert_eq!(r.take(0.0), None);
+    }
+
+    #[test]
+    fn a_whole_keyframe_passes_over_a_frame_that_is_stuck() {
+        let mut r = Reassembler::new();
+        r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+        assert!(r.take(0.0).is_some_and(|(data, _)| data == b"K"));
+        r.add(&fragments(2, b"K2", true, 10)[0], 0.0);
+        r.chase(0.0);
+        assert_eq!(r.take(PASS_OVER_S / 2.0), None, "it may only be late");
+        assert_eq!(r.take(PASS_OVER_S), Some((b"K2".to_vec(), 1)));
+        assert_eq!(r.dropped, 1);
+    }
+
+    #[test]
+    fn after_an_outage_a_keyframe_is_asked_for_at_once_instead_of_every_lost_frame() {
+        let mut r = Reassembler::new();
+        for p in fragments(0, b"K", true, 10) {
+            r.add(&p, 0.0);
+        }
+        r.take(0.0);
+        for p in fragments(OUTAGE_FRAMES as u32 + 1, b"Q", false, 10) {
+            r.add(&p, 1.0);
+        }
+        assert_eq!(r.chase(1.0), (vec![], true));
+        for p in fragments(OUTAGE_FRAMES as u32 + 2, b"K2", true, 10) {
+            r.add(&p, 1.1);
+        }
+        assert!(r.take(1.1).is_some_and(|(data, _)| data == b"K2"));
+    }
+
+    fn opened(sock: UdpSocket, phone: SocketAddr, host: &str) -> Udp {
+        sock.set_nonblocking(true).unwrap();
+        Udp { sock, _response: None, phone, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(), seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(),
+              opened_at: 0.0, received: 0, last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::default(), skipped: Arc::default(), heard: 0.0,
+              opened_host: host.into(), again: VecDeque::new() }
+    }
+
+    #[test]
+    fn what_the_phone_is_told_goes_twice_only_while_the_link_loses_datagrams() {
+        let (desk, phone) = (UdpSocket::bind("127.0.0.1:0").unwrap(), UdpSocket::bind("127.0.0.1:0").unwrap());
+        phone.set_nonblocking(true).unwrap();
+        let mut udp = opened(desk, phone.local_addr().unwrap(), "told twice");
+        let told = || std::iter::from_fn(|| crate::net::recv_within(&phone, &mut [0; 2048], Duration::from_millis(200)).ok()).count();
+        udp.report(1.0);
+        udp.tell_again(1.0 + TWICE_AFTER_S);
+        assert_eq!(told(), 1);
+        udp.frames.add(&spares(0, &[7; 40], true, 10, 2)[0], 2.0);
+        udp.report(2.0);
+        udp.tell_again(2.0 + TWICE_AFTER_S / 2.0);
+        assert_eq!(told(), 1);
+        udp.tell_again(2.0 + TWICE_AFTER_S);
+        assert_eq!(told(), 1);
+    }
+
+    #[cfg(not(target_os = "macos"))] // which has no second loopback address
+    #[test]
+    fn the_phone_is_followed_to_a_new_address_and_an_old_datagram_does_not_move_it_back() {
+        let origin = Instant::now();
+        let (desk, old, new) = (UdpSocket::bind("0.0.0.0:0").unwrap(), UdpSocket::bind("127.0.0.1:0").unwrap(), UdpSocket::bind("127.0.0.2:0").unwrap());
+        let to = ("127.0.0.1", desk.local_addr().unwrap().port());
+        let mut udp = opened(desk, old.local_addr().unwrap(), "followed");
+        let mut phone = Seal::new(&KEY, TO_DESKTOP).unwrap();
+        let sealed: Vec<_> = (0..3).map(|i| phone.seal(&fragments(i, b"x", i == 0, 10)[0])).collect();
+        for (sock, datagram, at) in [(&old, &sealed[0], &old), (&new, &sealed[2], &new), (&old, &sealed[1], &new)] {
+            sock.send_to(datagram, to).unwrap();
+            udp.receive(origin);
+            assert_eq!(udp.phone, at.local_addr().unwrap());
+        }
+        assert_eq!(udp.received, 3);
+        assert_eq!(moved("followed"), Some(new.local_addr().unwrap().ip()));
+        new.send_to(b"not from the phone at all, just long enough", to).unwrap();
+        udp.receive(origin);
+        assert_eq!(udp.received, 3);
     }
 
     #[test]
@@ -838,19 +1186,101 @@ mod tests {
         for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
             r.add(&p, 0.0);
         }
-        r.take();
+        r.take(0.0);
         r.chase(0.0);
-        assert_eq!(r.chase(GIVE_UP_S), (vec![], true));
-        assert_eq!(r.dropped, 1);
+        assert_eq!(r.chase(GIVE_UP_S), (vec![(1, vec![])], true));
         for p in fragments(3, b"R", false, 10) {
             r.add(&p, 0.0);
         }
-        assert_eq!(r.take(), None);
+        assert_eq!(r.take(GIVE_UP_S), None);
         for p in fragments(4, b"K2", true, 10) {
             r.add(&p, 0.0);
         }
-        assert_eq!(r.take(), Some((b"K2".to_vec(), 3)));
+        assert_eq!(r.take(GIVE_UP_S), Some((b"K2".to_vec(), 3)));
+        assert_eq!(r.dropped, 1);
         assert_eq!(r.chase(1000.0), (vec![], false));
+    }
+
+    #[test]
+    fn pieces_that_come_after_giving_up_still_beat_the_keyframe() {
+        let mut r = Reassembler::new();
+        for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
+            r.add(&p, 0.0);
+        }
+        r.take(0.0);
+        r.chase(0.0);
+        assert!(r.chase(GIVE_UP_S).1);
+        r.add(&fragments(1, b"P", false, 10)[0], 0.3);
+        assert_eq!((r.take(0.0), r.take(0.0)), (Some((b"P".to_vec(), 1)), Some((b"Q".to_vec(), 1))));
+        assert_eq!((r.dropped, r.chase(0.31)), (0, (vec![], false)));
+    }
+
+    #[test]
+    fn the_end_of_the_newest_frame_is_asked_for_once_it_has_been_quiet() {
+        let mut r = Reassembler::new();
+        r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+        r.take(0.0);
+        let one = fragments(1, &[b'P'; 30], false, 10);
+        r.add(&one[0], 0.1);
+        r.add(&one[1], 0.101);
+        assert_eq!(r.chase(0.105), (vec![], false));
+        assert_eq!(r.chase(0.102 + TAIL_AFTER_S), (vec![(1, vec![2])], false));
+    }
+
+    #[test]
+    fn a_lost_piece_gets_the_time_its_second_copy_takes_before_it_is_asked_for() {
+        for (groups, twice) in [(4, true), (1, false)] {
+            let mut r = Reassembler::new();
+            r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+            r.take(0.0);
+            let one = fragments(1, &[7; 40], false, 10);
+            for p in [&spares(1, &[7; 40], false, 10, groups)[0], &one[0], &one[3]] {
+                r.add(p, 0.2);
+            }
+            assert_eq!(r.chase(0.2), (vec![], false));
+            assert_eq!(r.chase(0.201 + NACK_AFTER_S).0.is_empty(), twice);
+            assert_eq!(r.chase(0.201 + NACK_AFTER_S + SETTLE_S).0.is_empty(), !twice);
+        }
+    }
+
+    #[test]
+    fn asking_again_follows_how_long_answers_take() {
+        let mut trip = Trip::default();
+        assert_eq!(trip.again(false), NACK_AGAIN_S);
+        for i in 0..40 {
+            trip.answered(i as f64 + 0.005, i as f64, i as f64);
+        }
+        assert_eq!(trip.again(false), NACK_AGAIN_MIN_S);
+        for i in 0..40 {
+            trip.answered(i as f64 + 0.2, i as f64, i as f64);
+        }
+        assert!((0.2..NACK_AGAIN_MAX_S).contains(&trip.again(false)), "{}", trip.again(false));
+    }
+
+    #[test]
+    fn answers_that_get_lost_do_not_make_the_next_ones_wait_longer() {
+        let mut r = Reassembler::new();
+        r.add(&fragments(0, b"K", true, 10)[0], 0.0);
+        r.take(0.0);
+        for i in 1..60u32 {
+            let (at, one) = (i as f64 * 0.1, fragments(i, &[7; 40], false, 10));
+            r.add(&spares(i, &[7; 40], false, 10, 1)[0], at);
+            r.add(&one[0], at);
+            r.add(&one[3], at);
+            // Answers take 5 ms, and every other time the first four get lost
+            let (mut t, mut asked, mut answer) = (at, 0, f64::MAX);
+            while t < answer {
+                t += 0.001;
+                asked += r.chase(t).0.len();
+                if asked == if i % 2 == 0 { 5 } else { 1 } && answer == f64::MAX {
+                    answer = t + 0.005;
+                }
+            }
+            r.add(&one[1], t);
+            r.add(&one[2], t);
+            assert!(r.take(t).is_some());
+        }
+        assert_eq!(r.trip.again(true), NACK_AGAIN_MIN_S);
     }
 
     #[test]
@@ -861,10 +1291,10 @@ mod tests {
         for p in &pieces[..pieces.len() - 1] {
             r.add(p, 0.0);
         }
-        assert_eq!(r.chase(1.0), (vec![], false));
-        assert_eq!(r.chase(1.1), (vec![(0, vec![pieces.len() as u16 - 1])], false));
+        assert_eq!(r.chase(0.001), (vec![], false));
+        assert_eq!(r.chase(0.02), (vec![(0, vec![pieces.len() as u16 - 1])], false));
         r.add(pieces.last().unwrap(), 0.0);
-        assert_eq!(r.take(), Some((data, 1)));
+        assert_eq!(r.take(0.0), Some((data, 1)));
     }
 
     #[test]
@@ -896,11 +1326,11 @@ mod tests {
         for p in &key {
             r.add(p, 0.0);
         }
-        assert!(r.take().is_some_and(|(data, _)| data == b"fresh keyframe"));
+        assert!(r.take(0.0).is_some_and(|(data, _)| data == b"fresh keyframe"));
         assert_eq!(r.held_bytes(), r.frames.values().map(Frame::bytes).sum::<usize>());
         let next = fragments(1001, b"delta", false, 10);
         r.add(&next[0], 0.0);
-        assert_eq!(r.take(), Some((b"delta".to_vec(), 1)));
+        assert_eq!(r.take(0.0), Some((b"delta".to_vec(), 1)));
     }
 
     #[test]
@@ -914,7 +1344,7 @@ mod tests {
             r.add(p, 0.0);
         }
         assert_eq!(r.held_bytes(), 50);
-        assert!(r.take().is_some());
+        assert!(r.take(0.0).is_some());
         assert_eq!(r.held_bytes(), 0);
         r.add(&fragments(1, &[1u8; 30], false, 10)[0], 0.0);
         r.add(&fragments(2, &[1u8; 30], false, 10)[0], 0.0);
@@ -925,13 +1355,31 @@ mod tests {
     }
 
     #[test]
+    fn a_keyframe_that_was_shown_doesnt_come_back_while_a_new_one_is_awaited() {
+        let mut r = Reassembler::new();
+        let shown = fragments(0, b"K", true, 10);
+        r.add(&shown[0], 0.0);
+        assert_eq!(r.take(0.0), Some((b"K".to_vec(), 1)));
+        // Frame 1 never comes, too many pile up behind it, and half a keyframe makes room for itself
+        for seq in 2..2 + MAX_FRAMES as u32 {
+            r.add(&fragments(seq, b"P", false, 10)[0], 0.0);
+        }
+        let fresh = fragments(500, b"A new keyframe", true, 10);
+        r.add(&fresh[0], 0.0);
+        r.add(&shown[0], 0.0);
+        assert_eq!(r.take(0.0), None, "the old one, whose pieces were sent twice");
+        r.add(&fresh[1], 0.0);
+        assert_eq!(r.take(0.0).map(|(data, _)| data), Some(b"A new keyframe".to_vec()));
+    }
+
+    #[test]
     fn a_keyframe_can_replace_a_full_backlog() {
         let mut r = Reassembler::new();
         for seq in 0..MAX_FRAMES as u32 {
             r.add(&fragments(seq, b"p", false, 10)[0], 0.0);
         }
         r.add(&fragments(MAX_FRAMES as u32, b"key", true, 10)[0], 0.0);
-        assert!(r.take().is_some());
+        assert!(r.take(0.0).is_some());
         assert_eq!(r.frames_held(), 0);
     }
 
@@ -941,14 +1389,14 @@ mod tests {
             let mut r = Reassembler::new();
             if established {
                 r.add(&fragments(0, b"first", true, 10)[0], 0.0);
-                assert_eq!(r.take(), Some((b"first".to_vec(), 1)));
+                assert_eq!(r.take(0.0), Some((b"first".to_vec(), 1)));
             }
             let pieces = fragments(established as u32, &[b'K'; 80], true, 10);
             for (i, p) in pieces.iter().enumerate() {
                 r.add(p, 0.0);
                 assert!(!r.chase(i as f64 * 0.1).1);
             }
-            assert_eq!(r.take(), Some((vec![b'K'; 80], 1)));
+            assert_eq!(r.take(0.0), Some((vec![b'K'; 80], 1)));
         }
     }
 
@@ -958,13 +1406,88 @@ mod tests {
             let mut r = Reassembler::new();
             if established {
                 r.add(&fragments(0, b"first", true, 10)[0], 0.0);
-                r.take();
+                r.take(0.0);
             }
             let piece = fragments(established as u32, &[b'K'; 80], true, 10)[0].clone();
             r.add(&piece, 0.0);
             r.chase(0.0);
             r.add(&piece, 0.0); // a duplicate isn't progress
-            assert_eq!(r.chase(GIVE_UP_S + 0.01), (vec![], true));
+            assert!(r.chase(GIVE_UP_S + 0.01).1);
+        }
+    }
+
+    /// Pieces lost, late, twice, damaged in their header and with silences in between, on a clock that jumps ahead now and then.
+    #[test]
+    fn whatever_the_link_does_the_frames_come_out_in_order_and_nothing_panics() {
+        for seed in 1..=60u64 {
+            let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut roll = move |below: u64| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                state % below
+            };
+            let (mut r, mut now, mut seq) = (Reassembler::new(), 0.0f64, roll(1000) as u32);
+            let (mut late, mut shown) = (Vec::<Vec<u8>>::new(), None::<u32>);
+            let mut sent = std::collections::VecDeque::<(u32, Vec<Vec<u8>>)>::new();
+            let loss = roll(60);
+            // A damaged header can pass one piece off as another, and what's in the frame then says nothing about the order
+            let damaged = seed % 2 == 0;
+            for _ in 0..600 {
+                let key = roll(40) == 0;
+                let size = if key { 1 + roll(40_000) } else { roll(9_000) } as usize;
+                let mut data = vec![seq as u8; size.max(4)];
+                data[..4].copy_from_slice(&seq.to_be_bytes());
+                sent.push_back((seq, fragments(seq, &data, key, 1_200)));
+                // Spare data comes along half of the time, for all of the frame or a part of it
+                let count = sent.back().unwrap().1.len() as u64;
+                let extra = if roll(2) == 0 { spares(seq, &data, key, 1_200, 1 + roll(count) as u16) } else { Vec::new() };
+                if sent.len() > 90 {
+                    sent.pop_front();
+                }
+                for mut piece in sent.back().unwrap().1.clone().into_iter().chain(extra) {
+                    match roll(100) {
+                        n if n < loss => continue,
+                        n if n < loss + 4 => late.push(piece),
+                        n if n < loss + 6 => (0..2).for_each(|_| r.add(&piece, now)),
+                        99 if damaged => {
+                            let at = 4 + roll(9).min(piece.len() as u64 - 5) as usize;
+                            piece[at] = roll(256) as u8;
+                            piece.truncate(roll(piece.len() as u64 + 1) as usize);
+                            r.add(&piece, now);
+                        }
+                        _ => r.add(&piece, now),
+                    }
+                }
+                seq += if roll(200) == 0 { 1 + roll(500) as u32 } else { 1 };
+                for _ in 0..1 + roll(4) {
+                    now += if roll(300) == 0 { roll(20_000) } else { roll(20) } as f64 / 1000.0;
+                    let (nacks, _) = r.chase(now);
+                    assert!(nacks.iter().all(|(s, missing)| nack(*s, missing).len() <= 805), "seed {seed}");
+                    for (wanted, missing) in nacks {
+                        let Some((_, pieces)) = sent.iter().find(|(seq, _)| *seq == wanted) else { continue };
+                        for (_, piece) in pieces.iter().enumerate().filter(|(i, _)| missing.is_empty() || missing.contains(&(*i as u16))) {
+                            match roll(100) {
+                                n if n < loss => {}
+                                n if n < 80 => r.add(piece, now),
+                                _ => late.push(piece.clone()),
+                            }
+                        }
+                    }
+                    if roll(8) == 0 {
+                        late.drain(..).for_each(|piece| r.add(&piece, now));
+                    }
+                    while let Some((data, stands_for)) = r.take(now) {
+                        assert!(stands_for >= 1, "seed {seed}");
+                        if let Some(number) = data.first_chunk().map(|n| u32::from_be_bytes(*n)).filter(|_| !damaged) {
+                            assert!(shown.is_none_or(|before| number > before), "seed {seed}: {number} after {shown:?}");
+                            shown = Some(number);
+                        }
+                    }
+                    assert_eq!(report(1, seq as i64, &r, now).len(), 25);
+                }
+            }
+            assert!(shown.is_some() || damaged || loss > 30, "seed {seed}: nothing was shown with {loss}% lost");
         }
     }
 
@@ -1075,7 +1598,7 @@ mod tests {
                 }
             }
             sent.insert(seq, pieces);
-            let end = Instant::now() + Duration::from_secs_f64(1.0 / 30.0);
+            let end = Instant::now() + Duration::from_secs_f64(1.0 / 60.0);
             let mut buf = [0u8; 2048];
             while Instant::now() < end {
                 let Ok((n, _)) = crate::net::recv_within(&sock, &mut buf, Duration::from_millis(2)) else { continue };
@@ -1156,7 +1679,8 @@ mod tests {
         let phone = fake_phone(sent.clone(), Behaviour { loss: 0.1, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
-        let got = read_all(&mut feed, 200);
+        feed.timeout = Duration::from_millis(400);
+        let got = read_all(&mut feed, sent.len());
         assert!(got.len() >= sent.len() - 5, "{} of {}", got.len(), sent.len());
         assert!(phone.nacks.load(Ordering::SeqCst) > 0);
         // In order, and every one exactly as sent
@@ -1277,6 +1801,7 @@ mod tests {
         let phone = fake_phone(frames(3), Behaviour { silent: true, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
+        feed.first_frame_s = 0.3;
         assert!(!read_all(&mut feed, 10).is_empty() && feed.fell_back);
         assert!(udp_failed("127.0.0.1"));
         let again = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
@@ -1302,10 +1827,11 @@ mod tests {
     fn datagrams_that_arrive_but_take_a_while_to_make_a_frame_stay_on_udp() {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
-        // Longer than FIRST_FRAME_S, short of FIRST_DECODE_S
-        let phone = fake_phone(frames(3), Behaviour { slow_start: FIRST_FRAME_S + 0.5, ..Default::default() });
+        let phone = fake_phone(frames(3), Behaviour { slow_start: 0.6, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
-        assert!(!read_all(&mut feed, 10).is_empty() && !feed.fell_back);
+        // Longer than this, short of FIRST_DECODE_S
+        feed.first_frame_s = 0.3;
+        assert!(!read_all(&mut feed, 1).is_empty() && !feed.fell_back);
     }
 
     #[test]
@@ -1315,7 +1841,7 @@ mod tests {
         let sent = frames(3);
         let phone = fake_phone(sent.clone(), Behaviour::default());
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
-        feed.first_decode_s = 1.5;
+        feed.first_decode_s = 0.5;
         // Whole frames come off UDP, but the first key unit is broken, so nothing decodes
         let got = read_decoding(&mut feed, sent.len() * 2, false);
         assert!(feed.fell_back, "{} frames and still on UDP", got.len());
@@ -1373,8 +1899,9 @@ mod tests {
         let values: Vec<u8> = (40..200).step_by(4).map(|v| v as u8).collect();
         let Some(sent) = video(&values) else { return };
         let phone = fake_phone(sent, Behaviour { loss: 0.1, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
+        let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
+        feed.timeout = Duration::from_millis(400);
         let (means, _) = read_video(feed);
         // Nearly every frame, lost pieces and all
         assert!(means.len() >= values.len() - 5, "{} of {}", means.len(), values.len());
@@ -1400,8 +1927,9 @@ mod tests {
         forget_failures();
         let Some(sent) = video(&[60, 120, 180]) else { return };
         let phone = fake_phone(sent, Behaviour { silent: true, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
+        let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
+        feed.first_frame_s = 0.3;
         let (means, feed) = read_video(feed);
         assert!(!means.is_empty() && feed.lock().unwrap().fell_back);
         assert!(udp_failed("127.0.0.1"));
@@ -1416,9 +1944,10 @@ mod tests {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
         let Some(sent) = video(&[60, 120, 180]) else { return };
-        // Longer than FIRST_FRAME_S and the read timeout, short of FIRST_DECODE_S
-        let phone = fake_phone(sent, Behaviour { slow_start: FIRST_FRAME_S + 0.5, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
+        let phone = fake_phone(sent, Behaviour { slow_start: 0.6, ..Default::default() });
+        let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
+        // Longer than this and the read timeout, short of FIRST_DECODE_S
+        (feed.first_frame_s, feed.timeout) = (0.3, Duration::from_millis(400));
         let (means, feed) = read_video(feed);
         assert!(!means.is_empty() && !feed.lock().unwrap().fell_back);
     }
@@ -1440,7 +1969,7 @@ mod tests {
         });
         let mut feed = UdpFeed { url: format!("http://127.0.0.1:{port}/v1/video.udp"), auth: PhoneAuth::new("t", ""),
                                  timeout: Duration::from_secs(3), origin: Instant::now(), udp: None, tcp: None, fell_back: false,
-                                 stop: StopHandle::default(), first_decode_s: FIRST_DECODE_S };
+                                 stop: StopHandle::default(), first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
         assert!(feed.open_udp().is_err());
         std::thread::sleep(Duration::from_millis(200));
         assert!(*closed.lock().unwrap(), "the phone holds the session and a stream slot until it times out");
@@ -1480,7 +2009,7 @@ mod tests {
             let mut udp = Udp { sock, _response: None, phone: phone_addr, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
                                 seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0,
                                 last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
-                                skipped: Arc::new(AtomicU32::new(0)) };
+                                skipped: Arc::new(AtomicU32::new(0)), heard: 0.0, opened_host: String::new(), again: VecDeque::new() };
             let sender = std::thread::spawn(move || {
                 let mut seal = Seal::new(&KEY, TO_DESKTOP).unwrap();
                 let data = vec![7u8; frame_bytes];
@@ -1495,7 +2024,7 @@ mod tests {
             let (mut got, start, sw0, cpu0) = (0, Instant::now(), switches(), cpu_us());
             while got < 89 && start.elapsed() < Duration::from_secs(6) {
                 udp.receive(origin);
-                while udp.take().is_some() {
+                while udp.take(clock(origin)).is_some() {
                     got += 1;
                 }
                 udp.chase(clock(origin));
@@ -1510,7 +2039,7 @@ mod tests {
     fn the_tcp_url_is_the_same_path_as_h264() {
         let feed = UdpFeed { url: "https://h:8080/v1/video.udp".into(), auth: PhoneAuth::default(), timeout: Duration::from_secs(1),
                              origin: Instant::now(), udp: None, tcp: None, fell_back: false, stop: StopHandle::default(),
-                             first_decode_s: FIRST_DECODE_S };
+                             first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
         assert_eq!(feed.tcp_url(), "https://h:8080/v1/video.h264");
     }
 
@@ -1540,6 +2069,6 @@ mod tests {
         assert_eq!(pieces.iter().map(|p| p[..HEADER_LEN].to_vec()).collect::<Vec<_>>(), headers);
         let mut reassembler = Reassembler::new();
         pieces.iter().for_each(|p| reassembler.add(p, 0.0));
-        assert_eq!(reassembler.take().map(|(whole, _)| whole), Some(data));
+        assert_eq!(reassembler.take(0.0).map(|(whole, _)| whole), Some(data));
     }
 }

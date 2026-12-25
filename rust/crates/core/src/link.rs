@@ -367,6 +367,11 @@ pub trait Link: Send + Sync {
     fn start_route(&self, _source_id: Option<&str>, _format: StreamFormat) -> Result<StreamTarget, String> {
         Err("not in this build".into())
     }
+    /// Checks how a phone can be reached ahead of the start_route that follows, which then takes that answer. Blocking: with several cameras to
+    /// start the window asks for all of them at once, each on a thread, so those that are away are waited for together.
+    fn look_for(&self, _source_id: &str) {}
+    /// Drops what look_for found and no start_route took.
+    fn forget_looks(&self) {}
     /// The phone and the route its stream holds, for ensure_streaming and stop_streaming (session_target).
     fn session_target(&self, _source_id: Option<&str>) -> Option<(PairedPhone, RouteSpec)> {
         None
@@ -409,6 +414,10 @@ pub trait Link: Send + Sync {
     fn source_name(&self, _source_id: &str) -> Option<String> {
         None
     }
+    /// The colour someone gave a phone or another source in the Sources tab (one of source::SOURCE_COLOURS).
+    fn source_colour(&self, _source_id: &str) -> Option<String> {
+        None
+    }
     /// Whether the eye in the Sources tab keeps this source out of the lists.
     fn source_hidden(&self, _source_id: &str) -> bool {
         false
@@ -420,6 +429,9 @@ pub trait Link: Send + Sync {
 pub struct StreamFormat {
     /// Light (H.264, and this computer decodes it) rather than Heavy (MJPEG).
     pub h264: bool,
+    /// A bitrate of the user's own, which stays put whatever the link carries.
+    #[serde(default)]
+    pub fixed: bool,
 }
 
 /// Where a phone's stream goes: the phone, the route it holds and the video URL to open (get_stream_info).

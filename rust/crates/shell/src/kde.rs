@@ -1,4 +1,4 @@
-//! KDE Plasma's title bars in the top bar's colours. Plasma draws a window's title bar from a colour scheme file and takes a different
+//! KDE Plasma's title bars in the header bar's colours. Plasma draws a window's title bar from a colour scheme file and takes a different
 //! one per window when the window names it: on Wayland through org_kde_kwin_server_decoration_palette, on X11 through the
 //! _KDE_NET_WM_COLOR_SCHEME property. Anything that doesn't know either (GNOME, other compositors) keeps its own title bar.
 //!
@@ -14,7 +14,7 @@ use slint::winit_030::winit;
 /// The four colours a title bar is drawn from, as red, green and blue.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Scheme {
-    /// The top bar's colour, which the title bar wears in both states
+    /// The header bar's colour, which the title bar wears in both states
     pub bar: [u8; 3],
     /// The text on it, and the buttons
     pub ink: [u8; 3],

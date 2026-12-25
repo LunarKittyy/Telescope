@@ -742,6 +742,7 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
     override fun setFpsTarget(fps: Int) {}
     override fun setBitrate(bps: Int) {}
     override fun setCleanVideo(on: Boolean) {}
+    override fun takesH265(on: Boolean) {}
     override fun setNrMode(mode: Int) {}
     override fun setEdgeMode(mode: Int) {}
     override fun setBlackLevelLock(on: Boolean) {}
