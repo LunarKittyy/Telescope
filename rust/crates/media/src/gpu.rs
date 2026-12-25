@@ -1648,6 +1648,10 @@ impl Gpu {
         if out_w == 0 || out_h == 0 {
             return Some(Err(format!("can't scale to {out_w}x{out_h}")));
         }
+        #[cfg(all(target_os = "linux", ffmpeg))]
+        if let Some(res) = self.rgba_later_vaapi(frame, out_w, out_h) {
+            return Some(res);
+        }
         if let Some(card) = later::on_card(frame).filter(|c| c.paintable(self)) {
             return Some(self.rgba_held(&card.shown.0, card.shown.1, out_w, out_h));
         }
@@ -1659,6 +1663,36 @@ impl Gpu {
             });
         }
         None
+    }
+
+    /// Scales an untouched VA-API `LaterFrame` straight from its NV12 DMA-BUF into `out_w x out_h` RGBA without triggering full-resolution I420 plane conversion.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    fn rgba_later_vaapi(&self, frame: &telescope_core::media::PipelineFrame, out_w: u32, out_h: u32) -> Option<Result<Vec<u8>, String>> {
+        let later = frame.picture()?.as_any().downcast_ref::<LaterFrame>()?;
+        let raw = later.waiting()?;
+        let (source, way) = unturned(raw.surface()?);
+        if way.bits() != 0 {
+            return None;
+        }
+        let surface = source.as_any().downcast_ref::<crate::vaapi_import::Surface>()?;
+        if !surface.importable() {
+            return None;
+        }
+        let planes = surface.import(&self.device, &self.import_capabilities).ok()?;
+        let (w, h) = (raw.width, raw.height);
+        let res = (|| -> Result<Vec<u8>, String> {
+            self.card_ok()?;
+            let mut enc = self.device.create_command_encoder(&Default::default());
+            let views = [planes[0].create_view(&Default::default()), planes[1].create_view(&Default::default()), self.blank.clone()];
+            let target = self.texture(out_w, out_h, WORK);
+            let taps = w.div_ceil(out_w).max(h.div_ceil(out_h)).clamp(1, 8);
+            self.convert_pass_encoded(&mut enc, &views, Mode::Nv12, &target, taps, (w, h), false, surface.colour());
+            transfers::preview_down();
+            let got = self.download_until(Work { enc, decoders: vec![(source.clone(), planes)] }, &[&target], &[4], &|| false);
+            self.give_back(vec![target]);
+            got.map(|(out, _)| out)
+        })();
+        Some(res)
     }
 
     fn rgba_held(&self, picture: &Shown, (width, height): (u32, u32), out_w: u32, out_h: u32) -> Result<Vec<u8>, String> {

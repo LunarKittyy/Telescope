@@ -162,7 +162,7 @@ struct ThumbShared {
     waiting: Mutex<ThumbWaiting>,
     asked: std::sync::Condvar,
     /// Filled by the worker, emptied by the UI thread: each stream's newest finished picture and the number of the frame it's from.
-    finished: Mutex<std::collections::HashMap<String, (slint::SharedPixelBuffer<slint::Rgb8Pixel>, u64, u64)>>,
+    finished: Mutex<std::collections::HashMap<String, (slint::SharedPixelBuffer<slint::Rgba8Pixel>, u64, u64)>>,
 }
 
 #[derive(Default)]
@@ -208,9 +208,9 @@ impl ThumbWorker {
                     break;
                 }
                 let (w, h) = job.size;
-                let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(w, h);
+                let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(w, h);
                 // A scaler that panics costs that one picture, not every tile's updates from then on
-                let scaled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scaler.rgb_picture_into(&job.picture, w, h, buffer.make_mut_bytes())));
+                let scaled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scaler.rgba_picture_into(&job.picture, w, h, buffer.make_mut_bytes())));
                 match scaled {
                     Ok(true) => {
                         work.finished.lock().unwrap_or_else(|e| e.into_inner()).insert(id, (buffer, job.number, job.run));
@@ -238,7 +238,7 @@ impl ThumbWorker {
         self.shared.asked.notify_one();
     }
 
-    fn take(&self) -> Vec<(String, (slint::SharedPixelBuffer<slint::Rgb8Pixel>, u64, u64))> {
+    fn take(&self) -> Vec<(String, (slint::SharedPixelBuffer<slint::Rgba8Pixel>, u64, u64))> {
         std::mem::take(&mut *self.shared.finished.lock().unwrap_or_else(|e| e.into_inner())).into_iter().collect()
     }
 }
@@ -1607,7 +1607,7 @@ impl Window {
             let joined = id == crate::cameras::PICTURE_ID;
             let source = if joined { flow.at(0) } else { flow.sessions.find(Some(&id)) };
             let Some(source) = source.filter(|_| self.streams.thumb_runs.borrow().get(&id) == Some(&run)) else { continue };
-            let image = slint::Image::from_rgb8(buffer);
+            let image = slint::Image::from_rgba8_premultiplied(buffer);
             self.streams.thumbs.borrow_mut().insert(id.clone(), (image.clone(), number));
             if let Some(place) = if joined { Some(0) } else { self.place_shown(&source) } {
                 self.show_camera_picture(place, &image);
