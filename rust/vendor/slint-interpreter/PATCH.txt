@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with fourteen changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with fifteen changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -170,3 +170,10 @@ nothing while the elements are put back, and then the ones whose property isn't 
 
 On a Slint update: `native_state` in hibernate.rs lists the properties of built-in elements a person changes (scrolling, typed text, the cursor). Check it against the new
 version's elements.
+
+Fifteenth change, in eval.rs (search for "Telescope patch" at StructFieldAccess): reading a field that a struct from Rust doesn't have gives the field's default.
+
+Why: a callback's answer or a list row with a field missing gave Void, and whatever read it panicked ("binding was of the wrong type"). A screen reader can read an element between the clock moving on and the
+next frame, when the element's `if` is already false, so an answer nobody was meant to read ended the app. An unset callback and a missing row already gave their type's default.
+
+Drop it when Slint does this itself. app/tests/start_opening.rs fails when it's lost.

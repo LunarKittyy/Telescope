@@ -117,6 +117,7 @@ mod stream_per_camera;
 mod stream_recovery;
 mod stream_services;
 mod stream_sources;
+mod start_opening;
 mod stream_start;
 mod stream_shuffle;
 mod stream_sound;
