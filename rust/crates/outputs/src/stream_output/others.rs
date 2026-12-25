@@ -2,7 +2,7 @@
 //! (pace.rs). The shown stream's own size and rate stay with the card.
 
 use super::pace::{self, Level};
-use super::{dim, size_label, trim, truthy, StreamOutputPlugin, FORMAT_MJPEG};
+use super::{dim, overdrive_modes, size_label, trim, truthy, OverdriveMode, StreamOutputPlugin, FORMAT_MJPEG, PICK_SIZE};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use telescope_core::event::Event;
@@ -95,7 +95,10 @@ pub struct Others {
     makes: HashMap<String, Makes>,
     /// How tall each stream's camera is.
     fits: HashMap<String, u32>,
-    told: u32,
+    /// What was last said of each phone that is lighter (Event::CameraSizeTrimmed), and whether that is for the main one's sake.
+    told: HashMap<String, (Level, Level, bool)>,
+    /// A camera's pick was held or let go, so what each is sent is worked out anew.
+    pub replan: bool,
 }
 
 impl Others {
@@ -104,7 +107,18 @@ impl Others {
         self.order.iter().any(|(other, _)| other != id)
     }
 
+    /// Whether this phone runs behind the panels at less than its pick.
+    pub fn lighter(&self, id: &str) -> bool {
+        self.sent.get(id).is_some_and(|s| s.now != s.picked)
+    }
+
+    /// Whether other streams' pictures are drawn into this one's: it sets the pace for all of them.
+    fn carries(&self, id: &str) -> bool {
+        self.used.values().any(|(into, _)| into == id)
+    }
+
     pub fn forget(&mut self, id: &str) {
+        self.told.remove(id);
         self.sent.remove(id);
         self.weights.remove(id);
         self.order.retain(|(other, _)| other != id);
@@ -139,9 +153,8 @@ impl Others {
             Some(Some(false)) => if id == shown { ONLY_SHOWN } else { 0.0 },
             Some(_) => 1.0,
         };
-        let drawn_over = self.used.values().any(|(into, _)| into == id);
         let parts = self.used.values().filter_map(|(into, shares)| Some(shares.get(id)? * if into.is_empty() { 1.0 } else { seen(into) }));
-        parts.fold(if drawn_over { 0.0 } else { seen(id) }, f32::max)
+        parts.fold(if self.carries(id) { 0.0 } else { seen(id) }, f32::max)
     }
 
     /// Takes in who runs and how much each matters: true if the order or a weight that counts is another one.
@@ -192,7 +205,19 @@ struct Phone {
     top: Level,
     now: Level,
     listed: Vec<(u32, u32)>,
+    /// The fastest its lens goes in its usual mode (0 if that isn't known), and what its slow motion mode adds while that may run.
+    usual: u32,
+    fast: Vec<OverdriveMode>,
     busy: bool,
+    /// Someone asked for what was picked, whatever that does.
+    held: bool,
+}
+
+impl Phone {
+    /// Whether its lens has this rate at this size.
+    fn can(&self, level: &Level) -> bool {
+        self.usual == 0 || level.fps <= self.usual || self.fast.iter().any(|(size, rates)| *size == level.size && rates.contains(&level.fps))
+    }
 }
 
 impl StreamOutputPlugin {
@@ -200,10 +225,12 @@ impl StreamOutputPlugin {
     fn phones(&self, host: &dyn Host, sources: &[SourceSnapshot]) -> Vec<Phone> {
         self.others.order.iter().filter_map(|(id, _)| {
             let source = sources.iter().find(|s| s.source_id == *id)?;
+            let held = self.trim_held || self.holds.contains(&(id.clone(), PICK_SIZE.to_string()));
             if self.stream.as_ref() == Some(id) {
                 let live = self.sizes.current().filter(|_| self.phone_picked && self.own.is_none())?;
                 let top = Level { size: self.trim.map_or(live, |t| t.enough), fps: self.usable_fps(None) };
-                return Some(Phone { id: id.clone(), top, now: Level { size: live, fps: self.fps() }, listed: self.sizes.res.clone(), busy: self.still_busy || self.one_size });
+                let fast = self.overdrive_modes.clone().filter(|_| self.overdriven()).unwrap_or_default();
+                return Some(Phone { id: id.clone(), top, now: Level { size: live, fps: self.fps() }, listed: self.sizes.res.clone(), usual: self.camera_max_fps, fast, busy: self.still_busy || self.one_size, held });
             }
             let state = host.phone_state(Some(id)).filter(|_| telescope_core::source::is_phone_id(id))?;
             let cam = state.get("cameras")?.as_array()?.iter().find(|c| truthy(c.get("current")))?;
@@ -212,11 +239,16 @@ impl StreamOutputPlugin {
             }
             let runs = Level { size: dim(&state, "stream_width").zip(dim(&state, "stream_height"))?, fps: source.target_fps.max(1) };
             let sent = self.others.sent.get(id).copied().unwrap_or(Sent { picked: runs, now: runs, changed: false });
-            let field = if state.get("codec").and_then(Value::as_str) == Some(FORMAT_MJPEG) { "supportedSizes" } else { "h264Sizes" };
-            let sizes = Self::listed_sizes(cam, field).filter(|s| !s.is_empty()).or_else(|| Self::listed_sizes(cam, "supportedSizes"))?;
+            let heavy = state.get("codec").and_then(Value::as_str) == Some(FORMAT_MJPEG);
+            let field = if heavy { "supportedSizes" } else { "h264Sizes" };
+            // While its slow motion mode may run, the phone only takes the sizes that has at the picked rate
+            let fast = if !heavy && truthy(state.get("overdrive")) { overdrive_modes(cam) } else { Vec::new() };
+            let slow_motion = fast.iter().filter(|(_, rates)| rates.contains(&sent.picked.fps)).map(|(size, _)| *size).collect();
+            let sizes = Some(slow_motion).filter(|s: &Vec<_>| !s.is_empty()).or_else(|| Self::listed_sizes(cam, field)).filter(|s| !s.is_empty()).or_else(|| Self::listed_sizes(cam, "supportedSizes"))?;
             let shape = super::aspect_ratio(sent.picked.size.0, sent.picked.size.1);
             let listed = sizes.into_iter().filter(|s| super::aspect_ratio(s.0, s.1) == shape).collect();
-            Some(Phone { id: id.clone(), top: sent.picked, now: sent.now, listed, busy: host.still_busy(Some(id)) })
+            let usual = cam.get("maxFps").and_then(Value::as_u64).unwrap_or(0) as u32;
+            Some(Phone { id: id.clone(), top: sent.picked, now: sent.now, listed, usual, fast, busy: host.still_busy(Some(id)), held })
         }).collect()
     }
 
@@ -247,17 +279,25 @@ impl StreamOutputPlugin {
         let weighs = |id: &str| self.others.order.iter().find(|(other, _)| other == id).map_or(0.0, |(_, w)| *w);
         let main = self.others.order.last().map(|(id, _)| id.clone()).unwrap_or_default();
         let choices: Vec<pace::Phone> = phones.iter().map(|p| {
-            if p.id == main {
-                // It goes down as one that is alone does
-                return pace::Phone { id: p.id.clone(), levels: pace::levels(&p.listed, p.top), unseen: false };
-            }
             // Without what only puts it in order
             let share = (weighs(&p.id) - 2.0 * SHOWN_FIRST).clamp(0.0, 1.0) as f64;
-            let (levels, unseen) = pace::levels_for(&p.listed, p.top, share, tall);
+            let (mut levels, unseen) = if p.held {
+                (vec![p.top], false)
+            } else if p.id == main {
+                (pace::levels(&p.listed, p.top), false) // it goes down as one that is alone does
+            } else {
+                pace::levels_for(&p.listed, p.top, share, tall)
+            };
+            if p.id != main && self.others.carries(&p.id) {
+                // The picture made of several is drawn once for each of its frames
+                levels.iter_mut().for_each(|l| l.fps = p.top.fps);
+                levels.dedup();
+            }
+            levels.retain(|l| *l == p.top || p.can(l));
             pace::Phone { id: p.id.clone(), levels, unseen }
         }).collect();
         let (plans, before_main) = pace::plans(&choices, phones.last().is_some_and(|p| p.id == main));
-        if moved && !alone {
+        if (std::mem::take(&mut self.others.replan) || moved) && !alone {
             self.pace.follow(&plans, now);
         }
         if self.next_phone(host, &phones, now) {
@@ -321,12 +361,24 @@ impl StreamOutputPlugin {
         self.others.order.last().is_none_or(|(id, _)| self.stream.as_ref() == Some(id))
     }
 
-    /// Says how many phones are lighter for the main one's sake, when that is another number.
+    /// Says what each phone behind the panels is sent in place of its pick, when that is something else than before.
     fn tell_others(&mut self, host: &mut dyn Host) {
-        let shown = self.paced.is_some() && !self.shown_is_main();
-        let count = self.others.sent.values().filter(|s| s.now != s.picked).count() as u32 + u32::from(shown);
-        if std::mem::replace(&mut self.others.told, count) != count {
-            host.emit(Event::CamerasLightened { count });
+        let main = self.others.order.last().map(|(id, _)| id.clone());
+        let now: HashMap<String, _> = self.others.sent.iter().filter(|(_, s)| s.now != s.picked).map(|(id, s)| (id.clone(), (s.now, s.picked, Some(id) != main.as_ref()))).collect();
+        let before = std::mem::replace(&mut self.others.told, now.clone());
+        let over = before.iter().filter(|(id, _)| !now.contains_key(*id) && self.others.sent.contains_key(*id)).map(|(id, (_, picked, _))| (id, (*picked, *picked, false)));
+        for (id, (sent, picked, for_main)) in now.iter().filter(|(id, is)| before.get(*id) != Some(is)).map(|(id, is)| (id, *is)).chain(over) {
+            host.emit(Event::CameraSizeTrimmed {
+                source_id: id.clone(), trimmed: sent != picked, width: sent.size.0, height: sent.size.1, picked_width: picked.size.0, picked_height: picked.size.1,
+                fps: sent.fps, picked_fps: picked.fps, slow: sent != picked, for_main,
+            });
+        }
+    }
+
+    /// A phone behind the panels gets its pick back.
+    pub(super) fn give_pick(&mut self, id: &str) {
+        if let Some(sent) = self.others.sent.get(id) {
+            self.pace.picked(id, sent.picked);
         }
     }
 

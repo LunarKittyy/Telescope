@@ -1305,7 +1305,7 @@ impl ComponentDefinition {
         // Skip the eager window creation and tree instantiation for them.
         if !instance.is_system_tray_rooted() {
             // Make sure the window adapter is created so call to `window()` do not panic later.
-            instance.inner.window_adapter_ref()?;
+            instance.inner.adapter()?;
             // Eagerly instantiate repeaters and conditionals so that layout
             // bindings can see all instances without calling ensure_updated.
             i_slint_core::window::WindowInner::from_pub(instance.window())
@@ -1350,7 +1350,7 @@ impl ComponentDefinition {
                 self.inner.create_embedded(parent_item_tree, parent_item_tree_index)
             }
         };
-        Ok(ComponentInstance { inner: instance })
+        Ok(ComponentInstance { inner: crate::hibernate::Slot::new(instance) })
     }
 }
 
@@ -1557,12 +1557,40 @@ pub fn print_diagnostics(diagnostics: &[Diagnostic]) {
 /// Properties and callback can be accessed using the associated functions.
 ///
 /// An instance can be put on screen with the [`ComponentInstance::run`] function.
-#[repr(C)]
 pub struct ComponentInstance {
-    pub(crate) inner: crate::component::ComponentInstanceInner,
+    pub(crate) inner: Rc<crate::hibernate::Slot>,
 }
 
 impl ComponentInstance {
+    /// Telescope patch: drops the item tree of a hidden window, see hibernate.rs. Gives how many values were kept.
+    #[doc(hidden)]
+    pub fn sleep(&self, keep_definition: bool) -> Result<usize, String> {
+        self.inner.sleep(keep_definition)
+    }
+
+    /// Telescope patch: pictures on the graphics card a put away window kept are dropped, they'd keep the card open.
+    #[doc(hidden)]
+    pub fn forget_textures(&self) {
+        self.inner.forget_textures();
+    }
+
+    /// Telescope patch: builds the tree again.
+    #[doc(hidden)]
+    pub fn wake(&self, definition: Option<ComponentDefinition>) -> Result<crate::hibernate::WakeTimes, String> {
+        self.inner.wake(definition.map(|d| (*d.inner).clone()))
+    }
+
+    #[doc(hidden)]
+    pub fn is_asleep(&self) -> bool {
+        self.inner.is_asleep()
+    }
+
+    /// Telescope patch: `build` is called when a function or callback is invoked while the tree is dropped, and has to wake it.
+    #[doc(hidden)]
+    pub fn when_wanted(&self, build: impl Fn() + 'static) {
+        self.inner.when_wanted(Rc::new(build));
+    }
+
     /// Telescope patch: the declared type of a public property, callback or function, without building the list of all of them
     /// (`definition().properties_and_callbacks()` allocated a String and a Type for each, per call).
     #[doc(hidden)]
@@ -1573,11 +1601,11 @@ impl ComponentInstance {
 
     /// Return the [`ComponentDefinition`] that was used to create this instance.
     pub fn definition(&self) -> ComponentDefinition {
-        ComponentDefinition { inner: std::rc::Rc::new(self.inner.definition()) }
+        ComponentDefinition { inner: std::rc::Rc::new(self.inner.live().expect("asleep").definition()) }
     }
 
     fn is_system_tray_rooted(&self) -> bool {
-        self.inner.top_level_type() == i_slint_compiler::llr::TopLevelComponentType::SystemTrayIcon
+        self.inner.live().is_some_and(|l| l.top_level_type() == i_slint_compiler::llr::TopLevelComponentType::SystemTrayIcon)
     }
 
     /// Set `visible` directly on the root SystemTrayIcon native item, mirroring
@@ -1585,7 +1613,7 @@ impl ComponentInstance {
     /// the change-tracker on the item dispatches the value to the platform handle.
     fn set_tray_icon_visible(&self, visible: bool) {
         // The native SystemTrayIcon is item 0 of the root sub-component.
-        let item_rc = ItemRc::new(vtable::VRc::into_dyn(self.inner.vrc().clone()), 0);
+        let item_rc = ItemRc::new(vtable::VRc::into_dyn(self.inner.live().expect("asleep").vrc().clone()), 0);
         let tray = item_rc
             .downcast::<SystemTrayIcon>()
             .expect("the root item of a SystemTrayIcon-rooted component is a SystemTrayIcon");
@@ -1612,12 +1640,12 @@ impl ComponentInstance {
     /// assert_eq!(instance.get_property("my_property").unwrap(), Value::from(42));
     /// ```
     pub fn get_property(&self, name: &str) -> Result<Value, GetPropertyError> {
-        self.inner.get_property(name).ok_or(GetPropertyError::NoSuchProperty)
+        self.inner.get("", name).ok_or(GetPropertyError::NoSuchProperty)
     }
 
     /// Set the value for a public property of this component.
     pub fn set_property(&self, name: &str, value: Value) -> Result<(), SetPropertyError> {
-        self.inner.set_property(name, value)
+        self.inner.set("", name, value)
     }
 
     /// Set a handler for the callback with the given name. A callback with that
@@ -1659,7 +1687,7 @@ impl ComponentInstance {
         name: &str,
         callback: impl Fn(&[Value]) -> Value + 'static,
     ) -> Result<(), SetCallbackError> {
-        self.inner.set_callback(name, callback).map_err(|()| SetCallbackError::NoSuchCallback)
+        self.inner.set_callback("", name, Rc::new(callback)).map_err(|()| SetCallbackError::NoSuchCallback)
     }
 
     /// Call the given callback or function with the arguments
@@ -1667,7 +1695,7 @@ impl ComponentInstance {
     /// ## Examples
     /// See the documentation of [`Self::set_callback`] for an example
     pub fn invoke(&self, name: &str, args: &[Value]) -> Result<Value, InvokeError> {
-        self.inner.invoke(name, args).ok_or(InvokeError::NoSuchCallable)
+        self.inner.invoke("", name, args).ok_or(InvokeError::NoSuchCallable)
     }
 
     /// Return the value for a property within an exported global singleton used by this component.
@@ -1699,7 +1727,7 @@ impl ComponentInstance {
         global: &str,
         property: &str,
     ) -> Result<Value, GetPropertyError> {
-        self.inner.get_global_property(global, property).ok_or(GetPropertyError::NoSuchProperty)
+        self.inner.get(global, property).ok_or(GetPropertyError::NoSuchProperty)
     }
 
     /// Set the value for a property within an exported global singleton used by this component.
@@ -1709,7 +1737,7 @@ impl ComponentInstance {
         property: &str,
         value: Value,
     ) -> Result<(), SetPropertyError> {
-        self.inner.set_global_property(global, property, value)
+        self.inner.set(global, property, value)
     }
 
     /// Set a handler for the callback in the exported global singleton. A callback with that
@@ -1753,7 +1781,7 @@ impl ComponentInstance {
         callback: impl Fn(&[Value]) -> Value + 'static,
     ) -> Result<(), SetCallbackError> {
         self.inner
-            .set_global_callback(global, name, callback)
+            .set_callback(global, name, Rc::new(callback))
             .map_err(|()| SetCallbackError::NoSuchCallback)
     }
 
@@ -1767,7 +1795,7 @@ impl ComponentInstance {
         callable_name: &str,
         args: &[Value],
     ) -> Result<Value, InvokeError> {
-        self.inner.invoke_global(global, callable_name, args).ok_or(InvokeError::NoSuchCallable)
+        self.inner.invoke(global, callable_name, args).ok_or(InvokeError::NoSuchCallable)
     }
 
     /// Find all positions of the components which are pointed by a given source location.
@@ -1812,15 +1840,17 @@ impl ComponentInstance {
     /// Set a callback triggered by `Expression::DebugHook`.
     #[cfg(feature = "internal")]
     pub fn set_debug_hook_callback(&self, callback: Option<crate::debug_hook::DebugHookCallback>) {
-        crate::debug_hook::set_debug_hook_callback(self.inner.vrc(), callback);
+        if let Some(live) = self.inner.live() {
+            crate::debug_hook::set_debug_hook_callback(live.vrc(), callback);
+        }
     }
 }
 
 impl StrongHandle for ComponentInstance {
-    type WeakInner = vtable::VWeak<ItemTreeVTable, crate::instance::Instance>;
+    type WeakInner = std::rc::Weak<crate::hibernate::Slot>;
 
     fn upgrade_from_weak_inner(inner: &Self::WeakInner) -> Option<Self> {
-        Some(Self { inner: crate::component::ComponentInstanceInner(inner.upgrade()?) })
+        Some(Self { inner: inner.upgrade()? })
     }
 }
 
@@ -1829,7 +1859,7 @@ impl ComponentHandle for ComponentInstance {
     where
         Self: Sized,
     {
-        Weak::new(vtable::VRc::downgrade(self.inner.vrc()))
+        Weak::new(Rc::downgrade(&self.inner))
     }
 
     fn clone_strong(&self) -> Self {
@@ -1841,11 +1871,13 @@ impl ComponentHandle for ComponentInstance {
             self.set_tray_icon_visible(true);
             return Ok(());
         }
-        let adapter = self.inner.window_adapter_ref()?;
+        let adapter = self.inner.adapter()?;
         // Link the window adapter back to this item tree. Must happen from
         // a lifecycle call site rather than from inside binding evaluation
         // so `set_component` can touch window-item property trackers safely.
-        self.inner.0.attach_to_window();
+        if let Some(live) = self.inner.live() {
+            live.0.attach_to_window();
+        }
         adapter.window().show()
     }
 
@@ -1854,7 +1886,7 @@ impl ComponentHandle for ComponentInstance {
             self.set_tray_icon_visible(false);
             return Ok(());
         }
-        self.inner.window_adapter_ref()?.window().hide()
+        self.inner.adapter()?.window().hide()
     }
 
     fn run(&self) -> Result<(), PlatformError> {
@@ -1864,13 +1896,15 @@ impl ComponentHandle for ComponentInstance {
     }
 
     fn window(&self) -> &Window {
-        let adapter = self.inner.window_adapter_ref().unwrap();
+        let adapter = self.inner.adapter().unwrap();
         // `window()` is always called from the public API, never from inside
         // a property binding evaluation, so it's safe to attach the item
         // tree to the window here. This lets test helpers (e.g.
         // `send_mouse_click`) dispatch events even when the caller never
         // called `show()`.
-        self.inner.0.attach_to_window();
+        if let Some(live) = self.inner.live() {
+            live.0.attach_to_window();
+        }
         adapter.window()
     }
 
@@ -1886,7 +1920,7 @@ impl From<ComponentInstance>
     for vtable::VRc<i_slint_core::item_tree::ItemTreeVTable, crate::instance::Instance>
 {
     fn from(value: ComponentInstance) -> Self {
-        value.inner.0
+        value.inner.live().expect("asleep").0
     }
 }
 

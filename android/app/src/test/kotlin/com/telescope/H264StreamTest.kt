@@ -252,6 +252,15 @@ class H264StreamTest {
         assertEquals(0, H264Stream.captureTimeSei(null, 1).size)
     }
 
+    @Test fun an_h265_packet_has_the_same_stamp_in_its_own_units() {
+        val old = H264Stream.packet(ByteBuffer.wrap(p(7)), true, 5)
+        val new = H264Stream.packet(ByteBuffer.wrap(p(7)), true, 5, format = LightFormat.H265)
+        // SEI prefix (type 39) in place of 6, and H.265's access unit delimiter
+        assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0x4E, 1), new.copyOf(6))
+        assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0x46, 1, 0x50), new.copyOfRange(new.size - 7, new.size))
+        assertArrayEquals(old.copyOfRange(5, old.size - H264Stream.AUD.size), new.copyOfRange(6, new.size - 7))
+    }
+
     @Test
     fun `a crop goes after the time in the same SEI, escaped, and only with a time`() {
         val sei = H264Stream.captureTimeSei(false, 0x0102030405060708L, floatArrayOf(1f, 2f, 0.5f, 0f))

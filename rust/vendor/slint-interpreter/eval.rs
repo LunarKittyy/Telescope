@@ -66,6 +66,8 @@ pub struct EvalContext {
 
 thread_local! {
     static EVALUATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Telescope patch: the font files this thread's windows have already added.
+    static REGISTERED_FONTS: std::cell::RefCell<Vec<i_slint_core::SharedString>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Telescope patch: how many bindings, geometries and handlers this thread has worked out so far, for a test that counts what a step of an animation costs.
@@ -799,11 +801,15 @@ pub fn eval_expression(ctx: &mut EvalContext, expression: &Expression) -> Value 
             ctx.locals.get(name).cloned().unwrap_or(Value::Void)
         }
         Expression::StructFieldAccess { base, name } => {
-            if let Value::Struct(s) = eval_expression(ctx, base) {
-                s.get_field(name).cloned().unwrap_or(Value::Void)
-            } else {
-                Value::Void
-            }
+            // Telescope patch: a field Rust left out is its default, not a Void its reader panics on
+            let field = match eval_expression(ctx, base) {
+                Value::Struct(s) => s.get_field(name).filter(|v| !matches!(v, Value::Void)).cloned(),
+                _ => None,
+            };
+            field.unwrap_or_else(|| match base.ty(&*ctx) {
+                Type::Struct(s) if s.fields.contains_key(name) => default_value_for_struct_field(&s, name),
+                _ => Value::Void,
+            })
         }
         Expression::ArrayIndex { array, index } => {
             let array_v = eval_expression(ctx, array);
@@ -2406,6 +2412,8 @@ fn call_builtin_function(
         }
         BuiltinFunction::RegisterCustomFontByPath => {
             if let Value::String(s) = eval_expression(ctx, &arguments[0])
+                // Telescope patch: once a thread, as every window shares its fonts
+                && !REGISTERED_FONTS.with_borrow(|fonts| fonts.contains(&s))
                 && let Some(root) = find_root_instance(ctx)
             {
                 // Log and skip if the window adapter can't be created; the
@@ -2417,8 +2425,9 @@ fn call_builtin_function(
                             .register_font_from_path(&std::path::PathBuf::from(s.as_str()))
                             .map_err(|e| format!("Cannot load custom font {}: {e}", s.as_str()))
                     });
-                if let Err(err) = result {
-                    i_slint_core::debug_log!("{err}");
+                match result {
+                    Ok(()) => REGISTERED_FONTS.with_borrow_mut(|fonts| fonts.push(s)),
+                    Err(err) => i_slint_core::debug_log!("{err}"),
                 }
             }
             Value::Void

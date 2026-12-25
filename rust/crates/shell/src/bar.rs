@@ -1,4 +1,4 @@
-//! The bottom bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
+//! The status bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
 //!
 //! This holds no Slint. The bar's Slint (frame.slint) draws what `Bar::view` says, reports how wide each pin really is and where a drag
 //! is, and the window turns that into calls here. Plugins reach it only through `Host::offer_bar_stats`, `pin_to_bar` and
@@ -25,11 +25,13 @@ pub struct Metrics {
     pub gap: f32,
     /// How wide the "+N" chip is.
     pub chip: f32,
+    /// What the pins leave free between the two sides: the status text and the active cards' button, or 0.
+    pub free: f32,
 }
 
 impl Default for Metrics {
     fn default() -> Metrics {
-        Metrics { width: 0.0, pad: 16.0, gap: 16.0, chip: 24.0 }
+        Metrics { width: 0.0, pad: 16.0, gap: 16.0, chip: 24.0, free: 0.0 }
     }
 }
 
@@ -108,6 +110,9 @@ pub struct Bar {
     drawn: BTreeSet<String>,
     metrics: Metrics,
     streams: usize,
+    /// Pins hidden in Edit buttons: they keep their place in the lists and take no room, except while Edit buttons shows their ghosts.
+    hidden: BTreeSet<String>,
+    editing: bool,
     drag: Option<Drag>,
     dirty: bool,
     /// The pinned ids the plugins were last told.
@@ -142,7 +147,7 @@ impl Bar {
 
     /// Every pinned id, left side first. The camera counts while two or more streams run.
     pub fn pinned(&self) -> Vec<String> {
-        let mut ids: Vec<String> = self.left.iter().chain(&self.right).cloned().collect();
+        let mut ids: Vec<String> = self.left.iter().chain(&self.right).filter(|id| !self.hidden.contains(*id)).cloned().collect();
         if self.forced(bar::CAMERA) && !ids.iter().any(|p| p == bar::CAMERA) {
             ids.insert(0, bar::CAMERA.to_string());
         }
@@ -159,7 +164,16 @@ impl Bar {
     }
 
     pub fn is_pinned(&self, id: &str) -> bool {
-        self.left.iter().chain(&self.right).any(|p| p == id) || self.forced(id)
+        self.left.iter().chain(&self.right).any(|p| p == id && !self.hidden.contains(p)) || self.forced(id)
+    }
+
+    /// Which pins Edit buttons hid, and whether it's on.
+    pub fn set_hidden(&mut self, hidden: BTreeSet<String>, editing: bool) {
+        if (&hidden, editing) != (&self.hidden, self.editing) {
+            self.hidden = hidden;
+            self.editing = editing;
+            self.dirty = true;
+        }
     }
 
     fn side_of(&self, id: &str) -> Option<Side> {
@@ -258,12 +272,12 @@ impl Bar {
     }
 
     fn present(&self, id: &str) -> Option<&BarStat> {
-        self.stat(id).filter(|s| !s.value.is_empty())
+        self.stat(id).filter(|s| !s.value.is_empty() && (self.editing || self.forced(id) || !self.hidden.contains(id)))
     }
 
     /// Whether any pinned readout has something to show.
     pub fn shows_any(&self) -> bool {
-        self.pinned().iter().any(|id| self.present(id).is_some())
+        self.left.iter().chain(&self.right).any(|id| self.present(id).is_some()) || (self.forced(bar::CAMERA) && self.present(bar::CAMERA).is_some())
     }
 
     fn width_of(&self, id: &str, room: f32) -> f32 {
@@ -318,7 +332,8 @@ impl Bar {
         };
         let (l, r) = (outer_in(&left_ids, false), outer_in(&right_ids, true));
         let sticky = |p: &Vec<(String, f32, bool)>| p.iter().map(|x| (x.1, x.2)).collect::<Vec<_>>();
-        let fit = fold(&sticky(&l), &sticky(&r), room, m.gap, m.chip);
+        let free = if m.free > 0.0 { m.free + m.gap } else { 0.0 };
+        let fit = fold(&sticky(&l), &sticky(&r), (room - free).max(0.0), m.gap, m.chip);
 
         let mut placed: BTreeMap<String, (State, Side, f32, f32)> = BTreeMap::new();
         let mut cursor = m.pad;
@@ -371,10 +386,11 @@ impl Bar {
                 None => (State::Hidden, self.side_of(&id).unwrap_or(Side::Right), self.last_x.get(&id).copied().unwrap_or(m.pad), self.widths.get(&id).copied().unwrap_or(GUESS_WIDTH)),
             };
             if state != State::Hidden {
-                if had.contains(&id) && !self.drawn.contains(&id) {
+                // One that comes back where it was, maybe still fading out there, is in its place already
+                let moved = self.last_x.insert(id.clone(), x) != Some(x);
+                if moved && had.contains(&id) && !self.drawn.contains(&id) {
                     returning.push(id.clone());
                 }
-                self.last_x.insert(id.clone(), x);
                 drawn.insert(id.clone());
             }
             let stat = self.stat(&id).cloned().unwrap_or_default();

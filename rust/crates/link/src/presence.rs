@@ -90,6 +90,12 @@ impl Presence {
         self.controls.notify();
     }
 
+    /// Looks up the token a phone is saved with, as of the last configure.
+    pub fn saved_token(&self) -> crate::pairing::SavedToken {
+        let controls = self.controls.clone();
+        Arc::new(move |phone_id| controls.credentials.lock().unwrap().as_ref()?.tokens.get(phone_id).cloned())
+    }
+
     pub fn capability(&self, phone_id: &str, enabled: bool) {
         let mut capabilities = self.controls.capabilities.lock().unwrap();
         if capabilities.len() < MAX_PEERS || capabilities.contains_key(phone_id) {

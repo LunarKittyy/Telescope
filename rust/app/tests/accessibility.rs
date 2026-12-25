@@ -231,6 +231,34 @@ fn search_keywords_never_reach_a_screen_reader() {
 }
 
 #[test]
+fn a_window_back_from_the_tray_reads_the_same_and_announces_nothing_old() {
+    let w = build(&telescope_core::testing::scratch_dir("a11y-back-from-tray"));
+    w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
+    w.ui.show().unwrap();
+    w.process();
+    let a_moment = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(4));
+    a_moment();
+    w.ui.set_property("spoken-status", slint_interpreter::Value::String("Stream dropped".into())).unwrap();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert!(spoken(&w.ui).iter().any(|t| t == "Stream dropped"), "a change is announced");
+    a_moment();
+    let before = spoken(&w.ui);
+    assert!(!before.iter().any(|t| t == "Stream dropped"), "and only once");
+    telescope_shell::asleep::there_and_back(&w).unwrap();
+    assert_eq!(w.ui.get_global_property("Motion", "off").unwrap(), slint_interpreter::Value::Bool(true), "nothing fades in a second time");
+    w.ui.show().unwrap();
+    w.process();
+    telescope_shell::asleep::drawn(|| ());
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert_eq!(w.ui.get_global_property("Motion", "off").unwrap(), slint_interpreter::Value::Bool(false), "and things move again once it's drawn");
+    assert_eq!(spoken(&w.ui), before);
+    w.ui.set_property("spoken-status", slint_interpreter::Value::String("Stream reconnected".into())).unwrap();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    assert!(spoken(&w.ui).iter().any(|t| t == "Stream reconnected"), "it speaks again");
+    w.shut_down();
+}
+
+#[test]
 fn a_colour_wheel_says_where_its_puck_is_in_words() {
     let w = build(&telescope_core::testing::scratch_dir("a11y-wheel"));
     w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
@@ -323,4 +351,30 @@ fn the_zoom_slider_reads_its_value_with_units() {
         assert!(value.contains('\u{d7}') || value.contains('%'), "Zoom reads {value:?}, with its unit");
     }
     w.shut_down();
+}
+
+/// A Settings row's name is drawn beside its controls: "Not installed" alone doesn't say what isn't.
+#[test]
+fn every_settings_row_is_read_with_its_name() {
+    let mut silent = Vec::new();
+    for linux in [true, false] {
+        LINUX.set(linux);
+        let w = build(&telescope_core::testing::scratch_dir("a11y-rows"));
+        telescope_shell::settings::open(&w, "general");
+        let settings = telescope_shell::settings::current().expect("the settings window");
+        settings.ui.window().set_size(slint::LogicalSize::new(940.0, 9000.0));
+        for tab in settings.tabs() {
+            assert!(settings.show_tab(&tab), "{tab}");
+            w.process();
+            let read: Vec<String> = spoken(&settings.ui).iter().map(|s| s.to_lowercase()).collect();
+            let rows: Vec<String> = settings.entries().into_iter().filter(|e| e.tab == tab).map(|e| e.name).collect();
+            silent.extend(rows.into_iter().filter(|name| !read.iter().any(|r| r.contains(&name.to_lowercase()))).map(|name| format!("{tab}: {name}")));
+        }
+        telescope_shell::settings::forget();
+        w.shut_down();
+    }
+    LINUX.set(cfg!(target_os = "linux"));
+    silent.sort();
+    silent.dedup();
+    assert!(silent.is_empty(), "rows whose name a screen reader never says:\n{}", silent.join("\n"));
 }

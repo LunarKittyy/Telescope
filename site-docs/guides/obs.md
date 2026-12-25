@@ -88,5 +88,7 @@ Press **Switch on** on the card if the Background plugin is off.
 Telescope can also take a picture *from* OBS through [Spout capture](@/reference/sources.md#spout-capture). That needs OBS to share through Spout.
 
 {% <upcoming version="5.5.0"> %}
-This works on Windows, with a Spout plugin in OBS. OBS on Linux can't share its picture through PipeWire. [PipeWire input](@/reference/sources.md#spout-capture) takes the picture of programs that do, like gamescope.
+On Windows this needs a Spout plugin in OBS. On Linux click **Start Virtual Camera** in OBS and pick **OBS Virtual Camera** in Telescope's source picker. It's listed while OBS is sending.
+
+Leave Telescope's camera out of the scene you send back, or the picture repeats inside itself.
 {% </upcoming> %}

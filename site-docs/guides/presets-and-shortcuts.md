@@ -20,15 +20,29 @@ Set up the picture the way you like it, click **Presets**{{ <button_icon name="b
 
 A preset stores the camera, output and transform settings and the effects that are on. Each phone has its own.
 
+{% <upcoming version="5.5.0"> %}
+Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
+{% </upcoming> %}
+
 {{ <shot src="steps/presets.webp" alt="The Presets menu with three saved presets and Save current as, Rename and Delete under them" /> }}
 
 ## Make a second one {#second .step}
 
 Change what you want (zoom in on your hands, turn on an effect) and save it under another name. Click a preset to switch.
 
+{% <upcoming version="5.5.0"> %}
+The button has the name of the preset in use, followed by **changed** when something is different from it. **Update** in the menu saves the change in the preset.
+
+**Edit presets** opens a window where you rename, copy, delete and drag them into another order, and pick which cards each one changes.
+{% </upcoming> %}
+
 ## Give each preset a key {#keys .step}
 
 Open Settings{{ <button_icon name="sliders" /> }} and go to **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }}. Add a shortcut for **Apply a preset**, pick the preset and press the key you want. Repeat for each preset.
+
+{% <upcoming version="5.5.0"> %}
+The keyboard button in the **Edit presets** window does the same for the preset you picked there.
+{% </upcoming> %}
 
 **Next or previous preset** goes through them with one key.
 

@@ -33,17 +33,17 @@ fn cards(link: &std::sync::Arc<rig::FakeLink>, heard: &rig::Log) -> Vec<Box<dyn 
 /// Lets the animations a change started finish, drawing as the window would.
 fn settle(r: &Rig) {
     for _ in 0..40 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
     }
 }
 
 /// The clock moved on for `SECONDS`, with the timers and the host's own once-a-second pass the way a running app has them; how many
-/// times `window` asked to be drawn again.
-fn redraws_over(r: &Rig, window: &slint::Window) -> u32 {
+/// times `window` asked to be drawn again. Rig::skip as `go_on` also gives the threads real time to report in, Rig::tick doesn't.
+fn redraws_over(r: &Rig, window: &slint::Window, go_on: fn(&Rig, u64)) -> u32 {
     let mut count = 0;
     for step in 0..SECONDS * 10 {
-        r.skip(100);
+        go_on(r, 100);
         if step % 10 == 0 {
             r.w.process();
         }
@@ -66,7 +66,7 @@ fn up(name: &str) -> Rig {
 #[test]
 fn a_window_nothing_changes_on_draws_nothing() {
     let r = up("idle-redraws");
-    assert_eq!(redraws_over(&r, r.w.ui.window()), 0);
+    assert_eq!(redraws_over(&r, r.w.ui.window(), Rig::skip), 0);
 }
 
 /// The titles of the cards that fold.
@@ -96,7 +96,7 @@ fn folded_cards_draw_nothing_either() {
             }
         }
         settle(&r);
-        assert_eq!(redraws_over(&r, r.w.ui.window()), 0, "cards folded: {fold}");
+        assert_eq!(redraws_over(&r, r.w.ui.window(), Rig::tick), 0, "cards folded: {fold}");
     }
 }
 
@@ -108,7 +108,7 @@ fn a_stream_with_no_new_picture_draws_nothing() {
     r.pump();
     settle(&r);
     assert!(r.w.is_streaming());
-    assert_eq!(redraws_over(&r, r.w.ui.window()), 0);
+    assert_eq!(redraws_over(&r, r.w.ui.window(), Rig::skip), 0);
 }
 
 #[test]
@@ -118,13 +118,13 @@ fn the_settings_window_draws_nothing_but_its_caret() {
     let settings = telescope_shell::settings::current().expect("the settings window");
     settings.ui.window().set_size(slint::LogicalSize::new(900.0, 700.0));
     for _ in 0..40 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(settings.ui.window());
         offscreen::redraw(r.w.ui.window());
     }
     // The main window behind it stays still; the search box that has the focus blinks its caret, a few redraws a second at most
-    assert_eq!(redraws_over(&r, r.w.ui.window()), 0);
-    let blinks = redraws_over(&r, settings.ui.window());
+    assert_eq!(redraws_over(&r, r.w.ui.window(), Rig::tick), 0);
+    let blinks = redraws_over(&r, settings.ui.window(), Rig::tick);
     assert!(blinks <= 4 * SECONDS, "the settings window drew {blinks} times in {SECONDS} s");
     telescope_shell::settings::forget();
 }
@@ -136,18 +136,18 @@ fn banners_draw_nothing_once_they_have_opened_or_shut() {
     r.show_issue("vcam", "Couldn't add more virtual cameras", Until::Connected);
     settle(&r);
     assert_eq!(r.banners_up().len(), 2);
-    assert_eq!(redraws_over(&r, r.w.ui.window()), 0, "two banners at rest");
+    assert_eq!(redraws_over(&r, r.w.ui.window(), Rig::tick), 0, "two banners at rest");
     // One goes and its row with it, a message changes under the other: each ends at rest too
     r.w.state.borrow_mut().banners.clear(Some("start"), None);
     r.show_issue("vcam", "Still no more virtual cameras", Until::Connected);
     settle(&r);
     assert_eq!(r.rows("banners").len(), 1, "the shut banner's row is gone");
-    assert_eq!(redraws_over(&r, r.w.ui.window()), 0, "one banner at rest");
+    assert_eq!(redraws_over(&r, r.w.ui.window(), Rig::tick), 0, "one banner at rest");
     r.w.state.borrow_mut().banners.clear(None, None);
     r.w.show_banners();
     settle(&r);
     assert!(r.rows("banners").is_empty());
-    assert_eq!(redraws_over(&r, r.w.ui.window()), 0, "none");
+    assert_eq!(redraws_over(&r, r.w.ui.window(), Rig::tick), 0, "none");
 }
 
 /// How often the window's timer looks around, after the plugins' events were gone through.

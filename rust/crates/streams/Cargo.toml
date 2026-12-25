@@ -10,8 +10,11 @@ telescope-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 base64.workspace = true
-# MJPEG over HTTP and HTTPS
+# Streams over HTTP and HTTPS, and the hashes of a Digest login
 ureq = { workspace = true, features = ["platform-verifier"] }
+url = "2"
+md-5 = "0.11"
+sha2 = "0.11"
 mdns-sd.workspace = true
 # usbmuxd answers in XML property lists
 roxmltree.workspace = true
@@ -23,3 +26,5 @@ workspace = true
 ring.workspace = true
 # real video through the real decoder, for the test against LensLink's fake phone
 telescope-media.workspace = true
+# what an app hears of Moblin's sound, next to its picture
+telescope-audio.workspace = true

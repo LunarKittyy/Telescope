@@ -1,0 +1,585 @@
+// The Cameras window: one place per virtual camera, with the source that goes to it, and more places for cameras that have none. The window puts it over itself (doc.rs) and cameras.rs
+// keeps the places. How many there are and how many go side by side are values, so more of them only fill more rows.
+// The first one can show several cameras in one picture. The plugin that draws that hands over its editor, which comes up in here in place of
+// the places, in a window of the same size.
+
+import { Theme, Icons, Icon, SourceIcon, Button, IconButton, ToggleTile, DialogFrame, FlickBar, FlickWheel, KeyFocus, Tip, Settle, Spoken, MenuSurface, MenuItem, DragTile, RowHover } from "@ui-kit/ui-kit.slint";
+import { StatusColors } from "frame.slint";
+
+// A camera in the joined picture: dim while it isn't to be seen in it
+export struct PictureCamera {
+    name: string,
+    icon: string,
+    system: string,
+    colour: string,
+    dim: bool,
+}
+
+// One virtual camera and what goes to it
+export struct CameraPlace {
+    // As call apps list it
+    output: string,
+    // Something is picked for it, and what
+    filled: bool,
+    name: string,
+    // Its icon as a SourceIcon takes it
+    icon: string,
+    system: string,
+    colour: string,
+    // How it's doing in a word or two, and its colour (StatusColors)
+    state: string,
+    kind: string,
+    // Why it doesn't stream, in place of the picture
+    problem: string,
+    // What to do about it, for the tooltip: the problem itself is on the place
+    hint: string,
+    // What the system asks for when virtual cameras are added
+    asks: string,
+    has-thumb: bool,
+    thumb: image,
+    // Which buttons it has: Start, or Set up while its virtual camera isn't there yet
+    can-start: bool,
+    can-set-up: bool,
+    // The last camera can't be taken out
+    can-remove: bool,
+    // The buttons' names, with the camera's in them (texts with named blanks are filled in by the shell)
+    start-label: string,
+    set-up-label: string,
+    change-label: string,
+    remove-label: string,
+    // It shows the joined picture, what that is called, the cameras in it and why some of them aren't to be seen
+    joined: bool,
+    picture-name: string,
+    picture-icon: string,
+    cameras: [PictureCamera],
+    missing: string,
+    // The camera is in the joined picture as well
+    also: bool,
+    // It has no virtual camera and nothing shows it, so it's off
+    unused: bool,
+    // What sends a camera with no virtual camera on to other programs ("" when it has one), whether it does, and whether that is off in Plugins
+    sender: string,
+    sender-icon: string,
+    sent: bool,
+    sender-off: bool,
+    // One picture is off in Plugins
+    picture-off: bool,
+}
+
+export struct CameraChoice {
+    id: string,
+    name: string,
+    detail: string,
+    icon: string,
+    // Why it can't be picked, "" when it can
+    why: string,
+    system: string,
+    colour: string,
+}
+
+// A place while its source is being picked: its name, a cross and the list. The arrow keys go through the list, Enter picks, Escape leaves it.
+component PlacePicker inherits MenuSurface {
+    in property <string> output;
+    in property <[CameraChoice]> choices;
+    callback picked(string);
+    callback add;
+    callback closed;
+    property <int> current: KeyFocus.keyboard ? 0 : -1;
+    property <length> row-h: Theme.u(13);
+    accessible-role: groupbox;
+    accessible-label: output;
+    accessible-description: @tr("Pick a camera");
+    init => { keys.focus(); }
+    function choose(at: int) {
+        if (at >= 0 && at < choices.length) { if (choices[at].why == "") { picked(choices[at].id); } } else if (at == choices.length) { add(); }
+    }
+    function go(to: int) {
+        current = clamp(to, 0, choices.length);
+        Spoken.say(current == choices.length ? @tr("Add a source") : choices[current].why != "" ? choices[current].name + ". " + choices[current].why : choices[current].name, false);
+        let top = current * row-h;
+        flick.viewport-y = clamp(flick.viewport-y, min(0px, view.height - top - row-h), -top);
+    }
+    VerticalLayout {
+        padding: Theme.u(3);
+        spacing: Theme.u(2);
+        HorizontalLayout {
+            padding-left: Theme.u(4);
+            spacing: Theme.u(4);
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: Theme.u(0.5);
+                Text { text: root.output; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.ink; overflow: elide; accessible-role: none; }
+                Text { text: @tr("Pick a camera"); font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; accessible-role: none; }
+            }
+            IconButton {
+                icon: Icons.v-close;
+                icon-size: Theme.icon-small;
+                label: @tr("Close the list");
+                tip: @tr("Close the list");
+                tip-detail: @tr("Leave without changing anything.");
+                clicked => { root.closed(); }
+            }
+        }
+        keys := FocusScope {
+            vertical-stretch: 1;
+            min-height: 0px;
+            accessible-role: list;
+            accessible-label: @tr("Pick a camera");
+            accessible-delegate-focus: root.current;
+            key-pressed(e) => {
+                if (e.text == Key.DownArrow) { go(current + 1); return accept; }
+                if (e.text == Key.UpArrow) { go(current < 0 ? choices.length : current - 1); return accept; }
+                if (e.text == Key.Home) { go(0); return accept; }
+                if (e.text == Key.End) { go(choices.length); return accept; }
+                if (e.text == Key.Escape) { closed(); return accept; }
+                if (e.text == " " || e.text == "\n") { choose(current); return accept; }
+                reject
+            }
+            view := Rectangle {
+                clip: true;
+                property <length> whole: (root.choices.length + 1) * row-h;
+                property <bool> scrolls: whole > self.height + 0.5px;
+                property <length> list-w: self.width - (scrolls ? Theme.u(5) : 0px);
+                flick := Flickable {
+                    interactive: false;
+                    viewport-height: view.whole;
+                    FlickWheel { width: parent.width; height: view.whole; content: view.whole; viewport: view.height; position <=> flick.viewport-y; }
+                    for choice[i] in root.choices: Rectangle {
+                        x: 0px;
+                        y: i * row-h;
+                        width: view.list-w;
+                        height: row-h;
+                        MenuItem {
+                            width: parent.width;
+                            title: choice.name;
+                            detail: choice.detail;
+                            icon: Icons.named(choice.icon);
+                            icon-tint: Theme.source-hue(choice.system, choice.colour);
+                            enabled: choice.why == "";
+                            current: root.current == i;
+                            hovered => { root.current = i; }
+                            activate => { root.picked(choice.id); }
+                        }
+                        if choice.why != "": Rectangle {
+                            over := RowHover { }
+                            Tip { says: choice.name; detail: choice.why; hover: over.over; focused: root.current == i && KeyFocus.keyboard; }
+                        }
+                    }
+                    MenuItem {
+                        x: 0px;
+                        y: root.choices.length * row-h;
+                        width: view.list-w;
+                        title: @tr("Add a source");
+                        icon: Icons.plus;
+                        current: root.current == root.choices.length;
+                        hovered => { root.current = root.choices.length; }
+                        activate => { root.add(); }
+                    }
+                }
+                if scrolls: FlickBar {
+                    x: parent.width - self.width;
+                    width: Theme.u(3);
+                    height: flick.height;
+                    content: flick.viewport-height;
+                    viewport: flick.height;
+                    position <=> flick.viewport-y;
+                    least-thumb: Theme.u(12);
+                    thumb-radius: Theme.u(1.5);
+                    pages: false;
+                }
+            }
+        }
+    }
+}
+
+// A place: the picture on top (a plus while nothing is picked), under it which virtual camera it is, the source and the buttons
+component PlaceTile inherits Rectangle {
+    in property <CameraPlace> place;
+    in property <length> foot-h;
+    in property <bool> held;
+    in property <bool> target;
+    in property <bool> any-held;
+    callback pick;
+    callback start;
+    callback set-up;
+    callback remove;
+    callback edit;
+    callback send;
+    callback join;
+    callback drag-started;
+    callback drag-moved(length, length);
+    callback drag-ended;
+    callback nudge(int, int);
+    public function take-focus() { tile.take-focus(); }
+    // Nine in a small window: no room for sentences or for more than one button, and taking a camera out and picking again does what the others do
+    property <bool> tight: self.width < Theme.u(110);
+    property <string> send-detail: place.sender-off ? @tr("Off in Plugins. This opens the switch for it.") : @tr("OBS and other programs on this computer get it as a source of its own.");
+    property <string> join-detail: place.picture-off ? @tr("Off in Plugins. This opens the switch for it.") : @tr("Opens its editor with this camera in it.");
+    accessible-role: groupbox;
+    accessible-label: place.output;
+    accessible-description: place.filled ? (place.state != "" ? place.name + ", " + place.state : place.name) + (place.missing != "" ? ". " + place.missing : "") : @tr("Nothing picked");
+    tile := DragTile {
+        width: parent.width;
+        height: parent.height;
+        foot-h: root.foot-h;
+        label: place.filled ? place.output + ", " + place.name : place.output;
+        detail: place.filled ? (place.problem != "" ? place.problem : place.state) : @tr("Pick a camera");
+        filled: place.filled;
+        empty-text: @tr("Pick a camera");
+        has-picture: place.has-thumb;
+        picture: place.thumb;
+        icon: Icons.named(place.icon);
+        mark: place.joined ? place.picture-name : "";
+        mark-icon: Icons.named(place.picture-icon);
+        fixed: place.joined;
+        icon-tint: Theme.source-hue(place.system, place.colour);
+        problem: place.unused && root.tight ? "" : place.problem;
+        problem-below: place.unused ? Theme.u(21) : 0px;
+        badge: place.state;
+        badge-ink: StatusColors.of(place.kind);
+        tip: place.filled ? place.output : @tr("Pick a camera");
+        tip-detail: !place.filled ? @tr("Choose a phone, a webcam or another source.") : place.hint != "" ? place.hint : place.problem != "" ? place.problem : place.joined ? place.missing : @tr("Drag it onto another camera to swap them.");
+        held: root.held;
+        target: root.target;
+        any-held: root.any-held;
+        clicked => { root.pick(); }
+        drag-started => { root.drag-started(); }
+        drag-moved(dx, dy) => { root.drag-moved(dx, dy); }
+        drag-ended => { root.drag-ended(); }
+        nudge(dx, dy) => { root.nudge(dx, dy); }
+        HorizontalLayout {
+            padding-left: root.tight ? Theme.u(4) : Theme.u(6);
+            padding-right: root.tight ? Theme.u(2) : Theme.u(5);
+            spacing: root.tight ? Theme.u(1) : Theme.u(3);
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                alignment: center;
+                spacing: Theme.u(0.5);
+                Text { text: place.output; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.ink; overflow: elide; accessible-role: none; }
+                if place.joined: HorizontalLayout {
+                    spacing: Theme.u(6);
+                    alignment: LayoutAlignment.start;
+                    for camera in place.cameras: HorizontalLayout {
+                        spacing: Theme.u(2.5);
+                        opacity: camera.dim ? 0.5 : 1;
+                        SourceIcon { y: (parent.height - self.height) / 2; named: camera.icon; system: camera.system; colour: camera.colour; width: Theme.icon-small; height: Theme.icon-small; }
+                        Text { text: camera.name; max-width: Theme.u(60); font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                    }
+                }
+                if !place.joined: HorizontalLayout {
+                    spacing: Theme.u(2.5);
+                    if place.filled: SourceIcon { y: (parent.height - self.height) / 2; named: place.icon; system: place.system; colour: place.colour; width: Theme.icon-small; height: Theme.icon-small; }
+                    source-text := Text {
+                        horizontal-stretch: place.also || place.sent ? 0 : 1;
+                        max-width: place.also || place.sent ? self.preferred-width : 10000px;
+                        min-width: 0px;
+                        text: place.filled ? place.name : @tr("Nothing picked");
+                        font-family: Theme.font;
+                        font-size: Theme.small;
+                        color: Theme.ink2;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                        if source-text.preferred-width > source-text.width + 0.5px: Tip { says: place.name; inert: true; }
+                    }
+                    if place.sent: Rectangle { width: Theme.u(2); }
+                    if place.sent: Icon { y: (parent.height - self.height) / 2; source: Icons.named(place.sender-icon); tint: Theme.ink2; width: Theme.icon-small; height: Theme.icon-small; }
+                    if place.sent && !root.tight: Text { horizontal-stretch: 1; min-width: 0px; text: place.sender; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                    if place.also: Rectangle { width: Theme.u(2); }
+                    if place.also: Icon { y: (parent.height - self.height) / 2; source: Icons.named(place.picture-icon); tint: Theme.ink2; width: Theme.icon-small; height: Theme.icon-small; }
+                    if place.also && !root.tight: Text { horizontal-stretch: 1; min-width: 0px; text: place.picture-name; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                    if root.tight && (place.sent || place.also): Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                }
+            }
+            if place.can-start: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    on-strip: true;
+                    icon: Icons.v-play;
+                    label: place.start-label;
+                    tip: @tr("Start");
+                    tip-detail: @tr("Start this one alone. Apps can pick it as soon as its picture is there.");
+                    clicked => { root.start(); }
+                }
+            }
+            if place.can-set-up: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: @tr("Set up");
+                    tip: @tr("Set up");
+                    tip-detail: @tr("Add the virtual cameras this one needs.") + " " + place.asks;
+                    accessible-label: place.set-up-label;
+                    clicked => { root.set-up(); }
+                }
+            }
+            if place.joined: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    on-strip: true;
+                    icon: Icons.pencil;
+                    label: @tr("Edit picture");
+                    tip: @tr("Edit picture");
+                    tip-detail: @tr("Choose its cameras, move them around and save layouts to switch between.");
+                    clicked => { root.edit(); }
+                }
+            }
+            if place.filled && !place.unused && place.sender != "" && !root.tight: VerticalLayout {
+                alignment: center;
+                // With the plugin off there is nothing to switch on here yet, so it's a button that leads there
+                if place.sender-off: IconButton {
+                    on-strip: true;
+                    icon: Icons.named(place.sender-icon);
+                    label: place.sender;
+                    tip: place.sender;
+                    tip-detail: root.send-detail;
+                    clicked => { root.send(); }
+                }
+                if !place.sender-off: ToggleTile {
+                    width: Theme.row;
+                    height: Theme.row;
+                    horizontal-stretch: 0;
+                    on-strip: true;
+                    icon: Icons.named(place.sender-icon);
+                    name: place.sender;
+                    checked: place.sent;
+                    tip: place.sender;
+                    tip-detail: place.sent ? @tr("Other programs get this camera. Click to stop that.") : root.send-detail;
+                    toggled => { root.send(); }
+                }
+            }
+            if place.filled && !root.tight: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    on-strip: true;
+                    icon: Icons.swap;
+                    label: place.change-label;
+                    tip: @tr("Change");
+                    tip-detail: @tr("Pick something else for this place. The one that's here now stops, unless you use it somewhere else too.");
+                    clicked => { root.pick(); }
+                }
+            }
+            if place.filled: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    on-strip: true;
+                    icon: Icons.trash;
+                    enabled: place.can-remove;
+                    label: place.remove-label;
+                    tip: @tr("Take out");
+                    tip-detail: !place.can-remove ? @tr("The last camera can only be changed.") : place.joined ? @tr("You find its cameras and layouts again when you pick it the next time.") : place.also ? @tr("One picture still shows it.") : @tr("The source stays in your sources.");
+                    clicked => { root.remove(); }
+                }
+            }
+        }
+    }
+    // Where a camera with no virtual camera can go
+    if place.unused: HorizontalLayout {
+        x: Theme.u(4);
+        y: root.height - root.foot-h - self.height - Theme.u(4);
+        width: root.width - Theme.u(8);
+        height: Theme.row;
+        spacing: Theme.u(3);
+        alignment: center;
+        if place.sender != "" && root.tight: IconButton {
+            icon: Icons.named(place.sender-icon);
+            label: place.sender;
+            tip: place.sender;
+            tip-detail: root.send-detail;
+            clicked => { root.send(); }
+        }
+        if root.tight && (place.picture-name != "" || place.picture-off): IconButton {
+            icon: Icons.named(place.picture-off ? "layout" : place.picture-icon);
+            label: @tr("One picture");
+            tip: @tr("One picture");
+            tip-detail: root.join-detail;
+            clicked => { root.join(); }
+        }
+        if place.sender != "" && !root.tight: Button {
+            text: place.sender;
+            tip: place.sender;
+            tip-detail: root.send-detail;
+            clicked => { root.send(); }
+        }
+        if !root.tight && (place.picture-name != "" || place.picture-off): Button {
+            text: @tr("One picture");
+            tip: @tr("One picture");
+            tip-detail: root.join-detail;
+            clicked => { root.join(); }
+        }
+    }
+}
+
+// The window. It is a pop-up the size of the main one, see-through, with the frame in it, as the Card order dialog is.
+export component CamerasDialog inherits Rectangle {
+    in property <[CameraPlace]> places;
+    in property <int> columns: 2;
+    // The place whose list is open (-1 for none), and what it lists
+    in property <int> picking: -1;
+    in property <[CameraChoice]> choices;
+    // The joined picture's editor (the children) is up in place of the places: its title, what people see meanwhile, and whether the button
+    // puts it on the first virtual camera
+    in property <bool> editing;
+    in property <string> picture-title;
+    in property <string> picture-status;
+    in property <bool> picture-unseen;
+    // It isn't one of the saved layouts, or was changed since
+    in property <bool> picture-changed;
+    in property <string> picture-show-text;
+    in property <bool> picture-can-show;
+    callback pick(int);
+    callback picked(int, string);
+    callback add(int);
+    callback start(int);
+    callback set-up(int);
+    callback remove(int);
+    callback swap(int, int);
+    callback send(int);
+    callback join(int);
+    // Every virtual camera has a source: there are more places to be had
+    in property <bool> can-add;
+    callback more;
+    callback picture-edit;
+    callback picture-back;
+    callback picture-show;
+    callback closed;
+    public function open() { popup.show(); up = true; }
+    public function close() { popup.close(); up = false; root.closed(); }
+
+    property <int> rows: Math.ceil(places.length / columns);
+    property <length> gap: Theme.u(5);
+    property <length> foot-h: Theme.u(24);
+    // The window is as big as its places get in the shape most cameras send, and it stays that size with the editor in it
+    property <length> most-h: root.height - Theme.u(16);
+    property <length> around-w: Theme.u(20);
+    property <length> around-h: Theme.u(64);
+    property <length> fits-h: (most-h - around-h - (rows - 1) * gap) / max(1, rows) - foot-h;
+    property <length> fits-w: columns * fits-h * 16 / 9 + (columns - 1) * gap + around-w;
+    out property <length> frame-w: min(root.width - Theme.u(16), max(Theme.u(420), min(root.width * 0.86, fits-w)));
+    property <length> tile-w: (frame-w - around-w - (columns - 1) * gap) / columns;
+    property <length> stage-h: max(Theme.u(30), min(tile-w * 9 / 16, fits-h));
+    property <length> tile-h: stage-h + foot-h;
+    property <length> grid-h: rows * tile-h + max(0, rows - 1) * gap;
+    out property <length> frame-h: min(most-h, grid-h + around-h);
+    // Where the frame is while it's up, for a question over it
+    out property <bool> up;
+    out property <length> frame-x: (root.width - frame-w) / 2;
+    out property <length> frame-y: max(Theme.u(8), (root.height - frame-h) / 2);
+    out property <length> picture-width: tile-w;
+    out property <length> picture-height: stage-h;
+    // The place under the pointer, how far it has gone from its own spot and the one it would swap with
+    property <int> held: -1;
+    property <length> held-x;
+    property <length> held-y;
+    property <int> target: -1;
+    // The place that takes the keys next, after they moved a camera to it
+    property <int> follow: -1;
+
+    popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        // The source list, or the button pressed from the keyboard, had the keys and is gone, so Escape would reach nothing
+        property <int> picking: root.picking;
+        property <bool> unseen: root.picture-unseen;
+        changed picking => { if (picking < 0) { frame.take-focus(); } }
+        changed unseen => { if (!unseen && root.editing) { frame.take-focus(); } }
+        frame := DialogFrame {
+            width: root.frame-w;
+            height: root.frame-h;
+            x: root.frame-x;
+            y: root.frame-y;
+            dismissable: true;
+            title: root.editing ? root.picture-title : @tr("Cameras");
+            subtitle: root.editing ? root.picture-status : "";
+            says: root.editing ? root.picture-status : "";
+            back-shown: root.editing;
+            back => { root.picture-back(); }
+            left => { root.close(); }
+            VerticalLayout {
+                visible: root.editing;
+                height: root.editing ? root.frame-h - root.around-h - Theme.u(9) : 0px;
+                @children
+            }
+            if !root.editing: grid := Rectangle {
+                property <length> tile-w: root.tile-w;
+                property <length> tile-h: root.tile-h;
+                height: root.grid-h;
+                pure function spot-x(i: int) -> length { Math.mod(i, root.columns) * (tile-w + root.gap) }
+                pure function spot-y(i: int) -> length { Math.floor(i / root.columns) * (tile-h + root.gap) }
+                function aim() {
+                    let x = Math.floor((grid.spot-x(root.held) + root.held-x + tile-w / 2) / (tile-w + root.gap));
+                    let y = Math.floor((grid.spot-y(root.held) + root.held-y + tile-h / 2) / (tile-h + root.gap));
+                    let to = y * root.columns + x;
+                    root.target = x >= 0 && x < root.columns && to >= 0 && to < root.places.length && to != root.held && !root.places[to].joined ? to : -1;
+                }
+                function nudge(i: int, dx: int, dy: int) {
+                    let to = i + dx + dy * root.columns;
+                    let in-row = dx == 0 || Math.floor(to / root.columns) == Math.floor(i / root.columns);
+                    if (in-row && to >= 0 && to < root.places.length && !root.places[to].joined) {
+                        root.swap(i, to);
+                        root.follow = to;
+                    }
+                }
+                for place[i] in root.places: Rectangle {
+                    property <bool> held: root.held == i;
+                    away-x := Settle { to: held ? root.held-x / 1px : 0; snap: held; }
+                    away-y := Settle { to: held ? root.held-y / 1px : 0; snap: held; }
+                    x: grid.spot-x(i) + away-x.value * 1px;
+                    y: grid.spot-y(i) + away-y.value * 1px;
+                    z: held ? 10 : 0;
+                    width: grid.tile-w;
+                    height: grid.tile-h;
+                    if root.picking != i: tile := PlaceTile {
+                        width: parent.width;
+                        height: parent.height;
+                        place: place;
+                        foot-h: root.foot-h;
+                        held: parent.held;
+                        target: root.target == i;
+                        any-held: root.held >= 0;
+                        pick => { root.pick(i); }
+                        start => { root.start(i); }
+                        set-up => { root.set-up(i); }
+                        remove => { root.remove(i); }
+                        edit => { root.picture-edit(); }
+                        send => { root.send(i); }
+                        join => { root.join(i); }
+                        drag-started => { root.held-x = 0px; root.held-y = 0px; root.held = i; }
+                        drag-moved(dx, dy) => { root.held-x += dx; root.held-y += dy; grid.aim(); }
+                        drag-ended => {
+                            let from = root.held;
+                            let to = root.target;
+                            root.held = -1;
+                            root.target = -1;
+                            if (from >= 0 && to >= 0) { root.swap(from, to); }
+                        }
+                        nudge(dx, dy) => { grid.nudge(i, dx, dy); }
+                        property <int> follow: root.follow;
+                        changed follow => { if (self.follow == i) { self.take-focus(); root.follow = -1; } }
+                    }
+                    if root.picking == i: PlacePicker {
+                        width: parent.width;
+                        height: parent.height;
+                        output: place.output;
+                        choices: root.choices;
+                        picked(id) => { root.picked(i, id); }
+                        add => { root.add(i); }
+                        closed => { root.pick(-1); }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.gap;
+                padding-top: Theme.u(2);
+                alignment: end;
+                if root.can-add && !root.editing: Button { text: @tr("More cameras"); tip: @tr("More cameras"); tip-detail: @tr("Five more, with no virtual camera each. They go into One picture or to programs such as OBS."); dialog: true; clicked => { root.more(); } }
+                if !(root.editing && root.picture-unseen): Button { text: @tr("Done"); tip: @tr("Done"); tip-detail: root.editing && root.picture-changed ? @tr("Closing this doesn't stop a camera.") : @tr("Everything here is saved already. Closing this doesn't stop a camera."); dialog: true; role: "primary"; clicked => { frame.leave(); } }
+                if root.editing && root.picture-unseen: Button { text: root.picture-show-text; tip: root.picture-show-text; tip-detail: root.picture-can-show ? @tr("Every app that uses the camera shows this picture from then on.") : @tr("Put at least two cameras in the picture first."); dialog: true; role: "primary"; enabled: root.picture-can-show; clicked => { root.picture-show(); } }
+            }
+        }
+    }
+}

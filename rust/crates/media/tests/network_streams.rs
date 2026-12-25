@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
-use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
+use telescope_core::media::{ByteStream, Codec, Container, DecodeOptions, FeedEnd, FeedStopper, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Pace, Packet, Piece, StreamBytes, VideoFeed, ACCESS_UNIT_DELIMITER};
 use telescope_core::testing::free_port;
-use telescope_media::FfmpegMedia;
+use telescope_media::{FfmpegMedia, TestStreams};
 
 const PICTURES: usize = 12;
 /// One picture at 30 a second.
@@ -80,7 +80,7 @@ fn keep_sending(encoder: &'static str, seconds: u32, codec_args: &'static [&'sta
     })
 }
 
-fn open_in_thread(stream: NetworkStream, open: OpenStop) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
+fn open_in_thread(stream: NetworkStream, open: OpenStop) -> mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &NetworkNotes::default()));
@@ -122,16 +122,19 @@ fn read_pictures_then_stop(feed: Box<dyn VideoFeed>) {
     assert!(dropped.elapsed() < Duration::from_secs(3), "closing took {:?}", dropped.elapsed());
 }
 
-fn opened(rx: &mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
+fn opened(rx: &mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
     let begin = Instant::now();
     let feed = opened_in_time(rx, seconds);
     eprintln!("opened {:?} after the wait began", begin.elapsed());
     feed
 }
 
-fn opened_in_time(rx: &mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
+fn opened_in_time(rx: &mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
     match rx.recv_timeout(Duration::from_secs(seconds)).expect("the stream opened in time") {
-        Ok(feed) => feed,
+        Ok((codec, feed)) => {
+            assert_eq!(codec, Codec::H264);
+            feed
+        }
         Err(error) => panic!("the stream didn't open: {error:?}"),
     }
 }
@@ -200,6 +203,11 @@ fn packetize(unit: &[u8], timestamp: u32, sequence: &mut u16) -> Vec<Vec<u8>> {
         *sequence = sequence.wrapping_add(1);
         interleaved(&rtp)
     }).collect()
+}
+
+/// The number of an interleaved RTP packet.
+fn sequence_of(packet: &[u8]) -> u16 {
+    u16::from_be_bytes([packet[6], packet[7]])
 }
 
 /// A small RTSP server for one client: the clip's parameter sets in the SDP only, then a picture `every` so often over the control
@@ -284,8 +292,8 @@ fn rtsp_is_pulled_over_tcp_and_stops_cleanly() {
 }
 
 /// An RTSP server for a camera that only does UDP: it answers a SETUP asking for TCP with 461 and one asking for UDP with the clip's
-/// pictures sent to the client's port. It serves connections until `stop` is set and counts the SETUPs of each kind.
-fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>, tcp_setups: Arc<AtomicUsize>, udp_setups: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
+/// pictures sent to the client's port, but for the packets in `lost`. It serves connections until `stop` is set and counts the SETUPs of each kind.
+fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, lost: Vec<usize>, stop: Arc<AtomicBool>, tcp_setups: Arc<AtomicUsize>, udp_setups: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         use std::io::{Read, Write};
         listener.set_nonblocking(true).unwrap();
@@ -338,7 +346,7 @@ fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<At
                         }
                         "PLAY" => {
                             extra.push_str("Session: 4242\r\nRange: npt=0.000-\r\n");
-                            let (units, media, stop) = (units.clone(), media.try_clone().unwrap(), stop.clone());
+                            let (units, lost, media, stop) = (units.clone(), lost.clone(), media.try_clone().unwrap(), stop.clone());
                             senders.push(thread::spawn(move || {
                                 let mut sequence = 0u16;
                                 for (n, unit) in units.iter().enumerate() {
@@ -346,7 +354,9 @@ fn udp_only_rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<At
                                         return;
                                     }
                                     for packet in packetize(unit, n as u32 * 3000, &mut sequence) {
-                                        let _ = media.send_to(&packet[4..], ("127.0.0.1", client_port));
+                                        if !lost.contains(&(sequence_of(&packet) as usize)) {
+                                            let _ = media.send_to(&packet[4..], ("127.0.0.1", client_port));
+                                        }
                                     }
                                     thread::sleep(FRAME);
                                 }
@@ -377,7 +387,7 @@ fn a_camera_that_refuses_tcp_is_read_over_udp_and_remembered() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let (stop, tcp, udp) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::default()), Arc::new(AtomicUsize::default()));
-    let server = udp_only_rtsp_server(listener, clip(encoder, 300), stop.clone(), tcp.clone(), udp.clone());
+    let server = udp_only_rtsp_server(listener, clip(encoder, 300), Vec::new(), stop.clone(), tcp.clone(), udp.clone());
     let notes = NetworkNotes::default();
     let stream = NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") };
     assert!(!notes.rtsp_udp());
@@ -481,9 +491,9 @@ fn an_rtsp_server_that_hangs_up_ends_the_feed() {
 }
 
 #[test]
-#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn srt_is_listened_for_and_stops_cleanly() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, open.clone());
@@ -491,6 +501,23 @@ fn srt_is_listened_for_and_stops_cleanly() {
     let caller = keep_sending(encoder, 20, &[], vec!["-f".into(), "mpegts".into(), format!("srt://127.0.0.1:{port}?mode=caller")], done.clone());
     let feed = opened(&rx, 20);
     read_pictures_then_stop(feed);
+    done.store(true, Ordering::Release);
+    caller.join().unwrap();
+}
+
+#[test]
+fn a_test_waits_for_a_stream_whose_reader_was_dropped() {
+    let Some(encoder) = sender_ready("srt") else { return };
+    let port = free_port();
+    let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+    let done = Arc::new(AtomicBool::new(false));
+    let caller = keep_sending(encoder, 20, &[], vec!["-f".into(), "mpegts".into(), format!("srt://127.0.0.1:{port}?mode=caller")], done.clone());
+    let decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let mut reader = FfmpegMedia.frame_reader(opened(&rx, 20), decoder).unwrap();
+    reader.read().unwrap();
+    drop(reader);
+    drop(TestStreams);
+    UdpSocket::bind(("0.0.0.0", port)).expect("the stream let go of its port");
     done.store(true, Ordering::Release);
     caller.join().unwrap();
 }
@@ -571,8 +598,9 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
 }
 
 #[test]
-fn video_that_is_not_h264_is_refused_by_name() {
+fn video_telescope_cant_read_is_refused_by_name() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
@@ -641,7 +669,7 @@ fn encoded_clip(encoder: &str, size: &str, seconds: u32, format: &str, extra: &[
     output.stdout
 }
 
-fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNotes) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
+fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNotes) -> mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &notes));
@@ -668,9 +696,9 @@ fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
 }
 
 #[test]
-#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     thread::sleep(Duration::from_millis(500));
@@ -688,6 +716,7 @@ fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
 #[test]
 fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_why() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     // 2 seconds at 320x240 and then pictures wider than the limit, one stream the sender copies as it is
     let mut data = encoded_clip(encoder, "320x240", 2, "mpegts", &[]);
     data.extend(encoded_clip(encoder, "4112x64", 2, "mpegts", &[]));
@@ -713,6 +742,59 @@ fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_wh
         other => panic!("expected an error about the size, got {other:?}"),
     }
     assert_eq!(notes.refused_size(), Some((4112, 64)));
+}
+
+/// Sends MPEG-TS as it is over SRT, once.
+fn send_transport_stream(data: Vec<u8>, port: u16) -> thread::JoinHandle<()> {
+    use std::io::Write;
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(400));
+        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
+            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        // At the speed of a live stream, since SRT drops what comes late
+        for part in data.chunks(data.len() / 200 + 1) {
+            let _ = pipe.write_all(part);
+            thread::sleep(FRAME / 2);
+        }
+        drop(pipe);
+        child.wait().unwrap();
+    })
+}
+
+/// A sender that switches between H.264 and H.265 while it sends, in both directions: the feed ends within a moment and no picture is shown wrong.
+#[test]
+fn a_stream_that_changes_its_codec_ends_to_be_opened_again() {
+    let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
+    if !has_x265() {
+        return eprintln!("no H.265 encoder in this ffmpeg; skipped");
+    }
+    let h265 = || encoded_clip("libx265", "320x240", 3, "mpegts", &["-preset", "ultrafast", "-tune", "zerolatency", "-x265-params", "log-level=none"]);
+    let h264 = || encoded_clip(encoder, "320x240", 3, "mpegts", &[]);
+    for (codec, data, next) in [(Codec::H264, [h264(), h265()].concat(), "hevc"), (Codec::H265, [h265(), h264()].concat(), "h264")] {
+        let port = free_port();
+        let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+        let sender = send_transport_stream(data, port);
+        let (opened_as, mut feed) = rx.recv_timeout(Duration::from_secs(20)).expect("the stream opened in time").unwrap_or_else(|why| panic!("{codec:?}: {why:?}"));
+        assert_eq!(opened_as, codec);
+        let mut decoder = FfmpegMedia.decoder(codec, &DecodeOptions { hardware: false }).unwrap();
+        let (mut shown, mut quiet) = (0, Instant::now());
+        let end = loop {
+            match feed.read() {
+                Ok(packet) => {
+                    shown += decoder.decode(&packet).count;
+                    quiet = Instant::now();
+                }
+                Err(end) => break end,
+            }
+        };
+        drop(feed);
+        sender.join().unwrap();
+        eprintln!("{codec:?}: {shown} pictures, ended {:?} after the last one: {end:?}", quiet.elapsed());
+        assert!(shown > 30, "{shown}");
+        assert!(matches!(&end, FeedEnd::Error(why) if why.contains(next)), "{end:?}");
+    }
 }
 
 /// Two FLV files as one: the second's video tags follow the first's, their times moved on, so its sequence header arrives again.
@@ -801,10 +883,10 @@ fn a_port_another_program_holds_is_said_so() {
 
 /// One transport packet of one picture never arrives: every picture shown is still right, and the ones up to the next keyframe are left out.
 #[test]
-#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
     use std::io::Write;
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     // A keyframe every 15 pictures, and one packet of number 50 missing
     let units = clip(encoder, 100);
     let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
@@ -826,19 +908,7 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
 
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
-    let sender = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(400));
-        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
-            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
-        let mut pipe = child.stdin.take().unwrap();
-        // At the speed of a live stream, since SRT drops what comes late
-        for part in data.chunks(data.len() / 200 + 1) {
-            let _ = pipe.write_all(part);
-            thread::sleep(FRAME / 2);
-        }
-        drop(pipe);
-        child.wait().unwrap();
-    });
+    let sender = send_transport_stream(data, port);
     let mut feed = opened(&rx, 20);
     let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
     let mut shown = Vec::new();
@@ -855,6 +925,58 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
     // Picture 49 goes too, since FFmpeg hands it on together with the damaged one
     assert!((40..49).chain(60..=90).all(|n| shown.contains(&n)), "{shown:?}");
     assert!((50..60).all(|n| !shown.contains(&n)), "{shown:?}");
+}
+
+/// The numbers of the pictures an RTSP camera on UDP gets on the screen when the packets in `lost` never arrive, None for one that is shown wrong.
+fn shown_over_udp(units: &[Vec<u8>], pictures: &[Arc<Vec<u8>>], lost: Vec<usize>) -> Vec<Option<usize>> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("rtsp://127.0.0.1:{}/clip", listener.local_addr().unwrap().port());
+    let stop = Arc::new(AtomicBool::new(false));
+    let server = udp_only_rtsp_server(listener, units.to_vec(), lost, stop.clone(), Arc::default(), Arc::default());
+    let rx = open_in_thread(NetworkStream::Rtsp { url }, OpenStop::default());
+    let mut feed = opened(&rx, 20);
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let mut shown = Vec::new();
+    // Not to the end, where the last picture may come in part
+    while !shown.contains(&Some(units.len() - 10)) {
+        let read = feed.read().unwrap_or_else(|end| panic!("ended with {end:?} after {shown:?}"));
+        if let Some(picture) = decoder.decode(&read).newest {
+            shown.push(pictures.iter().position(|p| *p == picture.data));
+        }
+    }
+    stop.store(true, Ordering::Release);
+    drop(feed);
+    server.join().unwrap();
+    shown
+}
+
+/// One packet lost at the start, in the middle or at the end of a picture or of a keyframe: nothing wrong is shown, and the picture goes on at the next whole keyframe.
+#[test]
+fn a_packet_lost_on_the_way_from_an_rtsp_camera_never_smears_the_picture() {
+    let Some(encoder) = sender_ready("rtp") else { return };
+    let units = clip(encoder, 100); // a keyframe every 15 pictures
+    let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let pictures: Vec<_> = units.iter().map(|unit| decoder.decode(&Packet { data: [unit, &ACCESS_UNIT_DELIMITER[..]].concat(), time_ns: 0 }).newest.expect("a picture for every unit").data).collect();
+    let mut sequence = 0;
+    let packets: Vec<Vec<usize>> = units.iter().map(|unit| packetize(unit, 0, &mut sequence).iter().map(|p| sequence_of(p) as usize).collect()).collect();
+    let cases: Vec<(&str, usize, usize)> = vec![
+        ("start", 50, packets[50][0]), ("middle", 50, packets[50][packets[50].len() / 2]), ("end", 50, *packets[50].last().unwrap()),
+        ("keyframe parameters", 45, packets[45][0]), ("keyframe middle", 45, packets[45][packets[45].len() / 2]), ("keyframe end", 45, *packets[45].last().unwrap()),
+        ("last before a keyframe", 44, *packets[44].last().unwrap()),
+    ];
+    let (units, pictures) = (&units, &pictures);
+    let runs: Vec<_> = thread::scope(|scope| {
+        let started: Vec<_> = cases.iter().map(|(name, at, lost)| (name, at, scope.spawn(move || shown_over_udp(units, pictures, vec![*lost])))).collect();
+        started.into_iter().map(|(name, at, run)| (name, *at, run.join().unwrap())).collect()
+    });
+    for (name, at, shown) in &runs {
+        let missing: Vec<usize> = (20..90).filter(|n| !shown.contains(&Some(*n))).collect();
+        eprintln!("{name} of {at}: {} shown wrong, missing {missing:?}", shown.iter().filter(|s| s.is_none()).count());
+    }
+    for (name, _, shown) in &runs {
+        assert!(shown.iter().all(Option::is_some), "{name}: a wrong picture is shown: {shown:?}");
+        assert!((20..43).chain(61..=90).all(|n| shown.contains(&Some(n))), "{name}: {shown:?}");
+    }
 }
 
 /// Connects to the RTMP listener at `port` from this address and starts publishing `flv` at its speed, with no answer looked at.
@@ -959,4 +1081,145 @@ fn a_camera_description_over_the_memory_limit_is_turned_down_at_once() {
     let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, &OpenStop::default(), &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::Failed(_))));
     assert!(begin.elapsed() < Duration::from_secs(3), "it took {:?}", begin.elapsed());
+}
+
+/// Bytes a source downloaded, in one piece per entry.
+struct Downloaded {
+    pieces: std::collections::VecDeque<Vec<u8>>,
+    container: Container,
+    now: std::io::Cursor<Vec<u8>>,
+}
+
+impl std::io::Read for Downloaded {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.now.read(buf)
+    }
+}
+
+impl StreamBytes for Downloaded {
+    fn next_piece(&mut self) -> Option<Piece> {
+        self.now = std::io::Cursor::new(self.pieces.pop_front()?);
+        Some(Piece { container: self.container, round: 0 })
+    }
+}
+
+struct NoStop;
+
+impl FeedStopper for NoStop {
+    fn stop(&self) {}
+}
+
+fn downloaded(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
+    downloaded_with(container, pieces, pace, &NetworkNotes::default())
+}
+
+fn downloaded_with(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
+    let video = Box::new(Downloaded { pieces: pieces.into(), container, now: Default::default() });
+    FfmpegMedia.open_byte_stream(ByteStream { video, sound: None, pace, stop: Arc::new(NoStop) }, &OpenStop::default(), notes)
+}
+
+/// Two seconds of the test picture with a tone, wrapped as `format`.
+fn wrapped(video: &[&str], format: &[&str]) -> Vec<u8> {
+    ffmpeg()
+        .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", "2", "-map", "0:v", "-pix_fmt", "yuv420p", "-c:v"])
+        .args(video).args(format).arg("-").stdin(Stdio::null()).stderr(Stdio::null()).output().expect("ffmpeg runs").stdout
+}
+
+const SOUND: [&str; 4] = ["-map", "1:a", "-c:a", "aac"];
+const TITLED: [&str; 4] = ["-metadata", "title=Shed", "-metadata", "service_name=Shed"];
+/// One fragment for each picture and each bit of sound, as go2rtc sends them.
+const A_PICTURE_EACH: [&str; 4] = ["-movflags", "frag_every_frame+empty_moov+default_base_moof", "-f", "mp4"];
+const FRAGMENTED: [&str; 4] = ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"];
+
+const H265: [&str; 7] = ["libx265", "-g", "15", "-bf", "0", "-x265-params", "log-level=none"];
+
+fn has_x265() -> bool {
+    ffmpeg_output(&["-encoders"]).is_some_and(|encoders| encoders.contains("libx265"))
+}
+
+#[test]
+fn downloaded_video_is_read_whatever_it_is_wrapped_in() {
+    let Some(encoder) = sender_ready("http") else { return };
+    let h264 = [encoder, "-g", "15", "-bf", "0"];
+    for (container, format) in [
+        (Container::MpegTs, [&SOUND[..], &["-f", "mpegts"]].concat()), (Container::Flv, [&SOUND[..], &["-f", "flv"]].concat()), (Container::Mp4, [&SOUND[..], &FRAGMENTED].concat()), (Container::Mp4, [&SOUND[..], &A_PICTURE_EACH].concat()),
+        (Container::Matroska, [&SOUND[..], &["-f", "matroska"]].concat()), (Container::H264, vec!["-f", "h264"]), (Container::H265, vec!["-f", "hevc"]),
+    ] {
+        let bare = matches!(container, Container::H264 | Container::H265);
+        for (codec, video) in [(Codec::H264, &h264[..]), (Codec::H265, &H265[..])] {
+            if codec == Codec::H265 && !has_x265() || bare && (container == Container::H265) != (codec == Codec::H265) {
+                continue;
+            }
+            let notes = NetworkNotes::default();
+            let (got, mut feed) = downloaded_with(container, vec![wrapped(video, &[&TITLED, &format[..]].concat())], None, &notes).unwrap_or_else(|e| panic!("{container:?}: {e:?}"));
+            assert_eq!(got, codec, "{container:?}");
+            assert_eq!(notes.origin().title, if bare { "" } else { "Shed" }, "{container:?}");
+            let pictures = std::iter::from_fn(|| feed.read().ok()).count();
+            assert!((58..=60).contains(&pictures), "{container:?} {codec:?}: {pictures} pictures");
+            assert_eq!(feed.read().unwrap_err(), FeedEnd::Closed);
+        }
+    }
+}
+
+#[test]
+fn a_format_that_cannot_be_read_is_named() {
+    let encoders = ffmpeg_output(&["-encoders"]).unwrap_or_default();
+    for (encoder, args, codec) in [("libx265", vec!["-x265-params", "log-level=none", "-pix_fmt", "yuv420p10le"], "H.265 with 10 bits"), ("libvpx-vp9", vec!["-cpu-used", "8", "-deadline", "realtime"], "vp9"), ("libsvtav1", vec!["-preset", "12"], "av1")] {
+        if !encoders.contains(encoder) {
+            continue;
+        }
+        let data = wrapped(&[&[encoder][..], &args].concat(), &FRAGMENTED);
+        let error = downloaded(Container::Mp4, vec![data], None).err();
+        assert_eq!(error, Some(NetworkError::Unsupported(codec.into())));
+    }
+}
+
+#[test]
+fn a_stream_in_parts_is_played_at_its_own_speed() {
+    let Some(encoder) = sender_ready("http") else { return };
+    let part = wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"]);
+    let pace = Pace::default();
+    pace.set(Duration::from_secs(4));
+    let (_, mut feed) = downloaded(Container::MpegTs, vec![part.clone(), part], Some(pace)).ok().unwrap();
+    let began = Instant::now();
+    let pictures = std::iter::from_fn(|| feed.read().ok()).count();
+    assert!((116..=120).contains(&pictures), "{pictures} pictures");
+    let took = began.elapsed().as_secs_f64();
+    assert!((3.7..=4.6).contains(&took), "4 seconds of video took {took}");
+    // A stop reaches a reader that waits for the next picture
+    let pace = Pace::default();
+    pace.set(Duration::from_secs(4));
+    let (_, feed) = downloaded(Container::MpegTs, vec![wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"])], Some(pace)).ok().unwrap();
+    read_pictures_then_stop(feed);
+}
+
+#[test]
+fn a_stream_in_parts_that_changes_its_codec_plays_what_it_had_and_ends() {
+    let Some(encoder) = sender_ready("http") else { return };
+    if !has_x265() {
+        return;
+    }
+    let parts = vec![wrapped(&H265, &["-f", "mpegts"]), wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"])];
+    let pace = Pace::default();
+    pace.set(Duration::from_secs(2));
+    let (codec, mut feed) = downloaded(Container::MpegTs, parts, Some(pace)).ok().unwrap();
+    assert_eq!(codec, Codec::H265);
+    let mut keys = Vec::new();
+    let end = loop {
+        match feed.read() {
+            Ok(packet) => keys.push(feed.is_keyframe(&packet.data)),
+            Err(end) => break end,
+        }
+    };
+    assert!((58..=60).contains(&keys.len()) && keys.iter().filter(|key| **key).count() == 4 && keys[0], "{keys:?}");
+    assert!(matches!(&end, FeedEnd::Error(why) if why.contains("the video changed to H.264")), "{end:?}");
+}
+
+#[test]
+fn downloaded_nonsense_is_refused_and_opens_nothing_else() {
+    for container in [Container::MpegTs, Container::Flv, Container::Mp4, Container::Matroska, Container::H264, Container::H265] {
+        for data in [Vec::new(), b"file /etc/passwd\n".repeat(4000), vec![0xff; 100_000], vec![0; 100_000]] {
+            assert!(downloaded(container, vec![data], None).is_err(), "{container:?}");
+        }
+    }
 }

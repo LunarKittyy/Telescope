@@ -204,6 +204,79 @@ class SessionServerTest {
         }
     }
 
+    // Sockets whose accept fails the way Android's do while Java still calls them open
+    private fun failing(vararg messages: String) = object : javax.net.ServerSocketFactory() {
+        val left = java.util.concurrent.ConcurrentLinkedQueue(messages.toList())
+        override fun createServerSocket() = object : ServerSocket() {
+            override fun accept(): Socket = left.poll()?.let { throw java.net.SocketException(it) } ?: super.accept()
+        }
+        override fun createServerSocket(port: Int) = error("unused")
+        override fun createServerSocket(port: Int, backlog: Int) = error("unused")
+        override fun createServerSocket(port: Int, backlog: Int, address: java.net.InetAddress?) = error("unused")
+    }
+
+    @Test
+    fun `a server whose socket Android ended reports it once and counts as not listening`() {
+        val dead = java.util.concurrent.LinkedBlockingQueue<Boolean>()
+        lateinit var server: SessionServer
+        server = SessionServer(0, { computersOf("t") }, FakeCommands(), socketFactory = failing("Socket closed"), onDead = { dead += server.listening })
+        server.start()
+        try {
+            assertEquals(false, dead.poll(5, java.util.concurrent.TimeUnit.SECONDS), "told, and not listening by then")
+            assertEquals(null, dead.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS))
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `either session port that Android ended answers again once it is started anew`() {
+        val makes = listOf<(Int, javax.net.ServerSocketFactory, () -> Unit) -> SessionServer>(
+            { port, sockets, dead -> SessionServer(port, { computersOf("t") }, FakeCommands(), socketFactory = sockets, onDead = dead) },
+            { port, sockets, dead -> SessionServer.forOldPort(port, { computersOf("t") }, FakeCommands(), sockets, { false }, {}, dead) },
+        )
+        for (make in makes) {
+            val dead = java.util.concurrent.LinkedBlockingQueue<Unit>()
+            val first = make(0, failing("Socket closed")) { dead += Unit }
+            first.start()
+            val port = actualPort(first)
+            assertEquals(Unit, dead.poll(5, java.util.concurrent.TimeUnit.SECONDS))
+            first.stop()
+            val second = make(port, failing()) {}
+            second.start()
+            try {
+                assertTrue(second.listening)
+                assertTrue(get(port, "/v1/ping", "t").status >= 200)
+            } finally {
+                second.stop()
+            }
+        }
+    }
+
+    @Test
+    fun `a server that was stopped does not report itself dead`() {
+        val dead = java.util.concurrent.LinkedBlockingQueue<Unit>()
+        val server = SessionServer(0, { computersOf("t") }, FakeCommands(), onDead = { dead += Unit })
+        server.start()
+        server.stop()
+        assertEquals(null, dead.poll(400, java.util.concurrent.TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun `a server out of files keeps its port and answers once there are some again`() {
+        val dead = java.util.concurrent.LinkedBlockingQueue<Unit>()
+        val full = "accept failed: EMFILE (Too many open files)"
+        val server = SessionServer(0, { computersOf("t") }, FakeCommands(), socketFactory = failing(full, full), onDead = { dead += Unit })
+        server.start()
+        try {
+            assertEquals(200, get(actualPort(server), "/v1/ping", "t").status)
+            assertTrue(server.listening)
+            assertTrue(dead.isEmpty())
+        } finally {
+            server.stop()
+        }
+    }
+
     @Test
     fun `route maps the two known paths and rejects everything else`() {
         assertEquals(SessionServer.Route.Ping, SessionServer.route("GET", "/v1/ping"))

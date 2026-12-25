@@ -41,6 +41,16 @@ class PreviewLookTest {
     }
 
     @Test
+    fun `full range goes through as it is on the way to the computer, and nothing is guessed there either`() {
+        for (space in listOf(space(2, 3, 1), 0x101)) {
+            val c = previewConversion(33, true, space, fullToo = true)!!
+            assertEquals(listOf(255, 255, 255), c.rgb(255))
+            assertEquals(listOf(16, 16, 16), c.rgb(16))
+        }
+        assertNull(previewConversion(33, true, space(2, 3, 0), fullToo = true))
+    }
+
+    @Test
     fun `full range and unsaid buffers are left alone`() {
         for (space in listOf(0, 0x101, space(2, 3, 1), space(0, 3, 2), space(1, 3, 0), space(3, 3, 2), space(1, 3, 3))) {
             assertNull(conversion(space), "$space")

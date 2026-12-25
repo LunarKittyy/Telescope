@@ -920,6 +920,11 @@ fn a_saved_default_shot_is_still_a_default_after_a_restart() {
     let mut restored = photo_plugin(&mut lens, saved);
     restored.catch_up(&mut lens);
     assert_eq!((restored.shot.shutter_s, restored.shot.iso), (None, None));
+    // Also with video picked again before the restart
+    photo_ui(&mut plugin, &mut host, "input-picked", json!(0));
+    let mut back = photo_plugin(&mut lens, plugin.get_config());
+    photo_ui(&mut back, &mut lens, "input-picked", json!(1));
+    assert_eq!((back.shot.shutter_s, back.shot.iso), (None, None));
     // A shot picked by hand stays a choice
     let mut hand = photo_plugin(&mut host, json!({"mode": "live", "input": "photos", "shot": {"shutter_s": 10.0, "iso": 800}}));
     assert!(hand.get_config().get("shot_default").is_none());
@@ -1884,4 +1889,32 @@ fn a_live_stack_outlives_a_look_at_another_phone_whatever_its_mode() {
         }
         assert!(rig.plugin.can_save(), "{other}: the stack is gone");
     }
+}
+
+#[test]
+fn a_run_and_the_stack_on_the_camera_come_back_from_the_list_of_whats_on() {
+    let mut r = Rig::new("whats-on", config("live"));
+    let on = |r: &Rig| r.plugin.switched_on().unwrap();
+    assert!(!on(&r).on);
+    r.click("run-clicked", Value::Null);
+    (0..3).for_each(|_| r.feed(field(2.0)));
+    r.click("camera-toggled", json!(true));
+    let was = on(&r);
+    assert_eq!((was.on, &was.setting), (true, &json!({"runs": true, "on_camera": true})));
+    r.plugin.set_switched_on(&mut r.host, false, &was.setting);
+    r.settle();
+    assert!(!on(&r).on, "nothing is collected or shown");
+    let stacked = r.plugin.count;
+    r.plugin.set_switched_on(&mut r.host, true, &was.setting);
+    r.feed(field(2.0));
+    assert_eq!(on(&r), was);
+    // Only the stack is on the camera now
+    r.click("run-clicked", Value::Null);
+    assert_eq!(r.plugin.count, stacked + 1, "the stack went on");
+    let was = on(&r);
+    assert_eq!(was.setting, json!({"runs": false, "on_camera": true}));
+    r.plugin.set_switched_on(&mut r.host, false, &was.setting);
+    r.plugin.set_switched_on(&mut r.host, true, &was.setting);
+    r.settle();
+    assert_eq!(on(&r), was);
 }

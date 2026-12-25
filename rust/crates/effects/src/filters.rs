@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, ShaderStep, Touch};
 use telescope_core::host::Host;
 use telescope_core::i18n::n_;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::vision::{self, status_text};
 
 pub const NAME: &str = "filters";
@@ -337,6 +337,10 @@ impl CpuStep for Pixels {
         Touch::Changes
     }
 
+    fn too_slow(&self) -> bool {
+        self.slow > 0
+    }
+
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
         let began = std::time::Instant::now();
         // A try after a rest is only kept when it was quick, so a filter that stays too slow doesn't show up on one frame in every few hundred
@@ -417,6 +421,11 @@ impl FiltersPlugin {
         self.controls.on("on")
     }
 
+    /// The filters that aren't at neutral.
+    fn used(&self) -> Vec<&'static str> {
+        SLIDERS.iter().enumerate().filter(|(i, s)| self.settings.values[*i] != s.default && s.after.is_none()).map(|(_, s)| s.key).collect()
+    }
+
     fn read_controls(&mut self) {
         self.settings.values = std::array::from_fn(|i| self.controls.number(SLIDERS[i].key));
     }
@@ -465,6 +474,20 @@ impl Plugin for FiltersPlugin {
         Some(&self.controls)
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        Some(Switched::from(self.is_on() && !self.used().is_empty()).set_to(self.controls.config()))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        // At neutral by now, by Reset or a preset: the switch alone would do nothing
+        if on && self.used().is_empty() {
+            self.controls.set_config(was);
+        }
+        self.controls.set("on", json!(on));
+        host.schedule_save();
+        self.on_control(host, "on");
+    }
+
     fn on_control(&mut self, host: &mut dyn Host, _key: &str) {
         self.read_controls();
         self.show(host);
@@ -502,10 +525,7 @@ impl Plugin for FiltersPlugin {
     }
 
     fn diagnostics(&self) -> Vec<(String, String)> {
-        let used: Vec<&str> = SLIDERS.iter().enumerate()
-            .filter(|(i, s)| self.settings.values[*i] != s.default && s.after.is_none())
-            .map(|(_, s)| s.key)
-            .collect();
+        let used = self.used();
         let state = if !self.is_on() { "off".to_string() } else if used.is_empty() { "on, nothing set".to_string() } else { format!("on, {}", used.join(" ")) };
         vec![("Filters".into(), state)]
     }

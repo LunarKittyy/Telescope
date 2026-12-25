@@ -6,7 +6,9 @@ use std::path::PathBuf;
 
 /// Which telescope crates each crate may use (ui-kit is a leaf every card needs); anything else has to go through a trait in core.
 const ALLOWED: &[(&str, &[&str])] = &[
-    ("core", &[]),
+    ("core", &["telescope-person-net", "telescope-start"]),
+    ("person-net", &[]),
+    ("start", &[]),
     ("ui-kit", &[]),
     ("link", &["telescope-core", "telescope-ui-kit"]),
     ("media", &["telescope-core", "telescope-ui-kit"]),
@@ -21,8 +23,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("shell", &["telescope-core", "telescope-ui-kit"]),
 ];
 
-/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline.
-const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media"])];
+/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline, and sound is timed by what comes out of audio's worker.
+const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media", "telescope-audio"])];
 
 /// The telescope crates a manifest names, each with whether only its tests use it.
 fn telescope_deps(manifest: &str) -> Vec<(String, bool)> {
@@ -83,6 +85,18 @@ fn every_crate_is_in_the_architecture_table() {
     assert!(missing.is_empty(), "ARCHITECTURE.md's table of crates has no row for {missing:?}");
 }
 
+/// A build script that doesn't say what it depends on runs again whenever a file in its folder has another date, as after a fresh checkout, and
+/// everything above it is built again.
+#[test]
+fn every_build_script_says_what_it_depends_on() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let folders = ["crates", "vendor"].iter().flat_map(|of| std::fs::read_dir(root.join(of)).unwrap().flatten().map(|e| e.path()));
+    let scripts: Vec<_> = folders.chain([root.join("app")]).map(|folder| folder.join("build.rs")).filter(|script| script.exists()).collect();
+    assert!(scripts.len() >= 4, "{scripts:?}");
+    let silent: Vec<_> = scripts.iter().filter(|script| !std::fs::read_to_string(script).unwrap().contains("rerun-if-")).collect();
+    assert!(silent.is_empty(), "add println!(\"cargo::rerun-if-changed=build.rs\") to {silent:?}");
+}
+
 /// A crate whose tests/all.rs builds its test files into one program: a file it doesn't list would never run.
 #[test]
 fn every_test_file_is_in_its_crates_one_test_program() {
@@ -100,6 +114,27 @@ fn every_test_file_is_in_its_crates_one_test_program() {
         }
     }
     assert!(left_out.is_empty(), "add a `mod` line to tests/all.rs for {left_out:?}, or they never run");
+}
+
+/// CI names most test programs one by one (.github/workflows/rust.yml), and one that isn't there would only run here.
+#[test]
+fn every_test_program_runs_on_ci() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let workflow = std::fs::read_to_string(root.join("../.github/workflows/rust.yml")).unwrap();
+    let on_ci: Vec<&str> = workflow.lines().filter_map(|l| l.trim().strip_prefix("programs: ")).flat_map(str::split_whitespace).collect();
+    let listed = |name: &str| on_ci.windows(2).any(|w| w == ["--test", name]);
+    let mut programs = Vec::new();
+    for package in std::fs::read_dir(root.join("crates")).unwrap().flatten().map(|e| e.path()).chain([root.join("app")]) {
+        let manifest = std::fs::read_to_string(package.join("Cargo.toml")).unwrap();
+        programs.extend(manifest.split("[[test]]").skip(1).filter_map(|t| t.split_once("name = \"")?.1.split_once('"')).map(|(name, _)| name.to_string()));
+        if !manifest.contains("autotests = false") {
+            let files = std::fs::read_dir(package.join("tests")).into_iter().flatten().flatten().map(|e| e.path());
+            programs.extend(files.filter(|p| p.extension().is_some_and(|x| x == "rs") || p.join("main.rs").exists()).map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()));
+        }
+    }
+    assert!(programs.len() > 10 && on_ci.contains(&"--lib") && on_ci.contains(&"--bins"), "{programs:?} {on_ci:?}");
+    programs.retain(|name| !listed(name));
+    assert!(programs.is_empty(), "add --test {programs:?} to `programs` in .github/workflows/rust.yml, or CI never runs it");
 }
 
 // ── Who may use whom inside a crate ───────────────────────────────────────────────────

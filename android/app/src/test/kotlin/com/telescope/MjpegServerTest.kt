@@ -62,6 +62,69 @@ class MjpegServerTest {
         return request(port, raw)
     }
 
+    // Its sockets end the way Android ends them, on the first connection after [kill]: accept fails while Java still calls them open
+    private class Ending : javax.net.ServerSocketFactory() {
+        val kill = java.util.concurrent.atomic.AtomicBoolean()
+        val busy = java.util.concurrent.atomic.AtomicInteger()  // how many of the next sockets find the port taken
+        override fun createServerSocket() = object : ServerSocket() {
+            override fun bind(at: java.net.SocketAddress?, backlog: Int) {
+                if (busy.getAndUpdate { maxOf(0, it - 1) } > 0) throw java.net.BindException("in use")
+                super.bind(at, backlog)
+            }
+            override fun accept(): Socket = super.accept().also {
+                if (kill.getAndSet(false)) { it.close(); throw java.net.SocketException("Socket closed") }
+            }
+        }
+        override fun createServerSocket(port: Int) = error("unused")
+        override fun createServerSocket(port: Int, backlog: Int) = error("unused")
+        override fun createServerSocket(port: Int, backlog: Int, address: java.net.InetAddress?) = error("unused")
+
+        fun end(port: Int) {
+            kill.set(true)
+            Socket("127.0.0.1", port).use { it.soTimeout = 2_000; runCatching { it.getInputStream().read() } }
+        }
+    }
+
+    @Test
+    fun `a video port that Android ended answers again and the open streams carry on`() {
+        val sockets = Ending()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, socketFactory = sockets)
+        server.start()
+        try {
+            val port = actualPort(server)
+            Socket("127.0.0.1", port).use { viewer ->
+                viewer.soTimeout = 5_000
+                viewer.getOutputStream().write("GET /v1/video HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
+                val stream = viewer.getInputStream().buffered()
+                while (!server.wantsJpeg()) Thread.sleep(5)
+                sockets.busy.set(1)
+                sockets.end(port)
+                val by = System.nanoTime() + 5_000_000_000
+                var answer: Int? = null
+                while (answer == null && System.nanoTime() < by) answer = runCatching { authGet(port, "/v1/state", "t").status }.getOrNull() ?: run { Thread.sleep(50); null }
+                assertEquals(200, answer, "on the same port, taken at first")
+                server.sendFrame("still here".toByteArray())
+                val seen = StringBuilder()
+                while (!seen.endsWith("still here")) seen.append(stream.read().also { assertTrue(it >= 0, "the stream ended") }.toChar())
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `a stopped server doesn't take a port that Android ended again`() {
+        val sockets = Ending()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, socketFactory = sockets)
+        server.start()
+        val port = actualPort(server)
+        sockets.busy.set(1)
+        sockets.end(port)
+        server.stop()
+        Thread.sleep(1_300)  // past the next try
+        ServerSocket(port, 1, java.net.InetAddress.getByName("127.0.0.1")).close()
+    }
+
     @Test
     fun `local only drops a peer that is not on USB even when bound to every address`() {
         var local = true
@@ -601,6 +664,95 @@ class MjpegServerTest {
         }
     }
 
+    /** A server that two computers have paired with. */
+    private fun twoComputers(test: H265Watch.() -> Unit) {
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("new", "old") })
+        server.start()
+        try { H265Watch(server).test() } finally { server.stop() }
+    }
+
+    private inner class H265Watch(private val server: MjpegServer) {
+        fun becomes(taken: Boolean, why: String) {
+            val deadline = System.currentTimeMillis() + 3_000
+            while (server.h265Taken() != taken && System.currentTimeMillis() < deadline) Thread.sleep(5)
+            assertEquals(taken, server.h265Taken(), why)
+        }
+
+        fun watch(token: String) = Socket("127.0.0.1", actualPort(server)).apply {
+            soTimeout = 3_000
+            getOutputStream().write("GET /v1/video.h264 HTTP/1.1\r\nAuthorization: Bearer $token\r\n\r\n".toByteArray())
+            assertTrue(getInputStream().read() >= 0)  // answered, so it counts as a viewer
+        }
+
+        fun leave(socket: Socket) {
+            socket.close()
+            // A viewer that left shows when the next pictures don't reach it
+            repeat(3) { server.sendH264(byteArrayOf(0, 0, 0, 1, 0x65) + H264Stream.AUD, key = true, config = false); Thread.sleep(20) }
+            Thread.sleep(150)
+        }
+
+        fun says(token: String, value: Int) =
+            assertEquals(200, authPost(actualPort(server), "/v1/control", token, """{"action":"h265","value":$value}""").status)
+    }
+
+    @Test
+    fun `H265 goes to one computer that said it takes it, and never to two`() = twoComputers {
+        val first = watch("new")
+        becomes(false, "it hasn't said a thing")
+        says("new", 1)
+        becomes(true, "it takes it")
+        val second = watch("old")
+        becomes(false, "a computer without H.265 watches too")
+        leave(first)
+        becomes(false, "the yes was the other one's")
+        leave(second)
+        val again = watch("new")
+        becomes(false, "a new stream needs a yes of its own")
+        says("new", 1)
+        becomes(true, "it takes it again")
+        says("new", 0)
+        becomes(false, "and then no longer")
+        again.close()
+    }
+
+    @Test
+    fun `a yes to H265 counts only for the computer that said it`() = twoComputers {
+        val old = watch("old")
+        says("new", 1)
+        becomes(false, "the one that watches never said it")
+        old.close()
+    }
+
+    @Test
+    fun `an error while measuring the link never reaches the encoder and the stream goes on`() {
+        val now = java.util.concurrent.atomic.AtomicLong(1_000)
+        val failed = java.util.concurrent.atomic.AtomicInteger()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, clock = now::get,
+            onH264Link = { failed.incrementAndGet(); throw IndexOutOfBoundsException("a slip in the maths") })
+        server.start()
+        try {
+            Socket("127.0.0.1", actualPort(server)).use { socket ->
+                socket.soTimeout = 2_000
+                socket.getOutputStream().write("GET /v1/video.h264 HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n"
+                    .toByteArray(StandardCharsets.ISO_8859_1))
+                val input = socket.getInputStream()
+                val head = StringBuilder()
+                while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+                val packet = byteArrayOf(0, 0, 0, 1, 0x65) + H264Stream.AUD
+                val deadline = System.currentTimeMillis() + 2_000
+                while (failed.get() < 3 && System.currentTimeMillis() < deadline) {
+                    now.addAndGet(300)
+                    server.sendH264(packet, key = true, config = false)
+                    Thread.sleep(5)
+                }
+                assertTrue(failed.get() >= 3, "it was never measured")
+                repeat(3) { for (byte in packet) assertEquals(byte, input.read().toByte()) }
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
     @Test
     fun `h264 route requires the token`() {
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
@@ -1032,6 +1184,8 @@ class MjpegServerTest {
         val done = java.util.concurrent.CountDownLatch(1)
         val waiting = java.util.concurrent.atomic.AtomicInteger()
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
+            // All at once from one address, which the limit on unread requests would drop some of
+            pending = PendingLimiter(maxPerAddress = 32),
             stillFile = { _, _, _, _, _ -> waiting.incrementAndGet(); done.await(); null })
         server.start()
         val port = actualPort(server)

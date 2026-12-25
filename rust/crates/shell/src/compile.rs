@@ -20,10 +20,13 @@ pub const ROOT: &str = "/telescope-ui";
 pub fn shell_files() -> Vec<(String, String)> {
     vec![
         ("shell/frame.slint".into(), include_str!("../ui/frame.slint").into()),
+        ("shell/ask.slint".into(), include_str!("../ui/ask.slint").into()),
         ("shell/settings.slint".into(), include_str!("../ui/settings.slint").into()),
         ("shell/preview.slint".into(), include_str!("../ui/preview.slint").into()),
         ("shell/restart-bar.slint".into(), include_str!("../ui/restart-bar.slint").into()),
         ("shell/card-order.slint".into(), include_str!("../ui/card-order.slint").into()),
+        ("shell/edit-buttons.slint".into(), include_str!("../ui/edit-buttons.slint").into()),
+        ("shell/cameras.slint".into(), include_str!("../ui/cameras.slint").into()),
     ]
 }
 
@@ -40,8 +43,17 @@ pub fn compiled() -> usize {
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
     let started = Instant::now();
     let place = saved::place(name, doc, &files, component);
-    if let Some(def) = place.as_ref().and_then(|place| place.read(component)) {
+    let read = || {
+        let def = place.as_ref()?.read(component)?;
         log::info!("{name} was read from its file in {} ms", started.elapsed().as_millis());
+        Some(def)
+    };
+    if let Some(def) = read() {
+        return Ok(def);
+    }
+    // Settings may be compiling ahead on its thread as it is opened, and then the rest of that is less work than doing it over
+    let _turn = place.as_ref().map(saved::Place::turn);
+    if let Some(def) = read() {
         return Ok(def);
     }
     compile_into(place.as_ref(), name, doc, &files, component)
@@ -65,6 +77,7 @@ pub(crate) fn save(name: &str, doc: &str, files: &[(String, String)], component:
 }
 
 fn save_in(place: &saved::Place, name: &str, doc: &str, files: &[(String, String)], component: &str) -> Result<(), String> {
+    let _turn = place.turn();
     if !place.is_saved() {
         compile_into(Some(place), name, doc, files, component)?;
     }
@@ -116,7 +129,7 @@ fn from_source(name: &str, doc: &str, files: &[(String, String)], component: &st
         known.insert(Path::new(ROOT).join(path), texts(text));
     }
     let known = Rc::new(known);
-    // The made-up document has texts of its own (the Settings rail, the top bar)
+    // The made-up document has texts of its own (the Settings rail, the header bar)
     let doc = &texts(doc);
     // A plugin may use Slint's own widgets, which need the style's std-widgets-impl and can't have the kit's menus in its place: that
     // window keeps Slint's menus. A file only the loader reads shows it by failing, or by a panic for the widgets that are built in
@@ -225,6 +238,7 @@ mod tests {
             commit: || "",
             release_memory: count,
             release_memory_soon: || {},
+            frames_are_coming: |_| {},
             relaunch: |_| Ok(()),
             save_windows: |_, _| Err(io::ErrorKind::Unsupported.into()),
         });
@@ -237,6 +251,77 @@ mod tests {
         }
         assert!(released() == 1 && saved::place("probe.slint", doc, &[], "Probe").unwrap().is_saved());
         saved::use_folder(None);
+    }
+
+    const PROBE: &str = "export component Probe inherits Window { }";
+
+    /// Compiles the probe on a thread of its own, into `folder`: how it went, and how many windows it had to compile for that.
+    fn on_a_thread(folder: &Path) -> std::thread::JoinHandle<(Result<(), String>, usize)> {
+        let folder = folder.to_path_buf();
+        std::thread::spawn(move || {
+            crate::offscreen::install();
+            saved::use_folder(Some(folder));
+            let made = compile("probe.slint", PROBE, Vec::new(), "Probe").map(drop);
+            (made, compiled())
+        })
+    }
+
+    fn place_in(folder: &Path) -> saved::Place {
+        saved::use_folder(Some(folder.to_path_buf()));
+        saved::place("probe.slint", PROBE, &[], "Probe").unwrap()
+    }
+
+    #[test]
+    fn a_window_that_is_being_compiled_already_is_waited_for() {
+        let place = place_in(&scratch_dir("compile-turns"));
+        let turn = place.turn();
+        let other = on_a_thread(&saved::folder().unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!other.is_finished(), "it didn't wait");
+        compile_into(Some(&place), "probe.slint", PROBE, &[], "Probe").unwrap();
+        drop(turn);
+        assert_eq!(other.join().unwrap(), (Ok(()), 0), "it was compiled twice");
+        // One that gives up lets the next one do it
+        let place = place_in(&scratch_dir("compile-turns-given-up"));
+        let turn = place.turn();
+        let other = on_a_thread(&saved::folder().unwrap());
+        drop(turn);
+        assert_eq!(other.join().unwrap(), (Ok(()), 1));
+    }
+
+    /// Another program's lock on the window: the same file, opened once more.
+    fn lock_of_another(folder: &Path) -> std::fs::File {
+        let id = saved::id("probe.slint", PROBE, &[], "Probe");
+        std::fs::create_dir_all(folder.join("turns")).unwrap();
+        let file = std::fs::File::create(folder.join("turns").join(id)).unwrap();
+        file.lock().unwrap();
+        file
+    }
+
+    #[test]
+    fn a_start_doesnt_wait_for_another_program_that_may_be_stopped() {
+        let folder = scratch_dir("compile-other-program");
+        let _held = lock_of_another(&folder);
+        assert_eq!(on_a_thread(&folder).join().unwrap(), (Ok(()), 1));
+        assert!(place_in(&folder).is_saved());
+    }
+
+    #[test]
+    fn programs_take_turns_in_a_folder_named_by_hand_and_one_that_cant_be_written_keeps_nobody() {
+        let folder = scratch_dir("compile-named");
+        std::env::set_var("TELESCOPE_SAVED_WINDOWS", &folder);
+        let held = lock_of_another(&folder);
+        let other = on_a_thread(&folder);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!other.is_finished(), "it didn't wait");
+        compile_into(Some(&place_in(&folder)), "probe.slint", PROBE, &[], "Probe").unwrap();
+        drop(held);
+        assert_eq!(other.join().unwrap(), (Ok(()), 0), "it was compiled twice");
+        // A file in the place of the folder, which no system lets anyone write into
+        let blocked = folder.join("blocked");
+        std::fs::write(&blocked, "").unwrap();
+        std::env::set_var("TELESCOPE_SAVED_WINDOWS", &blocked);
+        assert_eq!(on_a_thread(&blocked).join().unwrap(), (Ok(()), 1));
     }
 
     /// Two plugin folders, as a plugin's card file would see them.
@@ -256,6 +341,8 @@ mod tests {
     fn card(mine: &Path, body: &str) -> Result<(), String> {
         let file = mine.join("card.slint");
         std::fs::write(&file, body).unwrap();
+        // Its folder has another name each time, so nobody could use what it saves
+        saved::use_folder(None);
         let doc = format!("export {{ Probe }} from {:?};\n", file.to_string_lossy());
         compile("probe.slint", &doc, Vec::new(), "Probe").map(drop)
     }

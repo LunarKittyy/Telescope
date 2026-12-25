@@ -80,26 +80,6 @@ fn hooks(r: &Rig, plugin: &str) -> Vec<String> {
 }
 
 #[test]
-fn add_camera_goes_once_every_virtual_camera_has_a_stream() {
-    let r = Rig::new("add-full");
-    for id in ["third", "fourth", "fifth"] {
-        r.link.pair(id, id);
-    }
-    r.start();
-    for (id, made) in [("oneplus", 2), ("third", 3), ("fourth", 4)] {
-        r.w.process();
-        assert!(r.flag("add-visible"), "room for {id}");
-        r.add(id);
-        r.until("it streams", |r| r.workers_made() == made);
-        r.pump();
-    }
-    r.w.process();
-    assert!(!r.flag("add-visible"), "fifth has something to offer but nowhere to go");
-    r.w.stop_all_streams();
-    r.pump();
-}
-
-#[test]
 fn a_tile_names_its_camera_the_way_other_apps_list_it() {
     let r = Rig::new("tile-camera");
     r.start();
@@ -108,32 +88,6 @@ fn a_tile_names_its_camera_the_way_other_apps_list_it() {
     r.pump();
     r.w.process();
     assert_eq!(r.rows("tiles").iter().map(|t| t["output"].clone()).collect::<Vec<_>>(), ["to Telescope", "to Telescope #2"]);
-}
-
-#[test]
-fn add_camera_offers_what_doesnt_stream_yet_while_anything_streams() {
-    let r = Rig::new("add-camera");
-    r.offer(rig::FakeSource::new("browser"));
-    r.pump();
-    r.w.process();
-    assert!(!r.flag("add-visible"), "nothing to add to");
-    r.start();
-    r.w.process();
-    assert!(r.flag("add-visible") && r.flag("add-enabled"));
-    let names = |r: &Rig| r.rows("add-choices").iter().map(|c| c["name"].clone()).collect::<Vec<_>>();
-    assert_eq!(names(&r), ["OnePlus", "Browser camera"]);
-    r.link.hold_wakes(true);
-    r.w.ui.invoke("add-picked", &[SValue::String("oneplus".into())]).unwrap();
-    r.until("its wake", |r| r.link.logged("wake oneplus") == 1);
-    r.w.process();
-    assert!(!r.flag("add-enabled"), "one start at a time");
-    r.link.hold_wakes(false);
-    r.until("both stream", |r| r.workers_made() == 2);
-    r.pump();
-    r.w.process();
-    assert_eq!(r.streaming(), ["pixel", "oneplus"]);
-    assert!(r.flag("add-enabled"));
-    assert_eq!(names(&r), ["Browser camera"]);
 }
 
 #[test]
@@ -179,18 +133,16 @@ fn the_telescope_cameras_stream_hides_after_the_ones_its_combined_picture_is_mad
 }
 
 #[test]
-fn a_name_given_in_settings_shows_on_the_tile_while_it_streams_and_in_add_camera() {
+fn a_name_given_in_settings_shows_on_the_tile_while_it_streams_and_in_the_cameras_list() {
     let r = Rig::new("two-renamed");
     r.offer(rig::FakeSource::new("webcam:desk"));
     r.offer(rig::FakeSource::new("webcam:unused"));
     r.start();
-    let choices = |r: &Rig| r.rows("add-choices").iter().map(|c| c["name"].clone()).collect::<Vec<_>>();
-    r.w.process();
-    assert_eq!(choices(&r), ["OnePlus", "Browser camera", "Browser camera"]);
+    let choices = |r: &Rig| r.w.source_choices().into_iter().map(|(_, name)| name).collect::<Vec<_>>();
+    assert_eq!(choices(&r), ["Pixel", "OnePlus", "Browser camera", "Browser camera"]);
     r.link.given_names.lock().unwrap().insert("webcam:desk".into(), "Desk cam".into());
     r.link.hidden.lock().unwrap().push("webcam:unused".into());
-    r.w.process();
-    assert_eq!(choices(&r), ["OnePlus", "Desk cam"], "the hidden one stays out");
+    assert_eq!(choices(&r), ["Pixel", "OnePlus", "Desk cam"], "the hidden one stays out");
     r.add("webcam:desk");
     r.pump();
     assert_eq!(r.tile("webcam:desk").unwrap()["name"], "Desk cam");
@@ -243,6 +195,33 @@ fn clicking_a_tile_brings_its_settings_back() {
     assert_eq!(r.w.state.borrow().file.load()["devices"]["oneplus"]["plugin_configs"]["panel"]["zoom"], 3);
     assert_eq!(r.worker(1).steps.lock().unwrap().len(), 1, "the one left is frozen");
     assert_eq!(r.worker(0).steps.lock().unwrap().len(), 2, "the one shown gets the panels' steps again");
+}
+
+#[test]
+fn what_changed_while_the_disk_was_full_is_there_again_and_saved_once_there_is_room() {
+    let r = moved_on("two-full-disk");
+    let zooms = |r: &Rig| {
+        let devices = r.w.state.borrow().file.load()["devices"].clone();
+        ["pixel", "oneplus"].map(|id| devices[id]["plugin_configs"]["panel"]["zoom"].clone())
+    };
+    r.w.state.borrow().file.refuse_saves(true);
+    r.configure("panel", json!({"zoom": 5}));
+    focus(&r, "pixel");
+    assert_eq!(zoom(&r), 2);
+    r.configure("panel", json!({"zoom": 6}));
+    focus(&r, "oneplus");
+    assert_eq!(zoom(&r), 5, "back on it");
+    r.configure("panel", json!({"zoom": 7}));
+    focus(&r, "pixel");
+    assert_eq!(zoom(&r), 6);
+    assert_eq!(zooms(&r), [json!(2), json!(3)], "nothing could be saved yet");
+    r.w.state.borrow().file.refuse_saves(false);
+    r.until("it is saved by itself", |r| zooms(r) == [json!(6), json!(7)]);
+    // An older change that waited doesn't come back over what was saved since
+    r.configure("panel", json!({"zoom": 8}));
+    focus(&r, "oneplus");
+    assert!(r.w.state.borrow_mut().save_now());
+    assert_eq!(zooms(&r), [json!(8), json!(7)]);
 }
 
 #[test]
@@ -636,18 +615,19 @@ fn one_camera(name: &str) -> Rig {
 }
 
 fn answer(r: &Rig, yes: bool) {
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(yes)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(yes)]).unwrap();
 }
 
 #[test]
 fn an_extra_camera_that_isnt_set_up_asks_first() {
     let r = one_camera("extra-asks");
-    assert!(r.w.slots_question().is_some());
+    assert!(r.w.asks_for_slots());
     assert_eq!(r.workers_made(), 1);
     assert_eq!(r.shown().as_deref(), Some("pixel"));
     answer(&r, false);
     r.pump();
-    assert!(r.w.slots_question().is_none());
+    assert!(!r.w.asks_for_slots());
     assert_eq!(r.workers_made(), 1, "the answer was no");
 }
 
@@ -664,7 +644,7 @@ fn a_banners_action_goes_with_the_no_to_extra_cameras() {
     r.forget_heard();
     r.add("oneplus");
     r.pump();
-    assert!(!r.heard().iter().any(|l| l.starts_with("panel issue again")), "a plain Add camera: {:?}", r.heard());
+    assert!(!r.heard().iter().any(|l| l.starts_with("panel issue again")), "a plain start next to it: {:?}", r.heard());
 }
 
 #[test]
@@ -709,6 +689,144 @@ fn stop_drops_starts_waiting_for_the_extra_cameras() {
     assert_eq!(r.workers_made(), 1);
 }
 
+/// Pixel streams to the only virtual camera, `wait` brings another to wait for more, and those are being set up.
+fn waiting(name: &str, wait: fn(&Rig)) -> Rig {
+    let r = Rig::new(name);
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    r.link.pair("third", "Third");
+    r.start();
+    wait(&r);
+    r.pump();
+    r.cameras.held.store(true, Ordering::SeqCst);
+    answer(&r, true);
+    r.until("the cameras are being set up", |r| !r.cameras.asked.lock().unwrap().is_empty());
+    r
+}
+
+fn set_up(r: &Rig) {
+    r.cameras.held.store(false, Ordering::SeqCst);
+    r.until("the cameras are there", |r| r.cameras.extras.load(Ordering::SeqCst) == 3);
+    (0..3).for_each(|_| r.pump());
+}
+
+/// In the Cameras window, next to Pixel on the first virtual camera.
+fn pick_oneplus(r: &Rig) {
+    r.w.state.borrow().grid.borrow_mut().put("pixel", 0);
+    r.w.put_camera(1, "oneplus");
+}
+
+/// How a camera comes to wait, and what a Start after the Stop streams.
+type Way = (&'static str, fn(&Rig), &'static [&'static str]);
+
+const WAYS: [Way; 4] = [
+    ("picked", pick_oneplus, &["pixel", "oneplus"]),
+    ("arrives", |r| r.w.with_flow(|flow, host| flow.start_next_to(host, "third")), &["pixel"]),
+    ("banner", |r| press_start_again(r, "oneplus"), &["pixel"]),
+    ("picture", |r| {
+        r.w.state.borrow().grid.borrow_mut().put("pixel", 0);
+        r.w.state.borrow().grid.borrow_mut().put("oneplus", 1);
+        r.w.with_flow(|flow, host| flow.settle(host, &[], &["oneplus".into()]));
+    }, &["pixel", "oneplus"]),
+];
+
+#[test]
+fn stop_ends_whatever_waits_for_the_extra_cameras() {
+    for (way, wait, _) in WAYS {
+        let r = waiting(&format!("extra-stop-{way}"), wait);
+        r.w.toggle_stream();
+        r.pump();
+        set_up(&r);
+        assert!(!r.w.is_streaming(), "{way}: {:?}", r.streaming());
+        assert_eq!(r.workers_made(), 1, "{way}");
+    }
+}
+
+#[test]
+fn a_start_after_the_stop_starts_only_what_it_is_for() {
+    for (way, wait, streams) in WAYS {
+        let r = waiting(&format!("extra-again-{way}"), wait);
+        r.w.toggle_stream();
+        r.pump();
+        r.w.toggle_stream();
+        r.until("pixel is back", |r| r.streaming() == ["pixel"]);
+        r.pump();
+        set_up(&r);
+        r.until(way, |r| r.streaming().len() >= streams.len());
+        (0..3).for_each(|_| r.pump());
+        assert_eq!(r.streaming(), streams, "{way}");
+        assert!(!r.heard().iter().any(|l| l.starts_with("panel issue again")), "{way}: the banner's action went with the Stop");
+    }
+}
+
+#[test]
+fn a_camera_picked_again_after_the_stop_starts_once_the_extra_cameras_are_there() {
+    let r = waiting("extra-again-by-hand", |r| r.w.with_flow(|flow, host| flow.start_next_to(host, "third")));
+    r.w.toggle_stream();
+    r.pump();
+    r.w.toggle_stream();
+    r.until("pixel is back", |r| r.streaming() == ["pixel"]);
+    r.w.with_flow(|flow, host| flow.start_next_to(host, "third"));
+    set_up(&r);
+    r.until("both stream", |r| r.streaming() == ["pixel", "third"]);
+}
+
+#[test]
+fn stop_all_with_nothing_streaming_ends_what_waits_too() {
+    let r = waiting("extra-stop-idle", pick_oneplus);
+    r.w.with_flow(|flow, host| flow.stop_stream(host, Some("pixel")));
+    r.pump();
+    assert!(!r.w.is_streaming());
+    r.w.stop_all_streams();
+    set_up(&r);
+    assert_eq!((r.w.is_streaming(), r.workers_made()), (false, 1));
+}
+
+#[test]
+fn stop_ends_what_waits_for_the_extra_cameras_to_be_removed() {
+    let r = Rig::new("extra-stop-removing");
+    r.start();
+    r.pump();
+    r.cameras.held.store(true, Ordering::SeqCst);
+    r.w.remove_extras("panel", RequestId(1));
+    r.until("they are being removed", |r| !r.cameras.asked.lock().unwrap().is_empty());
+    r.w.with_flow(|flow, host| flow.start_next_to(host, "oneplus"));
+    r.w.toggle_stream();
+    r.pump();
+    r.w.toggle_stream();
+    r.until("pixel is back", |r| r.streaming() == ["pixel"]);
+    r.cameras.held.store(false, Ordering::SeqCst);
+    r.until("they are gone", |r| r.cameras.extras.load(Ordering::SeqCst) == 0);
+    (0..3).for_each(|_| r.pump());
+    assert_eq!(r.streaming(), ["pixel"]);
+    assert!(!r.w.asks_for_slots(), "nobody waits, so nothing asks");
+}
+
+#[test]
+fn nothing_that_waited_starts_after_a_no_or_a_failed_setup_when_the_cameras_come_later() {
+    for (way, wait, _) in WAYS {
+        for no in [true, false] {
+            let r = Rig::new(&format!("extra-later-{way}-{no}"));
+            r.cameras.extras.store(0, Ordering::SeqCst);
+            r.link.pair("third", "Third");
+            r.start();
+            wait(&r);
+            r.pump();
+            *r.cameras.fails.lock().unwrap() = (!no).then(|| ("too old".into(), String::new()));
+            answer(&r, !no);
+            r.pump();
+            if !no {
+                r.until("the banner", |r| r.banner("vcam").is_some());
+            }
+            *r.cameras.fails.lock().unwrap() = None;
+            r.w.ui.invoke("camera-set-up", &[slint_interpreter::Value::Number(1.0)]).unwrap();
+            r.pump();
+            answer(&r, true);
+            set_up(&r);
+            assert_eq!(r.streaming(), ["pixel"], "{way}, a no: {no}");
+        }
+    }
+}
+
 #[test]
 fn extra_cameras_ready_carries_on_and_a_failure_says_why() {
     let r = one_camera("extra-fails");
@@ -725,6 +843,34 @@ fn extra_cameras_stay_while_a_stream_goes_to_one() {
     r.w.remove_extras("panel", RequestId(1));
     r.pump();
     assert!(r.heard().iter().any(|l| l.starts_with("panel done false Stop the streams going to them first")), "{:?}", r.heard());
+}
+
+#[test]
+fn a_camera_started_while_the_extra_ones_are_removed_waits_for_that() {
+    let r = Rig::new("extra-removing");
+    r.start();
+    r.pump();
+    r.link.hold_wakes(true);
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.w.remove_extras("panel", RequestId(1));
+    r.pump();
+    assert!(r.cameras.asked.lock().unwrap().is_empty(), "one that is starting is about to use one");
+    r.w.with_flow(|flow, host| flow.stop_stream(host, Some("oneplus")));
+    r.link.hold_wakes(false);
+    r.pump();
+    let made = r.workers_made();
+
+    r.cameras.held.store(true, Ordering::SeqCst);
+    r.w.remove_extras("panel", RequestId(2));
+    r.until("they are being removed", |r| !r.cameras.asked.lock().unwrap().is_empty());
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.pump();
+    assert_eq!((r.workers_made(), r.w.asks_for_slots()), (made, false), "nothing opens a camera that is going");
+    r.cameras.held.store(false, Ordering::SeqCst);
+    r.until("the cameras are gone and it asks for new ones", |r| r.w.asks_for_slots());
+    assert_eq!(r.workers_made(), made);
+    answer(&r, true);
+    r.until("both stream", |r| r.streaming().len() == 2);
 }
 
 fn with_output(name: &str) -> Rig {

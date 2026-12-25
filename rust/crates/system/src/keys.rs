@@ -139,6 +139,18 @@ pub fn normalize_keys(text: &str) -> String {
     parse(text).map(|c| c.text()).unwrap_or_default()
 }
 
+/// What Qt and GTK call Ctrl and Shift in the languages that have a word of their own for them, in lower case. Alt and Meta stay as they are.
+const TRANSLATED: [(&str, &str); 7] = [
+    ("strg", "Ctrl"), ("control", "Ctrl"),
+    ("umschalt", "Shift"), ("maj", "Shift"), ("mayús", "Shift"), ("maiusc", "Shift"), ("skift", "Shift"),
+];
+
+/// normalize_keys for how a desktop says its keys, which can be in its own language ("Strg+Alt+1"). "" when a word isn't known.
+pub fn normalize_desktop_keys(text: &str) -> String {
+    let portable: Vec<&str> = text.split('+').map(|word| TRANSLATED.iter().find(|(said, _)| *said == word.to_lowercase()).map_or(word, |(_, name)| name)).collect();
+    normalize_keys(&portable.join("+"))
+}
+
 /// A Slint key event as portable text, or "" for a bare modifier or a key with no name.
 pub fn keys_from_slint(text: &str, ctrl: bool, alt: bool, shift: bool, meta: bool) -> String {
     let mut chars = text.chars();
@@ -185,15 +197,19 @@ pub fn is_bare_modifier(text: &str) -> bool {
 }
 
 /// What this system calls the Windows/Super key.
-pub const META_NAME: &str = if cfg!(windows) { "Win" } else { "Meta" };
+pub const META_NAME: &str = if cfg!(windows) { "Win" } else if cfg!(target_os = "macos") { "Cmd" } else { "Meta" };
 
-/// keys as this system writes them: the Windows/Super key as META_NAME.
+/// keys as this system writes them: the Windows/Super key as META_NAME. On a Mac, Slint says Ctrl for Cmd and Meta for Ctrl.
 pub fn native_keys(keys: &str) -> String {
     native_keys_for(keys, META_NAME)
 }
 
 fn native_keys_for(keys: &str, meta: &str) -> String {
-    if meta == "Meta" { keys.to_string() } else { keys.replace("Meta+", &format!("{meta}+")) }
+    match meta {
+        "Meta" => keys.to_string(),
+        "Cmd" => keys.replace("Ctrl+", "Cmd+").replace("Meta+", "Ctrl+"),
+        _ => keys.replace("Meta+", &format!("{meta}+")),
+    }
 }
 
 /// Whether a text box would use keys: a plain key that types or moves the cursor, not an F-key or media key.
@@ -366,6 +382,16 @@ mod tests {
     }
 
     #[test]
+    fn a_translated_desktops_keys_are_read_as_the_same_keys() {
+        for (said, want) in [
+            ("Strg+Alt+1", "Ctrl+Alt+1"), ("Strg+Umschalt+M", "Ctrl+Shift+M"), ("Ctrl+Maj+F5", "Ctrl+Shift+F5"), ("Mayús+F2", "Shift+F2"),
+            ("Ctrl+Maiusc+A", "Ctrl+Shift+A"), ("Ctrl+Skift+A", "Ctrl+Shift+A"), ("CTRL+ALT+m", "Ctrl+Alt+M"), ("Ctrl++", "Ctrl++"), ("Krmilka+A", ""),
+        ] {
+            assert_eq!(normalize_desktop_keys(said), want, "{said}");
+        }
+    }
+
+    #[test]
     fn slint_key_events_drop_bare_modifiers_and_name_shift_tab() {
         assert_eq!(keys_from_slint("m", true, false, false, false), "Ctrl+M");
         assert_eq!(keys_from_slint("\u{11}", true, false, false, false), "");
@@ -396,6 +422,8 @@ mod tests {
         assert_eq!(native_keys_for("Meta+Alt+W", "Meta"), "Meta+Alt+W");
         assert_eq!(native_keys_for("Meta+Alt+W", "Win"), "Win+Alt+W");
         assert_eq!(native_keys_for("Ctrl+M", "Win"), "Ctrl+M");
+        assert_eq!(native_keys_for("Ctrl+Alt+M", "Cmd"), "Cmd+Alt+M");
+        assert_eq!(native_keys_for("Meta+Ctrl+M", "Cmd"), "Ctrl+Cmd+M");
     }
 
     #[test]

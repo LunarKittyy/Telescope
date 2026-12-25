@@ -3,11 +3,12 @@
 //!
 //! Holds the camera from app start to quit except while a stream has it (a stream with the camera off doesn't). The size follows
 //! the stream (the Setup canvas, or the size the last stream opened at) so a call that's already watching keeps working when the
-//! phone takes over. The extra cameras Add camera sets up show it too while nothing streams to them. Another plugin can also ask
-//! for it in place of the shown stream's picture (cover_requested on the bus).
+//! phone takes over. The extra cameras the Cameras window sets up show it too while nothing streams to them. Another plugin can also ask
+//! for it in place of the shown stream's picture (cover_requested on the bus) or of any streams' (streams_cover_requested).
 
 use telescope_core::i18n::Fields;
 use crate::convert::rgb_to_i420;
+use crate::drawn::Drawn;
 use crate::wait_screen::{self, Loader, PictureError, Rgb, DEFAULT_SIZE};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -15,11 +16,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::event::Event;
-use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat};
+use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
-use telescope_core::output::{Held, Outputs, WaitScreen};
+use telescope_core::output::{Held, Outputs, Shown, WaitScreen};
+use telescope_core::own_pictures::{full_text, id_of, path_of, Lookup, Missing, OwnPictures};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::start::wait::{screen, SCREENS};
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{SettingsSection, SlintSource, UiEvent, UiSpec};
 
@@ -29,6 +32,16 @@ const UI: &str = include_str!("../ui/wait_screen.slint");
 const PREVIEW_W: u32 = 384;
 /// The copy of the chosen image, next to the config.
 const KEPT_PREFIX: &str = "wait_screen-";
+/// The tile of the default screen in the window that picks a picture.
+const DEFAULT_TILE: &str = "wait:telescope";
+/// What the tiles of the others start with, before the screen's id.
+const OURS: &str = "wait:";
+/// Someone stopped typing the line on it.
+const TYPED: &str = "words-typed";
+/// How long nobody has to type before the cameras show it.
+const TYPING: u64 = 500;
+/// The longest line that is kept, which already is small print on every screen.
+const LONGEST_LINE: usize = 100;
 /// A stand-in that couldn't be made is tried again this long after, not on every frame.
 const RETRY: Duration = Duration::from_secs(10);
 /// The picture in the card, when it's an animation, moves on.
@@ -37,6 +50,7 @@ const TICK: &str = "preview-tick";
 const COVER_MADE: &str = "cover-made";
 /// What a thread posts when it has read a picture for the card.
 const PICTURE_READ: &str = "picture-read";
+const LOOKED: &str = "own-pictures-looked";
 /// What an extra camera's watch posts, with the slot after it.
 const WATCHED_SLOT: &str = "watched:";
 /// The formats the pictures can be loaded from, as the file dialog lists them: the ones Qt reads in the Python app that this can too.
@@ -49,29 +63,32 @@ pub(crate) const PICKER_FORMATS: &str = "*.bmp *.gif *.ico *.jfif *.jpeg *.jpg *
 struct CoverKey {
     size: (u32, u32),
     format: PixelFormat,
-    image: Option<String>,
+    what: Shown,
     mirror: bool,
-    /// The line under the name on the default screen, when someone asked for another
-    note: Option<String>,
 }
 
 /// The pictures of one stand-in with how long each shows, and how long they take all together.
 struct Cover {
     frames: Vec<(Frame, f64)>,
     total: f64,
+    /// One of ours, which moves as it does on the camera.
+    drawn: Option<Mutex<Drawn>>,
 }
 
 impl Cover {
     /// The picture showing `seconds` into the animation, which repeats.
-    fn at(&self, seconds: f64) -> &Frame {
+    fn at(&self, seconds: f64) -> Frame {
+        if let Some(drawn) = &self.drawn {
+            return drawn.lock().unwrap_or_else(|e| e.into_inner()).at(seconds).clone();
+        }
         let mut at = if self.total > 0.0 { seconds % self.total } else { 0.0 };
         for (frame, shown) in &self.frames {
             if at < *shown {
-                return frame;
+                return frame.clone();
             }
             at -= shown;
         }
-        &self.frames[self.frames.len() - 1].0
+        self.frames[self.frames.len() - 1].0.clone()
     }
 }
 
@@ -166,11 +183,7 @@ impl Covers {
     fn load(&self, key: CoverKey) {
         let (w, h) = key.size;
         let mut frames = Vec::new();
-        let loaded = match (&key.image, &key.note) {
-            (None, Some(note)) => Ok(vec![(wait_screen::note_screen(w, h, note), wait_screen::STILL_PERIOD)]),
-            _ => (self.loader)(key.image.as_deref(), w, h),
-        };
-        match loaded {
+        match (self.loader)(&key.what, w, h) {
             Ok(pictures) => {
                 frames = pictures.iter().filter_map(|(rgb, s)| picture_in(rgb, key.format, key.mirror).map(|f| (f, s.max(0.01)))).collect();
                 if frames.is_empty() {
@@ -187,8 +200,9 @@ impl Covers {
         } else {
             let total = frames.iter().map(|(_, s)| s).sum();
             // This picture's other sizes stay for a moment (a stream that changes size comes back), the rest go
-            cache.made.retain(|(k, _, asked)| *k != key && (asked.elapsed() < self.showing || k.image == key.image && k.mirror == key.mirror && k.note == key.note));
-            cache.made.push((key.clone(), Arc::new(Cover { frames, total }), Instant::now()));
+            cache.made.retain(|(k, _, asked)| *k != key && (asked.elapsed() < self.showing || k.what == key.what && k.mirror == key.mirror));
+            let drawn = key.what.drawn().filter(|screen| screen.pace > 0.0).and_then(|screen| Drawn::new(screen, &key.what.words, key.size, key.format, key.mirror));
+            cache.made.push((key.clone(), Arc::new(Cover { frames, total, drawn: drawn.map(Mutex::new) }), Instant::now()));
             while cache.made.len() > 2 {
                 let Some(old) = cache.made.iter().position(|(_, _, asked)| asked.elapsed() >= self.showing) else { break };
                 cache.made.remove(old);
@@ -215,10 +229,80 @@ impl Covers {
 /// The wait screen at the stream's size, as the virtual camera shows it (animations play); black while it's being made.
 struct CoverStep {
     covers: Arc<Covers>,
-    image: Option<String>,
-    mirror: bool,
-    note: Option<String>,
+    asked: Arc<Mutex<Asked>>,
+    /// Handed out while the shown stream's picture was to be covered, so the stream that has it is covered for as long as that's asked.
+    shown: bool,
     black: Option<Frame>,
+    /// The size and format of the last frame that came by here while it was asked for.
+    last: Option<((u32, u32), PixelFormat)>,
+    /// What the frame on its way was promised when it began, which holds though nobody may ask for it any more.
+    promised: Option<Promised>,
+}
+
+/// The picture a frame is to be covered with: which one, and the one made for the last frame if there is one.
+struct Promised {
+    key: CoverKey,
+    cover: Option<Arc<Cover>>,
+}
+
+/// What is asked for now, which every stream's step reads live: one behind the panels keeps the step it was handed.
+#[derive(Default)]
+struct Asked {
+    /// Who asked for it in place of the shown stream's picture, with their line.
+    shown: BTreeMap<String, Option<String>>,
+    /// Who asked for it on which streams, with their line.
+    streams: BTreeMap<String, (Vec<String>, Option<String>)>,
+    what: Shown,
+    mirror: bool,
+}
+
+impl Asked {
+    /// The line someone asked to have on it, if anyone did.
+    fn note(&self) -> Option<String> {
+        self.shown.values().chain(self.streams.values().map(|(_, note)| note)).flatten().next().cloned()
+    }
+
+    fn names(&self, source_id: &str) -> bool {
+        self.streams.values().any(|(ids, _)| ids.iter().any(|id| id == source_id))
+    }
+
+    fn key(&self, size: (u32, u32), format: PixelFormat) -> CoverKey {
+        let mut what = self.what.clone();
+        // On someone's own picture there is no place for it
+        if let Some(note) = self.note().filter(|_| what.image.is_none()) {
+            what.words = note;
+        }
+        CoverKey { size, format, what, mirror: self.mirror }
+    }
+}
+
+impl CoverStep {
+    fn asked(&self) -> std::sync::MutexGuard<'_, Asked> {
+        self.asked.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl CoverStep {
+    /// Whether it's asked for on this stream now.
+    fn wanted(&self, source_id: Option<&str>) -> bool {
+        let asked = self.asked();
+        self.whole(&asked) || source_id.is_some_and(|id| asked.names(id))
+    }
+
+    /// Whether it's asked for in place of the shown stream's picture, where nothing else hides that while the wait screen is made.
+    fn whole(&self, asked: &Asked) -> bool {
+        self.shown && !asked.shown.is_empty()
+    }
+
+    /// A plain dark picture for this frame.
+    fn black(&mut self, frame: &Frame) -> Option<Frame> {
+        if let Some(black) = self.black.as_ref().filter(|b| (b.width, b.height, b.format) == (frame.width, frame.height, frame.format)) {
+            return Some(black.clone());
+        }
+        let zeros = Rgb { width: frame.width, height: frame.height, data: vec![0; frame.width as usize * frame.height as usize * 3] };
+        self.black = picture_in(&zeros, frame.format, false);
+        self.black.clone()
+    }
 }
 
 impl CpuStep for CoverStep {
@@ -226,26 +310,59 @@ impl CpuStep for CoverStep {
         true
     }
 
-    fn covers(&self) -> bool {
-        true
+    /// A stream asked for by name only counts once its wait screen is made, at the size its last frame had here.
+    fn covers(&mut self, source_id: &str) -> bool {
+        self.promised = None;
+        let (key, whole) = {
+            let asked = self.asked();
+            let (whole, named) = (self.whole(&asked), asked.names(source_id));
+            if !whole && !named {
+                return false;
+            }
+            // Nothing is made at no size, so a first frame finds no picture
+            let (size, format) = self.last.unwrap_or(((0, 0), PixelFormat::I420));
+            (asked.key(size, format), whole)
+        };
+        let cover = self.covers.find(&key);
+        let covers = whole || cover.is_some();
+        self.promised = covers.then_some(Promised { key, cover });
+        covers
     }
 
-    fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
-        let size = (frame.width, frame.height);
-        let key = CoverKey { size, format: frame.format, image: self.image.clone(), mirror: self.mirror, note: self.note.clone() };
+    fn idle(&self, source_id: Option<&str>, _cut_out: bool) -> bool {
+        self.promised.is_none() && !self.wanted(source_id)
+    }
+
+    fn touch(&self, ctx: &dyn FrameContext) -> Touch {
+        if self.idle(Some(ctx.source_id()), false) { Touch::Nothing } else { Touch::Changes }
+    }
+
+    fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
+        let promised = self.promised.take();
+        if promised.is_none() && !self.wanted(Some(ctx.source_id())) {
+            return;
+        }
+        let (size, format) = ((frame.width, frame.height), frame.format);
+        self.last = Some((size, format));
+        let (key, must) = {
+            let asked = self.asked();
+            // As it was when the frame began, though nobody may ask for it any more
+            let key = promised.as_ref().map_or_else(|| asked.key(size, format), |p| CoverKey { size, format, ..p.key.clone() });
+            (key, promised.is_some() || self.whole(&asked))
+        };
+        let now = monotonic_ns() as f64 / 1e9;
         let picture = match self.covers.find(&key) {
-            Some(cover) => cover.at(monotonic_ns() as f64 / 1e9).clone(),
+            Some(cover) => cover.at(now),
             None => {
                 self.covers.make(key);
-                match self.black.as_ref().filter(|b| (b.width, b.height, b.format) == (frame.width, frame.height, frame.format)) {
-                    Some(black) => black.clone(),
-                    None => {
-                        let zeros = Rgb { width: frame.width, height: frame.height, data: vec![0; frame.width as usize * frame.height as usize * 3] };
-                        let Some(black) = picture_in(&zeros, frame.format, false) else { return };
-                        self.black = Some(black.clone());
-                        black
-                    }
+                // Hidden already by whoever named this stream, so it doesn't go dark in between
+                if !must {
+                    return;
                 }
+                // A frame of another size than the last gets the picture that was made, fitted
+                let fitted = promised.and_then(|p| p.cover).map(|c| telescope_core::image::fit_frame(&c.at(now), frame.width, frame.height)).filter(|f| ((f.width, f.height), f.format) == (size, format));
+                let Some(picture) = fitted.or_else(|| self.black(frame)) else { return };
+                picture
             }
         };
         let (number, time_ns, capture_ns) = (frame.number, frame.time_ns, frame.capture_ns);
@@ -268,6 +385,23 @@ struct PictureRead {
     pick_error: String,
     height: u32,
     pictures: Result<Vec<(Rgb, f64)>, PictureError>,
+    /// The copy of a picked one.
+    kept: Option<std::io::Result<PathBuf>>,
+}
+
+/// path copied to a fresh wait_screen-<id><ext> next to the config. A new name makes the camera reload even for the same file type.
+fn keep_copy(folder: &Path, copy: &Copier, path: &Path) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(folder)?;
+    let here = path.canonicalize().ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    let starts = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with(KEPT_PREFIX));
+    if starts && here.is_some() && here == folder.canonicalize().ok() {
+        return Ok(path.to_path_buf()); // already one of ours
+    }
+    let extension = path.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
+    let dest = folder.join(format!("{KEPT_PREFIX}{}{extension}", random_hex()));
+    let part = dest.with_file_name(format!("{}.part", dest.file_name().unwrap_or_default().to_string_lossy()));
+    copy(path, &part).and_then(|()| std::fs::rename(&part, &dest)).inspect_err(|_| _ = std::fs::remove_file(&part))?;
+    Ok(dest)
 }
 
 /// Why a picked image can't be used, as the start of a sentence.
@@ -292,7 +426,7 @@ fn random_hex() -> String {
     format!("{:016x}", hasher.finish())
 }
 
-type Copier = Box<dyn Fn(&Path, &Path) -> std::io::Result<()> + Send>;
+type Copier = Arc<dyn Fn(&Path, &Path) -> std::io::Result<()> + Send + Sync>;
 
 pub struct WaitScreenPlugin {
     outputs: Arc<dyn Outputs>,
@@ -313,12 +447,29 @@ pub struct WaitScreenPlugin {
     /// An app reads the camera, as the window's watch last said.
     watched: bool,
     image_path: Option<String>,
+    /// The file image_path is a copy of, whose tile is the one in use.
+    image_from: Option<String>,
+    /// The pictures opened so far, by the files they came from.
+    own: OwnPictures,
+    /// Which of them are gone, looked for once the window that picks one is open.
+    missing: Missing,
+    window_open: bool,
+    /// The one of ours in use by its id, None for the logo and name.
+    ours: Option<String>,
+    /// Someone's line on it.
+    words: String,
+    /// The file being opened, with the missing one it stands for when that was looked for. A tile's picture is no opened file.
+    opening: Option<(String, Option<String>)>,
+    /// The missing picture the open dialog looks for.
+    finding: Option<String>,
     mirror: bool,
     last_size: Option<(u32, u32)>,
     shut: bool,
-    /// Who asked for it in place of the stream's picture.
-    asked: BTreeMap<String, Option<String>>,
+    asked: Arc<Mutex<Asked>>,
+    /// Someone asked for it in place of the shown stream's picture.
     covering: bool,
+    /// What the host was last told of each stream that was ever named.
+    told_hiding: BTreeMap<String, bool>,
     /// The file dialog open, if one is.
     picking: Option<RequestId>,
     /// An animation in the card: its pictures, which one shows and which round of ticks this is.
@@ -331,9 +482,18 @@ pub struct WaitScreenPlugin {
     looks: u64,
 }
 
+/// Our own screens as the window that picks one lists them, the logo and name first.
+pub fn our_tiles() -> Vec<Value> {
+    let ours = SCREENS.iter().map(|screen| {
+        let start = screen.start.map_or_else(String::new, |look| tr("Set Start animation to Wait screen and it turns into {animation} when you start.").field("animation", tr(look.name)));
+        json!({"id": format!("{OURS}{}", screen.id), "name": tr(screen.name), "detail": start, "own": false, "missing": false})
+    });
+    std::iter::once(json!({"id": DEFAULT_TILE, "name": "Telescope", "detail": "", "own": false, "missing": false})).chain(ours).collect()
+}
+
 impl WaitScreenPlugin {
     pub fn new(outputs: Arc<dyn Outputs>) -> WaitScreenPlugin {
-        let loader: Loader = Arc::new(|path, w, h| Ok(wait_screen::load_frames(path, w, h)));
+        let loader: Loader = Arc::new(|what, w, h| Ok(wait_screen::load_frames(what, w, h)));
         WaitScreenPlugin::with_loader(outputs, loader)
     }
 
@@ -343,7 +503,7 @@ impl WaitScreenPlugin {
             outputs,
             covers: Covers::new(loader),
             folder: Box::new(|| telescope_core::config::config_path().parent().map(Path::to_path_buf).unwrap_or_default()),
-            copy: Box::new(|from, to| std::fs::copy(from, to).map(|_| ())),
+            copy: Arc::new(|from: &Path, to: &Path| std::fs::copy(from, to).map(|_| ())),
             screen: None,
             extras: BTreeMap::new(),
             extra_watches: BTreeMap::new(),
@@ -351,11 +511,20 @@ impl WaitScreenPlugin {
             main_idle: false,
             watched: false,
             image_path: None,
+            image_from: None,
+            own: OwnPictures::default(),
+            missing: Missing::default(),
+            window_open: false,
+            ours: None,
+            words: String::new(),
+            opening: None,
+            finding: None,
             mirror: false,
             last_size: None,
             shut: false,
-            asked: BTreeMap::new(),
+            asked: Arc::default(),
             covering: false,
+            told_hiding: BTreeMap::new(),
             picking: None,
             animation: Vec::new(),
             shown_frame: 0,
@@ -371,14 +540,25 @@ impl WaitScreenPlugin {
         self
     }
 
+    /// How a file of the list is looked for (tests).
+    pub fn looking_with(mut self, there: Lookup) -> WaitScreenPlugin {
+        self.missing = Missing::looked_up_by(there);
+        self
+    }
+
     /// How a file is copied into the folder (tests make it fail).
-    pub fn copying_with(mut self, copy: impl Fn(&Path, &Path) -> std::io::Result<()> + Send + 'static) -> WaitScreenPlugin {
-        self.copy = Box::new(copy);
+    pub fn copying_with(mut self, copy: impl Fn(&Path, &Path) -> std::io::Result<()> + Send + Sync + 'static) -> WaitScreenPlugin {
+        self.copy = Arc::new(copy);
         self
     }
 
     pub fn image_path(&self) -> Option<&str> {
         self.image_path.as_deref()
+    }
+
+    /// What the cameras show.
+    pub fn shown(&self) -> Shown {
+        Shown { image: self.image_path.clone(), screen: self.ours.clone(), words: self.words.clone() }
     }
 
     pub fn mirror(&self) -> bool {
@@ -405,7 +585,7 @@ impl WaitScreenPlugin {
         }
         let (w, h) = self.size(host);
         if let Some(screen) = &self.screen {
-            screen.show(w, h, self.image_path.as_deref(), self.mirror);
+            screen.show(w, h, &self.shown(), self.mirror);
         }
     }
 
@@ -413,7 +593,7 @@ impl WaitScreenPlugin {
         self.idle = slots.iter().copied().filter(|s| *s != 0).collect();
         for (slot, screen) in &self.extras {
             if !self.idle.contains(slot) {
-                screen.stop();
+                screen.make_way();
                 if let Some(watch) = self.extra_watches.get(slot) {
                     watch.stop();
                 }
@@ -423,6 +603,12 @@ impl WaitScreenPlugin {
         if self.main_idle && !was_idle {
             self.show(host);
         } else {
+            // This event waits its turn, so the news that a stream was about to take the camera can have come before it
+            if was_idle && !self.main_idle && host.is_streaming() {
+                if let Some(screen) = self.screen.as_ref().filter(|s| s.running()) {
+                    screen.make_way();
+                }
+            }
             self.show_extras(host);
         }
     }
@@ -436,6 +622,7 @@ impl WaitScreenPlugin {
             (Some(w), Some(h)) if w > 0 && h > 0 => (w, h),
             _ => DEFAULT_SIZE,
         };
+        let shown = self.shown();
         for slot in self.idle.clone() {
             if !self.extras.contains_key(&slot) {
                 match self.outputs.wait_screen(slot) {
@@ -446,7 +633,7 @@ impl WaitScreenPlugin {
                 }
             }
             self.watch_extra(host, slot);
-            self.extras[&slot].show(size.0, size.1, self.image_path.as_deref(), self.mirror);
+            self.extras[&slot].show(size.0, size.1, &shown, self.mirror);
         }
     }
 
@@ -479,24 +666,61 @@ impl WaitScreenPlugin {
 
     // ── In place of the stream's picture ──────────────────────────────
 
-    /// The line someone asked to have under the name, if anyone did.
-    fn cover_note(&self) -> Option<String> {
-        self.asked.values().flatten().next().cloned()
+    fn asked(&self) -> std::sync::MutexGuard<'_, Asked> {
+        self.asked.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The picture and mirroring as they are now, for the steps streams have.
+    fn pass_on_picture(&self) {
+        let mut asked = self.asked();
+        (asked.what, asked.mirror) = (self.shown(), self.mirror);
+    }
+
+    /// Likely the streams' size, and what the decoder makes: ready by the first frame.
+    fn make_cover(&self, host: &dyn Host) {
+        let key = self.asked().key(self.size(host), PixelFormat::I420);
+        self.covers.make(key);
+    }
+
+    /// Tells the host which streams are covered. One that was ever named has an answer of its own, which counts before the one for all of them.
+    fn tell_hiding(&mut self, host: &mut dyn Host) {
+        let named: Vec<String> = self.asked().streams.values().flat_map(|(ids, _)| ids.clone()).collect();
+        for id in named.iter().chain(&self.told_hiding.keys().cloned().collect::<Vec<_>>()) {
+            let on = self.covering || named.contains(id);
+            if self.told_hiding.insert(id.clone(), on) != Some(on) {
+                host.set_hiding(NAME, Some(id), on);
+            }
+        }
+        host.set_hiding(NAME, None, self.covering);
+    }
+
+    fn on_streams_cover_requested(&mut self, host: &mut dyn Host, owner: &str, streams: &[String], note: Option<&str>) {
+        {
+            let mut asked = self.asked();
+            if streams.is_empty() {
+                asked.streams.remove(owner);
+            } else {
+                asked.streams.insert(owner.to_string(), (streams.to_vec(), note.map(String::from)));
+            }
+        }
+        if !streams.is_empty() {
+            self.make_cover(host);
+        }
+        self.tell_hiding(host);
     }
 
     fn on_cover_requested(&mut self, host: &mut dyn Host, owner: &str, on: bool, note: Option<&str>) {
         if on {
-            self.asked.insert(owner.to_string(), note.map(String::from));
+            self.asked().shown.insert(owner.to_string(), note.map(String::from));
         } else {
-            self.asked.remove(owner);
+            self.asked().shown.remove(owner);
         }
-        self.covering = !self.asked.is_empty();
+        let covering = !self.asked().shown.is_empty();
+        self.covering = covering;
         // At once: a photo about to go must not wait for the stream's steps to be made again to find the picture covered
-        host.set_hiding(NAME, None, self.covering);
+        self.tell_hiding(host);
         if self.covering {
-            // Likely the stream's size, and what the decoder makes: ready by the first frame
-            let size = self.size(host);
-            self.covers.make(CoverKey { size, format: PixelFormat::I420, image: self.image_path.clone(), mirror: self.mirror, note: self.cover_note() });
+            self.make_cover(host);
         }
         host.refresh_frame_step();
         host.emit(Event::StreamCovered { covered: self.covering }); // every time, so whoever asked hears back straight away
@@ -507,50 +731,72 @@ impl WaitScreenPlugin {
     /// Show path (kept as a copy next to the config, so moving the original doesn't lose it), or None for the default screen. A
     /// pick that can't be kept leaves the current image alone and says why.
     pub fn set_image(&mut self, host: &mut dyn Host, path: Option<&str>) -> Result<(), String> {
-        let path = match path.filter(|p| !p.is_empty()) {
-            Some(p) => match self.keep_copy(Path::new(p)) {
-                Ok(kept) => Some(kept.to_string_lossy().into_owned()),
-                Err(e) => {
-                    log::error!("Couldn't keep a copy of the wait screen image: {e}");
-                    return Err(os_message(&e));
+        let kept = path.filter(|p| !p.is_empty()).map(|p| (p, keep_copy(&(self.folder)(), &self.copy, Path::new(p))));
+        self.use_kept(host, kept)
+    }
+
+    /// set_image with its copy made already: the previous one goes only now that the new one is in place.
+    fn use_kept(&mut self, host: &mut dyn Host, kept: Option<(&str, std::io::Result<PathBuf>)>) -> Result<(), String> {
+        (self.image_path, self.image_from) = match kept {
+            Some((from, Ok(kept))) => {
+                if kept != Path::new(from) {
+                    self.sweep(&kept);
                 }
-            },
-            None => None,
+                (Some(kept.to_string_lossy().into_owned()), Some(from.to_string()))
+            }
+            Some((_, Err(e))) => {
+                log::error!("Couldn't keep a copy of the wait screen image: {e}");
+                return Err(os_message(&e));
+            }
+            None => (None, None),
         };
-        self.image_path = path;
-        host.schedule_save();
-        self.cover_changed(host);
-        self.show(host);
+        self.ours = None;
+        self.changed(host);
         Ok(())
     }
 
-    /// path copied to a fresh wait_screen-<id><ext> next to the config; the previous copy goes only once the new one is in place,
-    /// and a new name makes the camera reload even for the same file type.
-    fn keep_copy(&self, path: &Path) -> std::io::Result<PathBuf> {
-        let folder = (self.folder)();
-        std::fs::create_dir_all(&folder)?;
-        let here = path.canonicalize().ok().and_then(|p| p.parent().map(Path::to_path_buf));
-        let starts = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with(KEPT_PREFIX));
-        if starts && here.is_some() && here == folder.canonicalize().ok() {
-            return Ok(path.to_path_buf()); // already one of ours
-        }
-        let extension = path.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
-        let dest = folder.join(format!("{KEPT_PREFIX}{}{extension}", random_hex()));
-        let part = dest.with_file_name(format!("{}.part", dest.file_name().unwrap_or_default().to_string_lossy()));
-        let copied = (self.copy)(path, &part).and_then(|()| std::fs::rename(&part, &dest));
-        if let Err(e) = copied {
-            let _ = std::fs::remove_file(&part);
-            return Err(e);
-        }
-        // Copies from before: the one it replaces, and wait_screen.<ext> from older versions
-        for old in std::fs::read_dir(&folder)?.flatten() {
+    /// Something else is to be seen on every camera that shows it.
+    fn changed(&mut self, host: &mut dyn Host) {
+        host.schedule_save();
+        self.cover_changed(host);
+        self.share_start(host);
+        self.show(host);
+    }
+
+    /// The start animation that carries on from what is shown, for whoever draws one, and the picture itself.
+    fn share_start(&self, host: &mut dyn Host) {
+        let look = self.shown().drawn().and_then(|screen| screen.start).map(|look| json!(look.id));
+        let _ = host.share(NAME, "start", look);
+        let _ = host.share(NAME, "picture", Some(json!(self.picked_tile())));
+    }
+
+    /// One of ours by its id, or the logo and name.
+    fn use_ours(&mut self, host: &mut dyn Host, id: Option<&str>) {
+        self.picks += 1;
+        (self.image_path, self.image_from, self.ours) = (None, None, id.map(String::from));
+        self.changed(host);
+        self.refresh(host, "");
+    }
+
+    /// The line as it is typed. The cameras get it once nobody has typed for a moment.
+    fn type_words(&mut self, host: &mut dyn Host, words: &str) {
+        self.words = words.chars().take(LONGEST_LINE).collect();
+        host.cancel_schedule(TYPED);
+        host.schedule(TYPING, TYPED);
+    }
+
+    /// Copies from before: the one `kept` replaces, and wait_screen.<ext> from older versions.
+    fn sweep(&self, kept: &Path) {
+        let Some(files) = kept.parent().and_then(|folder| std::fs::read_dir(folder).ok()) else { return };
+        for old in files.flatten() {
             let name = old.file_name().to_string_lossy().into_owned();
             let ours = name.starts_with(KEPT_PREFIX) || name.starts_with("wait_screen.");
-            if ours && old.path() != dest {
+            // One from before the list may be a tile of its own
+            let listed = self.own.paths().iter().any(|p| Path::new(p).file_name() == Some(old.file_name().as_os_str()));
+            if ours && !listed && old.path() != kept {
                 let _ = std::fs::remove_file(old.path());
             }
         }
-        Ok(dest)
     }
 
     fn set_mirror(&mut self, host: &mut dyn Host, on: bool) {
@@ -562,10 +808,12 @@ impl WaitScreenPlugin {
 
     /// A stand-in in use is asked for again at the new picture or mirroring.
     fn cover_changed(&mut self, host: &mut dyn Host) {
+        self.pass_on_picture();
         if self.covering {
             host.refresh_frame_step();
-            let size = self.size(host);
-            self.covers.make(CoverKey { size, format: PixelFormat::I420, image: self.image_path.clone(), mirror: self.mirror, note: self.cover_note() });
+        }
+        if self.covering || !self.asked().streams.is_empty() {
+            self.make_cover(host);
         }
     }
 
@@ -587,7 +835,7 @@ impl WaitScreenPlugin {
         };
         json!({
             "preview-width": preview.0, "preview-height": preview.1, "picture-note": note, "picture-detail": detail, "picture-kind": kind,
-            "default-enabled": self.image_path.is_some(), "mirror-checked": self.mirror,
+            "default-enabled": self.shown() != Shown::default(), "mirror-checked": self.mirror,
         })
     }
 
@@ -600,13 +848,14 @@ impl WaitScreenPlugin {
     /// Redraws the card; pick_error is why the image just chosen couldn't be used, if it couldn't. An own image follows once it's read.
     fn refresh(&mut self, host: &mut dyn Host, pick_error: &str) {
         let height = self.preview_height(host);
+        self.show_own(host);
         self.looks += 1;
         match self.image_path.clone() {
             Some(path) => {
                 host.set_ui_props("wait-screen", &self.props(host, pick_error, false, (PREVIEW_W, height)));
                 self.read_picture(host, path, false, height, pick_error);
             }
-            None => self.put_pictures(host, wait_screen::load_frames(None, PREVIEW_W, height), height, pick_error, false),
+            None => self.put_pictures(host, wait_screen::load_frames(&self.shown(), PREVIEW_W, height), height, pick_error, false),
         }
     }
 
@@ -615,6 +864,7 @@ impl WaitScreenPlugin {
         let (number, pick_error) = (if picked { self.picks } else { self.looks }, pick_error.to_string());
         let (read, poster) = (self.read.clone(), host.poster());
         let threaded = poster.is_some();
+        let (folder, copy) = ((self.folder)(), self.copy.clone());
         let work = move || {
             // A decoder that panics on a broken file is one that can't read it
             let pictures = std::panic::catch_unwind(|| wait_screen::try_image_frames(&path, PREVIEW_W, height))
@@ -622,7 +872,8 @@ impl WaitScreenPlugin {
             if let Err(e) = &pictures {
                 log::warn!("Wait screen image {path:?} didn't load: {e}");
             }
-            let done = PictureRead { picked: picked.then_some(path), number, pick_error, height, pictures };
+            let kept = (picked && pictures.is_ok()).then(|| keep_copy(&folder, &copy, Path::new(&path)));
+            let done = PictureRead { picked: picked.then_some(path), number, pick_error, height, pictures, kept };
             read.lock().unwrap_or_else(|e| e.into_inner()).push(done);
             if let Some(poster) = poster {
                 poster.post(PICTURE_READ, Value::Null);
@@ -642,13 +893,20 @@ impl WaitScreenPlugin {
         for read in done {
             let latest = if read.picked.is_some() { self.picks } else { self.looks };
             if self.shut || read.number != latest {
+                // Another was picked meanwhile. A picture that is one of the kept copies has no copy of its own
+                if let (Some(from), Some(Ok(kept))) = (&read.picked, &read.kept) {
+                    if kept != Path::new(from) {
+                        let _ = std::fs::remove_file(kept);
+                    }
+                }
                 continue;
             }
             match (read.picked, read.pictures) {
                 (None, Ok(pictures)) => self.put_pictures(host, pictures, read.height, &read.pick_error, false),
-                (None, Err(_)) => self.put_pictures(host, wait_screen::load_frames(None, PREVIEW_W, read.height), read.height, &read.pick_error, true),
-                (Some(path), Ok(pictures)) => match self.set_image(host, Some(&path)) {
+                (None, Err(_)) => self.put_pictures(host, wait_screen::load_frames(&Shown::default(), PREVIEW_W, read.height), read.height, &read.pick_error, true),
+                (Some(path), Ok(pictures)) => match self.use_kept(host, read.kept.map(|kept| (path.as_str(), kept))) {
                     Ok(()) => {
+                        self.opened(host, &path);
                         self.looks += 1;
                         self.put_pictures(host, pictures, read.height, "", false);
                     }
@@ -687,6 +945,85 @@ impl WaitScreenPlugin {
         host.schedule((self.animation[self.shown_frame].1 * 1000.0) as u64, TICK);
     }
 
+    /// A file opened in the dialog could be used: it goes on the list.
+    fn opened(&mut self, host: &mut dyn Host, path: &str) {
+        match self.opening.take() {
+            Some((opened, gone)) if opened == path => {
+                self.missing.is_there(path);
+                match gone {
+                    Some(gone) => self.own.found(&gone, path),
+                    None => {
+                        self.own.add(path);
+                    }
+                }
+                host.schedule_save();
+            }
+            _ => {}
+        }
+        self.show_own(host);
+        self.look_for_own(host);
+    }
+
+    /// Looks which files of the list are gone while someone sees it. Not at any other time: a drive that is off would be asked for nothing.
+    fn look_for_own(&mut self, host: &dyn Host) {
+        if self.window_open {
+            self.missing.look(&self.own, host.poster(), LOOKED);
+        }
+    }
+
+    /// The tile of what is in use, which may be one that was taken off the list.
+    fn picked_tile(&self) -> String {
+        let own = self.image_from.as_ref().or(self.image_path.as_ref()).map(|path| id_of(path));
+        own.or_else(|| self.shown().drawn().map(|screen| format!("{OURS}{}", screen.id))).unwrap_or_else(|| DEFAULT_TILE.into())
+    }
+
+    /// Tells the window that picks a picture what's on the list.
+    fn show_own(&self, host: &mut dyn Host) {
+        let mut tiles = self.own.tiles(&self.missing);
+        for tile in &mut tiles {
+            // The copy of a picture from before the list has a name of ours
+            if tile["name"].as_str().is_some_and(|n| n.starts_with(KEPT_PREFIX)) {
+                tile["name"] = json!(tr("Your picture"));
+            }
+        }
+        tiles.extend(our_tiles());
+        host.set_ui_props("wait-screen", &json!({
+            "pictures": tiles, "pictures-own": self.own.len(), "pictures-picked": self.picked_tile(), "words": self.words, "takes-words": self.image_path.is_none(),
+        }));
+    }
+
+    /// A tile was picked: one of the person's own, or the default screen.
+    fn pick_tile(&mut self, host: &mut dyn Host, id: &str) {
+        self.opening = None;
+        match path_of(id) {
+            Some(path) => self.pick(host, Some(path)),
+            None if id == DEFAULT_TILE => self.use_ours(host, None),
+            None => {
+                if let Some(screen) = id.strip_prefix(OURS).and_then(screen) {
+                    self.use_ours(host, Some(screen.id));
+                }
+            }
+        }
+    }
+
+    fn remove_tile(&mut self, host: &mut dyn Host, id: &str) {
+        if path_of(id).is_some_and(|path| self.own.remove(path)) {
+            host.schedule_save();
+            self.show_own(host);
+        }
+    }
+
+    /// The dialog gave a file: it is used and goes on the list, unless that is full.
+    fn open(&mut self, host: &mut dyn Host, path: &str) {
+        let gone = self.finding.take();
+        if gone.is_none() && !self.own.takes(path) {
+            host.set_ui_props("wait-screen", &json!({"picture-note": tr("Couldn't use that image"), "picture-detail": full_text(), "picture-kind": "status_err"}));
+            return;
+        }
+        self.opening = Some((path.to_string(), gone));
+        self.pick(host, Some(path));
+    }
+
     fn choose(&mut self, host: &mut dyn Host) {
         let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
         let dialog = FileDialog {
@@ -700,18 +1037,14 @@ impl WaitScreenPlugin {
 
     /// Uses the image at path once it could be read, or the default screen at once.
     fn pick(&mut self, host: &mut dyn Host, path: Option<&str>) {
+        let Some(path) = path.filter(|p| !p.is_empty()) else {
+            self.words.clear();
+            return self.use_ours(host, None);
+        };
         self.picks += 1;
-        match path.filter(|p| !p.is_empty()) {
-            Some(path) => {
-                host.set_ui_props("wait-screen", &json!({"picture-note": tr("Opening the image…"), "picture-detail": "", "picture-kind": "status_dim"}));
-                let height = self.preview_height(host);
-                self.read_picture(host, path.to_string(), true, height, "");
-            }
-            None => {
-                let error = self.set_image(host, None).err().unwrap_or_default();
-                self.refresh(host, &error);
-            }
-        }
+        host.set_ui_props("wait-screen", &json!({"picture-note": tr("Opening the image…"), "picture-detail": "", "picture-kind": "status_dim"}));
+        let height = self.preview_height(host);
+        self.read_picture(host, path.to_string(), true, height, "");
     }
 }
 
@@ -734,17 +1067,21 @@ impl Plugin for WaitScreenPlugin {
         if let Some(poster) = host.poster() {
             self.covers.tell_when_made(poster);
         }
+        self.pass_on_picture();
+        // Its step is always there, and one that never said counts as hiding
+        host.set_hiding(NAME, None, false);
     }
 
     /// Once every plugin's config is in, for the canvas size.
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        self.share_start(host);
         self.show(host);
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
-        if self.covering {
-            host.set_hiding(NAME, None, false);
-        }
+        *self.asked() = Asked::default();
+        self.covering = false;
+        self.tell_hiding(host);
         self.shut = true;
         if let Some(screen) = &self.screen {
             screen.stop();
@@ -767,6 +1104,7 @@ impl Plugin for WaitScreenPlugin {
                 }
             }
             Event::CoverRequested { owner, on, note } => self.on_cover_requested(host, owner, *on, note.as_deref()),
+            Event::StreamsCoverRequested { owner, streams, note } => self.on_streams_cover_requested(host, owner, streams, note.as_deref()),
             Event::CameraWatched { watched } => self.on_watched(*watched),
             Event::Posted { owner, token, data } if owner == NAME && token.starts_with(WATCHED_SLOT) => {
                 if let Ok(slot) = token[WATCHED_SLOT.len()..].parse() {
@@ -778,15 +1116,30 @@ impl Plugin for WaitScreenPlugin {
                 if self.covering {
                     host.refresh_frame_step();
                 }
+                // One behind the panels is only asked again by being told once more
+                let named: Vec<String> = self.told_hiding.iter().filter(|(_, on)| **on).map(|(id, _)| id.clone()).collect();
+                named.iter().for_each(|id| host.set_hiding(NAME, Some(id), true));
             }
             Event::Posted { owner, token, .. } if owner == NAME && token == PICTURE_READ => self.on_pictures_read(host),
+            Event::Posted { owner, token, data } if owner == NAME && token == LOOKED => {
+                let (changed, again) = self.missing.hear(data);
+                if changed {
+                    self.show_own(host);
+                }
+                if again {
+                    self.look_for_own(host);
+                }
+            }
             Event::TimerFired { owner, token } if owner == NAME && token == TICK => self.tick(host),
+            Event::TimerFired { owner, token } if owner == NAME && token == TYPED => {
+                self.changed(host);
+                self.refresh(host, "");
+            }
             Event::RequestDone { request, ok, data, .. } if self.picking == Some(*request) => {
                 self.picking = None;
-                if *ok {
-                    if let Some(path) = data.get("path").and_then(Value::as_str) {
-                        self.pick(host, Some(path));
-                    }
+                match data.get("path").and_then(Value::as_str).filter(|p| *ok && !p.is_empty()) {
+                    Some(path) => self.open(host, path),
+                    None => self.finding = None,
                 }
             }
             _ => {}
@@ -795,7 +1148,7 @@ impl Plugin for WaitScreenPlugin {
 
     fn on_stream_starting(&mut self, _host: &mut dyn Host) {
         if let Some(screen) = &self.screen {
-            screen.stop();
+            screen.make_way();
         }
     }
 
@@ -809,7 +1162,7 @@ impl Plugin for WaitScreenPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        self.covering.then(|| FrameStep::Cpu(Box::new(CoverStep { covers: self.covers.clone(), image: self.image_path.clone(), mirror: self.mirror, note: self.cover_note(), black: None })))
+        Some(FrameStep::Cpu(Box::new(CoverStep { covers: self.covers.clone(), asked: self.asked.clone(), shown: self.covering, black: None, last: None, promised: None })))
     }
 
     fn settings_sections(&mut self) -> Vec<SettingsSection> {
@@ -833,9 +1186,25 @@ impl Plugin for WaitScreenPlugin {
         if event.ui != "wait-screen" {
             return;
         }
+        let id = event.args.first().and_then(Value::as_str).unwrap_or_default();
         match event.callback.as_str() {
             "shown" => self.refresh(host, ""),
-            "choose-clicked" => self.choose(host),
+            "choose-clicked" => {
+                self.finding = None;
+                self.choose(host);
+            }
+            "picture-chosen" => self.pick_tile(host, id),
+            "picture-sought" => {
+                self.finding = path_of(id).map(String::from);
+                self.choose(host);
+            }
+            "pictures-opened" => {
+                self.window_open = true;
+                self.look_for_own(host);
+            }
+            "pictures-closed" => self.window_open = false,
+            "picture-removed" => self.remove_tile(host, id),
+            "words-typed" => self.type_words(host, id),
             "default-clicked" => self.pick(host, None),
             "mirror-toggled" => self.set_mirror(host, event.args.first().and_then(Value::as_bool).unwrap_or(false)),
             _ => {}
@@ -844,7 +1213,7 @@ impl Plugin for WaitScreenPlugin {
 
     fn diagnostics(&self) -> Vec<(String, String)> {
         vec![
-            ("Wait screen".into(), if self.image_path.is_some() { "own image" } else { "default" }.into()),
+            ("Wait screen".into(), if self.image_path.is_some() { "own image" } else { self.shown().drawn().map_or("default", |screen| screen.id) }.into()),
             ("An app is reading the camera".into(), if self.watched { "yes" } else { "no" }.into()),
         ]
     }
@@ -867,15 +1236,35 @@ impl Plugin for WaitScreenPlugin {
     }
 
     fn get_config(&self) -> Value {
-        json!({"image": self.image_path, "mirror": self.mirror, "last_size": self.last_size.map(|(w, h)| vec![w, h])})
+        let mut cfg = json!({"image": self.image_path, "mirror": self.mirror, "last_size": self.last_size.map(|(w, h)| vec![w, h])});
+        // Only when they say more than the image does, so settings from before the list stay as they were
+        if let Some(from) = &self.image_from {
+            cfg["image_from"] = json!(from);
+        }
+        if let Some(ours) = &self.ours {
+            cfg["screen"] = json!(ours);
+        }
+        if !self.words.trim().is_empty() {
+            cfg["words"] = json!(self.words.trim());
+        }
+        if self.own != OwnPictures::from_json(&json!([self.image_path])) {
+            cfg["own_pictures"] = self.own.to_json();
+        }
+        cfg
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         self.image_path = cfg.get("image").and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from);
+        self.image_from = cfg.get("image_from").and_then(Value::as_str).filter(|s| !s.is_empty() && self.image_path.is_some()).map(String::from);
+        self.ours = cfg.get("screen").and_then(Value::as_str).filter(|_| self.image_path.is_none()).and_then(screen).map(|s| s.id.to_string());
+        self.words = cfg.get("words").and_then(Value::as_str).unwrap_or_default().chars().take(LONGEST_LINE).collect();
+        // The image of someone who had one before there was a list is its first picture
+        self.own = OwnPictures::from_json(cfg.get("own_pictures").unwrap_or(&json!([self.image_path])));
         self.mirror = cfg.get("mirror") == Some(&Value::Bool(true));
         let whole = |v: &Value| v.as_i64().filter(|_| v.is_i64() || v.is_u64()).filter(|n| (16..=8192).contains(n)).map(|n| n as u32);
         self.last_size = cfg.get("last_size").and_then(Value::as_array).filter(|a| a.len() == 2)
             .and_then(|a| Some((whole(&a[0])?, whole(&a[1])?)));
+        self.pass_on_picture();
         Ok(())
     }
 }

@@ -12,18 +12,37 @@ import java.util.UUID
 // One desktop this phone has paired with. Each gets its own bearer token, so removing one leaves the others working.
 @Serializable
 data class PairedComputer(
+    // This phone's own name for the pairing, which its photos and the running stream go by
     val id: String,
     val name: String,
     val token: String,
     val pairedAtMs: Long,
     val addresses: List<PairingCandidate> = emptyList(),
     val desktopVersion: String? = null,
-)
+    // The id the computer sent, which is only its word. Null in pairings from before 5.5.0, which have it as their id
+    val sentId: String? = null,
+) {
+    val computerId: String get() = sentId ?: id
+}
+
+// What a computer says when it pairs: its id, the new token's hash and, from one that was paired before, the proof of that
+data class PairClaim(val computerId: String, val tokenSha256: String, val proof: String = "")
 
 // The paired-computer list as a value; Android-free so it's unit-testable on the JVM.
 class PairedComputerList(val computers: List<PairedComputer> = emptyList()) {
 
-    // Re-pairing the same computer replaces its entry (and so revokes its old token) rather than adding a second one.
+    // The pairing the claiming computer already has here, when its proof shows it holds that pairing's token. An offer taken twice
+    // brings that very token
+    fun provenBy(claim: PairClaim, phoneId: String, certSha256: String): PairedComputer? = computers.find {
+        it.computerId == claim.computerId && (PairCode.same(PairCode.tokenHash(it.token), claim.tokenSha256) ||
+            PairCode.same(samePairingProof(it.token, phoneId, certSha256, claim.computerId, claim.tokenSha256), claim.proof))
+    }
+
+    // Pairs a computer. Its pairing from before is replaced and keeps its id, any other stays as it is next to the new one
+    fun withPaired(computer: PairedComputer, before: PairedComputer?): PairedComputerList =
+        withAdded(computer.copy(id = before?.id ?: computer.id, sentId = computer.computerId))
+
+    // An entry takes the place of the one with its id, whose token stops working
     fun withAdded(computer: PairedComputer): PairedComputerList =
         PairedComputerList(computers.filter { it.id != computer.id && it.token != computer.token } + computer)
 
@@ -92,10 +111,15 @@ object PairedComputers {
 
     fun tokens(context: Context): List<String> = list(context).computers.map { it.token }
 
-    @Synchronized
-    fun add(context: Context, computer: PairedComputer) {
-        setRemoved(context, removed(context) - computer.id)
-        update(context) { it.withAdded(computer) }
+    fun add(context: Context, claim: PairClaim, token: String, name: String, addresses: List<PairingCandidate>) {
+        val certSha256 = PhoneTls.identity(context).fingerprint
+        synchronized(this) {
+            val before = list(context).provenBy(claim, phoneId(context), certSha256)
+            val computer = PairedComputer(id = UUID.randomUUID().toString(), name = name, token = token, pairedAtMs = System.currentTimeMillis(),
+                addresses = addresses, sentId = claim.computerId)
+            setRemoved(context, removed(context) - claim.computerId)
+            update(context) { it.withPaired(computer, before) }
+        }
     }
 
     fun remove(context: Context, id: String) = update(context) { it.without(id) }
@@ -103,7 +127,7 @@ object PairedComputers {
     /** Removed by the person on this phone: such a computer doesn't pair by itself again. */
     @Synchronized
     fun removeByHand(context: Context, ids: List<String>) {
-        setRemoved(context, removed(context) + ids)
+        setRemoved(context, removed(context) + list(context).computers.filter { it.id in ids }.map { it.computerId })
         update(context) { list -> ids.fold(list) { left, id -> left.without(id) } }
     }
 
@@ -155,6 +179,12 @@ object PairedComputers {
         val id = UUID.randomUUID().toString()
         prefs.edit().putString(KEY_PHONE_ID, id).apply()
         return id
+    }
+
+    // A phone that was paired and has a new certificate gets a new id with it: computers keep the old one's under the old id
+    @Synchronized
+    fun newIdentity(context: Context) {
+        if (list(context).computers.isNotEmpty()) prefs(context).edit().remove(KEY_PHONE_ID).apply()
     }
 
     // The name the user gave the phone in Android settings ("Pixel 8 Pro"), else the model.

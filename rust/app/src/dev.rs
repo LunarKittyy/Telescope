@@ -168,7 +168,7 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
     }
     let folder = if keep {
         let folder = launch.kept_folder();
-        private_folder(&folder).map_err(|e| format!("Couldn't make {}: {e}", folder.display()))?;
+        telescope_core::system::private_folder(&folder).map_err(|e| format!("Couldn't make {}: {e}", folder.display()))?;
         folder
     } else {
         fresh_folder(&launch.temp).map_err(|e| format!("Couldn't make a profile folder: {e}"))?
@@ -208,20 +208,10 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
     Ok(code)
 }
 
-fn private_folder(folder: &Path) -> std::io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)
-    }
-    #[cfg(not(unix))]
-    std::fs::create_dir_all(folder)
-}
-
 fn fresh_folder(temp: &Path) -> std::io::Result<PathBuf> {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let folder = temp.join(format!("telescope-dev-{}-{nanos}", std::process::id()));
-    private_folder(&folder)?;
+    telescope_core::system::private_folder(&folder)?;
     Ok(folder)
 }
 
@@ -360,6 +350,19 @@ mod tests {
         assert_eq!(seen.borrow()[2].1, kept);
         assert_eq!(main(&launch, &words(&["--reset"]), &mut run), Ok(0));
         assert!(!kept.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_launcher_keeps_its_profile_only_in_a_private_folder() {
+        let launch = Launch { temp: scratch_dir("launcher-private"), user: "luna".into() };
+        let elsewhere = launch.temp.join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, launch.kept_folder()).unwrap();
+        let e = main(&launch, &words(&["--keep"]), &mut |_, _| panic!("the app started")).unwrap_err();
+        assert!(e.contains("private folder"), "{e}");
+        assert_eq!(main(&launch, &words(&["--keep", "--reset"]), &mut |_, _| 0), Ok(0));
+        assert!(elsewhere.exists() && !launch.kept_folder().is_symlink());
     }
 
     #[test]

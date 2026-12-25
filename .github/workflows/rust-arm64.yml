@@ -63,6 +63,9 @@ jobs:
         run: cargo build --workspace --locked --all-targets
 
       - name: Test
+        env:
+          # Every case of the tests that try fewer of them on your own computer
+          TELESCOPE_FULL_SWEEPS: "true"
         run: cargo nextest run --workspace --locked --no-fail-fast
 
   windows-arm64:
@@ -114,4 +117,7 @@ jobs:
         run: cargo build --workspace --locked --all-targets --features telescope-app/ffmpeg-windows
 
       - name: Test
+        env:
+          # Every case of the tests that try fewer of them on your own computer
+          TELESCOPE_FULL_SWEEPS: "true"
         run: cargo nextest run --workspace --locked --no-fail-fast --features telescope-app/ffmpeg-windows

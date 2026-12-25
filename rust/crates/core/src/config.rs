@@ -1,6 +1,7 @@
 //! The settings file, read and saved exactly as the Python app's config.py did, so updating keeps everyone's setup.
 
 use crate::json::{self, Style};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -284,7 +285,7 @@ impl ConfigFile {
         self.write_atomically(text.as_bytes())
     }
 
-    fn write_atomically(&self, bytes: &[u8]) -> io::Result<()> {
+    pub(crate) fn write_atomically(&self, bytes: &[u8]) -> io::Result<()> {
         self.write_with(bytes, &set_mode)
     }
 
@@ -617,7 +618,7 @@ fn python_int(value: &Value) -> Option<i64> {
     }
 }
 
-/// The side cards' saved order: plugin names, top to bottom, for each rail. Names of plugins that aren't loaded stay in the lists.
+/// The side cards' saved order: plugin names, top to bottom, for each column. Names of plugins that aren't loaded stay in the lists.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CardLayout {
     #[serde(default)]
@@ -625,6 +626,21 @@ pub struct CardLayout {
     #[serde(default)]
     pub right: Vec<String>,
 }
+
+/// A camera picked in the Cameras window: its source, and the virtual camera it goes to. The two are separate, so one that only feeds
+/// a combined picture could have none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GridCamera {
+    pub source: String,
+    #[serde(default)]
+    pub output: Option<u32>,
+    /// What the source was called last, for one that isn't there now.
+    #[serde(default)]
+    pub name: String,
+}
+
+/// The id the status bar's active cards have among the hidden parts.
+pub const ACTIVE_CARDS: &str = "active-cards";
 
 /// What the window keeps outside the plugins' own sections, as TelescopeWindow.save_now() writes it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -634,11 +650,15 @@ pub struct WindowState {
     pub collapsed: Vec<String>,
     /// Which virtual camera each source streamed to last (the stream flow's slot_memory).
     pub output_slots: Map<String, Value>,
-    /// The readouts pinned to the bottom bar, as (left side, right side) in the order they are drawn. None is the default pins, which
+    /// The readouts pinned to the status bar, as (left side, right side) in the order they are drawn. None is the default pins, which
     /// a settings file doesn't spell out (so one written by the Python app, or by a version before the pins, stays as it was).
     pub bar_pins: Option<(Vec<String>, Vec<String>)>,
     /// The custom card order. None is the default order, which a settings file doesn't spell out.
     pub card_layout: Option<CardLayout>,
+    /// The cameras Start starts. Empty is the selected source alone on the first virtual camera, which a settings file doesn't spell out.
+    pub cameras: Vec<GridCamera>,
+    /// The buttons of the window's bars people hid in Edit buttons, by id. One that no button has now is kept, for when its plugin is back.
+    pub hidden_parts: std::collections::BTreeSet<String>,
 }
 
 impl WindowState {
@@ -659,12 +679,16 @@ impl WindowState {
             output_slots,
             bar_pins: bar_pins_from(cfg.get("bar_pins")),
             card_layout: cfg.get("card_layout").and_then(|v| serde_json::from_value(v.clone()).ok()),
+            cameras: cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().filter_map(|c| serde_json::from_value(c.clone()).ok()).collect(),
+            hidden_parts: cfg.get("hidden_parts").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str)
+                // Up to 5.4 the active cards had a switch of their own
+                .chain((cfg.get("active_cards") == Some(&Value::Bool(false))).then_some(ACTIVE_CARDS)).map(str::to_string).collect(),
         }
     }
 }
 
 /// The `bar_pins` entry ({"left": [ids], "right": [ids]}) as the two lists, or None when it's missing or damaged (the default pins).
-/// Ids that are not text and ids that repeat are dropped.
+/// Ids that are not text and ids that repeat are dropped. A readout that joined the defaults after these pins were saved ("known" doesn't list it) is added.
 fn bar_pins_from(value: Option<&Value>) -> Option<(Vec<String>, Vec<String>)> {
     let object = value?.as_object()?;
     let mut seen = std::collections::BTreeSet::new();
@@ -677,7 +701,11 @@ fn bar_pins_from(value: Option<&Value>) -> Option<(Vec<String>, Vec<String>)> {
         }
     };
     let left = side("left")?;
-    let right = side("right")?;
+    let mut right = side("right")?;
+    let known: Vec<&str> = object.get("known").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    for new in crate::bar::JOINED.iter().filter(|id| !known.contains(id) && !left.iter().chain(&right).any(|p| p == *id)).collect::<Vec<_>>() {
+        right.insert(0, new.to_string());
+    }
     Some((left, right))
 }
 
@@ -719,11 +747,17 @@ pub fn merge_for_save(cfg: &mut Value, window: &WindowState, sections: &[PluginS
     // The default pins are not written, so the file stays what the Python app wrote until someone moves a pin
     match &window.bar_pins {
         Some((left, right)) if !crate::bar::is_default(left, right) => {
-            map.insert("bar_pins".into(), json!({"left": left, "right": right}));
+            map.insert("bar_pins".into(), json!({"left": left, "right": right, "known": crate::bar::JOINED}));
         }
         _ => {
             map.shift_remove("bar_pins");
         }
+    }
+    map.shift_remove("active_cards");
+    if window.hidden_parts.is_empty() {
+        map.shift_remove("hidden_parts");
+    } else {
+        map.insert("hidden_parts".into(), json!(window.hidden_parts));
     }
     match &window.card_layout {
         Some(layout) => {
@@ -732,6 +766,11 @@ pub fn merge_for_save(cfg: &mut Value, window: &WindowState, sections: &[PluginS
         None => {
             map.shift_remove("card_layout");
         }
+    }
+    if window.cameras.is_empty() {
+        map.shift_remove("cameras");
+    } else {
+        map.insert("cameras".into(), json!(window.cameras));
     }
 }
 
@@ -760,6 +799,26 @@ mod tests {
             xdg_config_home: None,
             home: PathBuf::from(if windows { "C:/Users/luna" } else { "/home/luna" }),
         }
+    }
+
+    #[test]
+    fn pins_arranged_before_the_load_was_there_get_it_once() {
+        let pins = |entry: Value| WindowState::from_config(&json!({"bar_pins": entry})).bar_pins.unwrap();
+        let ids = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(pins(json!({"left": ["fps"], "right": ["stats.cpu", "camera"]})), (ids(&["fps"]), ids(&["load", "stats.cpu", "camera"])));
+        // Taken off again it stays off, over any number of starts
+        let mut cfg = json!({"version": 3});
+        let window = WindowState { bar_pins: Some((ids(&["fps"]), ids(&["camera"]))), ..WindowState::default() };
+        for _ in 0..2 {
+            merge_for_save(&mut cfg, &window, &[]);
+            assert_eq!(WindowState::from_config(&cfg).bar_pins, window.bar_pins);
+        }
+        // Someone who never touched the pins has nothing saved and gets the new defaults
+        assert_eq!(WindowState::from_config(&json!({})).bar_pins, None);
+        // Only the load taken off isn't the defaults, so it's saved
+        let window = WindowState { bar_pins: Some((ids(&["camera"]), ids(&["fps", "throughput"]))), ..WindowState::default() };
+        merge_for_save(&mut cfg, &window, &[]);
+        assert_eq!(WindowState::from_config(&cfg).bar_pins, window.bar_pins);
     }
 
     #[test]
@@ -888,6 +947,20 @@ mod tests {
         merge_for_save(&mut out, &w, &[PluginSection { plugin: "t".into(), device: Some("p".into()), config: json!({"k": 1}) }]);
         assert_eq!(out["devices"], json!({"p": {"plugin_configs": {"t": {"k": 1}}}}));
         assert_eq!(out["output_slots"], json!({"x": 1, "z": true}));
+    }
+
+    #[test]
+    fn active_cards_hidden_by_their_old_switch_are_a_hidden_part_now() {
+        let mut cfg = json!({"active_cards": false, "hidden_parts": ["presets", 5]});
+        let w = WindowState::from_config(&cfg);
+        assert_eq!(w.hidden_parts, [ACTIVE_CARDS, "presets"].map(str::to_string).into());
+        merge_for_save(&mut cfg, &w, &[]);
+        assert_eq!((cfg.get("active_cards"), &cfg["hidden_parts"]), (None, &json!([ACTIVE_CARDS, "presets"])));
+        for shown in [json!({}), json!({"active_cards": true}), json!({"active_cards": "no", "hidden_parts": "all"})] {
+            assert!(WindowState::from_config(&shown).hidden_parts.is_empty(), "{shown}");
+        }
+        merge_for_save(&mut cfg, &WindowState::default(), &[]);
+        assert!(cfg.get("hidden_parts").is_none());
     }
 
     #[test]

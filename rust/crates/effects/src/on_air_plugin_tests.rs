@@ -364,15 +364,17 @@ fn quitting_while_on_air_turns_the_light_off() {
     assert_eq!(rig.web.served.lock().unwrap()[0].stopped.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(rig.tags().last().map(String::as_str), Some("quit"));
 
-    // A hub that doesn't answer is given three seconds and no more
+    // A hub that doesn't answer is given that long and no more
+    assert_eq!(rig.plugin.quit_wait, Duration::from_secs(3));
     let mut rig = Rig::new(json!({"webhook_url": "http://hub.local/hook"}));
     rig.watched(true);
     rig.later(2.0);
     rig.bodies();
     rig.hold.store(true, Ordering::SeqCst);
+    rig.plugin.quit_wait = Duration::from_millis(400);
     let started = Instant::now();
     rig.plugin.shutdown(&mut rig.host);
-    assert!((2.9..3.5).contains(&started.elapsed().as_secs_f64()), "{:?}", started.elapsed());
+    assert!((0.3..1.0).contains(&started.elapsed().as_secs_f64()), "{:?}", started.elapsed());
     rig.hold.store(false, Ordering::SeqCst);
 }
 
@@ -631,6 +633,29 @@ fn several_addresses_offer_a_choice_and_a_pick_moves_the_link() {
     rig.ui("address-picked", vec![json!(1)]);
     assert!(rig.plugin.url().starts_with("https://100.90.1.2:"));
     assert_eq!(rig.plugin.get_config()["address"], "100.90.1.2");
+}
+
+#[test]
+fn a_picked_address_that_is_gone_gives_way_to_one_this_computer_has() {
+    let mut rig = Rig::new(json!({}));
+    let has = |rig: &Rig, addresses: &[&str]| *rig.web.addresses.lock().unwrap() = addresses.iter().map(|a| a.to_string()).collect();
+    has(&rig, &["192.168.1.20", "100.90.1.2"]);
+    rig.ui("shown", vec![]);
+    rig.ui("address-picked", vec![json!(1)]);
+    // A preset, or the settings of another day, bring back one that is gone while the page runs
+    let mut old = rig.plugin.get_config();
+    old["address"] = json!("172.30.0.1");
+    rig.plugin.apply_preset(&mut rig.host, &old).unwrap();
+    assert!(rig.plugin.url().starts_with("https://192.168.1.20:"), "{}", rig.plugin.url());
+    assert_eq!((rig.props(TAB)["address-current"].clone(), rig.props(TAB)["url-text"].clone()), (json!(0), json!(rig.plugin.url())));
+    // One that is only away (a VPN) is the picked one again once it's back
+    rig.ui("address-picked", vec![json!(1)]);
+    has(&rig, &["192.168.1.20"]);
+    assert!(rig.plugin.url().starts_with("https://192.168.1.20:"));
+    has(&rig, &["192.168.1.20", "100.90.1.2"]);
+    assert!(rig.plugin.url().starts_with("https://100.90.1.2:"));
+    has(&rig, &[]);
+    assert_eq!(rig.plugin.url(), "");
 }
 
 #[test]

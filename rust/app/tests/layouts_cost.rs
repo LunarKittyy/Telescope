@@ -338,7 +338,7 @@ fn run(case: &Case, clip: &Arc<Vec<Vec<u8>>>, seconds: f64) {
     if together {
         plugin.on_stream_start(&mut host, &StreamInfo { source_id: "s0".into(), url: "u".into(), session: 0 });
         plugin.set_layout(&mut host, first.clone());
-        plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(true)] });
+        plugin.on_ui(&mut host, &UiEvent { ui: "editor".into(), callback: "put-on".into(), args: Vec::new() });
     }
     let done = Arc::new(AtomicBool::new(false));
     let painted = Arc::new(AtomicU64::new(0));

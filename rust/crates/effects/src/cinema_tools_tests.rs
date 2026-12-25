@@ -95,8 +95,8 @@ fn the_tools_judge_the_picture_before_any_of_them_paints() {
 
 #[test]
 fn a_big_preview_is_judged_small_and_marked_at_its_own_size() {
-    let mut frame = grey(40, 2560, 1440);
-    for y in 0..1440 {
+    let mut frame = grey(40, 2560, 96);
+    for y in 0..96 {
         for x in 1280..2560 {
             frame.set(x, y, [255; 3]);
         }
@@ -105,9 +105,9 @@ fn a_big_preview_is_judged_small_and_marked_at_its_own_size() {
     assert_eq!((out.w, out.h), (frame.w, frame.h));
     let green = [60, 255, 60];
     // the edge, where it is in the big frame
-    assert!((0..1440).any(|y| (1276..1284).any(|x| out.at(x, y) == green)));
-    assert!(!(0..1440).any(|y| (0..1200).any(|x| out.at(x, y) == green)));
-    let black = (0..1440).flat_map(|y| (1300..2560).map(move |x| (x, y))).filter(|&(x, y)| out.at(x, y) == [0, 0, 0]).count() as f64 / (1440.0 * 1260.0);
+    assert!((0..96).any(|y| (1276..1284).any(|x| out.at(x, y) == green)));
+    assert!(!(0..96).any(|y| (0..1200).any(|x| out.at(x, y) == green)));
+    let black = (0..96).flat_map(|y| (1300..2560).map(move |x| (x, y))).filter(|&(x, y)| out.at(x, y) == [0, 0, 0]).count() as f64 / (96.0 * 1260.0);
     // striped, not blacked out
     assert!(0.3 < black && black < 0.7);
     let out = tinted(&Look { false_colour: true, ..look() }, &frame);

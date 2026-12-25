@@ -46,8 +46,8 @@ impl Held for Screen {
 }
 
 impl WaitScreen for Screen {
-    fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool) {
-        self.1.lock().unwrap().push((self.0, (width, height), path.map(String::from), mirror));
+    fn show(&self, width: u32, height: u32, what: &telescope_core::output::Shown, mirror: bool) {
+        self.1.lock().unwrap().push((self.0, (width, height), what.image.clone(), mirror));
     }
     fn set_watched(&self, _watched: bool) {}
 }
@@ -170,12 +170,17 @@ fn the_wait_screen_follows_the_settings_the_phone_and_its_cameras() {
     assert!(cameras.shown.lock().unwrap().iter().any(|c| c.0 == 1));
 }
 
+/// The wait screen's step is there and has nothing to do.
+fn idle(s: &mut State) -> bool {
+    s.pipeline_steps(None).iter().any(|step| step.owner == "wait_screen" && matches!(&step.step, FrameStep::Cpu(cpu) if cpu.idle(Some("phone"), false)))
+}
+
 #[test]
 fn asked_to_stand_in_for_the_stream_the_wait_screen_joins_the_pipeline_at_its_stage() {
     let (_, file) = config_with(json!({}));
     let cameras = Arc::new(Cameras::default());
     let mut s = state(&file, vec![Box::new(WaitScreenPlugin::new(cameras))]);
-    assert!(s.pipeline_steps(None).iter().all(|step| step.owner != "wait_screen"));
+    assert!(idle(&mut s));
     s.effects.clear();
     s.bus.emit(Event::CoverRequested { owner: "Privacy blur".into(), on: true, note: None });
     s.deliver_events();
@@ -205,7 +210,7 @@ fn asked_to_stand_in_for_the_stream_the_wait_screen_joins_the_pipeline_at_its_st
     assert_ne!(frame.data[0], 99);
     s.bus.emit(Event::CoverRequested { owner: "Privacy blur".into(), on: false, note: None });
     s.deliver_events();
-    assert!(s.pipeline_steps(None).iter().all(|step| step.owner != "wait_screen"));
+    assert!(idle(&mut s));
 }
 
 #[test]

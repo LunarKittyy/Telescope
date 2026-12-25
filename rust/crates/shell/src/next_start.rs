@@ -33,7 +33,7 @@ pub(crate) fn cards(cfg: &Value) -> Value {
 }
 
 /// A hidden run would run an added plugin's code a second time, so it's left out while one is on.
-fn has_added(cfg: &Value) -> bool {
+pub(crate) fn has_added(cfg: &Value) -> bool {
     cfg["plugins"]["added"].as_object().is_some_and(|added| !added.is_empty())
 }
 

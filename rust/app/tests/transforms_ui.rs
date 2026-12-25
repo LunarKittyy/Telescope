@@ -4,10 +4,9 @@
 use serde_json::Value as Json;
 use slint::platform::{PointerEventButton, WindowEvent};
 use i_slint_backend_testing::ElementHandle;
-use slint_interpreter::{Compiler, ComponentHandle, ComponentInstance, Value};
+use slint_interpreter::{ComponentHandle, ComponentInstance, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::rc::Rc;
 use telescope_core::event::Event;
 use telescope_core::plugin::Plugin;
@@ -23,16 +22,6 @@ const TEXT_DISABLED: [u8; 3] = [0x52, 0x5b, 0x67];
 const HANDLE_EDGE: [u8; 3] = [101, 165, 155];
 const HANDLE_OFF: [u8; 3] = [0x52, 0x5b, 0x67];
 const WIDTH: usize = 460;
-
-fn spin_on<F: std::future::Future>(f: F) -> F::Output {
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut f = std::pin::pin!(f);
-    loop {
-        if let std::task::Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-            return v;
-        }
-    }
-}
 
 /// The card in a window with the camera's hue, as the shell shows it. The interpreter lists only the properties a card declares
 /// itself, not the ones it gets from Card (the hue), so a wrapper hands the card's down.
@@ -63,16 +52,8 @@ fn window(plugin: &mut TransformsPlugin) -> ComponentInstance {
          {c} {{ hue: Theme.hue-camera; {passed}zoom-moved(v) => {{ root.zoom-moved(v); }} map-moved(x, y) => {{ root.map-moved(x, y); }} }}\n}}",
         c = card.ui.component
     );
-    let mut compiler = Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/wrapper.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    let w = result.component("W").unwrap().create().unwrap();
+    let files = vec![("plugin/card.slint".to_string(), source)];
+    let w = telescope_shell::compile::compile("wrapper.slint", &doc, files, "W").unwrap_or_else(|e| panic!("{e}")).create().unwrap();
     w.set_global_property("Theme", "look", Value::Number(1.0)).unwrap();
     w.show().unwrap();
     w

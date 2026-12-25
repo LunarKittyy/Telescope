@@ -1,7 +1,5 @@
 package com.telescope
 
-import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -40,6 +38,8 @@ class SessionServer(
     private val isThisPhone: (Socket) -> Boolean = OWN_ADDRESS,
     // A computer on the USB cable link, told from an app on this phone for certain. Asked once, right after the accept
     private val isCableLink: (Socket) -> Boolean = CableConnections::take,
+    // It was listening and stopped by itself
+    private val onDead: () -> Unit = {},
 ) {
     private var serverSocket: ServerSocket? = null
     private val running = AtomicBoolean(false)
@@ -47,46 +47,29 @@ class SessionServer(
 
     // Bind failures just report as unreachable, never fatal.
     fun start() {
-        try {
-            running.set(true)
-            val socket = socketFactory.createServerSocket()
-            try {
-                socket.reuseAddress = true
-                socket.bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), port), 10)
-            } catch (e: Exception) {
-                socket.close()  // retried on every acquire while the port is busy, so don't leak one each time
-                throw e
-            }
-            serverSocket = socket
-            busy = false
+        running.set(true)
+        val server = try {
+            HttpWire.listen(socketFactory, "0.0.0.0", port, 10)  // retried on every acquire while the port is busy
         } catch (e: Exception) {
             busy = e is java.net.BindException
             running.set(false)
             runCatching { android.util.Log.w(TAG, "Could not bind port $port", e) }  // unit tests have no Log
             return
         }
-        thread(name = "session-accept", isDaemon = true) {
-            while (running.get()) {
-                try {
-                    val socket = serverSocket?.accept() ?: break
-                    val address = socket.inetAddress?.hostAddress.orEmpty()
-                    val cable = isCableLink(socket)
-                    if (!pending.tryAcquire(address)) {
-                        try { socket.close() } catch (_: Exception) {}
-                        continue
-                    }
-                    thread(name = "session-client", isDaemon = true) {
-                        val held = AtomicBoolean(true)
-                        val release = { if (held.getAndSet(false)) pending.release(address) }
-                        try { handle(socket, cable, release) } finally { release() }
-                    }
-                } catch (e: Exception) {
-                    if (!running.get()) break
-                    android.util.Log.e(TAG, "Accept error", e)
-                    // The socket went away underneath us: stop, so the next acquire binds again. Else (out of files, say) back off.
-                    if (serverSocket?.isClosed != false) { running.set(false); break }
-                    Thread.sleep(ACCEPT_RETRY_MS)
-                }
+        serverSocket = server
+        busy = false
+        // A socket that went away underneath stops the server, so it's bound again
+        HttpWire.acceptLoop("session-accept", server, running, { serverSocket }, onDead = { if (running.getAndSet(false)) onDead() }) { socket ->
+            val address = socket.inetAddress?.hostAddress.orEmpty()
+            val cable = isCableLink(socket)
+            if (!pending.tryAcquire(address)) {
+                try { socket.close() } catch (_: Exception) {}
+                return@acceptLoop
+            }
+            thread(name = "session-client", isDaemon = true) {
+                val held = AtomicBoolean(true)
+                val release = { if (held.getAndSet(false)) pending.release(address) }
+                try { handle(socket, cable, release) } finally { release() }
             }
         }
     }
@@ -281,9 +264,10 @@ class SessionServer(
             socketFactory: javax.net.ServerSocketFactory,
             localOnly: () -> Boolean,
             onOldComputer: (String?) -> Unit,
+            onDead: () -> Unit = {},
             isUsbPeer: (Socket) -> Boolean = LOOPBACK_IS_USB,
         ) = SessionServer(port, computers, commands, socketFactory = socketFactory, localOnly = localOnly, isUsbPeer = isUsbPeer,
-            oldPort = true, onOldComputer = onOldComputer)
+            oldPort = true, onOldComputer = onOldComputer, onDead = onDead)
 
         private val LOOPBACK_IS_USB: (Socket) -> Boolean = { it.inetAddress?.isLoopbackAddress == true }
 
@@ -293,9 +277,11 @@ class SessionServer(
             peer == null || peer.isLoopbackAddress || runCatching { NetworkInterface.getByInetAddress(peer) != null }.getOrDefault(true)
         }
 
+        // Android can end a listening socket itself. Java still calls it open then, and only the message of the error tells
+        internal fun wentAway(server: ServerSocket, e: Exception): Boolean = server.isClosed || e.message == "Socket closed"
+
         // A dev build runs next to the real app and leaves the old port to it
         fun opensOldPort(buildType: String): Boolean = buildType != "dev"
-        const val ACCEPT_RETRY_MS = 200L
 
         // Both sides have to speak the same one, so it goes up as soon as either needs something the other's last release doesn't
         // have. 4: the X-Telescope-Protocol header, and nothing kept for apps from before it.
@@ -327,7 +313,9 @@ class SessionServer(
             val listed = params["addresses"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
             if (listed.size > MAX_ADDRESSES || listed.any { !isValidIpv4(it) }) return null
             val addresses = (listOfNotNull(from?.takeIf { isValidIpv4(it) && !it.startsWith("127.") }) + listed).distinct().take(MAX_ADDRESSES)
-            return PairRequests.NewComputer(id, name, tokenSha256, addresses)
+            val proof = params["proof"].orEmpty()
+            if (proof.isNotEmpty() && !PairCode.isHash(proof)) return null
+            return PairRequests.NewComputer(id, name, tokenSha256, addresses, proof)
         }
 
         fun route(method: String, path: String): Route = when (path) {

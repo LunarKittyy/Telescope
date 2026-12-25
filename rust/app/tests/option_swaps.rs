@@ -2,8 +2,8 @@
 //! one's cross-fade over each other and the card goes straight from the old height to the new one (no height change at all when the two are
 //! the same). OPTION_SHOTS=dir draws frames mid-switch; OPTION_TAG says before or after in their names.
 
-use slint_interpreter::{Compiler, ComponentHandle, ComponentInstance, Value};
-use std::path::{Path, PathBuf};
+use slint_interpreter::{ComponentHandle, ComponentInstance, Value};
+use std::path::PathBuf;
 use telescope_core::plugin::Plugin;
 use telescope_effects::background::BackgroundPlugin;
 use telescope_effects::chroma_key::ChromaKeyPlugin;
@@ -11,16 +11,6 @@ use telescope_shell::offscreen;
 
 const WIDTH: f32 = 460.0;
 const HEIGHT: f32 = 500.0;
-
-fn spin_on<F: std::future::Future>(f: F) -> F::Output {
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut f = std::pin::pin!(f);
-    loop {
-        if let std::task::Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-            return v;
-        }
-    }
-}
 
 /// The plugin's card in a window with `prop` (an int) for the option, and the card's own height.
 fn window(plugin: &mut dyn Plugin, prop: &str) -> ComponentInstance {
@@ -33,16 +23,8 @@ fn window(plugin: &mut dyn Plugin, prop: &str) -> ComponentInstance {
          card := {c} {{ hue: Theme.hue-camera; active: true; {prop}: root.option; }}\n}}",
         c = card.ui.component
     );
-    let mut compiler = Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/wrapper.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    let w = result.component("W").unwrap().create().unwrap();
+    let files = vec![("plugin/card.slint".to_string(), source)];
+    let w = telescope_shell::compile::compile("wrapper.slint", &doc, files, "W").unwrap_or_else(|e| panic!("{e}")).create().unwrap();
     w.show().unwrap();
     w
 }

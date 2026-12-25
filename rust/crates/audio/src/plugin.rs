@@ -20,7 +20,7 @@ use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::link::{Link, PhoneSession};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::media::FeedEnd;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::py;
 use telescope_core::source::RouteSpec;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, TrayAction, UiEvent, UiSpec};
@@ -210,7 +210,8 @@ pub trait MicHost {
     fn emit(&mut self, event: Event);
     fn main_stream(&self) -> Option<(String, String)>;
     fn focused_source_id(&self) -> Option<String>;
-    fn is_streaming_from(&self, source_id: Option<&str>) -> bool;
+    /// Whether that stream is up, not only starting: only then can the mic move to it.
+    fn is_up(&self, source_id: Option<&str>) -> bool;
     fn stream_count(&self) -> u32;
     fn make_main(&mut self, source_id: &str) -> bool;
     fn schedule(&mut self, after_ms: u64, token: &str);
@@ -241,8 +242,8 @@ impl MicHost for Hosted<'_> {
     fn focused_source_id(&self) -> Option<String> {
         self.0.focused_source_id()
     }
-    fn is_streaming_from(&self, source_id: Option<&str>) -> bool {
-        self.0.is_streaming_from(source_id)
+    fn is_up(&self, source_id: Option<&str>) -> bool {
+        self.0.running_cameras().iter().any(|c| Some(c.source_id.as_str()) == source_id)
     }
     fn stream_count(&self) -> u32 {
         self.0.stream_count()
@@ -683,7 +684,7 @@ impl MicrophonePlugin {
 
     fn show_toggle(&mut self, h: &mut dyn MicHost) {
         let shown = h.focused_source_id();
-        let enabled = (self.elsewhere.is_none() || h.is_streaming_from(shown.as_deref())) && self.mic_of().is_some();
+        let enabled = (self.elsewhere.is_none() || h.is_up(shown.as_deref())) && self.mic_of().is_some();
         h.set_card(&json!({"on": self.here(), "toggle-enabled": enabled}));
     }
 
@@ -1163,7 +1164,7 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Mute"), if self.muted { tr("muted") } else { tr("unmuted") }))
             }
             "microphone.on" => {
-                if self.mic_of().is_none() || (self.elsewhere.is_some() && !h.is_streaming_from(h.focused_source_id().as_deref())) {
+                if self.mic_of().is_none() || (self.elsewhere.is_some() && !h.is_up(h.focused_source_id().as_deref())) {
                     return None;
                 }
                 let checked = self.here();
@@ -1379,6 +1380,18 @@ impl Plugin for MicrophonePlugin {
         self.release(&mut Hosted(host), id, params);
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        // The mic of a camera behind the panels is as live as this one's
+        Some(Switched::new(self.enabled, &if self.elsewhere.is_some() { tr("On elsewhere") } else { String::new() }))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
+        let h = &mut Hosted(host);
+        self.catch_up(h);
+        self.set_enabled(h, on);
+        self.show_toggle(h);
+    }
+
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
         if event.ui == "card" {
             self.handle_ui(&mut Hosted(host), event);
@@ -1410,6 +1423,14 @@ impl Plugin for MicrophonePlugin {
             SettingSpec::switch("auto_level", "Whether the volume is evened out by itself", false),
             SettingSpec::switch("noise_reduction", "Whether background noise is taken out of the microphone", false),
         ]
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        let state = telescope_core::settings::on_words(saved);
+        match saved["gain_db"].as_i64().unwrap_or(0) as i32 {
+            0 => state,
+            gain => format!("{state}, {} dB", signed_db(gain)),
+        }
     }
 
     fn get_config(&self) -> Value {
@@ -1460,6 +1481,19 @@ impl Plugin for MicrophonePlugin {
         }
         self.set_config(&merged)?;
         self.render(&mut Hosted(host));
+        Ok(())
+    }
+
+    /// An undo switches the microphone back as well, unless it's on another camera's stream by now.
+    fn put_back(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.apply_preset(host, cfg)?;
+        let theirs = matches!((&self.stream, host.focused_source_id()), (Some(on), Some(focused)) if *on != focused);
+        if let Some(on) = cfg.get("enabled").and_then(Value::as_bool).filter(|_| !theirs) {
+            let mut h = Hosted(host);
+            self.pending = None;
+            self.set_enabled(&mut h, on);
+            self.show_toggle(&mut h);
+        }
         Ok(())
     }
 

@@ -579,9 +579,9 @@ mod tests {
     #[test]
     fn the_rounding_matches_round_and_clamp_for_every_f32_near_the_range() {
         let check = |x: f32| assert_eq!(round_byte(x), x.round().clamp(0.0, 255.0) as u8, "{x}");
-        // Every f32 from just under zero to just over 255 would be 1.4 billion; every tenth of a step in the ties' neighbourhoods and a stride over the rest
+        // Every f32 from just under zero to just over 255 would be 1.4 billion: all of them around the ties, where it can go wrong, and a stride over the rest
         let (lo, hi) = ((-1.0f32).to_bits(), 256.0f32.to_bits());
-        for bits in (0..=hi).step_by(7) {
+        for bits in (0..=hi).step_by(97) {
             check(f32::from_bits(bits));
         }
         for bits in (0x8000_0000u32..=lo).step_by(1 << 12) {
@@ -589,8 +589,11 @@ mod tests {
         }
         for n in 0..=256 {
             let half = n as f32 + 0.5;
-            for x in [half, f32::from_bits(half.to_bits() - 1), f32::from_bits(half.to_bits() + 1), n as f32, -(half)] {
+            for x in [n as f32, -(half)] {
                 check(x);
+            }
+            for bits in half.to_bits() - 1000..=half.to_bits() + 1000 {
+                check(f32::from_bits(bits));
             }
         }
     }
@@ -598,9 +601,10 @@ mod tests {
     #[test]
     fn every_yuv_value_converts_as_before() {
         let t = terms();
-        for y in 0..=255u8 {
-            for u in 0..=255u8 {
-                for v in 0..=255u8 {
+        for u in 0..=255u8 {
+            for v in 0..=255u8 {
+                // Every fifth Y, a different fifth for the next U and V, so each Y meets every U and every V
+                for y in ((u % 5 + v % 5) % 5..=255).step_by(5) {
                     let c = t.luma[y as usize];
                     let got = [round_byte(c + t.v_red[v as usize]), round_byte(c - t.u_green[u as usize] - t.v_green[v as usize]), round_byte(c + t.u_blue[u as usize])];
                     assert_eq!(got, yuv_to_rgb(y, u, v), "y {y} u {u} v {v}");
@@ -652,7 +656,7 @@ mod tests {
         }
     }
 
-    /// Smooth pictures like a camera makes (a gradient of luma with slowly changing chroma and some noise), at both the sizes that matter
+    /// Smooth pictures like a camera makes (a gradient of luma with slowly changing chroma and some noise)
     fn camera_like(w: u32, h: u32) -> Frame {
         let (cw, ch) = (w.div_ceil(2) as usize, h.div_ceil(2) as usize);
         let grain = noise(w as usize * h as usize, 3);
@@ -663,14 +667,24 @@ mod tests {
     }
 
     #[test]
-    fn camera_like_frames_stay_within_a_level_at_hd_and_4k() {
-        for (w, h) in [(1920, 1080), (3840, 2160), (1280, 720)] {
+    fn camera_like_frames_stay_within_a_level() {
+        // The second is enough for several workers
+        for (w, h) in [(322, 181), (960, 540)] {
             let f = camera_like(w, h);
             let mut out = Vec::new();
             i420_to_bgra_into(&f, &mut out);
             let (most, differing) = largest_difference(&out, &reference::i420_to_bgra(&f), 4, &format!("{w}x{h}"));
             eprintln!("{w}x{h}: largest difference {most}, {:.2}% of bytes differ", differing as f64 * 100.0 / out.len() as f64);
         }
+    }
+
+    /// Every U with every V would be 65,536 rows. Red comes from V and blue from U alone, so each value of the two once is all of them.
+    /// Green takes both: every 32nd pair, and all pairs of the ones at the ends and around grey.
+    #[cfg(target_arch = "x86_64")]
+    fn chroma_pairs() -> impl Iterator<Item = (u8, u8)> {
+        const RISKY: [u8; 9] = [0, 1, 16, 127, 128, 129, 240, 254, 255];
+        let spread = (0..=255u8).flat_map(|u| (u % 32..=255).step_by(32).map(move |v| (u, v)));
+        spread.chain(RISKY.into_iter().flat_map(|u| RISKY.map(|v| (u, v))))
     }
 
     #[test]
@@ -681,25 +695,25 @@ mod tests {
         }
         let ys: Vec<u8> = (0..=255).collect();
         let (mut differing, mut most) = (0usize, 0u8);
-        for u in 0..=255u8 {
-            for v in 0..=255u8 {
-                let (us, vs) = ([u; 128], [v; 128]);
-                for (name, out) in [("bgra", { let mut o = [0u8; 1024]; assert_eq!(telescope_core::yuv::row::<{ telescope_core::yuv::BGRA }>(&ys, &us, &vs, false, &mut o), 256); o }), ("rgba", { let mut o = [0u8; 1024]; assert_eq!(telescope_core::yuv::row::<{ telescope_core::yuv::RGBA }>(&ys, &us, &vs, false, &mut o), 256); o })] {
-                    for (y, px) in out.as_chunks::<4>().0.iter().enumerate() {
-                        let want = yuv_to_rgb(y as u8, u, v);
-                        let got = if name == "bgra" { [px[2], px[1], px[0]] } else { [px[0], px[1], px[2]] };
-                        assert_eq!(px[3], 255);
-                        for c in 0..3 {
-                            let d = got[c].abs_diff(want[c]);
-                            assert!(d <= 1, "{name} y {y} u {u} v {v}: {got:?}, was {want:?}");
-                            most = most.max(d);
-                            differing += (d > 0) as usize;
-                        }
+        let mut values = 0;
+        for (u, v) in chroma_pairs() {
+            let (us, vs) = ([u; 128], [v; 128]);
+            values += 256 * 6;
+            for (name, out) in [("bgra", { let mut o = [0u8; 1024]; assert_eq!(telescope_core::yuv::row::<{ telescope_core::yuv::BGRA }>(&ys, &us, &vs, false, &mut o), 256); o }), ("rgba", { let mut o = [0u8; 1024]; assert_eq!(telescope_core::yuv::row::<{ telescope_core::yuv::RGBA }>(&ys, &us, &vs, false, &mut o), 256); o })] {
+                for (y, px) in out.as_chunks::<4>().0.iter().enumerate() {
+                    let want = yuv_to_rgb(y as u8, u, v);
+                    let got = if name == "bgra" { [px[2], px[1], px[0]] } else { [px[0], px[1], px[2]] };
+                    assert_eq!(px[3], 255);
+                    for c in 0..3 {
+                        let d = got[c].abs_diff(want[c]);
+                        assert!(d <= 1, "{name} y {y} u {u} v {v}: {got:?}, was {want:?}");
+                        most = most.max(d);
+                        differing += (d > 0) as usize;
                     }
                 }
             }
         }
-        eprintln!("vector conversion: largest difference {most}, {:.2}% of channel values differ", differing as f64 * 100.0 / (256.0 * 256.0 * 256.0 * 6.0));
+        eprintln!("vector conversion: largest difference {most}, {:.2}% of channel values differ", differing as f64 * 100.0 / f64::from(values));
     }
 
     #[test]

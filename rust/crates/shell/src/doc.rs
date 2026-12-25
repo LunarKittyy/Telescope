@@ -45,20 +45,30 @@ pub struct CardPlace {
     pub fold_key: String,
     /// The plugin group, for its colour.
     pub category: String,
+    /// What it does to every camera (PluginInfo::all_cameras), in English: the window's source is the same in every language.
+    pub all_cameras: String,
 }
 
 #[derive(Clone, Debug)]
 pub struct HeaderPlace {
+    /// The plugin and what it's called, in English: the part's id and name in Edit buttons.
+    pub name: String,
+    pub title: String,
     pub piece: Piece,
     pub right: bool,
+    /// It puts its parts in ButtonSlots itself, because it has several.
+    pub own_slots: bool,
 }
 
-/// The window's document. cards are in registration order; panels says where each one shows.
-pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> String {
+/// The window's document. cards are in registration order; panels says where each one shows. editor is the joined picture's, which the Cameras window shows.
+pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], editor: Option<&Piece>) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar, Announce, Voice } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Answers, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, OnEntry, CardOrder, TopBar, Announce, Spoken, Voice, StartArt, ButtonEdit, ButtonSlot, EditRoom, EditPart, PictureArt } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
+    out.push_str("import { EditButtons } from \"shell/edit-buttons.slint\";\n");
+    out.push_str("import { CamerasDialog, CameraPlace, CameraChoice } from \"shell/cameras.slint\";\n");
+    out.push_str("import { AskOver } from \"shell/ask.slint\";\n");
     let mut imported = Vec::new();
     for piece in cards.iter().map(|c| &c.piece).chain(headers.iter().map(|h| &h.piece)) {
         let line = format!("import {{ {} as {}C }} from {};\n", piece.component, piece.id, quote(&piece.file));
@@ -67,7 +77,9 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
             out.push_str(&line);
         }
     }
-    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Touched, Tips, Motion, CardOrder }\n");
+    let (editor_import, editor_props, editor_element) = editor.map(handed_on).unwrap_or_default();
+    out.push_str(&editor_import);
+    out.push_str("export { Folds, Theme, Reveal, Shortcuts, TextCap, CommandWords, WindowBox, KeyFocus, Answers, Touched, Tips, Motion, CardOrder, StartArt, ButtonEdit, Spoken, PictureArt }\n");
     out.push_str(&FRAME_TOP.field("three", WIDTH_THREE_COL).field("two", WIDTH_TWO_COL).field("margin_sum", MARGIN + MARGIN_RIGHT));
 
     // Column geometry for each mode, relative to the body's left edge
@@ -102,8 +114,16 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
             "    property <length> extra{c}: col{c}-centers > 0 ? max(0px, max(view-h, col{c}-full) - col{c}-pref) / col{c}-centers : 0px;\n"));
         out.push_str(&format!("    property <length> s{c}: clamp(scroll{c}, 0px, max(0px, col{c}-full - view-h));\n"));
         out.push_str(&format!("    changed col{c}-full => {{ check-bars(); }}\n"));
+        // How far the column has given way so what is under the pointer stays (steady.rs), and whether it is on its way back
+        out.push_str(&format!("    in-out property <bool> glides{c};\n    in-out property <length> hold{c};\n    animate hold{c} {{ duration: glides{c} ? Motion.reflow-close : 0ms; easing: ease-in-out; }}\n"));
     }
     out.push_str("    changed view-h => { check-bars(); }\n    property <bool> bars-checked;\n    Timer { interval: 1ms; running: !root.bars-checked; triggered => { root.check-bars(); root.bars-checked = true; } }\n");
+    // The person scrolls: how far a column has given way becomes part of its scroll, so its top can be reached
+    out.push_str("    public function take-holds() {\n");
+    for c in 0..3 {
+        out.push_str(&format!("        if (hold{c} != 0px) {{ scroll{c} = clamp(s{c} - hold{c}, 0px, max(0px, col{c}-full - view-h)); glides{c} = false; hold{c} = 0px; }}\n"));
+    }
+    out.push_str("    }\n");
     out.push_str("    public function check-bars() {\n");
     for c in 0..3 {
         out.push_str(&format!("        bar{c} = col{c}-full > view-h;\n"));
@@ -114,30 +134,61 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     for piece in cards.iter().map(|c| &c.piece).chain(headers.iter().map(|h| &h.piece)) {
         out.push_str(&aliases(piece));
     }
+    out.push_str(&editor_props);
     // What a card calls itself, for the Card order dialog
     for card in cards.iter().filter(|c| c.piece.iface.card) {
         let id = &card.piece.id;
         out.push_str(&format!("    out property <string> {id}-card-title: {id}.title;\n    out property <image> {id}-card-icon: {id}.icon;\n"));
     }
+    // Scrolls a card's column so the card starts at the top, unless all of it is in view already
+    for (i, card) in cards.iter().enumerate() {
+        let id = &card.piece.id;
+        let column = |m: usize| cols[m].iter().position(|(list, _)| list.contains(&i)).unwrap_or(0);
+        let modes: String = (0..3).map(|m| format!("        if (root.mode == {m}) {{ root.scroll{c} = clamp({id}.y + root.s{c} - root.hold{c}, 0px, max(0px, root.col{c}-full - root.view-h)); }}\n", c = column(m))).collect();
+        out.push_str(&format!("    public function show-{id}() {{\n        if ({id}.y >= 0px && {id}.y + {id}.height <= root.view-h) {{ return; }}\n{modes}    }}\n"));
+    }
 
-    // What the top bar's pieces can give up, for deciding when its buttons drop to their icons
+    // What the header bar's pieces can give up, for deciding when its buttons drop to their icons
     let room = |name: &str| -> String {
-        let parts = headers.iter().filter(|h| h.piece.iface.outs.iter().any(|o| o == name)).map(|h| format!(" + {}.{name}", h.piece.id));
+        let parts = headers.iter().filter(|h| h.piece.iface.outs.iter().any(|o| o == name)).map(|h| {
+            let counts = if h.own_slots { String::new() } else { format!("{}-slot.counts * ", h.piece.id) };
+            format!(" + {counts}{}.{name}", h.piece.id)
+        });
         format!("0px{}", parts.collect::<String>())
     };
     out.push_str(&format!("    property <length> bar-collapse: {};\n", room("bar-collapse")));
     out.push_str(&format!("    property <length> bar-saving: start-button.bar-saving + {};\n", room("bar-saving")));
     out.push_str(&format!("    property <length> bar-give: start-button.bar-give + {};\n", room("bar-give")));
     out.push_str(&format!("    property <length> bar-label: start-button.bar-label + {};\n", room("bar-label")));
+    out.push_str(&format!("    property <length> bar-words: settings-button.word-room + plugins-slot.counts * plugins-button.word-room + cameras-slot.counts * cameras-button.word-room + {};\n", room("bar-words")));
 
-    // What closing up the bar's gaps gains: those inside the left group, and those between the groups (one more with Add camera)
-    let left = headers.iter().filter(|h| !h.right).count().saturating_sub(1);
-    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + (add-visible ? 5 : 4) * Theme.u(2);\n"));
+    // What closing up the bar's gaps gains, what closing them further gains once every button is its icon, and the least room of what is hidden
+    for name in ["bar-squeeze", "bar-tighten", "bar-hidden"] {
+        let slots = headers.iter().filter(|h| !h.own_slots).map(|h| h.piece.id.as_str()).chain(["settings", "plugins", "cameras", "start"]).map(|id| format!(" + {id}-slot.{name}")).collect::<String>();
+        out.push_str(&format!("    property <length> {name}: {}{slots};\n", room(name)));
+    }
+    // The Plugins button is 18 units and a gap of 4, so 11 gaps have to close by 2 each: one for each part and the picker's own, or the picker gives the rest
+    out.push_str(&format!("    property <int> bar-missing: {};\n", 11usize.saturating_sub(headers.len() + 5)));
 
     // The header
     let header = |right: bool| -> String {
         headers.iter().filter(|h| h.right == right)
-            .map(|h| format!("                {} := {}C {{ y: (parent.height - self.height) / 2; }}\n", h.piece.id, h.piece.id))
+            .map(|h| {
+                let id = &h.piece.id;
+                if h.own_slots {
+                    return format!("                {id} := {id}C {{ }}\n");
+                }
+                let says = |out: &str| h.piece.iface.outs.iter().any(|o| o == out);
+                let comes = if says("part-comes-up") { format!("comes-up: {id}.part-comes-up; ") } else { String::new() };
+                let speaks = if says("part-speaks") { format!("speaks: {id}.part-speaks; ") } else { String::new() };
+                let returns = if says("part-returns") { format!("returns: {id}.part-returns; ") } else { String::new() };
+                let worded = if says("bar-collapse") { "worded: !TopBar.icons; " } else { "" };
+                // What it can still give up in a narrow bar
+                let folds: Vec<String> = [("bar-collapse", "icons"), ("bar-words", "bare")].iter().filter(|(out, _)| says(out)).map(|(out, stage)| format!("(TopBar.{stage} ? 0px : {id}.{out})")).collect();
+                let folds = if folds.is_empty() { String::new() } else { format!("folds: {}; ", folds.join(" + ")) };
+                let gap = if right { "before: Theme.u(4);" } else { "after: Theme.u(7);" };
+                format!("                {id}-slot := ButtonSlot {{ part: {}; name: {}; gone: !{id}.visible; {comes}{speaks}{returns}{worded}{folds}{gap} {id} := {id}C {{ }} }}\n", quote(&h.name), telescope_core::controls::text(&h.title))
+            })
             .collect()
     };
     let glow = cards.iter().find(|c| c.fold_key.starts_with("onboarding/")).map_or("false".into(), |c| format!("root.{}-start-next", c.piece.id));
@@ -155,7 +206,11 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
     if let Some(preview) = cards.iter().find(|c| c.fold_key.starts_with("preview/")) {
         out.push_str(&PICTURE_BANNERS.field("preview", &preview.piece.id));
     }
-    out.push_str(BODY_BOTTOM);
+    let clear = cards.iter().find(|c| c.fold_key.starts_with("preview/")).map_or(String::new(), |c| {
+        let p = &c.piece.id;
+        format!("        clear-x: {MARGIN}px + {p}.x;\n        clear-y: root.view-top + {p}.y;\n        clear-w: {p}.width;\n        clear-h: {p}.height;\n")
+    });
+    out.push_str(&BODY_BOTTOM.replace("{editor}", &editor_element).replace("{clear}", &clear));
     out
 }
 
@@ -284,6 +339,41 @@ fn aliases(piece: &Piece) -> String {
     out
 }
 
+/// A piece that is only made when it's shown, in the Cameras window's pop-up, where nothing can alias it: its import, its properties
+/// and callbacks on the window (by the same names an alias has) and the element that hands them on.
+fn handed_on(piece: &Piece) -> (String, String, String) {
+    let id = &piece.id;
+    // Slint's own types are in lower case, so a capital is one of the plugin's structs, which goes by a name of the piece's here
+    let mut structs = std::collections::BTreeSet::new();
+    let mut typed = |text: &str| -> String {
+        let mut out = String::new();
+        for word in text.split_inclusive(|c: char| !c.is_alphanumeric()) {
+            if word.starts_with(char::is_uppercase) {
+                structs.insert(word.trim_end_matches(|c: char| !c.is_alphanumeric()).to_string());
+                out.push_str(id);
+            }
+            out.push_str(word);
+        }
+        out
+    };
+    let (mut props, mut element) = (String::new(), format!("        if root.cameras-editing: {id}C {{\n"));
+    for p in &piece.iface.props {
+        let Some(kind) = piece.iface.types.get(p) else { continue };
+        props.push_str(&format!("    in property <{}> {id}-{p};\n", typed(kind)));
+        element.push_str(&format!("            {p}: root.{id}-{p};\n"));
+    }
+    for c in &piece.iface.callbacks {
+        let args = piece.iface.args.get(c).map_or("", String::as_str);
+        let names: Vec<String> = (0..args.split(',').filter(|a| !a.trim().is_empty()).count()).map(|i| format!("a{i}")).collect();
+        let names = names.join(", ");
+        props.push_str(&format!("    callback {id}-{c}({});\n", typed(args)));
+        element.push_str(&format!("            {c}({names}) => {{ root.{id}-{c}({names}); }}\n"));
+    }
+    element.push_str("        }\n");
+    let structs: String = structs.iter().map(|s| format!(", {s} as {id}{s}")).collect();
+    (format!("import {{ {} as {id}C{structs} }} from {};\n", piece.component, quote(&piece.file)), props, element)
+}
+
 /// Whether a card is drawn once into a layer of its own and reused until something in it changes. Every card but the preview's: its
 /// picture changes with every frame, and everything in a layer with it would be drawn again each time.
 fn caches(card: &CardPlace) -> bool {
@@ -304,29 +394,25 @@ fn card_element(i: usize, card: &CardPlace, cards: &[CardPlace], cols: &[[(Vec<u
     let x = mode_expr(|m| format!("root.c{}x", place(m).0));
     let w = mode_expr(|m| format!("root.card{}w", place(m).0));
     let y = mode_expr(|m| match place(m) {
-        (c, None) => format!("(-root.s{c})"),
+        (c, None) => format!("(root.hold{c} - root.s{c})"),
         (_, Some(prev)) => {
             let p = &cards[prev].piece.id;
             format!("({p}.y + ({p}.visible ? {p}.height + {GAP}px : 0px))")
         }
     });
+    let everywhere = if card.all_cameras.is_empty() || !card.piece.iface.card { String::new() } else { format!("                all-cameras: root.several-cameras ? {} : \"\";\n", telescope_core::controls::text(&card.all_cameras)) };
     let extra = if card.region == Region::Center { mode_expr(|m| format!("root.extra{}", place(m).0)) } else { "0px".into() };
     let cache = if caches(card) { "                cache-rendering-hint: true;\n" } else { "" };
     // The stage's card isn't one of the cards the Card order dialog lists
     let reorderable = if card.region == Region::Center || !card.piece.iface.card { "" } else { "                reorderable: true;\n" };
     format!(
-        "            {id} := {id}C {{\n                x: {x};\n                y: {y};\n                width: {w};\n                height: self.preferred-height + {extra};\n                fold-key: root.card-folds ? {key} : \"\";\n                hue: Theme.plugin-hue({cat});\n{reorderable}{cache}            }}\n",
+        "            {id} := {id}C {{\n                x: {x};\n                y: {y};\n                width: {w};\n                height: self.preferred-height + {extra};\n                fold-key: root.card-folds ? {key} : \"\";\n                hue: Theme.plugin-hue({cat});\n{reorderable}{everywhere}{cache}            }}\n",
         key = quote(&card.fold_key),
         cat = quote(&card.category),
     )
 }
 
 const FRAME_TOP: &str = r#"
-struct AddChoice {
-    id: string,
-    name: string,
-}
-
 export component TelescopeWindow inherits Window {
     in property <string> window-title: "Telescope";
     in property <string> start-text;
@@ -337,14 +423,14 @@ export component TelescopeWindow inherits Window {
     in property <string> start-tip-detail;
     in property <bool> streaming;
     in property <bool> start-enabled: true;
-    in property <bool> add-visible;
-    in property <bool> add-enabled: true;
-    in property <[AddChoice]> add-choices;
     in property <[BannerData]> banners;
+    // Those that came while the pointer was on the tiles or the top of the cards, where a strip more would move or cover it: they stand under the cards
+    in property <[BannerData]> late-banners;
+    out property <length> tiles-top: tiles-row.y;
     // The ones that lie over the preview (PICTURE_BANNERS)
     in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
-    // The last status in full, for a screen reader: the footer shows a running stream by its camera alone
+    // The last status in full, for a screen reader: the status bar shows a running stream by its camera alone
     in property <string> spoken-status;
     in property <string> status;
     in property <string> status-kind: "status_dim";
@@ -359,7 +445,7 @@ export component TelescopeWindow inherits Window {
     in property <string> fps-tip;
     in property <string> net: "-";
     in property <string> net-tone;
-    // The bottom bar's pins as bar.rs placed them, and what folded
+    // The status bar's pins as bar.rs placed them, and what folded
     in property <[BarPin]> bar-pins;
     in property <int> bar-left-folded;
     in property <length> bar-left-chip-x;
@@ -368,11 +454,26 @@ export component TelescopeWindow inherits Window {
     in property <length> bar-status-x: Theme.u(8);
     in property <length> bar-status-room;
     in property <bool> bar-status-shown: true;
+    // What is on (whats_on.rs), and whether several cameras stream
+    in property <[OnEntry]> on-chips;
+    in property <[OnEntry]> on-rows;
+    in property <string> on-count;
+    in property <string> on-camera;
+    in property <int> on-split;
+    in property <bool> several-cameras;
+    callback on-opening;
+    public function open-whats-on() { footer.open-whats-on(); }
+    callback on-switched(string, bool);
+    callback on-picked(string);
+    callback on-hidden;
     // What bar.rs needs to lay the pins out: the bar's width, the room at its edges and between pins, and the chip's width
     out property <length> bar-width: root.width;
     out property <length> bar-pad: Theme.u(8);
     out property <length> bar-gap: Theme.u(8);
     out property <length> bar-chip: Theme.u(14);
+    out property <length> bar-free: footer.least;
+    out property <bool> bar-word-cut: footer.word-cut;
+    changed bar-free => { root.bar-resized(); }
     callback bar-resized;
     callback bar-pin-measured(string, length, length);
     callback bar-drag-started(string);
@@ -394,14 +495,64 @@ export component TelescopeWindow inherits Window {
     callback order-restart;
     out property <float> order-bar-room: card-order.bar-room;
     public function open-card-order() { card-order.open(); }
+    // Edit buttons (edit-buttons.slint): the parts of the bars that are on screen, and what the person does with them
+    in property <[EditPart]> edit-parts;
+    in property <int> edit-hidden-count;
+    in property <string> edit-hidden-text;
+    callback edit-toggled(string);
+    callback edit-dragged(string, string, length);
+    callback edit-nudged(string, bool);
+    callback edit-show-all;
+    callback edit-done;
+    public function open-edit-buttons() { edit-buttons.open(); }
+    public function leave-edit-buttons() { edit-buttons.leave(); }
     callback start-clicked;
     callback settings-clicked;
-    callback add-picked(string);
+    callback plugins-clicked;
+    // The Cameras window (cameras.slint): its places, the one whose list is open and what it lists, and what the person does in it
+    in property <[CameraPlace]> camera-places;
+    in property <int> camera-columns: 2;
+    in property <int> camera-picking: -1;
+    in property <[CameraChoice]> camera-choices;
+    // The joined picture's editor is up in place of the grid: its title, what goes out meanwhile, and whether the button puts it on
+    in property <bool> cameras-editing;
+    in property <string> picture-title;
+    in property <string> picture-status;
+    in property <bool> picture-unseen;
+    in property <bool> picture-changed;
+    in property <string> picture-show-text;
+    in property <bool> picture-can-show;
+    // How big a place's picture is drawn
+    out property <length> camera-picture-width: cameras.picture-width;
+    out property <length> camera-picture-height: cameras.picture-height;
+    callback cameras-clicked;
+    callback cameras-closed;
+    callback camera-pick(int);
+    callback camera-picked(int, string);
+    callback camera-add(int);
+    callback camera-start(int);
+    callback camera-set-up(int);
+    callback camera-remove(int);
+    callback camera-swap(int, int);
+    in property <bool> cameras-can-add;
+    callback cameras-more;
+    callback camera-send(int);
+    callback camera-join(int);
+    callback picture-edit;
+    callback picture-back;
+    callback picture-show;
+    public function open-cameras() { cameras.open(); }
+    public function close-cameras() { cameras.close(); }
+    // The question about more virtual cameras, over whatever is up
+    in property <string> slots-text;
+    callback slots-answered(bool);
+    public function ask-slots() { slots-ask.open(); }
     callback banner-action(string, int);
     callback banner-dismissed(string);
     callback banner-closed(string);
     callback tile-focus(string);
     callback tile-stop(string);
+    callback tile-layout(int);
     // A key pressed (or let go) anywhere in the window, before the focused control: true takes it (Plugin::on_key)
     callback key(KeyEvent, bool, bool) -> bool;
     // Host::copy_text, through a hidden TextInput's copy()
@@ -424,17 +575,20 @@ export component TelescopeWindow inherits Window {
     in-out property <bool> bar1;
     in-out property <bool> bar2;
     property <length> body-top: 60px + banner-area.preferred-height + tiles-row.preferred-height;
-    property <length> view-h: max(0px, root.height - 40px - body-top - 32px);
+    property <length> view-h: max(0px, root.height - 40px - body-top - 32px - late-banner-area.preferred-height);
     property <length> body-w: max(0px, root.width - {margin_sum}px);
     out property <length> content-height: max(col0-full, max(col1-full, col2-full));
     // False for a card shown on its own (the card scenes), which doesn't fold
     in property <bool> card-folds: true;
     out property <length> view-top: body-top + 16px;
     out property <length> view-height: view-h;
+    out property <length> late-height: late-banner-area.preferred-height;
 
     init => {
         WindowBox.width = self.width;
         WindowBox.height = self.height;
+        TopBar.missing = bar-missing;
+        TopBar.bare = short-of-room;
         TopBar.short = short-of-labels;
         TopBar.icons = short-of-words;
     }
@@ -452,13 +606,16 @@ export component TelescopeWindow inherits Window {
     preferred-height: 900px;
     in property <length> least-width: 560px;
     in property <length> least-height: 520px;
-    // Never narrower than the top bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
-    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse));
-    // What the bar needs with everything in full. It doesn't follow what is showing, so showing less can't undo itself
-    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px);
-    // Gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
+    // Never narrower than the header bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
+    out property <length> narrowest: max(least-width, bar-row.min-width + bar-hidden - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse + bar-tighten) - (TopBar.bare ? 0px : bar-words));
+    // What the bar needs with everything but bar-words in full. It doesn't follow what is showing, so showing less can't undo itself
+    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px) + (TopBar.icons ? bar-tighten : 0px) - (TopBar.bare ? 0px : bar-words);
+    // The words on Sources, Settings, Plugins and Cameras go before anything else gives way (the half pixel keeps a rounded sum from flipping them back)
+    property <bool> short-of-room: root.mode == 2 || root.width < in-full + bar-give + bar-words - (TopBar.bare ? 0px : 0.5px);
+    // Then gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
     property <bool> short-of-labels: root.width < in-full;
     property <bool> short-of-words: root.width < in-full - bar-squeeze - bar-label;
+    changed short-of-room => { TopBar.bare = self.short-of-room; }
     changed short-of-labels => { TopBar.short = self.short-of-labels; }
     changed short-of-words => { TopBar.icons = self.short-of-words; }
     min-width: narrowest;
@@ -470,18 +627,6 @@ export component TelescopeWindow inherits Window {
 "#;
 
 const HEADER: &str = r#"
-    add-menu := ContextMenuArea {
-        x: 0;
-        y: 0;
-        width: 0;
-        height: 0;
-        Menu {
-            for choice in root.add-choices: MenuItem {
-                title: choice.name;
-                activated => { root.add-picked(choice.id); }
-            }
-        }
-    }
     Announce { x: 0; y: 0; says: root.spoken-status; }
     keys := FocusScope {
         x: 0;
@@ -498,19 +643,21 @@ const HEADER: &str = r#"
         y: 0;
         width: root.width;
         height: Theme.u(30);
+        // Like the cards: every picture of the preview draws the whole window again
+        cache-rendering-hint: true;
         background: Theme.chrome;
+        EditRoom { bar: "bar:header"; }
+        // The parts bring the gaps between them
         bar-row := HorizontalLayout {
             padding-left: {margin_left}px;
             padding-right: Theme.pad;
             padding-top: Theme.u(4);
             padding-bottom: Theme.u(4);
-            spacing: TopBar.short ? Theme.u(4) : Theme.u(6);
             // Every control is centred on the bar's height by a layout of its own: a y in a layout is ignored
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
                     // Header widgets keep their own width, like Qt's header row; the gap takes the rest
-                    spacing: TopBar.short ? Theme.u(4) : Theme.u(7);
 {left}                }
             }
             // Takes all the spare room, so nothing that can shrink grows
@@ -518,44 +665,79 @@ const HEADER: &str = r#"
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
-                    spacing: Theme.u(4);
 {right}                }
             }
             VerticalLayout {
                 alignment: center;
-                HeaderIconButton {
-                    icon: Icons.v-gear;
-                    icon-size: Theme.icon;
-                    label: @tr("Settings");
-                    tip: @tr("Settings");
-                    clicked => { root.settings-clicked(); }
-                }
-            }
-            if add-visible: VerticalLayout {
-                alignment: center;
-                HeaderIconButton {
-                    icon: Icons.v-plus;
-                    icon-size: Theme.icon;
-                    label: @tr("Add camera");
-                    tip: @tr("Add camera");
-                    tip-detail: @tr("Stream another camera at the same time on a separate virtual camera.");
-                    enabled: add-enabled;
-                    clicked => { add-menu.show({ x: self.absolute-position.x, y: self.absolute-position.y + self.height + Theme.u(3) }); }
+                settings-slot := ButtonSlot {
+                    part: "settings";
+                    name: @tr("Settings");
+                    stays: @tr("The way back here when the other buttons are hidden.");
+                    before: Theme.u(6);
+                    settings-button := HeaderIconButton {
+                        icon: Icons.v-gear;
+                        text: @tr("Settings");
+                        collapsed: TopBar.bare;
+                        tip-detail: @tr("Pick the look and language and set up keyboard shortcuts.");
+                        clicked => { root.settings-clicked(); }
+                    }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                start-button := StartButton {
-                    text: start-text;
-                    short-text: start-short;
-                    narrow: root.mode == 2;
-                    tip: start-tip;
-                    tip-detail: start-tip-detail;
-                    streaming: root.streaming;
+                plugins-slot := ButtonSlot {
+                    part: "plugins";
+                    name: @tr("Plugins");
+                    worded: !TopBar.bare;
+                    before: Theme.u(6);
+                    folds: TopBar.bare ? 0px : plugins-button.word-room;
+                    plugins-button := HeaderIconButton {
+                        icon: Icons.plug;
+                        text: @tr("Plugins");
+                        collapsed: TopBar.bare;
+                        tip-detail: @tr("Add cards and features and switch off those you don't use.");
+                        clicked => { root.plugins-clicked(); }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                cameras-slot := ButtonSlot {
+                    part: "cameras";
+                    name: @tr("Cameras");
+                    worded: !TopBar.bare;
+                    before: Theme.u(6);
+                    folds: TopBar.bare ? 0px : cameras-button.word-room;
+                    cameras-button := HeaderIconButton {
+                        icon: Icons.grid;
+                        text: @tr("Cameras");
+                        collapsed: TopBar.bare;
+                        tip-detail: @tr("Choose what goes to each virtual camera and stream several at the same time.");
+                        clicked => { root.cameras-clicked(); }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                start-slot := ButtonSlot {
+                    part: "start";
+                    name: root.start-text;
+                    stays: @tr("It's how you stop and how you see that you're live.");
                     shortcut: "streaming.start_stop";
-                    enabled: start-enabled;
-                    glow: {glow};
-                    clicked => { root.start-clicked(); }
+                    before: Theme.u(6);
+                    horizontal-stretch: 10000000;
+                    start-button := StartButton {
+                        text: start-text;
+                        short-text: start-short;
+                        narrow: root.mode == 2;
+                        tip: start-tip;
+                        tip-detail: start-tip-detail;
+                        streaming: root.streaming;
+                        shortcut: "streaming.start_stop";
+                        enabled: start-enabled;
+                        glow: {glow};
+                        clicked => { root.start-clicked(); }
+                    }
                 }
             }
         }
@@ -566,6 +748,8 @@ const HEADER: &str = r#"
         y: 60px;
         width: root.width;
         height: self.preferred-height;
+        // Between the bars, with some of the cards still in sight
+        cap: max(120px, root.height - 100px - 120px);
         banners: root.banners;
         action(key, i) => { root.banner-action(key, i); }
         dismissed(key) => { root.banner-dismissed(key); }
@@ -580,6 +764,19 @@ const HEADER: &str = r#"
         tiles: root.tiles;
         focus-requested(id) => { root.tile-focus(id); }
         stop-requested(id) => { root.tile-stop(id); }
+        layout-picked(i) => { root.tile-layout(i); }
+    }
+    late-banner-area := BannerArea {
+        margin-left: {margin_left}px;
+        x: 0;
+        y: root.height - 40px - 16px - self.height;
+        width: root.width;
+        height: self.preferred-height;
+        cap: banner-area.cap;
+        banners: root.late-banners;
+        action(key, i) => { root.banner-action(key, i); }
+        dismissed(key) => { root.banner-dismissed(key); }
+        closed(key) => { root.banner-closed(key); }
     }
 "#;
 
@@ -630,7 +827,8 @@ const BODY_BOTTOM: &str = r#"        }
         ColumnScrollbar { x: root.bar1x - root.bar1-before; before: root.bar1-before; after: root.bar1-after; height: root.view-h; visible: root.bar1 && root.c1w > 0; content: root.col1-full; viewport: root.view-h; offset <=> root.scroll1; }
         ColumnScrollbar { x: root.bar2x - root.bar2-before; before: root.bar2-before; after: root.bar2-after; height: root.view-h; visible: root.bar2 && root.c2w > 0; content: root.col2-full; viewport: root.view-h; offset <=> root.scroll2; }
     }
-    Footer {
+    footer := Footer {
+        cache-rendering-hint: true;
         x: 0;
         y: root.height - 40px;
         width: root.width;
@@ -651,6 +849,15 @@ const BODY_BOTTOM: &str = r#"        }
         drag-ended(id) => { root.bar-drag-ended(id); }
         pin-nudged(id, right) => { root.bar-nudged(id, right); }
         unpin(id) => { root.bar-unpin(id); }
+        on-chips: root.on-chips;
+        on-rows: root.on-rows;
+        on-count: root.on-count;
+        on-camera: root.on-camera;
+        on-split: root.on-split;
+        on-opening => { root.on-opening(); }
+        on-switched(id, on) => { root.on-switched(id, on); }
+        on-picked(id) => { root.on-picked(id); }
+        on-hidden => { root.on-hidden(); }
     }
     }
     card-order := CardOrderDialog {
@@ -668,6 +875,70 @@ const BODY_BOTTOM: &str = r#"        }
         reset => { root.order-reset(); }
         revert => { root.order-revert(); }
         restart => { root.order-restart(); }
+    }
+    cameras := CamerasDialog {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        places: root.camera-places;
+        columns: root.camera-columns;
+        picking: root.camera-picking;
+        choices: root.camera-choices;
+        editing: root.cameras-editing;
+        picture-title: root.picture-title;
+        picture-status: root.picture-status;
+        picture-unseen: root.picture-unseen;
+        picture-changed: root.picture-changed;
+        picture-show-text: root.picture-show-text;
+        picture-can-show: root.picture-can-show;
+        pick(i) => { root.camera-pick(i); }
+        picked(i, id) => { root.camera-picked(i, id); }
+        add(i) => { root.camera-add(i); }
+        start(i) => { root.camera-start(i); }
+        set-up(i) => { root.camera-set-up(i); }
+        remove(i) => { root.camera-remove(i); }
+        swap(a, b) => { root.camera-swap(a, b); }
+        can-add: root.cameras-can-add;
+        more => { root.cameras-more(); }
+        send(i) => { root.camera-send(i); }
+        join(i) => { root.camera-join(i); }
+        picture-edit => { root.picture-edit(); }
+        picture-back => { root.picture-back(); }
+        picture-show => { root.picture-show(); }
+        closed => { root.cameras-closed(); }
+{editor}    }
+    slots-ask := AskOver {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        title: @tr("Set up more virtual cameras");
+        text: root.slots-text;
+        yes: @tr("OK");
+        over: cameras.up;
+        over-x: cameras.frame-x;
+        over-y: cameras.frame-y;
+        over-w: cameras.frame-w;
+        over-h: cameras.frame-h;
+        answered(yes) => { root.slots-answered(yes); }
+    }
+    edit-buttons := EditButtons {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        parts: root.edit-parts;
+        hidden-count: root.edit-hidden-count;
+        hidden-text: root.edit-hidden-text;
+        view-top: root.view-top;
+        view-height: root.view-height;
+{clear}        toggled(id) => { root.edit-toggled(id); }
+        dragged(id, what, x) => { root.edit-dragged(id, what, x); }
+        nudged(id, right) => { root.edit-nudged(id, right); }
+        show-all => { root.edit-show-all(); }
+        reorder => { root.open-card-order(); }
+        done => { root.edit-done(); }
     }
     // Last, so a tooltip draws over everything
     TipLayer { }
@@ -712,7 +983,7 @@ export component Hinted inherits Card {
             let (place, file) = crate::window::card_place(&info, &telescope_core::ui::CardSpec { ui, region: "right".into() }, "p0");
             let mut panels = Panels::default();
             panels.place(Region::Right, 0, false, "sound");
-            let doc = window(&[place], &panels, &[]);
+            let doc = window(&[place], &panels, &[], None);
             let built = crate::compile::compile("window.slint", &doc, vec![file], "TelescopeWindow").map(|_| ());
             if built.is_err() || !doc.contains(&format!("\"one/{title}\"")) {
                 wrong.push(format!("title {title:?}: {built:?}"));
@@ -731,8 +1002,8 @@ export component Hinted inherits Card {
     #[test]
     fn every_card_takes_its_plugins_group_colour() {
         let (piece, _) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
-        let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into() }];
-        let doc = window(&cards, &Panels::default(), &[]);
+        let cards = vec![CardPlace { piece, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: String::new() }];
+        let doc = window(&cards, &Panels::default(), &[], None);
         assert!(doc.contains("hue: Theme.plugin-hue(\"sound\");"), "{doc}");
     }
 
@@ -742,13 +1013,13 @@ export component Hinted inherits Card {
         let (other, f0) = piece("p0", "plugins/one/card.slint", "Stage", STAGE);
         let (preview, f1) = piece("p1", "plugins/preview/card.slint", "Stage", STAGE);
         let cards = vec![
-            CardPlace { piece: other, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into() },
-            CardPlace { piece: preview, region: Region::Center, fold_key: "preview/Stage".into(), category: "preview".into() },
+            CardPlace { piece: other, region: Region::Right, fold_key: "one/Stage".into(), category: "sound".into(), all_cameras: String::new() },
+            CardPlace { piece: preview, region: Region::Center, fold_key: "preview/Stage".into(), category: "preview".into(), all_cameras: String::new() },
         ];
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "sound");
         panels.place(Region::Center, 1, false, "preview");
-        let doc = window(&cards, &panels, &[]);
+        let doc = window(&cards, &panels, &[], None);
         let block = |id: &str| doc.split(&format!("{id} := {id}C {{")).nth(1).and_then(|r| r.split("            }").next()).unwrap_or_else(|| panic!("{id} in {doc}")).to_string();
         assert!(block("p0").contains("cache-rendering-hint: true;"), "{doc}");
         assert!(!block("p1").contains("cache-rendering-hint"), "{doc}");
@@ -760,10 +1031,10 @@ export component Hinted inherits Card {
         i_slint_backend_testing::init_no_event_loop();
         let height = |region: Region| {
             let (p0, f0) = piece("p0", "plugins/one/card.slint", "Hinted", HINTED);
-            let cards = vec![CardPlace { piece: p0, region, fold_key: "one/Hinted".into(), category: "preview".into() }];
+            let cards = vec![CardPlace { piece: p0, region, fold_key: "one/Hinted".into(), category: "preview".into(), all_cameras: String::new() }];
             let mut panels = Panels::default();
             panels.place(region, 0, false, "preview");
-            let text = window(&cards, &panels, &[]);
+            let text = window(&cards, &panels, &[], None);
             let def = crate::compile::compile("window.slint", &text, vec![f0], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
             let win = def.create().unwrap();
             win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -780,7 +1051,7 @@ export component Hinted inherits Card {
     #[test]
     fn the_window_changes_mode_at_the_widths_the_layout_names() {
         i_slint_backend_testing::init_no_event_loop();
-        let text = window(&[], &Panels::default(), &[]);
+        let text = window(&[], &Panels::default(), &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -806,7 +1077,7 @@ export component Wide inherits Rectangle {
     fn the_window_never_gets_narrower_than_its_top_bar() {
         i_slint_backend_testing::init_no_event_loop();
         let (p0, f0) = piece("p0", "plugins/a/header.slint", "Wide", WIDE_BUTTON);
-        let text = window(&[], &Panels::default(), &[HeaderPlace { piece: p0, right: true }]);
+        let text = window(&[], &Panels::default(), &[HeaderPlace { name: "a".into(), title: "A".into(), piece: p0, right: true, own_slots: false }], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -815,6 +1086,7 @@ export component Wide inherits Rectangle {
         let Value::Number(narrowest) = win.get_property("narrowest").unwrap() else { panic!("a length") };
         assert!(narrowest > 560.0, "the wide header widens it: {narrowest}");
         win.window().set_size(slint::LogicalSize::new(narrowest as f32, 800.0));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50)); // the gaps close up
         let start = i_slint_backend_testing::ElementHandle::find_by_element_id(&win, "TelescopeWindow::start-button").next().unwrap();
         let right = start.absolute_position().x + start.size().width;
         assert!(right <= narrowest as f32 + 0.5, "the start button ends at {right}, inside {narrowest}");
@@ -826,13 +1098,13 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
         let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
         let (p2, f2) = piece("p2", "plugins/c/card.slint", "Stage", STAGE);
-        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into() };
+        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: String::new() };
         let cards = vec![place(p0, Region::Left, "a"), place(p1, Region::Center, "b"), place(p2, Region::Right, "c")];
         let mut panels = Panels::default();
         panels.place(Region::Left, 0, false, "preview");
         panels.place(Region::Center, 1, false, "preview");
         panels.place(Region::Right, 2, false, "preview");
-        let text = window(&cards, &panels, &[]);
+        let text = window(&cards, &panels, &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0, f1, f2], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -855,13 +1127,13 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
         let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
         let (p2, f2) = piece("p2", "plugins/c/card.slint", "Stage", STAGE);
-        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into() };
+        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into(), all_cameras: String::new() };
         let cards = vec![place(p0, Region::Left, "a"), place(p1, Region::Center, "b"), place(p2, Region::Right, "c")];
         let mut panels = Panels::default();
         panels.place(Region::Left, 0, false, "preview");
         panels.place(Region::Center, 1, false, "preview");
         panels.place(Region::Right, 2, false, "preview");
-        let text = window(&cards, &panels, &[]);
+        let text = window(&cards, &panels, &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0, f1, f2], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
@@ -877,7 +1149,7 @@ export component Wide inherits Rectangle {
                     win.set_property(&format!("bar{c}"), Value::Bool(bars)).unwrap();
                 }
                 let (left, stage, right) = (edges("p0"), edges("p1"), edges("p2"));
-                // The left bar sits in the rail's gutter with the same small gap each side, to the cards and to the stage; the stage is a column gap from the right rail
+                // The left bar sits in the column's gutter with the same small gap each side, to the cards and to the stage; the stage is a column gap from the right column
                 let bar = num("bar0x") + 17.0;
                 assert_eq!(bar - left.1, 3.0, "left cards to the left bar at {width}");
                 assert_eq!(stage.0 - (bar + 11.0), 3.0, "left bar to the stage at {width}");
@@ -902,20 +1174,20 @@ export component Wide inherits Rectangle {
         let (p0, f0) = piece("p0", "plugins/camera_control/card.slint", "CameraCard", camera);
         let (p1, f1) = piece("p1", "plugins/stage/card.slint", "Stage", STAGE);
         let cards = vec![
-            CardPlace { piece: p0, region: Region::Right, fold_key: "camera_control/Camera".into(), category: "camera".into() },
-            CardPlace { piece: p1, region: Region::Center, fold_key: "stage/Stage".into(), category: "preview".into() },
+            CardPlace { piece: p0, region: Region::Right, fold_key: "camera_control/Camera".into(), category: "camera".into(), all_cameras: String::new() },
+            CardPlace { piece: p1, region: Region::Center, fold_key: "stage/Stage".into(), category: "preview".into(), all_cameras: String::new() },
         ];
         let mut panels = Panels::default();
         panels.place(Region::Right, 0, false, "camera");
         panels.place(Region::Center, 1, false, "preview");
-        let text = window(&cards, &panels, &[]);
+        let text = window(&cards, &panels, &[], None);
         let def = crate::compile::compile("window.slint", &text, vec![f0, f1], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
         win.window().set_size(slint::LogicalSize::new(1300.0, 900.0));
         let num = |name: &str| match win.get_property(name).unwrap() { Value::Number(n) => n, v => panic!("{name}: {v:?}") };
         assert_eq!(num("mode"), 0.0);
-        // Three columns: the stage takes what the right rail leaves, narrower than the Qt render since the margins and column gap are 17 now
+        // Three columns: the stage takes what the right column leaves, narrower than the Qt render since the margins and column gap are 17 now
         assert_eq!(num("c1x"), 0.0);
         assert_eq!(num("c1w"), 837.0);
         assert_eq!(num("c2x"), 854.0);
@@ -952,8 +1224,9 @@ pub struct SectionPlace {
 /// The settings window's document: tabs in order (plugins_tab is the index of the Plugins tab, if shown) and every
 /// plugin's sections on them. The General tab (general_tab) ends with the Reset card, which is the shell's own.
 pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usize>, sections: &[SectionPlace]) -> String {
-    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Voice, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
-    out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, Ask, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
+    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, Answers, TipLayer, Voice, Tips, Motion, Unfold, StartArt, PictureArt } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Ask } from \"shell/ask.slint\";\n");
+    out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
     out.push_str("import { RestartBar } from \"shell/restart-bar.slint\";\n");
     let mut imported = Vec::new();
     for piece in sections.iter().flat_map(|s| std::iter::once(&s.piece).chain(s.footer.as_ref())) {
@@ -963,7 +1236,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
             out.push_str(&line);
         }
     }
-    out.push_str("export { Folds, Theme, Reveal, CommandWords, WindowBox, KeyFocus, Tips, Motion }\n");
+    out.push_str("export { Folds, Theme, Reveal, CommandWords, WindowBox, KeyFocus, Answers, Tips, Motion, StartArt, PictureArt }\n");
     out.push_str(SETTINGS_TOP);
     for t in 0..tabs {
         out.push_str(&format!("    in-out property page{t}-offset <=> page{t}.offset;\n    out property page{t}-height <=> page{t}.height;\n    out property page{t}-range <=> page{t}.range;\n"));
@@ -1043,6 +1316,7 @@ export component TelescopeSettings inherits Window {
     callback step(int);
     callback open-result(int);
     callback open-current;
+    callback leave;
     callback tab-picked(int);
     in property <[GroupView]> groups;
     in property <bool> all-on-enabled;
@@ -1118,6 +1392,11 @@ const SETTINGS_KEYS: &str = r#"    keys := FocusScope {
         init => { self.focus(); }
         capture-key-pressed(e) => { root.key(e, false, TextInputInterface.text-input-focused) ? accept : reject }
         capture-key-released(e) => { root.key(e, true, TextInputInterface.text-input-focused) ? accept : reject }
+        // An Escape nothing inside took (a dialog, a menu, a box being typed in); one held down from closing those isn't for the window
+        key-pressed(e) => {
+            if (e.text == Key.Escape && !e.repeat) { root.leave(); return accept; }
+            reject
+        }
 "#;
 
 const SETTINGS_RAIL: &str = r#"    Rectangle {

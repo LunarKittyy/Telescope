@@ -590,6 +590,7 @@ fn test_frames_for_people_are_spaced_out_and_made_small() {
     let r = ready();
     r.v.want_people("x", true);
     r.v.inner.hold_people.store(true, Ordering::SeqCst);
+    r.v.stream("a").people.lock().unwrap().looks = FIRST_LOOKS;
     let frame = Rgb::filled(1920, 1080, 0);
     let mut sizes = Vec::new();
     for _ in 0..5 {
@@ -609,7 +610,26 @@ fn test_frames_for_people_are_spaced_out_and_made_small() {
 fn hold_people_clock(v: &Vision) {
     let s = sv(v, "a");
     let mut p = s.people.lock().unwrap();
-    (p.at, p.probed) = (p.at + HELD, p.probed + HELD);
+    (p.at, p.probed, p.looks) = (p.at + HELD, p.probed + HELD, FIRST_LOOKS);
+}
+
+#[test]
+fn a_stream_that_starts_is_looked_at_in_every_picture_until_it_had_its_first_looks() {
+    let r = ready();
+    r.v.want_people("x", true);
+    let still = Rgb::filled(1280, 720, 80);
+    let looks = || sv(&r.v, "a").people.lock().unwrap().looks;
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    for had in 1..=FIRST_LOOKS {
+        assert!(r.v.people_due("a"), "after {} looks", had - 1);
+        feed(&r.v, "a", &still);
+        while looks() < had {
+            assert!(std::time::Instant::now() < until, "no look {had}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+    hold_people_clock(&r.v);
+    assert!(!r.v.people_due("a"));
 }
 
 #[test]
@@ -668,6 +688,7 @@ fn test_people_due_follows_the_cadence_so_a_caller_can_skip_making_the_frame() {
 }
 
 fn sent_each(r: &Ready, frames: &[(&Rgb, f64)]) -> Vec<bool> {
+    r.v.stream("a").people.lock().unwrap().looks = FIRST_LOOKS;
     frames.iter().map(|(frame, ago)| {
         feed(&r.v, "a", frame);
         let s = sv(&r.v, "a");
@@ -912,13 +933,13 @@ fn released_counter(v: &Vision) -> Arc<Mutex<u32>> {
     released
 }
 
-fn start_tidier(v: &Vision) -> (std::thread::JoinHandle<()>, mpsc::Receiver<()>) {
+fn start_tidier(v: &Vision, every: Duration) -> (std::thread::JoinHandle<()>, mpsc::Receiver<()>) {
     let (quit, stopped) = mpsc::channel();
     *v.inner.tidier.lock().unwrap() = Some(quit);
     let weak = Arc::downgrade(&v.inner);
     let (done, finished) = mpsc::channel();
     let thread = std::thread::spawn(move || {
-        tidy_loop(weak, stopped);
+        tidy_loop(weak, stopped, every);
         done.send(()).unwrap();
     });
     (thread, finished)
@@ -928,7 +949,7 @@ fn start_tidier(v: &Vision) -> (std::thread::JoinHandle<()>, mpsc::Receiver<()>)
 fn test_shutdown_interrupts_the_tidy_wait() {
     for waiting in [false, true] {
         let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
-        let (thread, finished) = start_tidier(&v);
+        let (thread, finished) = start_tidier(&v, Duration::from_secs_f64(TIDY_EVERY_S));
         if waiting {
             assert_eq!(finished.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
         }
@@ -941,7 +962,7 @@ fn test_shutdown_interrupts_the_tidy_wait() {
 #[test]
 fn test_dropping_the_service_interrupts_the_tidy_wait() {
     let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
-    let (thread, finished) = start_tidier(&v);
+    let (thread, finished) = start_tidier(&v, Duration::from_secs_f64(TIDY_EVERY_S));
     assert_eq!(finished.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
     drop(v);
     finished.recv_timeout(Duration::from_secs(1)).expect("the tidier must not keep the service alive");
@@ -961,9 +982,10 @@ fn test_the_tidy_deadline_still_closes_unused_models() {
     v.inner.streams.lock().unwrap().insert("a".into(), stream);
     let (released, freed) = mpsc::channel();
     *v.inner.give_back.lock().unwrap() = Box::new(move || released.send(()).unwrap());
-    let (thread, finished) = start_tidier(&v);
+    assert_eq!(TIDY_EVERY_S, 2.0);
+    let (thread, finished) = start_tidier(&v, Duration::from_millis(200));
     assert_eq!(freed.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
-    freed.recv_timeout(Duration::from_secs_f64(TIDY_EVERY_S + 1.0)).expect("unused models close at the tidy deadline");
+    freed.recv_timeout(Duration::from_millis(1200)).expect("unused models close at the tidy deadline");
     assert_eq!(backend.closed(), ["segmenter"]);
     v.shutdown();
     finished.recv_timeout(Duration::from_secs(1)).unwrap();
@@ -2057,6 +2079,7 @@ fn someone_still_and_turned_away_costs_a_pose_run_a_second_at_the_lightest_level
     r.v.want_people("Auto framing", true);
     r.v.want_heads("Auto framing", true);
     r.v.fake_clock();
+    r.v.stream("a").people.lock().unwrap().looks = FIRST_LOOKS;
     let still = Rgb::filled(1280, 720, 80);
     let (mut sent, mut posed_at) = (0, Vec::new());
     for _ in 0..300 {

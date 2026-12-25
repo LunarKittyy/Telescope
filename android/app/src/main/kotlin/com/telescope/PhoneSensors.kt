@@ -9,15 +9,18 @@ import android.os.Handler
 import android.os.HandlerThread
 import kotlin.math.sqrt
 
-// The phone's motion and light sensors for /v1/sensors. A sensor is only on while some desktop asks for a kind that
-// needs it, and its events arrive on a thread of their own, so neither the main thread nor the camera waits on them.
+// The phone's motion and light sensors, for /v1/sensors, Preview's level and the stream's coarse direction. A sensor is only on
+// while one of them needs it, at 5 Hz for the direction alone, and its events arrive on a thread of their own.
 class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed {
     // The streaming camera, for turning gravity into the picture's roll and pitch.
     data class Lens(val id: String, val facing: String, val sensorOrientation: Int)
 
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager?
     private val lock = Any()
-    private val use = SensorUse(::register, ::unregister)
+    private val use = SensorUse(::tune, ::tune)
+    private val periods = mutableMapOf<Int, Int>()  // type: the period it's registered at
+    private var coarse: CoarseOrientation? = null
+    private var onDirection: (Int) -> Unit = {}
     private val readings = mutableMapOf<Int, SensorValue>()
     private var seq = 0L
     private var thread: HandlerThread? = null
@@ -28,6 +31,10 @@ class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed
             val type = event.sensor.type
             var values = event.values.copyOf()
             if (type == Sensor.TYPE_GAME_ROTATION_VECTOR) values = quaternion(values)
+            val turned = synchronized(lock) {
+                if (type == directionType) coarse?.feed(values, type == Sensor.TYPE_ACCELEROMETER, event.timestamp / 1_000_000L) else null
+            }
+            turned?.let(onDirection)
             synchronized(lock) {
                 if (!use.inUse(type)) return  // one last event after it was let go
                 if (type == Sensor.TYPE_ACCELEROMETER) {
@@ -42,6 +49,21 @@ class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed
     }
 
     private fun has(type: Int): Boolean = manager?.getDefaultSensor(type) != null
+
+    // Gravity, or the accelerometer on a phone without it or with only a costly stand-in
+    private val directionType: Int by lazy {
+        val gravity = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+        if (gravity == null || CoarseOrientation.isSoftware(gravity.vendor) && has(Sensor.TYPE_ACCELEROMETER)) Sensor.TYPE_ACCELEROMETER else Sensor.TYPE_GRAVITY
+    }
+
+    // Reports how the phone is held, in quarter turns, until stopAll(); asking again starts over
+    fun watchDirection(onChanged: (Int) -> Unit) {
+        synchronized(lock) {
+            onDirection = onChanged
+            coarse = CoarseOrientation()
+            tune(directionType)
+        }
+    }
 
     override fun available(): List<String> = SensorKinds.ALL.filter(::offered)
 
@@ -79,7 +101,11 @@ class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed
 
     // The stream ended: every sensor off, whatever a desktop's connection still has to say about it
     fun stopAll() {
-        synchronized(lock) { forget(use.removeAll()) }
+        synchronized(lock) {
+            coarse = null
+            forget(use.removeAll())
+            tune(directionType)
+        }
     }
 
     private fun forget(types: List<Int>) {
@@ -87,22 +113,28 @@ class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed
             readings.remove(type)
             if (type == Sensor.TYPE_ACCELEROMETER) smoothedAccel = null
         }
-        if (use.idle()) {
+    }
+
+    // Puts a sensor on at the rate it's wanted at now, or off; the thread goes with the last one
+    private fun tune(type: Int) {
+        val wanted = when {
+            use.inUse(type) -> if (type == Sensor.TYPE_LIGHT) LIGHT_US else MOTION_US
+            coarse != null && type == directionType -> COARSE_US
+            else -> null
+        }
+        if (wanted == periods[type]) return
+        val sensor = manager?.getDefaultSensor(type) ?: return
+        if (periods.remove(type) != null) manager.unregisterListener(listener, sensor)
+        if (wanted != null) {
+            val looper = (thread ?: HandlerThread("sensors").also { it.start(); thread = it }).looper
+            // Batched where the phone can: events may wait a little and come together, which lets the chip sleep between
+            val latency = when (wanted) { LIGHT_US -> LIGHT_LATENCY_US; COARSE_US -> COARSE_US; else -> MOTION_LATENCY_US }
+            manager.registerListener(listener, sensor, wanted, latency, Handler(looper))
+            periods[type] = wanted
+        } else if (periods.isEmpty()) {
             thread?.quitSafely()
             thread = null
         }
-    }
-
-    private fun register(type: Int) {
-        val sensor = manager?.getDefaultSensor(type) ?: return
-        val looper = (thread ?: HandlerThread("sensors").also { it.start(); thread = it }).looper
-        // Batched where the phone can: events may wait a little and come together, which lets the chip sleep between
-        val (period, latency) = if (type == Sensor.TYPE_LIGHT) LIGHT_US to LIGHT_LATENCY_US else MOTION_US to MOTION_LATENCY_US
-        manager.registerListener(listener, sensor, period, latency, Handler(looper))
-    }
-
-    private fun unregister(type: Int) {
-        manager?.getDefaultSensor(type)?.let { manager.unregisterListener(listener, it) }
     }
 
     override fun latest(): Map<String, SensorValue> = synchronized(lock) {
@@ -124,6 +156,7 @@ class PhoneSensors(context: Context, private val lens: () -> Lens?) : SensorFeed
 
     companion object {
         const val MOTION_US = 33_333   // about 30 a second
+        const val COARSE_US = 200_000  // 5 a second, cheap while streaming
         const val LIGHT_US = 500_000   // light only reports changes anyway; the stream sends it twice a second at most
         const val MOTION_LATENCY_US = 100_000  // a tenth of a second late at most, which the desktop's smoothing hides
         const val LIGHT_LATENCY_US = 1_000_000

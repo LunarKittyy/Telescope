@@ -11,7 +11,7 @@ use telescope_shell::{compile, input};
 
 const DOC: &str = r#"
 import { Theme, Icons, Button, IconButton, Switch, SwitchTile, Segmented, ChoiceField, Card } from "@ui-kit/ui-kit.slint";
-export { Folds } from "@ui-kit/ui-kit.slint";
+export { Folds, Answers } from "@ui-kit/ui-kit.slint";
 export component Test inherits Window {
     width: 400px;
     height: 600px;
@@ -320,4 +320,22 @@ fn a_choice_that_follows_its_parent_shows_the_parents_value_after_a_pick_the_par
     focus(&ui, "Fruit", AccessibleRole::Combobox);
     key(&ui, Key::DownArrow);
     assert_eq!(number(&ui, "dd-shown"), 1);
+}
+
+#[test]
+fn what_was_picked_shows_until_the_card_answers_with_something_else() {
+    let ui = rig();
+    let picks = [("Flip", AccessibleRole::Switch), ("Tile", AccessibleRole::Switch), ("Segments: Two", AccessibleRole::RadioButton)];
+    let on = || picks.map(|(label, role)| {
+        ElementHandle::find_by_accessible_label(&ui, label).find(|e| e.accessible_role() == Some(role)).unwrap_or_else(|| panic!("no {label}")).accessible_checked()
+    });
+    for (label, role) in picks {
+        ElementHandle::find_by_accessible_label(&ui, label).find(|e| e.accessible_role() == Some(role)).unwrap().invoke_accessible_default_action();
+    }
+    focus(&ui, "Fruit", AccessibleRole::Combobox);
+    key(&ui, Key::DownArrow);
+    assert_eq!((on(), number(&ui, "dd-shown")), ([Some(true); 3], 1));
+    ui.set_global_property("Answers", "count", Value::Number(1.0)).unwrap();
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
+    assert_eq!((on(), number(&ui, "dd-shown")), ([Some(false); 3], 0));
 }

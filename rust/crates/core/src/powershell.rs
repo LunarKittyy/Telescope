@@ -2,6 +2,16 @@
 
 use base64::Engine;
 
+/// Started from PowerShell 7, a script inherits its module path and can't load its own modules: it uses the system's.
+pub const OWN_MODULES: &str = "$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')";
+
+/// A file's SHA-256 as upper-case hex. .NET directly rather than Get-FileHash, so it doesn't depend on loading a module.
+pub const GET_SHA256: &str = r#"function Get-Sha256($path) {
+    $stream = [IO.File]::OpenRead($path)
+    try { return -join ([Security.Cryptography.SHA256]::Create().ComputeHash($stream) | ForEach-Object { $_.ToString('X2') }) }
+    finally { $stream.Dispose() }
+}"#;
+
 /// Text as base64 of UTF-16, what -EncodedCommand takes. Its characters mean nothing to PowerShell inside quotes.
 pub fn encoded(text: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>())

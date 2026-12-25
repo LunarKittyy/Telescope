@@ -31,7 +31,7 @@ Most desktops need nothing extra. Telescope makes its own microphone called **Te
 Windows needs a virtual cable to carry the sound. On the Microphone card press **Install VB-Cable**. Telescope downloads VB-Audio's own setup and opens it. Windows shows an admin prompt and VB-Audio's setup prompts you to restart. Restart, then switch the microphone off and on again in Telescope.
 
 {% <upcoming version="5.5.0"> %}
-After the admin prompt, click **Install Driver** in VB-Audio's setup and wait a few seconds for the microphone to start. You don't have to restart, unless the card still shows **VB-Cable required** after that.
+The admin prompt names **Windows PowerShell**, which opens the setup. Click **Yes**, then **Install Driver** in VB-Audio's setup and wait a few seconds for the microphone to start. You don't have to restart, unless the card still shows **VB-Cable required** after that.
 {% </upcoming> %}
 
 {% <pictures> %}

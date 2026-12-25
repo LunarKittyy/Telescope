@@ -8,6 +8,8 @@ mod netfeed;
 #[cfg(ffmpeg)]
 mod rtmp;
 mod decode_card;
+#[cfg(ffmpeg)]
+mod card_wait;
 mod cut;
 pub mod frames;
 pub mod gpu;
@@ -21,6 +23,7 @@ pub mod sound;
 #[cfg(ffmpeg)]
 pub mod vp8;
 pub mod packets;
+mod phone_draw;
 pub mod picture;
 pub mod pipeline;
 pub mod plain_jpeg;
@@ -62,6 +65,14 @@ use telescope_core::frame::Frame;
 use telescope_core::frame::PixelFormat;
 use telescope_core::media::*;
 
+/// Whether a graphics card's driver has a thread that is held for good, which a normal exit would wait for.
+pub fn driver_stopped() -> bool {
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    return card_wait::driver_stopped();
+    #[cfg(not(all(target_os = "linux", ffmpeg)))]
+    false
+}
+
 /// H.264 made with this build's encoder for tests in other crates (None where it has none): a grey square moving over a picture
 /// that changes every 6 frames, as raw packets with no delimiters.
 #[doc(hidden)]
@@ -84,6 +95,30 @@ pub fn test_h264(values: &[u8], w: u32, h: u32, gop: u32, noisy: bool) -> Option
     #[cfg(not(ffmpeg))]
     {
         let _ = (values, w, h, gop, noisy);
+        None
+    }
+}
+
+/// test_h264 without noise, in H.265.
+#[doc(hidden)]
+pub fn test_h265(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
+    #[cfg(ffmpeg)]
+    return testenc::greys(telescope_core::h264::Standard::H265, values, w, h, gop);
+    #[cfg(not(ffmpeg))]
+    {
+        let _ = (values, w, h, gop);
+        None
+    }
+}
+
+/// Sound at 48 kHz in stereo, for tests in other crates: `count` packets of AAC (or Opus) and the codec's own header. `sample` gives each sample from -1 to 1.
+#[doc(hidden)]
+pub fn test_sound(aac: bool, count: usize, sample: &dyn Fn(usize) -> f64) -> Option<(Vec<Vec<u8>>, Vec<u8>)> {
+    #[cfg(ffmpeg)]
+    return testenc::sound(aac, 2, count, sample);
+    #[cfg(not(ffmpeg))]
+    {
+        let _ = (aac, count, sample);
         None
     }
 }
@@ -112,6 +147,22 @@ fn decoder_missing(what: &str, why: Option<&str>) -> String {
         }
         Some(why) => format!("{what} decoding needs FFmpeg, which couldn't be loaded: {why}"),
         None => format!("{what} decoding isn't in this build"),
+    }
+}
+
+/// Held by a test that opens network streams, so they're closed before it is over. With the libsrt of an FFmpeg other than ours (tools/build_ffmpeg.sh)
+/// a Windows program that ends while it still has a stream open never does.
+pub struct TestStreams;
+
+impl Drop for TestStreams {
+    fn drop(&mut self) {
+        #[cfg(ffmpeg)]
+        if !netfeed::wait_until_closed(std::time::Duration::from_secs(30)) {
+            eprintln!("a network stream is still open");
+            // The normal way out would hang there and say nothing
+            #[cfg(windows)]
+            std::process::abort();
+        }
     }
 }
 
@@ -160,8 +211,10 @@ fn make_decoder(codec: Codec, options: &DecodeOptions, tap: Arc<dyn PacketTap>, 
     if ffmpeg {
         // Only our own taps hand out steps; someone else's PacketTap can't be fed from here
         let tap = arc_tap(&tap);
+        use telescope_core::h264::Standard;
         match codec {
-            Codec::H264 => return Ok(Box::new(h264::H264::new(options.hardware, tap)?)),
+            Codec::H264 => return Ok(Box::new(h264::H264::new(Standard::H264, options.hardware, tap)?)),
+            Codec::H265 => return Ok(Box::new(h264::H264::new(Standard::H265, options.hardware, tap)?)),
             Codec::Mjpeg => return Ok(Box::new(mjpeg::Mjpeg::new()?)),
             Codec::Vp8 => return Ok(Box::new(vp8::Vp8::new()?)),
             _ => {}
@@ -302,6 +355,15 @@ impl Media for FfmpegMedia {
         Err(decoder_missing("Opus", FFMPEG_WHY.get().map(String::as_str)))
     }
 
+    fn aac_decoder(&self, config: &[u8]) -> Result<Box<dyn AudioDecoder>, String> {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return Ok(Box::new(sound::Sound::aac(config)?));
+        }
+        let _ = config;
+        Err(decoder_missing("AAC", FFMPEG_WHY.get().map(String::as_str)))
+    }
+
     fn scaler(&self) -> Box<dyn Scaler> {
         Box::new(PreviewScaler::new(ffmpeg_available()))
     }
@@ -322,6 +384,19 @@ impl Media for FfmpegMedia {
         Some(frames())
     }
 
+    fn h265_on_card(&self) -> telescope_core::media::H265Card {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return h264::h265_on_card();
+        }
+        Default::default()
+    }
+
+    fn h265_again(&self) {
+        #[cfg(ffmpeg)]
+        h264::h265_again();
+    }
+
     fn decoding_status(&self) -> DecodingStatus {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
@@ -334,10 +409,20 @@ impl Media for FfmpegMedia {
         read_picture(bytes, ffmpeg_available())
     }
 
-    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
-            return Ok(Box::new(netfeed::open(stream, open, notes)?));
+            let feed = netfeed::open(stream, open, notes)?;
+            return Ok((feed.codec(), Box::new(feed)));
+        }
+        let _ = (stream, open, notes);
+        Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
+    }
+
+    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return netfeed::open_bytes(stream, open, notes);
         }
         let _ = (stream, open, notes);
         Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))

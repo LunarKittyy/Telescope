@@ -90,6 +90,8 @@ class PhoneCameraControls(
             CameraControl.ISO, CameraControl.SHUTTER -> {
                 val held = s.manualExposure || s.aeLock
                 if (auto) {
+                    // In Overdrive only the hold goes: what was set by hand before comes back after it
+                    if (s.overdrive) { if (s.aeLock) controls.apply("ae_lock", mapOf("value" to "0")); return }
                     // One half set alone is no manual exposure but stays until auto clears it
                     if (held || s.iso != null || s.shutterNs != null) controls.apply("auto")
                 } else if (!held) {
@@ -99,7 +101,7 @@ class PhoneCameraControls(
             CameraControl.WB -> {
                 val held = s.wbMode != PhoneControls.WB_MODE_AUTO || s.awbLock
                 if (auto) {
-                    if (held) controls.apply("wb_auto")
+                    if (held) if (s.overdrive) controls.apply("awb_lock", mapOf("value" to "0")) else controls.apply("wb_auto")
                 } else if (!held) {
                     if (cam.supportsManualWB) controls.apply("wb_hold") else if (cam.supportsAwbLock) controls.apply("awb_lock", mapOf("value" to "1"))
                 }
@@ -108,7 +110,8 @@ class PhoneCameraControls(
                 val isAuto = s.focusMode == "continuous" && !s.afLock
                 val manualOrLock = s.focusMode == "manual" || s.afLock
                 if (auto) {
-                    if (!isAuto) controls.apply("focus_mode", mapOf("value" to "continuous"))
+                    if (s.overdrive && s.afLock) controls.apply("af_lock", mapOf("value" to "0"))
+                    else if (!isAuto) controls.apply("focus_mode", mapOf("value" to "continuous"))
                 } else if (!manualOrLock) {
                     if (cam.supportsManualFocus) freezeFocus(s.lensFocus ?: s.focusDistance) else if (cam.supportsAfLock) controls.apply("af_lock", mapOf("value" to "1"))
                 }

@@ -1,6 +1,6 @@
 //! Fetching VB-Audio Virtual Cable and opening its setup. VB-Cable isn't part of
 //! Telescope: its readme doesn't allow putting it inside another setup without VB-Audio's agreement, so their setup
-//! runs as it is, with its own windows, and the person installing it sees whose it is first.
+//! runs as it is, with its own windows, and the card says whose it is before anything is fetched.
 
 use ring::digest::{Context, SHA256};
 use std::io::Read;
@@ -8,35 +8,32 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, SystemTime};
+use telescope_core::admin_start::{self, NotStarted};
 use telescope_core::i18n::tr;
 
 pub const VB_CABLE_URL: &str = "https://vb-audio.com/Cable/";
 /// The pack VB-Audio's page links, pinned: a newer one fails the check and the card goes back to the link above.
 pub const VB_CABLE_PACK_URL: &str = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip";
 pub const VB_CABLE_PACK_SHA256: &str = "b950e39f01af1d04ea623c8f6d8eb9b6ea5c477c637295fabf20631c85116bfb";
-/// Signed by Vincent Burel, so UAC names VB-Audio's author.
+/// The setup in the pack. It reads the driver files beside it.
 pub const VB_CABLE_SETUP: &str = "VBCABLE_Setup_x64.exe";
-pub const VB_CABLE_SETUP_SHA256: &str = "734c35dfa6d98f48782a451633ceb471166ec70d60482fd89a1123d0ee3c4f41";
 // What VB-Audio asks anyone passing VB-Cable on to say (the pack's readme.txt)
 pub const VB_CABLE_ORIGIN: &str = "The origin of VB-CABLE : www.vb-cable.com.";
 pub const VB_CABLE_DONATIONWARE: &str = "VB-CABLE is a donationware, all participations are welcome.";
-/// ERROR_CANCELLED: no to the UAC prompt.
-pub const ERROR_CANCELLED: i32 = 1223;
 const PACK: &str = "VBCABLE_Driver_Pack.zip";
 /// The pack is a few MB; anything far bigger isn't it.
 const MAX_PACK: u64 = 64 << 20;
 
-/// What the pack and its setup have to hash to, and how big the pack may be (tests pin their own).
+/// What the pack has to hash to and how big it may be (tests pin their own).
 #[derive(Clone, Debug)]
 pub struct Pins {
     pub pack_sha256: String,
-    pub setup_sha256: String,
     pub max_pack: u64,
 }
 
 impl Default for Pins {
     fn default() -> Self {
-        Pins { pack_sha256: VB_CABLE_PACK_SHA256.into(), setup_sha256: VB_CABLE_SETUP_SHA256.into(), max_pack: MAX_PACK }
+        Pins { pack_sha256: VB_CABLE_PACK_SHA256.into(), max_pack: MAX_PACK }
     }
 }
 
@@ -102,11 +99,6 @@ fn sha256(path: &Path) -> std::io::Result<String> {
     Ok(ctx.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// A flat pack: anything with a folder in its name, or hidden, isn't what was checked, so it's left out.
-fn flat_name(name: &str) -> bool {
-    !name.contains(['/', '\\']) && !name.starts_with('.') && !name.is_empty() && name != ".."
-}
-
 /// An earlier try's folder, each a few MB. Only ones a day old: a newer one's setup may still be open.
 fn clear_old_tries(temp: &Path) {
     let Ok(entries) = std::fs::read_dir(temp) else { return };
@@ -119,6 +111,14 @@ fn clear_old_tries(temp: &Path) {
         if old {
             let _ = std::fs::remove_dir_all(entry.path());
         }
+    }
+}
+
+/// Deletes a pack and the folder it was downloaded into: the setup runs from a copy, and another try downloads it again.
+pub fn clear(pack: &Path) {
+    let _ = std::fs::remove_file(pack);
+    if let Some(folder) = pack.parent() {
+        let _ = std::fs::remove_dir(folder);
     }
 }
 
@@ -156,8 +156,8 @@ fn pieces(url: &'static str, fetch: Fetch) -> mpsc::Receiver<Result<Vec<u8>, Fet
     pieces
 }
 
-/// Fetches VB-Audio's pack and unpacks it; the setup's path, or why not. folder None makes a fresh one in temp, which is gone again without a setup to
-/// open. Setting stop ends it at once.
+/// Fetches VB-Audio's pack: its path, or why not. folder None makes a fresh one in temp, which is gone again without a pack to open. Setting stop
+/// ends it at once.
 pub fn download_vb_cable(folder: Option<&Path>, temp: &Path, fetch: Fetch, pins: &Pins, stop: &AtomicBool) -> Result<PathBuf, String> {
     if let Some(folder) = folder {
         return download_into(folder, fetch, pins, stop);
@@ -167,11 +167,11 @@ pub fn download_vb_cable(folder: Option<&Path>, temp: &Path, fetch: Fetch, pins:
         log::warn!("VB-Cable download: {e}");
         tr("Couldn't download VB-Cable. Try again, or get it from their site.")
     })?;
-    let setup = download_into(&folder, fetch, pins, stop);
-    if setup.is_err() || stop.load(Ordering::SeqCst) {
+    let pack = download_into(&folder, fetch, pins, stop);
+    if pack.is_err() || stop.load(Ordering::SeqCst) {
         let _ = std::fs::remove_dir_all(&folder);
     }
-    setup
+    pack
 }
 
 fn download_into(folder: &Path, fetch: Fetch, pins: &Pins, stop: &AtomicBool) -> Result<PathBuf, String> {
@@ -211,114 +211,37 @@ fn download_into(folder: &Path, fetch: Fetch, pins: &Pins, stop: &AtomicBool) ->
     if sha256(&pack).ok().as_deref() != Some(pins.pack_sha256.as_str()) {
         return Err(tr("VB-Audio's download has changed since this version of Telescope. Get it from their site instead."));
     }
-    let unpacked = (|| -> Result<(), String> {
-        let mut z = zip::ZipArchive::new(std::fs::File::open(&pack).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-        for i in 0..z.len() {
-            let mut entry = z.by_index(i).map_err(|e| e.to_string())?;
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            if !flat_name(&name) || entry.is_dir() {
-                continue;
-            }
-            let mut out = std::fs::File::create(folder.join(&name)).map_err(|e| e.to_string())?;
-            std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
-        }
-        Ok(())
-    })();
-    if let Err(e) = unpacked {
-        log::warn!("VB-Cable unpack: {e}");
-        return Err(tr("Couldn't unpack VB-Cable. Try again, or get it from their site."));
-    }
-    let setup = folder.join(VB_CABLE_SETUP);
-    if !setup.exists() {
-        return Err(tr("VB-Audio's download no longer has the setup file. Get it from their site instead."));
-    }
-    Ok(setup)
+    Ok(pack)
 }
 
-/// The setup runs as admin and reads the files beside it (and Windows looks there for DLLs), so the whole folder has
-/// to be the pinned pack's files and nothing else, not just the setup.
-fn folder_is_the_pack(folder: &Path, pins: &Pins) -> bool {
-    let check = || -> Result<bool, String> {
-        let pack = folder.join(PACK);
-        if sha256(&pack).map_err(|e| e.to_string())? != pins.pack_sha256 {
-            return Ok(false);
-        }
-        let mut z = zip::ZipArchive::new(std::fs::File::open(&pack).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-        let mut wanted = std::collections::BTreeMap::new();
-        for i in 0..z.len() {
-            let mut entry = z.by_index(i).map_err(|e| e.to_string())?;
-            let name = entry.name().map_err(|e| e.to_string())?.to_string();
-            if flat_name(&name) && !entry.is_dir() {
-                let mut data = Vec::new();
-                entry.read_to_end(&mut data).map_err(|e| e.to_string())?;
-                wanted.insert(name, data);
-            }
-        }
-        let mut present: Vec<String> = std::fs::read_dir(folder).map_err(|e| e.to_string())?
-            .flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-        present.sort();
-        let mut expected: Vec<String> = wanted.keys().cloned().chain([PACK.to_string()]).collect();
-        expected.sort();
-        expected.dedup();
-        if present != expected {
-            return Ok(false);
-        }
-        Ok(wanted.iter().all(|(name, data)| std::fs::read(folder.join(name)).is_ok_and(|d| &d == data)))
-    };
-    check().unwrap_or(false)
-}
+/// Starts the setup in a pack as admin.
+pub type Start<'a> = &'a dyn Fn(&admin_start::Download) -> Result<(), NotStarted>;
 
-/// Opens a program with a ShellExecute verb in a folder; the Windows error code when it can't.
-pub type Start<'a> = &'a dyn Fn(&Path, &str, &Path) -> Result<(), i32>;
-
-/// Opens VB-Audio's setup as admin, after checking it and everything beside it once more; "" once it's open, else why
-/// not.
-pub fn run_vb_cable_setup(setup: &Path, start: Start, pins: &Pins) -> String {
-    let folder = setup.parent().unwrap_or(Path::new("."));
-    if sha256(setup).ok().as_deref() != Some(pins.setup_sha256.as_str()) || !folder_is_the_pack(folder, pins) {
-        return tr("VB-Cable's setup file changed after the check. Telescope didn't open it.");
+/// Opens VB-Audio's setup as admin out of a checked copy of the pack; "" once it's open, else why not.
+pub fn run_vb_cable_setup(pack: &Path, start: Start, pins: &Pins) -> String {
+    let changed = || tr("VB-Cable's setup file changed after the check. Telescope didn't open it.");
+    // The copy is what counts, this only saves an admin prompt
+    if sha256(pack).ok().as_deref() != Some(pins.pack_sha256.as_str()) {
+        return changed();
     }
-    // the setup's own folder, wherever it looks for its files
-    match start(setup, "runas", folder) {
+    match start(&admin_start::Download { file: pack, sha256: &pins.pack_sha256, program: Some(VB_CABLE_SETUP), args: "" }) {
         Ok(()) => String::new(),
-        Err(ERROR_CANCELLED) => tr("Windows didn't get permission to install VB-Cable."),
-        Err(code) => {
-            log::warn!("VB-Cable setup: Windows error {code}");
+        Err(NotStarted::Refused) => tr("Windows didn't get permission to install VB-Cable."),
+        Err(NotStarted::Changed) => changed(),
+        Err(NotStarted::Failed(code)) => {
+            log::warn!("VB-Cable setup: error {code}");
             tr("Couldn't open VB-Cable's setup. Try again, or get it from their site.")
         }
     }
-}
-
-/// ShellExecuteW: with "runas", UAC asks for the setup itself.
-#[cfg(windows)]
-pub fn start_as_admin(program: &Path, verb: &str, folder: &Path) -> Result<(), i32> {
-    telescope_core::shell_start::shell_start(verb, program, None, Some(folder), true)
-}
-
-#[cfg(not(windows))]
-pub fn start_as_admin(_program: &Path, _verb: &str, _folder: &Path) -> Result<(), i32> {
-    Err(50) // ERROR_NOT_SUPPORTED: only Windows has VB-Cable's setup
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
     use std::cell::RefCell;
-    use std::io::Write;
-
-    pub fn pack(files: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        for (name, data) in files {
-            z.start_file(*name, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).unwrap();
-            z.write_all(data).unwrap();
-        }
-        z.finish().unwrap().into_inner()
-    }
-
-    const SETUP: &[u8] = b"VB-Audio's setup";
 
     fn good() -> Vec<u8> {
-        pack(&[(VB_CABLE_SETUP, SETUP), ("vbMmeCable64_win10.inf", b"inf"), ("readme.txt", b"hi")])
+        b"VB-Audio's pack".to_vec()
     }
 
     fn hex(data: &[u8]) -> String {
@@ -327,7 +250,7 @@ pub(crate) mod tests {
 
     /// The fake pack pinned the way the real one is.
     fn pinned(pack: &[u8]) -> Pins {
-        Pins { pack_sha256: hex(pack), setup_sha256: hex(SETUP), max_pack: MAX_PACK }
+        Pins { pack_sha256: hex(pack), max_pack: MAX_PACK }
     }
 
     type Seen = Arc<std::sync::Mutex<Vec<String>>>;
@@ -351,42 +274,28 @@ pub(crate) mod tests {
         d
     }
 
-    fn unpacked(dir: &Path) -> PathBuf {
+    fn downloaded(dir: &Path) -> PathBuf {
         let seen = Seen::default();
-        let setup = download(Some(dir), dir, serving(good(), &seen), &pinned(&good()));
-        setup.unwrap()
+        download(Some(dir), dir, serving(good(), &seen), &pinned(&good())).unwrap()
     }
 
     #[test]
-    fn the_pack_comes_from_vb_audio_and_unpacks_next_to_its_setup() {
+    fn the_pack_comes_from_vb_audio() {
         let dir = scratch("pack");
         let seen = Seen::default();
-        let setup = download(Some(&dir), &dir, serving(good(), &seen), &pinned(&good())).unwrap();
+        let pack = download(Some(&dir), &dir, serving(good(), &seen), &pinned(&good())).unwrap();
         assert_eq!(*seen.lock().unwrap(), vec!["https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip".to_string()]);
-        assert!(setup == dir.join("VBCABLE_Setup_x64.exe") && std::fs::read(&setup).unwrap() == SETUP);
-        assert!(dir.join("vbMmeCable64_win10.inf").exists()); // the setup needs the driver files beside it
+        assert!(pack.starts_with(&dir) && std::fs::read(&pack).unwrap() == good());
     }
 
     #[test]
-    fn a_changed_pack_isnt_unpacked() {
+    fn a_changed_pack_isnt_used() {
         let dir = scratch("changed");
         let seen = Seen::default();
         let mut changed = good();
         changed.push(b'x');
         let err = download(Some(&dir), &dir, serving(changed, &seen), &pinned(&good())).unwrap_err();
         assert!(err.contains("changed"));
-        assert!(!dir.join("VBCABLE_Setup_x64.exe").exists());
-    }
-
-    #[test]
-    fn paths_in_the_pack_stay_in_its_folder() {
-        let dir = scratch("paths");
-        let evil = pack(&[(VB_CABLE_SETUP, SETUP), ("../escape.exe", b"x"), ("sub/dir.dll", b"x")]);
-        let folder = dir.join("pack");
-        std::fs::create_dir(&folder).unwrap();
-        let seen = Seen::default();
-        download(Some(&folder), &dir, serving(evil.clone(), &seen), &pinned(&evil)).unwrap();
-        assert!(!dir.join("escape.exe").exists() && !folder.join("sub").exists());
     }
 
     fn failing(e: fn() -> FetchError) -> Fetch {
@@ -427,48 +336,30 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_setup_opens_as_admin_only_when_its_hash_still_matches() {
+    fn the_setup_starts_as_admin_from_the_pack_with_the_pinned_hash() {
         let dir = scratch("admin");
-        let setup = unpacked(&dir);
+        let pack = downloaded(&dir);
         let calls = RefCell::new(Vec::new());
-        let start = |p: &Path, verb: &str, cwd: &Path| {
-            calls.borrow_mut().push((p.to_path_buf(), verb.to_string(), cwd.to_path_buf()));
+        let start = |d: &admin_start::Download| {
+            // Whatever the file holds by now, the copy has to be the pack that was pinned
+            std::fs::write(d.file, b"another file").unwrap();
+            calls.borrow_mut().push((d.file.to_path_buf(), d.sha256.to_string(), d.program.map(String::from)));
             Ok(())
         };
-        assert_eq!(run_vb_cable_setup(&setup, &start, &pinned(&good())), "");
-        assert_eq!(*calls.borrow(), vec![(setup.clone(), "runas".to_string(), dir.clone())]);
-        std::fs::write(&setup, b"swapped after the check").unwrap();
-        assert!(run_vb_cable_setup(&setup, &start, &pinned(&good())).contains("changed"));
-        assert_eq!(calls.borrow().len(), 1);
+        assert_eq!(run_vb_cable_setup(&pack, &start, &pinned(&good())), "");
+        assert_eq!(*calls.borrow(), vec![(pack.clone(), hex(&good()), Some("VBCABLE_Setup_x64.exe".to_string()))]);
+        assert!(run_vb_cable_setup(&pack, &start, &pinned(&good())).contains("changed"));
+        assert_eq!(calls.borrow().len(), 1, "no admin prompt for a file that's already another one");
     }
 
     #[test]
-    fn nothing_runs_as_admin_from_a_folder_someone_changed() {
-        let tampers: [fn(&Path); 3] = [
-            |f| std::fs::write(f.join("version.dll"), b"planted").unwrap(), // Windows looks beside the exe for DLLs
-            |f| std::fs::write(f.join("vbMmeCable64_win10.inf"), b"swapped").unwrap(),
-            |f| std::fs::remove_file(f.join("readme.txt")).unwrap(),
-        ];
-        for (i, tamper) in tampers.iter().enumerate() {
-            let dir = scratch(&format!("tamper{i}"));
-            let setup = unpacked(&dir);
-            tamper(&dir);
-            let calls = RefCell::new(0);
-            let start = |_: &Path, _: &str, _: &Path| {
-                *calls.borrow_mut() += 1;
-                Ok(())
-            };
-            assert!(run_vb_cable_setup(&setup, &start, &pinned(&good())).contains("changed"));
-            assert_eq!(*calls.borrow(), 0);
-        }
-    }
-
-    #[test]
-    fn saying_no_to_uac_is_reported_plainly() {
+    fn a_setup_that_didnt_start_says_why() {
         let dir = scratch("uac");
-        let setup = unpacked(&dir);
-        assert_eq!(run_vb_cable_setup(&setup, &|_, _, _| Err(ERROR_CANCELLED), &pinned(&good())),
-                   "Windows didn't get permission to install VB-Cable.");
+        let pack = downloaded(&dir);
+        let says = |why: NotStarted| run_vb_cable_setup(&pack, &|_| Err(why), &pinned(&good()));
+        assert_eq!(says(NotStarted::Refused), "Windows didn't get permission to install VB-Cable.");
+        assert!(says(NotStarted::Changed).contains("changed after the check"));
+        assert!(says(NotStarted::Failed(5)).contains("Couldn't open"));
     }
 
     #[cfg(unix)] // a folder can't be opened as a file to age it
@@ -485,26 +376,8 @@ pub(crate) mod tests {
         let keep = temp.join("something-else");
         std::fs::create_dir(&keep).unwrap();
         let seen = Seen::default();
-        let setup = download(None, &temp, serving(good(), &seen), &pinned(&good())).unwrap();
-        assert_eq!(setup.parent().unwrap().parent().unwrap(), temp);
+        let pack = download(None, &temp, serving(good(), &seen), &pinned(&good())).unwrap();
+        assert_eq!(pack.parent().unwrap().parent().unwrap(), temp);
         assert!(!old.exists() && keep.exists() && recent.exists());
-    }
-
-    #[test]
-    fn a_hidden_file_in_the_pack_isn_t_unpacked_and_one_planted_later_blocks_the_setup() {
-        let dir = scratch("hidden");
-        let p = pack(&[(VB_CABLE_SETUP, SETUP), ("readme.txt", b"hi"), (".hidden", b"x")]);
-        let seen = Seen::default();
-        let setup = download(Some(&dir), &dir, serving(p.clone(), &seen), &pinned(&p)).unwrap();
-        assert!(!dir.join(".hidden").exists());
-        let calls = RefCell::new(0);
-        let start = |_: &Path, _: &str, _: &Path| {
-            *calls.borrow_mut() += 1;
-            Ok(())
-        };
-        assert_eq!(run_vb_cable_setup(&setup, &start, &pinned(&p)), "");
-        std::fs::write(dir.join(".hidden"), b"planted").unwrap();
-        assert!(run_vb_cable_setup(&setup, &start, &pinned(&p)).contains("changed"));
-        assert_eq!(*calls.borrow(), 1);
     }
 }

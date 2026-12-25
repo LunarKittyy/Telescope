@@ -38,9 +38,65 @@ pub struct LinkService {
     stills: Arc<crate::stills::Stills>,
     presence: crate::presence::Presence,
     searches: Mutex<HashMap<String, PresenceSearch>>,
+    /// What look_for found, by phone id, until a start takes it.
+    looks: Mutex<HashMap<String, Arc<Look>>>,
     /// The direct cable link (None in tests that bring their own forwards).
     #[cfg(target_os = "linux")]
     cable: Option<Arc<crate::aoa::Accessories>>,
+}
+
+/// How a phone can be reached, looked up ahead of its start.
+#[derive(Default)]
+struct Look {
+    /// Nothing while the check runs. Without a Resolution in it the check ended with no answer, and the start checks by itself.
+    ended: Mutex<Option<Option<(std::time::Instant, Resolution)>>>,
+    came: std::sync::Condvar,
+}
+
+/// Ends a look when it's dropped, so a check that panics doesn't leave a start waiting.
+struct Looking(Arc<Look>);
+
+impl Looking {
+    fn found(&self, answer: Option<(std::time::Instant, Resolution)>) {
+        self.0.ended.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert(answer);
+        self.0.came.notify_all();
+    }
+}
+
+impl Drop for Looking {
+    fn drop(&mut self) {
+        self.found(None);
+    }
+}
+
+/// How long a start waits for a look under way before it checks by itself.
+const LOOK_WAIT: Duration = Duration::from_secs(20);
+/// How long an answer from ahead is good for: a route can go quickly, and a phone that is away seldom comes back within one Start.
+const LOOK_READY_FOR: Duration = Duration::from_secs(5);
+const LOOK_AWAY_FOR: Duration = Duration::from_secs(30);
+
+/// Runs a check with its look in the list, for a start to wait for.
+fn look_ahead(looks: &Mutex<HashMap<String, Arc<Look>>>, id: &str, check: impl FnOnce() -> Resolution) {
+    let look = Arc::new(Look::default());
+    looks.lock().unwrap().insert(id.to_string(), look.clone());
+    let looking = Looking(look);
+    let found = check();
+    looking.found(Some((std::time::Instant::now(), found)));
+}
+
+/// The answer from ahead for this phone, taken once. None: check now.
+fn looked(looks: &Mutex<HashMap<String, Arc<Look>>>, id: &str) -> Option<Resolution> {
+    let look = looks.lock().unwrap().remove(id)?;
+    look.take()
+}
+
+impl Look {
+    fn take(&self) -> Option<Resolution> {
+        let waited = self.came.wait_timeout_while(self.ended.lock().unwrap(), LOOK_WAIT, |ended| ended.is_none());
+        let (at, found) = waited.unwrap().0.take()??;
+        let good_for = if found.status == PhoneStatus::Ready { LOOK_READY_FOR } else { LOOK_AWAY_FOR };
+        (at.elapsed() < good_for).then_some(found)
+    }
 }
 
 #[derive(Default)]
@@ -132,7 +188,7 @@ impl LinkService {
         let tunnels = Arc::new(tunnels);
         let shared = Shared::new(tunnels.clone());
         LinkService { lan: Arc::new(lan), tunnels, sensors: Arc::new(SensorHub::new(|_| {})), models: Mutex::default(), shared, stills: Arc::default(),
-                      presence: crate::presence::Presence::start(), searches: Mutex::default(),
+                      presence: crate::presence::Presence::start(), searches: Mutex::default(), looks: Mutex::default(),
                       #[cfg(target_os = "linux")]
                       cable: None }
     }
@@ -404,7 +460,8 @@ impl Link for LinkService {
         let cable = self.cable.clone().filter(|c| c.linked(serial)).ok_or(Unreachable)?;
         let forward = crate::net_pair::CableForward::open(self.tunnels.clone(), serial).ok_or(Unreachable)?;
         let serial = serial.to_string();
-        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, computer_id, computer_name, Box::new(move || cable.linked(&serial)))?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&hello.phone_id) };
+        Ok(Arc::new(crate::net_pair::ask_over_cable(forward, hello, &us, Box::new(move || cable.linked(&serial)))?))
     }
 
     fn presence_wake(&self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.presence.set_wake(wake); }
@@ -443,7 +500,8 @@ impl Link for LinkService {
     fn ask_to_pair(&self, phone: &telescope_core::link::FoundPhone, computer_id: &str, computer_name: &str)
                    -> Result<Arc<dyn telescope_core::link::NetworkPairing>, telescope_core::link::PairRefused> {
         let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
-        Ok(Arc::new(crate::net_pair::ask(phone, computer_id, computer_name, &addresses)?))
+        let us = crate::net_pair::Us { id: computer_id, name: computer_name, saved_token: self.presence.saved_token()(&phone.id) };
+        Ok(Arc::new(crate::net_pair::ask(phone, &us, &addresses)?))
     }
 
     fn usb_hello(&self, serial: &str) -> Option<telescope_core::link::UsbHello> {
@@ -473,12 +531,16 @@ impl Link for LinkService {
 
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         self.presence.hint();
-        Ok(Arc::new(Offer::start(computer_id, computer_name, Arc::new(Adb::system))?))
+        let offer = Offer::start(computer_id, computer_name, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn pair_over_usb(&self, computer_id: &str, computer_name: &str, hello: &telescope_core::link::UsbHello) -> Result<Arc<dyn PairingOffer>, String> {
         let only = crate::pairing::OnlyPhone { phone_id: hello.phone_id.clone(), cert_sha256: hello.cert_sha256.clone() };
-        Ok(Arc::new(Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?))
+        let offer = Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?;
+        offer.server.knows(self.presence.saved_token());
+        Ok(Arc::new(offer))
     }
 
     fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
@@ -495,11 +557,14 @@ impl Link for LinkService {
     }
 
     fn ensure_streaming(&self, phone: &PairedPhone, route: &RouteSpec, opening: Option<StreamRequest>, after_stop: bool,
-                        progress: &dyn Fn(&str)) -> Result<(), String> {
+                        progress: &dyn Fn(&str, bool)) -> Result<(), String> {
         let opening = opening.map(|r| {
             let mut body = opening_of(r.width, r.height, r.fps);
             if r.camera_off {
                 body.insert("camera".into(), "off".into());
+            }
+            if r.overdrive {
+                body.insert("overdrive".into(), "1".into());
             }
             body.insert("codec".into(), if r.h264 { "h264" } else { "mjpeg" }.into());
             body
@@ -557,7 +622,23 @@ impl Link for LinkService {
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         self.presence.hint();
         let _starting = self.tunnels.hold_off_switching();
-        self.shared.start_route(source_id, format, &|phone, pref| self.check(phone, pref))
+        self.shared.start_route(source_id, format, &|phone, pref| looked(&self.looks, &phone.id).unwrap_or_else(|| self.check(phone, pref)))
+    }
+
+    fn look_for(&self, source_id: &str) {
+        let (phone, preference) = {
+            let c = self.shared.conn();
+            (c.phone(Some(source_id)).cloned(), c.route_pref)
+        };
+        let Some(phone) = phone else { return };
+        look_ahead(&self.looks, &phone.id, || {
+            let _starting = self.tunnels.hold_off_switching();
+            self.check(&phone, preference)
+        });
+    }
+
+    fn forget_looks(&self) {
+        self.looks.lock().unwrap().clear();
     }
 
     fn session_target(&self, source_id: Option<&str>) -> Option<(PairedPhone, RouteSpec)> {
@@ -618,6 +699,10 @@ impl Link for LinkService {
 
     fn source_name(&self, source_id: &str) -> Option<String> {
         self.shared.conn().source_names.get(source_id).cloned()
+    }
+
+    fn source_colour(&self, source_id: &str) -> Option<String> {
+        self.shared.conn().source_colours.get(source_id).cloned()
     }
 
     fn source_hidden(&self, source_id: &str) -> bool {
@@ -696,7 +781,7 @@ impl PhoneSession for Session {
     fn start(&self, r: StreamRequest) -> Result<(), String> {
         let opening = opening_of(r.width, r.height, r.fps);
         with_session(Some(&self.auth), Some(&self.route), &*self.tunnels, |client| {
-            connection::ensure_streaming(client.map(|c| c as &dyn SessionCtl), Some(&opening), false, &|_| {}, &RealPace)
+            connection::ensure_streaming(client.map(|c| c as &dyn SessionCtl), Some(&opening), false, &|_, _| {}, &RealPace)
         })
     }
 
@@ -1111,6 +1196,26 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_phone_that_scans_the_code_again_hears_who_this_is() {
+        let link = LinkService::with_discovery(LanDiscovery::default());
+        let saved = |token: &str| PairedPhone { id: "phone-1".into(), name: "Phone".into(), token: token.into(), ips: vec![], active_ip: None, cert_sha256: String::new() };
+        link.configure_presence("computer", "5.5.0", &[saved("old-token")]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        let new = crate::util::sha256_hex(offer.server.offer.token.as_bytes());
+        let proof = crate::util::same_pairing_proof("old-token", "phone-1", &"ab".repeat(32), "computer", &new);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+        // The new token is saved by the time a phone that missed the answer asks again
+        link.configure_presence("computer", "5.5.0", &[saved(&offer.server.offer.token)]);
+        assert!(post_offer(&offer).ends_with(&format!(r#"{{"ok":true,"proof":"{proof}"}}"#)));
+
+        link.configure_presence("computer", "5.5.0", &[]);
+        let offer = Offer::start_on("computer", "desk", None, Arc::new(Adb::system)).unwrap();
+        offer.server.knows(link.presence.saved_token());
+        assert!(post_offer(&offer).ends_with(r#"{"ok":true}"#));
+    }
+
+    #[test]
     fn a_phone_pairs_through_the_offer() {
         let link = LinkService::with_discovery(LanDiscovery::default());
         let offer = link.pair("computer", "desk").unwrap();
@@ -1251,7 +1356,7 @@ mod tests {
         link.shared.conn().on_phone_paired(phone.clone(), |_| false);
         let usb = RouteSpec::Usb { serial: "serial-1".into() };
         let ready = Resolution { route: Some(usb.clone()), ..Resolution::new(PhoneStatus::Ready) };
-        let format = crate::connection::StreamFormat { h264: true };
+        let format = crate::connection::StreamFormat { h264: true, fixed: false };
         let target = link.shared.start_route(Some("p"), format, &|_, _| ready.clone()).unwrap();
         let session = link.session(&phone, &usb, VIDEO_H264, None).unwrap();
         assert_eq!(session.video_url, target.video_url);
@@ -1327,5 +1432,54 @@ mod tests {
         shared.conn().on_phone_paired(phone, |_| false);
         assert_eq!(shared.session_target(Some("p")), None);
         assert_eq!(server.seen.lock().unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod look_tests {
+    use super::*;
+
+    #[test]
+    fn a_start_takes_an_answer_from_ahead_once_and_never_an_old_one() {
+        let found = |status, ago| Look { ended: Mutex::new(Some(std::time::Instant::now().checked_sub(ago).map(|at| (at, Resolution::new(status))))), ..Look::default() };
+        assert_eq!(found(PhoneStatus::Unreachable, Duration::from_secs(10)).take().map(|r| r.status), Some(PhoneStatus::Unreachable));
+        assert!(found(PhoneStatus::Ready, Duration::from_secs(10)).take().is_none(), "a route can be gone by then");
+        assert!(found(PhoneStatus::Unreachable, Duration::from_secs(40)).take().is_none());
+        let looks = Mutex::default();
+        look_ahead(&looks, "a", || Resolution::new(PhoneStatus::Ready));
+        assert_eq!(looked(&looks, "a").map(|r| r.status), Some(PhoneStatus::Ready));
+        assert!(looked(&looks, "a").is_none(), "only once");
+    }
+
+    /// Looks for "a" on a thread with this check, and what a start gets that comes while it runs, with how long it waited.
+    fn start_meanwhile(check: fn() -> Resolution) -> (Option<PhoneStatus>, Duration) {
+        let looks = Arc::<Mutex<HashMap<String, Arc<Look>>>>::default();
+        let (others, (go, gone)) = (looks.clone(), std::sync::mpsc::channel());
+        let ahead = std::thread::spawn(move || {
+            look_ahead(&others, "a", || {
+                go.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(50));
+                check()
+            });
+        });
+        gone.recv().unwrap();
+        let since = std::time::Instant::now();
+        let answer = looked(&looks, "a").map(|r| r.status);
+        let _ = ahead.join();
+        (answer, since.elapsed())
+    }
+
+    #[test]
+    fn a_start_waits_for_a_check_under_way() {
+        assert_eq!(start_meanwhile(|| Resolution::new(PhoneStatus::Ready)).0, Some(PhoneStatus::Ready));
+    }
+
+    #[test]
+    fn a_check_that_panics_or_never_began_leaves_no_start_waiting() {
+        let (answer, waited) = start_meanwhile(|| panic!("the check broke"));
+        assert!(answer.is_none() && waited < LOOK_WAIT / 4, "waited {waited:?}");
+        // A thread that couldn't be started has put nothing in the list
+        let since = std::time::Instant::now();
+        assert!(looked(&Mutex::default(), "a").is_none() && since.elapsed() < LOOK_WAIT / 4);
     }
 }

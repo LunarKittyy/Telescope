@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PickKind, PreviewLayer, RequestId, Shape};
 use telescope_core::i18n::{n_, tr, trn, Fields};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -803,6 +803,14 @@ impl Plugin for PhototrapPlugin {
         }
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.armed.into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
+        self.arm(host, on);
+    }
+
     fn card(&mut self) -> Option<CardSpec> {
         let props = json!({"switch-name": tr("Armed"), "switch-help": tr(SWITCH_TIP), "draw-text": tr("Draw zone"), "draw-tip": tr(DRAW_TIP),
                            "clear-text": tr("Clear zones"), "clear-tip": tr(CLEAR_TIP), "active": self.paired.on(), "armed": self.armed,
@@ -871,6 +879,20 @@ impl Plugin for PhototrapPlugin {
             _ => {}
         }
         self.keep(&*host);
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        match saved["zones"].as_array().map_or(0, Vec::len) {
+            0 => tr("No zones"),
+            zones => trn("{n} zone", "{n} zones", zones as i64),
+        }
+    }
+
+    /// A preset without zones leaves the ones that are drawn.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        if let (None, Some(now)) = (saved.get("zones"), now.as_object_mut()) {
+            now.retain(|key, _| key != "zones" && key != "turn");
+        }
     }
 
     /// Armed isn't saved, so a restart never starts taking photos.

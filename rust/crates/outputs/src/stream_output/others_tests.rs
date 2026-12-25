@@ -93,8 +93,15 @@ impl Room {
         (0..seconds).for_each(|_| self.second());
     }
 
-    fn count(&self) -> Option<u32> {
-        self.host.events.iter().rev().find_map(|e| if let Event::CamerasLightened { count } = e { Some(*count) } else { None })
+    /// The phones said to be lighter for the main one's sake.
+    fn told(&self) -> Vec<&str> {
+        let mut told = std::collections::BTreeSet::new();
+        for e in &self.host.events {
+            if let Event::CameraSizeTrimmed { source_id, trimmed, for_main, .. } = e {
+                if *trimmed && *for_main { told.insert(source_id.as_str()); } else { told.remove(source_id.as_str()); }
+            }
+        }
+        told.into_iter().collect()
     }
 }
 
@@ -107,7 +114,7 @@ fn a_computer_that_carries_two_of_four_keeps_the_main_camera_as_it_is() {
     assert!(room.changes.iter().all(|c| c.1 != "a" && c.2 == LOWEST), "{:?}", room.changes);
     assert!(room.changes.last().unwrap().0 < 40, "{:?}", room.changes);
     assert!(room.changes.windows(2).all(|w| w[0].0 < w[1].0), "never two at once: {:?}", room.changes);
-    assert_eq!(room.count(), Some(room.changes.len() as u32));
+    assert_eq!(room.told().len(), room.changes.len());
     assert!(!room.host.events.iter().any(|e| matches!(e, Event::StreamSizeTrimmed { trimmed: true, .. })));
 }
 
@@ -159,7 +166,7 @@ fn they_come_back_one_by_one_when_there_is_room_and_dont_swing() {
     room.computer = 9.0;
     room.run(180);
     assert!(room.phones.iter().all(|p| p.1 == FULL), "{:?}", room.changes);
-    assert_eq!(room.count(), Some(0));
+    assert!(room.told().is_empty());
     // Ten minutes of a load that comes and goes every half minute
     let before = room.changes.len();
     for i in 0..20 {
@@ -279,4 +286,70 @@ fn the_panels_moving_on_resize_no_phone_and_the_pick_stays_saved() {
 
 fn pick_1080(room: &mut Room) {
     room.p.on_ui(&mut room.host, &UiEvent { ui: "card".into(), callback: "res-picked".into(), args: vec![json!(0)] });
+}
+
+/// Phones whose lens has 60 and 120 fps only in its slow motion mode, at 720p, each running at `fps` in it.
+fn in_slow_motion(fps: u32) -> Room {
+    let mut room = Room::of(3);
+    let mut state = room.host.phone_state.clone().unwrap();
+    (state["cameras"][0]["maxFps"], state["cameras"][0]["overdrive"]) = (json!(30), json!([{"width": 1280, "height": 720, "rates": [60, 120]}, {"width": 960, "height": 540, "rates": [60]}]));
+    (state["overdrive"], state["stream_width"], state["stream_height"]) = (json!(true), json!(1280), json!(720));
+    room.host.phone_state = Some(state.clone());
+    room.host.share("setup", "overdrive", Some(json!(true))).unwrap();
+    room.p.set_config(&json!({"resolution": "1280 x 720", "fps": fps, "overdrive": true})).unwrap();
+    room.p.stream = None;
+    room.p.on_event(&mut room.host, &Event::SharedChanged { key: OVERDRIVE.into() });
+    room.p.on_stream_start(&mut room.host, &StreamInfo { source_id: "a".into(), url: "url".into(), session: 1 });
+    room.p.forget_sizes();
+    room.p.on_phone_state(&mut room.host, &state);
+    room.phones.iter_mut().for_each(|p| (p.1, p.3) = (Level { size: (1280, 720), fps }, fps as f64));
+    room.host.calls.clear();
+    room.read = 0;
+    room
+}
+
+#[test]
+fn a_phone_in_slow_motion_is_only_asked_for_what_it_has_there() {
+    for (picked, sizes) in [(120, vec![(1280, 720)]), (60, vec![(1280, 720), (960, 540)])] {
+        let mut room = in_slow_motion(picked);
+        assert_eq!(room.p.fps(), picked);
+        room.computer = 0.2;
+        room.run(200);
+        for id in ["a", "b", "c"] {
+            assert!(room.changes.iter().any(|c| c.1 == id), "{id} wasn't made lighter: {:?}", room.changes);
+        }
+        let fast = |l: &Level| l.fps <= 30 || l.size == (1280, 720) || l.fps == 60;
+        assert!(room.changes.iter().all(|c| sizes.contains(&c.2.size) && fast(&c.2)), "{picked}: {:?}", room.changes);
+        room.computer = 9.0;
+        room.run(900);
+        assert!(room.phones.iter().all(|p| p.1 == Level { size: (1280, 720), fps: picked }), "{:?}", room.changes);
+    }
+}
+
+#[test]
+fn the_camera_a_layout_is_drawn_into_keeps_its_rate() {
+    let mut room = Room::of(3);
+    // It has no tile of its own, and the picture is drawn once for each of its frames
+    let shares = [("b".to_string(), 1.0), ("c".to_string(), 0.5)].into();
+    room.p.on_event(&mut room.host, &Event::PicturesUsed { owner: "composite".into(), into: "a".into(), shares });
+    room.computer = 1.6;
+    room.run(60);
+    assert_eq!((room.at("a"), room.at("b")), (Level { size: (640, 360), fps: 30 }, FULL), "{:?}", room.changes);
+}
+
+#[test]
+fn a_camera_behind_the_panels_keeps_its_pick_while_that_is_asked_for() {
+    let mut room = Room::of(3);
+    room.computer = 1.4;
+    room.run(35);
+    assert_eq!((room.at("b"), room.at("c"), room.told()), (LOWEST, LOWEST, vec!["b", "c"]));
+    let hold = |on: bool| Event::CameraPickHeld { source_id: "b".into(), pick: PICK_SIZE.into(), on };
+    room.p.on_event(&mut room.host, &hold(true));
+    room.run(3);
+    assert_eq!((room.at("b"), room.at("c"), room.told()), (FULL, LOWEST, vec!["c"]));
+    room.run(120);
+    assert_eq!(room.at("b"), FULL, "{:?}", room.changes);
+    room.p.on_event(&mut room.host, &hold(false));
+    room.run(60);
+    assert_eq!(room.at("b"), LOWEST);
 }

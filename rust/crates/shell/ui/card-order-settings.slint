@@ -1,23 +1,40 @@
-// The Settings row that opens the Card order dialog (General tab). The shell lists it itself, so it is no plugin's.
+// Layout in Settings (General tab): the rows that open the Card order dialog and Edit buttons. The shell lists it itself, so it is no plugin's.
 
 import { Theme, Icons, Card, RailRow, Button } from "@ui-kit/ui-kit.slint";
 
 export component CardOrderSettings inherits Card {
     callback open;
+    callback edit;
+    // The names of what can be hidden, for the search
+    in property <string> parts;
     title: @tr("Layout");
-    tip: @tr("Where the cards sit in the window.");
+    tip: @tr("Where the cards sit in the window and which buttons its bars have.");
     keywords: @tr("search" => "window layout arrange rails columns");
     icon: Icons.layout;
     RailRow {
         icon: Icons.layout;
         label: @tr("Card order");
         named: true;
-        tip: @tr("Choose which rail each card goes on and in what order.");
+        read-name: true;
+        tip: @tr("Choose which column each card goes on and in what order.");
         keywords: @tr("search" => "order arrange move cards rails");
         hue: root.hue;
         Button {
             text: @tr("Reorder cards");
             clicked => { root.open(); }
+        }
+    }
+    RailRow {
+        icon: Icons.eye;
+        label: @tr("Buttons");
+        named: true;
+        read-name: true;
+        tip: @tr("Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working.");
+        keywords: @tr("search" => "hide show remove button eye edit pins active cards status bar bottom bar footer") + " " + root.parts;
+        hue: root.hue;
+        Button {
+            text: @tr("Edit buttons");
+            clicked => { root.edit(); }
         }
     }
 }

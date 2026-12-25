@@ -35,7 +35,7 @@ Its control is greyed out or hidden right now. That happens without a phone, wit
 Hover a greyed out control on the **Camera** card to see why.
 
 {% <upcoming version="5.5.0"> %}
-The bar at the bottom of the window shows the reason, like "Torch: This lens has no flash to use as a torch". With another app in front you get a notification too, unless something is full screen. On Linux that notification needs Plasma or GNOME.
+The status bar at the bottom shows the reason, like "Torch: This lens has no flash to use as a torch". With another app in front you get a notification too, unless something is full screen. On Linux that notification needs Plasma or GNOME.
 {% </upcoming> %}
 
 ## "Another app already uses this key" (Windows) {#key-taken}

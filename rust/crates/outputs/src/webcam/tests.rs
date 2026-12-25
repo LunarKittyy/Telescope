@@ -134,8 +134,34 @@ fn start_on_a_webcam_unplugged_since_it_was_picked_says_so() {
     let posted = env.host.take_posted();
     assert!(posted.iter().any(|(t, _)| t == P_UNPLUGGED), "{posted:?}");
     let mut env = env;
-    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!("HD Pro Webcam C920") });
+    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!(["usb-c920", "HD Pro Webcam C920"]) });
     assert!(env.host.calls.iter().any(|c| c == "show_issue start HD Pro Webcam C920 isn't plugged in"));
+}
+
+#[test]
+fn an_obs_camera_that_stops_sending_says_what_to_do_in_obs() {
+    let obs = Device { key: webcams::OBS_KEY.into(), name: "OBS Virtual Camera".into(), location: "/dev/video10".into(), modes: modes() };
+    let mut env = cams_with(vec![c920(), obs], Box::new(|_| panic!("nothing to set on it")));
+    let src = env.plugin.sources[webcams::OBS_KEY].clone();
+    assert_eq!((src.about().description.as_str(), src.about().system.as_str()), ("Another program", "program"));
+    stream(&mut env, webcams::OBS_KEY);
+    pick(&mut env, Some(webcams::OBS_KEY));
+    report(&mut env, webcams::OBS_KEY, "ok", "1920×1080, YUYV, 60 fps");
+    env.plugged.lock().unwrap().truncate(1);
+    env.plugin.rescan(&mut env.host);
+    assert_eq!(status(&env), "Not sending anything");
+    assert!(src.open_feed().is_err());
+    assert_eq!(src.waiting_text(), webcam_capture::OBS_OFF_TEXT);
+    assert_eq!(src.lost_hint(), "Start the virtual camera in OBS.");
+    assert!(!src.prepare(true));
+    let posted = env.host.take_posted();
+    assert!(posted.iter().any(|(t, _)| t == P_OBS_OFF) && !posted.iter().any(|(t, _)| t == P_UNPLUGGED), "{posted:?}");
+    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_OBS_OFF.into(), data: json!(["webcam:obs-virtual-camera", "OBS Virtual Camera"]) });
+    assert!(env.host.calls.iter().any(|c| c == "show_issue start OBS isn't sending a picture"));
+    // Out of the picker once its stream ends
+    env.host.streaming = false;
+    env.plugin.on_event(&mut env.host, &Event::StreamsChanged { count: 0 });
+    assert!(!env.plugin.sources.contains_key(webcams::OBS_KEY));
 }
 
 /// The last thing the webcam told the Connection card's status line: (kind, text, detail), or None once it took it back.
@@ -1434,6 +1460,43 @@ fn a_manual_value_in_a_preset_is_not_sent_while_its_auto_setting_is_on() {
 }
 
 #[test]
+fn a_preset_counts_as_changed_by_what_a_person_sets_and_not_by_what_auto_does() {
+    let (mut env, backend) = card();
+    set(&mut env, "gain", 40);
+    set(&mut env, "exposure_auto", 1);
+    let saved = env.plugin.preset_config();
+    let changed = |env: &Env| {
+        let (mut saved, mut now) = (saved.clone(), env.plugin.preset_config());
+        env.plugin.preset_compare(&mut saved, &mut now);
+        telescope_core::settings::moved_away(&saved, &now, &json!({"cameras": {}}))
+    };
+    // The camera turns its exposure by itself, and the card shows it
+    backend.values.lock().unwrap().insert("exposure_time".into(), 700);
+    env.plugin.read_controls("cam");
+    env.plugin.render(&mut env.host);
+    assert!(!changed(&env));
+    // A manual value left behind when auto went back on does nothing
+    set(&mut env, "exposure_auto", 0);
+    assert!(changed(&env));
+    set(&mut env, "exposure_time", 90);
+    set(&mut env, "exposure_auto", 1);
+    let left = json!({"cameras": {"cam": {"controls": {"gain": 40, "exposure_auto": 1, "exposure_time": 50}}}});
+    let (mut was, mut now) = (left, env.plugin.preset_config());
+    env.plugin.preset_compare(&mut was, &mut now);
+    assert_eq!(was, now);
+    // One the preset has nothing about counts too
+    let mut env = card().0;
+    set(&mut env, "gain", 40);
+    set(&mut env, "exposure_auto", 1);
+    set(&mut env, "anti_flicker", 0);
+    assert!(changed(&env));
+    // Another camera's settings don't, and a preset without this camera has nothing to compare
+    let (mut was, mut now) = (json!({"cameras": {"usb-brio": {"fps": 60}}}), env.plugin.preset_config());
+    env.plugin.preset_compare(&mut was, &mut now);
+    assert_eq!(was, now);
+}
+
+#[test]
 fn webcam_sizes_that_overflow_or_are_zero_are_ignored() {
     let (mut env, _backend) = card();
     env.plugin.set_config(&json!({"cameras": {"cam": {"size": [4294967296u64, 720]}, "other": {"size": [0, 720]}}})).unwrap();
@@ -1470,4 +1533,98 @@ fn a_dslr_offers_photos_on_every_system_and_a_webcam_does_not() {
     let env = cams_with(vec![device, c920()], Box::new(|_| None));
     assert!(env.plugin.sources["gphoto2-d5100"].stills().is_some());
     assert!(env.plugin.sources["usb-c920"].stills().is_none());
+}
+
+// Shortcut actions
+
+fn run(env: &mut Env, name: &str, params: Value) -> Option<String> {
+    env.plugin.run_action(&mut env.host, &format!("webcam.{name}"), &params)
+}
+
+fn why(env: &mut Env, name: &str) -> Option<String> {
+    env.plugin.why_not(&mut env.host, &format!("webcam.{name}"), &Value::Null)
+}
+
+#[test]
+fn a_key_moves_every_kind_of_setting_and_the_card_and_the_saved_settings_follow() {
+    let (mut env, backend) = card();
+    assert_eq!(run(&mut env, "exposure_auto", json!({"op": "set", "option": "Manual"})).as_deref(), Some("Exposure mode: Manual"));
+    assert_eq!(run(&mut env, "exposure_time", json!({"op": "up", "stops": 1.0})).as_deref(), Some("Exposure time: 1/20"));
+    assert_eq!(run(&mut env, "gain", json!({"op": "set", "value": 40.0})).as_deref(), Some("Gain: 40"));
+    assert_eq!(run(&mut env, "anti_flicker", json!({"op": "set", "option": "50"})).as_deref(), Some("Anti-flicker: 50 Hz"));
+    assert_eq!(run(&mut env, "frame_rate_drop", json!({"mode": "hold"})).as_deref(), Some("Slow down in the dark: off"));
+    assert_eq!((backend.v("exposure_time"), backend.v("gain"), backend.v("anti_flicker"), backend.v("frame_rate_drop")), (500, 40, 1, 0));
+    env.plugin.release_action(&mut env.host, "webcam.frame_rate_drop", &json!({"mode": "hold"}));
+    assert_eq!(backend.v("frame_rate_drop"), 1);
+    assert_eq!(env.plugin.get_config()["cameras"]["cam"]["controls"]["gain"], 40);
+    assert_eq!(env.plugin.rows().iter().find(|r| r["name"] == "gain").unwrap()["position"], 40.0);
+}
+
+#[test]
+fn a_key_for_what_the_webcam_cant_do_says_why() {
+    let (mut env, backend) = card();
+    assert_eq!((run(&mut env, "zoom", json!({"op": "up", "amount": 1.0})), why(&mut env, "zoom")), (None, Some("This camera doesn't have this control".into())));
+    assert_eq!((run(&mut env, "exposure_time", json!({"op": "up", "stops": 1.0})), why(&mut env, "exposure_time")), (None, Some("Set Exposure to Manual to use this".into())));
+    assert!(backend.sets.lock().unwrap().is_empty());
+    assert_eq!(why(&mut env, "gain"), None);
+    pick(&mut env, None);
+    assert_eq!((run(&mut env, "gain", json!({"op": "up", "amount": 1.0})), why(&mut env, "gain")), (None, Some("Pick a webcam to use this".into())));
+}
+
+#[test]
+fn what_the_webcam_refuses_is_neither_claimed_nor_saved() {
+    struct Stubborn;
+    impl Controls for Stubborn {
+        fn list(&mut self) -> Vec<Control> {
+            vec![Control::new("gain", "int", 0, 255, 1, 0, 0)]
+        }
+        fn set(&mut self, _: &str, _: i64) -> bool {
+            false
+        }
+    }
+    let mut env = cams_with(vec![cam()], Box::new(|_| Some(Box::new(Stubborn) as Box<dyn Controls>)));
+    pick(&mut env, Some("cam"));
+    assert_eq!(run(&mut env, "gain", json!({"op": "up", "amount": 5.0})), None);
+    assert_eq!(why(&mut env, "gain").as_deref(), Some("The camera can't use this right now."));
+    assert_eq!(env.plugin.get_config(), json!({"cameras": {"cam": {}}}));
+}
+
+#[test]
+fn numbers_are_asked_for_the_way_the_card_shows_them_and_a_key_always_moves_a_step() {
+    let with = |c: Control, unit: &str| Control { unit: unit.into(), ..c };
+    let zoom = with(Control::new("zoom", "int", 100, 500, 10, 100, 200), "zoom");
+    let pan = with(Control::new("pan", "int", -36000, 36000, 3600, 0, 0), "arcsec");
+    let windows = with(Control::new("exposure_time", "int", -13, -1, 1, -6, -6), "log2s");
+    assert_eq!(actions::slide(&zoom, &json!({"op": "set", "value": 3.0})), Some(300));
+    assert_eq!(actions::slide(&zoom, &json!({"op": "up", "amount": 0.01})), Some(210));
+    assert_eq!(actions::slide(&zoom, &json!({"op": "up", "amount": 0.0})), Some(200));
+    assert_eq!(actions::slide(&pan, &json!({"op": "down", "amount": 2.0})), Some(-7200));
+    assert_eq!(actions::slide(&windows, &json!({"op": "down", "stops": 1.0})), Some(-7));
+    assert_eq!(actions::slide(&windows, &json!({"op": "up", "stops": 0.1})), Some(-5));
+    assert_eq!(actions::slide(&windows, &json!({"op": "up", "stops": 10.0})), Some(-1));
+}
+
+#[test]
+fn a_dslrs_dials_and_focus_have_keys_too() {
+    let (mut env, dslr) = dslr_card();
+    assert!(run(&mut env, "dslr_focus", json!({"op": "near"})).is_some());
+    assert!(run(&mut env, "dslr_aperture", json!({"op": "next"})).is_some());
+    assert_eq!(dslr.sets.lock().unwrap()[0], ("dslr_focus".to_string(), NEAR));
+    assert_eq!(env.plugin.get_config(), json!({"cameras": {}}), "the camera holds them");
+}
+
+#[test]
+fn every_setting_is_known_before_a_webcam_is_there() {
+    for (name, _) in SECTIONS.iter().flat_map(|(_, _, entries)| *entries) {
+        let known = telescope_core::actions::PHONE_ACTIONS.iter().find(|a| a.id == format!("webcam.{name}")).unwrap_or_else(|| panic!("{name}"));
+        assert_eq!((known.plugin, known.label.to_string()), (NAME, actions::label_of(name)));
+    }
+}
+
+#[test]
+fn a_null_in_a_preset_forgets_a_setting_and_puts_the_cameras_default_back() {
+    let (mut env, backend) = card();
+    run(&mut env, "gain", json!({"op": "set", "value": 40.0}));
+    env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"controls": {"gain": null}}}})).unwrap();
+    assert_eq!((backend.v("gain"), env.plugin.get_config()), (0, json!({"cameras": {"cam": {}}})));
 }

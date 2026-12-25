@@ -156,7 +156,7 @@ fn pictures_are_only_packed_and_sent_while_a_reader_is_connected() {
     let tell = Arc::new(move |state| {
         let _ = tell.send(state);
     });
-    let worker = Worker::spawn("Telescope test".into(), Arc::new(Mock(log.clone())), tell, Duration::from_secs(60), Duration::from_secs(60), true).unwrap();
+    let worker = Worker::spawn("Telescope test".to_string(), Arc::new(Mock(log.clone())), tell, Duration::from_secs(60), Duration::from_secs(60), true).unwrap();
     // Packing NV12 would report a format error, so Idle proves packing was skipped.
     let unsupported = Frame::new(2, 2, PixelFormat::Nv12, vec![0; 6]);
     assert!(worker.put(unsupported.clone(), true, Box::new(|| true)));
@@ -429,4 +429,104 @@ fn it_says_which_streams_other_programs_can_take_and_once_more_when_every_plugin
     toggle(&mut p, &mut host, false);
     let on = (true, vec!["phone-a".to_string()]);
     assert_eq!(used(&host), [on.clone(), on, (true, vec![])]);
+}
+
+#[test]
+fn the_cameras_window_can_switch_any_stream_and_hears_which_are_sent() {
+    let (mut p, mut host, _) = plugin();
+    assert!(p.stream_sender().is_some());
+    assert!(SpoutSendPlugin::new(None).stream_sender().is_none(), "nothing to offer where there is no way to send");
+    let send = |p: &mut SpoutSendPlugin, host: &mut FakeHost, id: &str, on: bool| p.on_ui(host, &UiEvent { ui: SENDER.into(), callback: SEND.into(), args: vec![json!(id), json!("Desk"), json!(on)] });
+    send(&mut p, &mut host, "phone-e", true);
+    toggle(&mut p, &mut host, true);
+    assert_eq!(host.sends, ["phone-a", "phone-e"]);
+    assert_eq!(p.get_config()["streams"]["phone-e"]["name"], "Desk");
+    send(&mut p, &mut host, "phone-e", false);
+    assert_eq!(host.sends, ["phone-a"]);
+    p.shutdown(&mut host);
+    assert!(host.sends.is_empty());
+}
+
+fn tick(p: &mut SpoutSendPlugin, host: &mut FakeHost) {
+    p.on_event(host, &Event::TimerFired { owner: NAME.into(), token: T_STATUS.into() });
+}
+
+fn send(p: &mut SpoutSendPlugin, host: &mut FakeHost, id: &str) {
+    let args = vec![json!(id), json!(host.names[id]), json!(true)];
+    p.on_ui(host, &UiEvent { ui: SENDER.into(), callback: SEND.into(), args });
+}
+
+fn names(p: &SpoutSendPlugin) -> Vec<(String, String)> {
+    p.shared.entries.lock().unwrap().values().map(|e| (e.name.clone(), e.key.clone())).collect()
+}
+
+#[test]
+fn a_camera_switched_on_before_it_streams_is_sent_under_its_own_name() {
+    let (mut p, mut host, _) = plugin();
+    host.names.insert("phone-a".into(), "Door".into());
+    toggle(&mut p, &mut host, true);
+    assert_eq!(names(&p), [("Telescope - Door".to_string(), "Telescope - Door".to_string())]);
+    // Settings from before this can have no name in them
+    p.set_config(&json!({"streams": {"phone-a": {"name": ""}}})).unwrap();
+    tick(&mut p, &mut host);
+    assert_eq!(names(&p), [("Telescope - Door".to_string(), "Telescope".to_string())]);
+}
+
+#[test]
+fn a_sender_follows_a_rename_and_the_joined_picture_where_it_is() {
+    let (mut p, mut host, log) = plugin();
+    log.renames.store(true, Ordering::SeqCst);
+    host.names.insert("phone-a".into(), "Door".into());
+    toggle(&mut p, &mut host, true);
+    let mut tap = step(&mut p);
+    let mut next = |p: &mut SpoutSendPlugin, host: &mut FakeHost| {
+        tick(p, host);
+        let sent = log.sent.lock().unwrap().len();
+        tap.finished(&picture(2, 2, 5).into(), &Ctx("phone-a".into()));
+        wait_for("the picture", || log.sent.lock().unwrap().len() > sent);
+    };
+    next(&mut p, &mut host);
+    host.names.insert("phone-a".into(), "Gate".into());
+    next(&mut p, &mut host);
+    host.carrier = Some("phone-a".into());
+    next(&mut p, &mut host);
+    assert_eq!(p.get_config(), json!({"streams": {"phone-a": {"name": "Gate", "key": "Telescope - Door"}}}), "the camera's own name is kept");
+    host.carrier = None;
+    next(&mut p, &mut host);
+    next(&mut p, &mut host);
+    assert_eq!(*log.renamed.lock().unwrap(), ["Telescope - Gate", "Telescope - One picture", "Telescope - Gate"]);
+    assert_eq!(*log.opened.lock().unwrap(), [("Telescope - Door".to_string(), 2, 2)], "never opened again");
+}
+
+#[test]
+fn a_sender_that_is_found_by_its_name_keeps_it_until_the_stream_stops() {
+    let (mut p, mut host, log) = plugin();
+    Arc::get_mut(&mut p.shared).unwrap().idle = Duration::from_millis(50);
+    host.names.insert("phone-a".into(), "Door".into());
+    toggle(&mut p, &mut host, true);
+    let mut tap = step(&mut p);
+    log.hold_open.store(true, Ordering::SeqCst);
+    tap.finished(&picture(2, 2, 5).into(), &Ctx("phone-a".into()));
+    host.names.insert("phone-a".into(), "Gate".into());
+    host.carrier = Some("phone-a".into());
+    tick(&mut p, &mut host);
+    assert_eq!(names(&p)[0].0, "Telescope - Door");
+    log.hold_open.store(false, Ordering::SeqCst);
+    wait_for("the sender to go", || log.closed.load(Ordering::SeqCst) == 1 && !p.shared.entries.lock().unwrap()["phone-a"].worker.as_ref().unwrap().alive());
+    tick(&mut p, &mut host);
+    assert_eq!(names(&p)[0].0, "Telescope - Gate", "the joined picture stays under the camera's name");
+}
+
+#[test]
+fn two_cameras_of_one_name_keep_their_numbers_after_a_restart() {
+    let (mut p, mut host, log) = plugin();
+    host.names.extend([("b".to_string(), "Door".to_string()), ("a".to_string(), "Door".to_string())]);
+    send(&mut p, &mut host, "b");
+    send(&mut p, &mut host, "a");
+    let before = names(&p);
+    assert_eq!(before.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["Telescope - Door (2)", "Telescope - Door"]);
+    let mut again = SpoutSendPlugin::new(Some(Arc::new(Mock(log))));
+    again.set_config(&p.get_config()).unwrap();
+    tick(&mut again, &mut host);
+    assert_eq!(names(&again), before);
 }

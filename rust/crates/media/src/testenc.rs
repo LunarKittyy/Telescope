@@ -1,10 +1,10 @@
-//! Test streams made with this FFmpeg's encoders: H.264 framed like the phone sends it, and JPEGs.
+//! Test streams made with this FFmpeg's encoders: H.264 and H.265 framed like the phone sends it, and JPEGs.
 
 use ffmpeg_sys_next as ff;
 use std::ffi::CString;
 use std::ptr;
+use telescope_core::h264::Standard;
 use telescope_core::media::ACCESS_UNIT_DELIMITER;
-
 
 /// Encodes flat frames (Y as each value is, every U and V the same) with the given pixel format and options.
 fn encode(name: &str, values: &[u8], chroma: (u8, u8), w: u32, h: u32, fmt: ff::AVPixelFormat, opts: &[(&str, &str)]) -> Option<Vec<Vec<u8>>> {
@@ -82,15 +82,43 @@ fn encode_with_pts(name: &str, count: usize, w: u32, h: u32, fmt: ff::AVPixelFor
     }
 }
 
+/// The encoder for a standard and what it needs to send low-delay Annex B with parameter sets at each keyframe.
+fn low_delay(standard: Standard) -> (&'static str, Vec<(&'static str, &'static str)>) {
+    let mut opts = vec![("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast")];
+    match standard {
+        Standard::H264 => ("libx264", opts),
+        Standard::H265 => {
+            opts.push(("x265-params", "log-level=none:repeat-headers=1"));
+            ("libx265", opts)
+        }
+    }
+}
+
+/// The packets with a delimiter after each, as a feed gives them.
+fn ended(standard: Standard, packets: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
+    packets.into_iter().map(|p| [&p, standard.delimiter()].concat()).collect()
+}
+
 /// Annex-B H.264 of flat grey frames, one packet per value, framed like the phone sends them: no B-frames, and a
 /// delimiter after each packet. gop: frames between keyframes.
 pub fn h264(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
+    greys(Standard::H264, values, w, h, gop)
+}
+
+/// h264() in either standard. None without its encoder.
+pub fn greys(standard: Standard, values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
     let g = gop.to_string();
     // As BGR greys turn into YUV: the limited range
     let limited: Vec<u8> = values.iter().map(|&v| (16.0 + v as f64 * 219.0 / 255.0).round() as u8).collect();
-    let packets = encode("libx264", &limited, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
-                         &[("tune", "zerolatency"), ("g", &g), ("bf", "0"), ("preset", "ultrafast")])?;
-    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
+    let (name, opts) = low_delay(standard);
+    let packets = encode(name, &limited, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("g", &g)]].concat())?;
+    Some(ended(standard, packets))
+}
+
+/// Greys in H.265 the way encoders with an open GOP send them: a key picture every 8, then pictures that are shown before it and need the ones from before it too.
+pub fn h265_open_gop(values: &[u8], w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
+    encode("libx265", values, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
+           &[("preset", "ultrafast"), ("g", "8"), ("bf", "3"), ("x265-params", "open-gop=1:b-adapt=0:scenecut=0:repeat-headers=1:log-level=none")])
 }
 
 /// Greys as bare access units, with no delimiter, each picture cut into `slices` slices. None without libx264.
@@ -115,51 +143,67 @@ pub fn h264_reordered(values: &[u8], w: u32, h: u32) -> Option<Vec<(Vec<u8>, usi
 
 /// Opus packets of 20 ms each, mono at 48 kHz, of a tone peaking at `peak`: what a browser's mic sends. None without libopus.
 pub fn opus_tone(packets: usize, peak: f64) -> Option<Vec<Vec<u8>>> {
-    const SAMPLES: usize = 960;
+    sound(false, 1, packets, &|n| (n as f64 / 5.0).sin() * peak / 32768.0).map(|(packets, _)| packets)
+}
+
+/// `count` packets of AAC (or Opus) at 48 kHz and the codec's own header. The packets begin with the sound's first sample.
+pub fn sound(aac: bool, channels: usize, count: usize, sample: &dyn Fn(usize) -> f64) -> Option<(Vec<Vec<u8>>, Vec<u8>)> {
+    let (name, format, samples) = if aac { (c"aac", ff::AVSampleFormat::AV_SAMPLE_FMT_FLTP, 1024) } else { (c"libopus", ff::AVSampleFormat::AV_SAMPLE_FMT_FLT, 960) };
     // SAFETY: plain libavcodec encoding; everything allocated here is freed before returning
     unsafe {
-        let name = CString::new("libopus").unwrap();
         let codec = ff::avcodec_find_encoder_by_name(name.as_ptr());
         if codec.is_null() {
-            eprintln!("this FFmpeg has no libopus encoder; skipped");
+            eprintln!("this FFmpeg has no {name:?} encoder; skipped");
             return None;
         }
         let mut ctx = ff::avcodec_alloc_context3(codec);
         (*ctx).sample_rate = 48000;
-        (*ctx).sample_fmt = ff::AVSampleFormat::AV_SAMPLE_FMT_S16;
-        (*ctx).bit_rate = 64000;
+        (*ctx).sample_fmt = format;
+        (*ctx).bit_rate = 64000 * channels as i64;
         (*ctx).time_base = ff::AVRational { num: 1, den: 48000 };
-        ff::av_channel_layout_default(&mut (*ctx).ch_layout, 1);
+        ff::av_channel_layout_default(&mut (*ctx).ch_layout, channels as i32);
         if ff::avcodec_open2(ctx, codec, ptr::null_mut()) < 0 {
             ff::avcodec_free_context(&mut ctx);
-            eprintln!("the libopus encoder didn't open; skipped");
+            eprintln!("the {name:?} encoder didn't open; skipped");
             return None;
         }
+        let header = std::slice::from_raw_parts((*ctx).extradata, (*ctx).extradata_size as usize).to_vec();
         let mut frame = ff::av_frame_alloc();
-        (*frame).nb_samples = SAMPLES as i32;
-        (*frame).format = ff::AVSampleFormat::AV_SAMPLE_FMT_S16 as i32;
+        (*frame).nb_samples = samples as i32;
+        (*frame).format = format as i32;
         (*frame).sample_rate = 48000;
-        ff::av_channel_layout_default(&mut (*frame).ch_layout, 1);
+        ff::av_channel_layout_default(&mut (*frame).ch_layout, channels as i32);
         ff::av_frame_get_buffer(frame, 0);
         let mut pkt = ff::av_packet_alloc();
         let mut out = Vec::new();
-        for i in 0..packets {
+        // AAC's first packet is the encoder starting up, and its last sample comes a packet late
+        for i in 0..count + usize::from(aac) {
             ff::av_frame_make_writable(frame);
-            let samples = std::slice::from_raw_parts_mut((*frame).data[0] as *mut i16, SAMPLES);
-            for (n, sample) in samples.iter_mut().enumerate() {
-                *sample = (((i * SAMPLES + n) as f64 / 5.0).sin() * peak) as i16;
+            for channel in 0..channels {
+                for n in 0..samples {
+                    let (plane, at) = if aac { (channel, n) } else { (0, n * channels + channel) };
+                    *((*frame).data[plane] as *mut f32).add(at) = sample(i * samples + n) as f32;
+                }
             }
-            (*frame).pts = (i * SAMPLES) as i64;
+            (*frame).pts = (i * samples) as i64;
             ff::avcodec_send_frame(ctx, frame);
             while ff::avcodec_receive_packet(ctx, pkt) == 0 {
-                out.push(std::slice::from_raw_parts((*pkt).data, (*pkt).size as usize).to_vec());
+                if !aac || (*pkt).pts >= 0 {
+                    out.push(std::slice::from_raw_parts((*pkt).data, (*pkt).size as usize).to_vec());
+                }
                 ff::av_packet_unref(pkt);
             }
         }
+        ff::avcodec_send_frame(ctx, ptr::null());
+        while ff::avcodec_receive_packet(ctx, pkt) == 0 {
+            out.push(std::slice::from_raw_parts((*pkt).data, (*pkt).size as usize).to_vec());
+            ff::av_packet_unref(pkt);
+        }
+        out.truncate(count);
         ff::av_packet_free(&mut pkt);
         ff::av_frame_free(&mut frame);
         ff::avcodec_free_context(&mut ctx);
-        Some(out)
+        Some((out, header))
     }
 }
 
@@ -173,12 +217,17 @@ pub fn jpeg_422(value: u8, w: u32, h: u32) -> Vec<u8> {
     encode("mjpeg", &[value], (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUVJ422P, &[]).and_then(|mut p| p.pop()).expect("FFmpeg always has its MJPEG encoder")
 }
 
-/// One flat H.264 picture with these Y, U and V values as they are in the stream, saying in its headers what matrix
+/// One flat picture with these Y, U and V values as they are in the stream, saying in its headers what matrix
 /// ("bt709") and range ("tv" or "pc") they are in. Framed as h264() is.
+pub fn flat_yuv(standard: Standard, (y, u, v): (u8, u8, u8), w: u32, h: u32, matrix: &str, range: &str) -> Option<Vec<Vec<u8>>> {
+    let (name, opts) = low_delay(standard);
+    let packets = encode(name, &[y], (u, v), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("colorspace", matrix), ("color_range", range)]].concat())?;
+    Some(ended(standard, packets))
+}
+
+/// flat_yuv() in H.264.
 pub fn h264_yuv(y: u8, u: u8, v: u8, w: u32, h: u32, matrix: &str, range: &str) -> Option<Vec<Vec<u8>>> {
-    let packets = encode("libx264", &[y], (u, v), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
-                         &[("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast"), ("colorspace", matrix), ("color_range", range)])?;
-    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
+    flat_yuv(Standard::H264, (y, u, v), w, h, matrix, range)
 }
 
 /// A JPEG of a flat colour with these full-range Y, U and V values.
@@ -209,11 +258,11 @@ pub fn h264_noisy(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>
 
 /// H.264 saying it is BT.709 in the limited range, as an HD phone stream does, of noisy colours that change every frame, framed as h264() is.
 pub fn h264_hd(count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
-    h264_hd_in(count, w, h, "bt709")
+    hd(Standard::H264, count, w, h, "bt709")
 }
 
-/// h264_hd saying it's in this matrix.
-pub fn h264_hd_in(count: usize, w: u32, h: u32, matrix: &str) -> Option<Vec<Vec<u8>>> {
+/// h264_hd() in either standard, saying it's in this matrix.
+pub fn hd(standard: Standard, count: usize, w: u32, h: u32, matrix: &str) -> Option<Vec<Vec<u8>>> {
     let plane = |i: usize, plane: usize, pw: usize, ph: usize| -> Vec<u8> {
         let i = i as u32;
         let base = [40 + i * 7 % 150, 80 + i * 5 % 90, 170 - i * 3 % 90][plane];
@@ -223,9 +272,9 @@ pub fn h264_hd_in(count: usize, w: u32, h: u32, matrix: &str) -> Option<Vec<Vec<
             (base + (seed >> 24) % 48) as u8
         }).collect()
     };
-    let packets = encode_with("libx264", count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
-                              &[("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast"), ("colorspace", matrix), ("color_range", "tv")], &plane)?;
-    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
+    let (name, opts) = low_delay(standard);
+    let packets = encode_with(name, count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &[&opts[..], &[("colorspace", matrix), ("color_range", "tv")]].concat(), &plane)?;
+    Some(ended(standard, packets))
 }
 
 /// H.264 packets (no delimiters) of a grey square moving right over a picture that changes completely every 6 frames, the

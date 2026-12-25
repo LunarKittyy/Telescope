@@ -30,6 +30,9 @@ pub struct Slot {
     pub info: PluginInfo,
     pub card: Option<CardSpec>,
     pub header: Option<UiSpec>,
+    /// The joined picture it makes, whose editor is in the Cameras window.
+    pub picture: Option<telescope_core::joined::PictureSpec>,
+    pub sender: Option<telescope_core::joined::StreamSender>,
     pub actions: Vec<ActionSpec>,
     pub tray: Vec<TrayAction>,
     /// get_config() right after setup, which a device profile starts from.
@@ -119,6 +122,13 @@ pub enum Effect {
     /// HostUi::open_window and close_window: a window of the plugin's own.
     OpenWindow { plugin: String, id: String, window: telescope_core::ui::WindowSpec },
     CloseWindow { plugin: String, id: String },
+    /// HostUi::show_picture, open_picture and HostSources::use_in_picture: the joined picture is another one, its editor opens, or a camera
+    /// runs for it or doesn't any more.
+    PictureChanged,
+    /// HostUi::sends_streams said something new.
+    SendsChanged,
+    OpenPicture,
+    UseInPicture { source_id: Option<String>, on: bool },
     Tray(TrayAction),
     FrameStep(String),
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.
@@ -146,6 +156,10 @@ pub enum Effect {
     ResolutionPending { width: u32, height: u32 },
     /// The phone is restarting its camera (a lens switch, a new size).
     SettleStream,
+    /// Event::H265Again: this phone may use H.265 again now.
+    H265Again(String),
+    /// Event::SettingsSaved: whether phones may use H.265 may have changed with them.
+    H265Setting,
     /// The mic was switched, or another source was picked: what the camera can do may have changed.
     MicChanged,
     SourceSelected,
@@ -183,6 +197,8 @@ pub enum Effect {
     KeepInTray(bool),
     SaveSoon,
     PickSource(Option<String>),
+    /// Event::AddSourceClosed: a source added for a place in the Cameras window goes there.
+    AddSourceClosed,
     /// switch_device's second half, once StopAll before it has run.
     FinishSwitch { new: Option<String>, start: bool },
     /// host.schedule: Event::TimerFired for plugin after ms (moves a pending one with the same token).
@@ -316,6 +332,10 @@ pub struct Streams {
     pub can_hand_over: Vec<String>,
     /// The streams the panels don't show (Sessions.background), for host.background_streams.
     pub background: Vec<telescope_core::host::BackgroundStream>,
+    /// Every stream, the shown one first, for host.running_cameras.
+    pub running: Vec<telescope_core::host::RunningCamera>,
+    /// StreamFlow::small, for host.streams_small.
+    pub small: std::collections::BTreeSet<String>,
     /// The shown stream's URL, for host.packets_problem.
     pub url: Option<String>,
 }
@@ -455,6 +475,14 @@ impl telescope_core::frame::CpuStep for DropsBeforeWhenHiding {
         self.inner.hides()
     }
 
+    fn covers(&mut self, source_id: &str) -> bool {
+        self.inner.covers(source_id)
+    }
+
+    fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+        self.inner.idle(source_id, cut_out)
+    }
+
     fn touch(&self, ctx: &dyn telescope_core::frame::FrameContext) -> telescope_core::frame::Touch {
         let touch = self.inner.touch(ctx);
         if touch != telescope_core::frame::Touch::Nothing {
@@ -484,12 +512,17 @@ pub struct State {
     pub panels: Panels,
     /// The custom card order the settings file holds. The running order only follows it from the next start.
     saved_layout: Option<CardLayout>,
+    /// The parts of the bars hidden in Edit buttons (edit_buttons.rs).
+    pub hidden_parts: std::collections::BTreeSet<String>,
     /// The cards this start came up with (next_start::cards).
     pub(crate) started_with: Value,
     pub collapse: Collapsing,
     pub banners: Banners,
-    /// The pins in the bottom bar and what plugins offer it (bar.rs).
+    /// The pins in the status bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
+    pub whats_on: crate::whats_on::WhatsOn,
+    /// A plugin was called since what's on was last asked for.
+    pub(crate) on_stale: bool,
     pub file: ConfigFile,
     /// The file as load_builtins read it, until apply_saved_config takes it.
     start_cfg: Option<Value>,
@@ -512,12 +545,24 @@ pub struct State {
     pub passes: Vec<(String, Arc<dyn telescope_core::preview::PreviewPass>)>,
     /// The shapes plugins draw on the preview (add_preview_layer), by owner.
     pub layers: BTreeMap<String, telescope_core::host::PreviewLayer>,
+    /// What the bar's load readout says, from the newest stats.
+    pub load: Option<telescope_core::load::Load>,
     pub(crate) preview_messages: crate::preview_message::Messages,
     pub(crate) photo_messages: BTreeMap<u64, crate::preview_message::Photo>,
     /// A pass asked for the preview to be drawn again (refresh_preview, or an analysis that finished).
     pub preview_dirty: Arc<std::sync::atomic::AtomicBool>,
     /// The stream flow's slot_memory: which virtual camera each source went to last.
     pub slot_memory: Rc<RefCell<std::collections::BTreeMap<String, u32>>>,
+    /// The stream flow's grid: the cameras picked in the Cameras window.
+    pub grid: Rc<RefCell<crate::grid::Grid>>,
+    /// Add a source is up for a place in the Cameras window: what's added goes there and nowhere else.
+    pub adding_camera: bool,
+    /// A pick nobody made is under way (a source came or went): it isn't written into a grid of several.
+    pub picks_itself: bool,
+    /// The source picked at the last quit, which wasn't there at the start: what is shown stands in for it until it is, or until one is picked.
+    waits_for: Option<String>,
+    /// The switch under way is to that stand-in.
+    standing_in: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
@@ -525,7 +570,7 @@ pub struct State {
     pub save_failure_notified: bool,
     /// A reset has written the settings file and saving is shut until the restart: the copy it set aside first (None: there was no file).
     pub(crate) reset_pending: Option<Option<std::path::PathBuf>>,
-    /// Settings of phones that were switched away from while the file couldn't be written: saved again with the next save, and handed back if their phone comes back first.
+    /// Settings of phones the panels left while the file couldn't be written: saved again with the next save, and handed back if their phone comes back first.
     unsaved_profiles: Vec<PluginSection>,
     /// Phones whose settings were copied to a new id: the old entries go once a save has written the new pairing.
     forget_after_save: Vec<String>,
@@ -582,7 +627,7 @@ pub struct State {
     pub camera_on_shown: bool,
     /// Whether the plugins last heard the window is on screen (WindowShown), and whether closing to the tray was said.
     pub shown: Option<bool>,
-    /// Whether the preview is popped out, or a plugin has a window open (the composite editor draws from the streams' frames): places the picture is looked at.
+    /// Whether the preview is popped out, a plugin has a window open, or the joined picture's editor is up (which draws from the streams' frames): places the picture is looked at.
     pub other_windows: bool,
     /// The owners that asked for frames with Host::want_frames.
     pub frame_wants: std::collections::BTreeSet<String>,
@@ -597,6 +642,14 @@ pub struct State {
     /// The watch of who reads the main camera, and what holds it without Wait screen.
     pub(crate) main_camera: crate::main_camera::MainCamera,
     pub tray_close_notified: bool,
+    /// Host::show_picture: the joined picture as its plugin last said it is.
+    pub picture: telescope_core::joined::PictureNow,
+    /// The sources whose stream each plugin sends on (HostUi::sends_streams).
+    pub sends: BTreeMap<String, Vec<String>>,
+    /// What every source is called, for Host::camera_name, kept by the window while a plugin sends streams on.
+    pub source_names: BTreeMap<String, String>,
+    /// What Host::cameras answers, kept by the window (cameras.rs).
+    pub cameras: Vec<telescope_core::joined::CameraInfo>,
     /// Host::set_shortcut_menu: the plugin behind the controls' right-click menu, and the shortcuts it lists.
     pub shortcut_menu: Option<(String, Vec<telescope_core::ui::ShortcutEntry>)>,
     /// The photos being taken, by request: (plugin, the stream's id) for each, to say what became of them when they end.
@@ -638,11 +691,14 @@ impl State {
             slots: Vec::new(),
             panels: Panels::default(),
             saved_layout: None,
+            hidden_parts: Default::default(),
             started_with: Value::Null,
             start_cfg: None,
             collapse: Collapsing::default(),
             banners: Banners::default(),
             bar: crate::bar::Bar::new(),
+            whats_on: Default::default(),
+            on_stale: true,
             file,
             bus,
             effects: Vec::new(),
@@ -663,10 +719,16 @@ impl State {
             overlays: Default::default(),
             passes: Vec::new(),
             layers: BTreeMap::new(),
+            load: None,
             preview_messages: Default::default(),
             photo_messages: BTreeMap::new(),
             preview_dirty: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             slot_memory: Rc::default(),
+            grid: Rc::default(),
+            adding_camera: false,
+            picks_itself: false,
+            waits_for: None,
+            standing_in: false,
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
@@ -706,6 +768,10 @@ impl State {
             frame_wants: Default::default(),
             preview_follows: Default::default(),
             preview_composited: Default::default(),
+            picture: Default::default(),
+            sends: Default::default(),
+            source_names: BTreeMap::new(),
+            cameras: Vec::new(),
             preview_own_told: true,
             idle: Arc::default(),
             tray_close_notified: false,
@@ -724,9 +790,11 @@ impl State {
         }
     }
 
-    /// The stream whose output the preview draws while source is the one the panels show, when a plugin asked for another (Host::preview_follows).
+    /// The stream whose output the preview draws while source is the one the panels show: another one a plugin asked for (Host::preview_follows),
+    /// or the one that carries the joined picture, which the preview shows whichever camera is picked.
     pub fn preview_target(&self, source: &str) -> Option<&str> {
-        self.preview_follows.values().find(|(shown, _)| shown == source).map(|(_, target)| target.as_str())
+        let asked = self.preview_follows.values().find(|(shown, _)| shown == source).map(|(_, target)| target.as_str());
+        asked.or_else(|| self.streams.cameras.iter().find(|c| self.picture.on && c.slot == 0).map(|c| c.source_id.as_str()).filter(|id| *id != source))
     }
 
     /// Whether the preview draws the stream the panels show (shown) as its own camera picture: not while that stream's picture is made of several, nor
@@ -773,6 +841,7 @@ impl State {
         let mut plugin = slot.plugin.take()?;
         let name = self.slots[i].info.name.clone();
         self.calls += 1;
+        self.on_stale = true;
         // What a plugin's hooks cost is only timed while the Stats panel wants it
         let hooks = telescope_core::stats::Hub::global();
         let began = hooks.hooks().on().then(telescope_core::time::monotonic_ns);
@@ -811,25 +880,17 @@ impl State {
 
     /// Plugin i's settings as it gives them now, read so a panic stops it instead of unwinding into whoever asked; None when it can't.
     fn read_config(&self, i: usize) -> Option<Value> {
-        let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
-        let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| plugin.get_config()) {
-            Ok(v) => Some(v),
-            Err(panic) => {
-                self.stop_later(i, format!("get_config: {}", panic_text(panic.as_ref())));
-                None
-            }
-        }
+        self.read(i, "get_config", |p| p.get_config())
     }
 
-    /// What plugin i leaves for a preset, read like read_config.
-    fn read_preset_config(&self, i: usize, picks: &[(String, String)]) -> Option<Value> {
+    /// Asks plugin i for something it only reads, like read_config.
+    pub(crate) fn read<R>(&self, i: usize, what: &str, ask: impl FnOnce(&dyn Plugin) -> R) -> Option<R> {
         let slot = self.slots.get(i).filter(|s| s.stopped.is_none() && !self.stop_queued(i))?;
         let plugin = slot.plugin.as_ref()?;
-        match telescope_core::diagnostics::catch_plugin(|| plugin.preset_config_with(picks)) {
+        match telescope_core::diagnostics::catch_plugin(|| ask(plugin.as_ref())) {
             Ok(v) => Some(v),
             Err(panic) => {
-                self.stop_later(i, format!("preset_config: {}", panic_text(panic.as_ref())));
+                self.stop_later(i, format!("{what}: {}", panic_text(panic.as_ref())));
                 None
             }
         }
@@ -1058,19 +1119,21 @@ impl State {
             return Err(format!("{} is already running", info.name));
         }
         let i = self.slots.len();
-        self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
+        self.slots.push(Slot { plugin: Some(plugin), info: info.clone(), card: None, header: None, picture: None, sender: None, actions: vec![], tray: vec![], defaults: json!({}), timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: true });
         let made = self.call(i, |p, host| {
             if set_up {
                 p.setup(host);
             }
             let card = p.card();
             let header = p.header_widget();
+            let picture = p.joined_picture();
+            let sender = p.stream_sender();
             let tray = p.tray_actions();
             let defaults = Some(p.get_config()).filter(Value::is_object).unwrap_or_else(|| json!({}));
-            (card, header, tray, defaults)
+            (card, header, picture, sender, tray, defaults)
         });
         self.slots[i].starting = false;
-        let Some((card, header, tray, defaults)) = made else {
+        let Some((card, header, picture, sender, tray, defaults)) = made else {
             self.drop_last_slot();
             return Err(format!("{} failed while starting", info.name));
         };
@@ -1079,7 +1142,7 @@ impl State {
             self.panels.place_named(region, i, info.pinned, info.card_group(), &info.name);
         }
         let slot = &mut self.slots[i];
-        (slot.card, slot.header, slot.tray, slot.defaults) = (card, header, tray, defaults);
+        (slot.card, slot.header, slot.picture, slot.sender, slot.tray, slot.defaults) = (card, header, picture, sender, tray, defaults);
         if let Some(actions) = self.call(i, |p, _| p.actions()) {
             self.slots[i].actions = actions;
         } else {
@@ -1163,12 +1226,12 @@ impl State {
             let (place, file) = crate::window::card_place(&slot.info, card, "p0");
             let mut panels = Panels::default();
             panels.place(place.region, 0, false, &place.category);
-            let text = crate::doc::window(&[place], &panels, &[]);
+            let text = crate::doc::window(&[place], &panels, &[], None);
             tried.push(("card".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         if let Some(header) = &slot.header {
             let (place, file) = crate::window::header_place(&slot.info, header, "h0");
-            let text = crate::doc::window(&[], &Panels::default(), &[place]);
+            let text = crate::doc::window(&[], &Panels::default(), &[place], None);
             tried.push(("header".into(), crate::compile::check("window.slint", &text, vec![file], "TelescopeWindow")));
         }
         for s in &sections {
@@ -1310,6 +1373,12 @@ impl State {
         self.saved_card_layout() != self.running_card_layout()
     }
 
+    /// Pins a readout to the bar or takes it off; pinning one that Edit buttons hid shows it again. False when nothing changed.
+    pub fn pin_to_bar(&mut self, id: &str, on: bool) -> bool {
+        let shown = self.hidden_parts.remove(&format!("{}{id}", crate::edit_buttons::PIN));
+        self.bar.pin(id, on) || shown
+    }
+
     fn apply_config(&mut self, cfg: &mut Value) {
         // Settings of a phone removed on an earlier run go before anything reads them (Connection's list says who is paired)
         let cleaned = profiles::drop_unpaired_phones(cfg);
@@ -1323,6 +1392,7 @@ impl State {
         self.selected = window.selected_device.clone();
         self.bar.load(window.bar_pins.clone());
         self.saved_layout = window.card_layout.clone();
+        self.hidden_parts = window.hidden_parts.clone();
         if let Some(ids) = self.bar.pins_changed() {
             self.bus.emit(Event::BarPinsChanged { pinned: ids });
         }
@@ -1344,6 +1414,7 @@ impl State {
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
         }
+        *self.grid.borrow_mut() = crate::grid::Grid::load(&window.cameras, self.selected.as_deref());
     }
 
     fn with_plugin(&mut self, i: usize, f: impl FnOnce(&mut dyn Plugin)) {
@@ -1388,23 +1459,46 @@ impl State {
     /// _save_profile: the named plugins' device-local settings stored as id's.
     pub fn save_profile(&mut self, id: Option<&str>, names: &[String]) {
         let Some(id) = id.filter(|i| !i.is_empty()) else { return };
-        let Ok(mut cfg) = self.file.load_strict() else { return };
-        let saved = profiles::device_plugin_configs(&cfg, Some(id));
+        let loaded = self.file.load_strict();
+        let saved = loaded.as_ref().map(|cfg| profiles::device_plugin_configs(cfg, Some(id))).unwrap_or_default();
         let sections: Vec<PluginSection> = (0..self.slots.len())
             .filter(|&i| self.slots[i].info.device_local && names.contains(&self.slots[i].info.name))
             .filter_map(|i| {
                 let name = &self.slots[i].info.name;
                 self.config_of(i, saved.get(name)).map(|config| PluginSection { plugin: name.clone(), device: Some(id.into()), config })
             }).collect();
-        let window = WindowState::from_config(&cfg);
-        merge_for_save(&mut cfg, &window, &sections);
-        profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
-        self.file.save(&mut cfg);
+        self.save_sections(loaded, sections);
+    }
+
+    /// Saves these settings of a camera the panels leave, or keeps them until a save works, since the next camera's are about to replace them.
+    fn save_sections(&mut self, loaded: std::io::Result<Value>, sections: Vec<PluginSection>) {
+        let saved = loaded.is_ok_and(|mut cfg| {
+            let window = WindowState::from_config(&cfg);
+            merge_for_save(&mut cfg, &window, &sections);
+            profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
+            self.file.save(&mut cfg)
+        });
+        self.unsaved_profiles.retain(|u| !sections.iter().any(|s| (&s.plugin, &s.device) == (&u.plugin, &u.device)));
+        if !saved && !sections.is_empty() {
+            self.unsaved_profiles.extend(sections);
+            self.note_save_failure();
+            self.effects.push(Effect::SaveSoon);
+        }
+    }
+
+    /// The settings file with what couldn't be saved yet.
+    pub(crate) fn settings_now(&self) -> Value {
+        let mut cfg = self.file.load();
+        if !self.unsaved_profiles.is_empty() {
+            let window = WindowState::from_config(&cfg);
+            merge_for_save(&mut cfg, &window, &self.unsaved_profiles);
+        }
+        cfg
     }
 
     /// _apply_device_profile for the named plugins only: their defaults, then id's saved settings.
     pub fn apply_profile(&mut self, id: Option<&str>, names: &[String]) {
-        let cfg = self.file.load();
+        let cfg = self.settings_now();
         let saved = profiles::device_plugin_configs(&cfg, id);
         for i in 0..self.slots.len() {
             let (name, local, defaults) = (self.slots[i].info.name.clone(), self.slots[i].info.device_local, self.slots[i].defaults.clone());
@@ -1779,6 +1873,8 @@ impl State {
         if let Some(read) = self.file.reread_after_unread_start() {
             return match read {
                 Ok(mut cfg) => {
+                    // What was kept of cameras left meanwhile came from the defaults too
+                    self.unsaved_profiles.clear();
                     self.apply_config(&mut cfg);
                     // As at the start: Connection takes the restored selection as the one whose settings the panels hold
                     self.each(|p, host| p.on_plugins_ready(host));
@@ -1809,7 +1905,7 @@ impl State {
         }
         sections.extend(self.unsaved_profiles.iter().cloned());
         sections.extend(self.profile_sections(&cfg, self.selected.as_deref()));
-        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone() };
+        let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone(), cameras: self.grid.borrow().saved(), hidden_parts: self.hidden_parts.clone() };
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
@@ -1817,6 +1913,7 @@ impl State {
             self.save_failure_notified = false;
             self.unsaved_profiles.clear();
             self.unsaved_copies.clear();
+            self.bus.emit(Event::SettingsSaved);
             for old in std::mem::take(&mut self.forget_after_save) {
                 self.forget_device_settings(&old);
             }
@@ -1851,18 +1948,7 @@ impl State {
         self.let_go();
         let loaded = self.file.load_strict();
         let sections = self.profile_sections(loaded.as_ref().unwrap_or(&json!({})), prev);
-        let saved = loaded.is_ok_and(|mut cfg| {
-            let window = WindowState::from_config(&cfg);
-            merge_for_save(&mut cfg, &window, &sections);
-            profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
-            self.file.save(&mut cfg)
-        });
-        self.unsaved_profiles.retain(|u| !sections.iter().any(|s| (&s.plugin, &s.device) == (&u.plugin, &u.device)));
-        if !saved && !sections.is_empty() {
-            // The old phone's settings are about to be replaced by the new one's: keep them here until a save works
-            self.unsaved_profiles.extend(sections);
-            self.note_save_failure();
-        }
+        self.save_sections(loaded, sections);
         if self.streams.streaming || self.streams.starting {
             self.effects.push(Effect::StopAll);
             self.effects.push(Effect::FinishSwitch { new: new.map(String::from), start: true });
@@ -1877,15 +1963,19 @@ impl State {
             cfg["selected_device"] = new.map_or(Value::Null, |n| json!(n));
             self.file.save(&mut cfg);
         }
-        self.selected = new.map(String::from);
-        let mut cfg = self.file.load();
-        // A phone that was switched away from while saving failed gets back what it had, not the older file's
-        let (back, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unsaved_profiles).into_iter().partition(|s| s.device.is_some() && s.device.as_deref() == new);
-        self.unsaved_profiles = rest;
-        if !back.is_empty() {
-            let window = WindowState::from_config(&cfg);
-            merge_for_save(&mut cfg, &window, &back);
+        let prev = std::mem::replace(&mut self.selected, new.map(String::from));
+        let waited = self.waits_for.take();
+        // Nobody picked the stand-in, nor the saved pick that is here now
+        let stands_in = std::mem::take(&mut self.standing_in);
+        let is_back = waited.is_some() && waited.as_deref() == new;
+        if !(self.picks_itself || stands_in || is_back) || self.grid.borrow().len() < 2 {
+            let place_of = prev.clone().filter(|id| waited.is_none() || self.grid.borrow().holds(id)).or(waited);
+            self.show_in_grid(place_of.as_deref(), new);
         }
+        if stands_in {
+            self.waits_for = prev;
+        }
+        let cfg = self.settings_now();
         self.apply_device_profile(new, &cfg);
         self.bus.emit(Event::DeviceChanged { source_id: new.unwrap_or("").to_string() });
         if start {
@@ -1893,8 +1983,41 @@ impl State {
         }
     }
 
+    /// new is a camera to start now, in the place of prev.
+    fn show_in_grid(&mut self, prev: Option<&str>, new: Option<&str>) {
+        let before = self.grid.borrow().saved();
+        self.grid.borrow_mut().show(prev, new);
+        if self.grid.borrow().saved() != before {
+            self.effects.push(Effect::SaveSoon);
+        }
+    }
+
+    /// The source picked last isn't there, and new is shown until it is. Among several cameras it gets no place, as nobody picked it.
+    pub(crate) fn stand_in(&mut self, new: Option<&str>) {
+        self.standing_in = true;
+        self.switch_device(None, new);
+    }
+
+    /// The source that stands in was picked by hand, so it takes the place of the one it stood in for. One that streams stays where it is.
+    pub(crate) fn pick_shown(&mut self) {
+        if self.streams.streaming || self.streams.starting {
+            return;
+        }
+        if let Some(waited) = self.waits_for.take() {
+            let shown = self.selected.clone();
+            self.show_in_grid(Some(&waited), shown.as_deref());
+        }
+    }
+
+    /// The source shown in place of the one picked last, unless it's one of the cameras to start anyway.
+    pub(crate) fn stands_in(&self) -> Option<String> {
+        let shown = self.selected.clone().filter(|_| self.waits_for.is_some())?;
+        (!self.grid.borrow().holds(&shown)).then_some(shown)
+    }
+
     pub fn forget_device_settings(&mut self, id: &str) {
         self.slot_memory.borrow_mut().remove(id);
+        self.grid.borrow_mut().remove(id);
         self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
@@ -1918,6 +2041,7 @@ impl State {
             memory.insert(new.to_string(), slot);
         }
         drop(memory);
+        self.grid.borrow_mut().follow(old, new);
         let mut mic_only = self.mic_only.borrow_mut();
         if mic_only.contains(old) {
             mic_only.insert(new.to_string());
@@ -1974,11 +2098,23 @@ impl State {
                     self.idle.watched(watched);
                     self.main_camera.watched(watched);
                 }
+                if let Event::StatsUpdated { snapshot } = &event {
+                    self.load.clone_from(&snapshot.app.load);
+                }
                 if let Event::IdleOutputs { slots } = &event {
                     self.idle_outputs(slots);
                 }
                 if let Event::SettingsTouched { ids, changed } = &event {
                     self.effects.push(Effect::TouchSettings { ids: ids.clone(), changed: *changed });
+                }
+                if let Event::H265Again { source_id } = &event {
+                    self.effects.push(Effect::H265Again(source_id.clone()));
+                }
+                if matches!(event, Event::SettingsSaved) {
+                    self.effects.push(Effect::H265Setting);
+                }
+                if matches!(event, Event::AddSourceClosed) {
+                    self.effects.push(Effect::AddSourceClosed);
                 }
                 if matches!(event, Event::SourceSelected { .. }) {
                     self.effects.push(Effect::SourceSelected);
@@ -2040,6 +2176,11 @@ impl State {
                     }
                 }
                 self.each(|p, host| p.on_event(host, &event));
+                if let Event::ForgetSourceRequested { source_id } = &event {
+                    if self.grid.borrow_mut().remove(source_id) {
+                        self.effects.push(Effect::SaveSoon);
+                    }
+                }
             }
             if budget == 0 && !self.bus.is_empty() {
                 log::warn!("Plugins keep answering events with more events; delivering the rest after the window catches up");
@@ -2179,19 +2320,25 @@ impl State {
     }
 
     pub fn plugin_preset_config(&self, name: &str) -> Option<Value> {
-        self.plugin_preset_config_with(name, &[])
+        self.read(self.index(name)?, "reading a preset", |p| p.preset_config()).filter(Value::is_object)
     }
 
-    /// What a plugin leaves for a preset given the answers to its preset_options().
-    pub fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        let i = self.index(name)?;
-        self.read_preset_config(i, picks).filter(Value::is_object)
+    pub fn preset_update(&self, name: &str, saved: &Value) -> Option<Value> {
+        self.read(self.index(name)?, "reading a preset", |p| p.preset_update(saved)).filter(Value::is_object)
     }
 
-    /// The questions plugin `name` adds to the Save preset dialog.
-    pub fn plugin_preset_options(&self, name: &str) -> Vec<telescope_core::PresetOption> {
-        let Some(plugin) = self.index(name).and_then(|i| self.slots.get(i)).filter(|s| s.stopped.is_none()).and_then(|s| s.plugin.as_ref()) else { return Vec::new() };
-        telescope_core::diagnostics::catch_plugin(|| plugin.preset_options()).unwrap_or_default()
+    pub fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.index(name).and_then(|i| self.read(i, "reading a preset", |p| p.preset_words(saved))).unwrap_or_default()
+    }
+
+    pub fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        let Some(i) = self.index(name) else { return false };
+        let defaults = &self.slots[i].defaults;
+        self.read(i, "reading a preset", |p| {
+            let (mut saved, mut now) = (saved.clone(), p.preset_config());
+            p.preset_compare(&mut saved, &mut now);
+            telescope_core::settings::moved_away(&saved, &now, defaults)
+        }).unwrap_or(false)
     }
 
     /// The built-in plugins off this run, the way the Plugins tab and diagnostics count them.
@@ -2487,6 +2634,20 @@ mod tests {
         assert!(!s.save_now(), "the window tries again");
         locked(&s, 0o600);
         assert_eq!(s.file.load()["devices"]["PhoneB"]["plugin_configs"]["transforms"]["zoom"], 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_camera_left_while_the_file_could_not_be_read_keeps_its_saved_settings() {
+        let mut s = state();
+        s.file.save(&mut json!({"devices": {"A": {"plugin_configs": {"transforms": {"zoom": 3}}}}}));
+        s.register(stub("transforms", json!({"zoom": 2}), true).0).unwrap();
+        locked(&s, 0o000);
+        s.apply_saved_config();
+        s.save_profile(Some("A"), &["transforms".into()]);
+        locked(&s, 0o600);
+        assert!(s.save_now() && s.save_now());
+        assert_eq!(s.file.load()["devices"]["A"]["plugin_configs"]["transforms"]["zoom"], 3);
     }
 
     fn stub_added(name: &str, title: &str, added: bool) -> Box<dyn Plugin> {
@@ -3532,8 +3693,10 @@ mod tests {
             fn get_config(&self) -> Value {
                 json!({"x": self.0.lock().unwrap().len()})
             }
-            fn on_event(&mut self, _h: &mut dyn telescope_core::Host, _e: &Event) {
-                self.0.lock().unwrap().push("last".into());
+            fn on_event(&mut self, _h: &mut dyn telescope_core::Host, e: &Event) {
+                if *e == Event::StreamStopped {
+                    self.0.lock().unwrap().push("last".into());
+                }
             }
         }
         let mut s = state();
@@ -3743,7 +3906,7 @@ mod tests {
         s.register(Box::new(Offers)).unwrap_err();
         let mut s = state();
         s.source_owners.push(("cam".into(), "offers".into()));
-        s.slots.push(Slot { plugin: Some(Box::new(Offers)), info: Offers.info(), card: None, header: None, actions: vec![], tray: vec![], defaults: json!({}),
+        s.slots.push(Slot { plugin: Some(Box::new(Offers)), info: Offers.info(), card: None, header: None, picture: None, sender: None, actions: vec![], tray: vec![], defaults: json!({}),
                             timer: None, seen: Vec::new(), moved: Vec::new(), stopped: None, hides: false, shut_down: false, ended: false, starting: false });
         assert!(s.plugin_config("offers").is_none());
         s.stop_late();
@@ -3979,9 +4142,12 @@ mod tests {
             fn get_config(&self) -> Value {
                 json!({"name": self.0})
             }
-            fn on_event(&mut self, host: &mut dyn telescope_core::Host, _e: &Event) {
-                self.0 = "new";
-                host.save_now();
+            fn on_event(&mut self, host: &mut dyn telescope_core::Host, e: &Event) {
+                // Not on SettingsSaved, which would save again until the drain's budget ran out
+                if matches!(e, Event::StreamStopped) {
+                    self.0 = "new";
+                    host.save_now();
+                }
             }
         }
         let mut s = state();
@@ -4073,6 +4239,19 @@ mod tests {
         assert_eq!(s.call(0, |_, host| host.make_main("b")), Some(false));
     }
 
+
+    #[test]
+    fn the_joined_picture_goes_out_on_the_stream_of_the_first_virtual_camera() {
+        use telescope_core::host::HostStreams;
+        let mut s = state();
+        s.register(Box::new(Hears("sender".into(), Arc::default()))).unwrap();
+        let camera = |id: &str, slot| CameraUse { source_id: id.into(), slot, label: String::new(), size: None };
+        s.streams.cameras = vec![camera("a", 0), camera("b", 4)];
+        let carry = |s: &mut State| s.call(0, |_, host| (host.carries_picture("a"), host.carries_picture("b")));
+        assert_eq!(carry(&mut s), Some((false, false)));
+        s.picture.on = true;
+        assert_eq!(carry(&mut s), Some((true, false)));
+    }
 
     #[test]
     fn stream_output_plugins_reach_the_streams_camera_and_worker() {

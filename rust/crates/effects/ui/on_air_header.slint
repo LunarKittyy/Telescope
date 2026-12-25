@@ -1,9 +1,10 @@
-// The On Air sign's button in the header, there while it's on. Joined after parts.slint.
+// The On Air sign's button in the header bar, there while it's on. Joined after parts.slint.
 
 // The header's "On air": only there while the sign is on
 export component OnAirButton inherits Rectangle {
     in property <bool> shown;
     in property <string> tip;
+    out property <bool> part-comes-up: true;
     callback clicked;
     visible: shown;
     height: Theme.u(18);

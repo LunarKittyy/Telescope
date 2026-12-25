@@ -31,10 +31,12 @@ private const val RANGE = 7 shl 27
 
 // The pass's own conversion for a buffer of [dataSpace], or null to leave it to the GPU's sampler. Only a buffer that states a
 // video range matrix is converted: that is the encoder's stream, while Heavy's and Preview's own are full range.
-internal fun previewConversion(sdk: Int, rawSampling: Boolean, dataSpace: Int): YuvConversion? {
+// [fullToo] is for pictures that go to the computer, where a sampler that takes full range for video range would stretch the contrast.
+internal fun previewConversion(sdk: Int, rawSampling: Boolean, dataSpace: Int, fullToo: Boolean = false): YuvConversion? {
     if (sdk < 33 || !rawSampling) return null
-    // The legacy BT.601 625, BT.601 525 and BT.709 numbers
+    // The legacy JFIF, BT.601 625, BT.601 525 and BT.709 numbers
     val space = when (dataSpace) {
+        0x101 -> (2 shl 16) or (1 shl 27)
         0x102 -> (2 shl 16) or (2 shl 27)
         0x103 -> (4 shl 16) or (2 shl 27)
         0x104 -> (1 shl 16) or (2 shl 27)
@@ -48,9 +50,10 @@ internal fun previewConversion(sdk: Int, rawSampling: Boolean, dataSpace: Int): 
         2, 4 -> 0.299f to 0.114f
         else -> return null
     }
-    if ((space and RANGE) shr 27 != 2) return null
-    val y = 255f / 219f
-    val c = 255f / 224f
+    val range = (space and RANGE) shr 27
+    if (range != 2 && !(range == 1 && fullToo)) return null
+    val y = if (range == 1) 1f else 255f / 219f
+    val c = if (range == 1) 1f else 255f / 224f
     val kg = 1f - kr - kb
     return YuvConversion(
         floatArrayOf(
@@ -58,7 +61,7 @@ internal fun previewConversion(sdk: Int, rawSampling: Boolean, dataSpace: Int): 
             0f, -2f * kb * (1f - kb) / kg * c, 2f * (1f - kb) * c,
             2f * (1f - kr) * c, -2f * kr * (1f - kr) / kg * c, 0f,
         ),
-        floatArrayOf(16f / 255f, 128f / 255f, 128f / 255f),
+        floatArrayOf(if (range == 1) 0f else 16f / 255f, 128f / 255f, 128f / 255f),
     )
 }
 

@@ -1,6 +1,7 @@
 package com.telescope
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -28,5 +29,51 @@ class LanAnnouncerTest {
             assertEquals(name, String(name.toByteArray(Charsets.UTF_8), Charsets.UTF_8), "no broken character in $name")
             assertTrue(phone.startsWith(name.removePrefix("Telescope ")), name)
         }
+    }
+
+    private var dropped = 0
+    private val announcement = Announcement<String> { dropped++ }
+
+    @Test
+    fun `an announcement Android takes back is reported and can be asked for again`() {
+        announcement.ask("first")
+        assertFalse(announcement.up, "asked is not announced yet")
+        announcement.made("first")
+        assertTrue(announcement.up)
+        announcement.dropped("first")
+        assertEquals(1, dropped)
+        assertFalse(announcement.up)
+        assertFalse(announcement.asked)
+    }
+
+    @Test
+    fun `taking the announcement back ourselves is no trouble`() {
+        announcement.ask("first")
+        announcement.made("first")
+        assertEquals("first", announcement.stop())
+        announcement.dropped("first")
+        assertEquals(0, dropped)
+    }
+
+    @Test
+    fun `late answers for an earlier announcement leave the new one alone`() {
+        announcement.ask("first")
+        announcement.stop()
+        announcement.ask("second")
+        announcement.made("first")
+        assertFalse(announcement.up)
+        announcement.made("second")
+        announcement.dropped("first")
+        announcement.refused("first")
+        assertTrue(announcement.up)
+        assertEquals(0, dropped)
+    }
+
+    @Test
+    fun `a refusal waits for the next look`() {
+        announcement.ask("first")
+        announcement.refused("first")
+        assertFalse(announcement.asked)
+        assertEquals(0, dropped, "asking again at once would only be refused again")
     }
 }

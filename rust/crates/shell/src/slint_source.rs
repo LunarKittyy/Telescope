@@ -3,6 +3,7 @@
 
 pub use telescope_core::controls::quote;
 use serde_json::{Map, Value as Json};
+use std::collections::BTreeMap;
 use slint::{Model, ModelRc, SharedString, VecModel};
 use i_slint_compiler::langtype::{ConstantExpression, Struct as StructType, Type};
 use slint_interpreter::{ComponentInstance, Struct, Value};
@@ -16,6 +17,9 @@ pub struct Interface {
     /// `out` properties, which the window can read but not set.
     pub outs: Vec<String>,
     pub callbacks: Vec<String>,
+    /// The type each property in `props` is declared with, and each callback's arguments as they're written.
+    pub types: BTreeMap<String, String>,
+    pub args: BTreeMap<String, String>,
     /// It is declared `inherits Card`, so it has the card's own properties (title, icon, reorderable).
     pub card: bool,
 }
@@ -235,17 +239,20 @@ fn declare(stmt: &str, iface: &mut Interface) {
         "property" if settable && first != "property" => {
             // Skip the <type>, which may hold spaces
             let after = stmt.split_once("property").map_or("", |x| x.1);
-            let after = match after.trim_start().strip_prefix('<') {
-                Some(t) => skip_type(t),
-                None => after,
-            };
-            if let Some(name) = ident(after) {
+            let typed = after.trim_start().strip_prefix('<');
+            let rest = typed.map_or(after, skip_type);
+            if let Some(name) = ident(rest) {
+                if let Some(typed) = typed {
+                    iface.types.insert(name.clone(), typed[..typed.len() - rest.len()].trim_end_matches('>').trim().into());
+                }
                 iface.props.push(name);
             }
         }
         "callback" => {
             let after = stmt.split_once("callback").map_or("", |x| x.1);
             if let Some(name) = ident(after) {
+                let args = after.split_once('(').and_then(|(_, rest)| rest.rsplit_once(')')).map_or("", |(args, _)| args.trim());
+                iface.args.insert(name.clone(), args.into());
                 iface.callbacks.push(name);
             }
         }

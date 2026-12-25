@@ -1,7 +1,7 @@
 // The Shortcuts page: the list of shortcuts, the Everywhere
 // card and the editor for one shortcut, as a popup. Texts with blanks come filled from Rust.
 
-import { Theme, Spoken, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox, Well, MenuItem, FlickBar, FlickWheel } from "@ui-kit/ui-kit.slint";
+import { Theme, Spoken, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox, Well, MenuItem, FlickBar, FlickWheel, Reveal } from "@ui-kit/ui-kit.slint";
 
 export struct BindingRow {
     keys: string,
@@ -34,11 +34,16 @@ export struct ParamRow {
 // the row edits it, a right-click offers its command line. A removed one stays, dimmed, with an Undo.
 component Item inherits Rectangle {
     in property <BindingRow> item;
+    // Just added: the page scrolls to it
+    in property <bool> fresh;
+    callback shown;
     callback edit;
     callback remove;
     callback undo;
     callback copy-line;
     height: Theme.row + Theme.u(8);
+    // A moment later, once the list has its new height
+    Timer { interval: 1ms; running: root.fresh; triggered => { Reveal.show(root.absolute-position.x, root.absolute-position.y, root.width, root.height); root.shown(); } }
     menu := ContextMenuArea {
         Menu {
             MenuItem {
@@ -144,6 +149,8 @@ export component KeyBox inherits Rectangle {
 
 export component ShortcutsSettings inherits VerticalLayout {
     in property <[BindingRow]> rows;
+    // The row that was just added, until the page has scrolled to it
+    in-out property <int> show-row: -1;
     in property <string> note-text;
     in property <bool> system-shown;
     in-out property <bool> notify;
@@ -238,6 +245,8 @@ callback param-committed(int, string);
         action => { root.add(); }
         for row[i] in rows: Item {
             item: row;
+            fresh: i == root.show-row;
+            shown => { root.show-row = -1; }
             edit => { root.edit(i); }
             remove => { root.remove(i); }
             undo => { root.undo-remove(i); }
@@ -264,6 +273,7 @@ callback param-committed(int, string);
             tip: @tr("Change the keys of global shortcuts in your desktop's own settings");
             tip-detail: note-text;
             named: true;
+            read-name: true;
             hue: Theme.plugin-hue("extras");
             keywords: @tr("search" => "global hotkeys portal kde plasma gnome desktop keys rebind");
             Button {

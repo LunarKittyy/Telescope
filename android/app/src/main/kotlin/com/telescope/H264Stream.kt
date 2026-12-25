@@ -10,16 +10,18 @@ import kotlin.concurrent.withLock
 object H264Stream {
     const val CODEC_MJPEG = "mjpeg"
     const val CODEC_H264 = "h264"
+    const val CODEC_H265 = "h265"  // only in the state's list of what the phone encodes: a Light stream is "h264" in both formats
 
     const val MIN_BPS = 1_000_000
     const val DYNAMIC_MIN_BPS = 300_000  // Dynamic on a link thinner than MIN_BPS: a softer picture beats skipped frames
     const val MAX_BPS = 100_000_000       // what the desktop's slider goes up to
     const val AUTO_MAX_BPS = 30_000_000   // Auto stays at most this, as it always has
     const val DYNAMIC = -1  // the bitrate control's value for DynamicBitrate
+    const val STEADY = -2   // Auto's bitrate that stays put over Wi-Fi too
     const val LATENCY_BUDGET_MS = 1_000L  // the oldest a waiting packet may get, in every bitrate mode; past it the viewer skips ahead
 
     // Roughly 8 Mbps for 1080p30, scaled by pixels per second.
-    private fun sized(width: Int, height: Int, fps: Int): Long = width.toLong() * height * fps.coerceAtLeast(1) * 13 / 100
+    internal fun sized(width: Int, height: Int, fps: Int): Long = width.toLong() * height * fps.coerceAtLeast(1) * 13 / 100
 
     fun defaultBitrate(width: Int, height: Int, fps: Int): Int =
         sized(width, height, fps).coerceIn(MIN_BPS.toLong(), AUTO_MAX_BPS.toLong()).toInt()
@@ -44,6 +46,8 @@ object H264Stream {
     private val CROP_UUID = "TELESCOPE-CROP11".toByteArray(Charsets.US_ASCII)
     // "TELESCOPE-LENS11": the id of the lens that took the picture and the computer's switch it came from, a third message in the same SEI
     private val LENS_UUID = "TELESCOPE-LENS11".toByteArray(Charsets.US_ASCII)
+    // "TELESCOPE-DREW11": the number of the list of steps drawn into the picture (a `draw` control's id), a fourth message in the same SEI
+    private val DREW_UUID = "TELESCOPE-DREW11".toByteArray(Charsets.US_ASCII)
     // Far past any camera id, and short enough for the message's one size byte
     private const val LENS_BYTES = 64
 
@@ -52,9 +56,10 @@ object H264Stream {
      * [timeNs] is on: true = elapsed realtime (clock byte 0), false = System.nanoTime (1); null sends none. [share] is the
      * crop the camera reported for the frame as the `zoom` control's ratio, crop, x and y; a computer finds the frame by its time, so it goes only with one,
      * as does [lens], the id `/v1/state` lists the lens that took it under, with [switch] after it: the number of the computer's last
-     * `camera` control the camera had carried out, 0 before any.
+     * `camera` control the camera had carried out, 0 before any. [drew] is the id of the `draw` control whose steps are in the picture, 0 for none.
      */
-    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0): ByteArray {
+    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0,
+                       format: LightFormat = LightFormat.H264, drew: Int = 0): ByteArray {
         if (realtime == null) return ByteArray(0)
         val rbsp = java.io.ByteArrayOutputStream()
         // Payload type 5 (user data unregistered), size 25: the UUID, the clock byte and the time
@@ -72,10 +77,14 @@ object H264Stream {
             rbsp.write(0)
             for (i in 0 until 4) rbsp.write((switch ushr (24 - 8 * i)).toInt())
         }
+        if (drew != 0) {
+            rbsp.write(5); rbsp.write(20); rbsp.write(DREW_UUID)
+            for (i in 0 until 4) rbsp.write(drew ushr (24 - 8 * i))
+        }
         rbsp.write(0x80)
         // Emulation prevention: an 03 goes in after each 00 00 that a 00..03 follows, so nothing in it looks like a start code
         val escaped = java.io.ByteArrayOutputStream()
-        escaped.write(byteArrayOf(0, 0, 0, 1, 0x06))
+        escaped.write(format.sei)
         var zeros = 0
         for (b in rbsp.toByteArray()) {
             if (zeros >= 2 && (b.toInt() and 0xFF) <= 3) { escaped.write(3); zeros = 0 }
@@ -86,13 +95,14 @@ object H264Stream {
     }
 
     // Read the codec bytes straight into the packet, between its capture time and delimiter
-    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0): ByteArray {
-        val sei = captureTimeSei(realtime, timeNs, share, lens, switch)
+    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0,
+               format: LightFormat = LightFormat.H264, drew: Int = 0): ByteArray {
+        val sei = captureTimeSei(realtime, timeNs, share, lens, switch, format, drew)
         val size = codec.remaining()
-        val packet = ByteArray(sei.size + size + AUD.size)
+        val packet = ByteArray(sei.size + size + format.aud.size)
         sei.copyInto(packet)
         codec.get(packet, sei.size, size)
-        AUD.copyInto(packet, sei.size + size)
+        format.aud.copyInto(packet, sei.size + size)
         return packet
     }
 

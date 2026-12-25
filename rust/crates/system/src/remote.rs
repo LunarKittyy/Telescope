@@ -45,11 +45,8 @@ pub(crate) fn run_own(host: &mut dyn Host, id: &str, p: &Value) -> Option<String
                 host.start_stream(false);
                 return Some(tr("Streaming: starting"));
             }
-            if !running {
-                return Some(tr("Not streaming"));
-            }
-            host.stop_all_streams();
-            Some(tr("Streaming: stopped"))
+            host.stop_all_streams(); // with nothing streaming, a camera can still be waiting for its virtual camera
+            Some(if running { tr("Streaming: stopped") } else { tr("Not streaming") })
         }
         "streaming.camera" => {
             let on = host.is_camera_on();
@@ -279,13 +276,14 @@ fn gone_choice(action: &ActionSpec, params: &Value) -> Option<String> {
 }
 
 /// Why no plugin offers an action this version has: its plugin is off, or it comes with a camera that isn't there. None for an id it hasn't got.
-pub(crate) fn why_missing(host: &dyn Host, id: &str) -> Option<String> {
+pub(crate) fn why_missing(host: &mut dyn Host, id: &str) -> Option<String> {
     let owner = actions::owner_of(id);
     if let Some(plugin) = host.plugin_off(owner) {
         return Some(trn_open("{plugins} is turned off", "{plugins} are turned off", 1).field("plugins", plugin));
     }
     let action = actions::PHONE_ACTIONS.iter().find(|a| a.id == id && host.has_plugin(a.plugin))?;
-    let why = if host.is_streaming() { tr("This camera doesn't have this control") } else { tr("Not streaming") };
+    let why = host.why_not(action.plugin, id, &Value::Null)
+        .unwrap_or_else(|| if host.is_streaming() { tr("This camera doesn't have this control") } else { tr("Not streaming") });
     Some(actions::slider_text(&tr(action.label), &why))
 }
 

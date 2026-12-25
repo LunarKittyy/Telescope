@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with twelve changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with fifteen changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -155,3 +155,25 @@ Every borrow of a MutExpression in this crate was gone through on 23 Dec 2026: n
 Twelfth change, in eval.rs and lib.rs (search for evaluations): a count of the bindings, geometries and handlers a thread has worked out.
 
 Why: app/tests/smooth_motion.rs counts what a step of an animation costs, because times are too noisy on CI. Drop it with that test.
+
+Thirteenth change, in eval.rs (search for REGISTERED_FONTS): a font file a .slint file imports is only registered by the first window of a thread.
+
+Why: every window reads the file and adds it to the font list all windows share, which never lets go of one. The kit's four fonts are 0.8 MB, and that much stayed behind each time the pop-out or a plugin's window was opened.
+Drop it when Slint registers a font file only once. app/tests/plugin_window.rs fails when it's lost.
+
+Fourteenth change, hibernate.rs and in api.rs (search for "Telescope patch"): a ComponentInstance can let go of its elements while its window is hidden (sleep) and build
+them again (wake). The handle the program holds is a Slot around the instance. Asleep it answers get_property and set_property from what it kept, and wake puts back what was
+set, scrolled to and typed. crates/shell/src/asleep.rs decides when. A callback set from Rust is kept and set again. An invoke on a sleeping
+window calls what the program gave to when_wanted, which wakes it. Without that it's logged and gives nothing. It needs Property::telescope_is_free in vendor/i-slint-core.
+Rows are followed while their elements are gone, so each gets back what was its own wherever it is by then. The `changed` handlers (bindings.rs and globals.rs ask is_mute) do
+nothing while the elements are put back, and then the ones whose property isn't what they last saw run once. The item with the keyboard gets it back.
+
+On a Slint update: `native_state` in hibernate.rs lists the properties of built-in elements a person changes (scrolling, typed text, the cursor). Check it against the new
+version's elements.
+
+Fifteenth change, in eval.rs (search for "Telescope patch" at StructFieldAccess): reading a field that a struct from Rust doesn't have gives the field's default.
+
+Why: a callback's answer or a list row with a field missing gave Void, and whatever read it panicked ("binding was of the wrong type"). A screen reader can read an element between the clock moving on and the
+next frame, when the element's `if` is already false, so an answer nobody was meant to read ended the app. An unset callback and a missing row already gave their type's default.
+
+Drop it when Slint does this itself. app/tests/start_opening.rs fails when it's lost.

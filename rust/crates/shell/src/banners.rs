@@ -1,19 +1,32 @@
 //! In-window problem banners: keyed issues stacked above the body. Showing a key
 //! again replaces its banner.
 
+use telescope_core::i18n::tr;
 use telescope_core::ui::{Issue, IssueDoes, Until};
+
+/// The banner about a start that didn't work.
+const START: &str = "start";
 
 #[derive(Default)]
 pub struct Banners {
     shown: Vec<Banner>,
+    /// By source: what its last start came to, which its place in the Cameras window says after the banner is closed too.
+    start_problems: std::collections::BTreeMap<String, String>,
 }
 
+#[derive(Clone)]
 pub struct Banner {
     key: String,
     issue: Issue,
     until: Until,
     /// The plugin that showed it, empty for the window itself.
     owner: String,
+}
+
+impl Banner {
+    pub fn key(&self) -> &str {
+        &self.key
+    }
 }
 
 /// One banner as the window draws it. A banner whose issue is gone stays as a closed row until its strip has shut.
@@ -80,6 +93,21 @@ impl View {
         edits
     }
 
+    /// The banners whose strips would shut now, as they are.
+    pub fn staying(&self, shown: &[Banner]) -> Vec<Banner> {
+        self.rows.iter().filter(|r| r.open && !shown.iter().any(|b| b.key == r.key))
+            .map(|r| Banner { key: r.key.clone(), issue: r.issue.clone(), until: Until::Cleared, owner: String::new() }).collect()
+    }
+
+    pub fn has(&self, key: &str) -> bool {
+        self.rows.iter().any(|r| r.key == key)
+    }
+
+    /// Whether its strip is on the way shut.
+    pub fn shuts(&self, key: &str) -> bool {
+        self.rows.iter().any(|r| r.key == key && !r.open)
+    }
+
     /// The strip of a closed row has shut: its row goes, and this is where it was. Nothing for a row that has opened again meanwhile.
     pub fn remove_shut(&mut self, key: &str) -> Option<usize> {
         let at = self.rows.iter().position(|r| r.key == key && !r.open)?;
@@ -106,17 +134,41 @@ impl Banners {
         let live_only = telescope_core::ui::LIVE_ONLY_BANNERS.contains(&key);
         let line = if issue.text.is_empty() || live_only { format!("Banner: {}", issue.title) } else { format!("Banner: {}. {}", issue.title, issue.text) };
         telescope_core::diagnostics::events().note(&line);
+        if let (START, Until::CameraConnects(id)) = (key, &until) {
+            self.start_problems.insert(id.clone(), if issue.text.is_empty() { issue.title.clone() } else { issue.text.clone() });
+        }
         self.shown.retain(|b| b.key != key);
         self.shown.push(Banner { key: key.to_string(), issue, until, owner: owner.to_string() });
     }
 
     /// A camera connected. `shown`: it's the one the window shows.
     pub fn camera_connected(&mut self, id: &str, shown: bool) {
+        self.start_problems.remove(id);
         self.shown.retain(|b| match &b.until {
             Until::Connected => !shown,
             Until::CameraConnects(of) | Until::CameraConnectsOrStops(of) => of != id,
             Until::Cleared | Until::CameraStops(_) => true,
         });
+    }
+
+    /// A source that wasn't there is offered again, so its last start says nothing about the next one.
+    pub fn source_is_back(&mut self, id: &str) {
+        self.start_problems.remove(id);
+        self.shown.retain(|b| b.key != START || !matches!(&b.until, Until::CameraConnects(of) if of == id));
+    }
+
+    /// Why this source's last start came to nothing.
+    pub fn start_problem(&self, id: &str) -> Option<&str> {
+        self.start_problems.get(id).map(String::as_str)
+    }
+
+    /// A start came to nothing without a word from anyone about it, unless that is still to come.
+    pub fn note_start_failed(&mut self, id: &str) {
+        self.start_problems.entry(id.into()).or_insert_with(|| tr("It couldn't start."));
+    }
+
+    pub fn forget_start_problem(&mut self, id: &str) {
+        self.start_problems.remove(id);
     }
 
     /// A camera's stream stopped.

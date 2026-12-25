@@ -42,6 +42,16 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** [`rust/vendor/accesskit_atspi_common/src/node.rs`](../../rust/vendor/accesskit_atspi_common/src/node.rs)
 - **Fixed when:** `a_value_in_words_and_open_or_shut_reach_a_screen_reader` in `rust/crates/system` passes without the vendored folder.
 
+## mdns-sd
+
+### mdns-sd ends a search after a busy moment
+
+- **Bug:** a search ends without a word once 1000 events wait to be read. Seen in 0.22.0. The code in 0.23.1 is the same.
+- **Symptom:** after many devices announced themselves on the network at once, the app found no new phones until it was restarted.
+- **Workaround:** `lan.rs` in `rust/crates/core` starts a search that ended again. The cache in `rust/vendor/mdns-sd` has a fixed size and drops what ran out (see its `PATCH.txt`).
+- **Code:** [`rust/crates/core/src/lan.rs`](../../rust/crates/core/src/lan.rs), `make_room` in [`rust/vendor/mdns-sd/src/dns_cache.rs`](../../rust/vendor/mdns-sd/src/dns_cache.rs)
+- **Fixed when:** the tests in `lan.rs` pass without the vendored folder.
+
 ## wgpu
 
 ### wgpu 30 crashes Intel's Windows Vulkan driver
@@ -50,7 +60,23 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Symptom:** Telescope closes at start on laptops with these Intel cards (#489). wgpu 29 was fine.
 - **Workaround:** `rust/vendor/wgpu-hal` is wgpu-hal with the same small fix as [gfx-rs/wgpu#10124](https://github.com/gfx-rs/wgpu/pull/10124) (see its `PATCH.txt`). Intel cards on Windows can then draw the window on Vulkan, where DX12 leaks memory. Their frame pipeline stays on DX12 first, where decoded pictures are shared on the card, and Intel cards ignore the Windows Graphics API preference in Settings. If Vulkan fails to open, the card's DX12 adapter is next in the list.
 - **Code:** `[patch.crates-io]` in [`rust/Cargo.toml`](../../rust/Cargo.toml)
-- **Fixed when:** a wgpu release has gfx-rs/wgpu#10124 (merged on trunk in September 2026 and missing from 30.0.2). Then this entry goes. The vendored folder and the `[patch]` stay as long as the entry below needs them.
+- **Fixed when:** a wgpu release has gfx-rs/wgpu#10124 (merged on trunk in September 2026 and missing from 30.0.2). Then this entry goes. The vendored folder and the `[patch]` stay as long as the two entries below need them.
+
+### A window waiting for its next image delays other work on the card
+
+- **Bug:** on Linux wgpu-hal leaves the wait for the next image of a window to the queue. If the compositor hasn't let go of the image yet, the driver can block `vkQueueSubmit`, and wgpu holds a lock that every other submission needs.
+- **Symptom:** with a busy graphics card, pictures reached the camera a little less evenly while the window was open (Linux, AMD).
+- **Workaround:** `rust/vendor/wgpu-hal` waits for the image before the window is drawn, as wgpu already does on Windows.
+- **Code:** `acquire` in [`rust/vendor/wgpu-hal/src/vulkan/swapchain/native.rs`](../../rust/vendor/wgpu-hal/src/vulkan/swapchain/native.rs)
+- **Fixed when:** a wgpu release does the same on Linux.
+
+### wgpu gives up on a window while a stream sends work
+
+- **Bug:** `Surface::configure` in wgpu 30 waits for the work it knows of, then fails with "Failed to wait for GPU to come idle" when another thread has sent more by then. If a new window has no surface yet, its first frame panics, past the error handler of the device. The failed call also forgets the readbacks that were under way ([gfx-rs/wgpu#11111](https://github.com/gfx-rs/wgpu/issues/11111)). On Vulkan the work isn't allowed to overlap the call at all ([gfx-rs/wgpu#10675](https://github.com/gfx-rs/wgpu/pull/10675)).
+- **Symptom:** Telescope could close when a window opened during a stream. Slint sets a new window up twice before its first frame, and only failing both times was fatal. One of them failed in 16 of 1,000 returns from the tray with a 1080p stream.
+- **Workaround:** a window that is setting itself up holds back what streams send the card. Every submission goes through `Gpu::submit`, which clippy checks. `rust/vendor/i-slint-core` runs the setup inside `alone_on_card` (see its `PATCH.txt`).
+- **Code:** `alone_on_card` in [`rust/crates/core/src/busy.rs`](../../rust/crates/core/src/busy.rs), [`rust/crates/media/src/gpu_turns.rs`](../../rust/crates/media/src/gpu_turns.rs)
+- **Fixed when:** a wgpu release has gfx-rs/wgpu#10296 and gfx-rs/wgpu#10675, both merged on trunk and missing from 30.0.2.
 
 ### wgpu keeps every command buffer an encoder has used
 
