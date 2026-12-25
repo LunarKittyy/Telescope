@@ -32,39 +32,40 @@ pub fn run_confirming(delay: Duration, confirm: Arc<dyn Fn() + Send + Sync>, run
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::AtomicUsize;
+    use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, TryRecvError};
+    use std::time::Instant;
 
     const DELAY: Duration = Duration::from_millis(40);
-    const AFTER: Duration = Duration::from_millis(150);
+    /// Only something that hangs takes this long.
+    const HANG: Duration = Duration::from_secs(60);
 
-    fn counter() -> (Arc<AtomicUsize>, Arc<dyn Fn() + Send + Sync>) {
-        let n = Arc::new(AtomicUsize::new(0));
-        let n2 = n.clone();
-        (n, Arc::new(move || {
-            n2.fetch_add(1, Ordering::SeqCst);
+    /// Says when it was confirmed, and is disconnected once nobody is left who could still confirm.
+    fn confirmed() -> (Receiver<Instant>, Arc<dyn Fn() + Send + Sync>) {
+        let (said, heard) = channel();
+        (heard, Arc::new(move || {
+            let _ = said.send(Instant::now());
         }))
     }
 
     #[test]
     fn a_window_that_could_not_be_built_is_not_confirmed() {
-        let (n, confirm) = counter();
+        let (heard, confirm) = confirmed();
         let result = run_confirming(DELAY, confirm, |_shown| Err("no GPU".to_string()));
-        std::thread::sleep(AFTER);
         assert_eq!(result, Err("no GPU".to_string()));
-        assert_eq!(n.load(Ordering::SeqCst), 0);
+        assert_eq!(heard.recv_timeout(HANG), Err(RecvTimeoutError::Disconnected));
     }
 
     #[test]
     fn the_wait_starts_when_the_window_is_shown_not_before() {
-        let (n, confirm) = counter();
-        let seen = n.clone();
+        let (heard, confirm) = confirmed();
         let result = run_confirming(DELAY, confirm, |shown| {
             // Building the window takes longer than the wait, and nothing is confirmed meanwhile
-            std::thread::sleep(AFTER);
-            assert_eq!(seen.load(Ordering::SeqCst), 0);
+            std::thread::sleep(DELAY * 2);
+            assert_eq!(heard.try_recv(), Err(TryRecvError::Empty));
+            let shown_at = Instant::now();
             (shown.0)();
-            std::thread::sleep(AFTER);
-            assert_eq!(seen.load(Ordering::SeqCst), 1);
+            let waited = heard.recv_timeout(HANG).expect("a confirm while the window is open") - shown_at;
+            assert!(waited >= DELAY, "{waited:?}");
             Ok(())
         });
         assert_eq!(result, Ok(()));
@@ -72,24 +73,34 @@ mod tests {
 
     #[test]
     fn a_window_that_fails_after_showing_is_not_confirmed_late() {
-        let (n, confirm) = counter();
-        let result = run_confirming(Duration::from_millis(80), confirm, |shown| {
-            (shown.0)();
-            Err("died".to_string())
-        });
-        std::thread::sleep(AFTER * 2);
-        assert!(result.is_err());
-        assert_eq!(n.load(Ordering::SeqCst), 0);
+        // A computer that stood still for the whole wait had confirmed before the window failed, which says nothing
+        for _ in 0..100 {
+            let (heard, confirm) = confirmed();
+            let mut shown_at = None;
+            let result = run_confirming(DELAY, confirm, |shown| {
+                shown_at = Some(Instant::now());
+                (shown.0)();
+                Err("died".to_string())
+            });
+            let in_time = shown_at.unwrap().elapsed() < DELAY;
+            assert!(result.is_err());
+            let late = heard.recv_timeout(HANG);
+            if in_time {
+                return assert_eq!(late, Err(RecvTimeoutError::Disconnected));
+            }
+        }
+        panic!("the window never failed within the wait");
     }
 
     #[test]
     fn closing_normally_confirms_straight_away() {
-        let (n, confirm) = counter();
-        let result = run_confirming(Duration::from_secs(60), confirm, |shown| {
+        let (heard, confirm) = confirmed();
+        let result = run_confirming(Duration::from_secs(3600), confirm, |shown| {
             (shown.0)();
             Ok(())
         });
         assert_eq!(result, Ok(()));
-        assert_eq!(n.load(Ordering::SeqCst), 1);
+        assert!(heard.try_recv().is_ok());
+        assert_eq!(heard.try_recv(), Err(TryRecvError::Empty), "once");
     }
 }
