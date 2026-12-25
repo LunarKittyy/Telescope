@@ -656,6 +656,8 @@ impl Plugin for Listener {
 
 #[derive(Default)]
 pub struct Cameras {
+    /// This system has no virtual cameras at all, as on a Mac.
+    pub none: AtomicBool,
     pub asked: Mutex<Vec<SetupAction>>,
     /// Slots set up, past the usual one.
     pub extras: AtomicU32,
@@ -670,6 +672,9 @@ pub struct Cameras {
 }
 
 impl Outputs for Cameras {
+    fn available(&self) -> bool {
+        !self.none.load(Ordering::SeqCst)
+    }
     fn setup_status(&self) -> SetupStatus {
         SetupStatus { ready: !self.gone.load(Ordering::SeqCst), ..SetupStatus::default() }
     }
