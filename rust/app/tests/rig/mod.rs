@@ -1029,6 +1029,14 @@ impl Rig {
         self.rows("tiles").into_iter().find(|t| t["id"] == id)
     }
 
+    /// Whether the tile of this stream has a picture.
+    pub fn tile_pictured(&self, id: &str) -> bool {
+        use slint::Model;
+        let Some(row) = self.rows("tiles").iter().position(|t| t["id"] == id) else { panic!("no tile for {id}") };
+        let Ok(SValue::Model(pictures)) = self.w.ui.get_property("tile-thumbs") else { panic!("tile-thumbs isn't a list") };
+        matches!(pictures.row_data(row), Some(SValue::Image(image)) if image.size().width > 0)
+    }
+
     pub fn heard(&self) -> Vec<String> {
         self.heard.lock().unwrap().clone()
     }

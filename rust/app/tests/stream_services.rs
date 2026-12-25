@@ -675,17 +675,22 @@ fn each_tile_shows_its_own_streams_picture() {
     r.add("oneplus");
     r.until("the second stream", |r| r.workers_made() == 2);
     r.pump();
-    let shown = |id: &str| r.tile(id).unwrap()["has-thumb"].clone();
+    let shown = |id: &str| r.tile_pictured(id);
     r.w.update_thumbnails();
-    assert_eq!(shown("pixel"), "false", "nothing to show yet");
+    assert!(!shown("pixel"), "nothing to show yet");
     r.worker(0).slot().publish(rig::frame());
     r.worker(1).slot().publish(rig::frame());
     r.w.update_thumbnails();
     // Their own thread scales them and wakes the window when they're ready
-    r.until("both tiles have their pictures", |_| shown("pixel") == "true" && shown("oneplus") == "true");
-    assert_eq!((shown("pixel"), shown("oneplus")), ("true".to_string(), "true".to_string()), "the stream the panels don't show has one too");
+    r.until("both tiles have their pictures", |_| shown("pixel") && shown("oneplus"));
     r.w.refresh_tiles();
-    assert_eq!(shown("pixel"), "true", "a tile that's written again keeps its picture");
+    assert!(shown("pixel"), "a tile that's written again keeps its picture");
+    r.w.with_flow(|flow, host| flow.stop_stream(host, Some("oneplus")));
+    r.pump();
+    r.add("oneplus");
+    r.until("it streams again", |r| r.workers_made() == 3);
+    r.pump();
+    assert!(shown("pixel") && !shown("oneplus"), "a stream started again doesn't come with its old picture");
 }
 
 #[test]

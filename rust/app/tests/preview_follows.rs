@@ -96,3 +96,31 @@ fn the_thumbnails_keep_their_own_streams() {
     r.pump();
     assert_eq!((r.tile("pixel"), r.tile("oneplus")), before);
 }
+
+/// Which of the two streams wakes the window with a new frame, over five of them each.
+fn waking(r: &Rig) -> [usize; 2] {
+    r.pump();
+    [0, 1].map(|n| (0..5).filter(|_| {
+        r.worker(n).slot().publish(grey(64, 36));
+        let woke = r.w.frame_waits();
+        r.pump();
+        woke
+    }).count())
+}
+
+#[test]
+fn only_the_stream_the_preview_draws_wakes_the_window_whatever_changes_it() {
+    let r = two_streams("follows-wakes");
+    slint::ComponentHandle::show(&r.w.ui).unwrap();
+    r.skip(150);
+    focus(&r, "pixel");
+    assert_eq!(waking(&r), [5, 0]);
+    focus(&r, "oneplus");
+    assert_eq!(waking(&r), [0, 5], "the panels moved");
+    follow(&r, Some("oneplus"), Some("pixel"));
+    r.w.process();
+    assert_eq!(waking(&r), [5, 0], "a plugin has it follow the other");
+    follow(&r, None, None);
+    r.skip(150);
+    assert_eq!(waking(&r), [0, 5], "a change nobody ran the events for is seen by the timer");
+}

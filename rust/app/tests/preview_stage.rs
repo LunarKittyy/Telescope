@@ -132,7 +132,7 @@ impl Stage {
 
     fn pixel(&self) -> (u8, u8, u8) {
         let SValue::Image(image) = self.prop("frame") else { panic!("no picture") };
-        let rgb = image.to_rgb8().expect("the picture's pixels");
+        let rgb = image.to_rgba8_premultiplied().expect("the picture's pixels");
         let p = rgb.as_slice()[0];
         (p.r, p.g, p.b)
     }
@@ -981,7 +981,7 @@ fn the_pop_out_shows_every_frame() {
     p.window().set_size(slint::PhysicalSize::new(160, 90));
     let blue_shown = || {
         let SValue::Image(image) = p.get_property("frame").unwrap() else { panic!("no picture") };
-        let rgb = image.to_rgb8().expect("the picture's pixels");
+        let rgb = image.to_rgba8_premultiplied().expect("the picture's pixels");
         rgb.as_slice()[0].b > 200
     };
     for i in 0..6 {
