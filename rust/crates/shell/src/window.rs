@@ -142,6 +142,10 @@ pub struct Window {
     /// The same for the banners that lie over the preview.
     picture_banner_view: RefCell<crate::banners::View>,
     picture_banner_rows: Rc<VecModel<SValue>>,
+    late_banner_view: RefCell<crate::banners::View>,
+    late_banner_rows: Rc<VecModel<SValue>>,
+    /// The banner whose button or X was pressed last: that one shuts at once, also with the pointer still on it.
+    banner_used: RefCell<Option<String>>,
     /// The Card order dialog's rows (card_order.rs). Changed in place so a row that is dragged keeps its element.
     pub(crate) order_rows: Rc<VecModel<SValue>>,
     pub(crate) cameras: crate::cameras::Cameras,
@@ -393,6 +397,11 @@ thread_local! {
     static WINDOW: RefCell<Option<Rc<Window>>> = const { RefCell::new(None) };
 }
 
+/// Where the strips above the cards start, right under the header bar.
+pub(crate) const STRIPS_TOP: f32 = 60.0;
+/// The part of the cards a new banner's strip could cover: while the pointer is there it comes up under the cards instead.
+const BANNER_ROOM: f32 = 140.0;
+
 /// The window on this thread, for callbacks that come back from other threads.
 pub(crate) fn with_window(f: impl FnOnce(&Rc<Window>)) {
     if let Some(w) = WINDOW.with(|w| w.borrow().clone()) {
@@ -485,10 +494,14 @@ pub(crate) fn card_place(info: &PluginInfo, card: &CardSpec, id: &str) -> (CardP
 
 /// Makes a list hold these rows, touching only the ones that are different so the others keep their elements still.
 fn put_rows(list: &VecModel<SValue>, rows: Vec<SValue>) {
-    while list.row_count() > rows.len() {
+    let rows = ModelRc::new(VecModel::from(rows));
+    if crate::same::keyed(list, &rows) {
+        return;
+    }
+    while list.row_count() > rows.row_count() {
         list.remove(list.row_count() - 1);
     }
-    for (i, row) in rows.into_iter().enumerate() {
+    for (i, row) in rows.iter().enumerate() {
         match list.row_data(i) {
             Some(old) if crate::same::equal(&old, &row) => {}
             Some(_) => list.set_row_data(i, row),
@@ -664,6 +677,9 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         banner_rows: Rc::new(VecModel::default()),
         picture_banner_view: RefCell::default(),
         picture_banner_rows: Rc::new(VecModel::default()),
+        late_banner_view: RefCell::default(),
+        late_banner_rows: Rc::new(VecModel::default()),
+        banner_used: RefCell::default(),
         order_rows: Rc::new(VecModel::default()),
         cameras: Default::default(),
         button_edit: Default::default(),
@@ -788,7 +804,7 @@ impl Window {
                     if let Some(w) = weak.upgrade() {
                         let event = UiEvent { ui: ui_name.clone(), callback: callback.clone(), args: args.iter().map(to_json).collect() };
                         crate::input::tips(&w.ui, "changed", &[]);
-                        crate::same::asked(&plugin, args);
+                        crate::same::asked(&w.ui, &plugin, args);
                         w.state.borrow_mut().ui_event(&plugin, event);
                         w.process();
                     }
@@ -848,6 +864,7 @@ impl Window {
         let _ = ui.set_callback("banner-action", move |args| {
             if let (Some(w), Some(SValue::String(key)), Some(SValue::Number(i))) = (weak.upgrade(), args.first(), args.get(1)) {
                 let pressed = w.state.borrow_mut().banners.press(key, *i as usize);
+                *w.banner_used.borrow_mut() = Some(key.to_string());
                 w.banner_pressed(key, pressed);
                 w.process();
             }
@@ -871,6 +888,7 @@ impl Window {
         let _ = ui.set_callback("banner-dismissed", move |args| {
             if let (Some(w), Some(SValue::String(key))) = (weak.upgrade(), args.first()) {
                 let pressed = w.state.borrow_mut().banners.dismiss(key);
+                *w.banner_used.borrow_mut() = Some(key.to_string());
                 w.banner_pressed(key, pressed);
                 w.process();
             }
@@ -921,6 +939,7 @@ impl Window {
         let _ = self.ui.set_property("bar-pins", SValue::Model(ModelRc::from(self.bar_rows.clone())));
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
         let _ = self.ui.set_property("picture-banners", SValue::Model(ModelRc::from(self.picture_banner_rows.clone())));
+        let _ = self.ui.set_property("late-banners", SValue::Model(ModelRc::from(self.late_banner_rows.clone())));
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
@@ -1292,6 +1311,7 @@ impl Window {
 
     /// Scrolls the column a control that just got keyboard focus is in, so it's in view (ensureWidgetVisible).
     fn reveal(&self, x: f32, y: f32, h: f32) {
+        crate::steady::of(&self.ui).person_moved(&self.ui);
         let (top, height) = (self.number("view-top"), self.number("view-height"));
         let col = (0..3).rev().find(|c| self.number(&format!("c{c}w")) > 0.0 && x - 16.0 >= self.number(&format!("c{c}x"))).unwrap_or(0);
         let name = format!("scroll{col}");
@@ -2107,11 +2127,11 @@ impl Window {
         ui.window().set_size(slint::LogicalSize::new(spec.size[0], spec.size[1]));
         for cb in scan(&text, component).callbacks {
             let (plugin, id, weak) = (plugin.to_string(), id.to_string(), Rc::downgrade(self));
-            let callback = cb.clone();
+            let (callback, window) = (cb.clone(), ui.as_weak());
             let _ = ui.set_callback(&cb, move |args| {
-                if let Some(w) = weak.upgrade() {
+                if let (Some(w), Some(window)) = (weak.upgrade(), window.upgrade()) {
                     let event = UiEvent { ui: id.clone(), callback: callback.clone(), args: args.iter().map(to_json).collect() };
-                    crate::same::asked(&plugin, args);
+                    crate::same::asked(&window, &plugin, args);
                     w.state.borrow_mut().ui_event(&plugin, event);
                     w.process();
                 }
@@ -2476,8 +2496,22 @@ impl Window {
     pub fn show_banners(&self) {
         let preview = self.pieces.iter().any(|p| p.plugin == "preview" && p.ui == "card");
         let over_picture = |key: &str| preview && telescope_core::ui::PICTURE_BANNERS.contains(&key);
-        for (view, rows, over) in [(&self.banner_view, &self.banner_rows, false), (&self.picture_banner_view, &self.picture_banner_rows, true)] {
-            let edits = view.borrow_mut().sync_where(self.state.borrow().banners.all(), |key| over_picture(key) == over);
+        let steady = crate::steady::of(&self.ui);
+        let mut shown = self.state.borrow().banners.all().to_vec();
+        // Under the pointer nothing shuts by itself, or what is below would come up to it
+        let (cards, height) = (self.number("view-top"), self.number("view-height"));
+        if steady.over(STRIPS_TOP, cards) || steady.over(cards + height, cards + height + self.number("late-height")) {
+            let used = self.banner_used.borrow().clone();
+            let stays: Vec<_> = [&self.banner_view, &self.late_banner_view].iter().flat_map(|v| v.borrow().staying(&shown)).filter(|b| Some(b.key()) != used.as_deref()).collect();
+            steady.wait(!stays.is_empty());
+            shown.extend(stays);
+        }
+        let late = |key: &str| self.late_banner_view.borrow().has(key) || !self.banner_view.borrow().has(key) && steady.over(self.number("tiles-top"), cards + BANNER_ROOM);
+        let late: Vec<String> = shown.iter().filter(|b| late(b.key())).map(|b| b.key().to_string()).collect();
+        let place = |key: &str| if over_picture(key) { 1 } else if late.iter().any(|k| k == key) { 2 } else { 0 };
+        let places = [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows), (&self.late_banner_view, &self.late_banner_rows)];
+        for (at, (view, rows)) in places.into_iter().enumerate() {
+            let edits = view.borrow_mut().sync_where(&shown, |key| place(key) == at);
             let view = view.borrow();
             for edit in edits {
                 match edit {
@@ -2499,7 +2533,7 @@ impl Window {
 
     /// A banner's strip has shut: its row goes now, unless the banner has come back since.
     fn banner_shut(&self, key: &str) {
-        for (view, rows) in [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows)] {
+        for (view, rows) in [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows), (&self.late_banner_view, &self.late_banner_rows)] {
             let at = view.borrow_mut().remove_shut(key);
             if let Some(i) = at {
                 rows.remove(i);

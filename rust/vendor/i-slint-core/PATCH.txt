@@ -44,3 +44,6 @@ does the same: f6_goes_from_card_to_card_and_the_menu_key_opens_a_controls_menu 
 
 Seventh addition, in items/flickable.rs (search for "Telescope patch"): a Flickable at its end remembers a turn of the wheel only when it moved. It noted every turn, so the pause after which what is around it
 gets the wheel never came, and with the pointer over a long list in the Sources tab the page couldn't be scrolled. Drop it when upstream does the same: the many-found scene in app/tests/scenes_by_keyboard.rs says so.
+
+Eighth addition, in window.rs (search for "Telescope patch"): WindowInner::item_under_pointer says which item takes what the pointer does. crates/shell/src/steady.rs keeps that one in its
+place while something above it comes or goes. Drop it when upstream has a way to ask: app/tests/steady.rs doesn't build without it.
