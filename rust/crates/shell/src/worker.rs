@@ -60,7 +60,7 @@ fn mjpeg_decoders() -> usize {
     cpus.saturating_sub(1).clamp(1, 2)
 }
 
-/// A running stream as its status says it; the footer and the log word it from here.
+/// A running stream as its status says it; the status bar and the log word it from here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Running {
     pub size: (u32, u32),
@@ -967,7 +967,7 @@ impl Shared {
     }
 
     fn status(&self, kind: &str, msg: &str) {
-        // It takes the footer, so a camera that still won't open is said there again
+        // It takes the status bar, so a camera that still won't open is said there again
         if kind == "ok" {
             *self.camera_refused.lock().unwrap() = None;
         }
@@ -3283,7 +3283,7 @@ mod tests {
         *cams.open_error.lock().unwrap() = Some("in use".into());
         more_tries();
         assert_eq!(said(), ["not set up", "in use"]);
-        // The stream came back, which takes the footer and clears the banner
+        // The stream came back, which takes the status bar and clears the banner
         w.shared.status("ok", "Stream reconnected");
         more_tries();
         assert_eq!(said(), ["not set up", "in use", "in use"]);

@@ -1,6 +1,6 @@
 # UI kit design guide
 
-Every card is built from the widgets in `ui/widgets`. This is what they share. A later restyle changes a kind in one place. Tokens live in `ui/theme.slint`.
+Every card is built from the widgets in `ui/widgets`. This is what they share. A later restyle changes a kind in one place. Tokens live in `ui/theme.slint`. What each part of the window is called is in [Window parts](../../../docs/development/window-parts.md).
 
 ## The only knobs
 
@@ -32,7 +32,7 @@ Dark (the new one), Classic (the deep blue of 5.0), OLED and Light share the sam
 
 | Token | For |
 |---|---|
-| `stage`, `chrome`, `ground` | Behind the preview, the title and status bars, the window |
+| `stage`, `chrome`, `ground` | Behind the preview, the header and status bars, the window |
 | `card` | A card's surface, one tone above the window |
 | `raise` | A control's resting surface: picker, button, segment, switch track, slider track |
 | `hover`, `sel` | A control under the pointer, an open control, a tooltip |
@@ -149,7 +149,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `icon-button` | IconButton | icon (a raised square at rest; `bare` only for an icon inside a field) |
 | `link` | LinkText | text, address |
 | `switch` | Switch | hue, danger |
-| `toggle` | SwitchTile, ToggleTile, PinStar | icon, name, hue; the star that pins a stat's number into the bottom bar |
+| `toggle` | SwitchTile, ToggleTile, PinStar | icon, name, hue; the star that pins a stat's number into the status bar |
 | `slider` | Slider | range, fill, readout, marks, the live value of a threshold bar |
 | `segmented` | Segmented, PictureSegmented, LensRow, AnchorFrame | options, icons or drawings, places in a frame, lenses that come and go, hue |
 | `picker` | ChoiceField, PictureField | options, icon, caption; a file as a thumbnail and its name |
@@ -176,7 +176,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
-| `readout` | PinReadout, PinChip, WhatsOn | a pin of the bottom bar (its icon, value and place), the "+N" that holds the pins that did not fit, and the active cards (a button with the count, a chip each, the list it opens) |
+| `readout` | PinReadout, PinChip, WhatsOn | a pin of the status bar (its icon, value and place), the "+N" that holds the pins that did not fit, and the active cards (a button with the count, a chip each, the list it opens) |
 | `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `FitScroll`, `MenuAround`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
@@ -243,11 +243,11 @@ Two or more switches that belong together are `ToggleTile`s, each its own tile w
 
 ### Bars: raised squares and one rule for labels
 
-The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Plugins, Cameras and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Sources, Settings, Plugins and Cameras show their word beside the icon like Presets, since the bar has the room and people misread those icons. In a narrower window these four words go first, together (`TopBar.bare`). Every other control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines) are icon `ToggleTile`s lit with the outline in the preview's colour. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
+The header bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Plugins, Cameras and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Sources, Settings, Plugins and Cameras show their word beside the icon like Presets, since the bar has the room and people misread those icons. In a narrower window these four words go first, together (`TopBar.bare`). Every other control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines) are icon `ToggleTile`s lit with the outline in the preview's colour. The window's footer is the header bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
 
-When a shortcut or a Stream Deck key is refused, the footer shows the reason for six seconds in `warn`, in the place of the status word (`Host::tell`). With another window in front it's a notification too, never over something full screen.
+When a shortcut or a Stream Deck key is refused, the status bar shows the reason for six seconds in `warn`, in the place of the status (`Host::tell`). With another window in front it's a notification too, never over something full screen.
 
-On Windows 11 and on KDE Plasma the OS title bar's caption takes the top bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
+On Windows 11 and on KDE Plasma the OS title bar's caption takes the header bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
 
 ### Icons
 

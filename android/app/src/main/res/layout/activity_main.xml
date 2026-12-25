@@ -76,7 +76,7 @@
             app:iconSize="16dp"
             app:iconPadding="6dp" />
 
-        <!-- Look and About: the desktop opens its Settings from the same corner of the top bar -->
+        <!-- Look and About: the desktop opens its Settings from the same corner of the header bar -->
         <com.telescope.LookButton
             android:id="@+id/btnSettings"
             android:layout_width="48dp"

@@ -333,7 +333,7 @@ impl telescope_link::connection::Tunnels for NoTunnels {
     fn release(&self, _: &str, _: u16) {}
 }
 
-/// A window with everything that can sit in the top bar but `without`, a source with a long name picked and streaming.
+/// A window with everything that can sit in the header bar but `without`, a source with a long name picked and streaming.
 fn full_bar(without: &'static str) -> Rig {
     let r = Rig::seeded("top-bar", json!({"plugins": {"on": ["adjustments", "mcp", "on_air"]}}), move |link, heard| {
         link.pair("pixel", "The phone on the tripod by the window");

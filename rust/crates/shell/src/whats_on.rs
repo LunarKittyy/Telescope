@@ -1,4 +1,4 @@
-//! What's on, for the bottom bar's list: what each plugin says about itself (`Plugin::switched_on`), in the order the list shows it.
+//! What's on, for the status bar's list: what each plugin says about itself (`Plugin::switched_on`), in the order the list shows it.
 //!
 //! Plugins are asked again only after one of them was called, so nothing here runs while nothing happens. Holds no Slint (kit: whats-on.slint).
 

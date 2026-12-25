@@ -1,4 +1,4 @@
-// Adjustments: the chip in the top bar with its list, and the Automatic adjustments card on the Video tab. Joined after parts.slint.
+// Adjustments: the chip in the header bar with its list, and the Automatic adjustments card on the Video tab. Joined after parts.slint.
 
 // A line of the list: an adjustment, or the name of the camera the ones below it are about
 struct AdjustRow {
@@ -107,7 +107,7 @@ component AdjustHeading inherits Rectangle {
     if name.preferred-width > name.width + 0.5px: Tip { says: item.name; detail: item.why; inert: true; }
 }
 
-// The top bar's "Adjusting · 2": there while something is adjusted, an icon and the count when the window is narrow. It opens its list in a bubble.
+// The header bar's "Adjusting · 2": there while something is adjusted, an icon and the count when the window is narrow. It opens its list in a bubble.
 export component AdjustmentsChip inherits Rectangle {
     in property <bool> shown;
     in property <string> text;

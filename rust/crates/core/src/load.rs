@@ -103,7 +103,7 @@ impl Load {
         percent(f64::from(self.percent), 0, false)
     }
 
-    /// The readout in the bottom bar: the tooltip lists every part, the fullest first, and what helps once pictures come late.
+    /// The readout in the status bar: the tooltip lists every part, the fullest first, and what helps once pictures come late.
     pub fn bar_stat(&self) -> BarStat {
         let parts = self.parts.iter().map(|p| tr("{label}: {value}").field("label", p.part.name()).field("value", p.text()));
         let first = if self.is_late() { self.limit.help() } else { tr("Pictures start to come late at 100%.") };

@@ -679,7 +679,7 @@ pub fn click(w: &std::rc::Rc<window::Window>, label: &str, size: (f32, f32)) -> 
     true
 }
 
-/// Opens the Card order dialog and moves cards as a drop would: 1 sends the first left card to the top of the right rail, 2 puts every card on the left rail.
+/// Opens the Card order dialog and moves cards as a drop would: 1 sends the first left card to the top of the right column, 2 puts every card on the left column.
 pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     use slint::Model;
     use slint_interpreter::Value as V;

@@ -1144,8 +1144,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Escolha o que ativa o sinal."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Escolha em qual trilho cada cartão fica e em qual ordem."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Chroma key"
@@ -3245,8 +3245,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Trilho esquerdo"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Inclinar à esquerda"
@@ -4900,8 +4900,8 @@ msgstr "Pílula"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Fixe esta transmissão para que ela não possa ser movida ou alterada até ser destravada."
 
-msgid "Pin to the bottom bar"
-msgstr "Fixar na barra inferior"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5519,8 +5519,8 @@ msgstr "Tentar novamente"
 msgid "Revert"
 msgstr "Reverter"
 
-msgid "Right rail"
-msgstr "Trilho direito"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Inclinar à direita"
@@ -7602,9 +7602,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "O nível de bateria considerado fraco, mesmo carregando se o nível continuar caindo."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "O nível de brilho que o contraste mantém inalterado."
 
@@ -8203,6 +8200,9 @@ msgid "The sound server didn't answer (pactl list failed)."
 msgstr "O servidor de som não respondeu (falha no pactl list)."
 
 msgid "The source stays in your sources."
+msgstr ""
+
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
 msgstr ""
 
 #, python-brace-format
@@ -8945,8 +8945,8 @@ msgstr "Descompactando…"
 msgid "Unpin"
 msgstr "Desafixar"
 
-msgid "Unpin from the bottom bar"
-msgstr "Desafixar da barra inferior"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Atualizar"
@@ -9360,7 +9360,7 @@ msgstr "Quando iniciar a transmissão automaticamente"
 msgid "When to stop streaming automatically"
 msgstr "Quando parar a transmissão automaticamente"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9544,8 +9544,8 @@ msgstr "Sem o plugin Fotos, não há o cartão Fotos nem o atalho Tirar foto."
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Sem o plugin Armadilha fotográfica, não há cartão Armadilha fotográfica e nada é observado em busca de movimento."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Sem o plugin Predefinições, não há o botão Predefinições no cabeçalho (suas predefinições salvas não são excluídas)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Sem o plugin Pré-visualização, a janela não mostra a imagem, mas os apps que usam a câmera virtual ainda a recebem."
@@ -9849,10 +9849,6 @@ msgstr "azul"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "inicializacao iniciar reiniciar persistir permanente todo inicio carregar boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "o brilho"
@@ -10318,6 +10314,10 @@ msgstr "verde-primavera"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "estável canal versões compilações testes lançamento stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11304,6 +11304,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Escolher imagem…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Escolha em qual trilho cada cartão fica e em qual ordem."
+
 #~ msgid "Choose…"
 #~ msgstr "Escolher…"
 
@@ -11889,6 +11892,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "À esquerda da linha, a pré-visualização mostra a imagem sem a gradação (os apps sempre a recebem com gradação)"
 
+#~ msgid "Left rail"
+#~ msgstr "Trilho esquerdo"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "A LensLink Camera foi removida do seletor de dispositivos."
 
@@ -12378,6 +12384,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Imagem…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Fixar na barra inferior"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Repete o movimento de cada quadro esse número extra de vezes"
 
@@ -12522,6 +12531,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "Reinicie o computador assim que a instalação do VB-Cable terminar, depois desligue e ligue isto."
+
+#~ msgid "Right rail"
+#~ msgstr "Trilho direito"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Clique com o botão direito na maioria dos controles para adicionar um atalho."
@@ -13345,6 +13357,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Apenas USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Desafixar da barra inferior"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Cópia descompactada"
 
@@ -13609,6 +13624,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Sem ele, tudo o que ele adicionou ao Telescope some. Suas configurações continuam salvas para quando você ligá-lo novamente."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Sem o plugin Predefinições, não há o botão Predefinições no cabeçalho (suas predefinições salvas não são excluídas)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Sem o plugin Várias câmeras em uma imagem, não há o cartão Uma imagem e cada transmissão vai apenas para sua própria câmera."

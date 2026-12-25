@@ -617,7 +617,7 @@ impl Window {
         };
         let on = !self.state.borrow().grid.borrow().is_sent(&id);
         if on {
-            // Only the stream the panels show gets the plugin's step
+            // Only the stream the cards show gets the plugin's step
             self.with_flow(|flow, host| flow.focus_stream(host, &id));
         }
         let args = vec![id.as_str().into(), self.camera_name(&id).into(), on.into()];
