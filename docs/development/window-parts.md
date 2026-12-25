@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/shell/ui/cameras.slint android/app/src/main/res/layout/activity_main.xml; checked: db5fe3cc9 -->
+<!-- covers: rust/crates/shell/ui/cameras.slint android/app/src/main/res/layout/activity_main.xml; checked: 125bae2d6 -->
 # Window parts
 
 Use these names in the apps, the guides, issues and code comments. Buttons go by the words on them.
