@@ -86,7 +86,7 @@ fn round_off(rgba: &mut [u8], (w, h): (u32, u32), radius: f32) {
 fn tile(args: &[Value], scale: f64) -> Option<slint::Image> {
     let [Value::String(id), Value::Number(w), Value::Number(h), Value::Number(round), Value::Number(step), Value::String(words), ..] = args else { return None };
     let size = ((w * scale).round() as u32, (h * scale).round() as u32);
-    if size.0 == 0 || size.1 == 0 {
+    if size.0 == 0 || size.1 == 0 || id.is_empty() {
         return None;
     }
     let key = Key { id: id.to_string(), size, round: (round * scale) as f32, step: *step as u32, words: words.to_string() };

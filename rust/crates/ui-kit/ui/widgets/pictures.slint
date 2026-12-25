@@ -188,11 +188,13 @@ export component PictureTiles inherits Rectangle {
             accessible-action-default => { root.use(i + 1); }
             Rectangle {
                 border-radius: Theme.r-ctl;
-                background: tile.missing ? Theme.trough : transparent;
+                // Until its picture is drawn
+                property <image> art: PictureArt.tile(tile.missing ? "" : tile.id, self.width / 1px, self.height / 1px, Theme.r-ctl / 1px, step, root.words, PictureArt.arrived);
+                background: tile.missing || art.width == 0 ? Theme.trough : transparent;
                 if !tile.missing: Image {
                     width: parent.width;
                     height: parent.height;
-                    source: PictureArt.tile(tile.id, parent.width / 1px, parent.height / 1px, Theme.r-ctl / 1px, step, root.words, PictureArt.arrived);
+                    source: art;
                     image-fit: cover;
                     accessible-role: none;
                 }

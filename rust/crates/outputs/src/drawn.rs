@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn mirrored_it_is_the_same_picture_the_other_way_round() {
         let [plain, mirrored] = [false, true].map(|m| Drawn::new(screen("camp").unwrap(), "", SIZE, PixelFormat::Rgba, m).unwrap().at(5.4).clone());
-        let turned: Vec<u8> = plain.data.chunks_exact(SIZE.0 as usize * 4).flat_map(|row| row.as_chunks::<4>().0.iter().rev().flatten().copied().collect::<Vec<_>>()).collect();
+        let turned: Vec<u8> = plain.data.as_chunks::<{ SIZE.0 as usize * 4 }>().0.iter().flat_map(|row| row.as_chunks::<4>().0.iter().rev().flatten().copied().collect::<Vec<_>>()).collect();
         assert!(*mirrored.data == turned);
     }
 
