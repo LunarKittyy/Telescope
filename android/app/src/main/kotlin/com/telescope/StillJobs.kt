@@ -34,7 +34,7 @@ class StillJobs(
 
     enum class Start { OK, KNOWN, BUSY, FULL, CANCELLED }
 
-    private class Job(val id: String, val owner: String, val shots: Int, val startedAtWall: Long, var shootAt: Long, val deadline: Long) {
+    private class Job(val id: String, val owner: String, val shots: Int, val startedAtWall: Long, var shootAt: Long, val deadline: Long, val exposureMs: Long = 0L) {
         var state = "waiting"
         var taken = 0
         var paused = false
@@ -96,7 +96,7 @@ class StillJobs(
     // A new request under the id the computer picked (or newId): BUSY while another one is still shooting, FULL when its files (about
     // bytes) don't fit on the phone, KNOWN when it was already asked for, CANCELLED when it was forgotten before it came. limitMs after its timer it fails however the camera is doing (0 = never).
     @Synchronized
-    fun start(id: String, owner: String, shots: Int, timerMs: Long, limitMs: Long = 0L, bytes: Long = 0L): Start {
+    fun start(id: String, owner: String, shots: Int, timerMs: Long, limitMs: Long = 0L, bytes: Long = 0L, exposureMs: Long = 0L): Start {
         require(ID.matches(id)) { "not a photo id" }
         expireOverdue()
         if (id in cancelled) return Start.CANCELLED
@@ -106,7 +106,7 @@ class StillJobs(
         dir.mkdirs()
         if (room(dir) < bytes + SPARE_BYTES) return Start.FULL
         val now = clock()
-        jobs[id] = Job(id, owner, shots, wall(), now + timerMs, if (limitMs > 0L) now + timerMs + limitMs else 0L)
+        jobs[id] = Job(id, owner, shots, wall(), now + timerMs, if (limitMs > 0L) now + timerMs + limitMs else 0L, exposureMs)
         return Start.OK
     }
 
@@ -226,7 +226,7 @@ class StillJobs(
             id = job.id, state = if (writing) "capturing" else job.state, shots = job.shots, taken = job.taken,
             files = job.files.map { StillFile(publicName(it), it.length(), type(it.name), job.lensRatios[it]) },
             countdown_ms = if (job.state == "waiting") (job.shootAt - clock()).coerceAtLeast(0L) else 0L,
-            paused = job.paused, error = job.error, code = job.code, rev = job.rev,
+            paused = job.paused, error = job.error, code = job.code, exposure_ms = job.exposureMs, rev = job.rev,
         )
     }
 

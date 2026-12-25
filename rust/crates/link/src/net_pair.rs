@@ -9,7 +9,7 @@
 
 use crate::https::{self, Error, PhoneAuth, Request};
 use crate::phones::UsbTunnels;
-use crate::session_client::SESSION_PROTOCOL;
+use crate::session_client::{PING_PORT, SESSION_PROTOCOL};
 use crate::util;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -18,8 +18,6 @@ use telescope_core::i18n::{tr, Fields};
 use telescope_core::link::{FoundPhone, NetworkPairing, PairAnswer, PairRefused, UsbHello};
 use telescope_core::source::PairedPhone;
 
-/// The phone's session port, where it takes pair requests.
-const PORT: u16 = 7480;
 const STEP_TIMEOUT: Duration = Duration::from_secs(5);
 /// The phone holds a wait open for up to 15 s.
 const WAIT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -71,14 +69,14 @@ pub struct CableForward {
 
 impl CableForward {
     pub fn open(tunnels: Arc<UsbTunnels>, serial: &str) -> Option<CableForward> {
-        let local = tunnels.acquire(serial, PORT)?;
+        let local = tunnels.acquire(serial, PING_PORT)?;
         Some(CableForward { tunnels, serial: serial.to_string(), local })
     }
 }
 
 impl Drop for CableForward {
     fn drop(&mut self) {
-        self.tunnels.release(&self.serial, PORT);
+        self.tunnels.release(&self.serial, PING_PORT);
     }
 }
 
@@ -176,7 +174,7 @@ pub struct Us<'a> {
 
 /// Asks the phone at this address to pair: hello, request, reveal. The request ends here when anything doesn't add up.
 pub fn ask(phone: &FoundPhone, us: &Us, addresses: &[String]) -> Result<Asked, PairRefused> {
-    let wire = HttpsWire { base: format!("https://{}:{PORT}", phone.address), pin: std::sync::Mutex::default() };
+    let wire = HttpsWire { base: format!("https://{}:{PING_PORT}", phone.address), pin: std::sync::Mutex::default() };
     ask_over(Box::new(wire), phone, us, addresses)
 }
 
