@@ -42,6 +42,12 @@ export component RangeSlider inherits HorizontalLayout {
     changed high => { touched = false; }
     property <int> quiet: Answers.quiet;
     changed quiet => { touched = false; }
+    // A drag was for the camera shown when it began
+    property <int> camera: Answers.camera;
+    changed camera => {
+        dragging = false;
+        touched = false;
+    }
     // Which handle a drag has hold of (0 low, 1 high), and whether one is down
     property <int> grip;
     property <bool> dragging;

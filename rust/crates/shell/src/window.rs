@@ -881,8 +881,15 @@ impl Window {
                     w.open_picture_editor();
                     return SValue::Void;
                 }
-                let id = id.to_string();
-                w.with_flow(move |flow, host| flow.focus_stream(host, &id));
+                // A number still being typed and a click still waiting are taken first, while their own camera is the one shown
+                crate::same::count_up(&w.ui, "KeyFocus", "given-back");
+                crate::same::count_up(&w.ui, "Answers", "leaving");
+                let (id, weak) = (id.to_string(), weak.clone());
+                slint::Timer::single_shot(Duration::ZERO, move || {
+                    if let Some(w) = weak.upgrade() {
+                        w.with_flow(move |flow, host| flow.focus_stream(host, &id));
+                    }
+                });
             }
             SValue::Void
         });
@@ -2468,6 +2475,7 @@ impl Window {
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),
+            Effect::DropTyped => crate::same::count_up(&self.ui, "Answers", "camera"),
             Effect::SourcesRenamed => {
                 self.sources_renamed();
                 self.name_cameras();
@@ -2538,7 +2546,7 @@ impl Window {
                 std::thread::spawn(move || {
                     let (ok, message, data) = crate::file_dialog::ask(&dialog);
                     let _ = slint::invoke_from_event_loop(move || with_window(|w| {
-                        w.state.borrow_mut().deliver_to(&plugin, &Event::RequestDone { request, ok, message, data });
+                        w.state.borrow_mut().file_picked(&plugin, request, dialog.kind == telescope_core::host::FileDialogKind::Save, (ok, message, data));
                         w.process();
                     }));
                 });

@@ -392,7 +392,8 @@ fn every_control_that_keeps_a_pick_listens_for_the_answer() {
         let (name, text) = (file.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&file).unwrap());
         let picks = text.matches("property <bool> touched;").count();
         if !whole.contains(&name.as_str()) {
-            assert_eq!(picks, text.matches(": Answers.").count(), "{name} keeps a pick without looking at Answers");
+            let answered = [": Answers.count", ": Answers.quiet"].map(|a| text.matches(a).count()).iter().sum::<usize>();
+            assert_eq!(picks, answered, "{name} keeps a pick without looking at Answers");
             kept += picks;
         }
     }

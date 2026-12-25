@@ -480,6 +480,8 @@ impl HostShell for Ctx<'_> {
     }
     fn pick_file(&mut self, dialog: &FileDialog) -> Option<RequestId> {
         let request = self.state.request_id();
+        let shown = self.state.selected.clone();
+        self.state.asked_for_files.push((request, shown));
         self.state.effects.push(Effect::PickFile { plugin: self.me.clone(), request, dialog: dialog.clone() });
         Some(request)
     }

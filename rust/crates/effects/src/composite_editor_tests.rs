@@ -825,3 +825,20 @@ fn a_preset_a_shortcut_and_a_picked_layout_bring_their_cameras_and_an_undo_gives
     r.plugin.pick(&mut r.host, "Two");
     assert!(asked(&mut r).iter().all(|c| c.ends_with("true")));
 }
+
+#[test]
+fn a_background_picked_for_one_layout_never_lands_on_the_next() {
+    let mut r = open();
+    r.name("save-clicked", "Talk");
+    let answer = |r: &mut Rig, request| r.plugin.on_event(&mut r.host, &Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": "/p/sea.png"}) });
+    let asked = |r: &Rig| r.plugin.editor.as_ref().unwrap().picture_asked.as_ref().unwrap().0;
+    r.ui("picture-clicked", json!([]));
+    let request = asked(&r);
+    r.plugin.set_layout(&mut r.host, Layout::named("Desk", Vec::new())); // a shortcut or a scene
+    answer(&mut r, request);
+    assert_eq!(r.plugin.edited().picture, "");
+    r.ui("picture-clicked", json!([]));
+    let request = asked(&r);
+    answer(&mut r, request);
+    assert_eq!(r.plugin.edited().picture, "/p/sea.png");
+}

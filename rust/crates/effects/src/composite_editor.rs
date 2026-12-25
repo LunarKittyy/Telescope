@@ -107,7 +107,8 @@ pub(super) struct Editor {
     replacing: Option<(NameFor, String)>,
     /// Which colour the sliders under its swatch change: "border", "background" or "".
     colour: &'static str,
-    picture_asked: Option<RequestId>,
+    /// The open file dialog for a background, and the layout it was opened for.
+    pub(super) picture_asked: Option<(RequestId, String)>,
     compositor: Compositor,
     prepared: Option<(Layout, (u32, u32))>,
     /// The streams whose pictures the last drawing had.
@@ -697,7 +698,7 @@ impl CompositePlugin {
 
     fn ask_picture(&mut self, host: &mut dyn Host) {
         let dialog = FileDialog { kind: FileDialogKind::Open, title: tr("Background picture"), start: String::new(), filters: vec![tr(PICTURES)] };
-        let asked = host.pick_file(&dialog);
+        let asked = host.pick_file(&dialog).map(|request| (request, self.edited().name.clone()));
         if let Some(e) = self.editor.as_mut() {
             e.picture_asked = asked;
         }
@@ -705,13 +706,10 @@ impl CompositePlugin {
 
     /// A file picked for the background; true when it was the editor that asked.
     pub(super) fn editor_picked(&mut self, host: &mut dyn Host, request: RequestId, ok: bool, data: &Value) -> bool {
-        if self.editor.as_ref().and_then(|e| e.picture_asked) != Some(request) {
-            return false;
-        }
-        if let Some(e) = self.editor.as_mut() {
-            e.picture_asked = None;
-        }
-        if let (true, Some(path)) = (ok, data.get("path").and_then(Value::as_str)) {
+        let Some((_, layout)) = self.editor.as_mut().and_then(|e| e.picture_asked.take_if(|(id, _)| *id == request)) else { return false };
+        // Another layout came up meanwhile, which nobody picked it for
+        let same = self.edited().name == layout;
+        if let (true, Some(path)) = (ok && same, data.get("path").and_then(Value::as_str)) {
             let picture = path.to_string();
             self.edit(host, Layout { picture, ..self.edited().clone() });
         }

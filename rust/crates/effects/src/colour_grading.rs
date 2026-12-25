@@ -222,6 +222,8 @@ pub struct ColourGradingPlugin {
     dirty: bool,
     parsed: Vec<Parsed>,
     asked: Option<(RequestId, Ask)>,
+    /// The grade to export: what it was when the dialog opened, as the panels may show another camera by the time a file is picked.
+    exporting: Option<Grade>,
     /// A file the export would replace, waiting for a yes.
     replace: Option<PathBuf>,
     export_size: u32,
@@ -267,6 +269,7 @@ impl ColourGradingPlugin {
             dirty: false,
             parsed: Vec::new(),
             asked: None,
+            exporting: None,
             replace: None,
             export_size: 33,
             export_note: (String::new(), "dim"),
@@ -497,6 +500,7 @@ impl ColourGradingPlugin {
         let filters: Vec<String> = EXPORT_SIZES.iter().map(|(_, t)| tr(t)).collect();
         let dialog = FileDialog { kind: FileDialogKind::Save, title: tr("Export the grade"), start: folder.join("Telescope grade.cube").display().to_string(), filters };
         self.asked = host.pick_file(&dialog).map(|id| (id, Ask::Export));
+        self.exporting = Some(self.graded());
     }
 
     fn export_picked(&mut self, host: &mut dyn Host, path: &str, chosen: &str) {
@@ -517,9 +521,13 @@ impl ColourGradingPlugin {
         self.write_export(host, &path);
     }
 
+    fn graded(&self) -> Grade {
+        if self.on { self.grade.clone() } else { Grade::default() }
+    }
+
     fn write_export(&mut self, host: &mut dyn Host, path: &Path) {
         let size = self.export_size as usize;
-        let graded = if self.on { self.grade.clone() } else { Grade::default() };
+        let graded = self.exporting.take().unwrap_or_else(|| self.graded());
         let mut cube = lattice(size);
         graded.apply(&mut cube);
         self.replace = None;
