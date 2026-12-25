@@ -496,6 +496,36 @@ fn an_unpinned_pin_fades_where_it_was_and_the_one_beside_it_glides_over() {
 }
 
 #[test]
+fn the_pins_of_a_stream_that_goes_live_fade_in_where_they_stay() {
+    let r = with_stats("bar-motion-live");
+    for round in 0..2 {
+        r.start();
+        let w = r.last_worker();
+        w.running("Telescope", (1920, 1080), 30);
+        w.rate(30.0, (1920, 1080));
+        w.says("net", "7.8 Mbps");
+        r.pump();
+        let seen: Vec<Vec<(f32, f32)>> = (0..45).map(|_| {
+            offscreen::skip(std::time::Duration::from_millis(16));
+            r.w.process();
+            offscreen::redraw(r.w.ui.window());
+            ["Frame rate", "Throughput"].iter().map(|name| on_screen(&r, name)).collect()
+        }).collect();
+        let last = seen.last().unwrap();
+        assert!(last.iter().all(|(_, solid)| *solid == 1.0), "round {round}: {last:?}");
+        assert!(seen.iter().flatten().any(|(_, solid)| *solid > 0.0 && *solid < 0.9), "round {round}: they fade in");
+        for (n, frame) in seen.iter().enumerate() {
+            for ((x, solid), (end, _)) in frame.iter().zip(last) {
+                assert!(*solid == 0.0 || (x - end).abs() < 0.5, "round {round}, frame {n}: a pin at {x} with {solid} of it there, on its way to {end}");
+            }
+        }
+        r.stop(None);
+        settle(&r);
+        assert!(shown_ids(&r).is_empty());
+    }
+}
+
+#[test]
 fn pinning_again_while_a_pin_is_going_turns_it_round_from_where_it_is() {
     let r = with_stats("bar-motion-turn");
     r.start();

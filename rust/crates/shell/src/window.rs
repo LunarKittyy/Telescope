@@ -1186,7 +1186,7 @@ impl Window {
         self.push_bar(view);
     }
 
-    fn push_bar(self: &Rc<Self>, view: crate::bar::View) {
+    fn push_bar(self: &Rc<Self>, mut view: crate::bar::View) {
         use crate::bar::State;
         let rows = |view: &crate::bar::View, hold: &[String]| -> Vec<SValue> {
             view.rows.iter().map(|r| {
@@ -1223,15 +1223,25 @@ impl Window {
             let _ = crate::same::set(ui, "bar-status-x", SValue::Number(view.status_x as f64));
             let _ = crate::same::set(ui, "bar-status-room", SValue::Number(view.status_room as f64));
         };
-        self.bar_timer.stop();
-        self.bar_reveal.borrow_mut().take();
+        // Those an earlier view was still placing stay hidden until its moment is over, whatever came in meanwhile
+        let waiting = self.bar_reveal.borrow_mut().take().map(|v| v.returning).unwrap_or_default();
+        let more = !view.returning.is_empty();
+        for id in waiting {
+            if !view.returning.contains(&id) && view.rows.iter().any(|r| r.id == id && r.state != crate::bar::State::Hidden) {
+                view.returning.push(id);
+            }
+        }
         if view.returning.is_empty() {
+            self.bar_timer.stop();
             set_all(&view, &[]);
             return;
         }
         // Pins coming back are put where they belong while they are still hidden, and shown a moment later
         set_all(&view, &view.returning);
         *self.bar_reveal.borrow_mut() = Some(view);
+        if !more {
+            return;
+        }
         let weak = Rc::downgrade(self);
         self.bar_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(30), move || {
             if let Some(w) = weak.upgrade() {
