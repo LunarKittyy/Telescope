@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header bar, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, FitScroll, QrCode, UnfoldGroup, Unfolding, CommandWell, TopBar } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, FitScroll, QrCode, UnfoldGroup, Unfolding, CommandWell, TopBar, ButtonSlot } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -1149,11 +1149,8 @@ export component ConnectionCard inherits Card {
 export component PhonePicker inherits HorizontalLayout {
     // What the name may give up in the header bar before the buttons beside it lose their words: the rest stays about a dozen characters
     out property <length> bar-give: Theme.control-w - Theme.u(74);
-    // The gap before Sources closes up with the bar's others
-    out property <length> bar-collapse: Theme.u(2);
-    out property <length> bar-saving: TopBar.icons ? self.bar-collapse : 0px;
     // What the word on Sources takes
-    out property <length> bar-words: sources.word-room;
+    out property <length> bar-words: sources-slot.counts * sources.word-room;
     in property <[string]> names;
     in property <[string]> icons;
     // What each source comes from and the colour a person gave it
@@ -1169,50 +1166,68 @@ export component PhonePicker inherits HorizontalLayout {
     // The picker's list opened or closed
     in property <[bool]> gone;
     callback picker-open(bool);
-    spacing: TopBar.icons ? Theme.u(2) : Theme.u(4);
+    // Its two parts for Edit buttons bring their own gaps
+    out property <length> bar-squeeze: picker-slot.bar-squeeze + sources-slot.bar-squeeze;
+    out property <length> bar-tighten: picker-slot.bar-tighten + sources-slot.bar-tighten;
+    out property <length> bar-hidden: sources-slot.bar-hidden;
 
     // The header's controls are one height, centred on the bar by the layout that holds this
-    ChoiceField {
-        // A narrow header bar takes from the name after the spare room
-        min-width: Theme.u(44) - TopBar.missing * Theme.u(2);
-        max-width: Theme.control-w;
-        horizontal-stretch: 1000;
-        height: Theme.u(18);
-        compact: true;
-        bold: true;
-        has-icon: true;
+    picker-slot := ButtonSlot {
+        part: "connection.source";
+        name: @tr("Source");
+        stays: @tr("The cards and the preview follow the source picked here.");
         shortcut: "phone.pick";
-        icon: Icons.named(current-icon);
-        icon-tint: current < 0 ? Theme.ink2 : Theme.source-hue(systems[current], colours[current]);
-        caption: names.length <= 1 ? @tr("No source yet") : "";
-        placeholder: names.length <= 1 ? @tr("No source yet") : @tr("Pick a source");
-        items: names;
-        item-icons: icons;
-        item-systems: systems;
-        item-colours: colours;
-        gaps: gaps;
-        actions-from: actions-from;
-        gone: root.gone;
-        follows: true;
-        current <=> root.current;
-        accessible-label: @tr("Source");
-        accessible-description: @tr("Which source to stream from");
-        picked(i) => { root.picked(i); }
-        changed open => { root.picker-open(self.open); }
+        after: Theme.u(4);
+        horizontal-stretch: 1000;
+        ChoiceField {
+            // A narrow header bar takes from the name after the spare room
+            min-width: Theme.u(44) - TopBar.missing * Theme.u(2);
+            max-width: Theme.control-w;
+            horizontal-stretch: 1000;
+            height: Theme.u(18);
+            compact: true;
+            bold: true;
+            has-icon: true;
+            shortcut: "phone.pick";
+            icon: Icons.named(current-icon);
+            icon-tint: current < 0 ? Theme.ink2 : Theme.source-hue(systems[current], colours[current]);
+            caption: names.length <= 1 ? @tr("No source yet") : "";
+            placeholder: names.length <= 1 ? @tr("No source yet") : @tr("Pick a source");
+            items: names;
+            item-icons: icons;
+            item-systems: systems;
+            item-colours: colours;
+            gaps: gaps;
+            actions-from: actions-from;
+            gone: root.gone;
+            follows: true;
+            current <=> root.current;
+            accessible-label: @tr("Source");
+            accessible-description: @tr("Which source to stream from");
+            picked(i) => { root.picked(i); }
+            changed open => { root.picker-open(self.open); }
+        }
     }
     // Raised like the picker and Presets beside it, so the three read as one row of controls
-    sources := Button {
-        height: Theme.u(18);
-        min-width: self.preferred-width;
-        max-width: self.preferred-width;
-        text: @tr("Sources");
-        has-icon: true;
-        icon: Icons.v-devices;
-        collapsed: TopBar.bare;
-        collapsed-icon-size: Theme.icon;
-        tip: self.text;
-        tip-detail: @tr("Add, rename, hide or remove your sources.");
-        clicked => { root.manage(); }
+    sources-slot := ButtonSlot {
+        part: "connection.sources";
+        name: @tr("Sources");
+        worded: !TopBar.bare;
+        after: Theme.u(7);
+        folds: TopBar.bare ? 0px : sources.word-room;
+        sources := Button {
+            height: Theme.u(18);
+            min-width: self.preferred-width;
+            max-width: self.preferred-width;
+            text: @tr("Sources");
+            has-icon: true;
+            icon: Icons.v-devices;
+            collapsed: TopBar.bare;
+            collapsed-icon-size: Theme.icon;
+            tip: self.text;
+            tip-detail: @tr("Add, rename, hide or remove your sources.");
+            clicked => { root.manage(); }
+        }
     }
 }
 

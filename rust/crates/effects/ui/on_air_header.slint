@@ -4,6 +4,7 @@
 export component OnAirButton inherits Rectangle {
     in property <bool> shown;
     in property <string> tip;
+    out property <bool> part-comes-up: true;
     callback clicked;
     visible: shown;
     height: Theme.u(18);

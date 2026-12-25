@@ -497,7 +497,7 @@ impl HostUi for Ctx<'_> {
         self.state.bar.pinned()
     }
     fn pin_to_bar(&mut self, id: &str, pinned: bool) {
-        if self.state.bar.pin(id, pinned) {
+        if self.state.pin_to_bar(id, pinned) {
             if let Some(ids) = self.state.bar.pins_changed() {
                 self.state.bus.emit(Event::BarPinsChanged { pinned: ids });
             }
