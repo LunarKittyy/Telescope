@@ -244,13 +244,18 @@ fn read_picture(bytes: &[u8], ffmpeg: bool) -> Result<Frame, String> {
 #[derive(Default)]
 pub struct FfmpegMedia;
 
-/// The preview on the graphics card, scaled and converted there; on the processor when there's no card.
+/// The preview on the graphics card, scaled and converted there; on the processor when there's no card or it is drawn in software.
 struct PreviewScaler {
     // Opened on the first preview frame: a stream with no window never loads the graphics driver
     gpu: Option<Option<Arc<gpu::Gpu>>>,
     // Only made where FFmpeg can be called, since dropping one calls it
     #[cfg(ffmpeg)]
     cpu: Option<ffmpeg::CpuScaler>,
+}
+
+/// The card, unless it is the processor drawing in software: a picture took 0.7 s on Windows' one, on the window's thread too.
+fn worth_scaling_on(gpu: Option<Arc<gpu::Gpu>>) -> Option<Arc<gpu::Gpu>> {
+    gpu.filter(|gpu| !gpu.is_software())
 }
 
 impl PreviewScaler {
@@ -268,7 +273,7 @@ impl PreviewScaler {
 impl PreviewScaler {
     /// The picture as RGBA straight off the graphics card; None when there's no card or it failed (the processor takes over).
     fn card_rgba(&mut self, frame: &Frame, width: u32, height: u32) -> Option<Vec<u8>> {
-        let gpu = self.gpu.get_or_insert_with(gpu::Gpu::shared).clone()?;
+        let gpu = self.gpu.get_or_insert_with(|| worth_scaling_on(gpu::Gpu::shared())).clone()?;
         match gpu.rgba(frame, width, height) {
             Ok(rgba) => Some(rgba),
             Err(why) => {
@@ -281,7 +286,7 @@ impl PreviewScaler {
 
     /// The picture as RGBA straight off the graphics card when it already lives there; None when not on the card or it failed.
     fn card_rgba_picture(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32) -> Option<Vec<u8>> {
-        let gpu = self.gpu.get_or_insert_with(gpu::Gpu::shared).clone()?;
+        let gpu = self.gpu.get_or_insert_with(|| worth_scaling_on(gpu::Gpu::shared())).clone()?;
         match gpu.rgba_picture(frame, width, height)? {
             Ok(rgba) => Some(rgba),
             Err(why) => {
@@ -567,6 +572,13 @@ mod tests {
             assert_eq!(into, rgb);
             assert!(!scaler.rgb_into(&frame, 32, 24, &mut [0; 30]));
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_card_drawn_in_software_scales_no_preview() {
+        let Ok(gpu) = gpu::Gpu::open() else { return eprintln!("no graphics card; skipped") };
+        assert!(worth_scaling_on(Some(Arc::new(gpu.pretend_software()))).is_none());
     }
 
     #[test]
