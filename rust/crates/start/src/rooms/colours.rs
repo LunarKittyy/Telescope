@@ -21,13 +21,13 @@ pub const RAIN: Room = Room { id: "rain", name: n_("Rainy window"), draw: rain }
 pub const STUDIO: Room = Room { id: "studio", name: n_("Dark studio"), draw: studio };
 
 /// Soft and never the same twice, about -1 to 1.
-fn wander(x: f32, salt: f32) -> f32 {
-    ((x * 1.0 + salt).sin() + 0.6 * (x * 2.3 + salt * 1.7).sin() + 0.35 * (x * 5.1 + salt * 2.9).sin()) / 1.95
+fn wander(x: f32, series: f32) -> f32 {
+    ((x * 1.0 + series).sin() + 0.6 * (x * 2.3 + series * 1.7).sin() + 0.35 * (x * 5.1 + series * 2.9).sin()) / 1.95
 }
 
 /// Places all over, none on top of another: 0 to 1 each way.
-fn spread(i: u32, salt: u32) -> (f32, f32) {
-    ((i as f32 * 0.754_878 + chance(1, salt)).fract(), (i as f32 * 0.569_84 + chance(2, salt)).fract())
+fn spread(i: u32, series: u32) -> (f32, f32) {
+    ((i as f32 * 0.754_878 + chance(1, series)).fract(), (i as f32 * 0.569_84 + chance(2, series)).fract())
 }
 
 /// A pot, its rim up at y.
@@ -186,9 +186,9 @@ fn northern_lights(c: &mut Canvas) {
     c.add(|x, y| {
         let (y, much) = if y > SHORE { (2.0 * SHORE - y + 0.12 * wander(y * 9.0 + x * 0.4, 2.0), 0.42) } else { (y, 1.0) };
         let mut out = [0f32; 3];
-        for (hem, sway, tall, share, salt) in [(4.3, 0.6, 2.5, 0.62, 0.4), (2.8, 0.75, 2.1, 0.34, 3.1)] {
-            let up = hem + sway * wander(x * 0.42, salt) - 0.05 * (x - 8.0) - y;
-            let folds = 0.62 + 0.38 * wander(x * 1.7 + 0.5 * wander(x * 0.8, salt), salt * 2.0);
+        for (hem, sway, tall, share, series) in [(4.3, 0.6, 2.5, 0.62, 0.4), (2.8, 0.75, 2.1, 0.34, 3.1)] {
+            let up = hem + sway * wander(x * 0.42, series) - 0.05 * (x - 8.0) - y;
+            let folds = 0.62 + 0.38 * wander(x * 1.7 + 0.5 * wander(x * 0.8, series), series * 2.0);
             let body = if up > 0.0 { (-up / tall).exp() } else { (-(up * 1.5).powi(2)).exp() };
             // Quieter where a head is
             let calm = 1.0 - 0.3 * (-((x - 8.0) / 2.2).powi(2)).exp();
@@ -197,8 +197,8 @@ fn northern_lights(c: &mut Canvas) {
         }
         out
     });
-    let ridge = |y: f32, tall: f32, salt: f32, way: f32| {
-        let mut p: Vec<(f32, f32)> = (0..=18).map(|i| { let x = i as f32 * 1.1 - 2.0; (x, y - way * tall * (0.55 + 0.45 * wander(x * 0.55, salt))) }).collect();
+    let ridge = |y: f32, tall: f32, series: f32, way: f32| {
+        let mut p: Vec<(f32, f32)> = (0..=18).map(|i| { let x = i as f32 * 1.1 - 2.0; (x, y - way * tall * (0.55 + 0.45 * wander(x * 0.55, series))) }).collect();
         p.extend([(19.0, y), (-3.0, y)]);
         p
     };
@@ -338,12 +338,12 @@ fn blossom(c: &mut Canvas) {
         ([(-1.0, 6.6), (0.6, 5.6), (1.8, 5.3), (3.0, 4.4)], 0.14, 0.34, [0xf3a9c0, 0xfbdbe3, 0xe587a6]),
     ] {
         c.lay(&[pen(at.line(&bough), rgb(0x8a5a5c), 0.15 * at.k)], blur * 0.7, 1.0);
-        let salt = (bough[0].1 * 10.0) as u32;
+        let series = (bough[0].1 * 10.0) as u32;
         let (mut petals, mut hearts) = (Vec::new(), Vec::new());
         for i in 0..44u32 {
-            let t = chance(i, 154 + salt) * 2.999;
+            let t = chance(i, 154 + series) * 2.999;
             let (a, b) = (bough[t as usize], bough[t as usize + 1]);
-            let (x, y) = (mix(a.0, b.0, t.fract()) + 1.1 * (chance(i, 155 + salt) - 0.5), mix(a.1, b.1, t.fract()) + 1.3 * (chance(i, 156 + salt) - 0.45));
+            let (x, y) = (mix(a.0, b.0, t.fract()) + 1.1 * (chance(i, 155 + series) - 0.5), mix(a.1, b.1, t.fract()) + 1.3 * (chance(i, 156 + series) - 0.45));
             let one = at.part(x, y, size * mix(0.7, 1.15, chance(i, 157)), 72.0 * chance(i, 158));
             for p in 0..5 {
                 petals.push(fill(one.part(0.0, 0.0, 1.0, p as f32 * 72.0).oval((0.55, 0.0), 0.5, 0.4), rgb(hues[(i % 3) as usize])));
@@ -397,8 +397,8 @@ fn white_room(c: &mut Canvas) {
 fn rain(c: &mut Canvas) {
     c.sky(&[(0.0, 0x7e878f), (4.0, 0x737c85), (9.0, 0x4c545c)]);
     let at = c.at;
-    for (y, wide, blur, hex, salt) in [(3.6, 1.5, 0.45, 0x666f78u32, 181u32), (4.9, 1.2, 0.3, 0x4f5861, 191)] {
-        let houses: Vec<Shape> = (0..15u32).map(|i| slab(at, -1.0 + i as f32 * 1.2, y + 1.6 * (chance(i, salt) - 0.5), wide * mix(0.8, 1.2, chance(i, salt + 1)), 9.0, hex)).collect();
+    for (y, wide, blur, hex, series) in [(3.6, 1.5, 0.45, 0x666f78u32, 181u32), (4.9, 1.2, 0.3, 0x4f5861, 191)] {
+        let houses: Vec<Shape> = (0..15u32).map(|i| slab(at, -1.0 + i as f32 * 1.2, y + 1.6 * (chance(i, series) - 0.5), wide * mix(0.8, 1.2, chance(i, series + 1)), 9.0, hex)).collect();
         c.lay(&houses, blur, 1.0);
     }
     // Lamps and windows, out of focus

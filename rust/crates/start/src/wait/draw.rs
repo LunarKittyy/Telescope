@@ -2,9 +2,9 @@
 
 use crate::{Colour, Path, Shape};
 
-/// The same number for the same place in the list every time, 0 to 1.
-pub fn chance(i: u32, salt: u32) -> f32 {
-    let mut x = i.wrapping_mul(0x9e37_79b9) ^ salt.wrapping_mul(0x85eb_ca6b) ^ 0x5bd1_e995;
+/// The same number for the same place in the same series every time, 0 to 1.
+pub fn chance(i: u32, series: u32) -> f32 {
+    let mut x = i.wrapping_mul(0x9e37_79b9) ^ series.wrapping_mul(0x85eb_ca6b) ^ 0x5bd1_e995;
     x = (x ^ (x >> 15)).wrapping_mul(0x2c1b_3c6d);
     x = (x ^ (x >> 12)).wrapping_mul(0x297a_2d39);
     ((x ^ (x >> 15)) & 0xff_ffff) as f32 / 0x100_0000 as f32
@@ -225,13 +225,13 @@ pub fn ground((w, h): P, colour: Colour) -> Shape {
 }
 
 /// A few small stars at once, none on the others' place, in the part of the picture above `down`.
-pub fn stars((w, h): P, count: u32, salt: u32, size: (f32, f32), down: f32) -> Path {
+pub fn stars((w, h): P, count: u32, series: u32, size: (f32, f32), down: f32) -> Path {
     let mut path = Path::default();
     let columns = (count as f32 * w / (h * down).max(1.0)).sqrt().ceil().max(1.0);
     let rows = (count as f32 / columns).ceil();
     for i in 0..count {
-        let (u, v) = ((i as f32 % columns + chance(i, salt)) / columns, ((i as f32 / columns).floor() + chance(i, salt + 1)) / rows);
-        path.circle((w * u, h * down * v), mix(size.0, size.1, chance(i, salt + 2).powi(3)));
+        let (u, v) = ((i as f32 % columns + chance(i, series)) / columns, ((i as f32 / columns).floor() + chance(i, series + 1)) / rows);
+        path.circle((w * u, h * down * v), mix(size.0, size.1, chance(i, series + 2).powi(3)));
     }
     path
 }
