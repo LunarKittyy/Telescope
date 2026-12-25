@@ -2807,10 +2807,11 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
         }
-        crate::asleep::drawn(match api {
+        let card = match api {
             slint::GraphicsAPI::WGPU30 { device, .. } => Some(device.clone()),
             _ => None,
-        });
+        };
+        crate::asleep::drawn(move || crate::frame::wait_until_shown(card.as_ref(), crate::asleep::LONGEST));
         if first.replace(false) {
             crate::appearance::let_move(weak_ui.clone());
         }

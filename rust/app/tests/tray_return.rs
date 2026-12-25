@@ -272,6 +272,22 @@ fn a_stream_that_came_and_went_meanwhile_leaves_no_card_open() {
     r.w.shut_down();
 }
 
+#[test]
+fn a_return_keeps_nothing_of_the_graphics_card_for_later() {
+    let r = up("return-timer");
+    r.w.ui.hide().unwrap();
+    r.w.report_shown();
+    r.skip(10_100);
+    assert!(r.w.ui.is_asleep());
+    r.w.show_window();
+    let card = std::rc::Rc::new(());
+    let held = card.clone();
+    asleep::drawn(move || drop(held));
+    r.skip(100);
+    assert_eq!(std::rc::Rc::strong_count(&card), 1);
+    r.w.shut_down();
+}
+
 struct CardPainter;
 
 impl telescope_shell::preview::TexturePainter for CardPainter {

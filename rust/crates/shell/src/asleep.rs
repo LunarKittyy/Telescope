@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 /// A window opened and hidden again and again isn't put away each time.
 const AFTER: Duration = Duration::from_secs(10);
 /// Shown even if nothing was drawn by then.
-const LONGEST: Duration = Duration::from_millis(500);
+pub(crate) const LONGEST: Duration = Duration::from_millis(500);
 
 thread_local! {
     static WAITING: slint::Timer = slint::Timer::default();
@@ -247,7 +247,7 @@ fn raise_after(time: Duration) {
 /// The window is about to be drawn. With a renderer that doesn't tell when it has, the end of this turn of the event loop is when.
 pub(crate) fn drawing(ui: &ComponentInstance) {
     if crate::appearance::untold() && is_still(ui) {
-        slint::Timer::single_shot(Duration::ZERO, || drawn(None));
+        slint::Timer::single_shot(Duration::ZERO, || drawn(|| ()));
     }
 }
 
@@ -313,8 +313,8 @@ fn bring_back(window: &Rc<Window>, started: Instant) {
     note("card", started);
 }
 
-/// A frame was drawn, on this card: the first after a click goes in the log with where the time went.
-pub fn drawn(card: Option<slint::wgpu_30::wgpu::Device>) {
+/// A frame was drawn, and `until_shown` waits for it to be on the screen. The first after a click goes in the log with where the time went.
+pub fn drawn(until_shown: impl FnOnce() + 'static) {
     if let Some(ui) = STILL.with_borrow(|s| s.as_ref().and_then(slint::Weak::upgrade)) {
         crate::frame::open_at_once(&ui, true);
         if crate::frame::is_unmapped(&ui) {
@@ -322,8 +322,10 @@ pub fn drawn(card: Option<slint::wgpu_30::wgpu::Device>) {
             crate::frame::cloak(&ui, true);
             return raise_after(LONGEST);
         }
+        // Taken out as it runs: the timer keeps its closure, and the graphics card would stay open with it
+        let until_shown = Cell::new(Some(until_shown));
         CURTAIN.with(|t| t.start(slint::TimerMode::SingleShot, Duration::ZERO, move || {
-            crate::frame::wait_until_shown(card.as_ref(), LONGEST);
+            until_shown.take().into_iter().for_each(|wait| wait());
             raise();
         }));
     }
