@@ -110,8 +110,8 @@ impl Window {
 
     /// Whether this virtual camera is set up to stream to.
     pub(crate) fn slot_is_ready(&self, slot: u32) -> bool {
-        // One that's going away isn't ready, and a stream only for the joined picture needs none
-        slot == 0 || telescope_core::output::goes_nowhere(slot)
+        // One that's going away isn't ready. A stream only for the joined picture needs none, nor does any where the system has none (macOS)
+        slot == 0 || telescope_core::output::goes_nowhere(slot) || self.services.as_ref().is_some_and(|s| !s.outputs.available())
             || self.streams.slots.removing.borrow().is_none() && self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
     }
 

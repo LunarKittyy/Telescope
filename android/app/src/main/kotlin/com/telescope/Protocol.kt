@@ -89,6 +89,7 @@ data class StillStatus(
     val paused: Boolean = false,  // the video gets no frames while it shoots (its own camera session, or a long exposure)
     val error: String? = null,  // English, for logs
     val code: String? = null,
+    val exposure_ms: Long = 0L,  // how long the sensor may be busy in all, which the desktop adds to its own time limits
     val rev: Int = 0,  // goes up with every change; sent back as rev, the next answer waits for a newer one
 )
 

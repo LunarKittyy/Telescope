@@ -113,6 +113,14 @@ class StillJobsTest {
     }
 
     @Test
+    fun `the status says how long the sensor may be busy`() {
+        val jobs = jobs()
+        val id = jobs.newId()
+        jobs.start(id, "pc", 2, 0, exposureMs = 20_000L)
+        assertEquals(20_000L, jobs.status(id, "pc")!!.exposure_ms)
+    }
+
+    @Test
     fun `files are named after when the request started, without the id`() {
         val jobs = jobs()
         val id = jobs.start(2, 0)!!

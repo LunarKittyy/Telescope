@@ -65,7 +65,7 @@ class MjpegServer(
     // Called on every authorized request on port 8080 so X-Telescope-Version and addresses are recorded.
     private val onAuthenticated: (token: String, headers: Map<String, String>, address: String?) -> Unit = { _, _, _ -> },
 ) {
-    private var serverSocket: ServerSocket? = null
+    @Volatile private var serverSocket: ServerSocket? = null
     private var opened = false
     private val clients = CopyOnWriteArrayList<MjpegClient>()
     private val h264Clients = CopyOnWriteArrayList<H264Client>()
@@ -122,43 +122,45 @@ class MjpegServer(
     fun open() {
         running.set(true)
         lastAuthorizedRequestAtMs = clock()
-        // Set SO_REUSEADDR before binding to avoid EADDRINUSE on quick restart.
-        val socket = socketFactory.createServerSocket()
-        try {
-            socket.reuseAddress = true
-            socket.bind(java.net.InetSocketAddress(java.net.InetAddress.getByName(bindAddr), port), 50)
+        val server = try {
+            HttpWire.listen(socketFactory, bindAddr, port, 50)
         } catch (e: Exception) {
-            socket.close()
             running.set(false)
             throw e
         }
-        serverSocket = socket
+        serverSocket = server
         opened = true
     }
 
     fun start() {
         if (!opened) open()
         opened = false
-        thread(name = "mjpeg-accept", isDaemon = true) {
-            while (running.get()) {
-                try {
-                    val socket = serverSocket?.accept() ?: break
-                    if (localOnly() && !isUsbPeer(socket)) {
-                        try { socket.close() } catch (_: Exception) {}
-                        continue
-                    }
-                    val address = socket.inetAddress?.hostAddress.orEmpty()
-                    if (!pending.tryAcquire(address)) {
-                        try { socket.close() } catch (_: Exception) {}
-                        continue
-                    }
-                    thread(name = "mjpeg-client", isDaemon = true) { dispatch(socket, address) }
-                } catch (e: Exception) {
-                    if (!running.get()) break
-                    android.util.Log.e("MjpegServer", "Accept error", e)
-                    if (serverSocket?.isClosed != false) break
-                    Thread.sleep(ACCEPT_RETRY_MS)  // out of files, say: don't spin
-                }
+        accept(serverSocket ?: return)
+    }
+
+    private fun accept(server: ServerSocket) {
+        HttpWire.acceptLoop("mjpeg-accept", server, running, { serverSocket }, onDead = { reopen(server) }) { socket ->
+            val address = socket.inetAddress?.hostAddress.orEmpty()
+            if (localOnly() && !isUsbPeer(socket) || !pending.tryAcquire(address)) {
+                try { socket.close() } catch (_: Exception) {}
+                return@acceptLoop
+            }
+            thread(name = "mjpeg-client", isDaemon = true) { dispatch(socket, address) }
+        }
+    }
+
+    // The listening socket went away underneath: the streams already open carry on, and the port is taken again for new ones
+    private fun reopen(gone: ServerSocket) {
+        val port = gone.localPort
+        try { gone.close() } catch (_: Exception) {}
+        while (running.get()) {
+            try {
+                val server = HttpWire.listen(socketFactory, bindAddr, port, 50)
+                serverSocket = server
+                if (running.get()) accept(server) else server.close()  // stopped since
+                return
+            } catch (_: Exception) {
+                Thread.sleep(REOPEN_RETRY_MS)
             }
         }
     }
@@ -646,6 +648,7 @@ class MjpegServer(
         }
 
         private const val MAX_CONCURRENT_STREAMS = 16
+        private const val REOPEN_RETRY_MS = 1_000L
         private const val MAX_CONCURRENT_CHANGES = 4
         private const val MAX_CONCURRENT_PHOTOS = 8  // a computer fetches at most 4 files at once
         private const val SLOT_WAIT_MS = 1_500L  // a superseded poll lets go within a second
@@ -656,7 +659,6 @@ class MjpegServer(
         }
         const val VIEWER_STALE_MS = 5_000L
         const val VIEWER_GIVE_UP_MS = 10_000L
-        const val ACCEPT_RETRY_MS = 200L
         const val LINK_SAMPLE_MS = 250L
         const val WRITE_CHUNK = 16 * 1024  // a TLS record's worth
         const val DYNAMIC_MAX_WAIT_MS = 1_000L

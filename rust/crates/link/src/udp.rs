@@ -2042,4 +2042,33 @@ mod tests {
                              first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
         assert_eq!(feed.tcp_url(), "https://h:8080/v1/video.h264");
     }
+
+    // docs/udp.json is also read by the phone's UdpFixtureTest.kt
+    #[test]
+    fn reports_and_fragments_are_the_shared_ones() {
+        let fixture: Value = serde_json::from_str(include_str!("../../../../docs/udp.json")).unwrap();
+        let hex = |v: &Value| -> Vec<u8> {
+            let s = v.as_str().unwrap();
+            (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+        };
+        assert_eq!((fixture["max_payload"].as_u64(), fixture["header"].as_u64()), (Some(MAX_PAYLOAD as u64), Some(HEADER_LEN as u64)));
+        let want = &fixture["report"];
+        let number = |name: &str| want[name].as_u64().unwrap();
+        let mut frames = Reassembler::new();
+        (frames.bytes, frames.whole, frames.dropped) = (number("video_bytes"), number("frame") as i64, number("gave_up") as u32);
+        let now = number("clock_ms") as f64 / 1000.0;
+        frames.whole_at = now - number("since_ms") as f64 / 1000.0;
+        assert_eq!(report(number("received"), number("highest") as i64, &frames, now), hex(&want["bytes"]));
+
+        let frame = &fixture["frame"];
+        let mut data = vec![frame["first_byte"].as_u64().unwrap() as u8; frame["first_length"].as_u64().unwrap() as usize];
+        data.extend(hex(&frame["rest"]));
+        let seq = frame["seq"].as_u64().unwrap() as u32;
+        let pieces = fragments(seq, &data, frame["key"].as_bool().unwrap(), MAX_PAYLOAD);
+        let headers: Vec<Vec<u8>> = frame["headers"].as_array().unwrap().iter().map(hex).collect();
+        assert_eq!(pieces.iter().map(|p| p[..HEADER_LEN].to_vec()).collect::<Vec<_>>(), headers);
+        let mut reassembler = Reassembler::new();
+        pieces.iter().for_each(|p| reassembler.add(p, 0.0));
+        assert_eq!(reassembler.take(0.0).map(|(whole, _)| whole), Some(data));
+    }
 }
