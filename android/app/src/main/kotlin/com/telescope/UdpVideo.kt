@@ -64,17 +64,28 @@ object UdpWire {
     // from it and the others. As many groups as pieces is every piece a second time
     fun writeSpare(frame: UdpFrame, group: Int, groups: Int, out: ByteArray): Int {
         require(group in 0 until groups && groups <= frame.count)
-        ByteBuffer.wrap(out).putInt(frame.seq).putShort(group.toShort()).putShort(frame.count.toShort())
-            .put((FLAG_SPARE or if (frame.key) FLAG_KEY else 0).toByte()).putShort(groups.toShort())
+        out[0] = (frame.seq ushr 24).toByte()
+        out[1] = (frame.seq ushr 16).toByte()
+        out[2] = (frame.seq ushr 8).toByte()
+        out[3] = frame.seq.toByte()
+        out[4] = (group ushr 8).toByte()
+        out[5] = group.toByte()
+        out[6] = (frame.count ushr 8).toByte()
+        out[7] = frame.count.toByte()
+        out[FLAGS_AT] = (FLAG_SPARE or if (frame.key) FLAG_KEY else 0).toByte()
+        out[HEADER] = (groups ushr 8).toByte()
+        out[HEADER + 1] = groups.toByte()
         val start = HEADER + SPARE_HEADER
         val longest = fragmentSize(frame, group) - HEADER  // only a frame's last piece is shorter, and it's never the first of several
         out.fill(0, start, start + longest)
         var lengths = 0
-        for (index in group until frame.count step groups) {
+        var index = group
+        while (index < frame.count) {
             val size = fragmentSize(frame, index) - HEADER
             val from = index * MAX_PAYLOAD
             lengths = lengths xor size
             for (i in 0 until size) out[start + i] = (out[start + i].toInt() xor frame.data[from + i].toInt()).toByte()
+            index += groups
         }
         out[HEADER + 2] = (lengths ushr 8).toByte()
         out[HEADER + 3] = lengths.toByte()
@@ -327,16 +338,52 @@ class UdpLink {
 class UdpSeal(key: ByteArray, private val direction: Byte) {
     private val spec = SecretKeySpec(key, "AES")
     private val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    private val nonceBuf = ByteArray(12).apply { this[0] = direction }
     private var counter = 0L
     private var highest = -1L
     private val seen = java.util.BitSet(WINDOW)
 
+    private fun fillNonce(n: Long) {
+        nonceBuf[4] = (n ushr 56).toByte()
+        nonceBuf[5] = (n ushr 48).toByte()
+        nonceBuf[6] = (n ushr 40).toByte()
+        nonceBuf[7] = (n ushr 32).toByte()
+        nonceBuf[8] = (n ushr 24).toByte()
+        nonceBuf[9] = (n ushr 16).toByte()
+        nonceBuf[10] = (n ushr 8).toByte()
+        nonceBuf[11] = n.toByte()
+    }
+
+    private fun writeCounter(out: ByteArray, n: Long) {
+        out[0] = (n ushr 56).toByte()
+        out[1] = (n ushr 48).toByte()
+        out[2] = (n ushr 40).toByte()
+        out[3] = (n ushr 32).toByte()
+        out[4] = (n ushr 24).toByte()
+        out[5] = (n ushr 16).toByte()
+        out[6] = (n ushr 8).toByte()
+        out[7] = n.toByte()
+    }
+
+    private fun readCounter(datagram: ByteArray): Long =
+        ((datagram[0].toLong() and 0xFF) shl 56) or
+            ((datagram[1].toLong() and 0xFF) shl 48) or
+            ((datagram[2].toLong() and 0xFF) shl 40) or
+            ((datagram[3].toLong() and 0xFF) shl 32) or
+            ((datagram[4].toLong() and 0xFF) shl 24) or
+            ((datagram[5].toLong() and 0xFF) shl 16) or
+            ((datagram[6].toLong() and 0xFF) shl 8) or
+            (datagram[7].toLong() and 0xFF)
+
     @Synchronized
     fun seal(plain: ByteArray): ByteArray {
         val n = counter++
-        cipher.init(Cipher.ENCRYPT_MODE, spec, GCMParameterSpec(128, UdpWire.nonce(direction, n)))
-        val sealed = cipher.doFinal(plain)
-        return ByteBuffer.allocate(8 + sealed.size).putLong(n).put(sealed).array()
+        fillNonce(n)
+        cipher.init(Cipher.ENCRYPT_MODE, spec, GCMParameterSpec(128, nonceBuf))
+        val out = ByteArray(8 + plain.size + TAG)
+        writeCounter(out, n)
+        cipher.doFinal(plain, 0, plain.size, out, 8)
+        return out
     }
 
     /** [seal] into [out] (counter, then the sealed bytes) instead of a new array; the datagram's length, or -1 if [out] is too small. */
@@ -346,8 +393,9 @@ class UdpSeal(key: ByteArray, private val direction: Byte) {
         val size = 8 + length + TAG
         if (out.size < size) return -1
         val n = counter++
-        cipher.init(Cipher.ENCRYPT_MODE, spec, GCMParameterSpec(128, UdpWire.nonce(direction, n)))
-        ByteBuffer.wrap(out, 0, 8).putLong(n)
+        fillNonce(n)
+        cipher.init(Cipher.ENCRYPT_MODE, spec, GCMParameterSpec(128, nonceBuf))
+        writeCounter(out, n)
         cipher.doFinal(plain, 0, length, out, 8)
         return size
     }
@@ -359,10 +407,11 @@ class UdpSeal(key: ByteArray, private val direction: Byte) {
     @Synchronized
     fun open(datagram: ByteArray, length: Int = datagram.size): ByteArray? {
         if (length < 8 + 16) return null
-        val n = ByteBuffer.wrap(datagram, 0, 8).long
+        val n = readCounter(datagram)
         if (n < 0 || n <= highest - WINDOW || (n <= highest && seen[(n % WINDOW).toInt()])) return null
         val plain = try {
-            cipher.init(Cipher.DECRYPT_MODE, spec, GCMParameterSpec(128, UdpWire.nonce(direction, n)))
+            fillNonce(n)
+            cipher.init(Cipher.DECRYPT_MODE, spec, GCMParameterSpec(128, nonceBuf))
             cipher.doFinal(datagram, 8, length - 8)
         } catch (_: Exception) { return null }
         if (n > highest) {

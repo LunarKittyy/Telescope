@@ -48,6 +48,93 @@ object H264Stream {
     private val LENS_UUID = "TELESCOPE-LENS11".toByteArray(Charsets.US_ASCII)
     // Far past any camera id, and short enough for the message's one size byte
     private const val LENS_BYTES = 64
+    private val EMPTY_BYTES = ByteArray(0)
+    // Max RBSP: 27 (time) + 34 (crop) + 23 + 64 (lens) + 1 (rbsp trailing) = 149 bytes
+    private const val MAX_RBSP = 160
+    // Worst-case escaped SEI: 6 (header) + 149 + 75 (0x03 bytes) = 230 bytes
+    private const val MAX_SEI = 256
+    private val seiScratch = ThreadLocal.withInitial { Array(2) { i -> ByteArray(if (i == 0) MAX_RBSP else MAX_SEI) } }
+
+    // Writes the escaped SEI NAL unit into `dst` and returns its byte length.
+    private fun encodeSei(dst: ByteArray, rbsp: ByteArray, realtime: Boolean, timeNs: Long, share: FloatArray?, lens: String?, switch: Long, format: LightFormat): Int {
+        var r = 0
+        // Payload type 5 (user data unregistered), size 25: the UUID, the clock byte and the time
+        rbsp[r++] = 5
+        rbsp[r++] = 25
+        TIME_UUID.copyInto(rbsp, r); r += TIME_UUID.size
+        rbsp[r++] = if (realtime) 0 else 1
+        rbsp[r++] = (timeNs ushr 56).toByte()
+        rbsp[r++] = (timeNs ushr 48).toByte()
+        rbsp[r++] = (timeNs ushr 40).toByte()
+        rbsp[r++] = (timeNs ushr 32).toByte()
+        rbsp[r++] = (timeNs ushr 24).toByte()
+        rbsp[r++] = (timeNs ushr 16).toByte()
+        rbsp[r++] = (timeNs ushr 8).toByte()
+        rbsp[r++] = timeNs.toByte()
+        if (share != null && share.size == 4) {
+            rbsp[r++] = 5
+            rbsp[r++] = 32
+            CROP_UUID.copyInto(rbsp, r); r += CROP_UUID.size
+            for (v in share) {
+                val bits = v.toRawBits()
+                rbsp[r++] = (bits ushr 24).toByte()
+                rbsp[r++] = (bits ushr 16).toByte()
+                rbsp[r++] = (bits ushr 8).toByte()
+                rbsp[r++] = bits.toByte()
+            }
+        }
+        if (lens != null && lens.isNotEmpty()) {
+            var ascii = lens.length <= LENS_BYTES
+            if (ascii) {
+                for (i in 0 until lens.length) {
+                    if (lens[i].code >= 0x80) { ascii = false; break }
+                }
+            }
+            if (ascii) {
+                val idLen = lens.length
+                rbsp[r++] = 5
+                rbsp[r++] = (16 + idLen + 5).toByte()
+                LENS_UUID.copyInto(rbsp, r); r += LENS_UUID.size
+                for (i in 0 until idLen) rbsp[r++] = lens[i].code.toByte()
+                // A NUL ends the id, then the switch number as 4 bytes
+                rbsp[r++] = 0
+                rbsp[r++] = (switch ushr 24).toByte()
+                rbsp[r++] = (switch ushr 16).toByte()
+                rbsp[r++] = (switch ushr 8).toByte()
+                rbsp[r++] = switch.toByte()
+            } else {
+                val id = lens.toByteArray(Charsets.UTF_8)
+                if (id.size in 1..LENS_BYTES) {
+                    rbsp[r++] = 5
+                    rbsp[r++] = (16 + id.size + 5).toByte()
+                    LENS_UUID.copyInto(rbsp, r); r += LENS_UUID.size
+                    id.copyInto(rbsp, r); r += id.size
+                    rbsp[r++] = 0
+                    rbsp[r++] = (switch ushr 24).toByte()
+                    rbsp[r++] = (switch ushr 16).toByte()
+                    rbsp[r++] = (switch ushr 8).toByte()
+                    rbsp[r++] = switch.toByte()
+                }
+            }
+        }
+        rbsp[r++] = 0x80.toByte()
+        // Emulation prevention: an 03 goes in after each 00 00 that a 00..03 follows, so nothing in it looks like a start code
+        val head = format.sei
+        head.copyInto(dst, 0)
+        var w = head.size
+        var zeros = 0
+        for (i in 0 until r) {
+            val b = rbsp[i]
+            val u = b.toInt() and 0xFF
+            if (zeros >= 2 && u <= 3) {
+                dst[w++] = 3
+                zeros = 0
+            }
+            dst[w++] = b
+            zeros = if (u == 0) zeros + 1 else 0
+        }
+        return w
+    }
 
     /**
      * An SEI NAL unit carrying the frame's capture time, to go in front of its packet. [realtime] says which clock
@@ -58,45 +145,30 @@ object H264Stream {
      */
     fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0,
                        format: LightFormat = LightFormat.H264): ByteArray {
-        if (realtime == null) return ByteArray(0)
-        val rbsp = java.io.ByteArrayOutputStream()
-        // Payload type 5 (user data unregistered), size 25: the UUID, the clock byte and the time
-        rbsp.write(5); rbsp.write(25); rbsp.write(TIME_UUID)
-        rbsp.write(if (realtime) 0 else 1)
-        for (i in 0 until 8) rbsp.write((timeNs ushr (56 - 8 * i)).toInt())
-        if (share != null && share.size == 4) {
-            rbsp.write(5); rbsp.write(32); rbsp.write(CROP_UUID)
-            for (v in share) { val bits = v.toRawBits(); for (i in 0 until 4) rbsp.write(bits ushr (24 - 8 * i)) }
-        }
-        val id = lens?.toByteArray(Charsets.UTF_8)
-        if (id != null && id.size in 1..LENS_BYTES) {
-            rbsp.write(5); rbsp.write(16 + id.size + 5); rbsp.write(LENS_UUID); rbsp.write(id)
-            // A NUL ends the id, then the switch number as 4 bytes
-            rbsp.write(0)
-            for (i in 0 until 4) rbsp.write((switch ushr (24 - 8 * i)).toInt())
-        }
-        rbsp.write(0x80)
-        // Emulation prevention: an 03 goes in after each 00 00 that a 00..03 follows, so nothing in it looks like a start code
-        val escaped = java.io.ByteArrayOutputStream()
-        escaped.write(format.sei)
-        var zeros = 0
-        for (b in rbsp.toByteArray()) {
-            if (zeros >= 2 && (b.toInt() and 0xFF) <= 3) { escaped.write(3); zeros = 0 }
-            escaped.write(b.toInt())
-            zeros = if (b.toInt() == 0) zeros + 1 else 0
-        }
-        return escaped.toByteArray()
+        if (realtime == null) return EMPTY_BYTES
+        val scratch = seiScratch.get()!!
+        val len = encodeSei(scratch[1], scratch[0], realtime, timeNs, share, lens, switch, format)
+        return scratch[1].copyOf(len)
     }
 
     // Read the codec bytes straight into the packet, between its capture time and delimiter
     fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0,
                format: LightFormat = LightFormat.H264): ByteArray {
-        val sei = captureTimeSei(realtime, timeNs, share, lens, switch, format)
         val size = codec.remaining()
-        val packet = ByteArray(sei.size + size + format.aud.size)
-        sei.copyInto(packet)
-        codec.get(packet, sei.size, size)
-        format.aud.copyInto(packet, sei.size + size)
+        val aud = format.aud
+        if (realtime == null) {
+            val packet = ByteArray(size + aud.size)
+            codec.get(packet, 0, size)
+            aud.copyInto(packet, size)
+            return packet
+        }
+        val scratch = seiScratch.get()!!
+        val seiBuf = scratch[1]
+        val seiLen = encodeSei(seiBuf, scratch[0], realtime, timeNs, share, lens, switch, format)
+        val packet = ByteArray(seiLen + size + aud.size)
+        seiBuf.copyInto(packet, 0, 0, seiLen)
+        codec.get(packet, seiLen, size)
+        aud.copyInto(packet, seiLen + size)
         return packet
     }
 
