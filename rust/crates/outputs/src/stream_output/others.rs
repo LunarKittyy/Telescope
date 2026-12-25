@@ -297,7 +297,7 @@ impl StreamOutputPlugin {
             pace::Phone { id: p.id.clone(), levels, unseen }
         }).collect();
         let (plans, before_main) = pace::plans(&choices, phones.last().is_some_and(|p| p.id == main));
-        if (std::mem::take(&mut self.others.replan) || moved) && !alone {
+        if std::mem::take(&mut self.others.replan) || moved {
             self.pace.follow(&plans, now);
         }
         if self.next_phone(host, &phones, now) {

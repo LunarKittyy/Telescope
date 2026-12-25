@@ -338,6 +338,19 @@ fn the_camera_a_layout_is_drawn_into_keeps_its_rate() {
 }
 
 #[test]
+fn the_last_camera_gets_its_pick_back_once_one_that_kept_its_own_is_gone() {
+    let mut room = Room::of(2);
+    room.p.on_event(&mut room.host, &Event::CameraPickHeld { source_id: "b".into(), pick: PICK_SIZE.into(), on: true });
+    room.computer = 1.2;
+    room.run(60);
+    assert!(room.at("a") != FULL && room.at("b") == FULL, "{:?}", room.changes);
+    room.phones.pop();
+    room.computer = 9.0;
+    room.run(300);
+    assert_eq!(room.at("a"), FULL, "{:?}", room.changes);
+}
+
+#[test]
 fn a_camera_behind_the_panels_keeps_its_pick_while_that_is_asked_for() {
     let mut room = Room::of(3);
     room.computer = 1.4;
