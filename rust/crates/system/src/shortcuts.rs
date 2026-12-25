@@ -2346,6 +2346,10 @@ mod tests {
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));
         assert_eq!(host.calls.last().unwrap(), "stop_all_streams");
+        (host.streaming, host.starting) = (false, false);
+        host.calls.clear();
+        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "stop"}}))["text"], json!("Not streaming"));
+        assert_eq!(host.calls, ["stop_all_streams"], "for what only waits to start");
         host.can_turn_off = Some((true, String::new()));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.camera", "params": {"mode": "off"}}))["text"], json!("Phone camera: off"));
         assert!(host.camera_off);

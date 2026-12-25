@@ -1,0 +1,125 @@
+// Edit buttons: lies over the whole window while someone hides and shows the buttons of its bars, so nothing under it is clicked by mistake. The parts
+// say themselves where they are (the kit's ButtonSlot and EditSpot) and edit_buttons.rs keeps the list.
+
+import { Theme, Button, Well, SoftShadow, TipLayer, Fade, Gone, EditPart, PartCover, BarFrame } from "@ui-kit/ui-kit.slint";
+
+export component EditButtons inherits Rectangle {
+    in property <[EditPart]> parts;
+    in property <int> hidden-count;
+    in property <string> hidden-text;
+    // The part of the window between the bars where cards show, and the preview's card, which stays clear
+    in property <length> view-top;
+    in property <length> view-height;
+    in property <length> clear-x;
+    in property <length> clear-y;
+    in property <length> clear-w;
+    in property <length> clear-h;
+    callback toggled(string);
+    callback dragged(string, string, length);
+    callback nudged(string, bool);
+    callback show-all;
+    callback reorder;
+    callback done;
+    property <bool> arrived;
+    property <bool> leaving;
+    public function open() {
+        leaving = false;
+        popup.show();
+    }
+    public function leave() { leaving = true; }
+    pure function in-view(p: EditPart) -> bool { p.y + p.h <= Theme.u(30) || p.y >= root.height - Theme.u(20) || (p.y >= view-top && p.y + p.h <= view-top + view-height + 1px) }
+    // The clear part, cut off where the cards are
+    property <length> hole-top: clamp(clear-y, view-top, view-top + view-height);
+    property <length> hole-bottom: clamp(clear-y + clear-h, view-top, view-top + view-height);
+    property <length> top: Theme.u(30);
+    property <length> bottom: root.height - Theme.u(20);
+    property <color> dark: Theme.scrim.with-alpha(Theme.scrim-a);
+
+    // Out here, since what follows a close inside the pop-up doesn't run
+    Gone {
+        leaving: root.leaving;
+        done => {
+            root.leaving = false;
+            root.arrived = false;
+            popup.close();
+            root.done();
+        }
+    }
+    popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        everything := Rectangle {
+            opacity: fade.value;
+            init => { root.arrived = true; }
+            fade := Fade { shown: root.arrived && !root.leaving; }
+            Rectangle { x: 0px; y: root.top; width: root.width; height: root.hole-top - root.top; background: root.dark; }
+            Rectangle { x: 0px; y: root.hole-bottom; width: root.width; height: root.bottom - root.hole-bottom; background: root.dark; }
+            Rectangle { x: 0px; y: root.hole-top; width: root.clear-x; height: root.hole-bottom - root.hole-top; background: root.dark; }
+            Rectangle { x: root.clear-x + root.clear-w; y: root.hole-top; width: root.width - self.x; height: root.hole-bottom - root.hole-top; background: root.dark; }
+            keys := FocusScope {
+                width: root.width;
+                height: root.height;
+                init => { self.focus(); }
+                accessible-role: groupbox;
+                accessible-label: @tr("Edit buttons");
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { root.leave(); return accept; }
+                    reject
+                }
+                for p in root.parts: Rectangle {
+                    x: p.x;
+                    y: p.y;
+                    width: p.w;
+                    height: p.h;
+                    visible: root.in-view(p);
+                    if p.name == "": BarFrame { width: parent.width; height: parent.height; }
+                    if p.name != "": PartCover {
+                        width: parent.width;
+                        height: parent.height;
+                        part: p;
+                        toggled => { root.toggled(p.id); }
+                        dragged(what, x) => { root.dragged(p.id, what, x); }
+                        nudged(right) => { root.nudged(p.id, right); }
+                    }
+                }
+                // At the foot of the picture: a message about the stream comes up at its head
+                panel := Rectangle {
+                    x: clamp(root.clear-x + (root.clear-w - self.width) / 2, Theme.u(8), root.width - self.width - Theme.u(8));
+                    y: max(root.view-top + Theme.u(6), root.hole-bottom - Theme.row - Theme.u(8) - self.height - Theme.u(6));
+                    width: min(root.width - Theme.u(16), max(rows.preferred-width, Theme.u(190)));
+                    height: rows.preferred-height;
+                    SoftShadow { }
+                    Well {
+                        width: parent.width;
+                        height: parent.height;
+                        background: Theme.menu;
+                        border-radius: Theme.r-card;
+                        rim-w: Theme.pop-outline-w;
+                        rim: Theme.pop-outline;
+                    }
+                    rows := VerticalLayout {
+                        padding: Theme.u(7);
+                        spacing: Theme.u(6);
+                        VerticalLayout {
+                            spacing: Theme.u(1.5);
+                            Text { text: @tr("Edit buttons"); font-family: Theme.font; font-size: Theme.card-title; font-weight: Theme.w-title; color: Theme.ink; accessible-role: none; }
+                            Text { text: root.hidden-text; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; overflow: elide; min-width: 0px; }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.gap;
+                            Button { text: @tr("Reorder cards"); shrinks: true; tip: self.text; tip-detail: @tr("Choose which column each card goes on and in what order."); clicked => { root.reorder(); } }
+                            Button { text: @tr("Show everything"); shrinks: true; enabled: root.hidden-count > 0; clicked => { root.show-all(); } }
+                            Rectangle { horizontal-stretch: 1; min-width: Theme.u(4); }
+                            Button { text: @tr("Done"); role: "primary"; tip: self.text; tip-keys: ["Esc"]; clicked => { root.leave(); } }
+                        }
+                    }
+                }
+            }
+            // The pop-up covers the window's own
+            TipLayer { }
+        }
+    }
+}

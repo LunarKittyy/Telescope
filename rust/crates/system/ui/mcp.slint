@@ -201,6 +201,9 @@ export component McpButton inherits Rectangle {
     in property <string> open-tip;
     in property <string> undo-label;
     in property <string> undo-tip;
+    // An AI at work on the window shows, whether or not the button was hidden
+    out property <bool> part-speaks: activity != "";
+    out property <string> part-returns: @tr("Still shows while an AI app is at work.");
     callback open;
     callback undo;
     visible: shown;
