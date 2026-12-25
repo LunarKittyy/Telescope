@@ -310,6 +310,10 @@ pub struct SetupPlugin {
     pub look: Look,
     /// Corners, text size, density, contrast, motion and tooltip timing (Appearance)
     pub appearance: Appearance,
+    /// The start animation that goes with the wait screen now.
+    wait_screens_start: &'static str,
+    /// Its picture, as PictureArt.tile takes it.
+    wait_screens_picture: String,
     pub language: String,
     /// set_config has no host: the others hear the loaded values with the next hook that has one.
     pending: bool,
@@ -353,6 +357,8 @@ impl SetupPlugin {
             plugin_hues: true,
             look: Look::Dark,
             appearance: Appearance::default(),
+            wait_screens_start: start::LOOKS[0].id,
+            wait_screens_picture: "wait:telescope".into(),
             language: String::new(),
             pending: true,
             panel: Panel::new(apk_bundled),
@@ -402,7 +408,7 @@ impl SetupPlugin {
             host.emit(Event::LimiterChanged { on: self.limiter });
             host.set_plugin_hues(self.plugin_hues);
             host.set_look(self.look);
-            host.set_appearance(self.appearance);
+            self.pass_on_appearance(host);
             host.set_power_saving(self.power_saving);
         }
     }
@@ -575,8 +581,14 @@ impl SetupPlugin {
             "density-current": self.appearance.density as usize,
             "contrast-current": self.appearance.contrast as usize,
             "motion-current": self.appearance.motion as usize,
-            "start-ids": start::choices().collect::<Vec<_>>(),
-            "start-items": start::choices().map(|id| start::look(id).map_or_else(|| tr("Off"), |l| tr(l.name))).collect::<Vec<_>>(),
+            "start-ids": start::choices().map(|id| if id == start::WITH_WAIT_SCREEN { self.wait_screens_start } else { id }).collect::<Vec<_>>(),
+            "start-items": start::choices().map(|id| match start::look(id) {
+                Some(look) => tr(look.name),
+                None if id == start::WITH_WAIT_SCREEN => tr("Wait screen"),
+                None => tr("Off"),
+            }).collect::<Vec<_>>(),
+            "start-details": start::choices().map(|id| if id == start::WITH_WAIT_SCREEN { tr("The animation that belongs to the wait screen you use. Simple if it has none.") } else { String::new() }).collect::<Vec<_>>(),
+            "start-waits": start::choices().position(|id| id == start::WITH_WAIT_SCREEN), "start-wait-picture": self.wait_screens_picture,
             "start-current": start::choices().position(|id| id == self.appearance.start),
             "tip-delay": self.appearance.tip_delay_ms,
             "tip-delay-text": self.tip_delay_text(),
@@ -1269,8 +1281,16 @@ impl SetupPlugin {
     /// Any of the Appearance options changed: the windows take the new set and it is saved.
     pub fn on_appearance(&mut self, host: &mut dyn Host, change: impl FnOnce(&mut Appearance)) {
         change(&mut self.appearance);
-        host.set_appearance(self.appearance);
+        self.pass_on_appearance(host);
         host.schedule_save();
+    }
+
+    /// The windows get the look that goes with the wait screen by its own name.
+    fn pass_on_appearance(&mut self, host: &mut dyn Host) {
+        let own = host.shared("wait_screen.start").and_then(|look| look.as_str().and_then(start::look)).map_or(start::LOOKS[0].id, |look| look.id);
+        self.wait_screens_start = own;
+        self.wait_screens_picture = host.shared("wait_screen.picture").and_then(|p| p.as_str().map(String::from)).unwrap_or_else(|| "wait:telescope".into());
+        host.set_appearance(Appearance { start: if self.appearance.start == start::WITH_WAIT_SCREEN { own } else { self.appearance.start }, ..self.appearance });
     }
 
     pub fn on_plugin_hues(&mut self, host: &mut dyn Host, on: bool) {
@@ -1522,6 +1542,10 @@ impl Plugin for SetupPlugin {
                 } else {
                     self.update_usb_offer(host);
                 }
+            }
+            Event::SharedChanged { key } if key == "wait_screen.start" || key == "wait_screen.picture" => {
+                self.pass_on_appearance(host);
+                self.refresh(host, &["look"]);
             }
             Event::SetupNeeded { showing } => {
                 self.usb_offer.checklist = *showing;
