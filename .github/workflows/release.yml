@@ -78,6 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tested: ${{ steps.mark.outputs.tested }}
+      run: ${{ steps.mark.outputs.run }}
     steps:
       - uses: actions/checkout@v7
 
@@ -92,6 +93,7 @@ jobs:
             if ask "runs/$run" | jq -e --arg repo "$GITHUB_REPOSITORY" '.path == ".github/workflows/rust.yml" and .event == "pull_request"
               and .conclusion == "success" and .head_repository.full_name == $repo' > /dev/null; then
               echo "tested=true" >> "$GITHUB_OUTPUT"
+              echo "run=$run" >> "$GITHUB_OUTPUT"
               echo "Already tested: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -102,15 +104,22 @@ jobs:
   tests:
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
+    # To read what the tests leave for the next runs
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/rust.yml
 
   # Pull requests start from the build the tests leave behind, so it's made without them too. Publishing doesn't wait for it
   kept-build:
     needs: tested
     if: ${{ needs.tested.outputs.tested == 'true' }}
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/rust.yml
     with:
-      kept_only: true
+      tested_run: ${{ needs.tested.outputs.run }}
 
   # Both desktop bundles, with FFmpeg and the package checks
   packages:
