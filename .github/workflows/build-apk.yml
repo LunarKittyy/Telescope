@@ -81,11 +81,6 @@ jobs:
         working-directory: android
         run: chmod +x gradlew
 
-      # With the configuration cache Gradle runs lint beside the tests, not after them
-      - name: Lint and unit test
-        working-directory: android
-        run: ./gradlew lintDebug testDebugUnitTest --configuration-cache
-
       # Release runs only: every published APK carries the same signature, so each one installs as
       # an update over the last. A missing secret fails the release instead of shipping a debug key.
       - name: Decode the signing key
@@ -100,16 +95,20 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/telescope-release.jks"
           echo "TELESCOPE_KEYSTORE_FILE=$RUNNER_TEMP/telescope-release.jks" >> "$GITHUB_ENV"
 
-      - name: Build release APK
+      # One Gradle invocation with configuration cache runs lint, unit tests and the release APK together.
+      # lintDebug already checks every rule lintVitalRelease runs, so skipping lintVitalRelease avoids repeating lint.
+      - name: Lint, unit test and build release APK
         working-directory: android
         env:
           TELESCOPE_KEYSTORE_PASSWORD: ${{ inputs.channel && secrets.TELESCOPE_KEYSTORE_PASSWORD || '' }}
           TELESCOPE_KEY_ALIAS: ${{ inputs.channel && secrets.TELESCOPE_KEY_ALIAS || '' }}
           TELESCOPE_KEY_PASSWORD: ${{ inputs.channel && secrets.TELESCOPE_KEY_PASSWORD || '' }}
         run: >-
-          ./gradlew assembleRelease
+          ./gradlew lintDebug testDebugUnitTest assembleRelease
           -PbuildNumber=${{ inputs.build || '1' }}
           -Pchannel=${{ inputs.channel || 'dev' }}
+          -x lintVitalRelease
+          --configuration-cache --parallel
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk Telescope.apk
