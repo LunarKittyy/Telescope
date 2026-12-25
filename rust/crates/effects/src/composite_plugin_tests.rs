@@ -1233,3 +1233,19 @@ fn a_camera_taken_out_while_it_is_the_only_one_there_is_gone_at_once() {
     r.plugin.set_layout(&mut r.host, Layout::of(vec![Tile::boxed("b", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("c", "", 0.5, 0.0, 0.5, 1.0)]));
     assert_eq!(r.shows_a(), (false, false));
 }
+
+#[test]
+fn the_carriers_own_tile_drops_its_picture_from_before_blur_now_though_no_new_one_comes() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    let own = r.plugin.joined_picture().unwrap().own;
+    let room = numbered(solid([200, 0, 0], (90, 160)), 6, monotonic_ns());
+    r.process(&room, "a");
+    r.plugin.shared.hub().main_entered = Some(1);
+    assert!(own().unwrap().land().data == room.data, "the camera alone, without the others");
+    // It stalls, Blur now comes on and what goes out is hidden
+    let hidden = numbered(solid([90, 90, 90], (90, 160)), 7, monotonic_ns());
+    r.store.set(0, stream("a", "Phone A", hidden.clone()));
+    r.store.owe(&["a"]);
+    assert!(own().unwrap().land().data == hidden.data, "the room is still in its tile");
+}
