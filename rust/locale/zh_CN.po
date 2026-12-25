@@ -11311,7 +11311,7 @@ msgid "{seconds} s"
 msgstr "{seconds} 秒"
 
 #, python-brace-format
-msgid "{sent}, to keep the main camera smooth"
+msgid "{sent}, for the main camera"
 msgstr ""
 
 #, python-brace-format

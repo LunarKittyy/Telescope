@@ -998,7 +998,7 @@ fn a_camera_that_is_lighter_for_the_main_one_has_its_own_row_and_no_banner() {
     p.on_event(&mut host, &sent);
     p.on_stats_at(&mut host, &calm(), SECOND);
     assert_eq!(listed(&p), ["# Door", "Lighter stream"]);
-    assert_eq!(p.lines[1].0["why"], "640 × 360 at 15 fps, to keep the main camera smooth");
+    assert_eq!(p.lines[1].0["why"], "640 × 360 at 15 fps, for the main camera");
     assert!(host.issues.is_empty(), "the main camera is as it was");
     click(&mut p, &mut host, 0, 0);
     assert_eq!(host.events, [held("c", PICK_SIZE, true)]);

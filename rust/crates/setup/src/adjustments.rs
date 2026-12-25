@@ -489,7 +489,7 @@ fn why_of(reason: &Reason) -> String {
         },
         Reason::SizeNotUsed { sent, .. } => tr("Frames ran late: {size}").field("size", format!("{} × {}", sent.0, sent.1)),
         Reason::TooMuch(s) => tr("{sent}, too slow for more").field("sent", Sent::text(s.size, s.fps)),
-        Reason::ForMain(s) => tr("{sent}, to keep the main camera smooth").field("sent", Sent::text(s.size, s.fps)),
+        Reason::ForMain(s) => tr("{sent}, for the main camera").field("sent", Sent::text(s.size, s.fps)),
     }
 }
 
