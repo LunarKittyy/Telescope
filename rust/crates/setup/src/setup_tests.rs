@@ -528,7 +528,7 @@ fn setup_contributes_settings_sections_instead_of_a_panel() {
     let mut tabs: Vec<String> = r.plugin.settings_sections().into_iter().map(|s| s.tab).collect();
     tabs.sort();
     tabs.dedup();
-    assert_eq!(tabs, ["about", "audio", "devices", "general", "video"]);
+    assert_eq!(tabs, ["about", "audio", "devices", "general", "streaming", "video"]);
     // A section's on_show: the window tells each one "shown", and each goes and looks
     for section in r.plugin.settings_sections() {
         r.outputs.actions.lock().unwrap().clear();
@@ -541,6 +541,27 @@ fn setup_contributes_settings_sections_instead_of_a_panel() {
         assert!(r.host.calls.iter().any(|c| c.starts_with("set_ui_props")), "{}", section.id);
         assert_eq!(r.plugin.panel.video_visible, section.id == "video");
     }
+}
+
+#[test]
+fn overdrive_is_off_until_switched_on_and_no_reset_touches_it() {
+    let mut r = Rig::linux();
+    r.plugin.on_plugins_ready(&mut r.host);
+    assert_eq!((r.host.shared("setup.overdrive"), r.plugin.get_config().get("overdrive")), (None, None));
+    r.ui("frame-rate", "overdrive-toggled", vec![json!(true)]);
+    assert_eq!((r.host.shared("setup.overdrive"), &r.plugin.get_config()["overdrive"]), (Some(json!(true)), &json!(true)));
+    assert!(r.saves() >= 1);
+    for section in ["video", "microphone", "look"] {
+        r.ui(section, "reset-clicked", vec![]);
+    }
+    assert_eq!(r.host.shared("setup.overdrive"), Some(json!(true)));
+    // Saved, it's shared at the next start
+    let mut next = Rig::linux();
+    next.plugin.set_config(&r.plugin.get_config()).unwrap();
+    next.plugin.on_plugins_ready(&mut next.host);
+    assert_eq!(next.host.shared("setup.overdrive"), Some(json!(true)));
+    next.ui("frame-rate", "overdrive-toggled", vec![json!(false)]);
+    assert_eq!(next.host.shared("setup.overdrive"), None);
 }
 
 #[test]

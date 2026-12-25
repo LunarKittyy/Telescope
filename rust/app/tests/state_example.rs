@@ -25,6 +25,9 @@ fn the_desktop_reads_the_phones_state() {
     assert_eq!((state.auto, state.wb_manual, state.ois, state.focus_mode.as_str(), state.focus_distance), (false, true, false, "manual", 2.5));
     assert_eq!((state.ae_comp, state.nr_mode, state.edge_mode, state.black_level_lock, state.torch), (-3, 2, 2, true, true));
     assert_eq!((state.charging, state.battery_temp_c), (Some(true), Some(32.5)));
+    let overdrive = (raw["overdrive"].as_bool(), raw["overdrive_active"].as_bool(), raw["overdrive_error_code"].as_str());
+    assert_eq!(overdrive, (Some(true), Some(true), Some("refused")));
+    assert_eq!(raw["cameras"][0]["overdrive"][0], serde_json::json!({"width": 1920, "height": 1080, "rates": [120]}));
     assert_eq!(raw["lens_focus"].as_f64(), Some(2.5), "the photo cards' focus mark reads where the lens is");
     assert_eq!((raw["frame_iso"].as_i64(), raw["af_state"].as_str()), (Some(400), Some("focused")));
     let first = &raw["cameras"][0];

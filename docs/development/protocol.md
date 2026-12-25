@@ -99,6 +99,16 @@ A short example of the state:
 
 The desktop includes its own crop in the `zoom` control, even when only the pan changes. `preview_crop` is the extra zoom inside the stream frame and `preview_x`, `preview_y` are its centre before rotation (defaults 1, 0.5, 0.5). These affect Preview only. The four zoom fields in `/v1/state` still describe the camera request. When you turn the dial on the phone, `preview_crop` in the same response tells the desktop how much more to crop around the centre (default 1).
 
+## Overdrive
+
+Overdrive uses Android's constrained high speed mode (the one behind slow motion in camera apps) for frame rates a lens doesn't have otherwise. Such a lens lists `overdrive` in its `cameras[]` entry with each size and the rates it adds there: `[{"width": 1280, "height": 720, "rates": [60, 120]}]`. Only rates past `maxFps` are in it. The desktop doesn't send `overdrive` for a lens without the list. It sends 1 while one of these rates is picked.
+
+In `/v1/state`, `overdrive` is what the computer last set. `overdrive_active` is true while the camera runs in that mode. That only happens on Light, for a rate the usual mode doesn't have and while the phone isn't too hot. The camera then runs at 120 fps. For 60 the encoder drops every other frame. After the phone got too hot it runs in the usual mode until five minutes after it cooled down, with `heat_fps` at the usual rate.
+
+Android controls exposure, white balance, focus, noise reduction and sharpening in that mode. The current lens reports `supportsManualSensor`, `supportsManualWB` and `supportsManualFocus` as false until it ends. The locks, `ae_comp`, focus and metering points, zoom, torch and OIS still work. Manual values are remembered on the phone and used again afterwards. The `exposure`, `wb` and `focus` revisions rise with origin `phone` when it starts and when it ends.
+
+If the phone refuses the mode or no picture comes out of it, the camera reopens in the usual mode with `overdrive_error_code` set to `refused`, `stopped`, `slow` (no more frames than the usual mode gives) or `preview` (it ran until Preview was opened on the phone). It isn't tried again until `overdrive` is set to 0 and then 1.
+
 ## Texts the desktop words itself
 
 The desktop is translated and the phone's English isn't. Where the phone has something to show it sends a fixed code and the numbers the sentence needs and the desktop words it in its own language. An answer that refuses something has the English next to it, for logs and for a code the desktop doesn't know.
@@ -151,7 +161,8 @@ JSON body `{"action": "<action>", ...params}`.
 | `camera_on` | `value=1\|0` | Turn the camera off (the server and `/v1/audio` keep going, every camera setting is kept, and controls sent meanwhile apply when it's back) or on again. A camera that won't reopen stays off and `/v1/state` reports `camera_error_code` instead of the stream ending |
 | `stats` | `value=1\|0` | The desktop's Stats card is open (`1`) or closed (`0`). `/v1/state` carries `stats` for 10 s after a `1`, so the desktop sends it again every few seconds, and a desktop that disappears leaves nothing measuring |
 | `keyframe` | - | Ask the H.264 encoder for a keyframe now. The desktop sends it when a plugin starts or stops changing the video before decoding it, so the change starts from a whole picture and the picture recovers afterwards without waiting for the next keyframe. It also asks over TCP when more than 600 ms of video waits to be decoded, to skip ahead to that keyframe. Does nothing on Heavy |
-| `fps_target` | `value=<int 1-120>` | Set capture FPS on the phone (the desktop's dropdown offers 15, 24, 25, 30, 48 and 60). A new rate rebuilds the capture session, since the rate is also set up with it; expect a short hitch |
+| `fps_target` | `value=<int 1-120>` | Set capture FPS on the phone (the desktop's dropdown offers 15, 24, 25, 30, 48 and 60, and 120 with Overdrive on in its Settings). A new rate rebuilds the capture session, since the rate is also set up with it; expect a short hitch |
+| `overdrive` | `value=1\|0 fps=<int 1-120> width=<px> height=<px>` | [Overdrive](#overdrive) on or off. The rate and size are optional and go with it so the camera opens once for all three |
 | `notes` | `text=<string>` | Show the notes on the phone's screen next to the front camera, scrolled to the top (an empty `text` takes them down). They go when the stream stops. The phone opens them right away while the app is on screen, otherwise next time it is |
 | `notes_style` | `size=<int sp 16-120> speed=<int 0-10> playing=1\|0` | How the notes look and scroll, each optional: `speed` 1 to 10 is 0.12 to 1.2 lines a second and 0 only scrolls by hand, and they scroll while `playing` is 1 |
 | `notes_scroll` | `by=<int>` or `to=top` | Move the notes by that many typed lines (negative goes back, and the first step back from the middle of a line goes to its start), or back to the top |
@@ -346,6 +357,7 @@ A Light stream always starts in H.264. While it runs it can change to H.265 and 
 - First it encodes 12 drawn pictures in H.265 while H.264 carries on. The camera moves over only if they all come out, in order and with parameter sets a decoder can read.
 - Dynamic, and Auto over Wi-Fi, follow the link the same way in both formats. A change of format keeps the bitrate and the frame rate they were at.
 - H.264 returns when the H.265 encoder stops, drops more than 15% of the frames, puts them out of order or needs over 20 ms (or a frame) more than H.264 did right before. `h265_error` is then `refused`, `stopped`, `silent`, `slow`, `late` or `reorders`.
+- Overdrive streams in H.264 only. `h265_helps` is `false` while it runs.
 - The desktop sends `0` when its graphics card fails at H.265 or is too slow for it. The processor only decodes the few pictures until H.264 arrives.
 - After a failure the desktop sends no `1` to that phone for a day, after the second one for a week and after that for 30 days. The rules are in `H265Choice.kt` and `rust/crates/shell/src/h265.rs`.
 
@@ -458,7 +470,7 @@ Also on 7480. JSON body `{"action": "start"}` or `{"action": "stop"}`; same auth
 
 | `action` | effect |
 |---|---|
-| `start` | Start the camera service, reproducing the camera/resolution/OIS selection last used on the phone. Optional `width` and `height` (both or neither) and `fps` open it at that size and rate instead, so a size that just failed isn't what opens again; the size is fitted to the lens like a `resolution` control. `camera: "off"` starts with the camera off, just the mic, until a `camera_on` control. Optional `codec` (`h264` or `mjpeg`) is the one the desktop is about to read: the phone opens its camera with it, so the video request that follows finds it already set and doesn't reopen the camera for it. A phone that asks for `h264` without an encoder, or whose encoder fails, falls back to MJPEG. `{"ok": true}` if a stream is already running. |
+| `start` | Start the camera service, reproducing the camera/resolution/OIS selection last used on the phone. Optional `width` and `height` (both or neither) and `fps` open it at that size and rate instead, so a size that just failed isn't what opens again; the size is fitted to the lens like a `resolution` control. `camera: "off"` starts with the camera off, just the mic, until a `camera_on` control. `overdrive: "1"` opens it with [Overdrive](#overdrive) on. Optional `codec` (`h264` or `mjpeg`) is the one the desktop is about to read: the phone opens its camera with it, so the video request that follows finds it already set and doesn't reopen the camera for it. A phone that asks for `h264` without an encoder, or whose encoder fails, falls back to MJPEG. `{"ok": true}` if a stream is already running. |
 | `stop` | Stop the camera service. Answered once the stream has ended or after 1.5 s, whichever comes first. `{"ok": true}` if nothing was running. |
 
 Refusal reasons, all reported with HTTP `200` and `"ok": false` (the request was fine, the camera wouldn't open): `no_camera_permission`, `busy` (a start is already in flight), `start_refused` (Android declined the foreground-service start), `notifications_off` (the app is in the background with notifications turned off and nothing would show the camera is on), `busy_other` (the stream belongs to another paired computer, named in `computer`: `{"ok": false, "error": "busy_other", "computer": "desk"}`). A `stop` from a computer the stream doesn't belong to is refused with `busy_other` too and the stream continues.

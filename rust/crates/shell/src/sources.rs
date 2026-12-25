@@ -1863,7 +1863,7 @@ mod tests {
         let link = Arc::new(FakeLink::default());
         let posted: Arc<Mutex<Vec<Report>>> = Arc::default();
         let post: Post = { let p = posted.clone(); Arc::new(move |r| p.lock().unwrap().push(r)) };
-        let request = StreamRequest { width: 0, height: 0, fps: 30, camera_off: false, h264: false };
+        let request = StreamRequest { width: 0, height: 0, fps: 30, camera_off: false, h264: false, overdrive: false };
         let phone = PhoneKind::new(Some("p1".into()), link.clone(), Rc::new(StreamPlan::default), request, post, Rc::new(|_, _| {}));
         let wifi = Arc::new(FakeSession { url: "https://192.168.1.20:8080/v1/video".into(), released: AtomicBool::new(false),
                                           controls: link.controls.clone() });
@@ -2089,7 +2089,7 @@ mod tests {
     fn streaming_on(link: Arc<FakeLink>) -> (SourceRef, Arc<FakeLink>, Posted, Stand) {
         let posted: Posted = Arc::default();
         let post: Post = { let p = posted.clone(); Arc::new(move |r| p.lock().unwrap().push(r)) };
-        let request = StreamRequest { width: 0, height: 0, fps: 30, camera_off: false, h264: false };
+        let request = StreamRequest { width: 0, height: 0, fps: 30, camera_off: false, h264: false, overdrive: false };
         let phone = PhoneKind::new(Some("p1".into()), link.clone(), Rc::new(StreamPlan::default), request, post, Rc::new(|_, _| {}));
         let wifi_session = Arc::new(FakeSession { url: "https://192.168.1.20:8080/v1/video".into(), released: AtomicBool::new(false),
                                                   controls: link.controls.clone() });

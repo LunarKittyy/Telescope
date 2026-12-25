@@ -43,6 +43,9 @@ pub struct StreamRequest {
     /// The video is read as H.264, which the start says so the phone opens its camera once with it.
     #[serde(default)]
     pub h264: bool,
+    /// The camera may open in its slow motion mode for a rate it hasn't got otherwise; a phone without Overdrive ignores this.
+    #[serde(default)]
+    pub overdrive: bool,
 }
 
 /// One phone reached over one route: starting its camera, its video and its controls.

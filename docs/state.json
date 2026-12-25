@@ -51,6 +51,15 @@
                 3.0
             ],
             "maxFps": 60,
+            "overdrive": [
+                {
+                    "width": 1920,
+                    "height": 1080,
+                    "rates": [
+                        120
+                    ]
+                }
+            ],
             "stills": {
                 "formats": [
                     "jpeg",
@@ -154,6 +163,9 @@
     "torch": true,
     "jpeg_quality": 90,
     "phone_fps": 30,
+    "overdrive": true,
+    "overdrive_active": true,
+    "overdrive_error_code": "refused",
     "camera_fps": 29.8,
     "codecs": [
         "mjpeg",

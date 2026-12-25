@@ -22,7 +22,7 @@ class DynamicFrameRate(val askedFps: Int, val lens: Any? = null, canCapAt: (Int)
 
     companion object {
         const val MIN_FPS = 15
-        private val RUNGS = listOf(30, 24, 20, MIN_FPS)
+        private val RUNGS = listOf(60, 30, 24, 20, MIN_FPS)
         const val LOW = 0.35       // under this share of Auto's bitrate at the current rate: too thin
         const val HIGH = 0.6       // at least this share of Auto's at the next rate up: room to go back
         const val DOWN_MS = 4_000L   // too thin for this long steps down

@@ -433,6 +433,35 @@ class PhoneControlsTest {
     }
 
     @Test
+    fun `Overdrive takes its rate and size along, and half a size or a wild rate is kept out`() {
+        val (target, controls) = makeControls()
+        val before = controls.state().revs
+        assertTrue(controls.handleHttp(mapOf("action" to "overdrive", "value" to "1", "fps" to "60", "width" to "1280", "height" to "720")).ok)
+        assertEquals(60 to (1280 to 720), target.overdrive)
+        controls.handleHttp(mapOf("action" to "overdrive", "value" to "1", "fps" to "999", "width" to "1280"))
+        assertEquals(120 to null, target.overdrive)
+        controls.handleHttp(mapOf("action" to "overdrive", "value" to "0"))
+        assertNull(target.overdrive)
+        assertEquals(before, controls.state().revs)
+    }
+
+    @Test
+    fun `Overdrive taking over or letting go tells both sides that what can be set by hand changed`() {
+        val (_, controls) = makeControls()
+        val seen = mutableListOf<PhoneControlState>()
+        controls.addListener { seen += it }
+        val woken = pollAcross("revs=0,0,0,0,0&orientation=0") { it.lensChanged() }
+        assertNotNull(woken)
+        controls.lensChanged()
+        for (group in listOf(ControlGroup.EXPOSURE, ControlGroup.WB, ControlGroup.FOCUS)) {
+            assertEquals(1, controls.state().revs[group])
+            assertEquals(ControlOrigin.PHONE, controls.state().origin[group])
+        }
+        assertEquals(0, controls.state().revs[ControlGroup.ZOOM] ?: 0)
+        assertEquals(1, seen.size)
+    }
+
+    @Test
     fun `a phone that has not said how it is held is not taken for upright`() {
         val flat = DeviceOrientation()
         flat.update(0.2f, 0.1f, 9.8f)
@@ -622,7 +651,13 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
         zoom = zoom,
         focusPoint = if (focusMode == "point") focusPoint?.let { it[0] to it[1] } else null,
         torch = torch,
+        overdrive = overdrive != null,
     )
+
+    // What the last "overdrive" asked for: the rate and size, null while it's off
+    var overdrive: Pair<Int?, Pair<Int, Int>?>? = null
+        private set
+    override fun setOverdrive(on: Boolean, fps: Int?, size: Pair<Int, Int>?) { overdrive = if (on) fps to size else null }
 
     override fun switchCamera(entry: CameraEntry) {
         val reset = LensReset.of(entry, iso = iso, shutterNs = shutterNs, focusDistance = focusDistance, aeLock = aeLock,

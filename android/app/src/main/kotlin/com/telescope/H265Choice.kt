@@ -49,6 +49,13 @@ class H265Choice {
         if (on) failure = null
     }
 
+    /** The stream stays H.264 for now, whatever its bitrate. */
+    @Synchronized
+    fun rest() {
+        scarceSinceMs = -1
+        helps = false
+    }
+
     /** Another encoder runs from now on. */
     @Synchronized
     fun began(h265: Boolean) {

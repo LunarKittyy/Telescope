@@ -153,6 +153,8 @@ export component CameraCard inherits Card {
     in property <bool> focus-enabled;
     in property <TileState> ois: { checked: true, enabled: true };
     in property <TileState> low-light;
+    // Overdrive leaves noise reduction and sharpening to the phone
+    in property <bool> clean-up-locked;
     in property <TileState> black-level-lock: { enabled: true };
     in property <TileState> torch: { enabled: true };
     in property <int> noise-reduction: 1;
@@ -686,7 +688,7 @@ export component CameraCard inherits Card {
                     shortcut: "camera.noise_reduction";
                     label: @tr("Noise reduction");
                     items: mode-names;
-                    disabled: [!active, !active, !active];
+                    disabled: [!active || clean-up-locked, !active || clean-up-locked, !active || clean-up-locked];
                     tips: mode-names;
                     tip-details: noise-tip-details;
                     current: noise-reduction;
@@ -708,7 +710,7 @@ export component CameraCard inherits Card {
                     shortcut: "camera.sharpening";
                     label: @tr("Sharpening");
                     items: mode-names;
-                    disabled: [!active, !active, !active];
+                    disabled: [!active || clean-up-locked, !active || clean-up-locked, !active || clean-up-locked];
                     tips: mode-names;
                     tip-details: sharpening-tip-details;
                     current: sharpening;

@@ -60,6 +60,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "LUT de 65 pontos (*.cube)"
 
@@ -259,6 +262,9 @@ msgstr "Endereço de destino"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Soma cada quadro e deixa de fora o que aparece só uma vez, como satélites e ruído. Para objetos tênues."
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -591,6 +597,9 @@ msgstr "Automático"
 msgid "Automatic adjustments"
 msgstr "Ajustes automáticos"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -617,6 +626,10 @@ msgstr "Voltar"
 
 msgid "Back from the graphics card"
 msgstr "Retorno da placa de vídeo"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "Plano de fundo"
@@ -4094,11 +4107,20 @@ msgstr "Nenhuma tecla definida nas configurações de atalhos do ambiente de des
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Esta lente não tem exposição manual. Manter congela a exposição atual."
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "Esta lente não tem foco manual. Manter congela o foco atual."
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "Esta lente não tem balanço de branco manual. Manter congela o balanço de branco atual."
@@ -4688,6 +4710,12 @@ msgstr ""
 msgid "Over time"
 msgstr "Ao longo do tempo"
 
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
+msgstr ""
+
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST envia o texto no corpo da requisição e GET o adiciona ao endereço."
 
@@ -4913,6 +4941,9 @@ msgstr "A armadilha fotográfica está armada em outro celular. Troque para esse
 
 msgid "Pick"
 msgstr "Escolher"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Escolha o Telescope como câmera no Discord, no Zoom ou no navegador, e não a OBS Virtual Camera. Um app que já estava aberto só lista o Telescope depois que você fechar e abrir o app de novo."
@@ -8106,6 +8137,9 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "O app do celular que transmite a câmera para este computador"
 
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
+msgstr ""
+
 msgid "The phone couldn't start its microphone"
 msgstr "O celular não conseguiu iniciar o microfone dele"
 
@@ -8222,11 +8256,17 @@ msgstr "O celular enviou dados que esta versão não consegue ler. Atualize ambo
 msgid "The phone sent too much for one photo. The files that came first are saved."
 msgstr ""
 
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "O celular parou de transmitir"
 
 msgid "The phone took too long to take the photo."
 msgstr "O celular demorou demais para tirar a foto."
+
+msgid "The phone wouldn't start its slow motion mode."
+msgstr ""
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "O codificador H.264 do celular parou"
@@ -8273,6 +8313,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "O microfone do celular está em uso"
+
+msgid "The phone's slow motion mode was no faster than the usual one here."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8322,6 +8365,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "A imagem aparece nesta janela. Outros apps ainda não conseguem usá-la como câmera no macOS."
+
+msgid "The picture stopped in the phone's slow motion mode."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "O plugin não pode ser ligado até que haja um download para este computador."
@@ -10478,6 +10524,10 @@ msgstr "ordem organizar mover cartões trilhos order arrange move cards rails"
 msgid "out"
 msgstr "saída"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "pausado"
 
@@ -11036,6 +11086,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"

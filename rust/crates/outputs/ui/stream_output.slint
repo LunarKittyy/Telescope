@@ -20,6 +20,7 @@ export component StreamOutputCard inherits Card {
     in-out property <int> ar-current;
     in property <bool> ar-enabled;
     in property <bool> h264: true;
+    in property <bool> heavy-locked;
     in property <bool> h264-enabled: true;
     in property <string> light-tip;
     in property <string> heavy-tip;
@@ -139,7 +140,7 @@ export component StreamOutputCard inherits Card {
             Segmented {
                 hue: root.hue;
                 items: [@tr("Light"), @tr("Heavy")];
-                disabled: [!active || !h264-enabled, !active];
+                disabled: [!active || !h264-enabled, !active || heavy-locked];
                 has-icons: [true, true];
                 icons: [Icons.bolt, Icons.heavy];
                 tips: [@tr("Light"), @tr("Heavy")];

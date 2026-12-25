@@ -60,6 +60,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "65포인트 LUT (*.cube)"
 
@@ -259,6 +262,9 @@ msgstr "보낼 주소"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "모든 프레임을 더하고, 위성이나 노이즈처럼 한 번만 보이는 것은 빼요. 희미한 대상에 좋아요."
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -590,6 +596,9 @@ msgstr "자동"
 msgid "Automatic adjustments"
 msgstr "자동 조정"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -616,6 +625,10 @@ msgstr "뒤로"
 
 msgid "Back from the graphics card"
 msgstr "그래픽 카드에서 가져오기"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "배경"
@@ -4085,11 +4098,20 @@ msgstr "데스크톱 단축키 설정에 키가 지정되지 않음"
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "이 렌즈는 수동 노출을 지원하지 않아요. 유지를 누르면 현재 노출이 고정돼요."
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "이 렌즈는 수동 초점을 지원하지 않아요. 유지를 누르면 현재 초점이 고정돼요."
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "이 렌즈는 수동 화이트 밸런스를 지원하지 않아요. 유지를 누르면 현재 화이트 밸런스가 고정돼요."
@@ -4679,6 +4701,12 @@ msgstr ""
 msgid "Over time"
 msgstr "시간축"
 
+msgid "Overdrive"
+msgstr ""
+
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
+msgstr ""
+
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST는 텍스트를 요청 본문으로 보내고 GET은 주소에 추가해요."
 
@@ -4904,6 +4932,9 @@ msgstr "다른 휴대폰에서 포토트랩이 감시 중이에요. 영역을 �
 
 msgid "Pick"
 msgstr "선택"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Discord, Zoom 또는 브라우저에서 카메라로 OBS Virtual Camera가 아니라 Telescope를 고르세요. 이미 열려 있던 앱은 다시 열면 목록에 나와요."
@@ -8089,6 +8120,9 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "카메라를 이 컴퓨터로 스트리밍하는 휴대폰 앱"
 
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
+msgstr ""
+
 msgid "The phone couldn't start its microphone"
 msgstr "휴대폰 마이크를 시작하지 못했어요"
 
@@ -8205,11 +8239,17 @@ msgstr "휴대폰에서 이 버전이 읽을 수 없는 데이터를 보냈어�
 msgid "The phone sent too much for one photo. The files that came first are saved."
 msgstr ""
 
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
+msgstr ""
+
 msgid "The phone stopped streaming"
 msgstr "휴대폰이 스트리밍을 중지함"
 
 msgid "The phone took too long to take the photo."
 msgstr "휴대폰에서 사진을 촬영하는 데 시간이 너무 오래 걸렸어요."
+
+msgid "The phone wouldn't start its slow motion mode."
+msgstr ""
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "휴대폰의 H.264 인코더가 중지됨"
@@ -8256,6 +8296,9 @@ msgstr ""
 
 msgid "The phone's microphone is in use"
 msgstr "휴대폰 마이크를 다른 앱에서 사용 중이에요"
+
+msgid "The phone's slow motion mode was no faster than the usual one here."
+msgstr ""
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
@@ -8304,6 +8347,9 @@ msgstr ""
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "화면은 이 창에 표시돼요. macOS에서는 아직 다른 앱이 카메라로 쓸 수 없어요."
+
+msgid "The picture stopped in the phone's slow motion mode."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "이 컴퓨터용 다운로드가 제공될 때까지 플러그인을 켤 수 없어요."
@@ -10459,6 +10505,10 @@ msgstr "순서 정렬 이동 배치 카드 레일 order arrange move cards rails
 msgid "out"
 msgstr "출력"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "일시 정지됨"
 
@@ -11015,6 +11065,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"

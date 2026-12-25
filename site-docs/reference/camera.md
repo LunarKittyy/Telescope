@@ -120,6 +120,14 @@ Resolution{{ <button_icon name="grid" /> }}
 FPS{{ <button_icon name="film" /> }}
 : 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
 
+{% <upcoming version="5.5.0"> %}
+Many phones only give apps 30 fps although their own camera app does more. **Overdrive**, in Settings under **Streaming**{{ <button_icon name="bolt" /> }}, adds the rates of the phone's slow motion mode to this list as **60 fps (Overdrive)** and **120 fps (Overdrive)**, on lenses that have them. It's off by default because those rates take more power, warm the phone up and look grainier in dim light. The switch itself doesn't change the picture. Only picking one of those rates does.
+
+They usually come at 720p or 1080p only. Android doesn't let apps control everything in that mode. Manual exposure, white balance and focus, noise reduction, sharpening, Low light and black level lock are locked until you pick 30 fps. Then your old values are used again. Hold, brightness, zoom, focus points, the torch and stabilisation still work. It needs **Light** and streams in H.264, not H.265. Taking a photo pauses the video for a moment.
+
+If the phone can't do it after all, the stream continues at the usual frame rate with a message. When the phone gets too hot it also runs at the usual rate, until about five minutes after it has cooled down.
+{% </upcoming> %}
+
 Canvas size
 : The size of the picture other apps get, under Video in Settings. 720p, 1080p, 4K, portrait, 4:3 or your own (with even numbers).
 

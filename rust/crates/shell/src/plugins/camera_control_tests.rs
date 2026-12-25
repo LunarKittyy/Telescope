@@ -2076,6 +2076,91 @@ fn a_phone_with_another_app_gets_the_controls_it_has() {
     assert_eq!((c.get_config()["exp_manual"].clone(), c.get_config().get("exp_half")), (json!(false), None));
 }
 
+/// The phone with a back lens that does everything, in its usual mode or with Overdrive running it; `auto` is what it shows of the exposure.
+fn overdrive_phone(on: bool, auto: bool, revs: i64) -> Value {
+    json!({"cameras": [{"id": "0", "current": true, "supportsManualSensor": !on, "supportsManualWB": !on, "supportsManualFocus": !on,
+                        "supportsAeLock": true, "supportsAwbLock": true, "supportsAfLock": true, "minFocusDistance": 10.0, "isoMin": 50, "isoMax": 3200,
+                        "shutterMinNs": 100_000, "shutterMaxNs": 1_000_000_000}],
+           "overdrive_active": on, "auto": auto, "iso": 400, "shutter_ns": 10_000_000, "wb_manual": false, "wb_mode": "auto", "focus_mode": "continuous",
+           "nr_mode": 2, "low_light_toggle": true, "revs": {"exposure": revs, "wb": revs, "focus": revs, "zoom": 0, "lens": 0},
+           "origin": {"exposure": "phone", "wb": "phone", "focus": "phone", "zoom": "computer", "lens": "computer"}})
+}
+
+fn overdriven_rig() -> Rig {
+    let mut r = Rig::new();
+    r.cam.load_config(&json!({"exp_manual": true, "iso": 400, "shutter_ns": 10_000_000, "nr_mode": 2, "lens": "0"})).unwrap();
+    r.start();
+    r.state(overdrive_phone(false, false, 0));
+    r.event(poll_of(overdrive_phone(true, true, 1)));
+    r
+}
+
+fn poll_of(state: Value) -> Event {
+    Event::PhonePolled { source_id: String::new(), session: 0, shown: true, state }
+}
+
+#[test]
+fn overdrive_locks_what_it_takes_over_and_says_so_and_gives_the_old_values_back() {
+    let mut r = overdriven_rig();
+    let shown = r.props();
+    assert_eq!((&shown["exposure-mode"], &shown["exposure-hold"], &shown["wb-hold"], &shown["focus-hold"]), (&json!(0), &json!(true), &json!(true), &json!(true)));
+    assert_eq!(shown["exposure-tips"][1], "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.");
+    assert_eq!((&shown["clean-up-locked"], &shown["noise-reduction"], &shown["noise-tip-details"][0]), (&json!(true), &json!(2), &json!(OVERDRIVE_LOCKS_TIP)));
+    assert_eq!((&shown["black-level-lock"]["enabled"], &shown["low-light"]["enabled"], &shown["low-light"]["tip"]), (&json!(false), &json!(false), &json!(OVERDRIVE_LOCKS_TIP)));
+    assert_eq!((&shown["ae-enabled"], &shown["ois"]["enabled"]), (&json!(true), &json!(true)));
+    let saved = r.cam.get_config();
+    assert_eq!((&saved["exp_manual"], saved["iso"].as_f64().unwrap().round(), &saved["nr_mode"]), (&json!(true), 400.0, &json!(2)), "what was set by hand stays saved");
+    r.clear();
+    r.ui("nr-picked", vec![json!(0)]);
+    r.ui("low-light-toggled", vec![json!(true)]);
+    r.cam.run_action(&mut r.host, "camera.noise_reduction", &json!({"op": "next"}));
+    assert_eq!(r.sent(), Vec::<Value>::new());
+    // Hold and letting go never clear what the phone keeps for later
+    r.ui("exposure-picked", vec![json!(1)]);
+    r.ui("exposure-picked", vec![json!(0)]);
+    assert_eq!(r.sent(), [json!({"action": "ae_lock", "value": "1"}), json!({"action": "ae_lock", "value": "0"})]);
+    r.event(poll_of(overdrive_phone(false, false, 2)));
+    let shown = r.props();
+    assert_eq!((&shown["show-manual-exposure"], &shown["wb-hold"], &shown["clean-up-locked"], &shown["low-light"]["enabled"]), (&json!(true), &json!(false), &json!(false), &json!(true)));
+}
+
+#[test]
+fn a_preset_with_manual_exposure_waits_for_overdrive_to_end() {
+    let mut r = overdriven_rig();
+    r.clear();
+    let mut host = std::mem::replace(&mut r.host, FakeHost::new());
+    r.cam.apply_preset(&mut host, &json!({"exp_manual": true, "iso": 800, "shutter_ns": 5_000_000, "lens": "0"})).unwrap();
+    r.host = host;
+    assert!(r.actions_sent().contains(&"exposure".to_string()), "the phone keeps it: {:?}", r.sent());
+    assert_eq!((r.props()["exposure-mode"].clone(), r.props()["exposure-hold"].clone()), (json!(0), json!(true)));
+    let saved = r.cam.get_config();
+    assert!(saved["exp_manual"] == true && (saved["iso"].as_f64().unwrap() - 800.0).abs() < 2.0, "{saved}");
+}
+
+#[test]
+fn a_reconnect_under_overdrive_sends_the_manual_values_again() {
+    let mut r = overdriven_rig();
+    r.clear();
+    r.start();
+    assert!(r.sent().contains(&json!({"action": "exposure", "iso": 400, "shutter": 10_000_000})), "{:?}", r.sent());
+}
+
+#[test]
+fn a_stopped_stream_leaves_nothing_locked_by_overdrive() {
+    let mut r = overdriven_rig();
+    assert_eq!(r.cam.why("camera.noise_reduction", &json!({})), OVERDRIVE_LOCKS_TIP);
+    assert_eq!(r.cam.why("camera.low_light", &json!({})), OVERDRIVE_LOCKS_TIP);
+    assert_eq!(r.cam.why("camera.iso", &json!({})), "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.");
+    assert!(!r.cam.info_tip.contains("Not supported: Manual exposure"), "the lens can, only not now: {}", r.cam.info_tip);
+    r.clear();
+    r.cam.on_stream_stop(&mut r.host);
+    let shown = r.props();
+    assert_eq!((&shown["clean-up-locked"], &shown["exposure-hold"], &shown["black-level-lock"]["enabled"]), (&json!(false), &json!(false), &json!(true)));
+    assert_eq!((&shown["exposure-tips"][1], &shown["show-manual-exposure"]), (&json!(""), &json!(true)), "what was set by hand is back on the card");
+    assert_eq!(r.sent(), Vec::<Value>::new());
+    assert_eq!(r.cam.get_config()["exp_manual"], true);
+}
+
 /// A camera with Telescope's camera API, as its source tells it: an aperture, a torch and two controls of its own.
 fn api_camera(aperture: f64, night_light: i64) -> Value {
     let mut state = other_app();

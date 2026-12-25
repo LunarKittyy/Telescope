@@ -29,6 +29,8 @@ const WAIT_NS: u64 = 15_000_000_000;
 const LONGEST_WAIT_NS: u64 = 30 * 60_000_000_000;
 /// A level is known to be fine once it has run for this long.
 const PROVEN_NS: u64 = 120_000_000_000;
+/// The rate 120 fps goes down to first.
+const FAST_FPS: u32 = 60;
 /// The rate that comes before a smaller size, and the one for when the smallest size is still too much.
 const SMOOTH_FPS: u32 = 30;
 const LOWEST_FPS: u32 = 15;
@@ -41,13 +43,13 @@ impl Level {
     }
 }
 
-/// The levels from `top` down: its size at 30 fps, the smaller of `listed` at that rate, then the smallest one slower.
+/// The levels from `top` down: its size at 60 and 30 fps, the smaller of `listed` at that rate, then the smallest one slower.
 pub fn levels(listed: &[(u32, u32)], top: Level) -> Vec<Level> {
     let area = |s: (u32, u32)| s.0 as u64 * s.1 as u64;
     let mut sizes: Vec<(u32, u32)> = listed.iter().copied().filter(|s| area(*s) < area(top.size) && s.0.min(s.1) >= SMALLEST_SIDE).collect();
     sizes.sort_by_key(|s| std::cmp::Reverse(area(*s)));
     let fps = top.fps.min(SMOOTH_FPS);
-    let mut out = vec![top, Level { size: top.size, fps }];
+    let mut out = vec![top, Level { size: top.size, fps: top.fps.min(FAST_FPS) }, Level { size: top.size, fps }];
     out.extend(sizes.into_iter().map(|size| Level { size, fps }));
     out.push(Level { size: out[out.len() - 1].size, fps: fps.min(LOWEST_FPS) });
     out.dedup();
@@ -201,6 +203,7 @@ mod tests {
     fn the_rate_goes_first_then_the_size_then_a_slow_smallest_one() {
         let names = |top: Level| levels(&LISTED, top).iter().map(|l| format!("{}@{}", l.size.1, l.fps)).collect::<Vec<_>>();
         assert_eq!(names(level((1920, 1080), 60)), ["1080@60", "1080@30", "720@30", "540@30", "360@30", "360@15"]);
+        assert_eq!(names(level((1280, 720), 120)), ["720@120", "720@60", "720@30", "540@30", "360@30", "360@15"]);
         assert_eq!(names(level((1280, 720), 24)), ["720@24", "540@24", "360@24", "360@15"]);
         assert_eq!(names(level((320, 180), 15)), ["180@15"]);
     }

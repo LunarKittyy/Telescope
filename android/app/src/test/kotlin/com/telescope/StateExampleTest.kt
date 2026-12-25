@@ -26,6 +26,7 @@ class StateExampleTest {
             supportsFocusPoint = true, supportsMeterPoint = true, zoomRatioMax = 10f, cropZoomMax = 8f, freeformCrop = true, cropTags = true,
             lensZooms = listOf(3f), maxFps = 60,
             capabilities = listOf("BACKWARD_COMPATIBLE", "MANUAL_SENSOR", "RAW"), focusCalibration = "approximate", hyperfocal = 0.4f,
+            overdrive = listOf(OverdriveMode(1920, 1080, listOf(120))),
             stills = StillCapability(
                 formats = listOf("jpeg", "heic", "ultrahdr", "raw"), width = 4032, height = 3024,
                 maxResWidth = 8064, maxResHeight = 6048, maxResRaw = true, extensions = listOf("night", "hdr", "bokeh"),
@@ -48,7 +49,7 @@ class StateExampleTest {
         applied_seq = 7L,
         lens_focus = 2.5f,
         frame_iso = 400, frame_shutter_ns = 16_666_666L, af_state = "focused", ae_state = "converged", nr_mode = 2, edge_mode = 2, ae_comp = -3,
-        black_level_lock = true, torch = true, jpeg_quality = 90, phone_fps = 30, camera_fps = 29.8,
+        black_level_lock = true, torch = true, jpeg_quality = 90, phone_fps = 30, overdrive = true, overdrive_active = true, overdrive_error_code = "refused", camera_fps = 29.8,
         codecs = listOf("mjpeg", "h264", "h265"), codec = "h264", bitrate = 8_087_040,
         auto_bitrate = 8_000_000, dynamic_fps = 24, heat_fps = 15, heat_width = 1280, heat_height = 720, heat_paused = true, low_light = true, clean_video = true,
         h265 = true, h265_helps = true, h265_error = "late",

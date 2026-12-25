@@ -54,6 +54,19 @@ class H265ChoiceTest {
         assertEquals(listOf(Step.TRY), auto(60))
     }
 
+    @Test fun a_stream_that_has_to_stay_h264_doesnt_say_h265_would_help() {
+        val s = Stream().apply { alone = false }.run(10_000)
+        assertTrue(s.choice.helps)
+        s.choice.rest()
+        assertTrue(!s.choice.helps)
+        // Allowed again, it waits as long as at the start
+        s.alone = true
+        s.run(4_000)
+        assertEquals(emptyList<Step>(), s.kinds)
+        s.run(3_000)
+        assertEquals(listOf(Step.TRY), s.kinds)
+    }
+
     @Test fun a_moment_of_low_bitrate_changes_nothing() {
         val s = Stream()
         repeat(10) { s.bitrate = 3_000_000; s.run(4_000); s.bitrate = 8_000_000; s.run(1_000) }

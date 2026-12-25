@@ -17,7 +17,7 @@ const NON_COALESCING: &[&str] = &["camera", "notes_scroll"];
 const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
 const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "exposure_hold", "wb_auto", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
-                            "nr_mode", "edge_mode", "black_level_lock", "jpeg_quality", "bitrate", "fps_target", "zoom", "low_light"];
+                            "nr_mode", "edge_mode", "black_level_lock", "jpeg_quality", "bitrate", "overdrive", "fps_target", "zoom", "low_light"];
 
 /// The field get_state puts in a state it read: how many sends there were when the read began.
 const ASKED: &str = "asked_after_send";
@@ -62,6 +62,17 @@ fn is_one(v: Option<&Value>) -> bool {
 /// state.get(key, default): the default only when the key is missing.
 fn state_or<'a>(state: &'a Value, key: &str, default: &'a Value) -> &'a Value {
     get(state, key).unwrap_or(default)
+}
+
+/// Whether the phone runs its camera in slow motion mode for Overdrive. Its state then shows exposure, white balance and focus on
+/// automatic, whatever it keeps of them for afterwards.
+fn overdriven(state: &Value) -> bool {
+    truthy(state_or(state, "overdrive_active", &Value::Bool(false)))
+}
+
+/// The settings Overdrive hides from the state: the locks are the only ones of these groups that go on working.
+fn hidden_by_overdrive(action: &str) -> bool {
+    matches!(group_of(action), Some("exposure" | "wb" | "focus")) && !matches!(action, "ae_lock" | "awb_lock" | "af_lock" | "ae_comp")
 }
 
 /// The sent settings (action and params, in the order sent) that the phone's /v1/state doesn't show.
@@ -167,6 +178,11 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
     if auto_on {
         check("ae_comp", &int_check("ae_comp", &zero));
     }
+    // Before the rate, which may need it
+    if let Some(on) = get(state, "overdrive") {
+        let on = truthy(on);
+        check("overdrive", &|v| Some(on == is_one(v)));
+    }
     check("fps_target", &int_check("phone_fps", &zero));
     check("jpeg_quality", &int_check("jpeg_quality", &zero));
     let ois = truthy(state_or(state, "ois", &t));
@@ -178,6 +194,9 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
     let low = truthy(state_or(state, "low_light", &f));
     check("low_light", &|v| Some(low == is_one(v)));
     first.extend(out);
+    if overdriven(state) {
+        first.retain(|p| !action_of(p).is_some_and(hidden_by_overdrive));
+    }
     first
 }
 
@@ -292,11 +311,12 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
 
 impl State {
     /// What was sent for a group up to `upto` (the sends a state was read after), waiting, sent again or being retried, is forgotten: the phone's
-    /// value there is the one that counts. What the computer sent after the read is newer than the phone's change and stays.
-    fn drop_group(&mut self, group: &'static str, upto: u64) {
+    /// value there is the one that counts. What the computer sent after the read is newer than the phone's change and stays, and so do the
+    /// settings the phone only hides.
+    fn drop_group(&mut self, group: &'static str, upto: u64, hidden: bool) {
         let in_group = |action: &str| group_of(action) == Some(group);
         let at = std::mem::take(&mut self.setting_at);
-        self.settings.retain(|(a, _)| !in_group(a) || at.get(a).is_some_and(|s| *s > upto));
+        self.settings.retain(|(a, _)| !in_group(a) || hidden && hidden_by_overdrive(a) || at.get(a).is_some_and(|s| *s > upto));
         self.setting_at = at;
         self.resent.retain(|a, _| !in_group(a));
         self.pending.retain(|a, (seq, _)| !a.as_deref().is_some_and(in_group) || *seq > upto);
@@ -307,12 +327,15 @@ impl State {
 
     /// What the phone shows of a group counts over what was sent for it up to `upto`, also from here on.
     fn take_group(&mut self, group: &'static str, state: &Value, upto: u64) {
-        self.drop_group(group, upto);
+        // What Overdrive hides the phone hasn't let go of, so what was sent for it still counts
+        let hidden = overdriven(state);
+        self.drop_group(group, upto, hidden);
+        let shows = |action: &str| !hidden || !hidden_by_overdrive(action);
         // What the computer sent for the group after that is newer than the phone's value, and the phone's isn't taken over it
-        if self.settings.iter().any(|(a, _)| group_of(a) == Some(group)) {
+        if self.settings.iter().any(|(a, _)| group_of(a) == Some(group) && shows(a)) {
             return;
         }
-        for (action, params) in settings_from_state(group, state) {
+        for (action, params) in settings_from_state(group, state).into_iter().filter(|(action, _)| shows(action)) {
             self.setting_at.insert(action.clone(), upto);
             self.settings.push((action, params));
         }
@@ -555,7 +578,11 @@ impl ControlClient {
             }
             if SETTINGS.contains(&a.as_str()) {
                 st.settings.retain(|(s, _)| s != a);
-                st.settings.push((a.clone(), params.clone()));
+                let mut kept = params.clone();
+                if let (true, Value::Object(kept)) = (a == "overdrive", &mut kept) {
+                    kept.retain(|key, _| key == "action" || key == "value"); // the rate and size that went with it are picked anew after it
+                }
+                st.settings.push((a.clone(), kept));
                 st.setting_at.insert(a.clone(), seq);
             }
         }
@@ -1525,6 +1552,56 @@ mod tests {
             s[k] = v.clone();
         }
         s
+    }
+
+    /// The phone in slow motion mode for Overdrive: exposure, white balance and focus show as automatic, whatever it keeps for later.
+    fn in_overdrive(rev: u64) -> Value {
+        let mut phone = grouped(json!({"exposure": rev, "wb": rev, "focus": rev, "zoom": 0, "lens": 0}),
+                                json!({"exposure": "phone", "wb": "phone", "focus": "phone", "zoom": "computer", "lens": "computer"}));
+        for (key, value) in [("overdrive", true), ("overdrive_active", true), ("ae_lock", false), ("awb_lock", false), ("af_lock", false)] {
+            phone[key] = json!(value);
+        }
+        phone
+    }
+
+    #[test]
+    fn what_overdrive_hides_is_neither_sent_again_nor_forgotten() {
+        let (client, tries) = scripted(vec![true; 20], quick());
+        let by_hand = [json!({"action": "exposure", "iso": 800, "shutter": 8_000_000}), json!({"action": "wb_kelvin", "kelvin": 4500, "tint": 10}),
+                       json!({"action": "focus_mode", "value": "manual"}), json!({"action": "focus_distance", "value": 2.5})];
+        client.note_state(&grouped(json!({"exposure": 0, "wb": 0, "focus": 0, "zoom": 0, "lens": 0}), json!({})));
+        for p in &by_hand {
+            client.send(p);
+        }
+        client.send(&json!({"action": "ae_lock", "value": "1"}));
+        sent_all(&client, &tries);
+        let phone = in_overdrive(1);
+        client.resync(&phone);
+        client.note_state(&phone);
+        client.resync(&phone);
+        assert!(client.drain_queue().is_empty(), "sending the manual exposure again would let go of a hold");
+        assert_eq!(client.settings()[..4], by_hand, "a phone that starts again in Overdrive has to get them for afterwards");
+        let mut held = in_overdrive(2);
+        held["ae_lock"] = json!(true);
+        client.note_state(&held);
+        assert_eq!(client.settings().last(), Some(&json!({"action": "ae_lock", "value": "1"})));
+        held["ae_lock"] = json!(false);
+        client.resync(&held);
+        assert_eq!(client.drain_queue(), [Some("ae_lock".to_string())], "the locks work there, so a lost one is noticed");
+    }
+
+    #[test]
+    fn a_phone_that_lost_overdrive_gets_the_switch_back_without_an_old_size() {
+        let (client, tries) = scripted(vec![true; 20], quick());
+        client.send(&json!({"action": "overdrive", "value": 1, "fps": 60, "width": 1280, "height": 720}));
+        client.send(&json!({"action": "fps_target", "value": 120}));
+        assert_eq!(sent_all(&client, &tries)[0]["width"], 1280);
+        let kept = [json!({"action": "overdrive", "value": 1}), json!({"action": "fps_target", "value": 120})];
+        assert_eq!(client.settings(), kept);
+        assert_eq!(drifted_settings(&settings(&kept), &with(json!({"overdrive": false}))), kept);
+        assert!(drifted_settings(&settings(&kept), &with(json!({"overdrive": true, "phone_fps": 120}))).is_empty());
+        // It failed there: the switch still says on, and nothing makes the phone try again
+        assert!(drifted_settings(&settings(&kept), &with(json!({"overdrive": true, "overdrive_error_code": "refused", "phone_fps": 120}))).is_empty());
     }
 
     fn settings(list: &[Value]) -> Vec<(String, Value)> {
