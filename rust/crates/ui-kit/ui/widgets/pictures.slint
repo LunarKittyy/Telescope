@@ -53,7 +53,7 @@ component TileCross inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus && KeyFocus.keyboard; radius: root.border-radius; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    usage := Tip { says: @tr("Remove"); detail: @tr("Only takes it off this list. The file stays where it is."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; keys: ["Del"]; }
+    usage := Tip { says: @tr("Remove"); detail: @tr("Take it off this list. The file isn't deleted."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; keys: ["Del"]; }
     touch := TouchArea {
         mouse-cursor: pointer;
         pointer-event(e) => { if (e.kind == PointerEventKind.down) { usage.press(); } }
@@ -136,7 +136,7 @@ export component PictureTiles inherits Rectangle {
             accessible-action-default => { root.use(0); }
             adds-tip := Tip {
                 says: @tr("Open picture");
-                detail: root.full ? @tr("{} pictures is the most. Remove one to add another.", root.most) : @tr("Still pictures and GIFs. It stays in this list for next time.");
+                detail: root.full ? @tr("{} pictures is the most. Remove one to add another.", root.most) : @tr("Pictures you open stay in this list.");
                 hover: add-touch.has-hover;
                 inert: root.full;
                 focused: keys.has-focus && KeyFocus.keyboard && root.at == 0;
@@ -315,7 +315,7 @@ export component PictureWindow inherits Rectangle {
                     label: @tr("Your line");
                     placeholder: @tr("Your line, like: Back in 5 minutes");
                     tip: @tr("Your line");
-                    tip-detail: root.takes-words ? @tr("People in the call see it on the picture until you clear it.") : @tr("Your own pictures are shown as they are. Pick one of the others to write on it.");
+                    tip-detail: root.takes-words ? @tr("Shown on the picture until you clear it.") : @tr("Your own pictures don't show a line. Pick one of the others to use it.");
                     edited(text) => { root.worded(text); }
                 }
                 if !root.has-words: Rectangle { horizontal-stretch: 1; }

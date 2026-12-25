@@ -603,6 +603,9 @@ msgstr "Transmisión automática"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Automático: USB cuando el teléfono está conectado, Wi-Fi en caso contrario."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "Promedia las partes fijas con los fotogramas anteriores para limpiar una habitación con poca luz, sin crear efecto fantasma en lo que se mueve."
 
@@ -692,8 +695,14 @@ msgstr "Bloqueado por Secure Boot"
 msgid "Blocked by Windows or security software"
 msgstr "Bloqueada por Windows o el software de seguridad"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "Azul"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "Desenfoque"
@@ -730,6 +739,9 @@ msgid "Bokeh"
 msgstr "Bokeh"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -910,6 +922,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "Cámaras y enlace USB"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "No se puede conectar al teléfono"
@@ -1204,6 +1219,9 @@ msgstr "Quitar del teléfono"
 
 msgid "Clear script"
 msgstr "Borrar guion"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "Borrar zonas"
@@ -1743,6 +1761,9 @@ msgstr "¡Peligro! Quien controle el repositorio de un complemento podrá ejecut
 msgid "Dark"
 msgstr "Oscuro"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "Oscuro, clásico, negro OLED o claro para toda la app"
 
@@ -2017,6 +2038,9 @@ msgstr "Descartados por ritmo"
 msgid "Dropped frames"
 msgstr "Fotogramas descartados"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "Dinámico"
 
@@ -2148,6 +2172,9 @@ msgstr "Iguala la voz suave y la fuerte."
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "Iguala dos teléfonos distintos con la misma velocidad de obturación, brillo similar y una curva de color que haga que la imagen derecha se parezca a la izquierda."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "Cada"
@@ -2539,6 +2566,9 @@ msgstr "Gamma"
 msgid "Gamma master"
 msgstr "Gamma maestro"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "General"
 
@@ -2656,6 +2686,9 @@ msgstr "Tarjeta gráfica"
 
 msgid "Green"
 msgstr "Verde"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "Cuadrícula"
@@ -3248,6 +3281,9 @@ msgstr "Intensidad del LUT"
 msgid "Lab"
 msgstr "Laboratorio"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "Idioma"
 
@@ -3437,6 +3473,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "Igual que la cámara"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "Limitado"
@@ -3821,6 +3860,9 @@ msgstr "Reflejar"
 msgid "Mirror it for apps that flip the camera"
 msgstr "Refleja la imagen para las apps que voltean la cámara"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "¿Falta tu idioma o encontraste un texto que suena mal?"
 
@@ -3852,6 +3894,9 @@ msgstr "Monitoreo"
 msgid "Monochrome"
 msgstr "Monocromático"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "Más"
 
@@ -3863,6 +3908,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4124,6 +4175,9 @@ msgstr "Ninguna"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "Falta permitir"
 
@@ -4229,6 +4283,9 @@ msgstr "No se está usando USB: {reason}."
 msgid "Not working"
 msgstr "No funciona"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "Notas"
 
@@ -4321,6 +4378,9 @@ msgstr "Aceptar"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4537,6 +4597,9 @@ msgstr "Abrir registro"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "Abre o cierra la guía paso a paso de la cámara virtual, la app del teléfono y la vinculación."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "Abrir carpeta de complementos"
 
@@ -4618,6 +4681,9 @@ msgstr "Por Wi-Fi o USB"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Por Wi-Fi o depuración por USB"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "A lo largo del tiempo"
@@ -4955,6 +5021,9 @@ msgstr "Imágenes (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "Píldora"
 
@@ -5247,6 +5316,9 @@ msgstr ""
 msgid "Radius"
 msgstr "Radio"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "Subir en"
 
@@ -5317,6 +5389,9 @@ msgstr "Grabando las estelas"
 
 msgid "Red"
 msgstr "Rojo"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "Rojo/cian"
@@ -5432,6 +5507,9 @@ msgstr "¿Quieres eliminar {plugin}?"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "Quitar {shortcut}"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "Quitadas"
@@ -5917,6 +5995,10 @@ msgstr "Pon Enfoque en Manual para usar esto"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Pon Balance de blancos en Manual para usar esto"
 
@@ -6350,6 +6432,9 @@ msgstr "Mostrar {name} en el selector"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Se muestra a {size}"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Mezclar"
@@ -7013,6 +7098,9 @@ msgstr "Estira la hoja si todavía se ve achatada."
 msgid "Style"
 msgstr "Estilo"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "Compatible con: {features}"
@@ -7145,6 +7233,9 @@ msgstr "Toma una foto en el teléfono con la configuración de abajo."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Toma fotos en máxima calidad con el teléfono o una DSLR, incluido RAW si la cámara lo admite."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Toma una foto, una ráfaga o una serie con distintas exposiciones o distancias de enfoque."
@@ -7571,6 +7662,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "La temperatura es de {temp} °C."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "Error en la solicitud de prueba: {error}"
@@ -7688,6 +7782,9 @@ msgstr "La dirección tiene el formato 192.168.1.20:37099, con el puerto despué
 
 msgid "The address of this computer that the link uses."
 msgstr "La dirección de esta computadora que usa el enlace."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "El programa"
@@ -8815,6 +8912,9 @@ msgstr "A la cámara virtual"
 msgid "Tolerance"
 msgstr "Tolerancia"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "Demasiado oscuro"
 
@@ -9575,6 +9675,9 @@ msgstr "Balance de blancos"
 msgid "White balance mode"
 msgstr "Modo de balance de blancos"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi o red"
 
@@ -9818,6 +9921,15 @@ msgstr[1] "Desactivaste estos en Complementos. Para recuperarlos, abre Complemen
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Tu entorno de escritorio te pide que confirmes los atajos globales y puedes cambiar sus teclas en la configuración del entorno de escritorio. La tecla que asignó el entorno de escritorio se muestra junto a cada atajo."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Tus propias ruedas y curvas habrían recortado la imagen. Auto aplicó solo parte del cambio."
 
@@ -9844,6 +9956,9 @@ msgstr "Se requiere tu contraseña."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Tu teléfono está conectado por cable. Telescope puede usar USB directamente para reducir la demora."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "No se pudo leer tu configuración"
@@ -11193,6 +11308,9 @@ msgstr "{value} (ya no está disponible)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "Color de {wheel}"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

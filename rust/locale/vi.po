@@ -602,6 +602,9 @@ msgstr "Truyền phát tự động"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Tự động: USB khi cắm điện thoại, Wi-Fi trong trường hợp khác."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "Lấy giá trị trung bình của các phần tĩnh qua những khung hình trước đó để giảm nhiễu trong cảnh thiếu sáng mà không tạo bóng mờ cho vật thể chuyển động."
 
@@ -691,8 +694,14 @@ msgstr "Bị Secure Boot chặn"
 msgid "Blocked by Windows or security software"
 msgstr "Bị chặn bởi Windows hoặc phần mềm bảo mật"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "Xanh lam"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "Làm mờ"
@@ -729,6 +738,9 @@ msgid "Bokeh"
 msgstr "Xóa phông"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -909,6 +921,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "Camera và liên kết USB"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "Không thể kết nối với điện thoại"
@@ -1203,6 +1218,9 @@ msgstr "Xóa khỏi điện thoại"
 
 msgid "Clear script"
 msgstr "Xóa trắng kịch bản"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "Xóa vùng"
@@ -1740,6 +1758,9 @@ msgstr "Nguy hiểm! Bất kỳ ai kiểm soát kho lưu trữ của tiện ích
 msgid "Dark"
 msgstr "Tối"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "Tối, cổ điển, đen OLED hoặc sáng cho toàn bộ ứng dụng"
 
@@ -2014,6 +2035,9 @@ msgstr "Bị bỏ do điều nhịp"
 msgid "Dropped frames"
 msgstr "Khung hình bị rớt"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "Linh hoạt"
 
@@ -2145,6 +2169,9 @@ msgstr "Làm đều giọng nói lúc nhỏ lúc to."
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "Cân bằng hai điện thoại khác nhau với cùng tốc độ màn trập, độ sáng tương đồng và một đường cong màu giúp hình ảnh bên phải trông giống bên trái."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "Mỗi"
@@ -2536,6 +2563,9 @@ msgstr "Gamma"
 msgid "Gamma master"
 msgstr "Gamma tổng"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "Chung"
 
@@ -2653,6 +2683,9 @@ msgstr "Card đồ họa"
 
 msgid "Green"
 msgstr "Xanh lục"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "Dạng lưới"
@@ -3242,6 +3275,9 @@ msgstr "Cường độ LUT"
 msgid "Lab"
 msgstr "Thử nghiệm"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "Ngôn ngữ"
 
@@ -3431,6 +3467,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "Giống camera"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "Giới hạn"
@@ -3814,6 +3853,9 @@ msgstr "Lật gương"
 msgid "Mirror it for apps that flip the camera"
 msgstr "Lật gương cho các ứng dụng lật camera"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Chưa có ngôn ngữ của bạn, hoặc bạn phát hiện bản dịch chưa chuẩn?"
 
@@ -3845,6 +3887,9 @@ msgstr "Giám sát"
 msgid "Monochrome"
 msgstr "Đơn sắc"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "Thêm"
 
@@ -3856,6 +3901,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4115,6 +4166,9 @@ msgstr "Không có"
 msgid "Normal"
 msgstr "Bình thường"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "Chưa được cho phép"
 
@@ -4220,6 +4274,9 @@ msgstr "Không sử dụng USB: {reason}."
 msgid "Not working"
 msgstr "Không hoạt động"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "Ghi chú"
 
@@ -4312,6 +4369,9 @@ msgstr "OK"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4528,6 +4588,9 @@ msgstr "Mở nhật ký"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "Mở hoặc đóng hướng dẫn từng bước cho camera ảo, ứng dụng điện thoại và ghép nối."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "Mở thư mục tiện ích bổ sung"
 
@@ -4609,6 +4672,9 @@ msgstr "Qua Wi-Fi hoặc USB"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Qua Wi-Fi hoặc gỡ lỗi USB"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "Theo thời gian"
@@ -4946,6 +5012,9 @@ msgstr "Ảnh (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "Viên thuốc"
 
@@ -5238,6 +5307,9 @@ msgstr ""
 msgid "Radius"
 msgstr "Bán kính"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "Tăng thêm"
 
@@ -5308,6 +5380,9 @@ msgstr "Đang ghi vệt sáng"
 
 msgid "Red"
 msgstr "Đỏ"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "Đỏ/lục lam"
@@ -5423,6 +5498,9 @@ msgstr "Gỡ bỏ {plugin}?"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "Gỡ bỏ {shortcut}"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "Đã gỡ bỏ"
@@ -5905,6 +5983,10 @@ msgstr "Đặt Lấy nét thành Thủ công để dùng mục này"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Đặt Cân bằng trắng thành Thủ công để dùng mục này"
 
@@ -6338,6 +6420,9 @@ msgstr "Hiện {name} trong danh sách chọn"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Hiển thị ở {size}"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Xáo trộn"
@@ -6998,6 +7083,9 @@ msgstr "Kéo giãn tờ giấy nếu trông vẫn bị bẹp."
 msgid "Style"
 msgstr "Kiểu"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "Hỗ trợ: {features}"
@@ -7129,6 +7217,9 @@ msgstr "Chụp ảnh trên điện thoại với các cài đặt bên dưới."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Chụp ảnh chất lượng tối đa trên điện thoại hoặc máy DSLR, bao gồm cả ảnh RAW nếu camera hỗ trợ."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Chụp một ảnh, chụp liên tiếp hoặc chụp một bộ ở các mức phơi sáng hay khoảng cách lấy nét khác nhau."
@@ -7554,6 +7645,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "Nhiệt độ là {temp} °C."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "Yêu cầu thử nghiệm thất bại: {error}"
@@ -7671,6 +7765,9 @@ msgstr "Địa chỉ có dạng 192.168.1.20:37099, cổng nằm sau dấu hai c
 
 msgid "The address of this computer that the link uses."
 msgstr "Địa chỉ của máy tính này mà liên kết sử dụng."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "Ứng dụng"
@@ -8797,6 +8894,9 @@ msgstr "Đến camera ảo"
 msgid "Tolerance"
 msgstr "Dung sai"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "Quá tối"
 
@@ -9557,6 +9657,9 @@ msgstr "Cân bằng trắng"
 msgid "White balance mode"
 msgstr "Chế độ cân bằng trắng"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi hoặc mạng"
 
@@ -9799,6 +9902,15 @@ msgstr[0] "Bạn đã tắt mục này trong phần Tiện ích bổ sung. Để
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Môi trường máy tính để bàn yêu cầu bạn xác nhận các phím tắt toàn cục và bạn có thể đổi phím trong phần cài đặt của môi trường máy tính để bàn. Phím mà môi trường máy tính để bàn chỉ định được hiển thị bên cạnh mỗi phím tắt."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Các bánh xe màu và đường cong của bạn có thể làm cháy ảnh. Tính năng Tự động chỉ áp dụng một phần thay đổi."
 
@@ -9825,6 +9937,9 @@ msgstr "Cần có mật khẩu của bạn."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Điện thoại đang nối cáp. Telescope có thể dùng USB trực tiếp để giảm độ trễ."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "Không thể đọc cài đặt của bạn"
@@ -11165,6 +11280,9 @@ msgstr "{value} (không còn khả dụng)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "Màu {wheel}"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

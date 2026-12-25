@@ -464,7 +464,7 @@ pub struct WaitScreenPlugin {
 /// Our own screens as the window that picks one lists them, the logo and name first.
 pub fn our_tiles() -> Vec<Value> {
     let ours = SCREENS.iter().map(|screen| {
-        let start = screen.start.map_or_else(String::new, |look| tr("Carries on as the {animation} animation when a stream starts.").field("animation", tr(look.name)));
+        let start = screen.start.map_or_else(String::new, |look| tr("Set Start animation to Wait screen and it turns into {animation} when you start.").field("animation", tr(look.name)));
         json!({"id": format!("{OURS}{}", screen.id), "name": tr(screen.name), "detail": start, "own": false, "missing": false})
     });
     std::iter::once(json!({"id": DEFAULT_TILE, "name": "Telescope", "detail": "", "own": false, "missing": false})).chain(ours).collect()

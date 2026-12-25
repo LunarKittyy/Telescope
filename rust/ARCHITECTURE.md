@@ -9,7 +9,7 @@ How the desktop app in `rust/` is split up and the rules behind that split, for 
 |---|---|---|
 | `core` | The plugin API, the event bus, frames, sources, the checks on H.264 and H.265 from outside, running adb, connections that can't wait forever, the traits between crates and the settings file | `person-net`, `start` |
 | `person-net` | The person model Background finds you with, and its weights. Only `core` uses it, as `core::person_net`. It is apart so that development and test builds can optimise it | nothing of ours |
-| `start` | The start animations, their drawing over a frame and the frame's way there and back. Only `core` uses it, as `core::start`. It is apart so that development and test builds can optimise it | nothing of ours |
+| `start` | The start animations, their drawing over a frame and the frame's way there and back, the drawn wait screens and Background's pictures. Only `core` uses it, as `core::start`. It is apart so that development and test builds can optimise it | nothing of ours |
 | `ui-kit` | The Slint theme, icons and the shared widgets every card is built from | nothing of ours |
 | `link` | Discovery, pairing, routes over USB and Wi-Fi, sessions, the video feed, the Browser camera's page and server | `core` |
 | `media` | Decoding with FFmpeg (VA-API on Linux, D3D11VA on Windows, VideoToolbox on macOS), reading RTSP, SRT and RTMP streams with it, the frame steps on the graphics card and the preview | `core` |
@@ -124,6 +124,8 @@ A step that only passes the finished picture on, like Spout send, takes it in `C
 ## The start animation
 
 `core::start` draws what the preview and the virtual camera show from a start to its first picture. A look is one file with a function from a `Moment` (size, clock and the time each step came) to flat shapes. `start::raster` draws those over a picture, for the window (`shell::start_art`) as for the camera. To add a look, write its file in `crates/start` and add it to `LOOKS`.
+
+A wait screen (`start::wait`) is a file of the same kind, with its shapes in groups. A group is drawn again only when its key changes. `outputs::drawn` puts the changed parts into the camera's frame. A screen's `start` is the look it turns into. Outputs shares its id as `wait_screen.start`. Setup resolves the **Wait screen** choice to it before the window and the camera hear of it. Background's pictures are `start::rooms`, drawn once on a thread when one is picked. Both lists of someone's own pictures are `core::own_pictures`. `ui-kit`'s `PictureWindow` shows them. The app draws its tiles (`app/src/pictures.rs`), since the shell knows no plugin.
 
 The stream flow passes each step of a start someone asked for to `Outputs::start_step`. A stream restarting on the camera it already had, for example after a reconnect, sends none. The wait screen's thread draws the look over its picture and keeps the camera until the stream opens it (`outputs::start_show`). That is what `WaitScreen::make_way` is for. `stop` always lets the camera go, and so does a start that comes to nothing. From then on the stream's camera loop passes the frames it is about to send through `Outputs::opening`. That comes after every step that hides something and before the last check for a new hiding, and the first hidden frame ends it. Recordings and other readers of the stream get the frames without it.
 

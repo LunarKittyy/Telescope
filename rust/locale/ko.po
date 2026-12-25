@@ -602,6 +602,9 @@ msgstr "자동 스트리밍"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "자동: 휴대폰이 연결되어 있을 때는 USB, 그렇지 않을 때는 Wi-Fi를 사용해요."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "움직이는 부분에 잔상이 생기지 않도록 고정된 부분을 이전 프레임과 평균화하여 어두운 방의 노이즈를 정리해요."
 
@@ -691,8 +694,14 @@ msgstr "Secure Boot에 차단됨"
 msgid "Blocked by Windows or security software"
 msgstr "Windows 또는 보안 소프트웨어에서 차단됨"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "파란색"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "흐림 효과"
@@ -729,6 +738,9 @@ msgid "Bokeh"
 msgstr "보케"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -909,6 +921,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "카메라와 USB 직결"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "휴대폰에 연결할 수 없음"
@@ -1203,6 +1218,9 @@ msgstr "휴대폰에서 지우기"
 
 msgid "Clear script"
 msgstr "대본 지우기"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "영역 지우기"
@@ -1740,6 +1758,9 @@ msgstr "위험해요! 플러그인의 저장소를 관리하는 사람이 릴리
 msgid "Dark"
 msgstr "다크"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "앱 전체에 어두운 테마, 클래식, OLED 블랙 또는 밝은 테마 적용"
 
@@ -2014,6 +2035,9 @@ msgstr "페이싱으로 드롭됨"
 msgid "Dropped frames"
 msgstr "드롭된 프레임"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "동적"
 
@@ -2145,6 +2169,9 @@ msgstr "작은 목소리와 큰 목소리의 크기를 고르게 맞춰요."
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "동일한 셔터 속도, 유사한 밝기 및 오른쪽 화면을 왼쪽 화면처럼 보이게 하는 색상 커브를 적용하여 서로 다른 두 휴대폰의 차이를 균일하게 맞추세요."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "간격"
@@ -2536,6 +2563,9 @@ msgstr "감마"
 msgid "Gamma master"
 msgstr "감마 마스터"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "일반"
 
@@ -2653,6 +2683,9 @@ msgstr "그래픽 카드"
 
 msgid "Green"
 msgstr "녹색"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "격자"
@@ -3242,6 +3275,9 @@ msgstr "LUT 강도"
 msgid "Lab"
 msgstr "실험실"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "언어"
 
@@ -3431,6 +3467,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "카메라와 같게"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "제한됨"
@@ -3814,6 +3853,9 @@ msgstr "좌우 반전"
 msgid "Mirror it for apps that flip the camera"
 msgstr "카메라를 반전시키는 앱을 위해 좌우 반전"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "원하는 언어가 없거나 잘못된 번역을 발견하셨나요?"
 
@@ -3845,6 +3887,9 @@ msgstr "모니터링"
 msgid "Monochrome"
 msgstr "단색"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "더보기"
 
@@ -3856,6 +3901,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4115,6 +4166,9 @@ msgstr "없음"
 msgid "Normal"
 msgstr "일반"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "아직 허용되지 않음"
 
@@ -4220,6 +4274,9 @@ msgstr "USB를 사용하지 않음: {reason}."
 msgid "Not working"
 msgstr "작동 안 함"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "노트"
 
@@ -4312,6 +4369,9 @@ msgstr "확인"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4528,6 +4588,9 @@ msgstr "로그 열기"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "가상 카메라, 휴대폰 앱, 페어링을 위한 단계별 가이드를 열거나 닫아요."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "플러그인 폴더 열기"
 
@@ -4609,6 +4672,9 @@ msgstr "Wi-Fi 또는 USB로"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Wi-Fi 또는 USB 디버깅으로"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "시간축"
@@ -4946,6 +5012,9 @@ msgstr "사진 (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "알약"
 
@@ -5238,6 +5307,9 @@ msgstr ""
 msgid "Radius"
 msgstr "반경"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "다음만큼 올리기"
 
@@ -5308,6 +5380,9 @@ msgstr "잔상 기록 중"
 
 msgid "Red"
 msgstr "빨간색"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "적청"
@@ -5423,6 +5498,9 @@ msgstr "{plugin}을(를) 제거할까요?"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "{shortcut} 제거"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "제거됨"
@@ -5905,6 +5983,10 @@ msgstr "사용하려면 초점을 수동으로 설정하세요"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "사용하려면 화이트 밸런스를 수동으로 설정하세요"
 
@@ -6338,6 +6420,9 @@ msgstr "선택 목록에 {name} 표시"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "{size} 크기로 표시됨"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "셔플"
@@ -6998,6 +7083,9 @@ msgstr "용지가 여전히 납작해 보이면 늘려 보세요."
 msgid "Style"
 msgstr "스타일"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "지원: {features}"
@@ -7129,6 +7217,9 @@ msgstr "아래 설정으로 휴대폰에서 사진을 찍어요."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "카메라가 지원하는 경우 RAW를 포함해 휴대폰이나 DSLR에서 최고 화질로 사진을 찍어요."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "사진 한 장, 연속 촬영, 또는 서로 다른 노출이나 초점 거리로 여러 장을 찍어요."
@@ -7554,6 +7645,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "온도가 {temp}°C예요."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "테스트 요청 실패: {error}"
@@ -7671,6 +7765,9 @@ msgstr "주소는 192.168.1.20:37099처럼 생겼어요. 포트 번호는 콜론
 
 msgid "The address of this computer that the link uses."
 msgstr "링크가 사용하는 이 컴퓨터의 주소예요."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "앱"
@@ -8797,6 +8894,9 @@ msgstr "가상 카메라로 전송"
 msgid "Tolerance"
 msgstr "허용 오차"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "너무 어두움"
 
@@ -9557,6 +9657,9 @@ msgstr "화이트 밸런스"
 msgid "White balance mode"
 msgstr "화이트 밸런스 모드"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi 또는 네트워크"
 
@@ -9799,6 +9902,15 @@ msgstr[0] "플러그인에서 꺼 둔 상태예요. 다시 사용하려면 설�
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "데스크톱 환경에서 전역 단축키 확인을 요청하며, 데스크톱 환경 설정에서 단축키를 변경할 수 있어요. 데스크톱 환경에서 할당한 키는 각 단축키 옆에 표시돼요."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "직접 조정한 휠과 커브를 그대로 적용하면 화면이 클리핑될 수 있어요. 자동 조정은 일부만 적용했어요."
 
@@ -9825,6 +9937,9 @@ msgstr "비밀번호가 필요해요."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "휴대폰이 케이블로 연결되어 있어요. Telescope는 USB를 직접 사용해 지연을 줄일 수 있어요."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "설정을 읽을 수 없어요"
@@ -11165,6 +11280,9 @@ msgstr "{value}(더 이상 사용할 수 없음)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "{wheel} 색상"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"
