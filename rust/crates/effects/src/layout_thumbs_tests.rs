@@ -3,7 +3,8 @@ use crate::composite::Tile;
 use crate::shared::no_pictures;
 use std::time::{Duration, Instant};
 
-const OUTPUTS: [(u32, u32); 6] = [(1920, 1080), (1280, 720), (3840, 2160), (1440, 1080), (1080, 1080), (1080, 1920)];
+/// Each shape at the size where rounding to its pixels moves an edge the furthest.
+const OUTPUTS: [(u32, u32); 4] = [(1280, 720), (960, 720), (720, 720), (720, 1280)];
 /// The list's room for one at 100, 125 and 150 %, and an odd one.
 const ROOMS: [(u32, u32); 4] = [(60, 34), (75, 43), (90, 51), (61, 33)];
 
@@ -29,18 +30,16 @@ fn sent(layout: &Layout, output: (u32, u32), tones: &[[u8; 3]]) -> Rgb {
     Rgb { w: output.0 as usize, h: output.1 as usize, data: to_rgb(&picture).unwrap() }
 }
 
-/// A picture shrunk by the exact share of every pixel, one value a pixel (its green).
-fn shrunk(picture: &Rgb, (w, h): (u32, u32)) -> Vec<f64> {
-    let line = |from: &[f64], n: usize| -> Vec<f64> {
-        let step = from.len() as f64 / n as f64;
-        (0..n).map(|i| {
-            let (a, b) = (i as f64 * step, (i + 1) as f64 * step);
-            (a as usize..(b.ceil() as usize).min(from.len())).map(|x| from[x] * ((x + 1) as f64).min(b).max(x as f64) - from[x] * (x as f64).max(a)).sum::<f64>() / step
-        }).collect()
-    };
-    let rows: Vec<Vec<f64>> = (0..picture.h).map(|y| line(&(0..picture.w).map(|x| f64::from(picture.data[(y * picture.w + x) * 3 + 1])).collect::<Vec<_>>(), w as usize)).collect();
-    let columns: Vec<Vec<f64>> = (0..w as usize).map(|x| line(&rows.iter().map(|r| r[x]).collect::<Vec<_>>(), h as usize)).collect();
-    (0..h as usize).flat_map(|y| columns.iter().map(move |c| c[y])).collect()
+/// How much of each of `from` pixels goes into pixel i of n, for those that do.
+fn shares(from: usize, n: usize, i: usize) -> Vec<(usize, f64)> {
+    let step = from as f64 / n as f64;
+    let (a, b) = (i as f64 * step, (i + 1) as f64 * step);
+    (a as usize..(b.ceil() as usize).min(from)).map(|x| (x, (((x + 1) as f64).min(b) - (x as f64).max(a)) / step)).collect()
+}
+
+/// One pixel of the picture shrunk to w x h by the exact share of every pixel (its green).
+fn shrunk_at(picture: &Rgb, across: &[(usize, f64)], down: &[(usize, f64)]) -> f64 {
+    down.iter().map(|(y, part)| part * across.iter().map(|(x, part)| part * f64::from(picture.data[(y * picture.w + x) * 3 + 1])).sum::<f64>()).sum()
 }
 
 /// Where a white box on black begins and ends along a line through its middle, to a part of a pixel.
@@ -58,13 +57,14 @@ fn alone(tile: &Tile) -> Layout {
 fn edges_off(tile: &Tile, sent: &Rgb, size: (u32, u32)) -> f64 {
     let small = draw(&alone(tile), size, &[[255; 3]], &no_pictures()).unwrap();
     let small: Vec<f64> = small.data.as_chunks::<3>().0.iter().map(|p| f64::from(p[1])).collect();
-    let real = shrunk(sent, size);
     let (w, h) = (size.0 as usize, size.1 as usize);
     let (cx, cy) = (((tile.x + tile.w / 2.0) * w as f64) as usize, ((tile.y + tile.h / 2.0) * h as f64) as usize);
-    let across = |p: &[f64]| ends(&p[cy * w..(cy + 1) * w], cx);
-    let down = |p: &[f64]| ends(&(0..h).map(|y| p[y * w + cx]).collect::<Vec<_>>(), cy);
+    let (row, column) = (shares(sent.h, h, cy), shares(sent.w, w, cx));
+    let real_row: Vec<f64> = (0..w).map(|x| shrunk_at(sent, &shares(sent.w, w, x), &row)).collect();
+    let real_column: Vec<f64> = (0..h).map(|y| shrunk_at(sent, &column, &shares(sent.h, h, y))).collect();
+    let small_column: Vec<f64> = (0..h).map(|y| small[y * w + cx]).collect();
     let off = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs().max((a.1 - b.1).abs());
-    off(across(&small), across(&real)).max(off(down(&small), down(&real)))
+    off(ends(&small[cy * w..(cy + 1) * w], cx), ends(&real_row, cx)).max(off(ends(&small_column, cy), ends(&real_column, cy)))
 }
 
 #[test]
@@ -97,7 +97,10 @@ fn a_whole_picture_is_what_goes_out_made_small() {
         for layout in layouts() {
             let (size, tones) = (fit((60, 34), output), thumbs.tones(&layout));
             let small = draw(&layout, size, &tones, &no_pictures()).unwrap();
-            let real = shrunk(&sent(&layout, output, &tones), size);
+            let sent = sent(&layout, output, &tones);
+            let columns: Vec<_> = (0..size.0 as usize).map(|x| shares(sent.w, size.0 as usize, x)).collect();
+            let rows = (0..size.1 as usize).map(|y| shares(sent.h, size.1 as usize, y));
+            let real: Vec<f64> = rows.flat_map(|row| columns.iter().map(|column| shrunk_at(&sent, column, &row)).collect::<Vec<_>>()).collect();
             let off = small.data.as_chunks::<3>().0.iter().zip(&real).map(|(s, r)| (f64::from(s[1]) - r).abs());
             let mean = off.clone().sum::<f64>() / real.len() as f64;
             let most = off.fold(0.0, f64::max);

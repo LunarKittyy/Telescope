@@ -18,39 +18,58 @@ fn spin_on<F: std::future::Future>(f: F) -> F::Output {
     }
 }
 
-thread_local!(static INIT: std::sync::Once = const { std::sync::Once::new() });
+/// Pieces of UI built together in one go, so ui-kit is read once for all of them instead of once for each.
+#[derive(Default)]
+struct Cards {
+    sources: Vec<String>,
+    doc: String,
+}
 
-/// Builds a piece of UI's component on its own and checks it has every property set and every callback listened for.
-fn ui_has(ui: &UiSpec, callbacks: &[&str]) {
-    let SlintSource::Text(source) = ui.source.clone() else { panic!("source text") };
-    let doc = format!("import {{ {c} }} from \"plugin/card.slint\";\nexport {{ {c} }}", c = ui.component);
-    let mut compiler = slint_interpreter::Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/card.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    INIT.with(|once| once.call_once(i_slint_backend_testing::init_no_event_loop));
-    let instance = result.component(&ui.component).expect("the component").create().expect("an instance");
-    for name in ui.props.as_object().expect("props").keys() {
-        assert!(instance.get_property(name).is_ok(), "{} has no property {name}", ui.component);
+impl Cards {
+    /// One piece of UI with every property the plugin sets and every callback it listens for.
+    fn add(&mut self, ui: &UiSpec, callbacks: &[&str]) {
+        let (n, name) = (self.sources.len(), &ui.component);
+        let SlintSource::Text(source) = ui.source.clone() else { panic!("source text") };
+        let set: String = ui.props.as_object().expect("props").keys().map(|p| format!("card.{p} = card.{p}; ")).collect();
+        let listen: String = callbacks.iter().map(|c| format!("{c} => {{ }} ")).collect();
+        self.doc += &format!(
+            "import {{ {name} as Card{n} }} from \"plugin/{n}.slint\";\n\
+             export component Wrapper{n} inherits Window {{ init => {{ {set}}} VerticalLayout {{ card := Card{n} {{ {listen}}} }} }}\n"
+        );
+        self.sources.push(source);
     }
-    for name in callbacks {
-        assert!(instance.set_callback(name, |_| slint_interpreter::Value::Void).is_ok(), "{} has no callback {name}", ui.component);
+
+    /// Compiles them the way the shell builds plugin UI and shows each one.
+    fn check(self) {
+        let count = self.sources.len();
+        let mut compiler = slint_interpreter::Compiler::default();
+        compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
+        let sources = self.sources;
+        compiler.set_file_loader(move |path: &Path| {
+            let ours = path.parent().is_some_and(|folder| folder.ends_with("plugin"));
+            let n = path.file_stem().and_then(|stem| stem.to_str()).and_then(|stem| stem.parse::<usize>().ok());
+            let found = n.filter(|_| ours).map(|n| Ok(sources[n].clone()));
+            Box::pin(async move { found })
+        });
+        let result = spin_on(compiler.build_from_source(self.doc, Path::new("/root/cards.slint").to_path_buf()));
+        let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
+        i_slint_backend_testing::init_no_event_loop();
+        for n in 0..count {
+            result.component(&format!("Wrapper{n}")).expect("the wrapper").create().expect("an instance");
+        }
     }
 }
 
 /// One test, because Slint's platform lives on the thread that first builds an instance.
 #[test]
 fn the_cards_have_what_their_plugins_use() {
+    let mut cards = Cards::default();
     let mut monitoring = MonitoringPlugin::new();
-    ui_has(&monitoring.card().expect("a card").ui, &["batt-moved", "temp-moved", "alert-toggled"]);
+    cards.add(&monitoring.card().expect("a card").ui, &["batt-moved", "temp-moved", "alert-toggled"]);
 
     let mut stats = telescope_setup::stats::StatsPlugin::new();
-    ui_has(&stats.card().expect("a card").ui, &["view-picked"]);
+    cards.add(&stats.card().expect("a card").ui, &["view-picked"]);
 
     let callbacks: [(&str, &[&str]); 6] = [
         ("virtual-camera", &["check-clicked", "load-clicked", "unload-clicked", "persist-toggled", "extras-clicked", "uc-clicked",
@@ -69,7 +88,8 @@ fn the_cards_have_what_their_plugins_use() {
         assert_eq!(sections.len(), callbacks.len());
         for (section, (id, callbacks)) in sections.iter().zip(callbacks) {
             assert_eq!(section.id, id);
-            ui_has(&section.ui, callbacks);
+            cards.add(&section.ui, callbacks);
         }
     }
+    cards.check();
 }
