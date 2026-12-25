@@ -155,6 +155,8 @@ export component DialogFrame inherits Rectangle {
                 if (root.dismissable) { root.dismiss(); }
                 return accept;
             }
+            // Shift+Tab on the dialog itself goes to its last control: the step back that follows a rejected key starts at the end
+            if (holds-tab && self.has-focus && (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift))) { end.focus(); }
             reject
         }
         capture-key-released(e) => { if (root.leaving) { accept } else { reject } }
@@ -224,7 +226,7 @@ export component DialogFrame inherits Rectangle {
         @children
     }
     }
-    if holds-tab: FocusScope { width: 0px; height: 0px; focus-on-click: false; changed has-focus => { if (self.has-focus) { words.focus(); } } }
+    end := FocusScope { width: 0px; height: 0px; enabled: holds-tab; focus-on-tab-navigation: holds-tab; focus-on-click: false; changed has-focus => { if (self.has-focus) { words.focus(); } } }
     // A dialog that is fading away takes no more presses: the first decision stands
     if leaving: TouchArea {
         x: -5000px;

@@ -192,7 +192,7 @@ fn a_place_past_the_first_asks_once_for_more_virtual_cameras_and_a_start_never_d
     pick(&r, 1, "oneplus");
     let answer = |r: &Rig, yes: bool| {
         assert!(r.w.asks_for_slots());
-    r.w.ui.invoke("slots-answered", &[SValue::Bool(yes)]).unwrap();
+        r.w.ui.invoke("slots-answered", &[SValue::Bool(yes)]).unwrap();
         r.pump();
     };
     answer(&r, false);
