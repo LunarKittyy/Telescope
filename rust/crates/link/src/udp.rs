@@ -257,6 +257,8 @@ pub struct Reassembler {
     frames: BTreeMap<u32, Frame>,
     /// The next frame to hand on; None while waiting for a keyframe.
     next: Option<u32>,
+    /// Frames before this one were handed on already. While `next` is None, a late one of those would turn the picture back.
+    past: u32,
     /// The next frame took too long: a whole keyframe after it takes over, unless its pieces come first.
     stuck: bool,
     trip: Trip,
@@ -304,7 +306,7 @@ impl Reassembler {
         let idx = u16::from_be_bytes(plain[4..6].try_into().unwrap());
         let count = u16::from_be_bytes(plain[6..8].try_into().unwrap());
         let flags = plain[8];
-        if count == 0 || idx >= count || self.next.is_some_and(|n| seq < n) {
+        if count == 0 || idx >= count || seq < self.past || self.next.is_some_and(|n| seq < n) {
             return;
         }
         if count as usize > MAX_PARTS {
@@ -412,6 +414,7 @@ impl Reassembler {
         let f = self.frames.remove(&next).unwrap();
         self.held -= f.bytes();
         self.next = Some(next.wrapping_add(1));
+        self.past = next.saturating_add(1);
         let mut data = Vec::with_capacity(f.bytes());
         for part in f.parts.values() {
             data.extend_from_slice(part);
@@ -1025,6 +1028,24 @@ mod tests {
         r.chase(0.0);
         r.chase(GIVE_UP_S + 0.1);
         assert_eq!(r.held_bytes(), r.frames.values().map(Frame::bytes).sum::<usize>());
+    }
+
+    #[test]
+    fn a_keyframe_that_was_shown_doesnt_come_back_while_a_new_one_is_awaited() {
+        let mut r = Reassembler::new();
+        let shown = fragments(0, b"K", true, 10);
+        r.add(&shown[0], 0.0);
+        assert_eq!(r.take(), Some((b"K".to_vec(), 1)));
+        // Frame 1 never comes, too many pile up behind it, and half a keyframe makes room for itself
+        for seq in 2..2 + MAX_FRAMES as u32 {
+            r.add(&fragments(seq, b"P", false, 10)[0], 0.0);
+        }
+        let fresh = fragments(500, b"A new keyframe", true, 10);
+        r.add(&fresh[0], 0.0);
+        r.add(&shown[0], 0.0);
+        assert_eq!(r.take(), None, "the old one, whose pieces were sent twice");
+        r.add(&fresh[1], 0.0);
+        assert_eq!(r.take().map(|(data, _)| data), Some(b"A new keyframe".to_vec()));
     }
 
     #[test]
