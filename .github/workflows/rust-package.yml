@@ -35,12 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     container: ubuntu:22.04
     steps:
-      - name: Install what it builds with
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates xz-utils nasm patchelf pkg-config \
-            libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 libz-mingw-w64-dev
-
       - uses: actions/checkout@v7
 
       - id: cached
@@ -48,6 +42,13 @@ jobs:
         with:
           path: ffmpeg
           key: ffmpeg-${{ matrix.target }}-${{ hashFiles('rust/tools/build_ffmpeg.sh') }}
+
+      - name: Install what it builds with
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates xz-utils nasm patchelf pkg-config \
+            libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 libz-mingw-w64-dev
 
       - name: Build FFmpeg
         if: steps.cached.outputs.cache-hit != 'true'
@@ -90,6 +91,8 @@ jobs:
         with:
           workspaces: rust
           key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}
+          # Nothing else can read what a pull request saves, and two of them push master's out of GitHub's 10 GB
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Build the package
         run: rust/tools/package_linux.sh --ffmpeg ffmpeg --out bundle --channel "${{ inputs.channel || 'dev' }}" --build "${{ inputs.build || '0' }}" --commit "$GITHUB_SHA"
@@ -133,16 +136,25 @@ jobs:
 
       # Stable and nightly build with different Cargo profiles (package_linux.sh, build_windows.ps1), so each keeps its own cache
       - uses: Swatinem/rust-cache@v2
+        id: kept
         with:
           workspaces: rust
           key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}
+          # Nothing else can read what a pull request saves, and two of them push master's out of GitHub's 10 GB
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
-      - name: Build the package
+      # Only crates that aren't kept from the last merge assemble with it
+      - name: Install NASM
+        if: steps.kept.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           choco install nasm -y --no-progress
           if ($LASTEXITCODE) { throw 'choco install nasm failed' }
-          $env:PATH += ';C:\Program Files\NASM'
+          'C:\Program Files\NASM' >> $env:GITHUB_PATH
+
+      - name: Build the package
+        shell: pwsh
+        run: |
           $env:FFMPEG_DIR = (Resolve-Path ffmpeg).Path
           $env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
           ./rust/tools/build_windows.ps1 -Out bundle -Channel "${{ inputs.channel || 'dev' }}" -Build "${{ inputs.build || '0' }}" -Commit "$env:GITHUB_SHA"
