@@ -116,6 +116,8 @@ pub trait FlowHost {
     fn setting_up_slots(&self) -> bool;
     /// source_id doesn't start once the extra cameras are there any more. Whether it was to.
     fn stop_waiting(&mut self, source_id: &str) -> bool;
+    /// Nothing starts once the extra cameras are there, or gone, any more.
+    fn end_waiting(&mut self);
     /// The camera this source couldn't start for is set up, so nothing says it isn't any more.
     fn slot_came(&mut self, source_id: &str);
     /// The Microphone plugin is switched on.
@@ -1360,15 +1362,23 @@ impl StreamFlow {
         source.kind.cancel_wait();
     }
 
+    /// Nothing that was to start later does: not after the start under way, nor once virtual cameras are set up, removed or resized.
+    pub fn end_waiting(&mut self, host: &mut dyn FlowHost) {
+        self.sessions.drop_queued();
+        self.sessions.canvas_restart = false;
+        host.look_for(&[]);
+        host.end_waiting();
+        self.after_setup.clear();
+        self.befores.clear();
+        (self.all, self.again_all) = (None, false);
+    }
+
     /// Stop every stream, and a start still waking a phone (the Stop button).
     pub fn stop_all(&mut self, host: &mut dyn FlowHost, remote_stop: bool) {
         if self.sessions.pending.is_some() {
             self.drop_pending(host);
         }
-        self.sessions.drop_queued();
-        host.look_for(&[]);
-        self.after_setup.clear();
-        (self.all, self.again_all) = (None, false);
+        self.end_waiting(host);
         let shown = self.active_source(host);
         let main = self.sessions.main.clone();
         let mut others: Vec<SourceRef> = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, &shown)).cloned().collect();
@@ -1785,6 +1795,9 @@ mod tests {
             let before = self.slots_asked.len();
             self.slots_asked.retain(|id| id != source_id);
             self.slots_asked.len() != before
+        }
+        fn end_waiting(&mut self) {
+            self.slots_asked.clear();
         }
         fn slot_came(&mut self, source_id: &str) {
             self.failed.retain(|id| id != source_id);
