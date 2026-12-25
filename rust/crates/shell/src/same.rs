@@ -58,6 +58,10 @@ fn key_of(row: &Value) -> Option<Value> {
 /// pointer (steady.rs). False when it has no such rows, two of the same name, or they changed places.
 pub fn keyed_rows(ui: &ComponentInstance, name: &str, value: &Value) -> bool {
     let (Ok(Value::Model(now)), Value::Model(next)) = (ui.get_property(name), value) else { return false };
+    // A list of texts often has others that go with it row by row, set a moment apart: only worth it under the pointer
+    if matches!(next.row_data(0), Some(Value::String(_))) && !crate::steady::of(ui).in_a_list() {
+        return false;
+    }
     now.as_any().downcast_ref::<VecModel<Value>>().is_some_and(|now| keyed(now, next))
 }
 

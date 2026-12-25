@@ -48,8 +48,8 @@ pub struct Steady {
     /// The person moved the content: it is taken as it is now.
     moved: Cell<bool>,
     held: RefCell<Vec<ItemWeak>>,
-    /// A strip above the cards waits for the pointer to leave before it shuts.
-    waits: Cell<bool>,
+    /// A banner waits for the pointer to leave this part of the window before it shuts.
+    waits: Cell<Option<(f32, f32)>>,
     /// What the pointer is on and its name, and when and where that went from under it.
     on: RefCell<Option<(ItemWeak, String)>>,
     gone: Cell<Option<(Duration, LogicalPosition)>>,
@@ -162,6 +162,16 @@ impl Steady {
         self.acted.set(Some(now()));
     }
 
+    /// Whether the pointer rests in a dialog or an open list, with nothing pressed or typed just now.
+    pub fn in_a_list(&self) -> bool {
+        self.anchor.borrow().as_ref().is_some_and(|a| matches!(a.gives, Gives::Dialog)) && !self.answers()
+    }
+
+    /// Whether what goes now goes because of what the person just did.
+    fn answers(&self) -> bool {
+        self.acted.get().is_some_and(|then| now().saturating_sub(then) < ANSWERED_IN)
+    }
+
     /// The person scrolls, resizes or goes on by keyboard: what moves by that is meant to.
     pub fn person_moved(&self, ui: &ComponentInstance) {
         self.moved.set(true);
@@ -174,14 +184,14 @@ impl Steady {
         self.pointer.get().is_some_and(|p| (top..bottom).contains(&p.y))
     }
 
-    pub fn wait(&self, on: bool) {
-        self.waits.set(on);
+    pub fn wait(&self, part: Option<(f32, f32)>) {
+        self.waits.set(part);
     }
 
     /// Puts the control under the pointer back where it was. Before each picture and before the window hears of a pointer event.
     pub fn keep(&self, ui: &ComponentInstance) {
-        if self.waits.get() && !self.over(crate::window::STRIPS_TOP, number(ui, "view-top").unwrap_or(0.0)) {
-            self.waits.set(false);
+        if self.waits.get().is_some_and(|(top, bottom)| !self.over(top, bottom)) {
+            self.waits.set(None);
             let _ = slint::invoke_from_event_loop(|| crate::window::with_window(|w| w.show_banners()));
         }
         let inner = WindowInner::from_pub(ui.window());
@@ -238,12 +248,11 @@ impl Steady {
         ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: at });
         let under = inner.item_under_pointer();
         let here = under.as_ref().filter(|i| covers(i, at)).map(|i| (i.downgrade(), name_of(i)));
-        let answers = self.acted.get().is_some_and(|then| now().saturating_sub(then) < ANSWERED_IN);
         match (&here, self.anchor.borrow_mut().as_mut()) {
             // A list made anew has the same row there as another item
             (Some((new, now)), Some(anchor)) if *now == name && item.is_none() => anchor.item = new.clone(),
             (Some((_, now)), _) if *now == name => {}
-            _ if answers => {}
+            _ if self.answers() => {}
             _ => self.gone.set(Some((now(), at))),
         }
         *self.on.borrow_mut() = here;

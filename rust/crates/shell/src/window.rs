@@ -398,7 +398,7 @@ thread_local! {
 }
 
 /// Where the strips above the cards start, right under the header bar.
-pub(crate) const STRIPS_TOP: f32 = 60.0;
+const STRIPS_TOP: f32 = 60.0;
 /// The part of the cards a new banner's strip could cover: while the pointer is there it comes up under the cards instead.
 const BANNER_ROOM: f32 = 140.0;
 
@@ -2500,10 +2500,11 @@ impl Window {
         let mut shown = self.state.borrow().banners.all().to_vec();
         // Under the pointer nothing shuts by itself, or what is below would come up to it
         let (cards, height) = (self.number("view-top"), self.number("view-height"));
-        if steady.over(STRIPS_TOP, cards) || steady.over(cards + height, cards + height + self.number("late-height")) {
+        let strips = [(STRIPS_TOP, cards), (cards + height, cards + height + self.number("late-height"))];
+        if let Some(on) = strips.into_iter().find(|(top, bottom)| steady.over(*top, *bottom)) {
             let used = self.banner_used.borrow().clone();
             let stays: Vec<_> = [&self.banner_view, &self.late_banner_view].iter().flat_map(|v| v.borrow().staying(&shown)).filter(|b| Some(b.key()) != used.as_deref()).collect();
-            steady.wait(!stays.is_empty());
+            steady.wait((!stays.is_empty()).then_some(on));
             shown.extend(stays);
         }
         let late = |key: &str| self.late_banner_view.borrow().has(key) || !self.banner_view.borrow().has(key) && steady.over(self.number("tiles-top"), cards + BANNER_ROOM);
