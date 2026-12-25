@@ -1393,8 +1393,8 @@ mod tests {
         let most = 1024;
         let path = telescope_core::testing::scratch_dir("wait").join("long.gif");
         std::fs::write(&path, tiny_frames(8, most + 100, true)).unwrap();
-        // Big enough that only a few hundred are kept
-        let frames = read_frames_up_to(&path.to_string_lossy(), 256, 144, (FRAME_BUDGET, 1024 * LEAST_FRAME), &|rgb| rgb).unwrap();
+        // Only a few hundred are kept, as in the app
+        let frames = read_frames_up_to(&path.to_string_lossy(), 64, 36, (300 * 64 * 36 * 3, 1024 * LEAST_FRAME), &|rgb| rgb).unwrap();
         let played = frames.iter().map(|f| f.1).sum::<f64>() / MIN_GIF_PERIOD;
         assert_eq!(played.round() as usize, most);
     }

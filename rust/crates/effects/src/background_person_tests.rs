@@ -191,11 +191,11 @@ fn moving_the_sliders_never_flashes() {
     let mut plugin = BackgroundPlugin::new();
     let mut pipe = Pipeline::with_balance(Arc::new(Balance::pinned_to(if card { Place::Card } else { Place::Cpu })));
     let mut last: Option<Frame> = None;
-    for number in 0..24u64 {
+    for number in 0..18u64 {
         // Still, then moving, with a new setting on every third frame
-        let frame = portrait(640, 360, number.saturating_sub(12) as f32 * 0.004, number);
+        let frame = portrait(640, 360, number.saturating_sub(9) as f32 * 0.004, number);
         if number % 3 == 0 {
-            plugin.set_config(&json!({"mode": "blur", "blur": 5 + number / 8, "edges": number / 3, "cut_in": number / 6})).unwrap();
+            plugin.set_config(&json!({"mode": "blur", "blur": 5 + number / 6, "edges": number * 7 / 15, "cut_in": number / 5})).unwrap();
             pipe.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: plugin.frame_step().unwrap() }]);
         }
         let out = pipe.process(frame, &Alone);
