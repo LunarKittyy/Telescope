@@ -3159,6 +3159,9 @@ msgstr "Зберігати дію комбінації клавіш, коли а
 msgid "Keep this copy where it is"
 msgstr "Залишити цю копію там, де вона є"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "Модуль ядра"
 
@@ -3434,6 +3437,10 @@ msgstr "Живий стекінг"
 
 msgid "Load"
 msgstr "Завантажити"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "Завантажити LUT"
@@ -4860,6 +4867,9 @@ msgstr "Попередній перегляд зображення"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Картинки (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "Капсула"
@@ -7689,6 +7699,9 @@ msgstr "Колір, яким позначаються різкі частини 
 msgid "The computer is low on memory."
 msgstr "На комп'ютері мало пам'яті."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "Комп'ютер працює від батареї."
 
@@ -7697,6 +7710,9 @@ msgstr "Комп'ютер економить енергію"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "Комп'ютер занадто повільний для ефектів, які використовуються."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7780,6 +7796,9 @@ msgstr "Відеокарта"
 
 msgid "The graphics card is busy"
 msgstr "Відеокарта зайнята"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "Відеокарта працювала занадто повільно"
@@ -8111,6 +8130,9 @@ msgstr "Процесор"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Процесор якийсь час декодує, бо відеокарта працювала занадто повільно. Після цього відеокарта знову візьметься до роботи."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "Роздільна здатність і FPS вже на мінімумі."
@@ -10798,6 +10820,10 @@ msgstr "{on} з {total} увімк."
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} змінює масштаб і панорамування"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."
