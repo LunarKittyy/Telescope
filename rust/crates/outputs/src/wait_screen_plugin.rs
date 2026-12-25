@@ -155,6 +155,16 @@ impl Covers {
         })
     }
 
+    /// What a stream like this one showed until a moment ago, while what is to be shown now is still being made.
+    fn latest(&self, size: (u32, u32), format: PixelFormat) -> Option<Arc<Cover>> {
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let showing = |(k, _, asked): &&mut (CoverKey, Arc<Cover>, Instant)| (k.size, k.format) == (size, format) && asked.elapsed() < self.showing;
+        cache.made.iter_mut().filter(showing).max_by_key(|(.., asked)| *asked).map(|(_, cover, asked)| {
+            *asked = Instant::now();
+            cover.clone()
+        })
+    }
+
     /// Starts making the pictures for key, unless they are, or are being, or couldn't be a moment ago.
     fn make(self: &Arc<Self>, key: CoverKey) {
         {
@@ -361,7 +371,8 @@ impl CpuStep for CoverStep {
                 }
                 // A frame of another size than the last gets the picture that was made, fitted
                 let fitted = promised.and_then(|p| p.cover).map(|c| telescope_core::image::fit_frame(&c.at(now), frame.width, frame.height)).filter(|f| ((f.width, f.height), f.format) == (size, format));
-                let Some(picture) = fitted.or_else(|| self.black(frame)) else { return };
+                let before = || self.covers.latest(size, format).map(|c| c.at(now));
+                let Some(picture) = fitted.or_else(before).or_else(|| self.black(frame)) else { return };
                 picture
             }
         };

@@ -1,6 +1,6 @@
 use super::*;
 use std::future::Future;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use telescope_core::output::VideoOutput;
 use telescope_core::testing::{scratch_dir, FakeHost};
 
@@ -1285,4 +1285,27 @@ fn a_promised_frame_is_covered_at_any_size_though_nobody_asks_any_more() {
         until_made(&r.plugin);
         step.process(&mut frame(64, 36), &Ctx);
     }
+}
+
+#[test]
+fn a_wait_screen_changed_while_it_covers_a_stream_stays_until_the_new_one_is_made() {
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let (wait, made) = (Mutex::new(wait), AtomicUsize::new(0));
+    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+        // The one after the change takes until the test says so
+        if (w, h) == (64, 36) && made.fetch_add(1, Ordering::SeqCst) == 1 {
+            let _ = wait.lock().unwrap().recv();
+        }
+        Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
+    }));
+    let frame = Frame::new(64, 36, PixelFormat::I420, vec![60; PixelFormat::I420.size(64, 36)]);
+    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+    let up = covered(&mut r.plugin, &frame);
+    assert!(up.data[0] > 150);
+    r.plugin.set_mirror(&mut r.host, true);
+    let mut step = step_of(&mut r.plugin).unwrap();
+    let mut out = frame.clone();
+    step.process(&mut out, &Ctx);
+    go.send(()).unwrap();
+    assert_eq!(out.data[0], up.data[0], "it went dark in between");
 }
