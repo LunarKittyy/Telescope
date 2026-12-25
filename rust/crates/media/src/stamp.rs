@@ -1,8 +1,9 @@
-//! The capture time a phone stamps on each H.264 frame: an SEI NAL unit (user data unregistered) ahead of the picture, which rides through FFmpeg as
+//! The capture time a phone stamps on each H.264 or H.265 frame: an SEI NAL unit (user data unregistered) ahead of the picture, which rides through FFmpeg as
 //! the packet's pts so a decoder that holds pictures back, or reorders them, still hands each one its own time. Our phone app puts the
 //! crop its camera reported for the picture and the lens that took it next to it, which go with the same pts (CropTags).
 
 use telescope_core::frame::PhoneLens;
+use telescope_core::h264::Standard;
 use telescope_core::view::PhoneZoom;
 
 /// "TELESCOPE-TIME11", which says an SEI is a capture time.
@@ -54,7 +55,7 @@ impl Stamp {
 /// The capture time in an access unit (Annex-B bytes, as the parser splits them), None when it has none. With several, the last one counts.
 #[cfg(test)]
 pub fn find(unit: &[u8]) -> Option<Stamp> {
-    read(unit).0
+    read(Standard::H264, unit).0
 }
 
 /// What the phone says of a picture: its crop and the lens that took it.
@@ -65,16 +66,20 @@ pub struct Tag {
 }
 
 /// The capture time and the tag in an access unit, empty where it has none. With several, the last one counts.
-pub fn read(unit: &[u8]) -> (Option<Stamp>, Tag) {
+pub fn read(standard: Standard, unit: &[u8]) -> (Option<Stamp>, Tag) {
+    let (kind, header) = match standard {
+        Standard::H264 => (6, 1),
+        Standard::H265 => (39, 2),
+    };
     let mut found = (None, Tag::default());
     let starts = telescope_core::h264::start_codes(unit);
     for (i, &(_, body)) in starts.iter().enumerate() {
-        // An SEI unit is NAL type 6; the next start code, or the end of the unit, ends it
-        if unit.get(body).is_none_or(|b| b & 31 != 6) {
+        // The next start code, or the end of the unit, ends an SEI unit
+        if unit.get(body).is_none_or(|&b| standard.kind(b) != kind) {
             continue;
         }
         let end = starts.get(i + 1).map_or(unit.len(), |&(next, _)| next);
-        let (stamp, tag) = in_sei(&unrescape(&unit[body + 1..end]));
+        let (stamp, tag) = in_sei(&unrescape(unit.get(body + header..end).unwrap_or_default()));
         found = (stamp.or(found.0), Tag { crop: tag.crop.or(found.1.crop), lens: tag.lens.or(found.1.lens) });
     }
     found
@@ -224,6 +229,19 @@ mod tests {
 
     const VIDEO: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00, 0x10];
 
+    fn read_h264(unit: &[u8]) -> (Option<Stamp>, Tag) {
+        read(Standard::H264, unit)
+    }
+
+    #[test]
+    fn a_stamp_in_h265_is_read_from_its_own_kind_of_sei() {
+        let ours = sei(1, 0x0000_0003_0000_0000);
+        let unit = [&[0, 0, 0, 1, 0x4E, 1][..], &ours[5..], &[0, 0, 0, 1, 0x26, 1, 0xAF]].concat();
+        assert_eq!(read(Standard::H265, &unit).0, Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }));
+        assert_eq!(read_h264(&unit).0, None);
+        assert_eq!(read(Standard::H265, &[0, 0, 0, 1, 0x4E]).0, None, "cut off in its header");
+    }
+
     #[test]
     fn the_lens_is_read_beside_the_time_and_crop() {
         let crop = PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.5, y: 0.5 };
@@ -234,9 +252,9 @@ mod tests {
         unit.extend(LENS_UUID);
         unit.extend(*b"2\0\x01\x02\x03\x04\x80");
         unit.extend(VIDEO);
-        let (stamp, tag) = read(&unit);
+        let (stamp, tag) = read_h264(&unit);
         assert_eq!((stamp.map(|s| s.ns), tag.crop, tag.lens.as_ref().map(|l| (&*l.id, l.switch))), (Some(5), Some(crop), Some(("2", 0x01020304))));
-        assert_eq!(read(&[&sei_with_crop(1, 5, crop)[..], VIDEO].concat()).1.lens, None, "no lens named");
+        assert_eq!(read_h264(&[&sei_with_crop(1, 5, crop)[..], VIDEO].concat()).1.lens, None, "no lens named");
         let mut tags = CropTags::default();
         tags.note(Some(1), tag.clone());
         assert_eq!((tags.take(Some(2)), tags.take(Some(1)), tags.take(Some(1))), (Tag::default(), tag, Tag::default()));
@@ -253,7 +271,7 @@ mod tests {
             unit.extend([0, 1, 1, 1, 1]);
             unit.push(0x80);
             unit.extend(VIDEO);
-            read(&unit).1.lens.map(|l| l.id.len())
+            read_h264(&unit).1.lens.map(|l| l.id.len())
         };
         assert_eq!((lens(64), lens(65)), (Some(64), None));
     }
@@ -330,7 +348,7 @@ mod tests {
     fn a_crop_next_to_the_time_is_found() {
         let crop = PhoneZoom { ratio: 1.0, crop: 1.5, x: 0.25, y: 0.75 };
         let unit = [&[0, 0, 0, 1, 9, 0xF0][..], &sei_with_crop(1, 0x0000_0003_0000_0000, crop), VIDEO].concat();
-        assert_eq!(read(&unit), (Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }), Tag { crop: Some(crop), lens: None }));
+        assert_eq!(read_h264(&unit), (Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }), Tag { crop: Some(crop), lens: None }));
         assert_eq!(find(&unit), Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }));
         // The bytes the phone writes for time 0x0102030405060708 on clock 1 with crop 1, 2, 0.5, 0
         let mut wire = vec![0, 0, 0, 1, 6, 5, 25];
@@ -339,13 +357,13 @@ mod tests {
         wire.extend_from_slice(CROP_UUID);
         wire.extend_from_slice(&[0x3F, 0x80, 0, 0, 0x40, 0, 0, 3, 0, 0x3F, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0, 0x80]);
         let phone = PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.5, y: 0.0 };
-        assert_eq!(read(&[&wire[..], VIDEO].concat()), (Some(Stamp { clock: 1, ns: 0x0102_0304_0506_0708 }), Tag { crop: Some(phone), lens: None }));
+        assert_eq!(read_h264(&[&wire[..], VIDEO].concat()), (Some(Stamp { clock: 1, ns: 0x0102_0304_0506_0708 }), Tag { crop: Some(phone), lens: None }));
         assert_eq!(sei_with_crop(1, 0x0102_0304_0506_0708, phone), wire);
         // A time alone
-        assert_eq!(read(&[&sei(0, 5)[..], VIDEO].concat()), (Some(Stamp { clock: 0, ns: 5 }), Tag::default()));
+        assert_eq!(read_h264(&[&sei(0, 5)[..], VIDEO].concat()), (Some(Stamp { clock: 0, ns: 5 }), Tag::default()));
         // A crop no camera could have reported is no crop
         let odd = PhoneZoom { ratio: 1.0, crop: 0.5, x: 0.5, y: 0.5 };
-        assert_eq!(read(&[&sei_with_crop(0, 5, odd)[..], VIDEO].concat()).1.crop, None);
+        assert_eq!(read_h264(&[&sei_with_crop(0, 5, odd)[..], VIDEO].concat()).1.crop, None);
     }
 
     #[test]

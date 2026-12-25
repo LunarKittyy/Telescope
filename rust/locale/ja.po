@@ -357,6 +357,9 @@ msgstr "他のアプリが手前にあるときも動作する"
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "常にレンズ歪みを補正します。"
 
@@ -586,6 +589,9 @@ msgstr "自動"
 
 msgid "Automatic adjustments"
 msgstr "自動調整"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "自動は、システムが選んだものに従います。別のものを選んでほしい場合は、ここでグラフィックス カードを選んでください。変更は再起動後に適用されます。"
@@ -2649,12 +2655,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "このスマートフォンでは{size}のH.264によりカメラが停止しました"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "スマートフォンのハードウェア エンコーダーによるH.264で、「高品質」よりデータ量を大幅に抑えます。"
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "このスマートフォンでは{size}でのH.264は利用できません"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3376,6 +3388,9 @@ msgstr "軽量"
 msgctxt "camera section"
 msgid "Light"
 msgstr "明るさ"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "「軽量」フォーマットが必要です。「高品質」はキーフレームなしで画像全体を送信するため処理できません。"
@@ -7872,6 +7887,9 @@ msgstr "写真を保存するフォルダーのパスです。"
 msgid "The graphics card"
 msgstr "グラフィックス カード"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "グラフィックス カードが混雑しています"
 
@@ -8077,6 +8095,12 @@ msgstr "写真の撮影に時間がかかりすぎました。"
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "スマートフォンのH.264エンコーダーが停止しました"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "スマートフォンのWi-Fi信号が弱くなっています。ルーターに近づけるかケーブルで接続すると最も効果的です。"
@@ -8545,6 +8569,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "このコンピューターは現在ネットワークに接続されていません。USB経由でペアリングしてください。"
+
+msgid "This computer was too slow for H.265"
+msgstr ""
 
 msgid "This counts for every camera."
 msgstr ""
@@ -9167,6 +9194,9 @@ msgstr "ズームを使う"
 msgid "Use {phone} over the cable?"
 msgstr "{phone} をケーブルで使用しますか？"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "adb使用中"
 
@@ -9229,6 +9259,9 @@ msgstr "自然な彩度"
 
 msgid "Video"
 msgstr "映像"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "露出中は映像を一時停止しています"
@@ -9475,6 +9508,9 @@ msgstr "プレビューに表示するスコープです。"
 
 msgid "Which source to stream from"
 msgstr "ストリーミングに使うソース"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "バンドが流れる方向です。"
@@ -10070,6 +10106,10 @@ msgstr "GPU グラフィックス カード NVIDIA AMD Intel 内蔵 ディスク
 
 msgid "green"
 msgstr "緑"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "意図的に固定中"
@@ -11701,6 +11741,9 @@ msgstr "∞"
 
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "ビデオ通話で使用されるような、スマートフォンのハードウェア エンコーダーによるH.264です。"
+
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "スマートフォンのハードウェア エンコーダーによるH.264で、「高品質」よりデータ量を大幅に抑えます。"
 
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264。このコンピューターにPyAVが必要です（pip install av）。"

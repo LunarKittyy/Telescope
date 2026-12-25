@@ -357,6 +357,9 @@ msgstr "Juga berfungsi saat aplikasi lain berada di depan"
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "Selalu perbaiki distorsi lensa."
 
@@ -586,6 +589,9 @@ msgstr "Otomatis"
 
 msgid "Automatic adjustments"
 msgstr "Penyesuaian otomatis"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "Otomatis mengikuti pilihan sistem. Pilih kartu grafis di sini jika sistem memilih yang salah. Perubahan berlaku setelah mulai ulang."
@@ -2649,12 +2655,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "H.264 pada ukuran {size} menghentikan kamera di ponsel ini"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "H.264 dari encoder hardware ponsel, dengan data jauh lebih sedikit daripada Berat."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "H.264 tidak tersedia pada ukuran {size} di ponsel ini"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3376,6 +3388,9 @@ msgstr "Ringan"
 msgctxt "camera section"
 msgid "Light"
 msgstr "Pencahayaan"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "Format Ringan diperlukan. Format Berat mengirimkan seluruh gambar tanpa keyframe untuk diproses."
@@ -7872,6 +7887,9 @@ msgstr "Jalur folder tempat foto disimpan."
 msgid "The graphics card"
 msgstr "Kartu grafis"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "Kartu grafis sedang sibuk"
 
@@ -8077,6 +8095,12 @@ msgstr "Ponsel membutuhkan waktu terlalu lama untuk mengambil foto."
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "Encoder H.264 ponsel terhenti"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "Sinyal Wi-Fi ponsel lemah. Mendekatkannya ke router atau mencolokkan kabel akan sangat membantu."
@@ -8545,6 +8569,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Komputer ini tidak berada di jaringan saat ini. Sambungkan via USB."
+
+msgid "This computer was too slow for H.265"
+msgstr ""
 
 msgid "This counts for every camera."
 msgstr ""
@@ -9167,6 +9194,9 @@ msgstr "Pakai zoom"
 msgid "Use {phone} over the cable?"
 msgstr "Gunakan {phone} lewat kabel?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "Memakai adb"
 
@@ -9229,6 +9259,9 @@ msgstr "Vibrance"
 
 msgid "Video"
 msgstr "Video"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "Video dijeda saat mengatur eksposur"
@@ -9475,6 +9508,9 @@ msgstr "Scope mana yang ditampilkan pada pratinjau."
 
 msgid "Which source to stream from"
 msgstr "Sumber yang akan di-streaming"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "Arah jalannya pita."
@@ -10070,6 +10106,10 @@ msgstr "gpu kartu grafis nvidia amd intel terintegrasi diskrit laptop hibrida ga
 
 msgid "green"
 msgstr "hijau"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "ditahan di sana secara sengaja"
@@ -11701,6 +11741,9 @@ msgstr "∞"
 
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "H.264 dari encoder hardware ponsel, seperti yang digunakan panggilan video."
+
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "H.264 dari encoder hardware ponsel, dengan data jauh lebih sedikit daripada Berat."
 
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. Memerlukan PyAV di komputer ini (pip install av)."

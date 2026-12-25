@@ -1217,6 +1217,19 @@ fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
     telescope_shell::scenes::hold_still(w);
 }
 
+/// A phone on slow Wi-Fi whose H.265 encoder ran late, so it gets H.264 for a while.
+fn h265_rests(w: &std::rc::Rc<telescope_shell::window::Window>) {
+    use telescope_core::Event;
+    start_stream(w, "phone-1", None);
+    w.emit(Event::H265Rests { source_id: "phone-1".into(), why: "late".into() });
+    w.emit(Event::PhonePolled { source_id: "phone-1".into(), session: 0, shown: true, state: json!({"h265_helps": true}) });
+    let mut snapshot = example_stats();
+    snapshot.app.balance.on_card = true;
+    w.emit(Event::StatsUpdated { snapshot });
+    wait(w, 600);
+    telescope_shell::scenes::hold_still(w);
+}
+
 /// Several cameras in different states with the Adjusting list open: `more` has the fourth camera and all the rows there can be.
 fn adjusting_cameras(w: &std::rc::Rc<telescope_shell::window::Window>, more: bool, window: (f32, f32)) {
     use telescope_core::host::RunningCamera;
@@ -1814,6 +1827,15 @@ pub fn all() -> Vec<Scene> {
             })),
             ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
+        // A phone that stays in H.264 for a while, with the button that tries H.265 again
+        Scene::new("h265-rests-list", || Setup {
+            then: Some(Box::new(|w| {
+                h265_rests(w);
+                assert!(telescope_shell::scenes::click(w, &tr("Adjusting · {n}").field("n", 1), (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                wait(w, 600);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
+        }),
         // One of three cameras is hot and one is on a slow link, and four cameras with every row there can be in the smallest window
         Scene::new("adjusting-cameras", || adjusting(false, WIDTH_THREE_COL, 900.0)),
         Scene::new("adjusting-cameras-small", || adjusting(true, 620.0, 560.0)),
@@ -1881,7 +1903,7 @@ pub fn all() -> Vec<Scene> {
                     // A phone from this version, a few seconds into being asked for its own numbers
                     if phone {
                         let state = json!({
-                            "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
+                            "codec": "h264", "h265": true, "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
                             "heat_fps": 24, "stats": {"encode_ms": 9.2, "encode_max_ms": 16.5, "queue_ms": 4.0, "encoder_fps": 29.4, "thermal": 3, "thermal_headroom": 0.97}
                         });
                         w.state.borrow_mut().bus.emit(telescope_core::Event::PhoneStateUpdated { state });

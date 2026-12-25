@@ -35,6 +35,35 @@ impl Standard {
         }
     }
 
+    /// The standard a parameter set with these first two bytes belongs to, None for anything that both could have. H.265's video parameter set
+    /// would be a type H.264 leaves undefined, and H.264's sequence parameter set a layer our H.265 never has.
+    pub fn begun_by(header: u8, next: u8) -> Option<Standard> {
+        match (header, next) {
+            (0x40, 1) => Some(Standard::H265),
+            (0x27 | 0x47 | 0x67, _) => Some(Standard::H264),
+            _ => None,
+        }
+    }
+
+    /// The standard the stream is in from this data on, when the data opens with parameter sets that say so.
+    pub fn of(data: &[u8]) -> Option<Standard> {
+        let head = &data[..data.len().min(HEAD)];
+        start_codes(head).into_iter().find_map(|(_, at)| Standard::begun_by(*head.get(at)?, *head.get(at + 1)?))
+    }
+
+    /// Whether our phone's parameter sets are ones to decode: 8 bits, and no promise of pictures out of order, which a decoder would wait for.
+    pub fn check_live(self, sets: &[u8]) -> Result<(), Refusal> {
+        for nal in nal_units(sets) {
+            if self == Standard::H265 && nal.first().is_some_and(|&header| self.kind(header) == h265::SPS) {
+                self.check_sps(nal)?;
+                if h265::sps_info(&nal[2..]).and_then(|sps| sps.reorder) != Some(0) {
+                    return Err("the stream may hold pictures back".into());
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The access unit delimiter, with its start code.
     pub fn delimiter(self) -> &'static [u8] {
         match self {
@@ -59,7 +88,8 @@ impl Standard {
         }
     }
 
-    fn header_len(self) -> usize {
+    /// How long a NAL unit's header is.
+    pub fn header_len(self) -> usize {
         match self {
             Standard::H264 => 1,
             Standard::H265 => 2,
@@ -74,7 +104,7 @@ impl Standard {
     }
 
     /// A picture that needs none before it.
-    fn is_key(self, kind: u8) -> bool {
+    pub fn is_key(self, kind: u8) -> bool {
         match self {
             Standard::H264 => kind == IDR,
             Standard::H265 => matches!(kind, 16..=21),
@@ -118,9 +148,14 @@ impl Standard {
 
     /// Whether an access unit in Annex B still has the slice its picture begins with.
     pub fn has_first_slice(self, data: &[u8]) -> bool {
-        // H.264 begins a slice with the number of its first macroblock, where 0 is a single 1 bit. H.265 has a bit for it
         let slice = nal_units(data).into_iter().find(|nal| nal.first().is_some_and(|&header| self.is_picture(self.kind(header))));
-        slice.and_then(|slice| slice.get(self.header_len())).is_some_and(|byte| byte & 0x80 != 0)
+        slice.is_some_and(|slice| self.begins_picture(slice))
+    }
+
+    /// Whether a NAL unit is the slice its picture begins with.
+    pub fn begins_picture(self, nal: &[u8]) -> bool {
+        // H.264 begins a slice with the number of its first macroblock, where 0 is a single 1 bit. H.265 has a bit for it
+        nal.first().is_some_and(|&header| self.is_picture(self.kind(header))) && nal.get(self.header_len()).is_some_and(|byte| byte & 0x80 != 0)
     }
 
     /// Whether decoding can start at this access unit: such a picture with its parameter sets in front.
@@ -130,6 +165,9 @@ impl Standard {
         holds.starts_decoding
     }
 }
+
+/// How far into data `Standard::of` looks: parameter sets come before the picture.
+const HEAD: usize = 512;
 
 /// The largest coded picture taken.
 const MAX_SIDE: u64 = 4096;
@@ -208,6 +246,11 @@ pub fn has_idr_or_sps(data: &[u8]) -> bool {
     has_kind(data, |header| matches!(header & 0x1f, IDR | SPS))
 }
 
+/// The same for H.265, by its video parameter set. No H.264 header looks like it.
+pub fn has_h265_vps(data: &[u8]) -> bool {
+    data.windows(5).any(|w| w == [0, 0, 1, 0x40, 1])
+}
+
 fn has_kind(data: &[u8], wanted: impl Fn(u8) -> bool) -> bool {
     data.windows(4).any(|w| w[..3] == [0, 0, 1] && wanted(w[3]))
 }
@@ -277,6 +320,8 @@ struct SpsInfo {
     depth: u32,
     /// 1 for 4:2:0.
     chroma: u32,
+    /// How many pictures may come before one they are shown after (H.265), None where it isn't read or is cut short.
+    reorder: Option<u32>,
 }
 
 /// What an H.264 sequence parameter set (after its header byte) says about the picture. None when it is cut short or odd.
@@ -337,7 +382,7 @@ fn sps_info(escaped: &[u8]) -> Option<SpsInfo> {
     let width = (u64::from(bits.ue()?) + 1) * 16;
     let height = (u64::from(bits.ue()?) + 1) * 16;
     let frame_only = u64::from(bits.read(1)?);
-    Some(SpsInfo { width, height: height * (2 - frame_only), depth, chroma })
+    Some(SpsInfo { width, height: height * (2 - frame_only), depth, chroma, reorder: None })
 }
 
 /// Reads bits out of NAL unit bytes, dropping the emulation prevention bytes.

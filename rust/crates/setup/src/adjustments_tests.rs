@@ -25,7 +25,7 @@ fn computer(seen: &Seen) -> Computer {
 }
 
 fn items(seen: &Seen) -> Vec<Item> {
-    super::items(&computer(seen), &[("phone".into(), Camera { phone: seen.phone, dynamic_in_use: seen.dynamic_in_use, trimmed: seen.trimmed })], true)
+    super::items(&computer(seen), &[("phone".into(), Camera { phone: seen.phone, dynamic_in_use: seen.dynamic_in_use, trimmed: seen.trimmed, h265_rests: None })], true)
 }
 
 /// The plugin as it is after readings like these from the one camera.
@@ -237,7 +237,7 @@ fn auto_that_follows_the_connection_is_listed_once_it_sends_less_and_not_when_on
 
 #[test]
 fn dynamic_shows_a_lowered_bitrate_and_frame_rate_the_phones_heat_has_no_override() {
-    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat, auto_follows: false };
+    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat, h265_helps: false, auto_follows: false };
     let steady = Seen { dynamic_in_use: true, phone: phone(7.5e6, None, None), ..quiet() };
     assert!(items(&steady).is_empty(), "a little under the peak isn't lowered");
     let lowered = Seen { dynamic_in_use: true, phone: phone(3e6, Some(24), None), ..quiet() };
@@ -274,7 +274,7 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
         effort: EffortSnapshot { heads: true, ..lighter() },
         balance: BalanceSnapshot { on_card: false, ..Default::default() },
         dynamic_in_use: true,
-        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None, auto_follows: false },
+        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None, h265_helps: false, auto_follows: false },
         decoding_slow: true,
         trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }),
         ..Default::default()
@@ -401,6 +401,68 @@ fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch()
     p.on_event(&mut host, &Event::StreamStopped);
     p.on_stats_at(&mut host, &on_card(stream(0)), SECOND);
     assert!(p.rows.is_empty(), "a new stream starts untrimmed");
+}
+
+#[test]
+fn a_phone_kept_off_h265_is_listed_only_where_it_would_help_and_can_try_again() {
+    let (mut p, mut host) = plugin();
+    let polled = |helps: bool| Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"h265_helps": helps}) };
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: "late".into() });
+    p.on_event(&mut host, &polled(false));
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format), "with plenty of bits nothing is missed");
+    p.on_event(&mut host, &polled(true));
+    p.on_stats(&mut host, &stream(0));
+    let row = p.rows.iter().find(|r| r.kind == Kind::Format).expect("listed");
+    assert_eq!(why_of(&row.reason), "The phone's H.265 encoder was too slow");
+    let key = row.key();
+    p.on_ui(&mut host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(key), json!(0)] });
+    assert_eq!(host.events, [Event::H265Again { source_id: "phone".into() }]);
+    // Another phone's trouble isn't this one's, and Always H.264 misses nothing
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: String::new() });
+    p.on_event(&mut host, &Event::H265Rests { source_id: "tablet".into(), why: "card".into() });
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format));
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: "card".into() });
+    host.plugin_configs.insert("setup".into(), json!({"h265": "never"}));
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format));
+}
+
+#[test]
+fn auto_on_slow_wifi_lists_its_lower_bitrate_in_both_formats_beside_a_failed_h265() {
+    let mut host = FakeHost::new();
+    host.running = vec![camera("a", "Desk")];
+    host.focused = Some("a".into());
+    host.plugin_configs.insert("stream_output".into(), json!({"bitrate_mbps": 0}));
+    let mut p = AdjustmentsPlugin::new(Arc::new(NoMedia));
+    p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+    // Light is "h264" whichever of its formats runs
+    let mut listed = |h265: bool| {
+        says(&mut p, &mut host, "a", json!({"codec": "h264", "h265": h265, "h265_helps": true, "bitrate": 2e6, "auto_bitrate": 8e6}));
+        p.on_event(&mut host, &Event::H265Rests { source_id: "a".into(), why: if h265 { String::new() } else { "late".into() } });
+        p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+        p.rows.iter().map(|r| r.kind).collect::<Vec<_>>()
+    };
+    assert_eq!(listed(true), [Kind::Bitrate]);
+    assert_eq!(listed(false), [Kind::Bitrate, Kind::Format]);
+}
+
+#[test]
+fn each_phone_kept_off_h265_tries_again_from_its_own_row() {
+    let (mut p, mut host) = three();
+    p.on_stats_at(&mut host, &calm(), 0);
+    for id in ["b", "c"] {
+        p.on_event(&mut host, &Event::H265Rests { source_id: id.into(), why: "late".into() });
+        says(&mut p, &mut host, id, json!({"h265_helps": id == "b"}));
+    }
+    p.on_stats_at(&mut host, &calm(), SECOND);
+    let rows: Vec<_> = p.rows.iter().filter(|r| r.kind == Kind::Format).map(|r| r.camera.clone()).collect();
+    assert_eq!(rows, [Some("b".to_string())], "not the shown one, and not the one with plenty of bits");
+    let key = p.rows.iter().find(|r| r.kind == Kind::Format).unwrap().key();
+    host.events.clear();
+    p.on_ui(&mut host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(key), json!(0)] });
+    assert_eq!(host.events, [Event::H265Again { source_id: "b".into() }]);
 }
 
 #[test]

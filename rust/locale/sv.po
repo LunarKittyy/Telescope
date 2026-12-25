@@ -356,6 +356,9 @@ msgstr "Fungerar även när en annan app är längst fram"
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "Korrigera alltid objektivförvrängning."
 
@@ -586,6 +589,9 @@ msgstr "Automatiskt"
 
 msgid "Automatic adjustments"
 msgstr "Automatiska justeringar"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "Automatiskt följer det som systemet väljer. Välj ett kort här om systemet väljer fel. Ändringen börjar gälla efter en omstart."
@@ -2651,12 +2657,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "H.264 vid {size} stoppade kameran på den här telefonen"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "H.264 från telefonens hårdvarukodare, med betydligt mindre data än Tung."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "H.264 är inte tillgängligt vid {size} på den här telefonen"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3381,6 +3393,9 @@ msgstr "Lätt"
 msgctxt "camera section"
 msgid "Light"
 msgstr "Ljus"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "Formatet Lätt krävs. Tung skickar hela bilder utan några nyckelbildrutor att arbeta med."
@@ -7888,6 +7903,9 @@ msgstr "Mappsökvägen där foton sparas."
 msgid "The graphics card"
 msgstr "Grafikkortet"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "Grafikkortet är upptaget"
 
@@ -8093,6 +8111,12 @@ msgstr "Det tog för lång tid för telefonen att ta fotot."
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "Telefonens H.264-kodare slutade fungera"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "Telefonens Wi-Fi-signal är svag. Det hjälper mest att flytta den närmare routern eller ansluta en kabel."
@@ -8562,6 +8586,9 @@ msgstr ""
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Den här datorn är inte ansluten till något nätverk just nu. Parkoppla via USB."
+
+msgid "This computer was too slow for H.265"
+msgstr ""
 
 msgid "This counts for every camera."
 msgstr ""
@@ -9184,6 +9211,9 @@ msgstr "Använd zoom"
 msgid "Use {phone} over the cable?"
 msgstr "Vill du använda {phone} via kabeln?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "Använder adb"
 
@@ -9246,6 +9276,9 @@ msgstr "Livfullhet"
 
 msgid "Video"
 msgstr "Video"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "Video pausad medan exponering sker"
@@ -9492,6 +9525,9 @@ msgstr "Vilket skop som ritas i förhandsvisningen."
 
 msgid "Which source to stream from"
 msgstr "Vilken källa att strömma från"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "Åt vilket håll banden går."
@@ -10088,6 +10124,10 @@ msgstr "grafikkort nvidia amd intel integrerat dedikerat bärbar hybrid byt väl
 
 msgid "green"
 msgstr "grön"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "låst dit med flit"
@@ -11728,6 +11768,9 @@ msgstr "∞"
 
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "H.264 från telefonens hårdvarukodare, som i videosamtal."
+
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "H.264 från telefonens hårdvarukodare, med betydligt mindre data än Tung."
 
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. Kräver PyAV på den här datorn (pip install av)."
