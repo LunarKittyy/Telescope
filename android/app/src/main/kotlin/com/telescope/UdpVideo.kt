@@ -158,7 +158,8 @@ class UdpLink {
         val prev = last
         if (prev != null) {
             val more = (r.highest - prev.highest) and U32
-            if (more > U32 / 2) return  // an older report that arrived late
+            // An older report that arrived late, which only its clock tells when nothing came in between
+            if (more > U32 / 2 || (r.clockMs - prev.clockMs) and U32 > U32 / 2) return
             expected += more
             got += (r.received - prev.received) and U32
             bytes += (r.bytes - prev.bytes) and U32
@@ -621,7 +622,7 @@ class UdpVideoClient(
                 val plain = back.open(buf, packet.length) ?: continue
                 lastFeedbackMs = nowMs()
                 peer = from  // the desktop's port as its router sees it
-                handle(plain)
+                try { handle(plain) } catch (e: Exception) { runCatching { android.util.Log.w("UdpVideo", "Couldn't use a message from the desktop", e) } }
             }
         } catch (_: Exception) {}
     }
