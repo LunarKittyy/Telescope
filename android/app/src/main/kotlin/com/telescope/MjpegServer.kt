@@ -262,8 +262,18 @@ class MjpegServer(
         sensorClients.filter { wifi(it.socket) }.forEach { it.close(); sensorClients.remove(it) }
     }
 
-    /** How many computers watch the Light stream; one that changes routes counts once. */
-    fun lightViewers(): Int = (h264Clients.map { it.token } + udpClients.map { it.token }).distinct().size
+    // The computers that said they take H.265, each for as long as it watches
+    private val h265Takers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun lightTokens(): List<String?> = (h264Clients.map { it.token } + udpClients.map { it.token }).distinct()
+
+    /** Whether Light may go out in H.265: one computer watches (on one route or two), and it's the one that said it takes it. */
+    fun h265Taken(): Boolean = lightTokens().singleOrNull()?.let { it in h265Takers } ?: false
+
+    // Its next stream starts in H.264 like any other
+    private fun forgetH265(token: String?) {
+        if (token != null && token !in lightTokens()) h265Takers.remove(token)
+    }
 
     /** Drop H.264 viewers (the encoder is gone); their readers see the end of the stream. */
     fun closeH264Clients() {
@@ -348,6 +358,7 @@ class MjpegServer(
                     if (params == null) {
                         HttpWire.sendError(socket.getOutputStream(), 400, "Bad Request")
                     } else {
+                        if (params["action"] == "h265") HttpWire.bearerToken(request)?.let { if (params["value"] == "1") h265Takers.add(it) else h265Takers.remove(it) }
                         HttpWire.sendJson(socket.getOutputStream(), handleControl(params))
                     }
                 }
@@ -383,6 +394,7 @@ class MjpegServer(
                         requestKeyFrame()        // a decoder can only start at one
                         client.stream()
                         h264Clients.remove(client)
+                        forgetH265(client.token)
                     } finally { streamSlots.release() }
                 }
                 "/v1/video.udp" -> {
@@ -408,7 +420,7 @@ class MjpegServer(
                             onVideoClient(H264Stream.CODEC_H264, HttpWire.bearerToken(request), socket.inetAddress.isLoopbackAddress)
                             requestKeyFrame()  // a decoder can only start at one
                             client.run()
-                        } finally { udpClients.remove(client); client.close() }
+                        } finally { udpClients.remove(client); client.close(); forgetH265(client.token) }
                     } finally { streamSlots.release() }
                 }
                 "/v1/audio", "/v1/audio.udp" -> {

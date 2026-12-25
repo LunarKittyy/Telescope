@@ -601,6 +601,65 @@ class MjpegServerTest {
         }
     }
 
+    /** A server that two computers have paired with. */
+    private fun twoComputers(test: H265Watch.() -> Unit) {
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("new", "old") })
+        server.start()
+        try { H265Watch(server).test() } finally { server.stop() }
+    }
+
+    private inner class H265Watch(private val server: MjpegServer) {
+        fun becomes(taken: Boolean, why: String) {
+            val deadline = System.currentTimeMillis() + 3_000
+            while (server.h265Taken() != taken && System.currentTimeMillis() < deadline) Thread.sleep(5)
+            assertEquals(taken, server.h265Taken(), why)
+        }
+
+        fun watch(token: String) = Socket("127.0.0.1", actualPort(server)).apply {
+            soTimeout = 3_000
+            getOutputStream().write("GET /v1/video.h264 HTTP/1.1\r\nAuthorization: Bearer $token\r\n\r\n".toByteArray())
+            assertTrue(getInputStream().read() >= 0)  // answered, so it counts as a viewer
+        }
+
+        fun leave(socket: Socket) {
+            socket.close()
+            // A viewer that left shows when the next pictures don't reach it
+            repeat(3) { server.sendH264(byteArrayOf(0, 0, 0, 1, 0x65) + H264Stream.AUD, key = true, config = false); Thread.sleep(20) }
+            Thread.sleep(150)
+        }
+
+        fun says(token: String, value: Int) =
+            assertEquals(200, authPost(actualPort(server), "/v1/control", token, """{"action":"h265","value":$value}""").status)
+    }
+
+    @Test
+    fun `H265 goes to one computer that said it takes it, and never to two`() = twoComputers {
+        val first = watch("new")
+        becomes(false, "it hasn't said a thing")
+        says("new", 1)
+        becomes(true, "it takes it")
+        val second = watch("old")
+        becomes(false, "a computer without H.265 watches too")
+        leave(first)
+        becomes(false, "the yes was the other one's")
+        leave(second)
+        val again = watch("new")
+        becomes(false, "a new stream needs a yes of its own")
+        says("new", 1)
+        becomes(true, "it takes it again")
+        says("new", 0)
+        becomes(false, "and then no longer")
+        again.close()
+    }
+
+    @Test
+    fun `a yes to H265 counts only for the computer that said it`() = twoComputers {
+        val old = watch("old")
+        says("new", 1)
+        becomes(false, "the one that watches never said it")
+        old.close()
+    }
+
     @Test
     fun `h264 route requires the token`() {
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })

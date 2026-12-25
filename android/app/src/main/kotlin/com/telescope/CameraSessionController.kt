@@ -114,8 +114,8 @@ class CameraSessionController(
     private val onCodecFailed: () -> Unit = {},
     // Called on the camera thread before the camera is opened: false when something else in the app still holds one
     private val freeCamera: () -> Boolean = { true },
-    // False while more than one computer watches: H.265 is only for one that said it takes it
-    private val oneViewer: () -> Boolean = { true },
+    // Whether every computer that watches said it takes H.265
+    private val h265Taken: () -> Boolean = { true },
 ) {
     companion object {
         private const val TAG = "CameraSessionController"
@@ -1301,7 +1301,7 @@ class CameraSessionController(
     private fun considerH265() {
         if (encoder == null || codec != H264Stream.CODEC_H264) return
         val cap = frameRate?.cap?.takeIf { capInEncoder }
-        when (h265.cameraFrame(IntervalClock.nowMs(), streamWidth, streamHeight, currentPhoneFps, currentBitrate(), cap, oneViewer())) {
+        when (h265.cameraFrame(IntervalClock.nowMs(), streamWidth, streamHeight, currentPhoneFps, currentBitrate(), cap, h265Taken())) {
             H265Choice.Step.STAY -> {}
             H265Choice.Step.TRY -> checkH265()
             H265Choice.Step.BACK -> toH264()

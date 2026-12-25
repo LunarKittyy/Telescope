@@ -71,7 +71,7 @@ class H265Choice {
 
     /**
      * The camera took a frame; what to do now. [capFps]: the rate the encoder drops frames down to, null when it takes them all.
-     * [alone]: only one computer watches, so nobody gets H.265 who didn't say they take it.
+     * [alone]: only one computer watches and it said it takes H.265.
      */
     @Synchronized
     fun cameraFrame(nowMs: Long, width: Int, height: Int, fps: Int, bitrate: Int, capFps: Int?, alone: Boolean): Step {

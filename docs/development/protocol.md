@@ -311,7 +311,7 @@ Only an id in the `cameras` list ends a hold, and none does before the list arri
 
 A Light stream always starts in H.264. While it runs it can change to H.265 and back, on `/v1/video.h264` and `/v1/video.udp`, over the same connection. Each change begins with new parameter sets and a keyframe. From there the SEI and delimiter of a frame packet are the ones of that format (NAL types 39 and 35 in H.265).
 
-- The desktop sends the `h265` control with `1` when its graphics card decodes H.265, **Light format** in Settings is on **Automatic** and no plugin changes the stream's packets. Without that, or with a second computer watching, the phone stays in H.264.
+- The desktop sends the `h265` control with `1` when its graphics card decodes H.265, **Light format** in Settings is on **Automatic** and no plugin changes the stream's packets. The phone counts it for that computer only and forgets it when the computer stops watching. Without it, or with a second computer watching, the phone stays in H.264.
 - The phone changes when the bitrate has been at most half of what Auto gives the size and frame rate for 5 seconds. With more bits the two formats look alike. That covers a slow connection at any size, 4K at 60 fps (Auto stops at 30 Mbps) and a low bitrate picked by hand.
 - First it encodes 12 drawn pictures in H.265 while H.264 carries on. The camera moves over only if they all come out, in order and with parameter sets a decoder can read.
 - H.264 returns when the H.265 encoder stops, drops more than 15% of the frames, puts them out of order or needs over 20 ms (or a frame) more than H.264 did right before. `h265_error` is then `refused`, `stopped`, `silent`, `slow`, `late` or `reorders`.

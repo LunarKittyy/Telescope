@@ -950,7 +950,7 @@ class CameraStreamService : Service() {
             onControlError = { op, error -> recordControlError(op, error) },
             onH264         = { bytes, key, config -> server?.sendH264(bytes, key, config) },
             onCodecFailed  = { server?.closeH264Clients() },
-            oneViewer      = { (server?.lightViewers() ?: 0) <= 1 },
+            h265Taken      = { server?.h265Taken() ?: false },
         )
         controller = ctrl
         ctrl.handoffRunner = { step -> phoneControls.takeIf { controller === ctrl }?.settleExposure(step) ?: step() }
