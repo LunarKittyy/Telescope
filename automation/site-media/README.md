@@ -36,7 +36,7 @@ The site's other clips (setup, pro, lenses, framing, chroma, desk, fun, grading 
 ## You need
 
 - For everything but `pictures.py`, the desktop app built in `rust/` (`cargo build -p telescope-app`), or `TELESCOPE_RS=/path/to/telescope-rs`. Run the scenes headless, never as a window on your desktop.
-- Linux with `bwrap` (bubblewrap) for `pictures.py`.
+- Linux with `bwrap` (bubblewrap) for `pictures.py` and `window_parts.py`.
 - Python 3 with `playwright`, `Pillow`, `numpy` and `opencv-python`, and a Chromium for Playwright (`playwright install chromium`, or `CHROMIUM=/path/to/chromium`).
 - ffmpeg with libx264, libwebp and libaom-av1.
 
@@ -195,6 +195,7 @@ A hand-made picture that shows Telescope also has a line at the end of `pictures
 - `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`, `banner`), the guides' drawings in `docs/`, the shared photos in `common/`, and `fonts/`.
 - `clips/`: the scripts that use the app (`lib.py` has the shared bits) and `encode.sh`.
 - `pictures.py` and `pictures_list.py` make every picture of the desktop app from a release.
+- `window_parts.py` draws the labelled pictures in [Window parts](../../docs/development/window-parts.md).
 - `doc_pictures.py` and `doc_pictures_list.py` cut the pictures of other programs and make the drawings.
 - `howto.py`, `howtos/`, `phone.py` and `phone/` make the how-to clips with their page in `scenes/howto`.
 - `compare.py` and `gallery.py` make the two pages of screens from `scenes/studio`. `app.py` has what they share with `howto.py`.

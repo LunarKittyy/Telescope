@@ -5,7 +5,7 @@
 use crate::motion::{self, Motion};
 use slint_interpreter::{ComponentHandle, ComponentInstance, Value};
 use std::sync::Mutex;
-use telescope_core::host::{Appearance, MotionChoice};
+use telescope_core::host::{Appearance, ContrastChoice, MotionChoice};
 
 static CURRENT: Mutex<Option<Appearance>> = Mutex::new(None);
 
@@ -28,6 +28,15 @@ pub fn motion_of(appearance: &Appearance) -> Motion {
         MotionChoice::Full => Motion::Full,
         MotionChoice::Reduced => Motion::Reduced,
         MotionChoice::Off => Motion::Off,
+    }
+}
+
+/// Whether the contrast is higher with this pick: the system's setting unless the person chose.
+pub fn contrast_of(appearance: &Appearance) -> bool {
+    match appearance.contrast {
+        ContrastChoice::System => crate::contrast::current(),
+        ContrastChoice::On => true,
+        ContrastChoice::Off => false,
     }
 }
 
@@ -54,7 +63,7 @@ pub fn apply_to(ui: &ComponentInstance, appearance: &Appearance) {
     let _ = ui.set_global_property("Theme", "radius", number(appearance.radius()));
     let _ = ui.set_global_property("Theme", "body", number(appearance.body()));
     let _ = ui.set_global_property("Theme", "unit", number(appearance.unit()));
-    let _ = ui.set_global_property("Theme", "contrast", Value::Bool(appearance.contrast));
+    let _ = ui.set_global_property("Theme", "contrast", Value::Bool(contrast_of(appearance)));
     let _ = ui.set_global_property("Tips", "delay", number(f64::from(appearance.tip_delay_ms)));
     let _ = ui.set_global_property("Tips", "warm", Value::Bool(appearance.tip_warm));
     motion::set(ui, motion_of(appearance));
@@ -123,10 +132,18 @@ pub fn keep_still(ui: &ComponentInstance) {
     let_move_after(std::time::Duration::from_millis(300), ui.as_weak());
 }
 
+pub(crate) fn motion_now() -> Motion {
+    motion_of(&current())
+}
+
+pub(crate) fn untold() -> bool {
+    UNTOLD.get()
+}
+
 fn let_move_after(time: std::time::Duration, ui: slint::Weak<ComponentInstance>) {
     slint::Timer::single_shot(time, move || {
         if let Some(ui) = ui.upgrade() {
-            motion::set(&ui, motion_of(&current()));
+            motion::set(&ui, motion_now());
         }
     });
 }

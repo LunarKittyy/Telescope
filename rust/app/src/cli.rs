@@ -213,9 +213,17 @@ fn leave_the_profile() -> std::path::PathBuf {
 }
 
 /// Compiles a start's windows into their files. `words` is nothing for a fresh start's, which a package has beside its program, or the folder
-/// and the cards a running Telescope passes on (shell's next_start.rs).
+/// and the cards a running Telescope passes on (shell's next_start.rs), or `mine` for the main window of this person's next start, which the
+/// updater asks the version it just put in for.
 pub fn save_windows(words: &[String], services: impl FnOnce() -> Arc<Services>) -> Result<(), String> {
     use telescope_shell::saved;
+    if words == ["mine"] {
+        crate::use_own_profile();
+        let cfg = telescope_core::config::ConfigFile::default().load();
+        saved::use_usual_folder();
+        leave_the_profile();
+        return telescope_shell::window::save_own_window(&services(), &cfg);
+    }
     leave_the_profile();
     let cards = match words {
         [] => {
@@ -234,7 +242,7 @@ pub fn save_windows(words: &[String], services: impl FnOnce() -> Arc<Services>) 
             saved::use_folder(Some(folder.into()));
             serde_json::from_str(cards).map_err(|e| format!("These aren't cards: {e}"))?
         }
-        _ => return Err("Usage: telescope-rs save-windows [FOLDER CARDS]".into()),
+        _ => return Err("Usage: telescope-rs save-windows [mine | FOLDER CARDS]".into()),
     };
     telescope_shell::window::save_windows(&services(), &cards)
 }

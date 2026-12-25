@@ -5,6 +5,7 @@ use crate::config::clamped_int;
 use crate::event::Event;
 use crate::host::Host;
 use crate::i18n::tr;
+use crate::plugin::Switched;
 use crate::settings::{off_default, reset_config, SettingSpec};
 use crate::ui::{ActionSpec, CardSpec, SettingsSection, SlintSource, UiEvent, UiSpec};
 use serde::Deserialize;
@@ -346,6 +347,41 @@ impl Controls {
     /// Where a slider is, in its own steps.
     pub fn number(&self, key: &str) -> i64 {
         self.get(key).as_i64().unwrap_or_else(|| panic!("{key} of {} isn't a slider", self.plugin))
+    }
+
+    /// Whether the switch in the card's header is on. None without one.
+    pub fn header_switch(&self) -> Option<bool> {
+        self.controls.iter().find(|c| c.header && c.page == 0).map(|c| self.on(&c.key))
+    }
+
+    /// Flips the header's switch as a click on it would: the control that changed.
+    pub fn set_header_switch(&mut self, host: &mut dyn Host, on: bool) -> Option<String> {
+        let key = self.controls.iter().find(|c| c.header && c.page == 0)?.key.clone();
+        self.moved(host, &key, json!(on))
+    }
+
+    /// Whether any of these is on, and what they're all set to: a switch or a button that is lit, a choice that isn't on its first option. For a card
+    /// that has several switches and one place in the list of what's on.
+    pub fn any_on(&self, keys: &[&str]) -> Switched {
+        let on = keys.iter().any(|key| self.values[*key] != self.off(key));
+        Switched::from(on).set_to(Value::Object(keys.iter().map(|key| (key.to_string(), self.values[*key].clone())).collect()))
+    }
+
+    /// Turns these off together, or puts them back to what `any_on` said they `was`.
+    pub fn set_any_on(&mut self, host: &mut dyn Host, keys: &[&str], on: bool, was: &Value) {
+        for key in keys {
+            if let Some(value) = if on { was.get(key).cloned() } else { Some(self.off(key)) } {
+                self.set(key, value);
+            }
+        }
+        self.changed(host, ALL);
+    }
+
+    fn off(&self, key: &str) -> Value {
+        match self.of(key).map(|c| &c.kind) {
+            Some(Kind::Choice(options)) => json!(options[0].0),
+            _ => json!(false),
+        }
     }
 
     /// The saved value of what's picked.
@@ -718,7 +754,7 @@ pub fn quote(text: &str) -> String {
 }
 
 /// English text as a translated .slint string. @tr has a meaning of its own for braces, so a text with one is shown as it is.
-fn text(english: &str) -> String {
+pub fn text(english: &str) -> String {
     if english.is_empty() || english.contains(['{', '}']) { quote(english) } else { format!("@tr({})", quote(english)) }
 }
 

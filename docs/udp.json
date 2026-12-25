@@ -1,0 +1,7 @@
+{
+  "about": "Datagrams of the UDP video before encryption. UdpFixtureTest.kt and the desktop's udp.rs check it.",
+  "max_payload": 1100,
+  "header": 9,
+  "report": {"bytes": "040000005a000000640001e240000013880000000701f40003", "received": 90, "highest": 100, "video_bytes": 123456, "clock_ms": 5000, "frame": 7, "since_ms": 500, "gave_up": 3},
+  "frame": {"seq": 258, "key": true, "first_byte": 170, "first_length": 1100, "rest": "010203", "headers": ["000001020000000201", "000001020001000201"]}
+}

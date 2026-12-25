@@ -6,6 +6,8 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+# A crate of its own only so that builds for development and tests can optimise it: it runs for most pictures
+telescope-person-net.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 log.workspace = true
@@ -13,6 +15,8 @@ base64.workspace = true
 # socket.rs's waits
 polling.workspace = true
 socket2.workspace = true
+# lan.rs
+mdns-sd.workspace = true
 chrono.workspace = true
 ab_glyph = "0.2"
 harfrust = "0.12"
@@ -57,7 +61,10 @@ windows = { version = "0.62", features = ["Foundation_Collections", "System_User
 
 [features]
 # Lets a test of another crate run the avx2_too functions on their plain loops (see image::scalar_switch)
-scalar-switch = []
+scalar-switch = ["telescope-person-net/scalar-switch"]
+
+[dev-dependencies]
+telescope-person-net = { workspace = true, features = ["scalar-switch"] }
 
 [lints]
 workspace = true

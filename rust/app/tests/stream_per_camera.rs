@@ -674,7 +674,7 @@ fn cut_out_behind_the_panels(name: &str, place: Place) {
         // the person, then the room beside them
         (picture.data[h / 3 * w + w / 4], picture.data[h / 3 * w + w * 3 / 4])
     };
-    let one_picture = |on: bool| ui(&r, "composite", "card", "switch-toggled-by-hand", vec![json!(on)]);
+    let one_picture = |on: bool| ui(&r, "composite", "editor", if on { "put-on" } else { "take-off" }, vec![]);
     assert_eq!(out(true, false), (200, 200), "Background is off and nothing asks for a cut-out");
     one_picture(true);
     // Before the other camera has sent anything, and with both
@@ -690,17 +690,23 @@ fn cut_out_behind_the_panels(name: &str, place: Place) {
     r.pump();
 }
 
-/// The app's own drawn portrait moved `by` pixels to the side, with which of its pixels are the person's (255) and the room's (0).
-fn drawn_person(by: usize) -> (Frame, Vec<u8>) {
+/// The app's own drawn portrait, with which of its pixels are the person's (255) and the room's (0).
+fn drawn_person() -> (Frame, Vec<u8>) {
     let (w, h) = (1920, 1080);
     let (scene, mask) = telescope_effects::peek::sample_scene(w, h);
-    let from = |i: usize| i / w * w + (i % w).saturating_sub(by);
-    let rgb: Vec<u8> = (0..w * h).flat_map(|i| scene.data[from(i) * 3..][..3].to_vec()).collect();
     let mut data = vec![0; PixelFormat::I420.size(w as u32, h as u32)];
-    telescope_core::image::rgb_to_420(&rgb, w, h, &mut data, false);
-    let mut frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
-    frame.time_ns = telescope_core::time::monotonic_ns();
-    (frame, (0..w * h).map(|i| mask.data[from(i)]).collect())
+    telescope_core::image::rgb_to_420(&scene.data, w, h, &mut data, false);
+    (Frame::new(w as u32, h as u32, PixelFormat::I420, data), mask.data.to_vec())
+}
+
+/// A picture `w` wide moved `by` pixels to the side, with its first column in what that leaves open.
+fn moved(plane: &[u8], w: usize, by: usize) -> Vec<u8> {
+    let mut out = plane.to_vec();
+    for (to, from) in out.chunks_exact_mut(w).zip(plane.chunks_exact(w)) {
+        to[..by].fill(from[0]);
+        to[by..].copy_from_slice(&from[..w - by]);
+    }
+    out
 }
 
 /// The normal cutout, which looks for the person itself: they are there and their room isn't, from the first frame on.
@@ -710,12 +716,16 @@ fn normal_cut_out_behind_the_panels(name: &str, place: Place) {
     second(&r);
     let tiles = vec![Tile { cut_out: true, ..Tile::boxed("pixel", "Pixel", 0.0, 0.0, 1.0, 1.0) }, Tile::boxed("oneplus", "OnePlus", 0.9, 0.9, 0.1, 0.1)];
     r.configure("composite", json!({"on": false, "layout": layout_dict(&Layout { background: "#000000".into(), ..Layout::of(tiles) })}));
-    ui(&r, "composite", "card", "switch-toggled-by-hand", vec![json!(true)]);
+    ui(&r, "composite", "editor", "put-on", vec![]);
     let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
     pipeline.set_steps(std::mem::take(&mut *r.worker(0).staged.lock().unwrap()));
+    let (drawn, person_in) = drawn_person();
+    let (w, h) = (drawn.width as usize, drawn.height as usize);
     for number in 0..6 {
-        let (frame, mask) = drawn_person(number * 48);
-        let (w, h) = (frame.width as usize, frame.height as usize);
+        let (by, (luma, chroma)) = (number * 48, drawn.data.split_at(w * h));
+        let mut frame = Frame::new(drawn.width, drawn.height, PixelFormat::I420, [moved(luma, w, by), moved(chroma, w / 2, by / 2)].concat());
+        frame.time_ns = telescope_core::time::monotonic_ns();
+        let mask = moved(&person_in, w, by);
         r.worker(1).slot().publish(frame.clone());
         let picture = pipeline.process(frame.clone(), &Watched(false));
         assert_eq!((picture.width as usize, picture.height as usize), (w, h));

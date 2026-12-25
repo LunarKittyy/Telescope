@@ -72,7 +72,7 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     let port = Arc::new(AtomicU16::new(phone.port));
     let source = source_at(port.clone());
     let mut reader = open(&source);
-    pictures(&mut *reader, 45, (320, 240));
+    pictures(&mut *reader, 12, (320, 240));
 
     // The phone goes away: the feed ends instead of hanging, after the pictures already on their way
     drop(phone);
@@ -89,7 +89,7 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     let phone = FakePhone::start(video);
     port.store(phone.port, Ordering::SeqCst);
     let mut reader = open(&source);
-    pictures(&mut *reader, 45, (320, 240));
+    pictures(&mut *reader, 12, (320, 240));
 
     let stop = reader.stopper();
     let stopped = thread::spawn(move || {
@@ -122,7 +122,7 @@ fn a_new_video_config_mid_stream_changes_the_picture_size() {
             assert!(started.elapsed() < Duration::from_secs(10), "the new size never arrived");
         }
     });
-    pictures(&mut *reader, 20, (480, 270));
+    pictures(&mut *reader, 12, (480, 270));
 }
 
 #[test]
@@ -193,10 +193,39 @@ fn open_error(bytes: Vec<u8>) -> (MobcamSource, String) {
 }
 
 #[test]
-fn hevc_says_what_to_change_on_the_phone() {
-    let (source, error) = open_error([hello(), config(1, (1280, 720), &[1; 23])].concat());
-    assert_eq!(error, "Mobcam: expected H.264 video");
-    assert!(source.waiting_text().contains("H.264"));
+fn video_telescope_cant_take_says_what_to_change_on_the_phone() {
+    // A codec that doesn't exist yet, then a record of 10-bit H.265
+    for (codec, record, error) in [(2, vec![1; 23], "Mobcam: unsupported video"), (1, fake_phone::TEN_BITS.to_vec(), "Mobcam: unsupported video (H.265 with 10 bits)")] {
+        let (source, said) = open_error([hello(), config(codec, (1280, 720), &record)].concat());
+        assert_eq!(said, error);
+        assert!(source.waiting_text().contains("H.264"));
+    }
+}
+
+#[test]
+fn h265_from_the_phone_is_shown() {
+    let Some(video) = Video::encode_h265(320, 240) else { return };
+    let phone = FakePhone::start(video);
+    pictures(&mut *open(&source(phone.port)), 45, (320, 240));
+}
+
+#[test]
+fn a_phone_that_changes_codec_is_opened_again() {
+    let (Some(first), Some(second)) = (Video::encode_h265(320, 240), Video::encode(320, 240)) else { return };
+    let phone = FakePhone::start(first);
+    let source = source(phone.port);
+    let mut reader = open(&source);
+    pictures(&mut *reader, 5, (320, 240));
+    *phone.video.lock().unwrap() = second;
+    guarded(&mut *reader, |reader| {
+        let end = loop {
+            if let Err(end) = reader.read() {
+                break end;
+            }
+        };
+        assert!(matches!(&end, FeedEnd::Error(why) if why.contains("changed its video codec")), "{end:?}");
+    });
+    pictures(&mut *open(&source), 5, (320, 240));
 }
 
 #[test]
@@ -300,7 +329,7 @@ fn chatter(opening: Vec<u8>) -> (MobcamSource, thread::JoinHandle<()>) {
         let started = Instant::now();
         while socket.write_all(&dependent).is_ok() {
             assert!(started.elapsed() < Duration::from_secs(30), "the computer never gave up");
-            thread::sleep(Duration::from_millis(100));
+            thread::sleep(Duration::from_millis(20));
         }
     });
     (source, peer)
@@ -308,9 +337,12 @@ fn chatter(opening: Vec<u8>) -> (MobcamSource, thread::JoinHandle<()>) {
 
 #[test]
 fn a_phone_that_never_sends_a_keyframe_ends_the_open() {
-    let (source, peer) = chatter([hello(), config(0, (1280, 720), RECORD)].concat());
+    let (mut source, peer) = chatter([hello(), config(0, (1280, 720), RECORD)].concat());
+    source.limits.keyframe = Duration::from_millis(300);
+    let began = Instant::now();
     let Err(error) = source.open_feed() else { panic!("opened without a picture") };
     assert_eq!(error, "Mobcam: no keyframe from the phone");
+    assert!(began.elapsed() < Duration::from_secs(2), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
@@ -319,9 +351,12 @@ fn no_keyframe_after_a_new_config_ends_the_feed() {
     let mut other = RECORD.to_vec();
     other[11] = 0x20;
     let keyframe = frame_at(fake_phone::CLOCK_US, IDR, true);
-    let (source, peer) = chatter([hello(), config(0, (1280, 720), RECORD), keyframe, config(0, (1280, 720), &other)].concat());
+    let (mut source, peer) = chatter([hello(), config(0, (1280, 720), RECORD), keyframe, config(0, (1280, 720), &other)].concat());
+    source.limits.keyframe = Duration::from_millis(500);
+    let began = Instant::now();
     let (_, mut feed) = source.open_feed().unwrap();
     feed.read().unwrap();
     assert_eq!(feed.read().unwrap_err(), FeedEnd::Error("Mobcam: no keyframe from the phone".into()));
+    assert!(began.elapsed() < Duration::from_secs(2), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }

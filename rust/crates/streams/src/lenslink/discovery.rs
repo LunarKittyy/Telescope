@@ -5,6 +5,7 @@ use mdns_sd::{RecvTimeoutError, ServiceDaemon, ServiceEvent};
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
+use telescope_core::lan::{self, Listening};
 use telescope_core::media::OpenStop;
 use telescope_core::names::clean_name;
 
@@ -27,40 +28,20 @@ pub fn find(open: &OpenStop, wait: Duration, settle: Duration) -> Vec<Found> {
 }
 
 /// Watches for announcements until dropped, calling `changed` with every phone there is now whenever that changes.
-/// Its thread sleeps until the network says something.
-pub fn watch(changed: impl FnMut(&[Found]) + Send + 'static) -> Option<Watcher> {
-    watch_type(SERVICE_TYPE, changed)
-}
-
-pub struct Watcher {
-    daemon: ServiceDaemon,
-}
-
-impl Drop for Watcher {
-    fn drop(&mut self) {
-        // Ends the browse's channel, which wakes the thread for the last time
-        let _ = self.daemon.shutdown();
-    }
-}
-
-fn watch_type(service_type: &'static str, mut changed: impl FnMut(&[Found]) + Send + 'static) -> Option<Watcher> {
-    let daemon = ServiceDaemon::new().ok()?;
-    let events = daemon.browse(service_type).ok()?;
-    std::thread::spawn(move || {
-        let mut phones: BTreeMap<String, Found> = BTreeMap::new();
-        while let Ok(event) = events.recv() {
-            let moved = match event {
-                ServiceEvent::ServiceResolved(info) => announced(info.get_fullname(), info.get_addresses().iter().map(mdns_sd::ScopedIp::to_ip_addr))
-                    .is_some_and(|phone| remember(&mut phones, info.get_fullname(), phone)),
-                ServiceEvent::ServiceRemoved(_, fullname) => phones.remove(&fullname).is_some(),
-                _ => false,
-            };
-            if moved {
-                changed(&phones.values().cloned().collect::<Vec<_>>());
-            }
+pub fn watch(mut changed: impl FnMut(&[Found]) + Send + 'static) -> Option<Listening> {
+    let mut phones: BTreeMap<String, Found> = BTreeMap::new();
+    lan::listen(SERVICE_TYPE, move |event| {
+        let moved = match event {
+            Some(ServiceEvent::ServiceResolved(info)) => announced(info.get_fullname(), info.get_addresses().iter().map(mdns_sd::ScopedIp::to_ip_addr))
+                .is_some_and(|phone| remember(&mut phones, info.get_fullname(), phone)),
+            Some(ServiceEvent::ServiceRemoved(_, fullname)) => phones.remove(&fullname).is_some(),
+            Some(_) => false,
+            None => !std::mem::take(&mut phones).is_empty(),
+        };
+        if moved {
+            changed(&phones.values().cloned().collect::<Vec<_>>());
         }
-    });
-    Some(Watcher { daemon })
+    })
 }
 
 /// Keeps a phone and says whether the list changed. A new phone is dropped when the list is full.
@@ -163,17 +144,6 @@ mod tests {
     fn an_announcement_without_a_usable_address_is_left_out() {
         assert_eq!(announced("a._lenslink._tcp.local.", []), None);
         assert_eq!(announced("a._lenslink._tcp.local.", [IpAddr::from([127, 0, 0, 1]), IpAddr::from([0, 0, 0, 0])]), None);
-    }
-
-    #[test]
-    fn dropping_the_watcher_ends_its_thread() {
-        let (alive, ended) = std::sync::mpsc::channel::<()>();
-        let Some(watcher) = watch(move |_| {
-            let _ = &alive;
-        }) else { return };
-        drop(watcher);
-        // The thread holds the callback, so its sender goes when the thread does
-        assert_eq!(ended.recv_timeout(Duration::from_secs(5)), Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
     }
 
     #[test]

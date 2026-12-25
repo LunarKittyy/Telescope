@@ -10,10 +10,12 @@ export global Spoken {
     // What was said last, for the Voice of each window: two places, so a second thing doesn't take the place of the first
     out property <[string]> said: ["", ""];
     out property <[string]> said-at-once: ["", ""];
+    // Set by the app while it builds a hidden window again: what comes back with it isn't news
+    in property <bool> quiet;
     property <int> next;
     // Has a screen reader say this wherever the focus is; at once in place of waiting for what is being read when something went wrong
     public function say(text: string, urgent: bool) {
-        if (text == "" || text == said[0] || text == said[1] || text == said-at-once[0] || text == said-at-once[1]) { return; }
+        if (quiet || text == "" || text == said[0] || text == said[1] || text == said-at-once[0] || text == said-at-once[1]) { return; }
         next = 1 - next;
         if (urgent) { said-at-once[next] = text; } else { said[next] = text; }
     }

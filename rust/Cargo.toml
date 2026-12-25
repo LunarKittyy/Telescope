@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "app",
     "crates/core",
+    "crates/person-net",
     "crates/ui-kit",
     "crates/link",
     "crates/media",
@@ -30,6 +31,7 @@ publish = false
 # One place for versions, so two crates never pull in two copies of the same thing
 [workspace.dependencies]
 telescope-core = { path = "crates/core" }
+telescope-person-net = { path = "crates/person-net" }
 telescope-ui-kit = { path = "crates/ui-kit" }
 telescope-link = { path = "crates/link" }
 telescope-media = { path = "crates/media" }
@@ -74,7 +76,7 @@ slint = { version = "1.18", default-features = false, features = ["std", "compat
 mlua = { version = "0.12", features = ["lua54", "vendored", "send", "serialize"] }
 # lzma: the vision and matting packs are LZMA zips (tools/build_vision_pack.py), and older packs are deflate, so both are read
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "lzma"] }
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
 # Unpacking the Linux update's .tar.gz, on the same zlib as zip
 tar = { version = "0.4", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
@@ -112,6 +114,8 @@ i-slint-core = { path = "vendor/i-slint-core" }
 accesskit_unix = { path = "vendor/accesskit_unix" }
 # Linux screen readers get no value from a slider with a unit in it, nor from a list: see vendor/accesskit_atspi_common/PATCH.txt
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
+# The search for phones finds nothing new after a busy moment on the network: see vendor/mdns-sd/PATCH.txt
+mdns-sd = { path = "vendor/mdns-sd" }
 
 [profile.release]
 opt-level = 3
@@ -173,27 +177,29 @@ opt-level = "s"
 # Panics and backtraces keep their line numbers. For a debugger's variables: CARGO_PROFILE_DEV_DEBUG=2
 [profile.dev]
 debug = "line-tables-only"
+# Otherwise each optimised crate is optimised a second time across its own pieces, a quarter of its build time for tests that run no faster
+lto = "off"
 
-# Window tests spend about half their time drawing and laying out in Slint, font and image crates, which run much faster a little optimised
+# Window tests spend most of their time in Slint, font and image crates. CI keeps these built, so only a new version costs the time to optimise it
 [profile.dev.package."*"]
-opt-level = 1
+opt-level = 2
 debug = false
+# In one piece they are faster without that second pass, and quicker to build
+codegen-units = 1
 
 # The tests that steer the picture through thousands of frames take minutes unoptimised
 [profile.dev.package.telescope-shell]
 opt-level = 1
 
-# Every test window goes through Slint's compiler, and unoptimised it spends over a second on each one
+# Many test windows go through Slint's compiler, which takes seconds for each and gets by without its own debug checks, as in a release
 [profile.dev.package.i-slint-compiler]
-opt-level = 2
+opt-level = 3
+debug-assertions = false
+overflow-checks = false
 [profile.dev.package.rowan]
-opt-level = 2
-[profile.dev.package.i-slint-common]
-opt-level = 2
-[profile.dev.package.slint-interpreter]
-opt-level = 2
-[profile.dev.package.i-slint-core]
-opt-level = 2
+opt-level = 3
+debug-assertions = false
+overflow-checks = false
 
 # The pattern matcher plugins use counts its steps, and unoptimised the tests that wear it out take seconds
 [profile.dev.package.telescope-plugin-host]
@@ -202,6 +208,14 @@ opt-level = 2
 # The bubbles' pictures and the framing maths run on the UI thread in a dev build, and unoptimised they are tens of milliseconds
 [profile.dev.package.telescope-effects]
 opt-level = 2
+
+# The person model takes half a second a picture unoptimised, and a second to build
+[profile.dev.package.telescope-person-net]
+opt-level = 2
+
+# Its slowest tests play twenty minutes of sound sample by sample
+[profile.dev.package.telescope-audio]
+opt-level = 1
 
 # The BT.709 conversion runs on every frame of an HD stream, and unoptimised (with overflow checks) it takes tens of milliseconds
 [profile.dev.package.telescope-media]

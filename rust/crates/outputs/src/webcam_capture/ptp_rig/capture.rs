@@ -120,15 +120,14 @@ impl PtpCamera {
     }
 
     /// Starts a photo that goes to the camera's memory, so no card is needed.
-    fn nikon_trigger(&mut self, until: Instant) -> Result<(), Incomplete> {
+    pub(super) fn nikon_trigger(&mut self, until: Instant) -> Result<(), Incomplete> {
         if !self.info.supports(NIKON_CAPTURE_TO_MEMORY) {
             return Err(Incomplete::from("this camera can't be triggered from the computer"));
         }
         if self.info.properties.contains(&NIKON_RECORDING_MEDIA) {
             let _ = self.set_raw(NIKON_RECORDING_MEDIA, 1);
         }
-        // Whatever the camera said before this photo isn't about it
-        self.nikon_events();
+        self.drop_old_photos();
         self.trigger(NIKON_CAPTURE_TO_MEMORY, &[NIKON_ANY_STORAGE])?;
         // The shutter and the processing keep the camera busy until it is ready again, which a long exposure stretches
         self.busy_until(NIKON_DEVICE_READY, &[], until).map_err(Incomplete::from)
@@ -173,7 +172,7 @@ impl PtpCamera {
     }
 
     /// Presses Canon's shutter button, with the picture sent to the computer, and lets go of it whatever happened.
-    fn canon_trigger(&mut self) -> Result<(), String> {
+    pub(super) fn canon_trigger(&mut self) -> Result<(), String> {
         if !self.info.supports(CANON_REMOTE_RELEASE_ON) {
             return Err("this camera can't be triggered from the computer".into());
         }
@@ -181,7 +180,7 @@ impl PtpCamera {
             let _ = self.canon_set(CANON_CAPTURE_DESTINATION as u32, CANON_TO_COMPUTER);
         }
         self.read_canon_events();
-        self.canon_added.clear();
+        self.drop_old_photos();
         // The buttons that went down, which are the ones to bring up
         let mut down: Vec<u32> = Vec::new();
         let pressed = if is_eos_m(&self.info.model) {
@@ -295,6 +294,29 @@ impl PtpCamera {
             data.extend_from_slice(&piece);
         }
         Ok(data)
+    }
+
+    /// Whatever the camera said so far isn't about the next photo. A picture it still holds in its memory, from a Telescope that was killed before
+    /// it came, is let go of; a file on the card is left alone.
+    pub(super) fn drop_old_photos(&mut self) {
+        match self.maker {
+            Maker::Canon => {
+                for (handle, _, offered) in std::mem::take(&mut self.canon_added) {
+                    if offered {
+                        let _ = self.t.transact(CANON_TRANSFER_COMPLETE, &[handle], None);
+                    }
+                }
+            }
+            Maker::Nikon => {
+                for (code, param) in self.nikon_events() {
+                    if code == NIKON_EVENT_OBJECT_IN_MEMORY {
+                        self.nikon_memory.push(if param == 0 { NIKON_MEMORY_HANDLE } else { param });
+                    }
+                }
+                self.nikon_release();
+            }
+            Maker::Other => {}
+        }
     }
 
     /// Lets go of the pictures a Nikon camera holds in its memory for this photo: the standard delete, and Nikon's own for a camera that

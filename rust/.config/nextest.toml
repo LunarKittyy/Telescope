@@ -38,13 +38,37 @@ slow-timeout = { period = "15s", terminate-after = 2 }
 # The compositor draws on several threads and is timed against a single-threaded yardstick, so other tests sharing the cores skew the ratio: it gets the whole machine
 [[profile.default.overrides]]
 filter = "test(four_1080p_streams_draw_quickly)"
-threads-required = "num-cpus"
+threads-required = "num-test-threads"
 
-# The slowest tests (a minute or more each on a CI runner) start first, so a run doesn't end on one of them alone
+# The slowest tests start first, so a sharded run doesn't end on one of them alone
 [[profile.default.overrides]]
-filter = "binary(all) & test(/^(adjustments_shots|appearance_render|plugin_removal|view_hand_over|specimen)::/)"
+filter = """
+(binary(all) & test(/^(adjustments_shots|appearance_render|plugin_removal|scenes_by_keyboard|view_hand_over|specimen)::/))
+| test(/(someone_filmed_by_a_turned_phone|photos_are_read_merged|mjpeg_same|the_model_looks_less_often|contrast_on_the_card|black_and_white_on_the_card|moving_the_sliders_never_flashes|the_game_boy_with_two_pixels|the_1998_webcam|frames_for_the_camera_fit|every_box_is_where_it_is|every_yuv_value_converts|sound_tests)/)
+"""
 priority = 50
 
-# What CI runs: the same, plus how long each test took
+# What CI runs: the same, plus how long each test took. A runner has 4 cores and a test takes 3 of the 12 places, so 4 run at once. One that mostly waits on the real clock takes a single place
+# and doesn't keep a core from the others. rust-macos.yml says 9, for its 3 cores
+[profile.ci]
+test-threads = 12
+
 [profile.ci.junit]
 path = "junit.xml"
+
+[[profile.ci.overrides]]
+filter = """
+(package(telescope-shell) & test(/^worker::tests::/)) | (package(telescope-streams) & test(/^(mobcam|lenslink)::/))
+| (package(telescope-link) & test(/^(udp|https|phone_client)::tests::/)) | binary(network_streams)
+| (package(telescope-app) & test(/^(stream_sound|idle_redraws)::/))
+"""
+threads-required = 1
+
+# These wait at least half of the time, for whatever a scene's plugins started on their threads or for the window to settle
+[[profile.ci.overrides]]
+filter = "test(/^scenes_by_keyboard::every_kind/) | (package(telescope-app) & test(/^(adjustments_shots|whats_on)::/))"
+threads-required = 2
+
+[[profile.ci.overrides]]
+filter = "not test(four_1080p_streams_draw_quickly)"
+threads-required = 3

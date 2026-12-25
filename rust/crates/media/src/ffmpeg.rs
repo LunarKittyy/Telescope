@@ -3,10 +3,12 @@
 use ffmpeg_sys_next as ff;
 use std::ffi::c_int;
 use std::ptr;
+use crate::card_wait;
 use crate::picture::{exif_orientation, kind, oriented, Kind};
 use crate::transfers;
 use crate::yuv;
 use telescope_core::frame::{Frame, PixelFormat};
+use telescope_core::h264::Standard;
 use telescope_core::time::{monotonic_ns, span};
 
 /// The decoder kind whose pictures can stay on the card, and the module that shares them with the frame steps' device.
@@ -80,6 +82,8 @@ pub enum Forced {
     Blank,
     /// Packets go in and nothing comes out.
     Silent,
+    /// The card doesn't finish a picture.
+    Stuck,
 }
 
 impl Forced {
@@ -98,11 +102,15 @@ impl Forced {
             "empty" => Forced::Empty,
             "blank" => Forced::Blank,
             "silent" => Forced::Silent,
+            "stuck" => Forced::Stuck,
             _ => return None,
         };
         Some((kind, after.parse().ok()?))
     }
 }
+
+/// What the log says when the card doesn't finish a picture.
+const STUCK: &str = "the card's decoder got stuck";
 
 /// Why decoding a piece of the stream went wrong.
 #[derive(Debug, PartialEq, Eq)]
@@ -155,10 +163,10 @@ pub(crate) struct Threads {
     pub whole_frames: bool,
 }
 
-/// Slice threads for software H.264: a stream of several slices a picture decodes up to this many times faster (4K in 4 slices: 13 ms
+/// Slice threads for software H.264 and H.265 (measured with H.264): a stream of several slices a picture decodes up to this many times faster (4K in 4 slices: 13 ms
 /// with one thread, 8.5 with 2, 6.8 with 4, no better with 8), one slice goes the same speed with any. Whole-picture threads would
 /// decode single-slice streams faster too, but each one holds back a picture, so they stay off.
-fn software_h264_threads() -> Threads {
+fn software_threads() -> Threads {
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     Threads { count: cores.clamp(1, 4) as i32, whole_frames: false }
 }
@@ -210,7 +218,7 @@ unsafe fn copy_uncached(to: *mut ff::AVFrame, from: *const ff::AVFrame) -> i32 {
     0
 }
 
-/// One libavcodec decoder with its parser (for H.264) and buffers.
+/// One libavcodec decoder with its parser (for H.264 and H.265) and buffers.
 pub struct Codec {
     ctx: *mut ff::AVCodecContext,
     parser: *mut ff::AVCodecParserContext,
@@ -244,6 +252,9 @@ pub struct Codec {
     /// Tests: how long each decode call and each copy off the card seem to take on the speed check's clock.
     #[cfg(test)]
     pub delays: (std::time::Duration, std::time::Duration),
+    /// The last picture the card was given that nobody took.
+    #[cfg(target_os = "linux")]
+    unseen: Option<card_wait::Picture>,
     // A JPEG decoder: JFIF pictures are always full range BT.601, whatever the frame says (OpenCV decodes them so)
     jpeg: bool,
     converter: yuv::Converter,
@@ -291,7 +302,23 @@ unsafe impl Send for Codec {}
 impl Codec {
     /// H.264 with low delay, in software (two slice threads) or on hw with no software fallback.
     pub fn h264(hw: Option<Hw>) -> Result<Codec, String> {
-        Codec::open(ff::AVCodecID::AV_CODEC_ID_H264, hw, true)
+        Codec::video(Standard::H264, hw)
+    }
+
+    /// H.264 or H.265, as h264() has it.
+    pub fn video(standard: Standard, hw: Option<Hw>) -> Result<Codec, String> {
+        let id = match standard {
+            Standard::H264 => ff::AVCodecID::AV_CODEC_ID_H264,
+            Standard::H265 => ff::AVCodecID::AV_CODEC_ID_HEVC,
+        };
+        Codec::open(id, hw, true)
+    }
+
+    /// Which of the two video() opened it for.
+    pub fn standard(&self) -> Standard {
+        // SAFETY: the context is live, and the id is read as C's int
+        let id = unsafe { ptr::addr_of!((*self.ctx).codec_id).cast::<c_int>().read() };
+        if id == ff::AVCodecID::AV_CODEC_ID_HEVC as c_int { Standard::H265 } else { Standard::H264 }
     }
 
     /// Tests: copy pictures off the card the way FFmpeg does.
@@ -343,7 +370,7 @@ impl Codec {
     }
 
     fn open(id: ff::AVCodecID, hw: Option<Hw>, parse: bool) -> Result<Codec, String> {
-        Codec::open_threaded(id, hw, parse, software_h264_threads())
+        Codec::open_threaded(id, hw, parse, software_threads())
     }
 
     /// Software H.264 as a bench or test wants it: this many threads, slice threading (low delay) or whole-frame threading.
@@ -375,6 +402,8 @@ impl Codec {
                 mapping: false,
                 tags: None,
                 damaged: false,
+                #[cfg(target_os = "linux")]
+                unseen: None,
                 #[cfg(test)]
                 copy_ns: None,
                 #[cfg(test)]
@@ -414,6 +443,13 @@ impl Codec {
             }
             match hw {
                 Some(h) => {
+                    if card_wait::lost() {
+                        return Err(STUCK.into());
+                    }
+                    #[cfg(target_os = "linux")]
+                    if h == Hw::Vaapi {
+                        card_wait::keep_running();
+                    }
                     // On Windows D3D11VA opens the card the frame steps picked (by its DXGI adapter number), not Windows' default one
                     #[cfg(all(windows, ffmpeg))]
                     let (chosen, found) = if h == Hw::D3d11va {
@@ -480,7 +516,7 @@ impl Codec {
         }
     }
 
-    /// Splits stream bytes into access units (H.264), calling unit for each one the parser finishes.
+    /// Splits stream bytes into access units (H.264 or H.265), calling unit for each one the parser finishes.
     pub fn parse(&mut self, data: &[u8], mut unit: impl FnMut(&mut Codec, &[u8])) {
         // Only a codec opened with a parser can split anything; the others have none to call
         if self.parser.is_null() {
@@ -558,7 +594,30 @@ impl Codec {
     /// Lets go of the picture decode_newest kept.
     pub fn drop_newest(&mut self) {
         // SAFETY: held is this codec's own frame
-        unsafe { ff::av_frame_unref(self.held) }
+        unsafe {
+            #[cfg(target_os = "linux")]
+            if !(*self.held).buf[0].is_null() && Hw::from_pixel_format((*self.held).format) == Some(Hw::Vaapi) {
+                self.unseen = Some(card_wait::Picture::of(&*self.held));
+            }
+            ff::av_frame_unref(self.held)
+        }
+    }
+
+    /// Waits until the card is done with a picture. One that is stuck on it is given up on.
+    ///
+    /// # Safety
+    /// picture is a live decoded frame.
+    unsafe fn finish(&self, picture: *const ff::AVFrame) -> Result<(), Fault> {
+        if self.forced_now() == Some(Forced::Stuck) {
+            card_wait::set_lost();
+            return Err(Fault::Broken(STUCK.into()));
+        }
+        #[cfg(target_os = "linux")]
+        if Hw::from_pixel_format((*picture).format) == Some(Hw::Vaapi) && card_wait::Picture::of(&*picture).finished() == Some(false) {
+            return Err(Fault::Broken(STUCK.into()));
+        }
+        let _ = picture;
+        Ok(())
     }
 
     fn feed(&mut self, unit: &[u8], pts: Option<i64>, mut done: Option<&mut dyn FnMut(Frame)>) -> Result<u32, Fault> {
@@ -572,6 +631,14 @@ impl Codec {
             Some(Forced::Broken) => return Err(Fault::Broken("forced by TELESCOPE_HW_FAULT".into())),
             Some(Forced::Silent) => return Ok(0),
             _ => {}
+        }
+        // One nobody waited for is long done by now, unless the card is stuck on it
+        #[cfg(target_os = "linux")]
+        if let Some(picture) = self.unseen.take() {
+            picture.finished();
+        }
+        if self.hw.is_some() && card_wait::lost() {
+            return Err(Fault::Broken(STUCK.into()));
         }
         #[cfg(test)]
         crate::slow::advance(self.delays.0);
@@ -804,6 +871,7 @@ impl Codec {
     /// self.frame holds a decoded picture.
     unsafe fn take_frame(&mut self) -> Result<(Frame, Option<i64>), Fault> {
         let began = monotonic_ns();
+        self.finish(self.frame)?;
         let spared = self.could_leave_on_card();
         let (frame, pts) = self.take_picture()?;
         let copied = spared && frame.surface().is_none();
@@ -1087,6 +1155,14 @@ unsafe fn unwritten(f: *const ff::AVFrame) -> bool {
 
 impl Drop for Codec {
     fn drop(&mut self) {
+        // Closing a decoder asks something of the card too
+        #[cfg(target_os = "linux")]
+        if let Some(picture) = self.unseen.take() {
+            picture.finished();
+        }
+        if self.hw.is_some() && card_wait::lost() {
+            return;
+        }
         // SAFETY: each was allocated in open() and is freed exactly once here (the free functions take null)
         unsafe {
             if !self.parser.is_null() {

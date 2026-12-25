@@ -1,6 +1,7 @@
 //! What people type for a network stream, checked before it goes anywhere near FFmpeg.
 
 use telescope_core::media::NetworkStream;
+use url::Url;
 
 const MAX_URL: usize = 2048;
 const RTSP_PORT: u16 = 554;
@@ -53,6 +54,22 @@ pub fn parse_http(text: &str) -> Result<NetworkStream, String> {
     let (_, host_port) = authority.rsplit_once('@').unwrap_or(("", authority));
     host_and_port(host_port, if secure { 443 } else { 80 })?;
     Ok(NetworkStream::Http { url: format!("{}://{rest}", if secure { "https" } else { "http" }) })
+}
+
+/// What someone typed for an HTTP camera, with http:// put in front of a bare address like 192.168.1.50 or camera.local:8080.
+pub fn with_scheme(text: &str) -> String {
+    let text = text.trim();
+    let bare = !text.is_empty() && !text.contains("://");
+    if bare { format!("http://{text}") } else { text.into() }
+}
+
+/// Where a camera with the camera API may be: an http(s) address with no path, or with the API's own. The API has a key and no user name.
+pub fn api_origin(url: &str) -> Option<Url> {
+    let mut url = Url::parse(url).ok().filter(|url| matches!(url.scheme(), "http" | "https"))?;
+    let root = matches!(url.path().trim_end_matches('/'), "" | super::camera_api::PATH) && url.query().is_none();
+    let login = !url.username().is_empty() || url.password().is_some();
+    url.set_path("/");
+    (root && !login).then_some(url)
 }
 
 /// (host, port) of `host`, `host:port`, `[v6]` or `[v6]:port`, the default port when left out.
@@ -125,7 +142,7 @@ pub fn secrets(url: &str) -> Vec<String> {
     let query = url.split_once('?').map_or("", |(_, query)| query);
     let values = query.split('&').map(|pair| pair.split_once('=').map_or(pair, |(_, value)| value));
     let raw = login.splitn(2, ':').chain(values).filter(|s| s.len() >= 2);
-    raw.flat_map(|s| [s.to_string(), super::http::percent_decode(s)]).filter(|s| !s.is_empty()).collect()
+    raw.flat_map(|s| [s.to_string(), super::client::percent_decode(s)]).filter(|s| !s.is_empty()).collect()
 }
 
 /// What stands in for a password in the field Change address opens on.

@@ -129,6 +129,7 @@ export component OnAirSettings inherits VerticalLayout {
             label: @tr("Now");
             tip: @tr("Whether the sign is on air right now");
             named: true;
+            read-name: true;
             hue: Theme.plugin-hue("on_screen");
             Status { text: state-text; kind: SignKind.of(state-kind); horizontal: "end"; }
         }
@@ -313,6 +314,7 @@ export component OnAirSettings inherits VerticalLayout {
                 label: @tr("Send a test");
                 tip: @tr("Send the request now to check that it works");
                 named: true;
+                read-name: true;
                 hue: Theme.plugin-hue("on_screen");
                 HorizontalLayout {
                     spacing: Theme.gap;

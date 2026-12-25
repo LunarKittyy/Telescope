@@ -9,7 +9,7 @@ use telescope_core::Event;
 pub const MANY: usize = 100;
 
 /// The lists there are, by the end of their scenes' ids.
-pub const LISTS: &[&str] = &["shortcuts", "presets", "delete", "menu", "choices", "mics", "picker", "found", "plugins", "addresses", "banners", "search", "cameras"];
+pub const LISTS: &[&str] = &["shortcuts", "presets", "edit-presets", "menu", "choices", "mics", "picker", "found", "plugins", "addresses", "banners", "search", "cameras"];
 
 type Window = std::rc::Rc<telescope_shell::window::Window>;
 
@@ -91,7 +91,7 @@ pub fn banner(w: &Window, i: usize) {
 /// A list with n entries, open in a window of this size.
 pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup {
     let mut config = main_window_config(true);
-    let changes = Changes { on_air: list == "addresses", addresses: n, four_cameras: list == "cameras", ..Changes::default() };
+    let changes = Changes { on_air: list == "addresses", addresses: n, four_cameras: (list == "cameras").then_some(4), ..Changes::default() };
     match list {
         "shortcuts" => config["plugin_configs"]["shortcuts"] = json!({"bindings": bindings(n)}),
         "menu" => {
@@ -100,7 +100,7 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
             let mute: Vec<Value> = bindings(n).as_array().unwrap().iter().enumerate().map(|(i, b)| json!({"id": b["id"], "keys": if i + 1 == n { &last } else { &b["keys"] }, "action": "microphone.mute", "params": {}})).collect();
             config["plugin_configs"]["shortcuts"] = json!({"bindings": mute});
         }
-        "presets" | "delete" | "choices" | "mics" => presets(&mut config, n),
+        "presets" | "edit-presets" | "choices" | "mics" => presets(&mut config, n),
         "addresses" => config["plugin_configs"]["on_air"] = json!({"token": "example-token-example-to"}),
         _ => {}
     }
@@ -152,12 +152,14 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
         "addresses" => format!("192.0.2.{n}"),
         // As many as a search shows
         "search" => name(n.min(12)),
+        // So few phones have short names (SceneLink::phones)
+        "cameras" if paired <= CAMERA_PHONES.len() => CAMERA_PHONES[n].1.to_string(),
         _ => name(n),
     };
     let click = |label: &str| (label.to_string(), false);
     let open = match list {
         "presets" => vec![click("Presets")],
-        "delete" => vec![click("Presets"), click("Delete")],
+        "edit-presets" => vec![click("Presets"), click("Edit presets")],
         "menu" => vec![("Mute".to_string(), true)],
         "choices" => vec![click("Preset")],
         "mics" => vec![click("Phone mic input")],

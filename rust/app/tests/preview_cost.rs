@@ -80,10 +80,7 @@ impl Stage {
         r.start();
         r.worker(0).says("ok", "Streaming");
         r.pump();
-        let s = Stage { r };
-        assert!(s.r.w.call_ui("preview", "card", "smooth-clicked"));
-        s.r.pump();
-        s
+        Stage { r }
     }
 
     fn prefix(&self) -> String {

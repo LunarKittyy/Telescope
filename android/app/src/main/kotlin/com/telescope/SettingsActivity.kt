@@ -35,12 +35,12 @@ class SettingsActivity : LookActivity() {
 
     private val updateListener: () -> Unit = { runOnUiThread { renderVersion() } }
     private val uiHandler = Handler(Looper.getMainLooper())
-    // A stream can start or stop from the computer while Settings is open, so the Update button follows it
+    private var onScreen = false
+    // A stream can start or stop from the computer while Settings is open, so the button of an update that's there follows it
     private val streamPoller = object : Runnable {
         override fun run() {
             Updater.recoverStuckInstall()
             renderUpdate()
-            uiHandler.postDelayed(this, 1000)
         }
     }
 
@@ -86,8 +86,8 @@ class SettingsActivity : LookActivity() {
         super.onStart()
         SessionEndpoint.screenStarted(this)  // the phone stays reachable while Settings is up
         Updater.addListener(updateListener)
+        onScreen = true
         renderVersion()
-        uiHandler.postDelayed(streamPoller, 1000)
     }
 
     override fun onResume() {
@@ -101,6 +101,7 @@ class SettingsActivity : LookActivity() {
     }
 
     override fun onStop() {
+        onScreen = false
         uiHandler.removeCallbacks(streamPoller)
         Updater.removeListener(updateListener)
         SessionEndpoint.screenStopped()
@@ -140,51 +141,21 @@ class SettingsActivity : LookActivity() {
     // The found update shows here with its install action; the button checks again otherwise
     private fun renderUpdate() {
         val state = Updater.state
-        val manifest = when (state) {
-            is Updater.State.Available -> state.manifest
-            is Updater.State.Downloading -> state.manifest
-            is Updater.State.Installing -> state.manifest
-            is Updater.State.Failed -> state.manifest
-            else -> null
-        }
+        val manifest = state.manifest
+        uiHandler.removeCallbacks(streamPoller)
         if (manifest == null) {
             tvUpdateStatus.visibility = View.GONE
-            btnCheckUpdates.setText(R.string.check_for_updates)
+            btnCheckUpdates.show(getString(R.string.check_for_updates))
             btnCheckUpdates.isEnabled = state !is Updater.State.Checking
             return
         }
-        val version = "Telescope ${UpdateLogic.displayVersion(manifest)}"
         tvUpdateStatus.visibility = View.VISIBLE
-        when (state) {
-            is Updater.State.Downloading -> {
-                tvUpdateStatus.text = getString(R.string.update_downloading, version, state.percent)
-                btnCheckUpdates.setText(R.string.updating)
-                btnCheckUpdates.isEnabled = false
-            }
-            is Updater.State.Installing -> {
-                tvUpdateStatus.text = getString(R.string.update_installing, version)
-                btnCheckUpdates.setText(R.string.updating)
-                btnCheckUpdates.isEnabled = false
-            }
-            is Updater.State.Failed -> {
-                tvUpdateStatus.text = state.message
-                btnCheckUpdates.setText(R.string.try_again)
-                btnCheckUpdates.isEnabled = !streaming()
-            }
-            else -> {
-                tvUpdateStatus.text = getString(if (streaming()) R.string.update_stop_streaming_first else R.string.update_found, version)
-                btnCheckUpdates.setText(R.string.update)
-                btnCheckUpdates.isEnabled = !streaming()
-            }
-        }
+        showUpdate(state, manifest, streaming(), tvUpdateStatus, btnCheckUpdates) { getString(R.string.update_found, it) }
+        if (onScreen) uiHandler.postDelayed(streamPoller, 1000)
     }
 
     private fun onUpdateButton() {
-        val manifest = when (val state = Updater.state) {
-            is Updater.State.Available -> state.manifest
-            is Updater.State.Failed -> state.manifest
-            else -> null
-        }
+        val manifest = Updater.state.installable
         if (manifest == null) Updater.check(this) else if (!streaming()) installUpdate(manifest) { pendingUpdate = it }
     }
 

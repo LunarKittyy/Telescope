@@ -9,7 +9,6 @@ const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
 const MAX_JSON: usize = 64 * 1024;
 // A tenth of a second of the phone's mic is under 20 KiB
 const MAX_AUDIO: usize = 1024 * 1024;
-const PACKET_TIME: Duration = Duration::from_secs(3);
 
 #[derive(Debug, PartialEq, Eq)]
 enum Kind {
@@ -89,9 +88,10 @@ pub(super) enum Message {
 
 pub(super) fn receive(
     socket: &mut DeadlineSocket,
+    limit: Duration,
     progress: Option<(Instant, &str)>,
 ) -> Result<Message, String> {
-    let (bytes, mut body) = socket.message(progress, PACKET_TIME)?;
+    let (bytes, mut body) = socket.message(progress, limit)?;
     let header = Header::parse(bytes)?;
     if header.kind == Kind::Skip {
         body.skip(header.len)?;

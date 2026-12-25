@@ -715,7 +715,7 @@ fn falling_behind_without_light_to_offer_has_no_button() {
 #[test]
 fn falling_behind_on_light_offers_dynamic() {
     let (mut p, mut host) = phone_a();
-    start(&mut p, &mut host, "url");
+    start(&mut p, &mut host, "https://127.0.0.1:41000/v1/video.h264");
     p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
     behind(&mut p, &mut host, "phone-a", true);
     let i = issue(&host, "behind").unwrap();
@@ -814,6 +814,22 @@ fn the_banner_only_names_what_can_still_go_lower() {
     assert_eq!(advice(&two, (1280, 720), 30), "Try a lower FPS.");
     assert_eq!(advice(&two, (1280, 720), 15), "The resolution and FPS are already at their lowest.");
     assert_eq!(advice(&[(1080, 1920), (1280, 720)], (1080, 1920), 15), "Try an aspect ratio with lower resolutions.");
+}
+
+#[test]
+fn falling_behind_on_auto_over_wifi_offers_no_switch_since_the_phone_follows_the_link_itself() {
+    for (url, offers) in [
+        ("https://10.0.0.5:8080/v1/video.h264", false),
+        ("https://127.0.0.1:41000/v1/video.h264", true),  // over USB Auto stays put
+    ] {
+        let (mut p, mut host) = phone_a();
+        start(&mut p, &mut host, url);
+        p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"]}));
+        behind(&mut p, &mut host, "phone-a", true);
+        let i = issue(&host, "behind").unwrap();
+        let text = if offers { "Try Dynamic or lower quality." } else { "Try a lower resolution or FPS." };
+        assert_eq!((i.text.as_str(), i.actions.is_empty()), (text, !offers), "{url}");
+    }
 }
 
 #[test]
@@ -970,7 +986,8 @@ fn falling_behind_says_when_the_phones_wifi_is_why() {
         p.on_phone_state(&mut host, &s);
         behind(&mut p, &mut host, "phone-a", true);
         let text = &issue(&host, "behind").unwrap().text;
-        assert!(text.starts_with(starts) && text.ends_with("Try Dynamic or lower quality."), "{text}");
+        let advice = if url == wifi { "Try a lower resolution or FPS." } else { "Try Dynamic or lower quality." };
+        assert!(text.starts_with(starts) && text.ends_with(advice), "{text}");
     }
 }
 
@@ -1052,7 +1069,7 @@ fn a_fixed_bitrate_request_reaches_every_phone_not_only_the_shown_one() {
     let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
     assert_eq!(calls.len(), 2, "{calls:?}");
     assert!(calls.iter().any(|c| c.contains("phone-a")) && calls.iter().any(|c| c.contains("phone-b")));
-    assert!(calls.iter().all(|c| c.contains("\"value\":0")));
+    assert!(calls.iter().all(|c| c.contains("\"value\":-2")), "Auto's bitrate, held there: {calls:?}");
     host.calls.clear();
     p.on_event(&mut host, &Event::FixedBitrateRequested { on: false });
     let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
@@ -1074,8 +1091,79 @@ fn a_fixed_bitrate_request_leaves_a_phone_on_its_own_bitrate_alone() {
         host.calls.clear();
         p.on_event(&mut host, &Event::FixedBitrateRequested { on });
         let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
-        assert!(calls.iter().all(|c| !c.contains("phone-b") && !c.contains("phone-c")), "{calls:?}");
+        assert!(calls.iter().all(|c| !c.contains("phone-b")), "{calls:?}");
+        let auto = if on { STEADY } else { 0 };
+        assert!(calls.iter().any(|c| c.contains("phone-c") && c.contains(&format!("\"value\":{auto}}}"))), "one on Auto stops following its Wi-Fi: {calls:?}");
     }
+}
+
+#[test]
+fn a_pick_held_for_one_camera_is_about_that_one_shown_or_not() {
+    let (mut p, mut host) = phone_a();
+    host.background = vec![telescope_core::host::BackgroundStream { source_id: "phone-b".into(), name: "B".into(), session: 1 }];
+    host.device_configs.insert(("phone-b".into(), NAME.into()), json!({"bitrate_mbps": -1}));
+    start(&mut p, &mut host, "https://192.168.1.5:8443/v1/video.h264");
+    p.bitrate = DYNAMIC_POS;
+    let mut sent = |p: &mut StreamOutputPlugin, event: Event| {
+        host.calls.clear();
+        p.on_event(&mut host, &event);
+        host.calls.iter().filter(|c| c.starts_with("phone_control")).cloned().collect::<Vec<_>>()
+    };
+    let hold = |id: &str, on: bool| Event::CameraPickHeld { source_id: id.into(), pick: PICK_BITRATE.into(), on };
+    let behind = sent(&mut p, hold("phone-b", true));
+    assert!(behind.len() == 1 && behind[0].contains("phone-b") && behind[0].contains("\"value\":-2"), "{behind:?}");
+    assert_eq!(p.bitrate_bps(), DYNAMIC, "the shown one still follows the connection");
+    assert!(sent(&mut p, hold("phone-b", true)).is_empty(), "asked again it says nothing");
+    // The switch in Settings going off and on again leaves the held one where it was
+    sent(&mut p, Event::FixedBitrateRequested { on: true });
+    let back = sent(&mut p, Event::FixedBitrateRequested { on: false });
+    assert!(back.iter().any(|c| c.contains("phone-a") && c.contains("\"value\":-1")) && back.iter().any(|c| c.contains("phone-b") && c.contains("\"value\":-2")), "{back:?}");
+    let shown = sent(&mut p, hold("phone-a", true));
+    assert!(shown.len() == 1 && shown[0].contains("phone-a"), "{shown:?}");
+    assert_eq!(p.bitrate_bps(), STEADY);
+    sent(&mut p, hold("phone-a", false));
+    assert_eq!(p.bitrate_bps(), DYNAMIC);
+}
+
+#[test]
+fn a_held_bitrate_stops_auto_from_following_the_connection_too_and_leaves_a_picked_one_alone() {
+    for (picked, fixed, free) in [(0, "-2", "0"), (8, "", "")] {
+        let (mut p, mut host) = phone_a();
+        host.background = vec![telescope_core::host::BackgroundStream { source_id: "phone-b".into(), name: "B".into(), session: 1 }];
+        host.device_configs.insert(("phone-b".into(), NAME.into()), json!({"bitrate_mbps": picked}));
+        for (on, value) in [(true, fixed), (false, free)] {
+            host.calls.clear();
+            p.on_event(&mut host, &Event::CameraPickHeld { source_id: "phone-b".into(), pick: PICK_BITRATE.into(), on });
+            let told: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
+            assert!(if value.is_empty() { told.is_empty() } else { told.len() == 1 && told[0].contains(&format!("\"value\":{value}}}")) }, "{picked}, held {on}: {told:?}");
+        }
+    }
+    let (mut p, _) = phone_a();
+    p.fixed_bitrate = true;
+    p.bitrate = 0;
+    assert_eq!(p.bitrate_bps(), STEADY);
+    p.bitrate = 8;
+    assert_eq!(p.bitrate_bps(), 8_000_000);
+}
+
+#[test]
+fn a_size_held_for_one_camera_leaves_the_others_adjusted() {
+    let hold = |id: &str| Event::CameraPickHeld { source_id: id.into(), pick: PICK_SIZE.into(), on: true };
+    let (mut p, mut host) = at_4k(true, (1920, 1080));
+    let told = |host: &FakeHost, slot: bool| host.events.iter().rev().find_map(|e| match e { Event::CameraSizeTrimmed { source_id, trimmed, .. } => Some((source_id.clone(), *trimmed)), _ => None }) == Some(("phone-a".into(), slot));
+    assert!(told(&host, true), "the event names the camera: {:?}", host.events);
+    p.on_event(&mut host, &hold("phone-b"));
+    assert_eq!(resolutions(&host).len(), 1, "another camera's pick");
+    p.on_event(&mut host, &hold("phone-a"));
+    assert_eq!(resolutions(&host).last(), Some(&json!({"action": "resolution", "width": 3840, "height": 2160})));
+    assert!(told(&host, false));
+}
+
+#[test]
+fn a_stop_says_the_camera_is_no_longer_sent_smaller() {
+    let (mut p, mut host) = at_4k(true, (1920, 1080));
+    p.on_stream_stop(&mut host);
+    assert!(matches!(host.events.last(), Some(Event::CameraSizeTrimmed { source_id, trimmed: false, .. }) if source_id == "phone-a"), "{:?}", host.events);
 }
 
 // ── Sending less than was picked ──────────────────────────────────────────
@@ -1436,4 +1524,57 @@ fn what_is_picked_for_it_is_sent_saved_and_sent_again_only_where_it_differs() {
     // Another source forgets all of it
     p.on_event(&mut host, &Event::DeviceChanged { source_id: "phone-a".into() });
     assert_eq!(p.props()["own-format"], false);
+}
+
+/// phone_a's stream, the fifth or later one, which its sizes are known of already.
+fn fifth(saved: Value) -> (StreamOutputPlugin, FakeHost) {
+    let (mut p, mut host) = phone_a();
+    host.small.insert("phone1".into());
+    p.set_config(&saved).unwrap();
+    started(&mut p, &mut host);
+    (p, host)
+}
+
+const TWO: [(u32, u32); 2] = [(1920, 1080), (1280, 720)];
+
+#[test]
+fn a_camera_from_the_fifth_on_streams_720p_and_its_own_size_stays_saved() {
+    for saved in [json!({}), json!({"resolution": "1920 x 1080"})] {
+        let (mut p, mut host) = fifth(saved.clone());
+        assert_eq!((p.opening()["width"].clone(), p.opening()["height"].clone()), (json!(1280), json!(720)), "it opens at that, so the camera isn't opened twice");
+        p.on_phone_state(&mut host, &state(&TWO, Some((1280, 720))));
+        assert!(!sent(&host).iter().any(|b| b["action"] == "resolution"), "{:?}", sent(&host));
+        assert_eq!(p.sizes.current_text(), "1280 × 720", "the card shows it");
+        assert_eq!(p.get_config().get("resolution"), saved.get("resolution"));
+        p.on_stream_stop(&mut host);
+        assert_eq!(p.get_config().get("resolution"), saved.get("resolution"), "or it would stream small as the only camera too");
+        host.small.clear();
+        started(&mut p, &mut host);
+        assert_ne!(p.opening().get("width"), Some(&json!(1280)));
+    }
+}
+
+#[test]
+fn a_size_picked_by_hand_wins_for_a_camera_from_the_fifth_on_and_is_remembered() {
+    let (mut p, mut host) = fifth(json!({"resolution": "1920 x 1080"}));
+    p.on_phone_state(&mut host, &state(&TWO, Some((1280, 720))));
+    pick_size(&mut p, &mut host, (1920, 1080));
+    assert!(sent(&host).contains(&json!({"action": "resolution", "width": 1920, "height": 1080})));
+    let kept = p.get_config();
+    assert_eq!((&kept["resolution"], &kept["size_by_hand"]), (&json!("1920 x 1080"), &json!(true)));
+    let (p, _) = fifth(kept);
+    assert_eq!(p.opening()["width"], 1920);
+    let (p, _) = fifth(json!({"resolution": "3840 x 2160"}));
+    assert_eq!(p.opening()["width"], 3840, "a size from before that can only be a pick");
+    let (mut p, mut host) = fifth(json!({}));
+    p.apply_preset(&mut host, &json!({"resolution": "1920 x 1080"})).unwrap();
+    assert_eq!(p.get_config()["size_by_hand"], true, "a preset's size is a pick");
+}
+
+#[test]
+fn a_size_nobody_picked_is_saved_as_it_always_was() {
+    let (mut p, mut host) = phone_a();
+    started(&mut p, &mut host);
+    p.on_phone_state(&mut host, &state(&TWO, Some((1920, 1080))));
+    assert_eq!((p.get_config()["resolution"].clone(), p.get_config().get("size_by_hand")), (json!("1920 x 1080"), None));
 }

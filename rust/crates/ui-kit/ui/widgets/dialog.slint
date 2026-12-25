@@ -7,6 +7,7 @@ import { IconButton } from "basics.slint";
 import { WindowBox } from "window-box.slint";
 import { TipLayer } from "tip.slint";
 import { Motion, Fade, Pop, Gone } from "motion.slint";
+import { SoftShadow } from "shadow.slint";
 import { Grip } from "fine.slint";
 import { Announce } from "spoken.slint";
 export { WindowBox }
@@ -25,6 +26,13 @@ export component DialogButtons inherits HorizontalLayout {
     padding-top: Theme.u(2);
 }
 
+// Dims the dialog under a second one, laid over its frame: the window around it is dim already. The second one sets `dims` to false.
+export component DialogShade inherits Rectangle {
+    out property <string> control-kind: "helper";
+    border-radius: Theme.r-card;
+    background: Theme.scrim.with-alpha(Theme.scrim-a);
+}
+
 export component DialogFrame inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
@@ -36,6 +44,8 @@ export component DialogFrame inherits Rectangle {
     // What happens while it is up (a step done, a problem), for a screen reader
     in property <string> says;
     in property <bool> urgent;
+    // Off for a dialog over another one, which has dimmed the window already (DialogShade)
+    in property <bool> dims: true;
     // For a dialog drawn in the window itself, where no pop-up keeps Tab in: past either end the focus is back on the dialog
     in property <bool> holds-tab;
     // A dialog of several steps: an arrow before the title that goes back one
@@ -96,14 +106,26 @@ export component DialogFrame inherits Rectangle {
     preferred-height: body.preferred-height;
     opacity: fade.value;
     transform-scale: pop.scale;
-    background: Theme.card;
-    border-radius: Theme.r-card;
-    border-width: Theme.pop-outline-w;
-    border-color: Theme.pop-outline;
     out property <string> control-kind: "dialog";
-    drop-shadow-blur: 28px;
-    drop-shadow-offset-y: 6px;
-    drop-shadow-color: Theme.shadow-strong;
+    // The window behind it dims with it, further than any window reaches
+    if dims: Rectangle {
+        x: -5000px;
+        y: -5000px;
+        width: 10000px;
+        height: 10000px;
+        background: Theme.scrim.with-alpha(Theme.scrim-a);
+    }
+    SoftShadow { large: true; }
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        background: Theme.card;
+        border-radius: Theme.r-card;
+        border-width: Theme.pop-outline-w;
+        border-color: Theme.pop-outline;
+    }
     if dismissable: TouchArea {
         x: -5000px;
         y: -5000px;
@@ -122,6 +144,7 @@ export component DialogFrame inherits Rectangle {
         focus-on-tab-navigation: false;
         focus-on-click: false;
         accessible-role: groupbox;
+        accessible-id: "gives-way";
         accessible-label: root.title;
         accessible-description: root.subtitle;
         width: parent.width;
@@ -133,6 +156,8 @@ export component DialogFrame inherits Rectangle {
                 if (root.dismissable) { root.dismiss(); }
                 return accept;
             }
+            // Shift+Tab on the dialog itself goes to its last control: the step back that follows a rejected key starts at the end
+            if (holds-tab && self.has-focus && (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift))) { end.focus(); }
             reject
         }
         capture-key-released(e) => { if (root.leaving) { accept } else { reject } }
@@ -202,7 +227,7 @@ export component DialogFrame inherits Rectangle {
         @children
     }
     }
-    if holds-tab: FocusScope { width: 0px; height: 0px; focus-on-click: false; changed has-focus => { if (self.has-focus) { words.focus(); } } }
+    end := FocusScope { width: 0px; height: 0px; enabled: holds-tab; focus-on-tab-navigation: holds-tab; focus-on-click: false; changed has-focus => { if (self.has-focus) { words.focus(); } } }
     // A dialog that is fading away takes no more presses: the first decision stands
     if leaving: TouchArea {
         x: -5000px;

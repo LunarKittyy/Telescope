@@ -7,7 +7,14 @@ use crate::SharedString;
 use crate::lengths::PhysicalPx;
 use resvg::{tiny_skia, usvg};
 
+/// Telescope patch: the sizes this picture was drawn at last, and the drawing once a size was asked for again.
+type Drawn = core::cell::RefCell<std::vec::Vec<(tiny_skia::IntSize, Option<SharedImageBuffer>)>>;
+/// How many sizes are remembered, and up to how many pixels (an icon, not a photo).
+const DRAWN_SIZES: usize = 3;
+const DRAWN_PIXELS: u32 = 128 * 128;
+
 pub struct ParsedSVG {
+    drawn: Drawn,
     svg_tree: usvg::Tree,
     cache_key: ImageCacheKey,
     weight_in_bytes: usize,
@@ -35,7 +42,7 @@ impl ParsedSVG {
         // the source size, plus a constant for the fixed cost of even a tiny tree,
         // so that the cache stays bounded without measuring the tree.
         let weight_in_bytes = source_size.saturating_mul(16).saturating_add(8192);
-        Self { svg_tree, cache_key, weight_in_bytes }
+        Self { drawn: Default::default(), svg_tree, cache_key, weight_in_bytes }
     }
 
     pub fn size(&self) -> crate::graphics::IntSize {
@@ -76,6 +83,12 @@ impl ParsedSVG {
             None => (tree.size().to_int_size(), tiny_skia::Transform::default()),
         };
 
+        // The software renderer asks for every icon in every frame. The others ask once and keep a texture, so nothing is kept for them
+        let again = self.drawn.borrow().iter().position(|(size, _)| *size == target_size);
+        if let Some(buffer) = again.and_then(|at| self.drawn.borrow()[at].1.clone()) {
+            return Ok(buffer);
+        }
+
         let mut buffer = SharedPixelBuffer::new(target_size.width(), target_size.height());
         let mut skia_buffer = tiny_skia::PixmapMut::from_bytes(
             buffer.make_mut_bytes(),
@@ -85,7 +98,20 @@ impl ParsedSVG {
         .ok_or(usvg::Error::InvalidSize)?;
 
         resvg::render(tree, transform, &mut skia_buffer);
-        Ok(SharedImageBuffer::RGBA8Premultiplied(buffer))
+        let buffer = SharedImageBuffer::RGBA8Premultiplied(buffer);
+        if target_size.width().saturating_mul(target_size.height()) <= DRAWN_PIXELS {
+            let mut drawn = self.drawn.borrow_mut();
+            match again {
+                Some(at) => drawn[at].1 = Some(buffer.clone()),
+                None => {
+                    if drawn.len() == DRAWN_SIZES {
+                        drawn.remove(0);
+                    }
+                    drawn.push((target_size, None));
+                }
+            }
+        }
+        Ok(buffer)
     }
 }
 

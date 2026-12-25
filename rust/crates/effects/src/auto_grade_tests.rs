@@ -429,7 +429,8 @@ fn a_measurement_that_was_restarted_while_a_frame_was_looked_at_keeps_the_new_on
 fn fitted_results_run_the_same_through_the_real_pipeline_and_the_cpu_step() {
     use crate::auto_fit::fit;
     use telescope_core::frame::FrameStage;
-    use telescope_core::media::{Media, StagedStep};
+    use telescope_core::balance::{Balance, Place};
+    use telescope_core::media::{FramePipeline, StagedStep};
     if telescope_media::gpu::Gpu::shared().is_none() {
         return eprintln!("no graphics card here: the pipeline check is skipped");
     }
@@ -451,7 +452,7 @@ fn fitted_results_run_the_same_through_the_real_pipeline_and_the_cpu_step() {
         let frame = Frame::new(W as u32, H as u32, PixelFormat::Rgba, rgba);
         let mut cpu = frame.clone();
         telescope_core::colour_cpu::Graded::new(&baked).process(&mut cpu, &Ctx { source: SOURCE.into(), mask: None });
-        let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+        let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
         pipeline.set_steps(vec![StagedStep { owner: "colour".into(), stage: FrameStage::Colour, step: baked.frame_step() }]);
         let through = pipeline.process(frame.clone(), &Ctx { source: SOURCE.into(), mask: None });
         let (mut worst_cpu, mut worst_math) = (0i32, 0i32);

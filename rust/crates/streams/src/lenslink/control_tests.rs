@@ -88,7 +88,7 @@ fn sent(state: Value, bodies: Vec<Value>, count: usize) -> Vec<Value> {
 
 #[test]
 fn each_control_sends_its_command() {
-    for (body, command) in [
+    let each = [
         (json!({"action": "auto"}), json!({"cmd": "exposure", "mode": "auto"})),
         (json!({"action": "exposure", "iso": 400, "shutter": 4_000_000}), json!({"cmd": "exposure", "mode": "manual", "iso": 400, "shutterSeconds": 0.004})),
         (json!({"action": "exposure", "iso": 400, "shutter": 4_000_000, "half": "iso"}),
@@ -106,9 +106,13 @@ fn each_control_sends_its_command() {
         (json!({"action": "torch", "value": "1"}), json!({"cmd": "flashlight", "on": true})),
         (json!({"action": "stabilization", "value": "cinematic"}), json!({"cmd": "stabilization", "mode": "cinematic"})),
         (json!({"action": "anti_flicker", "value": "50"}), json!({"cmd": "anti_flicker", "mode": "50"})),
-    ] {
-        assert_eq!(sent(full(), vec![body.clone()], 1), [command], "{body}");
-    }
+    ];
+    // Each waits a moment for a command too many, so they go side by side
+    thread::scope(|scope| {
+        for (body, command) in &each {
+            scope.spawn(move || assert_eq!(sent(full(), vec![body.clone()], 1), std::slice::from_ref(command), "{body}"));
+        }
+    });
     // The distance goes with the mode, however the card orders them
     let manual = sent(full(), vec![json!({"action": "focus_distance", "value": 8.0}), json!({"action": "focus_mode", "value": "manual"})], 2);
     assert_eq!(manual.last(), Some(&json!({"cmd": "focus", "mode": "locked", "lensPosition": 0.2})));
@@ -160,6 +164,7 @@ fn a_change_on_the_phone_comes_back_as_the_phones_and_one_from_here_as_ours() {
     let client = source.control_client().unwrap();
     let states = told(&*client);
     let reading = run(source.open_feed().unwrap().1);
+    source.control.skip_ahead(|_| true);
     let wait = || states.recv_timeout(Duration::from_secs(4)).unwrap();
     let (first, whole) = wait();
     assert!(whole);
@@ -181,6 +186,7 @@ fn a_reconnect_gets_the_settings_again_but_not_what_the_phone_changed() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let source = LensLinkSource::new(listener.local_addr().unwrap());
     let (tx, commands) = channel();
+    let control = source.control.clone();
     let phone = thread::spawn(move || {
         let (mut socket, _) = listener.accept().unwrap();
         socket.write_all(&picture(&full())).unwrap();
@@ -188,9 +194,9 @@ fn a_reconnect_gets_the_settings_again_but_not_what_the_phone_changed() {
         // The hold froze these, and the zoom was turned back on the phone once ours had long been taken
         let held = with(full(), json!({"exposureMode": "manual", "isoMode": "manual", "shutterMode": "manual", "iso": 250, "zoom": 3.0, "exposureBias": 0.3}));
         say(&mut socket, &held);
-        thread::sleep(Duration::from_millis(1700));
+        control.skip_ahead(|state| state["zoom_ratio"] == 3.0);
         say(&mut socket, &with(held, json!({"zoom": 1.0})));
-        thread::sleep(Duration::from_millis(100));
+        control.skip_ahead(|state| state["zoom_ratio"] == 1.0);
         drop(socket);
         let (mut socket, _) = listener.accept().unwrap();
         socket.set_read_timeout(Some(Duration::from_millis(400))).unwrap();

@@ -43,7 +43,11 @@ Other AI apps that run MCP servers from a command take the same command and argu
 
 ## In Telescope {#button}
 
-The **MCP**{{ <button_icon name="plug" /> }} button in the top bar has a dot that shows whether an AI app is connected. It lights up when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
+The **MCP**{{ <button_icon name="plug" /> }} button in the header bar has a brighter icon while an AI app is connected. It gets an outline when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
+
+{% <upcoming version="5.5.0"> %}
+The button and the tab now show a robot{{ <button_icon name="robot" /> }}. The plug{{ <button_icon name="plug" /> }} near it is **Plugins**.
+{% </upcoming> %}
 
 {{ <shot src="steps/mcp.webp" alt="The MCP tab with a connected AI app, the Access choice, the entry to copy and the recent activity" /> }}
 
@@ -72,7 +76,7 @@ When the AI changes a control you can see, that control gets an outline for a se
 
 A plugin that's switched off has no settings in **describe**.
 
-**stats** and **watch** need a stream. They work with the Stats panel off. At `level: nerd` they add stage times, processor use and memory. Effects then run while they collect, even if no app is using the camera.
+**stats** and **watch** need a stream. They work with the Stats card off. At `level: nerd` they add stage times, processor use and memory. Effects then run while they collect, even if no app is using the camera.
 
 ## Undo and limits {#limits}
 

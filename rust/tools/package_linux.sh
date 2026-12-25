@@ -30,6 +30,13 @@ profile=nightly
 [ "$channel" = stable ] && profile=release
 
 cd "$rust"
+# A nightly is optimised across crates by the linker, which keeps the parts that didn't change for the next build and folds identical code.
+# Only the Rust from rustup brings that linker. Without it the compiler does this step again each time, and the program is a little bigger
+if [ "$profile" = nightly ] && [ -x "$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld" ]; then
+    kept=${TELESCOPE_LTO_CACHE:-$(realpath -m "${CARGO_TARGET_DIR:-target}")/lto-cache}
+    # Separated the way Cargo needs it for a path with a space
+    export CARGO_ENCODED_RUSTFLAGS=$'-Clinker-plugin-lto\x1f-Clink-arg=-Wl,--thinlto-cache-dir='"$kept,--thinlto-jobs=all,--icf=safe"
+fi
 FFMPEG_DIR=$ffmpeg TELESCOPE_BUILD=$build TELESCOPE_CHANNEL=$channel TELESCOPE_COMMIT=$commit cargo build --profile "$profile" --locked -p telescope-app
 target=${CARGO_TARGET_DIR:-target}
 

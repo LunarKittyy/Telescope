@@ -2,7 +2,7 @@
 //! setting. Its decisions are connection.rs's; its state is shared with
 //! LinkService (shared.rs), which the window's stream flow calls, so the window never reaches into this plugin.
 
-use telescope_core::source::{BROWSER_SOURCE, SCRCPY_SOURCE};
+use telescope_core::source::{is_phone_id, BROWSER_SOURCE, SCRCPY_SOURCE};
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
@@ -50,6 +50,9 @@ const STALE_CHECK_S: f64 = 10.0;
 // Timer tokens
 const T_POLL: &str = "poll";
 const T_USB_WATCH: &str = "usb_watch";
+const T_MOVED: &str = "moved";
+/// How often a stream over UDP is looked at for a phone that got another address.
+const MOVED_WATCH: Duration = Duration::from_secs(1);
 const T_PAIR_POLL: &str = "pair_poll";
 const T_PAIR_USB: &str = "pair_usb";
 /// Looks for phones announcing themselves and phones on a cable this often.
@@ -312,6 +315,8 @@ pub struct ConnectionPlugin {
     step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
     same_phone: Option<SamePhone>,
+    /// Sources to remove once they have stopped streaming.
+    removing: Vec<String>,
     /// What the picker lists, in its order: the added sources, then the hardware, with each one's group.
     picker_ids: Vec<String>,
     picker_names: Vec<String>,
@@ -374,7 +379,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
-            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None, removing: Vec::new(),
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -449,7 +454,7 @@ impl ConnectionPlugin {
     fn catch_up(&mut self, host: &mut dyn Host) {
         if self.stale {
             self.stale = false;
-            let udp = self.conn().udp;
+            let udp = !self.conn().udp_off;
             host.set_ui_props("udp", &json!({"udp": udp}));
             self.refresh_picker(host);
             self.render(host);
@@ -574,21 +579,45 @@ impl ConnectionPlugin {
         icons.push("plus".into());
         gaps.push(actions_from > 0);
         let at = selected.and_then(|id| self.picker_ids.iter().position(|i| i == id));
-        json!({"names": names, "icons": icons, "gaps": gaps, "actions-from": actions_from, "gone": gone,
+        let (systems, colours): (Vec<String>, Vec<String>) = self.picker_ids.iter().map(|id| self.colours_of(&self.conn(), id)).unzip();
+        json!({"names": names, "icons": icons, "systems": systems, "colours": colours, "gaps": gaps, "actions-from": actions_from, "gone": gone,
                "current": at.map_or(-1, |i| i as i64), "current-icon": at.map_or("phone", |i| self.picker_icons[i].as_str())})
+    }
+
+    /// What gives a listed source's icon its colour: what it comes from (SourceAbout::system) and the colour a person picked, "" for none.
+    fn colours_of(&self, c: &Connection, id: &str) -> (String, String) {
+        let system = match self.sources.iter().find(|s| s.id == id) {
+            Some(source) => source.about.system.as_str(),
+            None if self.remembered.iter().any(|r| r.id == id) => "browser",
+            None if is_phone_id(id) || id.starts_with("usb:") => "android", // paired, or plugged in
+            None => "", // unplugged, or not offered yet
+        };
+        (system.into(), c.source_colours.get(id).cloned().unwrap_or_default())
     }
 
     /// Phones with Telescope open on this network, as rows of Found on your network.
     fn found_phone_rows(&self) -> Vec<Value> {
         self.found_phones.iter().map(|f| {
             json!({"id": format!("{FOUND_PHONE}{}", f.id), "name": f.name, "sub": tr("Phone with Telescope · {ip}").field("ip", &f.address),
-                   "icon": "phone", "add-label": tr("Add {name}").field("name", &f.name)})
+                   "icon": "phone", "system": "android", "add-label": tr("Add {name}").field("name", &f.name)})
         }).collect()
+    }
+
+    /// One row of Found on your network, in the Sources tab and on a kind's step.
+    fn found_row(&self, f: &FoundSource) -> Value {
+        let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
+        // A kind that adds things from one system says what it found
+        let system = match self.kinds.values().find(|k| of_kind(&f.id, &k.id)).map(|k| k.systems.as_slice()) {
+            Some([system]) => system.as_str(),
+            _ => "",
+        };
+        json!({"id": f.id, "name": f.name, "sub": sub, "icon": if f.icon.is_empty() { "phone" } else { f.icon.as_str() }, "system": system,
+               "add-label": tr("Add {name}").field("name", &f.name)})
     }
 
     /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
     fn refresh_sources(&mut self, host: &mut dyn Host) {
-        let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(found_row)).collect();
+        let found: Vec<Value> = self.found_phone_rows().into_iter().chain(self.found.iter().map(|f| self.found_row(f))).collect();
         let (mut yours, mut plugged, computer) = {
             let c = self.conn();
             let streaming = |id: &str| host.is_streaming_from(Some(id));
@@ -658,9 +687,14 @@ impl ConnectionPlugin {
                 row["hideable"] = json!(false);
                 yours.push(row);
             }
+            for row in yours.iter_mut().chain(&mut plugged) {
+                let (system, colour) = self.colours_of(&c, row["id"].as_str().unwrap_or_default());
+                row["system"] = json!(system);
+                row["colour"] = json!(colour);
+            }
             (yours, plugged, c.computer_name.clone())
         };
-        // What the field in Edit source shows once it's emptied
+        // What the field in Rename source shows once it's emptied
         for row in yours.iter_mut().chain(&mut plugged) {
             let id = row["id"].as_str().unwrap_or_default();
             let c = self.conn();
@@ -984,6 +1018,22 @@ impl ConnectionPlugin {
         } else {
             self.conn().switch_usb_visible = true;
             self.render(host);
+        }
+    }
+
+    /// The video follows a phone to its new address by itself (udp.rs). Its controls and sound don't, so the stream is opened again there next to
+    /// the running one, which takes them along.
+    fn follow_moved(&mut self, host: &mut dyn Host) {
+        let moved = {
+            let c = self.conn();
+            if !c.streaming || !c.transport_udp {
+                return;
+            }
+            c.moved_streams(|address| crate::udp::moved(address).map(|ip| ip.to_string()))
+        };
+        host.schedule(MOVED_WATCH.as_millis() as u64, T_MOVED);
+        for (phone_id, route) in moved {
+            host.hand_over_stream(&route, Some(&phone_id)); // refused while it's busy with another move: the next look tries again
         }
     }
 
@@ -1956,9 +2006,9 @@ impl ConnectionPlugin {
         put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
         put("step-busy", json!(if step.is_some() { self.step_busy.as_str() } else { "" }));
-        put("step-found", json!(if step.is_some() && !editing { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
+        put("step-found", json!(if step.is_some() && !editing { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(|f| self.found_row(f)).collect() } else { Vec::new() }));
         let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
-        put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
+        put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(|f| self.found_row(f)).collect::<Vec<_>>()));
         put("step-plugged-note", json!(note));
         // A program on this computer isn't plugged in
         put("step-plugged-title", json!(if program { tr("Sharing now") } else { tr("Plugged in") }));
@@ -2496,6 +2546,13 @@ impl ConnectionPlugin {
         self.refresh_picker(host);
     }
 
+    /// Colour in a row's menu: "" goes back to the colour of its kind.
+    fn colour_source(&mut self, host: &mut dyn Host, id: &str, colour: &str) {
+        self.conn().colour_source(id, colour);
+        host.save_now();
+        self.refresh_picker(host);
+    }
+
     /// The eye on a row: shows the source in the picker again, or keeps it out.
     fn set_visible(&mut self, host: &mut dyn Host, id: &str, visible: bool) {
         self.conn().set_visible(id, visible);
@@ -2503,35 +2560,49 @@ impl ConnectionPlugin {
         self.refresh_picker(host);
     }
 
-    /// Remove on a row, once asked: a phone is unpaired, a browser that streamed is forgotten and the Browser camera is taken off the list.
+    /// Remove on a row, once asked. One that streams is stopped first, while its phone can still be told, and goes once it has.
     fn remove_row(&mut self, host: &mut dyn Host, id: &str) {
+        if !host.is_streaming_from(Some(id)) {
+            return self.remove_idle(host, id);
+        }
+        if !self.removing.iter().any(|r| r == id) {
+            self.removing.push(id.to_string());
+        }
+        host.stop_stream(Some(id));
+    }
+
+    /// The sources that were to go and have stopped.
+    fn remove_stopped(&mut self, host: &mut dyn Host) {
+        let (stopped, still): (Vec<String>, Vec<String>) = std::mem::take(&mut self.removing).into_iter().partition(|id| !host.is_streaming_from(Some(id)));
+        self.removing = still;
+        stopped.iter().for_each(|id| self.remove_idle(host, id));
+    }
+
+    /// A phone is unpaired, a browser that streamed is forgotten and the Browser camera is taken off the list.
+    fn remove_idle(&mut self, host: &mut dyn Host, id: &str) {
         if self.remembered.iter().any(|r| r.id == id) {
+            self.conn().colour_source(id, "");
             host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else if self.conn().phone(Some(id)).is_some() {
             self.forget_phone(host, id);
-        } else if self.offered(id).is_some() {
-            // Listed for the moment, so removing it picks another source like any added one
-            self.conn().add_source(id);
-            self.remove_added_source(host, id);
-            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else {
-            self.remove_added_source(host, id);
-            if id == BROWSER_SOURCE {
-                host.emit(Event::ForgetSourceRequested { source_id: id.to_string() }); // its link ends with it
+            if self.offered(id).is_some() {
+                self.conn().add_source(id); // Listed for the moment, so removing it picks another source like any added one
             }
+            self.remove_added_source(host, id);
+            // The Browser camera's link ends with it, and its place in the Cameras window empties
+            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         }
         self.refresh_sources(host);
     }
 
     /// A camera that streams on when id goes: picked next, as picking one that doesn't stream would stop the ones that do.
     fn live_next_to(host: &dyn Host, id: &str) -> Option<String> {
-        host.background_streams().into_iter().map(|s| s.source_id).find(|s| s != id)
+        let shown = host.focused_source_id().filter(|s| s != id && host.is_streaming_from(Some(s)));
+        shown.or_else(|| host.background_streams().into_iter().map(|s| s.source_id).find(|s| s != id))
     }
 
     fn remove_added_source(&mut self, host: &mut dyn Host, id: &str) {
-        if host.is_streaming_from(Some(id)) {
-            host.stop_stream(Some(id));
-        }
         let live = Self::live_next_to(host, id);
         let reselect = self.conn().remove_source(id);
         if let Some(next) = reselect.map(|first| live.or(first)) {
@@ -2561,18 +2632,6 @@ impl ConnectionPlugin {
     }
 
     pub fn forget_phone(&mut self, host: &mut dyn Host, pid: &str) {
-        let (selected, streaming) = {
-            let c = self.conn();
-            if c.phone(Some(pid)).is_none() {
-                return;
-            }
-            (c.selected_id.as_deref() == Some(pid), c.streaming)
-        };
-        if selected && streaming {
-            host.stop_stream(None); // while it's still paired, so the stop can reach the phone's camera
-        } else if host.is_streaming_from(Some(pid)) {
-            host.stop_stream(Some(pid));
-        }
         let live = Self::live_next_to(host, pid);
         let Some((phone, reselect)) = self.conn().forget_phone(pid) else { return };
         let reselect = reselect.map(|first| live.or(first));
@@ -2621,10 +2680,11 @@ impl ConnectionPlugin {
             let c = self.conn();
             (c.selected_id.as_deref() == pid, c.streaming)
         };
+        if same && pid.is_some() && self.conn().pending_pick.take().is_some() {
+            host.pick_shown(); // picking the phone already shown still overrules a waiting saved pick
+            host.schedule_save();
+        }
         if same && !force {
-            if pid.is_some() && self.conn().pending_pick.take().is_some() {
-                host.schedule_save(); // picking the phone already shown still overrules a waiting saved pick
-            }
             return;
         }
         if !same && host.pick_source(pid) {
@@ -2686,10 +2746,13 @@ impl ConnectionPlugin {
     }
 
     fn on_udp(&mut self, host: &mut dyn Host, on: bool) {
-        if self.conn().udp == on {
+        if self.conn().udp_off != on {
             return;
         }
-        self.conn().udp = on;
+        {
+            let mut conn = self.conn();
+            (conn.udp, conn.udp_off) = (on, !on);
+        }
         host.schedule_save();
         self.refresh_transport(host);
     }
@@ -2788,6 +2851,7 @@ impl ConnectionPlugin {
                 }
             }
             T_USB_WATCH => self.watch_usb(host),
+            T_MOVED => self.follow_moved(host),
             T_LOOK => {
                 host.schedule(LOOK_MS, T_LOOK);
                 self.look(host);
@@ -2889,7 +2953,7 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
     json!({
         "status-kind": kind, "status-text": text,
         "using-text": route_text(route.as_ref()), "using-shown": route.is_some(),
-        "route-shown": true, "route-row-shown": true, "route-current": route_index(preference),
+        "route-shown": true, "route-row-shown": true, "several-phones": c.phones.len() > 1, "route-current": route_index(preference),
         "note-text": note, "note-kind": note_kind,
         "help-text": if !c.streaming && res.is_some_and(|r| r.status == PhoneStatus::Unreachable && !r.no_network && !r.other_app && !r.other_telescope) { tr("What to try") } else { String::new() },
         "switch-usb-shown": c.switch_usb_visible && c.streaming,
@@ -2988,20 +3052,13 @@ fn of_kind(id: &str, kind: &str) -> bool {
     id.strip_prefix(kind).is_some_and(|rest| rest.starts_with(':'))
 }
 
-/// One row of Found on your network, in the Sources tab and on a kind's step.
-fn found_row(f: &FoundSource) -> Value {
-    let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
-    json!({"id": f.id, "name": f.name, "sub": sub, "icon": if f.icon.is_empty() { "phone" } else { f.icon.as_str() },
-           "add-label": tr("Add {name}").field("name", &f.name)})
-}
-
 /// One row of Your sources or Plugged in. `removable` rows ask first, with confirm.
 #[allow(clippy::too_many_arguments)]
 fn source_row(id: &str, name: &str, sub: &str, icon: &str, status: (&str, &str), editable: bool, removable: bool, hidden: bool, confirm: String, confirm_title: String) -> Value {
     json!({"id": id, "name": name, "sub": sub, "icon": icon, "status": status.0, "status-kind": status.1,
            "editable": editable, "removable": removable, "hideable": true, "hidden": hidden,
-           "address-editable": false, "address-label": tr("Change address of {name}").field("name", name),
-           "edit-label": tr("Edit {name}").field("name", name), "remove-label": tr("Remove {name}").field("name", name),
+           "address-editable": false,
+           "more-label": tr("More for {name}").field("name", name),
            "eye-label": if hidden { tr("Show {name} in the picker").field("name", name) } else { tr("Hide {name} from the picker").field("name", name) },
            "confirm-title": confirm_title, "confirm": confirm})
 }
@@ -3052,7 +3109,7 @@ impl Plugin for ConnectionPlugin {
         };
         if waiting {
             // The panels hold the settings of the saved pick, which isn't here yet: the one shown until then gets its own
-            host.switch_device(None, selected.as_deref());
+            host.stand_in(selected.as_deref());
         }
         self.active_key = selected;
         let count = self.conn().phones.len() as u32;
@@ -3111,6 +3168,7 @@ impl Plugin for ConnectionPlugin {
             Event::AddIphoneRequested => self.open_add_system(host, "ios"),
             Event::StreamStartBegan => self.link.presence_hint(),
             Event::ForgetSourceRequested { source_id } => self.forget_picked_source(host, source_id),
+            Event::StreamsChanged { .. } => self.remove_stopped(host),
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
             Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.sources.iter().any(|s| s.id == BROWSER_SOURCE) => {
                 self.add_offered(host, BROWSER_SOURCE);
@@ -3120,7 +3178,7 @@ impl Plugin for ConnectionPlugin {
             Event::SourceShown { source_id } => self.show_selected(host, Some(source_id.as_str()).filter(|s| !s.is_empty())),
             Event::StreamSourcesChanged { sources } => {
                 self.sources = sources.clone();
-                let pending = self.conn().pending_pick.clone().filter(|p| sources.iter().any(|s| &s.id == p));
+                let pending = self.conn().pending_pick.clone().filter(|p| host.takes_back() && sources.iter().any(|s| &s.id == p));
                 if let Some(pending) = pending {
                     self.select(host, Some(&pending), false, false);
                 }
@@ -3246,7 +3304,7 @@ impl Plugin for ConnectionPlugin {
         vec![SettingsSection {
             id: "udp".into(),
             tab: "streaming".into(),
-            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": self.conn().udp}) },
+            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": !self.conn().udp_off}) },
             order: 0,
             tab_title: String::new(),
             keywords: String::new(),
@@ -3387,6 +3445,7 @@ impl Plugin for ConnectionPlugin {
             }
             ("header", "manage") => host.open_settings("sources"),
             ("sources", "rename") => self.rename_source(host, &s(0), s(1).trim()),
+            ("sources", "colour-picked") => self.colour_source(host, &s(0), &s(1)),
             ("sources", "rename-computer") if !s(0).trim().is_empty() => self.set_computer_name(host, s(0).trim()),
             ("sources", "edit-address") => host.emit(Event::SourceAddressRequested { source_id: s(0) }),
             ("sources", "remove") => self.remove_row(host, &s(0)),
@@ -3501,6 +3560,7 @@ impl Plugin for ConnectionPlugin {
         if self.conn().usb_watch_active {
             host.schedule(USB_WATCH.as_millis() as u64, T_USB_WATCH);
         }
+        self.follow_moved(host);
         self.render(host);
     }
 
@@ -3526,6 +3586,7 @@ impl Plugin for ConnectionPlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         let now = self.now();
         host.cancel_schedule(T_USB_WATCH);
+        host.cancel_schedule(T_MOVED);
         let ids: HashSet<String> = self.conn().phones.iter().map(|p| p.id.clone()).collect();
         let still: HashSet<String> = ids.into_iter().filter(|id| host.is_streaming_from(Some(id))).collect();
         let check = self.conn().on_stream_stop(|pid| still.contains(pid), now);
@@ -4373,8 +4434,7 @@ mod tests {
         assert_eq!(rows.as_array().unwrap().iter().map(|r| r["id"].clone()).collect::<Vec<_>>(), [json!("id-a")]);
         assert_eq!(rows[0]["sub"], "Phone with Telescope · 10.0.0.5");
         assert!(rows[0]["confirm"].as_str().unwrap().starts_with("Remove \"Pixel\"?"));
-        assert_eq!((&rows[0]["edit-label"], &rows[0]["remove-label"], &rows[0]["confirm-title"]),
-                   (&json!("Edit Pixel"), &json!("Remove Pixel"), &json!("Remove source")));
+        assert_eq!((&rows[0]["more-label"], &rows[0]["confirm-title"]), (&json!("More for Pixel"), &json!("Remove source")));
         e.ui("sources", "rename", vec![json!("id-a"), json!("Renamed")]);
         assert_eq!(e.props("sources")["yours"][0]["name"], "Renamed");
         e.ui("sources", "remove", vec![json!("id-a")]);
@@ -4390,9 +4450,12 @@ mod tests {
         e.plugin.on_event(&mut e.host, &Event::RememberedSources { sources: vec![browser] });
         let rows = e.props("sources")["yours"].clone();
         assert_eq!(rows.as_array().unwrap().iter().map(|r| r["name"].clone()).collect::<Vec<_>>(), [json!("A"), json!("Chrome on Android")]);
-        assert_eq!((&rows[1]["editable"], &rows[1]["hideable"], &rows[1]["remove-label"]), (&json!(false), &json!(false), &json!("Remove Chrome on Android")));
+        assert_eq!((&rows[1]["editable"], &rows[1]["hideable"], &rows[1]["removable"]), (&json!(false), &json!(false), &json!(true)));
         assert_eq!(rows[0]["editable"], true);
+        e.ui("sources", "colour-picked", vec![json!("browser:pixel-aaaaaaaa"), json!("rose")]);
+        assert_eq!((&e.props("sources")["yours"][1]["system"], &e.props("sources")["yours"][1]["colour"]), (&json!("browser"), &json!("rose")));
         e.ui("sources", "remove", vec![json!("browser:pixel-aaaaaaaa")]);
+        assert!(e.plugin.get_config().get("source_colours").is_none(), "its colour goes with it");
         assert_eq!(e.host.events.iter().filter(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "browser:pixel-aaaaaaaa")).count(), 1);
         assert_eq!(e.ids(), ["id-a"]);
     }
@@ -4536,15 +4599,24 @@ mod tests {
     }
 
     #[test]
-    fn forgetting_the_phone_being_streamed_stops_it_while_it_can_still_be_reached() {
+    fn removing_a_phone_that_streams_stops_it_first_and_starts_no_other() {
         let mut e = env();
         e.add("id-a", "Pixel");
+        e.add("id-b", "Galaxy");
+        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let (noted, shared) = (seen.clone(), e.shared.clone());
-        e.host.on_stop = Some(Box::new(move || noted.lock().unwrap().push(shared.conn().session_target(None).0.is_some_and(|p| !p.token.is_empty()))));
-        e.plugin.forget_phone(&mut e.host, "id-a");
-        assert_eq!(seen.lock().unwrap().first(), Some(&true));
+        (e.host.streaming, e.host.focused) = (true, Some("id-a".into()));
+        e.host.calls.clear();
+        e.ui("sources", "remove", vec![json!("id-a")]);
+        assert_eq!((e.ids(), e.called(r#"stop_stream Some("id-a")"#)), (vec!["id-a".to_string(), "id-b".into()], true), "still paired, so the stop reaches it");
+        e.plugin.on_event(&mut e.host, &Event::StreamsChanged { count: 1 });
+        assert_eq!(e.ids().len(), 2, "another stream's news");
+
+        (e.host.streaming, e.host.focused) = (false, None);
+        e.plugin.on_stream_stop(&mut e.host);
+        e.plugin.on_event(&mut e.host, &Event::StreamsChanged { count: 0 });
+        assert_eq!((e.ids(), e.shared.picked_source().as_deref()), (vec!["id-b".to_string()], Some("id-b")));
+        assert!(e.called("forget_device_settings id-a") && !e.called("start_stream"));
     }
 
     #[test]
@@ -4590,6 +4662,17 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn a_webcam_taken_off_the_list_leaves_its_place_in_the_cameras_window() {
+        let mut e = env();
+        e.add("id-a", "A");
+        let webcam = SourceName { id: "webcam:desk".into(), name: "Desk cam".into(), ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![webcam] });
+        e.plugin.conn().add_source("webcam:desk");
+        e.ui("sources", "remove", vec![json!("webcam:desk")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "webcam:desk")));
     }
 
     #[test]
@@ -5376,11 +5459,11 @@ mod tests {
     }
 
     fn browser_camera() -> SourceName {
-        SourceName { id: "browser".into(), name: "Browser camera".into(), about: SourceAbout { icon: "wifi".into(), description: "Any device with a browser".into(), added: true } }
+        SourceName { id: "browser".into(), name: "Browser camera".into(), about: SourceAbout { icon: "wifi".into(), description: "Any device with a browser".into(), added: true, system: "browser".into() } }
     }
 
     fn webcams_plugged_in(e: &mut Env) {
-        let webcam = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), about: SourceAbout::found("video", "Webcam".into()) };
+        let webcam = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), about: SourceAbout::found("video", "Webcam".into()).from_system("webcam") };
         let sources = vec![browser_camera(), webcam("webcam:a", "HD Webcam"), webcam("webcam:b", "Brio")];
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
     }
@@ -5416,6 +5499,49 @@ mod tests {
     }
 
     #[test]
+    fn a_source_has_its_kinds_colour_until_a_person_picks_one_and_again_with_default() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        webcams_plugged_in(&mut e);
+        let header = e.props("header");
+        assert_eq!((&header["systems"], &header["colours"]), (&json!(["android", "browser", "webcam", "webcam"]), &json!(["", "", "", ""])));
+        e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("pink")]);
+        e.ui("sources", "colour-picked", vec![json!("id-a"), json!("blue")]);
+        assert_eq!(e.props("header")["colours"], json!(["blue", "", "pink", ""]));
+        assert_eq!((&e.props("sources")["yours"][0]["colour"], &e.props("sources")["plugged"][0]["colour"]), (&json!("blue"), &json!("pink")));
+        assert_eq!(e.plugin.get_config()["source_colours"], json!({"id-a": "blue", "webcam:a": "pink"}));
+        assert!(!e.plugin.diagnostics().iter().any(|(k, v)| format!("{k} {v}").contains("pink")), "left out of a copied report");
+        // A new name and pairing the phone again keep it
+        e.ui("sources", "rename", vec![json!("id-a"), json!("Desk")]);
+        e.pair(repaired("id-a", "Pixel", "token-2", "10.0.0.6"));
+        assert_eq!(e.props("header")["colours"], json!(["blue", "", "pink", ""]));
+        // Taking a typed name away again keeps it too
+        for name in ["Desk cam", ""] {
+            e.ui("sources", "rename", vec![json!("webcam:a"), json!(name)]);
+        }
+        e.ui("sources", "rename", vec![json!("id-a"), json!("")]);
+        let header = e.props("header");
+        assert_eq!((&header["names"], &header["colours"]), (&json!(["Pixel", "Browser camera", "HD Webcam", "Brio", "Add a source"]), &json!(["blue", "", "pink", ""])));
+        e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("")]);
+        assert_eq!(e.plugin.get_config()["source_colours"], json!({"id-a": "blue"}));
+        e.ui("sources", "remove", vec![json!("id-a")]);
+        assert!(e.plugin.get_config().get("source_colours").is_none(), "it goes with the phone");
+    }
+
+    #[test]
+    fn an_unplugged_source_loses_its_kinds_colour_and_keeps_a_picked_one() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        webcams_plugged_in(&mut e);
+        e.ui("sources", "colour-picked", vec![json!("webcam:a"), json!("pink")]);
+        // An open list keeps the rows of what goes away
+        e.ui("header", "picker-open", vec![json!(true)]);
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![browser_camera()] });
+        let header = e.props("header");
+        assert_eq!((&header["systems"], &header["colours"]), (&json!(["android", "browser", "", ""]), &json!(["", "", "pink", ""])));
+    }
+
+    #[test]
     fn a_source_is_listed_as_what_it_says_it_is_whatever_its_id() {
         let mut e = env();
         let connected = SourceName { id: "browser:phone".into(), name: "Safari".into(), ..browser_camera() };
@@ -5435,7 +5561,7 @@ mod tests {
     fn android_through_scrcpy_is_listed_only_once_it_is_added() {
         let mut e = env();
         let scrcpy = SourceName { id: SCRCPY_SOURCE.into(), name: "Android through scrcpy".into(),
-                                  about: SourceAbout { icon: "phone".into(), description: "Android phone".into(), added: true } };
+                                  about: SourceAbout { icon: "phone".into(), description: "Android phone".into(), added: true, system: "android".into() } };
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![scrcpy] });
         assert_eq!(e.props("header")["names"], json!(["Add a source"]), "not in the picker");
         assert_eq!(e.props("sources")["plugged"].as_array().unwrap().len(), 0, "and not under Plugged in");
@@ -6241,6 +6367,27 @@ mod tests {
     }
 
     #[test]
+    fn a_phone_that_got_a_new_address_takes_its_controls_and_sound_along() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let address = "10.9.8.7"; // no other test streams from here
+        e.shared.conn().set_hold("id-a", Some(RouteSpec::Network { address: address.into() }), None);
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: format!("https://{address}:8080/v1/video.udp"), session: 0 });
+        assert!(e.host.is_scheduled(T_MOVED));
+        e.plugin.follow_moved(&mut e.host);
+        assert!(!e.called("hand_over_stream"));
+        crate::udp::set_moved(address, "10.9.8.70".parse().unwrap());
+        e.plugin.follow_moved(&mut e.host);
+        assert!(e.host.calls.iter().any(|c| c.starts_with("hand_over_stream") && c.contains("10.9.8.70") && c.ends_with(" id-a")), "{:?}", e.host.calls);
+        assert!(!e.shared.conn().switch_usb_visible);
+        // Over TCP the video can't have moved
+        e.plugin.on_stream_stop(&mut e.host);
+        assert!(!e.host.is_scheduled(T_MOVED));
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
+        assert!(!e.host.is_scheduled(T_MOVED));
+    }
+
+    #[test]
     fn a_lost_stream_says_reconnecting_until_frames_return() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -6309,20 +6456,22 @@ mod tests {
     }
 
     #[test]
-    fn udp_is_used_on_wifi_only_when_switched_on() {
-        let h264 = telescope_core::link::StreamFormat { h264: true };
+    fn udp_is_used_on_wifi_unless_switched_off() {
+        let h264 = telescope_core::link::StreamFormat { h264: true, fixed: false };
         let mut e = env();
         e.add("id-a", "Pixel");
         e.shared.set_format(h264);
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(usb());
         let adopt = |e: &Env, route: &RouteSpec| e.shared.adopt_route(Some("id-a"), route).unwrap();
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264")); // off by default
+        assert!(adopt(&e, &wifi()).ends_with("/v1/video.udp")); // left alone
 
         let sections = e.plugin.settings_sections(); // in the Settings window, not on the card
         let udp = sections.iter().find(|s| s.id == "udp").unwrap();
-        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(false)));
+        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(true)));
         assert_eq!(sections.iter().find(|s| s.id == "sources").map(|s| s.tab.as_str()), Some("sources"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
+        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264"));
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert_eq!(adopt(&e, &wifi()), "https://10.0.0.5:8080/v1/video.udp");
@@ -6343,7 +6492,7 @@ mod tests {
         e.add("id-a", "Pixel"); // added last, so it's the one picked
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(wifi());
-        e.shared.set_format(telescope_core::link::StreamFormat { h264: true }); // the other phone started last
+        e.shared.set_format(telescope_core::link::StreamFormat { h264: true, fixed: false }); // the other phone started last
         e.stream_config(json!({"format": "mjpeg"}));
         e.plugin.on_focus_gained(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video".into(), session: 0 });
         assert!(e.shared.adopt_route(Some("id-a"), &wifi()).unwrap().ends_with("/v1/video"));
@@ -6355,6 +6504,7 @@ mod tests {
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
         e.shared.conn().set_stream_route(Some(wifi()));
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: String::new(), url: "https://phone/v1/video.h264".into(), session: 0 });
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.count("reconnect_stream"), 1);
     }
@@ -6363,9 +6513,11 @@ mod tests {
     fn the_udp_switch_is_read_from_the_settings() {
         let mut e = env();
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         let mut cfg = e.plugin.get_config();
         cfg["udp"] = json!(false);
+        cfg["udp_off"] = json!(true);
         e.plugin.set_config(&cfg).unwrap();
         e.settle();
         e.plugin.on_event(&mut e.host, &Event::WindowShown { shown: true });
@@ -6377,6 +6529,7 @@ mod tests {
         let mut e = env();
         let sections = e.plugin.settings_sections();
         assert_eq!((sections[0].tab.as_str(), sections[0].ui.component.as_str()), ("streaming", "ConnectionSettings"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert!(e.called("schedule_save"));

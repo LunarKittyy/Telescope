@@ -1,4 +1,4 @@
-// The footer takes a running stream's camera and size from the facts, whatever the language and the camera's name.
+// The status bar takes a running stream's camera and size from the facts, whatever the language and the camera's name.
 use crate::rig;
 
 use rig::Rig;

@@ -1,4 +1,6 @@
 fn main() {
+    // Telescope patch
+    println!("cargo::rerun-if-changed=build.rs");
     cfg_aliases::cfg_aliases! {
         native: { not(target_arch = "wasm32") },
         send_sync: { any(

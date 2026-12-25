@@ -2,7 +2,7 @@
 
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { FocusRing, KeyFocus, TouchRing } from "basics.slint";
+import { FocusRing, KeyFocus, TouchRing, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Worm } from "motion.slint";
 
@@ -23,6 +23,8 @@ export component AnchorFrame inherits Rectangle {
     property <bool> touched;
     out property <int> shown: touched ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     // The card's colour, for the picked bar's outline
     in property <color> hue: Theme.accent;
     in property <string> shortcut;

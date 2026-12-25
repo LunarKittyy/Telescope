@@ -688,8 +688,9 @@ pub trait CpuStep: Send {
         false
     }
     /// Whether process() lays a picture of its own over the whole frame, whatever the frame held (the wait screen). The pipeline then doesn't
-    /// run the earlier steps that say `pixels_only`, since their work is thrown away.
-    fn covers(&self) -> bool {
+    /// run the earlier steps that say `pixels_only`, since their work is thrown away. Asked once for each frame, before its first step: after a yes,
+    /// process() has to cover that frame whatever happens in between, and idle() and touch() have to let it.
+    fn covers(&mut self, _source_id: &str) -> bool {
         false
     }
     /// Whether this step does nothing but change pixels: it reads no mask, tells nobody anything and keeps no picture or count of its own

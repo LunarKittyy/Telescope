@@ -60,7 +60,7 @@ fn what_cannot_be_used_is_refused_and_says_what_to_enter() {
             other => panic!("{protocol} {text:?} gave {other:?}"),
         }
     };
-    for text in ["", "192.168.1.20", "http://camera/x", "rtsp://255.255.255.255/x", "rtsp://host:0/x"] {
+    for text in ["", "192.168.1.20 8080", "http://camera/x", "rtsp://255.255.255.255/x", "rtsp://host:0/x"] {
         assert!(why(&mut p, &mut host, "rtsp", text).contains("rtsp://192.168.1.20:8554/stream"), "{text}");
     }
     assert!(why(&mut p, &mut host, "rtsp", "RTSPS://camera/x").contains("isn't supported"));
@@ -219,7 +219,7 @@ fn an_http_camera_is_added_named_kept_and_refused_with_a_reason() {
     again.set_config(&config).unwrap();
     assert_eq!(again.added.saved, p.added.saved);
 
-    for text in ["", "192.168.1.20", "rtsp://camera/x", "http://host:0/x"] {
+    for text in ["", "192.168.1.20 8080", "rtsp://camera/x", "http://host:0/x"] {
         p.on_event(&mut host, &entered("http", text));
         match host.events.last() {
             Some(Event::SourceRefused { text, .. }) => assert!(text.contains("http://192.168.1.20:8080/video"), "{text}"),
@@ -240,6 +240,8 @@ fn an_http_address_changes_with_its_password_hidden() {
     assert_eq!((choice.as_str(), address.as_str()), ("http", "http://admin:*****@192.0.2.20/video"));
     p.on_event(&mut host, &changed(&id, "http://admin:*****@192.0.2.99/video"));
     assert_eq!(p.added.saved[0].address, "http://admin:hunter2@192.0.2.99/video");
+    p.on_event(&mut host, &changed(&id, "admin:*****@192.0.2.98/video"));
+    assert_eq!(p.added.saved[0].address, "http://admin:hunter2@192.0.2.98/video");
 }
 
 /// Opens the stream that was added last, whose sender says this about itself, and hands the plugin what came of it.
@@ -270,6 +272,15 @@ fn connecting(names: &[(&str, &str)]) -> (NetworkStreamPlugin, FakeHost) {
     let (mut p, mut host) = (NetworkStreamPlugin::new(tests::Scripted::new((0..9).map(|_| Ok(())).collect()), None).with_web(Arc::new(web)), FakeHost::new());
     p.setup(&mut host);
     (p, host)
+}
+
+#[test]
+fn an_http_stream_is_named_by_its_first_connection_too() {
+    let (port, _) = http_tests::serve(|_| http_tests::multipart(&[http_tests::jpeg(1)]));
+    let (mut p, mut host) = connecting(&[]);
+    p.on_event(&mut host, &entered("http", &format!("http://127.0.0.1:{port}/video")));
+    connect(&mut p, &mut host, "Back garden", "", None);
+    assert_eq!(p.added.saved[0].name(), "Back garden");
 }
 
 #[test]
@@ -341,8 +352,8 @@ impl telescope_core::media::Media for Sounding {
     fn scaler(&self) -> Box<dyn telescope_core::media::Scaler> {
         unreachable!()
     }
-    fn open_network_stream(&self, _: &NetworkStream, _: &OpenStop, _: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
-        Ok(Box::new(SoundingFeed(None)))
+    fn open_network_stream(&self, _: &NetworkStream, _: &OpenStop, _: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
+        Ok((Codec::H264, Box::new(SoundingFeed(None))))
     }
 }
 

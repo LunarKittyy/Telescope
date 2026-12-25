@@ -61,119 +61,6 @@ fn a_plugins_window_takes_props_sends_its_callbacks_and_says_when_it_closed() {
     assert_eq!(*heard.lock().unwrap(), ["editor done [Number(3)]", "editor closed []"]);
 }
 
-/// One picture with its editor opened once the plugins are up.
-struct Editing(telescope_effects::composite_plugin::CompositePlugin, Arc<Mutex<Vec<String>>>);
-
-impl Plugin for Editing {
-    fn info(&self) -> PluginInfo {
-        PluginInfo { optional: false, ..self.0.info() }
-    }
-    fn setup(&mut self, host: &mut dyn Host) {
-        self.0.setup(host);
-    }
-    fn on_plugins_ready(&mut self, host: &mut dyn Host) {
-        self.0.open_editor(host);
-    }
-    fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
-        self.1.lock().unwrap().push(event.callback.clone());
-        self.0.on_ui(host, event);
-    }
-}
-
-fn editing(name: &str) -> (Rc<window::Window>, Arc<Mutex<Vec<String>>>) {
-    i_slint_backend_testing::init_no_event_loop();
-    let dir = telescope_core::testing::scratch_dir(name);
-    let heard = Arc::new(Mutex::new(Vec::new()));
-    let h = heard.clone();
-    let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| {
-        vec![Box::new(Editing(telescope_effects::composite_plugin::CompositePlugin::new(), h)) as Box<dyn Plugin>]
-    }, None, None).unwrap();
-    w.process();
-    (w, heard)
-}
-
-#[test]
-fn a_closed_editor_is_freed() {
-    use slint::ComponentHandle as _;
-    let (w, heard) = editing("composite-editor-closed");
-    let editor = w.plugin_window("composite", "editor").expect("the editor is open");
-    let weak = editor.as_weak();
-    editor.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
-    drop(editor);
-    for _ in 0..3 {
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(10));
-        slint::platform::update_timers_and_animations();
-    }
-    assert!(w.plugin_window("composite", "editor").is_none());
-    assert!(weak.upgrade().is_none(), "the window itself is gone");
-    assert!(heard.lock().unwrap().contains(&"closed".to_string()));
-}
-
-// Rename and Delete work once the picture is a saved layout
-#[test]
-fn rename_and_delete_come_on_with_a_saved_layout() {
-    use i_slint_backend_testing::ElementHandle;
-    let (w, _heard) = editing("composite-editor-buttons");
-    let editor = w.plugin_window("composite", "editor").expect("the editor is open");
-    let asking = || editor.get_property("asking-name").unwrap();
-    let click = |label: &str| {
-        use slint::ComponentHandle as _;
-        let button = ElementHandle::find_by_accessible_label(&editor, label).next().unwrap_or_else(|| panic!("no {label}"));
-        let (p, s) = (button.absolute_position(), button.size());
-        let (position, left) = (slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0), slint::platform::PointerEventButton::Left);
-        editor.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
-        editor.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: left });
-        editor.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: left });
-        w.process();
-    };
-    click("Rename");
-    assert_eq!(asking(), SValue::Bool(false), "nothing saved to rename");
-    editor.invoke("save-clicked", &[]).unwrap();
-    w.process();
-    assert_eq!(asking(), SValue::Bool(true));
-    editor.invoke("name-entered", &[SValue::String("Talk".into())]).unwrap();
-    w.process();
-    assert_eq!((asking(), editor.get_property("saved").unwrap()), (SValue::Bool(false), SValue::Bool(true)));
-    click("Rename");
-    assert_eq!(asking(), SValue::Bool(true), "Rename asks for a name now");
-    editor.invoke("name-cancelled", &[]).unwrap();
-    w.process();
-    click("Delete");
-    assert_eq!(editor.get_property("saved").unwrap(), SValue::Bool(false), "and Delete takes it away");
-}
-
-// Saving a layout by clicking Save as and then OK, Cancel or Enter took the editor down with a panic (the name box was bound to a property the plugin clears as it answers)
-#[test]
-fn the_name_prompt_closes_by_click_and_by_enter() {
-    use i_slint_backend_testing::ElementHandle;
-    use slint::ComponentHandle as _;
-    let (w, _heard) = editing("composite-editor-name-prompt");
-    let editor = w.plugin_window("composite", "editor").expect("the editor is open");
-    let click = |label: &str| {
-        let button = ElementHandle::find_by_accessible_label(&editor, label).next().unwrap_or_else(|| panic!("no {label}"));
-        let (p, s) = (button.absolute_position(), button.size());
-        let (position, left) = (slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0), slint::platform::PointerEventButton::Left);
-        editor.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
-        editor.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button: left });
-        editor.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button: left });
-        w.process();
-    };
-    let asking = || editor.get_property("asking-name").unwrap();
-    click("Save as");
-    assert_eq!(asking(), SValue::Bool(true));
-    click("Cancel");
-    assert_eq!(asking(), SValue::Bool(false));
-    click("Save as");
-    click("OK");
-    assert_eq!((asking(), editor.get_property("saved").unwrap()), (SValue::Bool(false), SValue::Bool(true)));
-    click("Save as");
-    editor.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: "\n".into() });
-    editor.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: "\n".into() });
-    w.process();
-    assert_eq!(asking(), SValue::Bool(false));
-}
-
 struct Offers(Arc<Mutex<Vec<Vec<SourceName>>>>);
 
 struct Browser(&'static str);
@@ -463,7 +350,7 @@ fn a_real_click_on_the_stage_comes_out_as_a_focus_point() {
         vec![Box::new(Focus(h)) as Box<dyn Plugin>, Box::new(telescope_shell::plugins::preview::Preview::default())]
     }, None, None).unwrap();
     w.ui.window().set_size(LogicalSize::new(1200.0, 800.0));
-    w.ui.set_property("p1-has-frame", SValue::Bool(true)).unwrap();
+    w.ui.set_property(&w.card_property("preview", "has-frame").unwrap(), SValue::Bool(true)).unwrap();
     w.state.borrow_mut().bus.emit(Event::FocusPointAvailable { available: true });
     w.process();
     let at = LogicalPosition::new(600.0, 300.0);
@@ -475,7 +362,7 @@ fn a_real_click_on_the_stage_comes_out_as_a_focus_point() {
     let heard = heard.lock().unwrap();
     assert_eq!(heard.len(), 1, "{heard:?}");
     assert!((0.0..=1.0).contains(&heard[0].0) && (0.0..=1.0).contains(&heard[0].1), "{heard:?}");
-    assert_eq!(w.ui.get_property("p1-marker-shown").unwrap(), SValue::Bool(true));
+    assert_eq!(w.ui.get_property(&w.card_property("preview", "marker-shown").unwrap()).unwrap(), SValue::Bool(true));
 }
 
 /// Keeps an outline on the preview, as QR codes does.
@@ -506,12 +393,62 @@ fn a_layer_on_the_preview_moves_to_the_pop_out() {
         Ok(SValue::Model(m)) => m.row_count(),
         other => panic!("{other:?}"),
     };
-    assert_eq!(paths(&w.ui, "p1-layer-paths"), 1);
+    assert_eq!(paths(&w.ui, &w.card_property("preview", "layer-paths").unwrap()), 1);
     assert!(w.call_ui("preview", "card", "pop-out"));
     w.paint_preview();
     w.paint_layers();
     let popout = w.popout_window().expect("it opened");
     assert_eq!(paths(&popout, "layer-paths"), 1);
+}
+
+#[test]
+fn the_pop_out_follows_a_change_of_theme_and_card_colours() {
+    use telescope_core::host::Look;
+    use telescope_shell::shell::Effect;
+    i_slint_backend_testing::init_no_event_loop();
+    let dir = telescope_core::testing::scratch_dir("window-popout-look");
+    let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| vec![Box::new(telescope_shell::plugins::preview::Preview::default()) as Box<dyn Plugin>], None, None).unwrap();
+    w.ui.show().unwrap();
+    let change = |look, hues| {
+        w.state.borrow_mut().effects.extend([Effect::Look(look), Effect::PluginHues(hues)]);
+        w.process();
+    };
+    let same = |what: &str| {
+        let popout = w.popout_window().expect("it is open");
+        for name in ["look", "own-hues"] {
+            assert_eq!(popout.get_global_property("Theme", name).unwrap(), w.ui.get_global_property("Theme", name).unwrap(), "{name} {what}");
+        }
+        assert_eq!(popout.get_property("marker-colour").unwrap(), w.ui.get_global_property("Theme", "accent-soft").unwrap(), "the marker {what}");
+        assert_eq!(popout.get_property("bone").unwrap(), w.ui.invoke_global("Theme", "plugin-hue", &[SValue::String("vision".into())]).unwrap(), "the skeleton {what}");
+    };
+    change(Look::Classic, false);
+    assert!(w.call_ui("preview", "card", "pop-out"));
+    w.paint_preview();
+    same("as it opens");
+    change(Look::Light, true);
+    same("while it is open");
+}
+
+/// All windows share one list of fonts, which never lets go of any.
+#[test]
+fn a_window_opened_again_doesnt_add_its_fonts_again() {
+    telescope_shell::offscreen::install();
+    let dir = telescope_core::testing::scratch_dir("window-fonts");
+    let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| vec![Box::new(telescope_shell::plugins::preview::Preview::default()) as Box<dyn Plugin>], None, None).unwrap();
+    let fonts = || {
+        let mut fonts = i_slint_core::window::WindowInner::from_pub(w.ui.window()).context().font_context().borrow_mut();
+        fonts.collection.family_by_name("IBM Plex Sans").expect("the kit's font").fonts().len()
+    };
+    let at_first = fonts();
+    for _ in 0..3 {
+        assert!(w.call_ui("preview", "card", "pop-out"));
+        w.paint_preview();
+        assert!(w.popout_window().is_some());
+        assert!(w.call_ui("preview", "card", "popout-closed"));
+        w.paint_preview();
+        assert!(w.popout_window().is_none());
+    }
+    assert_eq!(fonts(), at_first);
 }
 
 /// Hears Connection's two events.
