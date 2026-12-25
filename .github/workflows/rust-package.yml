@@ -137,16 +137,28 @@ jobs:
           name: ffmpeg-windows
           path: ffmpeg
 
-      # Stable and nightly build with different Cargo profiles (package_linux.sh, build_windows.ps1), so each keeps its own cache
-      - uses: Swatinem/rust-cache@v2
+      # Every outside crate, also our changed copies in rust/vendor. rust-cache leaves those out, and Slint was built again after them each time.
+      # The key names everything they are built from, and stable and nightly build with different Cargo profiles
+      - name: Name the kept crates
+        id: name
+        shell: bash
+        run: echo "rustc=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
         id: kept
         with:
-          workspaces: rust
-          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly-2' }}
-          # What the linker keeps of a nightly (package_linux.sh, build_windows.ps1)
-          cache-directories: rust/target-lto
-          # Nothing else can read what a pull request saves, and two of them push master's out of GitHub's 10 GB
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+          path: &kept |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+            rust/target-lto
+          key: package-windows-${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}-${{ steps.name.outputs.rustc }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/vendor/**', 'rust/tools/build_windows.ps1', 'rust/tools/build_ffmpeg.sh') }}
+
+      # Cargo builds again what is newer than its last build, and the checkout is
+      - name: Give rust/vendor an old date
+        if: steps.kept.outputs.cache-hit == 'true'
+        shell: bash
+        run: find rust/vendor -exec touch -d 2020-01-01 {} +
 
       # Only crates that aren't kept from the last merge assemble with it
       - name: Install NASM
@@ -189,3 +201,22 @@ jobs:
           name: windows-bundle
           path: bundle/
           retention-days: 7
+
+      # Our own crates change with nearly every merge and would only make it bigger. Nothing else can read what a pull request saves
+      - name: Leave our own crates out of what is kept
+        if: github.ref == 'refs/heads/master' && steps.kept.outputs.cache-hit != 'true'
+        working-directory: rust
+        shell: bash
+        run: |
+          ours=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | "-p", .name' | tr -d '\r')
+          for profile in nightly release; do
+            cargo clean --profile $profile $ours
+            cargo clean --profile $profile --target x86_64-pc-windows-msvc $ours
+          done
+          rm -rf target/virtualcamera
+
+      - uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/master' && steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: *kept
+          key: ${{ steps.kept.outputs.cache-primary-key }}
