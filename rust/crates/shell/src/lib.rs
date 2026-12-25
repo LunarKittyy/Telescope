@@ -5,6 +5,7 @@ pub mod banners;
 pub mod bar;
 mod cameras;
 pub mod card_order;
+pub mod edit_buttons;
 pub mod collapse;
 pub mod compile;
 pub mod controls;

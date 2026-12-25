@@ -1027,6 +1027,26 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
+/// The window with Presets, Sources, Lens outlines and Pop out hidden, or with everything there: while `editing` or not.
+fn edit_buttons(hidden: bool, editing: bool, width: f32) -> Setup {
+    let mut setup = whats_on(&["background", "framing", "microphone"], width, "", false);
+    let before = setup.then.take();
+    if hidden {
+        setup.config["hidden_parts"] = json!(["presets", "connection.sources", "preview.lenses", "preview.pop_out"]);
+    }
+    setup.then = Some(Box::new(move |w| {
+        if let Some(before) = before {
+            before(w);
+        }
+        telescope_shell::scenes::show_picture(w);
+        if editing {
+            w.edit_buttons();
+        }
+        wait(w, 900);
+    }));
+    setup
+}
+
 /// The window while `effects` are on, with the active cards' "list" or right-click "menu" open, with them "hidden" or beside more "pins", and as with several cameras or not.
 fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, several: bool) -> Setup {
     let mut config = main_window_config(true);
@@ -1058,7 +1078,7 @@ fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, se
             wait(w, 100);
             match open {
                 "list" => { let _ = w.ui.invoke("open-whats-on", &[]); }
-                "hidden" => w.show_active_cards(false),
+                "hidden" => w.hide_part(telescope_core::config::ACTIVE_CARDS, true),
                 "pins" => {
                     let stat = |id: &str, name: &str, icon: &str, value: &str| telescope_core::bar::BarStat::new(&format!("stats.{id}"), name, icon, value);
                     let stats = [stat("cpu", "Processor", "chip", "38%"), stat("memory", "Memory", "memory", "255 MB"), stat("temperature", "Phone temperature", "thermometer", "41.5 °C")];
@@ -1647,6 +1667,19 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-whats-on-hidden", || whats_on(&["background", "framing", "microphone"], 1380.0, "hidden", false)),
         Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, "list", true)),
         Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, "", false)),
+        Scene::new("main-edit-buttons", || edit_buttons(true, true, 1380.0)),
+        Scene::new("main-edit-buttons-narrow", || edit_buttons(true, true, 760.0)),
+        Scene::new("main-edit-buttons-done", || edit_buttons(true, false, 1380.0)),
+        Scene::new("main-edit-buttons-before", || edit_buttons(false, false, 1380.0)),
+        Scene::new("main-edit-buttons-done-narrow", || edit_buttons(true, false, 760.0)),
+        Scene::new("main-edit-buttons-large", || {
+            let mut setup = edit_buttons(true, true, 620.0);
+            setup.config["plugin_configs"]["setup"] = json!({"appearance": {"text": "large"}});
+            setup
+        }),
+        Scene::new("main-edit-buttons-light", || with_look(edit_buttons(true, true, 1380.0), "light")),
+        Scene::new("main-edit-buttons-classic", || with_look(edit_buttons(true, true, 1380.0), "classic")),
+        Scene::new("main-edit-buttons-oled", || with_look(edit_buttons(true, true, 1380.0), "oled")),
         // translation_scenes_window.banner_plugins_off*: built-ins switched off in Plugins
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),

@@ -13,15 +13,9 @@ use telescope_core::ui::{SettingsSection, SlintSource, UiSpec};
 /// What the settings window calls the owner of its Layout section, which the shell lists itself.
 pub const SHELL: &str = "shell";
 
-/// What the Layout section shows.
-pub fn section_props(active_cards: bool) -> serde_json::Value {
-    serde_json::json!({"active-cards": active_cards})
-}
-
-/// The Layout section on the General tab, after every plugin's sections: the row that opens the dialog and the bottom bar's Active cards.
-pub fn settings_section(active_cards: bool) -> SettingsSection {
-    let mut props = section_props(active_cards);
-    props["card-group"] = "extras".into();
+/// The Layout section on the General tab, after every plugin's sections: the rows that open the dialog and Edit buttons.
+pub fn settings_section() -> SettingsSection {
+    let props = serde_json::json!({"card-group": "extras"});
     SettingsSection {
         id: "card-order".into(),
         tab: "general".into(),

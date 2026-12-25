@@ -119,6 +119,7 @@ export component AdjustmentsChip inherits Rectangle {
     in property <string> status;
     in property <string> status-kind;
     in property <[CostTag]> costs;
+    out property <bool> part-comes-up: true;
     callback opened;
     callback closed;
     callback override-clicked(string, int);

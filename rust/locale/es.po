@@ -821,6 +821,9 @@ msgstr "Se compila con cada cambio. Recibe correcciones antes, pero está menos 
 msgid "Burst"
 msgstr "Ráfaga"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "En"
 
@@ -1187,6 +1190,9 @@ msgstr "Haz clic en Copiar en la tarjeta Códigos QR para copiar el código."
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Haz clic en Iniciar transmisión en la esquina superior derecha de esta ventana."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Haz clic en un color de la vista previa. Esc cancela."
@@ -2029,6 +2035,9 @@ msgstr "Bordes"
 msgid "Edit"
 msgstr "Editar"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Editar imagen"
 
@@ -2691,6 +2700,9 @@ msgstr "Ocultar del selector"
 msgid "Hide preview"
 msgstr "Ocultar vista previa"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "Ocultar {name} del selector"
@@ -3099,6 +3111,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3192,9 +3207,6 @@ msgstr "Grande"
 msgid "Layout"
 msgstr "Diseño"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Diseño {n}"
@@ -3223,6 +3235,9 @@ msgid "Left"
 msgstr "Izquierda"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6146,6 +6161,9 @@ msgstr "Mostrar todos los complementos"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Muestra todos los números que se pueden medir, incluido lo que consume cada complemento."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Muestra resaltado de enfoque, cebras, color falso, monitores, guías y un nivel en la vista previa."
 
@@ -6619,6 +6637,15 @@ msgstr "Figura de palitos"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Todavía se están combinando los últimos horquillados. Inténtalo de nuevo en un momento."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7560,9 +7587,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "El nivel de batería que se considera bajo, incluso cargando si sigue bajando."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "El nivel de brillo que el contraste deja sin cambios."
 
@@ -7644,6 +7668,9 @@ msgstr "No se pudieron restaurar los ajustes de foto de la cámara. Revisa su IS
 #, python-brace-format
 msgid "The cameras weren't removed: {message}"
 msgstr "No se pudieron quitar las cámaras: {message}"
+
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -7814,6 +7841,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "La iluminación es mixta o de color. No se modificó el balance de blancos."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8228,6 +8258,9 @@ msgstr "El micrófono virtual dejó de recibir audio."
 
 msgid "The vision pack couldn't be installed."
 msgstr "El paquete de visión no se pudo instalar."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "La dirección web que recibe una solicitud cuando el letrero entra o sale del aire"
@@ -9306,7 +9339,7 @@ msgstr "Cuándo iniciar la transmisión automáticamente"
 msgid "When to stop streaming automatically"
 msgstr "Cuándo detener la transmisión automáticamente"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9796,10 +9829,6 @@ msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "arranque inicio reiniciar reinicio persistir permanente cada inicio controlador sobrevivir boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
-
 msgid "brightness"
 msgstr "el brillo"
 
@@ -9951,6 +9980,10 @@ msgstr "fijado ahí a propósito"
 msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "ayuda soporte solucion de problemas preguntas frecuentes problema no funciona atascado preguntar help support troubleshooting question faq problem not working stuck ask"
+
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards bottom bar footer"
+msgstr ""
 
 msgid "highlights"
 msgstr "las altas luces"
@@ -10702,6 +10735,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} fotograma"
 msgstr[1] "{n} fotogramas"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

@@ -24,6 +24,7 @@ pub fn shell_files() -> Vec<(String, String)> {
         ("shell/preview.slint".into(), include_str!("../ui/preview.slint").into()),
         ("shell/restart-bar.slint".into(), include_str!("../ui/restart-bar.slint").into()),
         ("shell/card-order.slint".into(), include_str!("../ui/card-order.slint").into()),
+        ("shell/edit-buttons.slint".into(), include_str!("../ui/edit-buttons.slint").into()),
         ("shell/cameras.slint".into(), include_str!("../ui/cameras.slint").into()),
     ]
 }

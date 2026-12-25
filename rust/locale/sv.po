@@ -820,6 +820,9 @@ msgstr "Byggs vid varje ändring. Får fixar först men är mindre testad."
 msgid "Burst"
 msgstr "Serietagning"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "Med"
 
@@ -1186,6 +1189,9 @@ msgstr "Klicka på Kopiera på kortet QR-koder för att kopiera koden."
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Klicka på Starta strömning uppe till höger i det här fönstret."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klicka på en färg i förhandsvisningen. Esc avbryter."
@@ -2028,6 +2034,9 @@ msgstr "Kanter"
 msgid "Edit"
 msgstr "Redigera"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Redigera bild"
 
@@ -2690,6 +2699,9 @@ msgstr "Dölj från listan"
 msgid "Hide preview"
 msgstr "Dölj förhandsvisning"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "Dölj {name} från listan"
@@ -3098,6 +3110,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3191,9 +3206,6 @@ msgstr "Stor"
 msgid "Layout"
 msgstr "Layout"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Layout {n}"
@@ -3222,6 +3234,9 @@ msgid "Left"
 msgstr "Vänster"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6145,6 +6160,9 @@ msgstr "Visa alla tillägg"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Visa alla värden som går att mäta, inklusive vad varje tillägg kostar."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Visa fokusmarkering, zebramönster, falska färger, skop, hjälplinjer och vattenpass i förhandsvisningen."
 
@@ -6618,6 +6636,15 @@ msgstr "Streckgubbe"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Sammanslagningen av de senaste serierna pågår fortfarande. Försök igen om en stund."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7559,9 +7586,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Batterinivån som räknas som låg, även under laddning om nivån fortsätter att sjunka."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Ljusstyrkenivån som kontrasten lämnar oförändrad."
 
@@ -7643,6 +7667,9 @@ msgstr "Kamerans fotoinställningar kunde inte återställas. Kontrollera dess I
 #, python-brace-format
 msgid "The cameras weren't removed: {message}"
 msgstr "Kamerorna kunde inte tas bort: {message}"
+
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -7813,6 +7840,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ljuset är blandat eller färgat. Vitbalansen ändrades inte."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8227,6 +8257,9 @@ msgstr "Den virtuella mikrofonen slutade ta emot ljud."
 
 msgid "The vision pack couldn't be installed."
 msgstr "Vision-paketet kunde inte installeras."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Webbadressen som tar emot en begäran när skylten slås på eller av"
@@ -9305,7 +9338,7 @@ msgstr "När strömning ska starta automatiskt"
 msgid "When to stop streaming automatically"
 msgstr "När strömning ska stoppa automatiskt"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9795,10 +9828,6 @@ msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "uppstart start omstart spara permanent varje start modprobe v4l2loopback drivrutin kvar starta om boot startup reboot persist driver restart"
 
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
-
 msgid "brightness"
 msgstr "ljusstyrka"
 
@@ -9950,6 +9979,10 @@ msgstr "låst dit med flit"
 msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "hjälp support felsökning fråga frågor faq problem fungerar inte funkar inte fastnat help troubleshooting not working"
+
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards bottom bar footer"
+msgstr ""
 
 msgid "highlights"
 msgstr "högdagrar"
@@ -10701,6 +10734,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} bildruta"
 msgstr[1] "{n} bildrutor"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

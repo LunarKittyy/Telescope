@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use telescope_core::bar::{self, BarStat};
-use telescope_core::config::ConfigFile;
+use telescope_core::config::{ConfigFile, ACTIVE_CARDS};
 use telescope_core::event::Event;
 use telescope_core::i18n::{tr, Fields};
 use telescope_core::link::{RoutePrefs, StreamRequest};
@@ -134,7 +134,7 @@ pub struct Window {
     bar_rows: Rc<VecModel<SValue>>,
     /// The list of what's on: its rows and the bar's chips, changed in place like the pins.
     on_rows: Rc<VecModel<SValue>>,
-    on_chips: Rc<VecModel<SValue>>,
+    pub(crate) on_chips: Rc<VecModel<SValue>>,
     /// The banners the window draws, and their rows. Changed in place too, so a banner that is up keeps its motion, and a banner that
     /// has gone keeps its row until its strip has shut (banners.rs `View`).
     banner_view: RefCell<crate::banners::View>,
@@ -145,6 +145,7 @@ pub struct Window {
     /// The Card order dialog's rows (card_order.rs). Changed in place so a row that is dragged keeps its element.
     pub(crate) order_rows: Rc<VecModel<SValue>>,
     pub(crate) cameras: crate::cameras::Cameras,
+    pub(crate) button_edit: crate::edit_buttons::ButtonEdit,
 }
 
 /// _PopoutWindow: the picture alone on black, in a window of its own.
@@ -499,7 +500,11 @@ fn put_rows(list: &VecModel<SValue>, rows: Vec<SValue>) {
 /// A plugin's header widget as the window's document places it, with the file it imports.
 pub(crate) fn header_place(info: &PluginInfo, header: &UiSpec, id: &str) -> (HeaderPlace, (String, String)) {
     let (file, text) = source_of(&info.name, "header", header);
+    let own_slots = text.contains("ButtonSlot {");
     let place = HeaderPlace {
+        name: info.name.clone(),
+        title: info.title.clone(),
+        own_slots,
         piece: Piece { id: id.into(), file: file.clone(), component: header.component.clone(), iface: scan(&text, &header.component) },
         right: info.header_side == "right",
     };
@@ -661,6 +666,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         picture_banner_rows: Rc::new(VecModel::default()),
         order_rows: Rc::new(VecModel::default()),
         cameras: Default::default(),
+        button_edit: Default::default(),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
@@ -886,6 +892,7 @@ impl Window {
         });
         self.wire_bar();
         self.wire_card_order();
+        self.wire_edit_buttons();
         self.wire_cameras();
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("settings-clicked", move |_| {
@@ -947,7 +954,7 @@ impl Window {
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("on-hidden", move |_| {
             if let Some(w) = weak.upgrade() {
-                w.show_active_cards(false);
+                w.hide_part(ACTIVE_CARDS, true);
             }
             SValue::Void
         });
@@ -1016,7 +1023,8 @@ impl Window {
     fn show_whats_on(self: &Rc<Self>, several: bool) {
         let _ = crate::same::set(&self.ui, "several-cameras", SValue::Bool(several));
         let Ok(mut st) = self.state.try_borrow_mut() else { return };
-        if st.hides_active_cards {
+        // Hidden ones are back while they're being edited
+        if st.hidden_parts.contains(ACTIVE_CARDS) && !self.editing_buttons() {
             if self.on_rows.row_count() > 0 {
                 st.whats_on = Default::default();
                 st.on_stale = true;
@@ -1095,18 +1103,6 @@ impl Window {
         }
     }
 
-    /// Active cards in Settings, and Hide active cards in the bar's menu.
-    pub fn show_active_cards(self: &Rc<Self>, on: bool) {
-        let mut st = self.state.borrow_mut();
-        st.hides_active_cards = !on;
-        st.effects.push(Effect::SaveSoon);
-        drop(st);
-        self.process();
-        if let Some(settings) = crate::settings::current() {
-            settings.set_props(crate::card_order::SHELL, "card-order", &crate::card_order::section_props(on));
-        }
-    }
-
     /// Opens a plugin's card if it's folded, brings it into view and outlines it for a moment. With the keyboard in use the focus goes there too.
     pub fn go_to_card(self: &Rc<Self>, plugin: &str) {
         let Some(card) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == "card") else { return };
@@ -1123,7 +1119,7 @@ impl Window {
     /// Takes a readout off the bar (its menu's Unpin), and tells the plugins.
     pub fn unpin_from_bar(self: &Rc<Self>, id: &str) {
         let mut st = self.state.borrow_mut();
-        if st.bar.pin(id, false) {
+        if st.pin_to_bar(id, false) {
             st.effects.push(Effect::SaveSoon);
         }
         drop(st);
@@ -1171,6 +1167,8 @@ impl Window {
                 st.bar.set_streams(n);
             }
             st.bar.set_own(own);
+            let hidden = st.hidden_parts.iter().filter_map(|p| p.strip_prefix(crate::edit_buttons::PIN)).map(str::to_string).collect();
+            st.bar.set_hidden(hidden, self.editing_buttons());
             st.bar.set_metrics(crate::bar::Metrics { width: number("bar-width"), pad: number("bar-pad"), gap: number("bar-gap"), chip: number("bar-chip"), free: number("bar-free") });
             if let Some(ids) = st.bar.pins_changed() {
                 st.bus.emit(Event::BarPinsChanged { pinned: ids });

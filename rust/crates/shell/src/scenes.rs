@@ -712,6 +712,20 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     }
 }
 
+/// Puts a drawn picture on the preview, as a running stream would.
+pub fn show_picture(w: &window::Window) {
+    let Some(preview) = w.pieces.iter().find(|r| r.plugin == "preview" && r.ui == "card") else { return };
+    let mut pixels = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(960, 540);
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = ((i % 960) as i32, (i / 960) as i32);
+        let person = (x - 480).pow(2) + (y - 200).pow(2) < 95 * 95 || (x - 480).pow(2) + (y - 560).pow(2) * 2 < 230 * 230;
+        let light = (y * 60 / 540) as u8;
+        *pixel = if person { slint::Rgb8Pixel::new(214 - light, 176 - light, 148 - light) } else { slint::Rgb8Pixel::new(120 - light, 138 - light, 160 - light) };
+    }
+    let _ = w.ui.set_property(&format!("{}-frame", preview.id), slint_interpreter::Value::Image(slint::Image::from_rgb8(pixels)));
+    let _ = w.ui.set_property(&format!("{}-has-frame", preview.id), slint_interpreter::Value::Bool(true));
+}
+
 /// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 nine places.
 pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
     use slint_interpreter::Value as V;

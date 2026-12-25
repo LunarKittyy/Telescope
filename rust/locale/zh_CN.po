@@ -820,6 +820,9 @@ msgstr "每次代码更改后构建。能第一时间获得修复，但测试较
 msgid "Burst"
 msgstr "连拍"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "幅度"
 
@@ -1186,6 +1189,9 @@ msgstr "点击“二维码”卡片上的“复制”以复制内容。"
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "点击右上角的“开始串流”。"
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "在预览上点击要吸取的颜色。按 Esc 取消。"
@@ -2026,6 +2032,9 @@ msgstr "边缘"
 msgid "Edit"
 msgstr "编辑"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "编辑画面"
 
@@ -2688,6 +2697,9 @@ msgstr "从来源列表中隐藏"
 msgid "Hide preview"
 msgstr "隐藏预览"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "从来源列表中隐藏 {name}"
@@ -3093,6 +3105,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3186,9 +3201,6 @@ msgstr "大"
 msgid "Layout"
 msgstr "布局"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "布局 {n}"
@@ -3217,6 +3229,9 @@ msgid "Left"
 msgstr "左"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6134,6 +6149,9 @@ msgstr "显示所有插件"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "显示所有可测量的数值，包括每个插件的开销。"
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "在预览上显示峰值对焦、斑马纹、伪色、示波器、参考线和水平仪。"
 
@@ -6605,6 +6623,15 @@ msgstr "火柴人"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "仍在合并最后一组包围，请稍后再试。"
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7543,9 +7570,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "调整对比度时保持不变的基准亮度。"
 
@@ -7627,6 +7651,9 @@ msgstr "无法恢复相机的照片设置。请检查它的 ISO 和快门速度�
 #, python-brace-format
 msgid "The cameras weren't removed: {message}"
 msgstr "相机未能移除：{message}"
+
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -7797,6 +7824,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "光线混合或带有色光。未更改白平衡。"
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8210,6 +8240,9 @@ msgstr "虚拟麦克风已停止接收音频。"
 
 msgid "The vision pack couldn't be installed."
 msgstr "无法安装视觉包。"
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "提示牌开启或关闭时接收请求的网址"
@@ -9288,7 +9321,7 @@ msgstr "何时自动开始串流"
 msgid "When to stop streaming automatically"
 msgstr "何时自动停止串流"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9777,10 +9810,6 @@ msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "开机 自启 重启 持久化 每次启动 驱动 重启保留 boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
-
 msgid "brightness"
 msgstr "亮度"
 
@@ -9932,6 +9961,10 @@ msgstr "已固定在此运行"
 msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "帮助 支持 故障排除 常见问题 疑问 故障 无法使用 卡住 提问 help support troubleshooting question faq problem not working stuck ask"
+
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards bottom bar footer"
+msgstr ""
 
 msgid "highlights"
 msgstr "高光"
@@ -10680,6 +10713,10 @@ msgstr "{n} fps"
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} 帧"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

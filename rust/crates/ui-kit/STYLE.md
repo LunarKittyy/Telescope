@@ -111,7 +111,7 @@ A menu, a dropdown list and a dialog are a layer above the window, with no line 
 
 The shadows are pictures in `ui/shadows`, blurred beforehand and stretched to size. Slint's `drop-shadow` is drawn by the graphics card only, and a PC without one had none. A little noise in them keeps bands out of a dark window. `rust/tools/soft_shadows.py` draws them and has their numbers.
 
-`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks).
+`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks). **Edit buttons** has its own dimming, which leaves the bars and the preview clear.
 
 ## States
 
@@ -149,7 +149,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `icon-button` | IconButton | icon (a raised square at rest; `bare` only for an icon inside a field) |
 | `link` | LinkText | text, address |
 | `switch` | Switch | hue, danger |
-| `toggle` | SwitchTile, ToggleTile, PinStar | icon, name, hue; the star that pins a stat's number into the bottom bar |
+| `toggle` | SwitchTile, ToggleTile, PinStar, PartCover | icon, name, hue; the star that pins a stat's number into the bottom bar; the eye over a part of a bar in Edit buttons |
 | `slider` | Slider | range, fill, readout, marks, the live value of a threshold bar |
 | `segmented` | Segmented, PictureSegmented, LensRow, AnchorFrame | options, icons or drawings, places in a frame, lenses that come and go, hue |
 | `picker` | ChoiceField, PictureField | options, icon, caption; a file as a thumbnail and its name |
@@ -177,7 +177,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
 | `readout` | PinReadout, PinChip, WhatsOn | a pin of the bottom bar (its icon, value and place), the "+N" that holds the pins that did not fit, and the active cards (a button with the count, a chip each, the list it opens) |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `FitScroll`, `MenuAround`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `ButtonSlot`, `EditSpot`, `EditRoom`, `BarFrame`, `FlickWheel`, `FitScroll`, `MenuAround`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -248,6 +248,17 @@ The top bar's controls are one height (`Theme.u(18)`, a little taller than a car
 When a shortcut or a Stream Deck key is refused, the footer shows the reason for six seconds in `warn`, in the place of the status word (`Host::tell`). With another window in front it's a notification too, never over something full screen.
 
 On Windows 11 and on KDE Plasma the OS title bar's caption takes the top bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
+
+### A button in one of the window's bars
+
+A button in the header bar, preview bar or status bar goes in a `ButtonSlot` with a `part` (its id in the settings file, which can't change later) and a `name`. **Edit buttons** can hide it then and the right-click entry comes with it. The slot brings the gap to its neighbour in `before` or `after` and the bar's layout has no spacing. That way a hidden button leaves no double gap.
+
+- `stays: "why"` is for the few that can't be hidden. The reason is its tooltip while editing.
+- `speaks: <condition>` with `returns: "when"` brings a hidden button back while it has something people have to see (the camera is off, an AI app is at work).
+- `comes-up: true` is for what only shows when it matters (Update, On air, Adjusting). It gets no eye.
+- `EditSpot` instead of the slot is for a part that places itself, like a pin. `EditRoom` is the bar's empty room and goes in first.
+
+While editing, a hidden button is a ghost at 0.45 with a grey eye and the others have a violet one. A button here can't have an eye as its own icon, since these are the only eyes in the bars. Hide preview is a monitor and is crossed out while the preview is hidden, like the camera beside it.
 
 ### Icons
 

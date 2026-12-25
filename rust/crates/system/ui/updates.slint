@@ -14,6 +14,7 @@ global StatusKind {
 export component UpdateButton inherits Rectangle {
     in property <bool> shown;
     in property <string> tip;
+    out property <bool> part-comes-up: true;
     callback clicked;
     visible: shown;
     // The whole word, or in a narrow top bar the icon alone
