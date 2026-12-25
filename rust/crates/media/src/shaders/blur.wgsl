@@ -102,40 +102,71 @@ fn reflected(i: i32, n: i32) -> i32 {
     return k;
 }
 
-// One axis of the Gaussian; for a weighted first pass the colour is multiplied by the weight and the weight rides along in alpha
+// Where the Gaussian reads j pixels along from o, and how much that counts
+fn along(o: vec2<i32>, j: i32) -> vec2<i32> {
+    let at = o + vec2<i32>(p.dir) * j;
+    let size = vec2<i32>(p.dst);
+    return vec2<i32>(reflected(at.x, size.x), reflected(at.y, size.y));
+}
+
+fn counts(j: i32) -> f32 {
+    return exp(f32(j * j) * -0.5 / (p.sigma * p.sigma));
+}
+
+// One axis of the Gaussian
 @fragment
 fn fs_blur(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let o = vec2<i32>(floor(pos.xy));
-    let size = vec2<i32>(p.dst);
-    let dir = vec2<i32>(p.dir);
     let reach = i32(p.taps / 2u);
-    let k = -0.5 / (p.sigma * p.sigma);
     var sum = vec4<f32>(0.0);
     var norm = 0.0;
     for (var j = -reach; j <= reach; j++) {
-        let weight = exp(f32(j * j) * k);
-        let at = o + dir * j;
-        let c = vec2<i32>(reflected(at.x, size.x), reflected(at.y, size.y));
-        var v = textureLoad(a, c, 0);
-        if p.weighted == 1u {
-            // The card's own weights come at another size than the blur is worked at
-            let w = textureSampleLevel(b, smp, (vec2<f32>(c) + 0.5) / vec2<f32>(size), 0.0).r;
-            v = vec4<f32>(v.rgb * w, w);
-        }
-        sum += v * weight;
-        norm += weight;
+        sum += textureLoad(a, along(vec2<i32>(pos.xy), j), 0) * counts(j);
+        norm += counts(j);
     }
     return sum / norm;
 }
 
-// What blurred_with does: the weighted blur where there's background to take from, the plain one where there isn't
+struct Both {
+    @location(0) plain: vec4<f32>,
+    @location(1) weighted: vec4<f32>,
+}
+
+// The first axis of the plain blur and of the weighted one: there the colour is multiplied by the weight, which rides along in alpha
 @fragment
-fn fs_combine(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let o = vec2<i32>(floor(pos.xy));
-    let plain = textureLoad(a, o, 0);
-    let t = textureLoad(b, o, 0);
-    let weight = clamp(t.a * 4.0, 0.0, 1.0);
-    return vec4<f32>(t.rgb / max(t.a, 1e-3) * weight + plain.rgb * (1.0 - weight), 1.0);
+fn fs_blur_both(@builtin(position) pos: vec4<f32>) -> Both {
+    let reach = i32(p.taps / 2u);
+    var plain = vec4<f32>(0.0);
+    var weighted = vec4<f32>(0.0);
+    var norm = 0.0;
+    for (var j = -reach; j <= reach; j++) {
+        let c = along(vec2<i32>(pos.xy), j);
+        let v = textureLoad(a, c, 0);
+        // The card's own weights come at another size than the blur is worked at
+        let w = textureSampleLevel(b, smp, (vec2<f32>(c) + 0.5) / vec2<f32>(p.dst), 0.0).r;
+        plain += v * counts(j);
+        weighted += vec4<f32>(v.rgb * w, w) * counts(j);
+        norm += counts(j);
+    }
+    return Both(plain / norm, weighted / norm);
+}
+
+// The second axis of both, and what blurred_with does with them: the weighted blur where there's background to take from, the plain one where there isn't
+@fragment
+fn fs_finish_both(@builtin(position) pos: vec4<f32>) -> Both {
+    let reach = i32(p.taps / 2u);
+    var plain = vec4<f32>(0.0);
+    var weighted = vec4<f32>(0.0);
+    var norm = 0.0;
+    for (var j = -reach; j <= reach; j++) {
+        let c = along(vec2<i32>(pos.xy), j);
+        plain += textureLoad(a, c, 0) * counts(j);
+        weighted += textureLoad(b, c, 0) * counts(j);
+        norm += counts(j);
+    }
+    plain /= norm;
+    let t = weighted / norm;
+    let share = clamp(t.a * 4.0, 0.0, 1.0);
+    return Both(plain, vec4<f32>(t.rgb / max(t.a, 1e-3) * share + plain.rgb * (1.0 - share), 1.0));
 }
 
 // How much of a pixel is person, from what person.wgsl's lines_down left in edges: by its colour where the line can be trusted, by the mask's outline where it can't, and all of it well inside (person_cut's shares)
