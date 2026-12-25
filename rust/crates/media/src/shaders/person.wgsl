@@ -1,4 +1,5 @@
 // The person cutout worked out on the card: core::person_net's layers one dispatch each, then the mask fitted to the picture's own edges.
+// Reading from memory is what takes long, so loops ask for several numbers before they use the first, and long sums are made in groups of 8 x 8 first.
 // Numbers are kept four channels together, one plane of the picture after the other: data[at + plane * w * h + y * w + x].
 
 const NONE: u32 = 0xffffffffu;
@@ -20,7 +21,8 @@ struct Job {
     outs: u32,
     mid: u32,
     pad: u32,
-    spare0: u32,
+    // where the sums of every 8 x 8 pixels that came out go, for a gain made of their mean
+    sums: u32,
     spare1: u32,
 }
 
@@ -42,118 +44,160 @@ fn block(at: u32, v: vec4<f32>) -> vec4<f32> {
     return weights[at] * v.x + weights[at + 1u] * v.y + weights[at + 2u] * v.z + weights[at + 3u] * v.w;
 }
 
-@compute @workgroup_size(8, 8)
-fn point(@builtin(global_invocation_id) id: vec3<u32>) {
-    if id.x >= job.w || id.y >= job.h {
-        return;
-    }
-    let area = job.w * job.h;
-    let px = id.y * job.w + id.x;
-    var at = job.weights + id.z * job.ins * 4u;
-    var sum = weights[job.weights + job.outs * job.ins * 4u + id.z];
-    for (var i = 0u; i < job.ins; i++) {
-        var v = data[job.from_at + i * area + px];
-        if job.gain != NONE {
-            v *= data[job.gain + i];
+const MOST: u32 = 96u;
+var<workgroup> part: array<vec4<f32>, MOST>;
+var<workgroup> mean: array<vec4<f32>, MOST>;
+var<workgroup> middle: array<vec4<f32>, MOST>;
+
+fn groups(w: u32, h: u32) -> u32 {
+    return ((w + 7u) / 8u) * ((h + 7u) / 8u);
+}
+
+// Leaves what the 8 x 8 pixels of a w x h picture came to, for the squeeze that wants their mean
+fn leave_sum(j: u32, v: vec4<f32>, group: vec3<u32>, w: u32, h: u32) {
+    part[j] = v;
+    workgroupBarrier();
+    if j == 0u && job.sums != NONE {
+        var all = vec4<f32>(0.0);
+        for (var i = 0u; i < 64u; i++) {
+            all += part[i];
         }
-        sum += block(at, v);
-        at += 4u;
+        data[job.sums + group.z * groups(w, h) + group.y * ((w + 7u) / 8u) + group.x] = all;
     }
-    if job.more != NONE {
-        sum += data[job.more + id.z * area + px];
+}
+
+fn gained(i: u32, px: u32) -> vec4<f32> {
+    let v = data[job.from_at + i * job.w * job.h + px];
+    if job.gain != NONE {
+        return v * data[job.gain + i];
     }
-    data[job.to_at + id.z * area + px] = acted(sum);
+    return v;
 }
 
 @compute @workgroup_size(8, 8)
-fn deep(@builtin(global_invocation_id) id: vec3<u32>) {
+fn point(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    var sum = vec4<f32>(0.0);
+    if id.x < job.w && id.y < job.h {
+        let area = job.w * job.h;
+        let px = id.y * job.w + id.x;
+        let at = job.weights + id.z * job.ins * 4u;
+        sum = weights[job.weights + job.outs * job.ins * 4u + id.z];
+        var i = 0u;
+        for (; i + 4u <= job.ins; i += 4u) {
+            let a = gained(i, px);
+            let b = gained(i + 1u, px);
+            let c = gained(i + 2u, px);
+            let d = gained(i + 3u, px);
+            sum += block(at + i * 4u, a) + block(at + i * 4u + 4u, b) + block(at + i * 4u + 8u, c) + block(at + i * 4u + 12u, d);
+        }
+        for (; i < job.ins; i++) {
+            sum += block(at + i * 4u, gained(i, px));
+        }
+        if job.more != NONE {
+            sum += data[job.more + id.z * area + px];
+        }
+        sum = acted(sum);
+        data[job.to_at + id.z * area + px] = sum;
+    }
+    leave_sum(j, sum, group, job.w, job.h);
+}
+
+@compute @workgroup_size(8, 8)
+fn deep(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
     let w = job.w / job.stride;
     let h = job.h / job.stride;
-    if id.x >= w || id.y >= h {
-        return;
-    }
-    let source = job.from_at + id.z * job.w * job.h;
-    let own = job.weights + id.z * job.size * job.size;
-    var sum = weights[job.weights + job.outs * job.size * job.size + id.z];
-    for (var ky = 0u; ky < job.size; ky++) {
-        let y = i32(id.y * job.stride + ky) - i32(job.pad);
-        if y < 0 || y >= i32(job.h) {
-            continue;
-        }
-        for (var kx = 0u; kx < job.size; kx++) {
-            let x = i32(id.x * job.stride + kx) - i32(job.pad);
-            if x >= 0 && x < i32(job.w) {
-                sum += weights[own + ky * job.size + kx] * data[source + u32(y) * job.w + u32(x)];
+    var sum = vec4<f32>(0.0);
+    if id.x < w && id.y < h {
+        let source = job.from_at + id.z * job.w * job.h;
+        let own = job.weights + id.z * job.size * job.size;
+        sum = weights[job.weights + job.outs * job.size * job.size + id.z];
+        for (var ky = 0u; ky < job.size; ky++) {
+            let y = i32(id.y * job.stride + ky) - i32(job.pad);
+            if y < 0 || y >= i32(job.h) {
+                continue;
+            }
+            // A row at once: up to five, those past the size or the picture count nothing
+            let row = source + u32(y) * job.w;
+            let x = i32(id.x * job.stride) - i32(job.pad) + vec4<i32>(0, 1, 2, 3);
+            let last = i32(job.w) - 1;
+            let at = vec4<u32>(clamp(x, vec4<i32>(0), vec4<i32>(last)));
+            let end = u32(clamp(x.x + 4, 0, last));
+            let there = select(vec4<f32>(0.0), vec4<f32>(1.0), x >= vec4<i32>(0) & x <= vec4<i32>(last) & vec4<u32>(0u, 1u, 2u, 3u) < vec4<u32>(job.size));
+            let by = own + ky * job.size;
+            sum += weights[by] * data[row + at.x] * there.x + weights[by + 1u] * data[row + at.y] * there.y + weights[by + 2u] * data[row + at.z] * there.z;
+            if job.size > 3u {
+                sum += weights[by + 3u] * data[row + at.w] * there.w + weights[by + 4u] * data[row + end] * select(0.0, 1.0, x.x + 4 >= 0 && x.x + 4 <= last);
             }
         }
+        sum = acted(sum);
+        if job.more != NONE {
+            sum += data[source + id.y * job.w + id.x];
+        }
+        data[job.to_at + id.z * w * h + id.y * w + id.x] = sum;
     }
-    sum = acted(sum);
-    if job.more != NONE {
-        sum += data[source + id.y * job.w + id.x];
-    }
-    data[job.to_at + id.z * w * h + id.y * w + id.x] = sum;
+    leave_sum(j, sum, group, w, h);
 }
 
-var<workgroup> part: array<vec4<f32>, 64>;
-var<workgroup> mean: array<vec4<f32>, 32>;
-var<workgroup> middle: array<vec4<f32>, 32>;
-
+// The mean is made of what the layers left for every 8 x 8 pixels (job.from_at, and job.more of a picture half the size)
 @compute @workgroup_size(64)
 fn squeeze(@builtin(local_invocation_index) j: u32) {
     // Each plane's sum is shared out over this many of the 64
-    let share = 64u / job.ins;
-    let plane = j % job.ins;
-    let turn = j / job.ins;
-    let area = job.w * job.h;
-    var sum = vec4<f32>(0.0);
-    if turn < share {
-        for (var px = turn; px < area; px += share) {
-            sum += data[job.from_at + plane * area + px];
+    let share = max(64u / job.ins, 1u);
+    let whole = groups(job.w, job.h);
+    let low = groups(job.w / 2u, job.h / 2u);
+    let area = f32(job.w * job.h);
+    for (var k = j; k < job.ins * share; k += 64u) {
+        let plane = k % job.ins;
+        var sum = vec4<f32>(0.0);
+        for (var t = k / job.ins; t < whole; t += share) {
+            sum += data[job.from_at + plane * whole + t];
         }
-        sum /= f32(area);
+        sum /= area;
         if job.more != NONE {
-            let low = area / 4u;
             var half = vec4<f32>(0.0);
-            for (var px = turn; px < low; px += share) {
-                half += data[job.more + plane * low + px];
+            for (var t = k / job.ins; t < low; t += share) {
+                half += data[job.more + plane * low + t];
             }
-            sum += half / f32(low);
+            sum += half / (area / 4.0);
         }
+        part[k] = sum;
     }
-    part[j] = sum;
     workgroupBarrier();
-    if j < job.ins {
+    for (var k = j; k < job.ins; k += 64u) {
         var all = vec4<f32>(0.0);
         for (var t = 0u; t < share; t++) {
-            all += part[t * job.ins + j];
+            all += part[t * job.ins + k];
         }
-        mean[j] = all;
+        mean[k] = all;
     }
     workgroupBarrier();
-    if j < job.mid {
-        var v = weights[job.weights + job.mid * job.ins * 4u + j];
-        for (var i = 0u; i < job.ins; i++) {
-            v += block(job.weights + (j * job.ins + i) * 4u, mean[i]);
-        }
-        middle[j] = max(v, vec4<f32>(0.0));
+    for (var k = j; k < job.mid; k += 64u) {
+        middle[k] = max(weights[job.weights + job.mid * job.ins * 4u + k] + squeezed(job.weights + k * job.ins * 4u, job.ins, false), vec4<f32>(0.0));
     }
     workgroupBarrier();
-    if j < job.outs {
+    for (var k = j; k < job.outs; k += 64u) {
         var v: vec4<f32>;
         if job.mid > 0u {
             let at = job.weights + job.mid * (job.ins * 4u + 1u);
-            v = weights[at + job.outs * job.mid * 4u + j];
-            for (var i = 0u; i < job.mid; i++) {
-                v += block(at + (j * job.mid + i) * 4u, middle[i]);
-            }
+            v = weights[at + job.outs * job.mid * 4u + k] + squeezed(at + k * job.mid * 4u, job.mid, true);
         } else {
-            v = weights[job.weights + job.outs * job.ins * 4u + j];
-            for (var i = 0u; i < job.ins; i++) {
-                v += block(job.weights + (j * job.ins + i) * 4u, mean[i]);
-            }
+            v = weights[job.weights + job.outs * job.ins * 4u + k] + squeezed(job.weights + k * job.ins * 4u, job.ins, false);
         }
-        data[job.to_at + j] = 1.0 / (1.0 + exp(-clamp(v, vec4<f32>(-40.0), vec4<f32>(40.0))));
+        data[job.to_at + k] = 1.0 / (1.0 + exp(-clamp(v, vec4<f32>(-40.0), vec4<f32>(40.0))));
     }
+}
+
+// n planes of the mean, or of what is in the middle, mixed by the weights at `at`
+fn squeezed(at: u32, n: u32, from_middle: bool) -> vec4<f32> {
+    var v = vec4<f32>(0.0);
+    var i = 0u;
+    for (; i + 2u <= n; i += 2u) {
+        v += block(at + i * 4u, select(mean[i], middle[i], from_middle)) + block(at + i * 4u + 4u, select(mean[i + 1u], middle[i + 1u], from_middle));
+    }
+    if i < n {
+        v += block(at + i * 4u, select(mean[i], middle[i], from_middle));
+    }
+    return v;
 }
 
 @compute @workgroup_size(8, 8)
@@ -178,19 +222,21 @@ fn merge(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 @compute @workgroup_size(8, 8)
-fn last(@builtin(global_invocation_id) id: vec3<u32>) {
-    if id.x >= job.w || id.y >= job.h {
-        return;
+fn last(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    var sum = vec4<f32>(0.0);
+    let there = id.x < job.w && id.y < job.h;
+    if there {
+        let area = job.w * job.h;
+        let px = id.y * job.w + id.x;
+        sum = weights[job.weights + 4u * job.ins];
+        for (var i = 0u; i < job.ins; i++) {
+            let v = data[job.from_at + i * area + px];
+            let at = job.weights + i;
+            sum += vec4<f32>(dot(weights[at], v), dot(weights[at + job.ins], v), dot(weights[at + 2u * job.ins], v), dot(weights[at + 3u * job.ins], v));
+        }
+        data[job.to_at + px] = sum;
     }
-    let area = job.w * job.h;
-    let px = id.y * job.w + id.x;
-    var sum = weights[job.weights + 4u * job.ins];
-    for (var i = 0u; i < job.ins; i++) {
-        let v = data[job.from_at + i * area + px];
-        let at = job.weights + i;
-        sum += vec4<f32>(dot(weights[at], v), dot(weights[at + job.ins], v), dot(weights[at + 2u * job.ins], v), dot(weights[at + 3u * job.ins], v));
-    }
-    data[job.to_at + px] = sum;
+    leave_word(j, sum, there, id.xy, group.y * ((job.w + 7u) / 8u) + group.x);
 }
 
 // The picture's side. kept holds two small pictures (256 x 144, or 144 x 256 of a tall one), this frame's and the last one's in turn: Y, U and V in xyz and the mask in w. How certain the model was comes after them, then the light and the remembered room (core::person_room) as Y, U, V and for how many pictures each pixel was seen.
@@ -263,18 +309,6 @@ fn averaged(t: texture_2d<f32>, at: vec2<f32>, taps: u32, scale: vec2<f32>) -> f
         }
     }
     return sum / f32(taps * taps);
-}
-
-@compute @workgroup_size(8, 8)
-fn shrink(@builtin(global_invocation_id) id: vec3<u32>) {
-    if !inside(vec2<i32>(id.xy)) {
-        return;
-    }
-    let at = vec2<f32>(id.xy);
-    let y = averaged(luma, at, frame.taps, vec2<f32>(1.0));
-    let u = averaged(blue, at, frame.chroma_taps, frame.chroma_scale);
-    let v = averaged(red, at, frame.chroma_taps, frame.chroma_scale);
-    kept[frame.turn * N + here(vec2<i32>(id.xy))] = vec4<f32>(y, u, v, 0.0);
 }
 
 // The last picture's small one where this one has p, with a mask below 0 where it didn't look
@@ -351,14 +385,16 @@ fn remembered(at: vec2<f32>) -> vec4<f32> {
     return mix(top, below, fract(q.y));
 }
 
-// What the model is told of each pixel besides its colours (person_net's Aware): its last answer, how far the picture is from the room, whether that is known, and how much it changed
+// The picture as small as the model takes it, and what it is told of each pixel besides its colours (person_net's Aware): its last answer, how far the picture is from the room, whether that is known, and how much it changed
 @compute @workgroup_size(8, 8)
-fn recall(@builtin(global_invocation_id) id: vec3<u32>) {
+fn look(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = vec2<i32>(id.xy);
     if !inside(o) {
         return;
     }
-    let now = kept[frame.turn * N + here(o)].xyz;
+    let at = vec2<f32>(id.xy);
+    let now = vec3<f32>(averaged(luma, at, frame.taps, vec2<f32>(1.0)), averaged(blue, at, frame.chroma_taps, frame.chroma_scale), averaged(red, at, frame.chroma_taps, frame.chroma_scale));
+    kept[frame.turn * N + here(o)] = vec4<f32>(now, 0.0);
     var told = vec4<f32>(0.0);
     if frame.aware == 1u {
         var room = vec4<f32>(0.0);
@@ -380,25 +416,27 @@ fn recall(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 @compute @workgroup_size(8, 8)
-fn first(@builtin(global_invocation_id) id: vec3<u32>) {
+fn first(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
     let whole = stood();
     let w = u32(whole.x / 2);
     let h = u32(whole.y / 2);
-    if id.x >= w || id.y >= h {
-        return;
-    }
-    let own = job.weights + id.z * 63u;
-    var sum = weights[job.weights + job.outs * 63u + id.z];
-    for (var k = 0u; k < 9u; k++) {
-        let p = vec2<i32>(id.xy) * 2 + vec2<i32>(i32(k % 3u), i32(k / 3u));
-        if p.x < whole.x && p.y < whole.y {
-            let at = here(seen_at(p));
-            let c = colour(kept[frame.turn * N + at]);
-            sum += weights[own + k * 7u] * c.r + weights[own + k * 7u + 1u] * c.g + weights[own + k * 7u + 2u] * c.b;
-            sum += block(own + k * 7u + 3u, data[frame.work + at]);
+    var sum = vec4<f32>(0.0);
+    if id.x < w && id.y < h {
+        let own = job.weights + id.z * 63u;
+        sum = weights[job.weights + job.outs * 63u + id.z];
+        for (var k = 0u; k < 9u; k++) {
+            let p = vec2<i32>(id.xy) * 2 + vec2<i32>(i32(k % 3u), i32(k / 3u));
+            if p.x < whole.x && p.y < whole.y {
+                let at = here(seen_at(p));
+                let c = colour(kept[frame.turn * N + at]);
+                sum += weights[own + k * 7u] * c.r + weights[own + k * 7u + 1u] * c.g + weights[own + k * 7u + 2u] * c.b;
+                sum += block(own + k * 7u + 3u, data[frame.work + at]);
+            }
         }
+        sum = acted(sum);
+        data[job.to_at + id.z * w * h + id.y * w + id.x] = sum;
     }
-    data[job.to_at + id.z * w * h + id.y * w + id.x] = acted(sum);
+    leave_sum(j, sum, group, w, h);
 }
 
 fn sure(v: vec4<f32>) -> vec4<f32> {
@@ -412,37 +450,59 @@ fn answered(at: vec2<i32>) -> f32 {
 
 var<workgroup> corner: array<vec4<f32>, 64>;
 
-// person_cut's certainty: how much of what might be a person plainly is one, less for one from the sides; and its person_in: from where to where someone plainly is, in the small picture's pixels
-@compute @workgroup_size(64)
-fn certain(@builtin(local_invocation_index) j: u32) {
-    var sum = vec2<f32>(0.0);
-    let across = u32(stood().x) / 2u;
-    let down = u32(stood().y) / 2u;
+fn both_ends(a: vec4<f32>, b: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(min(a.xy, b.xy), max(a.zw, b.zw));
+}
+
+// What `certain` asks of the answer, for each 8 x 8 blocks of it: two numbers for how sure it is, two for where it's cut off, and from where to where someone plainly is
+fn leave_word(j: u32, said: vec4<f32>, there: bool, at: vec2<u32>, tile: u32) {
+    let last = vec2<u32>(stood()) / 2u - 1u;
+    var word = vec4<f32>(0.0);
     var ends = vec4<f32>(1e4, 1e4, -1.0, -1.0);
-    var cut_off = vec2<f32>(0.0);
-    for (var i = j; i < across * u32(stood().y) / 2u; i += 64u) {
-        let v = sure(data[frame.answer + i]);
+    if there {
+        let v = sure(said);
         if all(v >= vec4<f32>(128.0)) {
-            let block = vec2<i32>(vec2<u32>(i % across, i / across)) * 2;
+            let block = vec2<i32>(at) * 2;
             let one = vec2<f32>(seen_at(block));
             let other = vec2<f32>(seen_at(block + 1));
-            ends = vec4<f32>(min(ends.xy, min(one, other)), max(ends.zw, max(one, other) + 1.0));
+            ends = vec4<f32>(min(one, other), max(one, other) + 1.0);
         }
-        sum += vec2<f32>(dot(v, vec4<f32>(v >= vec4<f32>(230.0))), dot(v, vec4<f32>(1.0)));
-        let there = vec4<f32>(v >= vec4<f32>(128.0));
-        let edge = vec4<f32>(vec4<bool>(i % across == 0u, i % across == across - 1u, i / across == 0u, i / across == down - 1u));
-        cut_off += vec2<f32>(edge.x * (there.x + there.z) + edge.y * (there.y + there.w) + edge.z * (there.x + there.y), edge.w * (there.z + there.w));
+        let plain = vec4<f32>(v >= vec4<f32>(128.0));
+        let edge = vec4<f32>(vec4<bool>(at.x == 0u, at.x == last.x, at.y == 0u, at.y == last.y));
+        word = vec4<f32>(dot(v, vec4<f32>(v >= vec4<f32>(230.0))), dot(v, vec4<f32>(1.0)),
+            edge.x * (plain.x + plain.z) + edge.y * (plain.y + plain.w) + edge.z * (plain.x + plain.y), edge.w * (plain.z + plain.w));
     }
-    part[j] = vec4<f32>(sum, cut_off);
+    part[j] = word;
     corner[j] = ends;
     workgroupBarrier();
     if j == 0u {
         for (var i = 1u; i < 64u; i++) {
-            sum += part[i].xy;
-            cut_off += part[i].zw;
-            ends = vec4<f32>(min(ends.xy, corner[i].xy), max(ends.zw, corner[i].zw));
+            word += part[i];
+            ends = both_ends(ends, corner[i]);
         }
-        kept[2u * N + 2u * frame.word] = vec4<f32>(max(sum.x / (sum.y + 80.0 * 255.0) - select(0.0, SIDEWAYS, cut_off.x > 2.0 * cut_off.y + 8.0), 0.0), f32(frame.run), 0.0, 0.0);
+        data[job.sums + 2u * tile] = word;
+        data[job.sums + 2u * tile + 1u] = ends;
+    }
+}
+
+// person_cut's certainty: how much of what might be a person plainly is one, less for one from the sides; and its person_in: from where to where someone plainly is, in the small picture's pixels. From what `last` left, with its job
+@compute @workgroup_size(64)
+fn certain(@builtin(local_invocation_index) j: u32) {
+    var word = vec4<f32>(0.0);
+    var ends = vec4<f32>(1e4, 1e4, -1.0, -1.0);
+    for (var i = j; i < groups(job.w, job.h); i += 64u) {
+        word += data[job.sums + 2u * i];
+        ends = both_ends(ends, data[job.sums + 2u * i + 1u]);
+    }
+    part[j] = word;
+    corner[j] = ends;
+    workgroupBarrier();
+    if j == 0u {
+        for (var i = 1u; i < 64u; i++) {
+            word += part[i];
+            ends = both_ends(ends, corner[i]);
+        }
+        kept[2u * N + 2u * frame.word] = vec4<f32>(max(word.x / (word.y + 80.0 * 255.0) - select(0.0, SIDEWAYS, word.z > 2.0 * word.w + 8.0), 0.0), f32(frame.run), 0.0, 0.0);
         kept[2u * N + 2u * frame.word + 1u] = ends;
     }
 }
@@ -451,32 +511,36 @@ fn inside(p: vec2<i32>) -> bool {
     return p.x >= 0 && p.y >= 0 && p.x < frame.size.x && p.y < frame.size.y;
 }
 
-// The model's answer as this picture's mask; where it didn't look at this one the last one's, fitted to this one's edges
-@compute @workgroup_size(8, 8)
-fn answer(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
-    if !inside(o) {
-        return;
-    }
-    var mask: f32;
+// Pictures of a few numbers around 8 x 8 pixels, worked out once for all of them
+var<workgroup> around: array<vec4<f32>, 512>;
+
+fn masked(p: vec2<i32>) -> f32 {
     if frame.follows == 2u {
-        mask = max(before(o).w, 0.0);
-    } else {
-        mask = answered(o) / 255.0;
+        return max(before(p).w, 0.0);
     }
-    kept[frame.turn * N + here(o)].w = mask;
+    return answered(p) / 255.0;
 }
 
-// The room behind the person (core::person_room), learnt where nobody is near: 1 there and 2 where the picture stood still too
-@compute @workgroup_size(8, 8)
-fn free(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
+// The model's answer as this picture's mask; where it didn't look at this one the last one's, fitted to this one's edges. What is only half sure is made one or the other for what follows (job.to_at).
+// And where the room behind the person (core::person_room) may be learnt, which is where nobody is near: 1 there and 2 where the picture stood still too
+@compute @workgroup_size(64)
+fn answer(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u) - 2;
+    for (var i = j; i < 144u; i += 64u) {
+        around[i].x = masked(clamp(corner + vec2<i32>(i32(i % 12u), i32(i / 12u)), vec2<i32>(0), frame.size - 1));
+    }
+    workgroupBarrier();
+    let at = (j / 8u) * 12u + j % 8u;
+    let o = corner + 2 + vec2<i32>(i32(j % 8u), i32(j / 8u));
     if !inside(o) {
         return;
     }
+    let mask = around[at + 26u].x;
+    kept[frame.turn * N + here(o)].w = mask;
+    data[job.to_at + here(o)] = vec4<f32>(smoothstep(0.3, 0.7, mask), 0.0, 0.0, 0.0);
     var most = 0.0;
-    for (var k = 0; k < 25; k++) {
-        most = max(most, kept[frame.turn * N + here(o + vec2<i32>(k % 5 - 2, k / 5 - 2))].w);
+    for (var k = 0u; k < 25u; k++) {
+        most = max(most, around[at + k / 5u * 12u + k % 5u].x);
     }
     let last = before(o);
     let still = frame.follows == 0u || (last.w >= 0.0 && apart(kept[frame.turn * N + here(o)].xyz, last.xyz) < 12.0 / 255.0);
@@ -494,49 +558,82 @@ fn picked(t: texture_2d<f32>, at: vec2<f32>, scale: vec2<f32>) -> f32 {
     return sum / f32(taps * taps);
 }
 
-// The picture at the room's size, with what may be learnt of it
-@compute @workgroup_size(8, 8)
-fn look_round(@builtin(global_invocation_id) id: vec3<u32>) {
-    if any(id.xy >= frame.room_size) {
-        return;
+// By how much a pixel of the room's size differs from the known room, with 1 where it says something: every seventh does
+fn off_room(at: vec2<u32>, now: vec4<f32>) -> vec4<f32> {
+    let i = at.y * frame.room_size.x + at.x;
+    if i % 7u != 0u || i / 7u >= frame.room_size.x * frame.room_size.y / 7u || now.w <= 0.0 {
+        return vec4<f32>(0.0);
     }
-    let at = vec2<f32>(id.xy);
-    let within = ((at + 0.5) / vec2<f32>(frame.room_size) - frame.piece.xy) / frame.piece.zw;
-    var may = 0.0;
-    if all(within >= vec2<f32>(0.0)) && all(within < vec2<f32>(1.0)) {
-        may = data[frame.work + N + here(vec2<i32>(within * vec2<f32>(frame.size)))].x;
-    }
-    data[frame.work + 2u * N + id.y * frame.room_size.x + id.x] = vec4<f32>(picked(luma, at, vec2<f32>(1.0)), picked(blue, at, frame.chroma_scale), picked(red, at, frame.chroma_scale), may);
+    let room = kept[ROOM + i];
+    return select(vec4<f32>(0.0), vec4<f32>(now.xyz - room.xyz, 1.0), room.w > 3.0);
 }
 
-// By how much the light on the known room changed, and whether it is still the same room, by every seventh pixel
-@compute @workgroup_size(64)
-fn light(@builtin(local_invocation_index) j: u32) {
-    let all = frame.room_size.x * frame.room_size.y / 7u;
-    var sum = vec4<f32>(0.0);
-    for (var i = j; i < all; i += 64u) {
-        let now = data[frame.work + 2u * N + i * 7u];
-        let room = kept[ROOM + i * 7u];
-        if now.w > 0.0 && room.w > 3.0 {
-            sum += vec4<f32>(now.xyz - room.xyz, 1.0);
+// Where the sums for the light go: one for each 8 x 8 pixels of the room's size, in the sixth of the work pictures
+fn room_tile(group: vec2<u32>) -> u32 {
+    return frame.work + 6u * N + group.y * ((frame.room_size.x + 7u) / 8u) + group.x;
+}
+
+// The picture at the room's size, with what may be learnt of it, and by how much it differs
+@compute @workgroup_size(8, 8)
+fn look_round(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    var off = vec4<f32>(0.0);
+    if all(id.xy < frame.room_size) {
+        let at = vec2<f32>(id.xy);
+        let within = ((at + 0.5) / vec2<f32>(frame.room_size) - frame.piece.xy) / frame.piece.zw;
+        var may = 0.0;
+        if all(within >= vec2<f32>(0.0)) && all(within < vec2<f32>(1.0)) {
+            may = data[frame.work + N + here(vec2<i32>(within * vec2<f32>(frame.size)))].x;
         }
+        let now = vec4<f32>(picked(luma, at, vec2<f32>(1.0)), picked(blue, at, frame.chroma_scale), picked(red, at, frame.chroma_scale), may);
+        data[frame.work + 2u * N + id.y * frame.room_size.x + id.x] = now;
+        off = off_room(id.xy, now);
     }
-    part[j] = sum;
+    part[j] = off;
     workgroupBarrier();
     if j == 0u {
         for (var i = 1u; i < 64u; i++) {
+            off += part[i];
+        }
+        data[room_tile(group.xy)] = off;
+    }
+}
+
+fn all_tiles(j: u32) -> vec4<f32> {
+    let many = groups(frame.room_size.x, frame.room_size.y);
+    var sum = vec4<f32>(0.0);
+    for (var i = j; i < many; i += 256u) {
+        let a = data[room_tile(vec2<u32>(i, 0u))];
+        let b = data[room_tile(vec2<u32>(min(i + 64u, many - 1u), 0u))] * select(0.0, 1.0, i + 64u < many);
+        let c = data[room_tile(vec2<u32>(min(i + 128u, many - 1u), 0u))] * select(0.0, 1.0, i + 128u < many);
+        let d = data[room_tile(vec2<u32>(min(i + 192u, many - 1u), 0u))] * select(0.0, 1.0, i + 192u < many);
+        sum += a + b + c + d;
+    }
+    return sum;
+}
+
+// By how much the light on the known room changed, and by how many pixels that says so
+@compute @workgroup_size(64)
+fn light(@builtin(local_invocation_index) j: u32) {
+    part[j] = all_tiles(j);
+    workgroupBarrier();
+    if j == 0u {
+        var sum = part[0];
+        for (var i = 1u; i < 64u; i++) {
             sum += part[i];
         }
-        mean[0] = vec4<f32>(sum.xyz / max(sum.w, 1.0), sum.w);
+        kept[LIGHT] = vec4<f32>(sum.xyz / max(sum.w, 1.0), sum.w);
     }
-    workgroupBarrier();
-    let off = mean[0];
+}
+
+// How many pixels of each 8 x 8 are another room even in that light
+@compute @workgroup_size(8, 8)
+fn others(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
     var other = 0.0;
-    for (var i = j; i < all; i += 64u) {
-        let now = data[frame.work + 2u * N + i * 7u];
-        let room = kept[ROOM + i * 7u];
-        if now.w > 0.0 && room.w > 3.0 && apart(now.xyz, room.xyz + off.xyz) > 14.0 / 255.0 {
-            other += 1.0;
+    if all(id.xy < frame.room_size) {
+        let i = id.y * frame.room_size.x + id.x;
+        if i % 7u == 0u {
+            let d = off_room(id.xy, data[frame.work + 2u * N + i]);
+            other = select(0.0, 1.0, d.w > 0.0 && apart(d.xyz, kept[LIGHT].xyz) > 14.0 / 255.0);
         }
     }
     part[j] = vec4<f32>(other, 0.0, 0.0, 0.0);
@@ -545,8 +642,23 @@ fn light(@builtin(local_invocation_index) j: u32) {
         for (var i = 1u; i < 64u; i++) {
             other += part[i].x;
         }
+        data[room_tile(group.xy)] = vec4<f32>(other, 0.0, 0.0, 0.0);
+    }
+}
+
+// Whether it is still the same room
+@compute @workgroup_size(64)
+fn same_room(@builtin(local_invocation_index) j: u32) {
+    part[j] = all_tiles(j);
+    workgroupBarrier();
+    if j == 0u {
+        var other = part[0].x;
+        for (var i = 1u; i < 64u; i++) {
+            other += part[i].x;
+        }
+        let off = kept[LIGHT];
         var told = vec4<f32>(off.xyz, 1.0);
-        if off.w <= 0.05 * f32(all) {
+        if off.w <= 0.05 * f32(frame.room_size.x * frame.room_size.y / 7u) {
             told = vec4<f32>(0.0, 0.0, 0.0, 1.0);
         } else if other > 0.22 * off.w {
             told = vec4<f32>(0.0);
@@ -578,15 +690,6 @@ fn decided(p: vec2<i32>) -> f32 {
     return smoothstep(0.3, 0.7, kept[frame.turn * N + here(p)].w);
 }
 
-@compute @workgroup_size(8, 8)
-fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
-    if !inside(o) {
-        return;
-    }
-    data[job.to_at + here(o)] = vec4<f32>(decided(o), 0.0, 0.0, 0.0);
-}
-
 // From here on job.from_at says which picture of data has the mask to go by and job.to_at where the one that comes out goes
 fn mask(p: vec2<i32>) -> f32 {
     return data[job.from_at + here(p)].x;
@@ -615,10 +718,32 @@ fn guide(p: vec2<i32>) -> vec3<f32> {
 }
 
 // The guided filter: around every pixel the mask as one straight line of the picture's Y, U and V, which then draws the mask at any size.
-// Its means across, in four pictures: guide and mask, mask times guide and itself, and the guide's products
-@compute @workgroup_size(8, 8)
-fn means_across(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
+// Its means across, in four pictures: guide and mask, mask times guide and itself, and the guide's products; then down, and the line they make
+@compute @workgroup_size(64)
+fn lines(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u);
+    let n = f32(2 * REACH + 1);
+    for (var i = j; i < 128u; i += 64u) {
+        let at = vec2<i32>(corner.x + i32(i % 8u), clamp(corner.y + i32(i / 8u) - REACH, 0, frame.size.y - 1));
+        var a = vec4<f32>(0.0);
+        var b = vec4<f32>(0.0);
+        var c = vec4<f32>(0.0);
+        var d = vec4<f32>(0.0);
+        for (var x = -REACH; x <= REACH; x++) {
+            let g = guide(at + vec2<i32>(x, 0));
+            let m = mask(at + vec2<i32>(x, 0));
+            a += vec4<f32>(g, m);
+            b += vec4<f32>(g, m) * m;
+            c += vec4<f32>(g.x * g, 0.0);
+            d += vec4<f32>(g.y * g.y, g.y * g.z, g.z * g.z, 0.0);
+        }
+        around[i] = a / n;
+        around[i + 128u] = b / n;
+        around[i + 256u] = c / n;
+        around[i + 384u] = d / n;
+    }
+    workgroupBarrier();
+    let o = corner + vec2<i32>(i32(j % 8u), i32(j / 8u));
     if !inside(o) {
         return;
     }
@@ -626,40 +751,13 @@ fn means_across(@builtin(global_invocation_id) id: vec3<u32>) {
     var b = vec4<f32>(0.0);
     var c = vec4<f32>(0.0);
     var d = vec4<f32>(0.0);
-    for (var x = -REACH; x <= REACH; x++) {
-        let g = guide(o + vec2<i32>(x, 0));
-        let m = mask(o + vec2<i32>(x, 0));
-        a += vec4<f32>(g, m);
-        b += vec4<f32>(g, m) * m;
-        c += vec4<f32>(g.x * g, 0.0);
-        d += vec4<f32>(g.y * g.y, g.y * g.z, g.z * g.z, 0.0);
+    for (var y = 0u; y <= u32(2 * REACH); y++) {
+        let at = j + y * 8u;
+        a += around[at];
+        b += around[at + 128u];
+        c += around[at + 256u];
+        d += around[at + 384u];
     }
-    let to = frame.work + N + here(o);
-    let n = f32(2 * REACH + 1);
-    data[to] = a / n;
-    data[to + N] = b / n;
-    data[to + 2u * N] = c / n;
-    data[to + 3u * N] = d / n;
-}
-
-@compute @workgroup_size(8, 8)
-fn lines(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
-    if !inside(o) {
-        return;
-    }
-    var a = vec4<f32>(0.0);
-    var b = vec4<f32>(0.0);
-    var c = vec4<f32>(0.0);
-    var d = vec4<f32>(0.0);
-    for (var y = -REACH; y <= REACH; y++) {
-        let at = frame.work + N + here(o + vec2<i32>(0, y));
-        a += data[at];
-        b += data[at + N];
-        c += data[at + 2u * N];
-        d += data[at + 3u * N];
-    }
-    let n = f32(2 * REACH + 1);
     let g = a.xyz / n;
     let m = a.w / n;
     let with_mask = b.xyz / n - g * m;
@@ -684,22 +782,20 @@ fn lines(@builtin(global_invocation_id) id: vec3<u32>) {
     data[to + N] = vec4<f32>(dot(slope, with_mask), b.w / n - m * m, m, 0.0);
 }
 
-@compute @workgroup_size(8, 8)
-fn lines_across(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
-    if !inside(o) {
-        return;
+// The lines' means across for 8 x 8 pixels and the rows line_at needs around them
+fn lines_across(corner: vec2<i32>, j: u32) {
+    for (var i = j; i < 128u; i += 64u) {
+        let p = vec2<i32>(corner.x + i32(i % 8u), clamp(corner.y + i32(i / 8u) - REACH, 0, frame.size.y - 1));
+        var line = vec4<f32>(0.0);
+        var about = vec4<f32>(0.0);
+        for (var x = -REACH; x <= REACH; x++) {
+            let at = frame.work + 5u * N + here(p + vec2<i32>(x, 0));
+            line += data[at];
+            about += data[at + N];
+        }
+        around[i] = line / f32(2 * REACH + 1);
+        around[i + 128u] = about / f32(2 * REACH + 1);
     }
-    var line = vec4<f32>(0.0);
-    var about = vec4<f32>(0.0);
-    for (var x = -REACH; x <= REACH; x++) {
-        let at = frame.work + 5u * N + here(o + vec2<i32>(x, 0));
-        line += data[at];
-        about += data[at + N];
-    }
-    let to = frame.work + N + here(o);
-    data[to] = line / f32(2 * REACH + 1);
-    data[to + N] = about / f32(2 * REACH + 1);
 }
 
 // How much is left of the outline and the inside, which are sharp of their own, on the way to the plain soft mask
@@ -717,14 +813,13 @@ struct Line {
     outer: f32,
 }
 
-// The averaged line at a pixel, down after lines_across, and the mask around it
-fn line_at(o: vec2<i32>) -> Line {
+// The averaged line at pixel j of the 8 x 8, down after lines_across, and the mask around it
+fn line_at(o: vec2<i32>, j: u32) -> Line {
     var line = vec4<f32>(0.0);
     var about = vec4<f32>(0.0);
-    for (var y = -REACH; y <= REACH; y++) {
-        let at = frame.work + N + here(o + vec2<i32>(0, y));
-        line += data[at];
-        about += data[at + N];
+    for (var y = 0u; y <= u32(2 * REACH); y++) {
+        line += around[j + y * 8u];
+        about += around[j + y * 8u + 128u];
     }
     var inner = 1.0;
     var outer = 0.0;
@@ -738,13 +833,16 @@ fn line_at(o: vec2<i32>) -> Line {
 }
 
 // The mask by the lines' word where they explain it, but only along its own edge
-@compute @workgroup_size(8, 8)
-fn put_right(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
+@compute @workgroup_size(64)
+fn put_right(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u);
+    lines_across(corner, j);
+    workgroupBarrier();
+    let o = corner + vec2<i32>(i32(j % 8u), i32(j / 8u));
     if !inside(o) {
         return;
     }
-    let line = line_at(o);
+    let line = line_at(o, j);
     let said = clamp((dot(line.fitted.xyz, guide(o)) + line.fitted.w - 0.15) / 0.7, 0.0, 1.0);
     var m = mix(mask(o), said, smoothstep(0.1, 0.4, line.explained));
     if line.outer <= 0.05 {
@@ -775,13 +873,16 @@ fn mend(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // What the composite draws the edge from: in the first layer the line, with the ramp and what it misses of the mask worked in, in the second how far it is to be trusted and the mask
-@compute @workgroup_size(8, 8)
-fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
+@compute @workgroup_size(64)
+fn lines_down(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u);
+    lines_across(corner, j);
+    workgroupBarrier();
+    let o = corner + vec2<i32>(i32(j % 8u), i32(j / 8u));
     if !inside(o) {
         return;
     }
-    let found = line_at(o);
+    let found = line_at(o, j);
     var m = mask(o);
     let steep = 1.0 / (frame.high - frame.low);
     var line = vec4<f32>(found.fitted.xyz * steep * vec3<f32>(1.0, 2.0, 2.0), (m - dot(found.fitted.xyz, guide(o)) - frame.low) * steep);
@@ -802,72 +903,86 @@ fn lines_down(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(fit, o, 1, vec4<f32>(trust, m, 0.0, 0.0));
 }
 
-// Colours that are plainly the wall's or the person's, multiplied by how plainly, with that in w: the small pictures the edge's own colours come from
-@compute @workgroup_size(8, 8)
-fn beside(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
-    if !inside(o) {
-        return;
-    }
-    var inner = 1.0;
-    var outer = 0.0;
-    for (var k = 0; k < 9; k++) {
-        let p = o + vec2<i32>(k % 3 - 1, k / 3 - 1);
-        inner = min(inner, mask(p));
-        outer = max(outer, data[frame.work + here(p)].x);
-    }
-    let own = vec4<f32>(kept[frame.turn * N + here(o)].xyz, 1.0);
-    data[frame.work + N + here(o)] = own * max(1.0 - outer * 20.0, 0.0);
-    data[frame.work + 2u * N + here(o)] = own * max(inner * 20.0 - 19.0, 0.0);
-}
-
-// The mean of every block of four by four
-@compute @workgroup_size(8, 8)
-fn blocks(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
-    if o.x >= frame.size.x / 4 || o.y >= frame.size.y / 4 {
-        return;
-    }
-    for (var which = 1u; which <= 2u; which++) {
-        var sum = vec4<f32>(0.0);
-        for (var k = 0; k < 16; k++) {
-            sum += data[frame.work + which * N + here(o * 4 + vec2<i32>(k % 4, k / 4))];
+// Colours that are plainly the wall's or the person's, multiplied by how plainly, with that in w: the small pictures the edge's own colours come from. And the mean of every block of four by four
+@compute @workgroup_size(64)
+fn beside(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u);
+    let o = corner + vec2<i32>(i32(j % 8u), i32(j / 8u));
+    var wall = vec4<f32>(0.0);
+    var person = vec4<f32>(0.0);
+    if inside(o) {
+        var inner = 1.0;
+        var outer = 0.0;
+        for (var k = 0; k < 9; k++) {
+            let p = o + vec2<i32>(k % 3 - 1, k / 3 - 1);
+            inner = min(inner, mask(p));
+            outer = max(outer, data[frame.work + here(p)].x);
         }
-        data[frame.work + (which + 2u) * N + here(o)] = sum / 16.0;
+        let own = vec4<f32>(kept[frame.turn * N + here(o)].xyz, 1.0);
+        wall = own * max(1.0 - outer * 20.0, 0.0);
+        person = own * max(inner * 20.0 - 19.0, 0.0);
+        data[frame.work + N + here(o)] = wall;
+        data[frame.work + 2u * N + here(o)] = person;
     }
-}
-
-fn block_at(which: u32, p: vec2<i32>) -> vec4<f32> {
-    return data[frame.work + which * N + here(clamp(p, vec2<i32>(0), frame.size / 4 - 1))];
-}
-
-// And the mean of five by five of those around each
-@compute @workgroup_size(8, 8)
-fn blocks_around(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
-    if o.x >= frame.size.x / 4 || o.y >= frame.size.y / 4 {
-        return;
-    }
-    for (var which = 3u; which <= 4u; which++) {
+    around[j] = wall;
+    around[j + 64u] = person;
+    workgroupBarrier();
+    if j < 8u {
+        let which = j / 4u;
+        let q = vec2<u32>(j % 2u, j % 4u / 2u);
         var sum = vec4<f32>(0.0);
-        for (var k = 0; k < 25; k++) {
-            sum += block_at(which, o + vec2<i32>(k % 5 - 2, k / 5 - 2));
+        for (var k = 0u; k < 16u; k++) {
+            sum += around[which * 64u + (q.y * 4u + k / 4u) * 8u + q.x * 4u + k % 4u];
         }
-        data[frame.work + (which + 2u) * N + here(o)] = sum / 25.0;
+        data[frame.work + (which + 3u) * N + here(corner / 4 + vec2<i32>(q))] = sum / 16.0;
+    }
+}
+
+// Where in around the pictures carry works from start: beside's two, 12 a side, their blocks, 8 a side, and the means of those, 4 a side
+const NEAR: u32 = 0u;
+const BLOCKS: u32 = 288u;
+const FAR: u32 = 416u;
+
+fn carry_load(corner: vec2<i32>, j: u32) {
+    for (var i = j; i < 288u; i += 64u) {
+        let k = i % 144u;
+        around[NEAR + i] = data[frame.work + (1u + i / 144u) * N + here(corner + vec2<i32>(i32(k % 12u), i32(k / 12u)) - 2)];
+    }
+    for (var i = j; i < 128u; i += 64u) {
+        let k = i % 64u;
+        let p = clamp(corner / 4 + vec2<i32>(i32(k % 8u), i32(k / 8u)) - 3, vec2<i32>(0), frame.size / 4 - 1);
+        around[BLOCKS + i] = data[frame.work + (3u + i / 64u) * N + here(p)];
+    }
+}
+
+// The mean of five by five of the blocks around each
+fn carry_far(corner: vec2<i32>, j: u32) {
+    if j < 32u {
+        let k = j % 16u;
+        let first = corner / 4 - 3;
+        let p = clamp(corner / 4 + vec2<i32>(i32(k % 4u), i32(k / 4u)) - 1, vec2<i32>(0), frame.size / 4 - 1) - first;
+        var sum = vec4<f32>(0.0);
+        for (var t = 0; t < 25; t++) {
+            let q = p + vec2<i32>(t % 5 - 2, t / 5 - 2);
+            sum += around[BLOCKS + j / 16u * 64u + u32(q.y * 8 + q.x)];
+        }
+        around[FAR + j] = sum / 25.0;
     }
 }
 
 // person_cut's carried: the colour from the five by five around, where that has nothing from the blocks, and how far that got
-fn carried(which: u32, o: vec2<i32>) -> vec4<f32> {
+fn carried(which: u32, o: vec2<i32>, corner: vec2<i32>) -> vec4<f32> {
     var near = vec4<f32>(0.0);
-    for (var k = 0; k < 25; k++) {
-        near += data[frame.work + which * N + here(o + vec2<i32>(k % 5 - 2, k / 5 - 2))];
+    let own = vec2<u32>(o - corner);
+    for (var k = 0u; k < 25u; k++) {
+        near += around[NEAR + which * 144u + (own.y + k / 5u) * 12u + own.x + k % 5u];
     }
     near /= 25.0;
     let at = (vec2<f32>(o) + 0.5) / 4.0 - 0.5;
-    let p = vec2<i32>(floor(at));
     let f = fract(at);
-    let far = mix(mix(block_at(which + 4u, p), block_at(which + 4u, p + vec2<i32>(1, 0)), f.x), mix(block_at(which + 4u, p + vec2<i32>(0, 1)), block_at(which + 4u, p + vec2<i32>(1, 1)), f.x), f.y);
+    let p = vec2<u32>(vec2<i32>(floor(at)) - corner / 4 + 1);
+    let far_at = FAR + which * 16u + p.y * 4u + p.x;
+    let far = mix(mix(around[far_at], around[far_at + 1u], f.x), mix(around[far_at + 4u], around[far_at + 5u], f.x), f.y);
     let here_by = min(near.w * 8.0, 1.0);
     let there_by = (1.0 - here_by) * min(far.w * 8.0, 1.0);
     let all = here_by + there_by;
@@ -875,14 +990,19 @@ fn carried(which: u32, o: vec2<i32>) -> vec4<f32> {
 }
 
 // The wall's colour carried in under the edge and the person's carried out over it, in the composite's third and fourth layer
-@compute @workgroup_size(8, 8)
-fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
-    let o = vec2<i32>(id.xy);
+@compute @workgroup_size(64)
+fn carry(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u);
+    carry_load(corner, j);
+    workgroupBarrier();
+    carry_far(corner, j);
+    workgroupBarrier();
+    let o = corner + vec2<i32>(i32(j % 8u), i32(j / 8u));
     if !inside(o) {
         return;
     }
-    let wall = carried(1u, o);
-    var person = carried(2u, o);
+    let wall = carried(0u, o, corner);
+    var person = carried(1u, o, corner);
     let own = kept[frame.turn * N + here(o)].xyz;
     // Nobody sure anywhere near: the picture's own colour, which changes nothing
     person = vec4<f32>(select(person.xyz, own, person.w < 0.05), person.w);
