@@ -53,25 +53,34 @@ fn groups(w: u32, h: u32) -> u32 {
     return ((w + 7u) / 8u) * ((h + 7u) / 8u);
 }
 
+// What all 64 left in part, for the first of them: eight add up eight each, since one reading 64 after another takes longer than most layers
+fn gathered(j: u32) -> vec4<f32> {
+    workgroupBarrier();
+    if j < 8u {
+        middle[j] = part[j] + part[j + 8u] + part[j + 16u] + part[j + 24u] + part[j + 32u] + part[j + 40u] + part[j + 48u] + part[j + 56u];
+    }
+    workgroupBarrier();
+    var all = vec4<f32>(0.0);
+    if j == 0u {
+        all = middle[0] + middle[1] + middle[2] + middle[3] + middle[4] + middle[5] + middle[6] + middle[7];
+    }
+    return all;
+}
+
 // Leaves what the 8 x 8 pixels of a w x h picture came to, for the squeeze that wants their mean
 fn leave_sum(j: u32, v: vec4<f32>, group: vec3<u32>, w: u32, h: u32) {
-    part[j] = v;
-    workgroupBarrier();
-    if j == 0u && job.sums != NONE {
-        var all = vec4<f32>(0.0);
-        for (var i = 0u; i < 64u; i++) {
-            all += part[i];
+    if job.sums != NONE {
+        part[j] = v;
+        let all = gathered(j);
+        if j == 0u {
+            data[job.sums + group.z * groups(w, h) + group.y * ((w + 7u) / 8u) + group.x] = all;
         }
-        data[job.sums + group.z * groups(w, h) + group.y * ((w + 7u) / 8u) + group.x] = all;
     }
 }
 
 fn gained(i: u32, px: u32) -> vec4<f32> {
-    let v = data[job.from_at + i * job.w * job.h + px];
-    if job.gain != NONE {
-        return v * data[job.gain + i];
-    }
-    return v;
+    let has = job.gain != NONE;
+    return data[job.from_at + i * job.w * job.h + px] * select(vec4<f32>(1.0), data[select(0u, job.gain + i, has)], has);
 }
 
 @compute @workgroup_size(8, 8)
@@ -102,6 +111,23 @@ fn point(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gr
     leave_sum(j, sum, group, job.w, job.h);
 }
 
+// Two and three pixels of a plane from `at` on by their weights; those past the picture count nothing
+fn two(plane: u32, by: u32, at: vec2<i32>) -> vec4<f32> {
+    let size = vec2<i32>(i32(job.w), i32(job.h));
+    let row = plane + u32(clamp(at.y, 0, size.y - 1)) * job.w;
+    let x = at.xx + vec2<i32>(0, 1);
+    let there = select(vec2<f32>(0.0), vec2<f32>(1.0), x >= vec2<i32>(0) & x < size.xx) * select(0.0, 1.0, at.y >= 0 && at.y < size.y);
+    let q = row + vec2<u32>(clamp(x, vec2<i32>(0), size.xx - 1));
+    return weights[by] * data[q.x] * there.x + weights[by + 1u] * data[q.y] * there.y;
+}
+
+fn three(plane: u32, by: u32, at: vec2<i32>) -> vec4<f32> {
+    let size = vec2<i32>(i32(job.w), i32(job.h));
+    let x = at.x + 2;
+    let there = select(0.0, 1.0, x >= 0 && x < size.x && at.y >= 0 && at.y < size.y);
+    return two(plane, by, at) + weights[by + 2u] * data[plane + u32(clamp(at.y, 0, size.y - 1)) * job.w + u32(clamp(x, 0, size.x - 1))] * there;
+}
+
 @compute @workgroup_size(8, 8)
 fn deep(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
     let w = job.w / job.stride;
@@ -111,23 +137,12 @@ fn deep(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gro
         let source = job.from_at + id.z * job.w * job.h;
         let own = job.weights + id.z * job.size * job.size;
         sum = weights[job.weights + job.outs * job.size * job.size + id.z];
-        for (var ky = 0u; ky < job.size; ky++) {
-            let y = i32(id.y * job.stride + ky) - i32(job.pad);
-            if y < 0 || y >= i32(job.h) {
-                continue;
-            }
-            // A row at once: up to five, those past the size or the picture count nothing
-            let row = source + u32(y) * job.w;
-            let x = i32(id.x * job.stride) - i32(job.pad) + vec4<i32>(0, 1, 2, 3);
-            let last = i32(job.w) - 1;
-            let at = vec4<u32>(clamp(x, vec4<i32>(0), vec4<i32>(last)));
-            let end = u32(clamp(x.x + 4, 0, last));
-            let there = select(vec4<f32>(0.0), vec4<f32>(1.0), x >= vec4<i32>(0) & x <= vec4<i32>(last) & vec4<u32>(0u, 1u, 2u, 3u) < vec4<u32>(job.size));
-            let by = own + ky * job.size;
-            sum += weights[by] * data[row + at.x] * there.x + weights[by + 1u] * data[row + at.y] * there.y + weights[by + 2u] * data[row + at.z] * there.z;
-            if job.size > 3u {
-                sum += weights[by + 3u] * data[row + at.w] * there.w + weights[by + 4u] * data[row + end] * select(0.0, 1.0, x.x + 4 >= 0 && x.x + 4 <= last);
-            }
+        let at = vec2<i32>(id.xy * job.stride) - i32(job.pad);
+        sum += three(source, own, at) + three(source, own + job.size, at + vec2<i32>(0, 1)) + three(source, own + 2u * job.size, at + vec2<i32>(0, 2));
+        if job.size > 3u {
+            sum += two(source, own + 3u, at + vec2<i32>(3, 0)) + two(source, own + 8u, at + vec2<i32>(3, 1)) + two(source, own + 13u, at + vec2<i32>(3, 2))
+                + three(source, own + 15u, at + vec2<i32>(0, 3)) + two(source, own + 18u, at + vec2<i32>(3, 3))
+                + three(source, own + 20u, at + vec2<i32>(0, 4)) + two(source, own + 23u, at + vec2<i32>(3, 4));
         }
         sum = acted(sum);
         if job.more != NONE {
@@ -171,31 +186,42 @@ fn squeeze(@builtin(local_invocation_index) j: u32) {
         mean[k] = all;
     }
     workgroupBarrier();
-    for (var k = j; k < job.mid; k += 64u) {
-        middle[k] = max(weights[job.weights + job.mid * job.ins * 4u + k] + squeezed(job.weights + k * job.ins * 4u, job.ins, false), vec4<f32>(0.0));
-    }
-    workgroupBarrier();
-    for (var k = j; k < job.outs; k += 64u) {
-        var v: vec4<f32>;
-        if job.mid > 0u {
-            let at = job.weights + job.mid * (job.ins * 4u + 1u);
-            v = weights[at + job.outs * job.mid * 4u + k] + squeezed(at + k * job.mid * 4u, job.mid, true);
-        } else {
-            v = weights[job.weights + job.outs * job.ins * 4u + k] + squeezed(job.weights + k * job.ins * 4u, job.ins, false);
+    var out = job.weights;
+    if job.mid > 0u {
+        mixed(j, job.weights, job.ins, job.mid);
+        for (var k = j; k < job.mid; k += 64u) {
+            mean[k] = max(weights[job.weights + job.mid * job.ins * 4u + k] + shared_out(k, job.mid), vec4<f32>(0.0));
         }
+        workgroupBarrier();
+        out = job.weights + job.mid * (job.ins * 4u + 1u);
+    }
+    let ins = select(job.ins, job.mid, job.mid > 0u);
+    mixed(j, out, ins, job.outs);
+    for (var k = j; k < job.outs; k += 64u) {
+        let v = weights[out + job.outs * ins * 4u + k] + shared_out(k, job.outs);
         data[job.to_at + k] = 1.0 / (1.0 + exp(-clamp(v, vec4<f32>(-40.0), vec4<f32>(40.0))));
     }
 }
 
-// n planes of the mean, or of what is in the middle, mixed by the weights at `at`
-fn squeezed(at: u32, n: u32, from_middle: bool) -> vec4<f32> {
-    var v = vec4<f32>(0.0);
-    var i = 0u;
-    for (; i + 2u <= n; i += 2u) {
-        v += block(at + i * 4u, select(mean[i], middle[i], from_middle)) + block(at + i * 4u + 4u, select(mean[i + 1u], middle[i + 1u], from_middle));
+// The n planes of the mean mixed by the weights at `at` into `outs`, each shared out over as many of the 64 as there are for it: a part for each in part
+fn mixed(j: u32, at: u32, n: u32, outs: u32) {
+    let share = max(64u / outs, 1u);
+    for (var k = j; k < outs * share; k += 64u) {
+        let own = at + k % outs * n * 4u;
+        var v = vec4<f32>(0.0);
+        for (var i = k / outs; i < n; i += 2u * share) {
+            let next = min(i + share, n - 1u);
+            v += block(own + i * 4u, mean[i]) + block(own + next * 4u, mean[next] * select(0.0, 1.0, i + share < n));
+        }
+        part[k] = v;
     }
-    if i < n {
-        v += block(at + i * 4u, select(mean[i], middle[i], from_middle));
+    workgroupBarrier();
+}
+
+fn shared_out(k: u32, outs: u32) -> vec4<f32> {
+    var v = vec4<f32>(0.0);
+    for (var t = k; t < outs * max(64u / outs, 1u); t += outs) {
+        v += part[t];
     }
     return v;
 }
@@ -301,14 +327,23 @@ fn here(p: vec2<i32>) -> u32 {
 
 fn averaged(t: texture_2d<f32>, at: vec2<f32>, taps: u32, scale: vec2<f32>) -> f32 {
     let size = vec2<f32>(frame.size);
+    return spread(t, (frame.piece.xy + at / size * frame.piece.zw) * scale, frame.piece.zw / size * scale, taps);
+}
+
+// The mean of taps x taps samples of the piece `size` big from `start` on, four at a time
+fn spread(t: texture_2d<f32>, start: vec2<f32>, size: vec2<f32>, taps: u32) -> f32 {
+    let step = size / f32(taps);
+    let all = taps * taps;
     var sum = 0.0;
-    for (var y = 0u; y < taps; y++) {
-        for (var x = 0u; x < taps; x++) {
-            let within = (at + (vec2<f32>(f32(x), f32(y)) + 0.5) / f32(taps)) / size;
-            sum += textureSampleLevel(t, smp, (frame.piece.xy + within * frame.piece.zw) * scale, 0.0).r;
-        }
+    for (var k = 0u; k < all; k += 4u) {
+        let n = vec4<u32>(k, k + 1u, k + 2u, k + 3u);
+        let x = start.x + (vec4<f32>(n % taps) + 0.5) * step.x;
+        let y = start.y + (vec4<f32>(n / taps) + 0.5) * step.y;
+        let found = vec4<f32>(textureSampleLevel(t, smp, vec2<f32>(x.x, y.x), 0.0).r, textureSampleLevel(t, smp, vec2<f32>(x.y, y.y), 0.0).r,
+            textureSampleLevel(t, smp, vec2<f32>(x.z, y.z), 0.0).r, textureSampleLevel(t, smp, vec2<f32>(x.w, y.w), 0.0).r);
+        sum += dot(found, select(vec4<f32>(0.0), vec4<f32>(1.0), n < vec4<u32>(all)));
     }
-    return sum / f32(taps * taps);
+    return sum / f32(all);
 }
 
 // The last picture's small one where this one has p, with a mask below 0 where it didn't look
@@ -397,11 +432,9 @@ fn look(@builtin(global_invocation_id) id: vec3<u32>) {
     kept[frame.turn * N + here(o)] = vec4<f32>(now, 0.0);
     var told = vec4<f32>(0.0);
     if frame.aware == 1u {
-        var room = vec4<f32>(0.0);
-        for (var k = 0u; k < 4u; k++) {
-            let part = vec2<f32>(f32(k % 2u), f32(k / 2u)) * 0.5 + 0.25;
-            room += remembered(frame.piece.xy + (vec2<f32>(o) + part) / vec2<f32>(frame.size) * frame.piece.zw) / 4.0;
-        }
+        let size = frame.piece.zw / vec2<f32>(frame.size);
+        let start = frame.piece.xy + vec2<f32>(o) * size;
+        let room = (remembered(start + 0.25 * size) + remembered(start + vec2<f32>(0.75, 0.25) * size) + remembered(start + vec2<f32>(0.25, 0.75) * size) + remembered(start + 0.75 * size)) / 4.0;
         if room.w > 0.99 {
             told.y = min(apart(now, room.xyz) * 8.0, 2.0);
             told.z = 1.0;
@@ -415,6 +448,14 @@ fn look(@builtin(global_invocation_id) id: vec3<u32>) {
     data[frame.work + here(o)] = told;
 }
 
+// What the pixel at p of the model's picture and what is told of it count by the seven weights at `by`; one past the picture counts nothing
+fn looked(by: u32, p: vec2<i32>) -> vec4<f32> {
+    let at = here(seen_at(p));
+    let c = colour(kept[frame.turn * N + at]);
+    let seen = weights[by] * c.r + weights[by + 1u] * c.g + weights[by + 2u] * c.b + block(by + 3u, data[frame.work + at]);
+    return select(vec4<f32>(0.0), seen, all(p < stood()));
+}
+
 @compute @workgroup_size(8, 8)
 fn first(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
     let whole = stood();
@@ -424,14 +465,9 @@ fn first(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) gr
     if id.x < w && id.y < h {
         let own = job.weights + id.z * 63u;
         sum = weights[job.weights + job.outs * 63u + id.z];
-        for (var k = 0u; k < 9u; k++) {
-            let p = vec2<i32>(id.xy) * 2 + vec2<i32>(i32(k % 3u), i32(k / 3u));
-            if p.x < whole.x && p.y < whole.y {
-                let at = here(seen_at(p));
-                let c = colour(kept[frame.turn * N + at]);
-                sum += weights[own + k * 7u] * c.r + weights[own + k * 7u + 1u] * c.g + weights[own + k * 7u + 2u] * c.b;
-                sum += block(own + k * 7u + 3u, data[frame.work + at]);
-            }
+        for (var y = 0u; y < 3u; y++) {
+            let p = vec2<i32>(id.xy) * 2 + vec2<i32>(0, i32(y));
+            sum += looked(own + y * 21u, p) + looked(own + y * 21u + 7u, p + vec2<i32>(1, 0)) + looked(own + y * 21u + 14u, p + vec2<i32>(2, 0));
         }
         sum = acted(sum);
         data[job.to_at + id.z * w * h + id.y * w + id.x] = sum;
@@ -454,6 +490,22 @@ fn both_ends(a: vec4<f32>, b: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(min(a.xy, b.xy), max(a.zw, b.zw));
 }
 
+// The ends of what all 64 have, for the first of them
+fn all_ends(j: u32, own: vec4<f32>) -> vec4<f32> {
+    corner[j] = own;
+    workgroupBarrier();
+    if j < 8u {
+        middle[j] = both_ends(both_ends(both_ends(corner[j], corner[j + 8u]), both_ends(corner[j + 16u], corner[j + 24u])),
+            both_ends(both_ends(corner[j + 32u], corner[j + 40u]), both_ends(corner[j + 48u], corner[j + 56u])));
+    }
+    workgroupBarrier();
+    var all = own;
+    if j == 0u {
+        all = both_ends(both_ends(both_ends(middle[0], middle[1]), both_ends(middle[2], middle[3])), both_ends(both_ends(middle[4], middle[5]), both_ends(middle[6], middle[7])));
+    }
+    return all;
+}
+
 // What `certain` asks of the answer, for each 8 x 8 blocks of it: two numbers for how sure it is, two for where it's cut off, and from where to where someone plainly is
 fn leave_word(j: u32, said: vec4<f32>, there: bool, at: vec2<u32>, tile: u32) {
     let last = vec2<u32>(stood()) / 2u - 1u;
@@ -473,13 +525,9 @@ fn leave_word(j: u32, said: vec4<f32>, there: bool, at: vec2<u32>, tile: u32) {
             edge.x * (plain.x + plain.z) + edge.y * (plain.y + plain.w) + edge.z * (plain.x + plain.y), edge.w * (plain.z + plain.w));
     }
     part[j] = word;
-    corner[j] = ends;
-    workgroupBarrier();
+    word = gathered(j);
+    ends = all_ends(j, ends);
     if j == 0u {
-        for (var i = 1u; i < 64u; i++) {
-            word += part[i];
-            ends = both_ends(ends, corner[i]);
-        }
         data[job.sums + 2u * tile] = word;
         data[job.sums + 2u * tile + 1u] = ends;
     }
@@ -495,13 +543,9 @@ fn certain(@builtin(local_invocation_index) j: u32) {
         ends = both_ends(ends, data[job.sums + 2u * i + 1u]);
     }
     part[j] = word;
-    corner[j] = ends;
-    workgroupBarrier();
+    word = gathered(j);
+    ends = all_ends(j, ends);
     if j == 0u {
-        for (var i = 1u; i < 64u; i++) {
-            word += part[i];
-            ends = both_ends(ends, corner[i]);
-        }
         kept[2u * N + 2u * frame.word] = vec4<f32>(max(word.x / (word.y + 80.0 * 255.0) - select(0.0, SIDEWAYS, word.z > 2.0 * word.w + 8.0), 0.0), f32(frame.run), 0.0, 0.0);
         kept[2u * N + 2u * frame.word + 1u] = ends;
     }
@@ -550,12 +594,8 @@ fn answer(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_ind
 fn picked(t: texture_2d<f32>, at: vec2<f32>, scale: vec2<f32>) -> f32 {
     // A tap reads two pixels a side
     let taps = clamp(u32(ceil(f32(textureDimensions(t).x) * scale.x / f32(frame.room_size.x) / 2.0 - 0.01)), 1u, 4u);
-    var sum = 0.0;
-    for (var k = 0u; k < taps * taps; k++) {
-        let within = (at + (vec2<f32>(f32(k % taps), f32(k / taps)) + 0.5) / f32(taps)) / vec2<f32>(frame.room_size);
-        sum += textureSampleLevel(t, smp, within * scale, 0.0).r;
-    }
-    return sum / f32(taps * taps);
+    let size = vec2<f32>(frame.room_size);
+    return spread(t, at / size * scale, scale / size, taps);
 }
 
 // By how much a pixel of the room's size differs from the known room, with 1 where it says something: every seventh does
@@ -589,11 +629,8 @@ fn look_round(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_i
         off = off_room(id.xy, now);
     }
     part[j] = off;
-    workgroupBarrier();
+    off = gathered(j);
     if j == 0u {
-        for (var i = 1u; i < 64u; i++) {
-            off += part[i];
-        }
         data[room_tile(group.xy)] = off;
     }
 }
@@ -615,12 +652,8 @@ fn all_tiles(j: u32) -> vec4<f32> {
 @compute @workgroup_size(64)
 fn light(@builtin(local_invocation_index) j: u32) {
     part[j] = all_tiles(j);
-    workgroupBarrier();
+    let sum = gathered(j);
     if j == 0u {
-        var sum = part[0];
-        for (var i = 1u; i < 64u; i++) {
-            sum += part[i];
-        }
         kept[LIGHT] = vec4<f32>(sum.xyz / max(sum.w, 1.0), sum.w);
     }
 }
@@ -637,11 +670,8 @@ fn others(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) g
         }
     }
     part[j] = vec4<f32>(other, 0.0, 0.0, 0.0);
-    workgroupBarrier();
+    other = gathered(j).x;
     if j == 0u {
-        for (var i = 1u; i < 64u; i++) {
-            other += part[i].x;
-        }
         data[room_tile(group.xy)] = vec4<f32>(other, 0.0, 0.0, 0.0);
     }
 }
@@ -650,12 +680,8 @@ fn others(@builtin(global_invocation_id) id: vec3<u32>, @builtin(workgroup_id) g
 @compute @workgroup_size(64)
 fn same_room(@builtin(local_invocation_index) j: u32) {
     part[j] = all_tiles(j);
-    workgroupBarrier();
+    let other = gathered(j).x;
     if j == 0u {
-        var other = part[0].x;
-        for (var i = 1u; i < 64u; i++) {
-            other += part[i].x;
-        }
         let off = kept[LIGHT];
         var told = vec4<f32>(off.xyz, 1.0);
         if off.w <= 0.05 * f32(frame.room_size.x * frame.room_size.y / 7u) {
