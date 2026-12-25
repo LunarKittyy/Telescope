@@ -652,8 +652,6 @@ class CameraStreamService : Service() {
     @Volatile private var phoneControls: PhoneControls? = null
     // The controller Preview's surface was attached to, until it is detached
     @Volatile private var previewOwner: CameraSessionController? = null
-    // Watches the gravity/accelerometer sensor while streaming for /v1/state and /v1/changes orientation.
-    private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
     val controls: PhoneControls? get() = phoneControls
     // Takes a stream nobody else has for caller; false when another computer has it.
@@ -864,8 +862,7 @@ class CameraStreamService : Service() {
         phoneControls?.close()
         phoneControls = PhoneControls(ServiceControlTarget(),
             appliedBefore = StreamPrefs.applied(this), onApplied = { session, seq -> StreamPrefs.setApplied(this, session, seq) })
-        orientationWatcher?.stop()
-        orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
+        sensors.watchDirection { deg -> phoneControls?.setOrientation(deg) }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
         covered = (intent?.getBooleanExtra(EXTRA_COVERED, false) ?: false) && WaitingService.covering
 
@@ -897,8 +894,7 @@ class CameraStreamService : Service() {
             startServer()
         } catch (e: Exception) {
             // A start failure is e.g. EADDRINUSE if a just-stopped instance's port hasn't been released yet.
-            orientationWatcher?.stop()
-            orientationWatcher = null
+            sensors.stopAll()
             phoneControls?.close()
             phoneControls = null
             setState(StreamState.Failed, failedOp, e)
@@ -1420,7 +1416,7 @@ class CameraStreamService : Service() {
             is StillOptions.Parsed.Ok -> parsed.request
         }
         val id = params["id"]?.takeIf(StillJobs::isId) ?: stillJobs.newId()
-        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps))) {
+        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps), StillTiming.exposureBudgetMs(request))) {
             StillJobs.Start.BUSY -> return refuse("busy", "The phone is already taking a photo")
             StillJobs.Start.FULL -> return refuse("full", "The phone has no room for the photo")
             StillJobs.Start.CANCELLED -> return refuse("interrupted", "The computer cancelled the photo")
@@ -1446,8 +1442,6 @@ class CameraStreamService : Service() {
         val leaseToRelease = takeOwnershipLease()
         stills?.stop()
         stills = null
-        orientationWatcher?.stop()
-        orientationWatcher = null
         phoneControls?.close()
         phoneControls = null
         server?.stop()

@@ -13,7 +13,11 @@ These stay as they are for good, since they are how any two versions tell each o
 
 ## `GET /v1/state`
 
-A short example is below. [`state.json`](../state.json) has every field and both apps' tests check it (`StateExampleTest.kt` that the phone still sends it, `state_example.rs` that the desktop still reads it). A field renamed on one side fails a test instead of quietly breaking a control. After changing `V1State`, run the phone's tests with `UPDATE_STATE_EXAMPLE=1` to rewrite it.
+[`state.json`](../state.json) has every field and both apps' tests check it (`StateExampleTest.kt` that the phone still sends it, `state_example.rs` that the desktop still reads it). A field renamed on one side fails a test instead of quietly breaking a control. After changing `V1State`, run the phone's tests with `UPDATE_STATE_EXAMPLE=1` to rewrite it.
+
+The same goes for [`pairing.json`](../pairing.json) (offer, hello, ports and versions), [`accessory.json`](../accessory.json) (the USB cable link's names and frames) and [`udp.json`](../udp.json) (the UDP video's reports and fragments). Change one side of those and a test fails on that side until the file and the other side follow.
+
+A short example of the state:
 
 ```json
 {
@@ -251,6 +255,8 @@ A shot's RAW and its JPEG have the same name apart from the extension, so the de
 A file of a photo taken with `desktop_transforms` can have `lens_ratio`, the optical zoom of its lens next to the main one. The computer takes that share out of the crop it makes.
 
 `state` goes from `waiting` (the timer, with `countdown_ms` left) to `capturing` and ends at `done` or `failed` (with `error` and `code`, the latter one of the codes above, or `interrupted` when the lens changed, the camera reopened (a new size or codec) or turned off, or the stream stopped, `timeout` and `failed`). A setting that only rebuilds the stream's camera setup (the frame rate, low light, the phone's preview) doesn't end a photo. The photo continues and the phone requests whatever the rebuild dropped once more. Changes the phone makes without being asked, like Dynamic's frame rate step or the heat, wait until the photo is done. Every photo ends. It gets 10 s plus 5 s a picture plus its exposures after the timer and a photo that shot and then hears nothing from the camera for 6 s (plus its longest exposure) has stalled. A stalled photo with any of the best quality modes (`nr_hq`, `edge_hq`, `hot_pixel_hq`) goes again once without them. Photos of that format on that stream leave them out from then on; otherwise it ends with `timeout`. Should the camera thread itself get stuck in the phone's camera service, the phone still reports `timeout` a few seconds after that limit (twice it, with the best quality modes). The best quality modes leave the photo's frame out of the video. `paused` is true while the video is paused for it, which also covers any manual exposure next to the stream, since those frames are left out of the video and the phone then delays the preview until its exposure has settled again (1.5 s at most). `files` lists every file written so far in the order they were taken. A desktop can start fetching them before the last one is done.
+
+`exposure_ms` is how long the sensor may be busy with the whole photo. It includes a manual shutter the photo takes over from the video and is doubled where the best quality modes may make it go again. The desktop adds it to its own time limits.
 
 `rev` goes up with every change. With `&rev=<the last one>` the answer comes when there's a newer one or after 2 seconds. That's how the desktop learns of a picture the moment it's written.
 

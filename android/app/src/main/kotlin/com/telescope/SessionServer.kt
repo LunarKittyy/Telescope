@@ -1,7 +1,5 @@
 package com.telescope
 
-import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -49,46 +47,29 @@ class SessionServer(
 
     // Bind failures just report as unreachable, never fatal.
     fun start() {
-        try {
-            running.set(true)
-            val socket = socketFactory.createServerSocket()
-            try {
-                socket.reuseAddress = true
-                socket.bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), port), 10)
-            } catch (e: Exception) {
-                socket.close()  // retried on every acquire while the port is busy, so don't leak one each time
-                throw e
-            }
-            serverSocket = socket
-            busy = false
+        running.set(true)
+        val server = try {
+            HttpWire.listen(socketFactory, "0.0.0.0", port, 10)  // retried on every acquire while the port is busy
         } catch (e: Exception) {
             busy = e is java.net.BindException
             running.set(false)
             runCatching { android.util.Log.w(TAG, "Could not bind port $port", e) }  // unit tests have no Log
             return
         }
-        thread(name = "session-accept", isDaemon = true) {
-            while (running.get()) {
-                try {
-                    val socket = serverSocket?.accept() ?: break
-                    val address = socket.inetAddress?.hostAddress.orEmpty()
-                    val cable = isCableLink(socket)
-                    if (!pending.tryAcquire(address)) {
-                        try { socket.close() } catch (_: Exception) {}
-                        continue
-                    }
-                    thread(name = "session-client", isDaemon = true) {
-                        val held = AtomicBoolean(true)
-                        val release = { if (held.getAndSet(false)) pending.release(address) }
-                        try { handle(socket, cable, release) } finally { release() }
-                    }
-                } catch (e: Exception) {
-                    if (!running.get()) break
-                    runCatching { android.util.Log.e(TAG, "Accept error", e) }
-                    // The socket went away underneath us: stop, so it's bound again. Else (out of files, say) back off.
-                    if (serverSocket?.let { wentAway(it, e) } != false) { if (running.getAndSet(false)) onDead(); break }
-                    Thread.sleep(ACCEPT_RETRY_MS)
-                }
+        serverSocket = server
+        busy = false
+        // A socket that went away underneath stops the server, so it's bound again
+        HttpWire.acceptLoop("session-accept", server, running, { serverSocket }, onDead = { if (running.getAndSet(false)) onDead() }) { socket ->
+            val address = socket.inetAddress?.hostAddress.orEmpty()
+            val cable = isCableLink(socket)
+            if (!pending.tryAcquire(address)) {
+                try { socket.close() } catch (_: Exception) {}
+                return@acceptLoop
+            }
+            thread(name = "session-client", isDaemon = true) {
+                val held = AtomicBoolean(true)
+                val release = { if (held.getAndSet(false)) pending.release(address) }
+                try { handle(socket, cable, release) } finally { release() }
             }
         }
     }
@@ -301,7 +282,6 @@ class SessionServer(
 
         // A dev build runs next to the real app and leaves the old port to it
         fun opensOldPort(buildType: String): Boolean = buildType != "dev"
-        const val ACCEPT_RETRY_MS = 200L
 
         // Both sides have to speak the same one, so it goes up as soon as either needs something the other's last release doesn't
         // have. 4: the X-Telescope-Protocol header, and nothing kept for apps from before it.

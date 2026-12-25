@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use telescope_core::lan::{self, Listening};
 use telescope_core::link::FoundPhone;
 
-const SERVICE_TYPE: &str = "_telescope._tcp.local.";
+pub(crate) const SERVICE_TYPE: &str = "_telescope._tcp.local.";
+/// The TXT record that holds the phone id.
+pub(crate) const TXT_ID: &str = "id";
 /// How many phones and how many addresses per phone are kept, so a busy network can't bloat the list or slow connecting.
 const MAX_PHONES: usize = 64;
 const MAX_ADDRESSES: usize = 4;
@@ -29,7 +31,7 @@ impl LanDiscovery {
         let mut by_name: HashMap<String, String> = HashMap::new();
         let listening = lan::listen(SERVICE_TYPE, move |event| match event {
             Some(ServiceEvent::ServiceResolved(info)) => {
-                let Some(id) = info.get_property_val_str("id").map(str::to_string) else { return };
+                let Some(id) = info.get_property_val_str(TXT_ID).map(str::to_string) else { return };
                 let ips: Vec<String> = info.get_addresses_v4().iter().take(MAX_ADDRESSES).map(|a| a.to_string()).collect();
                 let name = phone_name(info.get_fullname());
                 if remember(&mut by_id.lock().unwrap(), id.clone(), name, ips) {

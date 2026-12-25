@@ -197,15 +197,19 @@ pub fn is_bare_modifier(text: &str) -> bool {
 }
 
 /// What this system calls the Windows/Super key.
-pub const META_NAME: &str = if cfg!(windows) { "Win" } else { "Meta" };
+pub const META_NAME: &str = if cfg!(windows) { "Win" } else if cfg!(target_os = "macos") { "Cmd" } else { "Meta" };
 
-/// keys as this system writes them: the Windows/Super key as META_NAME.
+/// keys as this system writes them: the Windows/Super key as META_NAME. On a Mac, Slint says Ctrl for Cmd and Meta for Ctrl.
 pub fn native_keys(keys: &str) -> String {
     native_keys_for(keys, META_NAME)
 }
 
 fn native_keys_for(keys: &str, meta: &str) -> String {
-    if meta == "Meta" { keys.to_string() } else { keys.replace("Meta+", &format!("{meta}+")) }
+    match meta {
+        "Meta" => keys.to_string(),
+        "Cmd" => keys.replace("Ctrl+", "Cmd+").replace("Meta+", "Ctrl+"),
+        _ => keys.replace("Meta+", &format!("{meta}+")),
+    }
 }
 
 /// Whether a text box would use keys: a plain key that types or moves the cursor, not an F-key or media key.
@@ -418,6 +422,8 @@ mod tests {
         assert_eq!(native_keys_for("Meta+Alt+W", "Meta"), "Meta+Alt+W");
         assert_eq!(native_keys_for("Meta+Alt+W", "Win"), "Win+Alt+W");
         assert_eq!(native_keys_for("Ctrl+M", "Win"), "Ctrl+M");
+        assert_eq!(native_keys_for("Ctrl+Alt+M", "Cmd"), "Cmd+Alt+M");
+        assert_eq!(native_keys_for("Meta+Ctrl+M", "Cmd"), "Ctrl+Cmd+M");
     }
 
     #[test]
