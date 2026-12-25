@@ -24,6 +24,8 @@ thread_local! {
     static STILL: RefCell<Option<slint::Weak<ComponentInstance>>> = const { RefCell::new(None) };
     /// The window or its card couldn't go yet.
     static PUT_OFF: Cell<bool> = const { Cell::new(false) };
+    /// The window has been hidden long enough for what only it shows to stop, whether or not something still holds the window itself.
+    static AWAY: Cell<bool> = const { Cell::new(false) };
     static UNSEEN: Cell<bool> = const { Cell::new(false) };
     static CARD_GONE: Cell<bool> = const { Cell::new(false) };
     static SHOWN_AT: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -45,6 +47,11 @@ fn setting() -> Option<(Duration, bool)> {
         Ok(ms) => Some((ms.parse().map_or(AFTER, Duration::from_millis), false)),
         Err(_) => Some((AFTER, false)),
     }
+}
+
+/// Whether the window has been in the tray for a while.
+pub(crate) fn is_away() -> bool {
+    AWAY.get()
 }
 
 fn note(part: &'static str, since: Instant) {
@@ -93,6 +100,8 @@ fn put_away(window: &Rc<Window>, keep_card: bool) {
     if window.ui.window().is_visible() {
         return;
     }
+    AWAY.set(true);
+    window.picture_changed();
     if let Some(what) = held_by(window) {
         log::info!("The hidden window stays until {what} is gone");
         PUT_OFF.set(true);
@@ -132,7 +141,7 @@ pub fn drop_hidden_windows() {
 /// The window is about to be hidden. On Windows its native window takes the ones it owns along, so it only goes when none is open. One
 /// that's drawn by the processor holds nothing worth it.
 pub(crate) fn hiding(window: &Window) {
-    if cfg!(windows) && !crate::appearance::untold() && !windows_over(window) && window.slots_question().is_none() {
+    if cfg!(windows) && !crate::appearance::untold() && !windows_over(window) {
         drop_native();
     }
 }
@@ -202,6 +211,12 @@ pub(crate) fn wake(window: &Rc<Window>) {
     NOTED.take();
     SHOWN_AT.set(Some(started));
     bring_back(window, started);
+    if AWAY.replace(false) {
+        window.picture_changed();
+    }
+    // Windows tells its contrast to windows, and none was there to hear it
+    #[cfg(windows)]
+    window.system_contrast(crate::contrast::system());
     if cfg!(windows) && !crate::appearance::untold() && !window.ui.window().has_winit_window() {
         // Its new native window is white until a frame is on it
         STILL.set(Some(window.ui.as_weak()));

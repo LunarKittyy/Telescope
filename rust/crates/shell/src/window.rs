@@ -1456,9 +1456,9 @@ impl Window {
     /// a stream, a message or a pop-out asked for is looked after at the quick pace from then on.
     pub(crate) fn retune_housekeeping(&self) {
         let popout_visible = self.popout.borrow().as_ref().is_some_and(|p| p.window().is_visible());
-        let plugin_visible = self.cameras.editing.get() || self.plugin_windows.borrow().iter().any(|(_, _, ui)| ui.window().is_visible());
         // A window hidden behind another is still looked after at the quick pace, so its picture is back as soon as it shows again
         let open = crate::preview::window_seen(self.ui.window().is_visible(), self.ui.window().is_minimized());
+        let plugin_visible = (open && self.cameras.editing.get()) || self.plugin_windows.borrow().iter().any(|(_, _, ui)| ui.window().is_visible());
         let interval = crate::preview::housekeeping_interval(open, popout_visible, plugin_visible, self.quiet());
         if self.preview_timer.interval() != interval {
             self.preview_timer.set_interval(interval);

@@ -787,6 +787,12 @@ impl Rig {
         Rig::built(name, false, plugins)
     }
 
+    /// As seeded, with a tray.
+    pub fn seeded_with_tray(name: &str, config: Value, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>) -> Rig {
+        SEED.with(|s| *s.borrow_mut() = Some(config));
+        Rig::built(name, true, plugins)
+    }
+
     /// As new, with a tray.
     pub fn with_tray(name: &str) -> Rig {
         Rig::built(name, true, |_, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(Listener::new("microphone", heard))])

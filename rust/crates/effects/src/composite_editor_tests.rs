@@ -569,6 +569,20 @@ fn the_preview_draws_while_the_window_is_open() {
 }
 
 #[test]
+fn the_preview_stands_still_while_telescope_is_in_the_tray() {
+    let mut r = open();
+    let timer = Event::TimerFired { owner: NAME.into(), token: CompositePlugin::EDITOR_TIMER.into() };
+    r.plugin.on_event(&mut r.host, &Event::WindowShown { shown: false });
+    r.host.scheduled.clear();
+    r.plugin.on_event(&mut r.host, &timer);
+    assert!(r.host.images.is_empty() && !r.host.is_scheduled(CompositePlugin::EDITOR_TIMER));
+    r.plugin.on_event(&mut r.host, &Event::WindowShown { shown: true });
+    assert!(r.host.is_scheduled(CompositePlugin::EDITOR_TIMER));
+    r.plugin.on_event(&mut r.host, &timer);
+    assert!(!r.host.images.is_empty());
+}
+
+#[test]
 fn the_position_and_size_boxes_set_the_box_in_canvas_pixels_and_keep_it_on_the_picture() {
     let mut r = open();
     r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 0.5, 0.5), Tile::boxed("b", "", 0.1, 0.1, 0.4, 0.4)]);
