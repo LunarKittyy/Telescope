@@ -193,7 +193,7 @@ fn moving_the_sliders_never_flashes() {
     let mut last: Option<Frame> = None;
     for number in 0..24u64 {
         // Still, then moving, with a new setting on every third frame
-        let frame = portrait(1280, 720, number.saturating_sub(12) as f32 * 0.004, number);
+        let frame = portrait(640, 360, number.saturating_sub(12) as f32 * 0.004, number);
         if number % 3 == 0 {
             plugin.set_config(&json!({"mode": "blur", "blur": 5 + number / 8, "edges": number / 3, "cut_in": number / 6})).unwrap();
             pipe.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: plugin.frame_step().unwrap() }]);

@@ -382,7 +382,7 @@ const ANIMATION_BUDGET: u64 = 4 << 30;
 const LEAST_FRAME: u64 = 64 * 1024;
 
 /// The frames of the animation at path up to the first that can't be read, or None for a picture that isn't one (a WebP can be either).
-fn animation_frames(path: &str, format: Option<image::ImageFormat>) -> Result<Option<impl Iterator<Item = image::Frame>>, PictureError> {
+fn animation_frames(path: &str, format: Option<image::ImageFormat>, budget: u64) -> Result<Option<impl Iterator<Item = image::Frame>>, PictureError> {
     use image::{AnimationDecoder, ImageDecoder};
     let file = || std::fs::File::open(path).map(std::io::BufReader::new).map_err(PictureError::File);
     let frames = match format {
@@ -402,7 +402,7 @@ fn animation_frames(path: &str, format: Option<image::ImageFormat>) -> Result<Op
         }
         _ => return Ok(None),
     };
-    let mut left = ANIMATION_BUDGET;
+    let mut left = budget;
     Ok(Some(frames.map_while(Result::ok).take_while(move |frame| {
         let (w, h) = frame.buffer().dimensions();
         let cost = (u64::from(w) * u64::from(h) * 4).max(LEAST_FRAME);
@@ -413,6 +413,13 @@ fn animation_frames(path: &str, format: Option<image::ImageFormat>) -> Result<Op
 }
 
 fn read_frames<T: KeptPicture>(path: &str, width: u32, height: u32, budget: usize, convert: &dyn Fn(Rgb) -> T) -> Result<Vec<(T, f64)>, PictureError> {
+    read_frames_up_to(path, width, height, (budget, ANIMATION_BUDGET), convert)
+}
+
+/// The same with another budget for what's read.
+fn read_frames_up_to<T: KeptPicture>(
+    path: &str, width: u32, height: u32, (budget, read_budget): (usize, u64), convert: &dyn Fn(Rgb) -> T,
+) -> Result<Vec<(T, f64)>, PictureError> {
     use image::ImageDecoder;
     let open = || -> Result<image::ImageReader<std::io::BufReader<std::fs::File>>, PictureError> {
         let mut reader = image::ImageReader::open(path).and_then(|r| r.with_guessed_format()).map_err(PictureError::File)?;
@@ -420,11 +427,11 @@ fn read_frames<T: KeptPicture>(path: &str, width: u32, height: u32, budget: usiz
         Ok(reader)
     };
     let format = open()?.format();
-    let count = animation_frames(path, format)?.map_or(0, |frames| frames.count());
+    let count = animation_frames(path, format, read_budget)?.map_or(0, |frames| frames.count());
     if count > 1 {
         let mut keep_every = 1;
         let mut frames: Vec<(T, f64)> = Vec::new();
-        for (i, frame) in animation_frames(path, format)?.into_iter().flatten().enumerate() {
+        for (i, frame) in animation_frames(path, format, read_budget)?.into_iter().flatten().enumerate() {
             let (num, den) = frame.delay().numer_denom_ms();
             let seconds = (num as f64 / den.max(1) as f64 / 1000.0).max(MIN_GIF_PERIOD);
             if i % keep_every == 0 && frames.first().is_none_or(|first| frames.len() * first.0.nbytes() < budget) {
@@ -1381,11 +1388,13 @@ mod tests {
 
     #[test]
     fn a_very_long_animation_is_cut_off() {
-        let most = (ANIMATION_BUDGET / LEAST_FRAME) as usize;
+        // The app's own limit is the same sum 64 times over
+        assert_eq!(ANIMATION_BUDGET / LEAST_FRAME, 65_536);
+        let most = 1024;
         let path = telescope_core::testing::scratch_dir("wait").join("long.gif");
         std::fs::write(&path, tiny_frames(8, most + 100, true)).unwrap();
         // Big enough that only a few hundred are kept
-        let frames = try_image_frames(&path.to_string_lossy(), 256, 144).unwrap();
+        let frames = read_frames_up_to(&path.to_string_lossy(), 256, 144, (FRAME_BUDGET, 1024 * LEAST_FRAME), &|rgb| rgb).unwrap();
         let played = frames.iter().map(|f| f.1).sum::<f64>() / MIN_GIF_PERIOD;
         assert_eq!(played.round() as usize, most);
     }
