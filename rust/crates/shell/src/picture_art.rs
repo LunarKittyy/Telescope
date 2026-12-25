@@ -122,7 +122,8 @@ fn tile(args: &[Value], scale: f64) -> Option<slint::Image> {
 }
 
 fn drawn(draw: Draw, key: &Key) -> Option<Vec<u8>> {
-    let mut rgba = draw(&key.id, key.size, key.step, &key.words)?;
+    // A decoder that panics on a broken file is one that can't draw it, and its thread goes on
+    let mut rgba = std::panic::catch_unwind(|| draw(&key.id, key.size, key.step, &key.words)).unwrap_or_default()?;
     round_off(&mut rgba, key.size, key.round);
     Some(rgba)
 }
@@ -255,6 +256,27 @@ mod tests {
         assert_eq!(on_its_way(), 0);
         FAILED.take();
         assert!(asks("file:/gone.png", 0).is_none() && on_its_way() == 1);
+    }
+
+    #[test]
+    fn a_file_that_breaks_its_decoder_leaves_the_next_one_drawn() {
+        static DRAWS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        use std::sync::atomic::Ordering::SeqCst;
+        drawn_by(|id, (w, h), _, _| {
+            DRAWS.fetch_add(1, SeqCst);
+            assert!(!id.contains("broken"), "a decoder's own panic");
+            Some(vec![9; (w * h * 4) as usize])
+        }, true);
+        for (i, id) in ["file:/broken.png", "file:/broken too.png", "file:/fine.png"].into_iter().enumerate() {
+            assert!(asks(id, 0).is_none());
+            let began = std::time::Instant::now();
+            while DRAWS.load(SeqCst) <= i || WANTED.lock().unwrap().reading {
+                assert!(began.elapsed() < Duration::from_secs(5), "{id} was never drawn");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        assert!(WANTED.lock().unwrap().threads <= THREADS);
+        assert!(drawn(DRAW.get().unwrap().0, &key("file:/broken.png")).is_none());
     }
 
     #[test]
