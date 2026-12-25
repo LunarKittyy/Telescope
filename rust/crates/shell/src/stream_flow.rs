@@ -291,7 +291,8 @@ impl StreamFlow {
     /// Every camera has had its turn: the panels show the one they showed before, if it streams.
     fn show_after_all(&mut self, host: &mut dyn FlowHost, shown: Option<&str>) {
         if self.sessions.streams.is_empty() {
-            if shown.is_some() && host.selected_device().as_deref() != shown {
+            // It may have been removed since
+            if shown.is_some_and(|id| host.source_there(id)) && host.selected_device().as_deref() != shown {
                 host.select_device(shown);
             }
         } else if let Some(source) = self.sessions.find(shown).or_else(|| self.sessions.streams.first().cloned()) {

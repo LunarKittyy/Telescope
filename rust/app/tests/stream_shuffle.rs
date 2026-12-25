@@ -496,3 +496,23 @@ fn removing_the_phone_that_streams_shows_another_and_starts_none() {
         assert_eq!(show.r.streaming(), ["pixel"], "{places}");
     }
 }
+
+/// Start for two cameras goes back to the one it began with when neither runs, unless that one was removed meanwhile.
+#[test]
+fn a_phone_removed_while_it_starts_isnt_shown_again_after() {
+    let show = Show::opened("shuffle-remove-starting", json!({"cameras": [{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}]}));
+    for id in ["oneplus", "pixel"] {
+        show.pair(id);
+    }
+    show.r.cameras.extras.store(0, std::sync::atomic::Ordering::SeqCst); // OnePlus' virtual camera isn't set up
+    show.r.link.hold_wakes_of("pixel", true);
+    show.r.w.toggle_stream();
+    show.r.pump();
+    show.r.link.unpair("pixel"); // the rig's link has a list of its own
+    show.ui("sources", "remove", vec![json!("pixel")]);
+    show.r.link.hold_wakes_of("pixel", false);
+    show.r.until("nothing starts any more", |r| !r.w.streams.flow.borrow().sessions.is_starting());
+    show.r.tick(200);
+    assert_eq!((show.going(), show.shared.phones().len()), (vec![], 1));
+    assert_eq!((show.selected().as_deref(), show.shared.picked_source().as_deref(), show.places()), (Some("oneplus"), Some("oneplus"), at(&[("oneplus", 1)])));
+}
