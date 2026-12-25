@@ -550,18 +550,22 @@ pub fn hold_still(w: &std::rc::Rc<window::Window>) {
 /// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.
 pub(crate) fn settle(w: &std::rc::Rc<window::Window>) {
     const A_WHILE: Duration = Duration::from_millis(150);
-    // Where threads can be seen at work, only one that looks again every few milliseconds needs any longer
-    let enough = if crate::offscreen::others_at_work().is_some() { Duration::from_millis(25) } else { A_WHILE };
-    let (start, mut quiet) = (Instant::now(), Instant::now());
-    while start.elapsed() < Duration::from_secs(3) && quiet.elapsed() < enough {
-        if crate::offscreen::pump() || crate::offscreen::others_at_work() == Some(true) {
+    // Where threads can be seen at rest, only one that looks again every few milliseconds needs any longer
+    const AT_REST: Duration = Duration::from_millis(25);
+    let start = Instant::now();
+    let (mut quiet, mut rest) = (start, start);
+    while start.elapsed() < Duration::from_secs(3) && quiet.elapsed() < A_WHILE && rest.elapsed() < AT_REST {
+        if crate::offscreen::pump() {
             quiet = Instant::now();
+            rest = quiet;
+        } else if crate::offscreen::others_at_work() != Some(false) {
+            rest = Instant::now();
         }
         w.process();
         std::thread::sleep(Duration::from_millis(3));
     }
     // What moves on by the clock gets as far either way
-    crate::offscreen::skip(A_WHILE - enough);
+    crate::offscreen::skip(A_WHILE.saturating_sub(quiet.elapsed()));
     w.process();
 }
 
