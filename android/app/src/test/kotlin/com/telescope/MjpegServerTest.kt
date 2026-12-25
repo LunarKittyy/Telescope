@@ -601,6 +601,95 @@ class MjpegServerTest {
         }
     }
 
+    /** A server that two computers have paired with. */
+    private fun twoComputers(test: H265Watch.() -> Unit) {
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("new", "old") })
+        server.start()
+        try { H265Watch(server).test() } finally { server.stop() }
+    }
+
+    private inner class H265Watch(private val server: MjpegServer) {
+        fun becomes(taken: Boolean, why: String) {
+            val deadline = System.currentTimeMillis() + 3_000
+            while (server.h265Taken() != taken && System.currentTimeMillis() < deadline) Thread.sleep(5)
+            assertEquals(taken, server.h265Taken(), why)
+        }
+
+        fun watch(token: String) = Socket("127.0.0.1", actualPort(server)).apply {
+            soTimeout = 3_000
+            getOutputStream().write("GET /v1/video.h264 HTTP/1.1\r\nAuthorization: Bearer $token\r\n\r\n".toByteArray())
+            assertTrue(getInputStream().read() >= 0)  // answered, so it counts as a viewer
+        }
+
+        fun leave(socket: Socket) {
+            socket.close()
+            // A viewer that left shows when the next pictures don't reach it
+            repeat(3) { server.sendH264(byteArrayOf(0, 0, 0, 1, 0x65) + H264Stream.AUD, key = true, config = false); Thread.sleep(20) }
+            Thread.sleep(150)
+        }
+
+        fun says(token: String, value: Int) =
+            assertEquals(200, authPost(actualPort(server), "/v1/control", token, """{"action":"h265","value":$value}""").status)
+    }
+
+    @Test
+    fun `H265 goes to one computer that said it takes it, and never to two`() = twoComputers {
+        val first = watch("new")
+        becomes(false, "it hasn't said a thing")
+        says("new", 1)
+        becomes(true, "it takes it")
+        val second = watch("old")
+        becomes(false, "a computer without H.265 watches too")
+        leave(first)
+        becomes(false, "the yes was the other one's")
+        leave(second)
+        val again = watch("new")
+        becomes(false, "a new stream needs a yes of its own")
+        says("new", 1)
+        becomes(true, "it takes it again")
+        says("new", 0)
+        becomes(false, "and then no longer")
+        again.close()
+    }
+
+    @Test
+    fun `a yes to H265 counts only for the computer that said it`() = twoComputers {
+        val old = watch("old")
+        says("new", 1)
+        becomes(false, "the one that watches never said it")
+        old.close()
+    }
+
+    @Test
+    fun `an error while measuring the link never reaches the encoder and the stream goes on`() {
+        val now = java.util.concurrent.atomic.AtomicLong(1_000)
+        val failed = java.util.concurrent.atomic.AtomicInteger()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, clock = now::get,
+            onH264Link = { failed.incrementAndGet(); throw IndexOutOfBoundsException("a slip in the maths") })
+        server.start()
+        try {
+            Socket("127.0.0.1", actualPort(server)).use { socket ->
+                socket.soTimeout = 2_000
+                socket.getOutputStream().write("GET /v1/video.h264 HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n"
+                    .toByteArray(StandardCharsets.ISO_8859_1))
+                val input = socket.getInputStream()
+                val head = StringBuilder()
+                while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+                val packet = byteArrayOf(0, 0, 0, 1, 0x65) + H264Stream.AUD
+                val deadline = System.currentTimeMillis() + 2_000
+                while (failed.get() < 3 && System.currentTimeMillis() < deadline) {
+                    now.addAndGet(300)
+                    server.sendH264(packet, key = true, config = false)
+                    Thread.sleep(5)
+                }
+                assertTrue(failed.get() >= 3, "it was never measured")
+                repeat(3) { for (byte in packet) assertEquals(byte, input.read().toByte()) }
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
     @Test
     fun `h264 route requires the token`() {
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })

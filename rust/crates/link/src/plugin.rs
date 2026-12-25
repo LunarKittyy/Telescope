@@ -50,6 +50,9 @@ const STALE_CHECK_S: f64 = 10.0;
 // Timer tokens
 const T_POLL: &str = "poll";
 const T_USB_WATCH: &str = "usb_watch";
+const T_MOVED: &str = "moved";
+/// How often a stream over UDP is looked at for a phone that got another address.
+const MOVED_WATCH: Duration = Duration::from_secs(1);
 const T_PAIR_POLL: &str = "pair_poll";
 const T_PAIR_USB: &str = "pair_usb";
 /// Looks for phones announcing themselves and phones on a cable this often.
@@ -451,7 +454,7 @@ impl ConnectionPlugin {
     fn catch_up(&mut self, host: &mut dyn Host) {
         if self.stale {
             self.stale = false;
-            let udp = self.conn().udp;
+            let udp = !self.conn().udp_off;
             host.set_ui_props("udp", &json!({"udp": udp}));
             self.refresh_picker(host);
             self.render(host);
@@ -1015,6 +1018,22 @@ impl ConnectionPlugin {
         } else {
             self.conn().switch_usb_visible = true;
             self.render(host);
+        }
+    }
+
+    /// The video follows a phone to its new address by itself (udp.rs). Its controls and sound don't, so the stream is opened again there next to
+    /// the running one, which takes them along.
+    fn follow_moved(&mut self, host: &mut dyn Host) {
+        let moved = {
+            let c = self.conn();
+            if !c.streaming || !c.transport_udp {
+                return;
+            }
+            c.moved_streams(|address| crate::udp::moved(address).map(|ip| ip.to_string()))
+        };
+        host.schedule(MOVED_WATCH.as_millis() as u64, T_MOVED);
+        for (phone_id, route) in moved {
+            host.hand_over_stream(&route, Some(&phone_id)); // refused while it's busy with another move: the next look tries again
         }
     }
 
@@ -2727,10 +2746,13 @@ impl ConnectionPlugin {
     }
 
     fn on_udp(&mut self, host: &mut dyn Host, on: bool) {
-        if self.conn().udp == on {
+        if self.conn().udp_off != on {
             return;
         }
-        self.conn().udp = on;
+        {
+            let mut conn = self.conn();
+            (conn.udp, conn.udp_off) = (on, !on);
+        }
         host.schedule_save();
         self.refresh_transport(host);
     }
@@ -2829,6 +2851,7 @@ impl ConnectionPlugin {
                 }
             }
             T_USB_WATCH => self.watch_usb(host),
+            T_MOVED => self.follow_moved(host),
             T_LOOK => {
                 host.schedule(LOOK_MS, T_LOOK);
                 self.look(host);
@@ -3281,7 +3304,7 @@ impl Plugin for ConnectionPlugin {
         vec![SettingsSection {
             id: "udp".into(),
             tab: "streaming".into(),
-            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": self.conn().udp}) },
+            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": !self.conn().udp_off}) },
             order: 0,
             tab_title: String::new(),
             keywords: String::new(),
@@ -3537,6 +3560,7 @@ impl Plugin for ConnectionPlugin {
         if self.conn().usb_watch_active {
             host.schedule(USB_WATCH.as_millis() as u64, T_USB_WATCH);
         }
+        self.follow_moved(host);
         self.render(host);
     }
 
@@ -3562,6 +3586,7 @@ impl Plugin for ConnectionPlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         let now = self.now();
         host.cancel_schedule(T_USB_WATCH);
+        host.cancel_schedule(T_MOVED);
         let ids: HashSet<String> = self.conn().phones.iter().map(|p| p.id.clone()).collect();
         let still: HashSet<String> = ids.into_iter().filter(|id| host.is_streaming_from(Some(id))).collect();
         let check = self.conn().on_stream_stop(|pid| still.contains(pid), now);
@@ -6342,6 +6367,27 @@ mod tests {
     }
 
     #[test]
+    fn a_phone_that_got_a_new_address_takes_its_controls_and_sound_along() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let address = "10.9.8.7"; // no other test streams from here
+        e.shared.conn().set_hold("id-a", Some(RouteSpec::Network { address: address.into() }), None);
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: format!("https://{address}:8080/v1/video.udp"), session: 0 });
+        assert!(e.host.is_scheduled(T_MOVED));
+        e.plugin.follow_moved(&mut e.host);
+        assert!(!e.called("hand_over_stream"));
+        crate::udp::set_moved(address, "10.9.8.70".parse().unwrap());
+        e.plugin.follow_moved(&mut e.host);
+        assert!(e.host.calls.iter().any(|c| c.starts_with("hand_over_stream") && c.contains("10.9.8.70") && c.ends_with(" id-a")), "{:?}", e.host.calls);
+        assert!(!e.shared.conn().switch_usb_visible);
+        // Over TCP the video can't have moved
+        e.plugin.on_stream_stop(&mut e.host);
+        assert!(!e.host.is_scheduled(T_MOVED));
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
+        assert!(!e.host.is_scheduled(T_MOVED));
+    }
+
+    #[test]
     fn a_lost_stream_says_reconnecting_until_frames_return() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -6410,20 +6456,22 @@ mod tests {
     }
 
     #[test]
-    fn udp_is_used_on_wifi_only_when_switched_on() {
-        let h264 = telescope_core::link::StreamFormat { h264: true };
+    fn udp_is_used_on_wifi_unless_switched_off() {
+        let h264 = telescope_core::link::StreamFormat { h264: true, fixed: false };
         let mut e = env();
         e.add("id-a", "Pixel");
         e.shared.set_format(h264);
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(usb());
         let adopt = |e: &Env, route: &RouteSpec| e.shared.adopt_route(Some("id-a"), route).unwrap();
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264")); // off by default
+        assert!(adopt(&e, &wifi()).ends_with("/v1/video.udp")); // left alone
 
         let sections = e.plugin.settings_sections(); // in the Settings window, not on the card
         let udp = sections.iter().find(|s| s.id == "udp").unwrap();
-        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(false)));
+        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(true)));
         assert_eq!(sections.iter().find(|s| s.id == "sources").map(|s| s.tab.as_str()), Some("sources"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
+        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264"));
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert_eq!(adopt(&e, &wifi()), "https://10.0.0.5:8080/v1/video.udp");
@@ -6444,7 +6492,7 @@ mod tests {
         e.add("id-a", "Pixel"); // added last, so it's the one picked
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(wifi());
-        e.shared.set_format(telescope_core::link::StreamFormat { h264: true }); // the other phone started last
+        e.shared.set_format(telescope_core::link::StreamFormat { h264: true, fixed: false }); // the other phone started last
         e.stream_config(json!({"format": "mjpeg"}));
         e.plugin.on_focus_gained(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video".into(), session: 0 });
         assert!(e.shared.adopt_route(Some("id-a"), &wifi()).unwrap().ends_with("/v1/video"));
@@ -6456,6 +6504,7 @@ mod tests {
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
         e.shared.conn().set_stream_route(Some(wifi()));
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: String::new(), url: "https://phone/v1/video.h264".into(), session: 0 });
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.count("reconnect_stream"), 1);
     }
@@ -6464,9 +6513,11 @@ mod tests {
     fn the_udp_switch_is_read_from_the_settings() {
         let mut e = env();
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         let mut cfg = e.plugin.get_config();
         cfg["udp"] = json!(false);
+        cfg["udp_off"] = json!(true);
         e.plugin.set_config(&cfg).unwrap();
         e.settle();
         e.plugin.on_event(&mut e.host, &Event::WindowShown { shown: true });
@@ -6478,6 +6529,7 @@ mod tests {
         let mut e = env();
         let sections = e.plugin.settings_sections();
         assert_eq!((sections[0].tab.as_str(), sections[0].ui.component.as_str()), ("streaming", "ConnectionSettings"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert!(e.called("schedule_save"));

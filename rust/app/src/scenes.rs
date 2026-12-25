@@ -1217,6 +1217,19 @@ fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
     telescope_shell::scenes::hold_still(w);
 }
 
+/// A phone on slow Wi-Fi whose H.265 encoder ran late, so it gets H.264 for a while.
+fn h265_rests(w: &std::rc::Rc<telescope_shell::window::Window>) {
+    use telescope_core::Event;
+    start_stream(w, "phone-1", None);
+    w.emit(Event::H265Rests { source_id: "phone-1".into(), why: "late".into() });
+    w.emit(Event::PhonePolled { source_id: "phone-1".into(), session: 0, shown: true, state: json!({"h265_helps": true}) });
+    let mut snapshot = example_stats();
+    snapshot.app.balance.on_card = true;
+    w.emit(Event::StatsUpdated { snapshot });
+    wait(w, 600);
+    telescope_shell::scenes::hold_still(w);
+}
+
 /// Several cameras in different states with the Adjusting list open: `more` has the fourth camera and all the rows there can be.
 fn adjusting_cameras(w: &std::rc::Rc<telescope_shell::window::Window>, more: bool, window: (f32, f32)) {
     use telescope_core::host::RunningCamera;
@@ -1814,6 +1827,15 @@ pub fn all() -> Vec<Scene> {
             })),
             ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
         }),
+        // A phone that stays in H.264 for a while, with the button that tries H.265 again
+        Scene::new("h265-rests-list", || Setup {
+            then: Some(Box::new(|w| {
+                h265_rests(w);
+                assert!(telescope_shell::scenes::click(w, &tr("Adjusting · {n}").field("n", 1), (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                wait(w, 600);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
+        }),
         // One of three cameras is hot and one is on a slow link, and four cameras with every row there can be in the smallest window
         Scene::new("adjusting-cameras", || adjusting(false, WIDTH_THREE_COL, 900.0)),
         Scene::new("adjusting-cameras-small", || adjusting(true, 620.0, 560.0)),
@@ -1881,7 +1903,7 @@ pub fn all() -> Vec<Scene> {
                     // A phone from this version, a few seconds into being asked for its own numbers
                     if phone {
                         let state = json!({
-                            "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
+                            "codec": "h264", "h265": true, "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
                             "heat_fps": 24, "stats": {"encode_ms": 9.2, "encode_max_ms": 16.5, "queue_ms": 4.0, "encoder_fps": 29.4, "thermal": 3, "thermal_headroom": 0.97}
                         });
                         w.state.borrow_mut().bus.emit(telescope_core::Event::PhoneStateUpdated { state });
@@ -2714,7 +2736,7 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
 
 /// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5), --controls to write where
 /// each picture's controls are next to it, and --width N to draw the scenes that are a whole window at another width; or
-/// --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
+/// --hidden to put each window away and back and compare it (check_hidden); or --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
     if words.first().map(String::as_str) == Some("--list") {
         println!("{}", list());
@@ -2743,13 +2765,15 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut width) = (Vec::new(), Vec::new(), false, false, false, None);
+    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut hidden, mut width) = (Vec::new(), Vec::new(), false, false, false, false, None);
     let mut rest = words[1..].iter();
     while let Some(w) = rest.next() {
         if w == "--controls" {
             controls = true;
         } else if w == "--check" {
             check = true;
+        } else if w == "--hidden" {
+            hidden = true;
         } else if w == "--width" {
             width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
         } else if w == "--scale" {
@@ -2777,12 +2801,40 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if check {
         return check_scenes(&scenes, std::path::Path::new(out));
     }
+    if hidden {
+        return check_hidden(&scenes, std::path::Path::new(out));
+    }
     let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
     println!("{n} pictures in {out}");
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
+}
+
+/// `scenes OUT --hidden`: what isn't as it was once a scene's window was put away and built again, with both pictures in OUT.
+fn check_hidden(scenes: &[Scene], out: &std::path::Path) -> Result<(), String> {
+    use telescope_shell::scenes::Hidden;
+    let (mut same, mut stays, mut wrong) = (0, 0, 0);
+    for (id, found) in telescope_shell::scenes::check_hidden(scenes, out)? {
+        match found {
+            Ok(Hidden::Same) => same += 1,
+            Ok(Hidden::Stays(why)) => {
+                println!("{id} isn't put away: {why}");
+                stays += 1;
+            }
+            Ok(Hidden::Changed(what)) => {
+                println!("{id} CHANGED: {}", what.join("; "));
+                wrong += 1;
+            }
+            Err(why) => {
+                println!("{id} FAILED: {why}");
+                wrong += 1;
+            }
+        }
+    }
+    println!("{same} came back the same, {stays} aren't put away in that state, {wrong} changed or failed");
+    if wrong == 0 { Ok(()) } else { Err(format!("{wrong} scenes don't come back as they were")) }
 }
 
 /// `scenes OUT --check`: what is wrong in each scene for someone who can't see it or can't use a mouse, and OUT/<id>.txt with what Tab stops at.
@@ -3375,7 +3427,8 @@ mod tests {
             .map(|_| {
                 ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
                 ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.clone() });
-                slint::platform::update_timers_and_animations();
+                // The page glides to what a key reached, and a fast computer presses the next one before it's there
+                telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
                 read()
             })
             .collect()

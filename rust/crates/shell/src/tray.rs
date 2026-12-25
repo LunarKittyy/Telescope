@@ -194,6 +194,9 @@ impl Window {
         use slint::winit_030::WinitWindowAccessor;
         // After a start in the tray its marker is armed now: the first surface is made by the next line
         telescope_core::gpu_marker::rearm();
+        if !self.ui.window().is_visible() {
+            crate::asleep::wake(self);
+        }
         let _ = self.ui.show();
         crate::frame::dress(&self.ui);
         self.ui.window().set_minimized(false);
@@ -229,6 +232,7 @@ impl Window {
     }
 
     fn hide_window(&self) {
+        crate::asleep::hiding(self);
         let _ = self.ui.hide();
         self.sync_preview_visibility();
         self.report_shown();
@@ -273,6 +277,8 @@ impl Window {
             let _ = self.ui.show();
             crate::frame::dress(&self.ui);
             self.ui.window().set_minimized(true);
+        } else {
+            crate::asleep::starts_unseen();
         }
         self.report_shown();
         self.housekeeping();
@@ -297,6 +303,9 @@ impl Window {
                 let _ = self.ui.set_global_property("Peeks", "shown", slint_interpreter::Value::Bool(false));
             }
             self.state.borrow_mut().bus.emit(Event::WindowShown { shown });
+            if !w.is_visible() && self.has_tray() {
+                crate::window::with_window(crate::asleep::hidden);
+            }
         }
         changed
     }
@@ -319,6 +328,7 @@ impl Window {
                 + " " + &tr("Right-click the tray icon to quit.");
             self.state.borrow_mut().effects.push(Effect::Notify { title: tr("Telescope is still running"), body, urgent: false });
         }
+        crate::asleep::hiding(self);
         // Hidden after this returns; the plugins hear it then
         let weak = Rc::downgrade(self);
         slint::Timer::single_shot(std::time::Duration::ZERO, move || {

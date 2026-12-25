@@ -29,7 +29,7 @@ pub const PAUSE_KEPT_MS: usize = 40;
 pub const OFF_MS: f64 = 8.0;
 /// Too little is made up for sooner: a few ms more and the output, which takes 10 ms at once, runs dry (a phone whose clock is slow).
 pub const SHORT_MS: f64 = 2.0;
-/// Without a pause for this long (music, a hum), what's further off than ALOUD_MS is made up for in the sound itself...
+/// Without a pause that helps for this long (music, a hum), what's further off than ALOUD_MS is made up for in the sound itself...
 pub const NO_PAUSE_S: f64 = 5.0;
 pub const ALOUD_MS: f64 = 8.0;
 /// ...by playing up to 0.2% faster or slower, full at 10 ms off, which can't be heard...
@@ -516,10 +516,13 @@ impl JitterBuffer {
         let off = over.abs() * 1000.0 / RATE as f64;
         let calm = self.cover.is_none();
         if self.hushed >= PAUSE_MS * RATE / 1000 {
+            let wrong = calm && off > if over > 0.0 { OFF_MS } else { SHORT_MS };
+            if wrong && !self.change_pause(over) {
+                self.talked += m; // too short to help, as between the beats of music
+                return 1.0;
+            }
             self.talked = 0;
-            if calm && off > if over > 0.0 { OFF_MS } else { SHORT_MS } {
-                self.change_pause(over);
-            } else if calm && self.pos.fract() != 0.0 {
+            if calm && !wrong && self.pos.fract() != 0.0 {
                 self.pos = self.pos.round(); // back on the samples themselves
             }
             return 1.0;
@@ -534,8 +537,8 @@ impl JitterBuffer {
         1.0 + (over * SKEW_PER_SAMPLE).clamp(-MAX_SKEW, MAX_SKEW)
     }
 
-    /// Takes `over` samples out of the pause being heard, or puts them in, as far as the pause goes.
-    fn change_pause(&mut self, over: f64) {
+    /// Takes `over` samples out of the pause being heard, or puts them in, as far as the pause goes. False when that's nowhere.
+    fn change_pause(&mut self, over: f64) -> bool {
         let at = self.pos.round() as usize;
         let step = if over > 0.0 {
             let limit = self.hush_limit();
@@ -549,9 +552,10 @@ impl JitterBuffer {
             -(-over as i64).min(self.hushed.min(at.saturating_sub(EDGE)).min(BEHIND - 2 * EDGE) as i64 - FADE as i64)
         };
         if step.abs() < (RATE / 1000) as i64 || (step > 0) != (over > 0.0) || at + FADE + 2 * EDGE > self.buf.len() {
-            return;
+            return false;
         }
         self.go(at as f64 + step as f64);
+        true
     }
 
     /// Goes on reading from `to`: the old place fades out for as long as the new one fades in.
@@ -724,12 +728,15 @@ pub(crate) mod tests {
         assert!(r.fills.last().unwrap() < &40, "still {} ms behind", r.fills.last().unwrap());
     }
 
+    /// How far off the phones' clocks are here, in millionths: five times a real one's, so what takes a real one five minutes takes one.
+    const OFF: f64 = 500.0;
+
     #[test]
     fn a_phone_whose_clock_is_off_is_followed_in_the_pauses() {
         let mut r = rig(talk);
-        for tick in 0..30_000i64 {
+        for tick in 0..6_000i64 {
             *r.now.lock().unwrap() += 0.01;
-            while r.sent as f64 <= tick as f64 * (1.0 + 100.0 / 1e6) {
+            while r.sent as f64 <= tick as f64 * (1.0 + OFF / 1e6) {
                 r.piece(r.sent);
                 r.sent += 1;
             }
@@ -744,12 +751,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_phone_whose_clock_is_slow_never_runs_the_buffer_dry() {
-        // At 100 ppm it took 200 s each time, so 20 minutes had six of them
+        // It took 40 s each time, so 90 s have two of them
         let mut r = rig(talk);
         let mut start = 0;
-        // Each piece comes 10 ms and 1 µs after the last one, whenever the output asks
-        let next = |sent: i64| 100.003 + sent as f64 * 0.01 * (1.0 + 100.0 / 1e6);
-        for tick in 0..120_000 {
+        // Each piece comes 10 ms and 5 µs after the last one, whenever the output asks
+        let next = |sent: i64| 100.003 + sent as f64 * 0.01 * (1.0 + OFF / 1e6);
+        for tick in 0..9_000 {
             let now = 100.0 + tick as f64 * 0.01;
             while next(r.sent) <= now {
                 *r.now.lock().unwrap() = next(r.sent);
@@ -802,6 +809,25 @@ pub(crate) mod tests {
         assert!(r.jb.target_ms() < 40, "one long stall made the delay {} ms", r.jb.target_ms());
     }
 
+    /// A beat of 67 ms with 67 ms of a quiet room after it, over and over.
+    fn beat(i: i64) -> f64 {
+        let at = i.rem_euclid(6_400);
+        let edge = (at.min(3_200 - at) as f64 / 48.0).clamp(0.0, 1.0);
+        voice(i) * edge + ((i * 7919) % 41 - 20) as f64
+    }
+
+    #[test]
+    fn a_beat_whose_pauses_are_too_short_to_cut_is_caught_up_with_too() {
+        let mut r = rig(beat);
+        r.run(300, |n| vec![n]);
+        r.run(35, |_| vec![]);
+        r.run(1, |n| (n - 35..=n).collect());
+        assert!(r.fills.last().unwrap() > &300, "what came late is thrown away");
+        r.run(2000, |n| vec![n]);
+        assert!(r.fills.last().unwrap() < &50, "still {} ms behind", r.fills.last().unwrap());
+        assert!(biggest_step(r.last(20_000)) < 700.0, "{}", biggest_step(r.last(20_000)));
+    }
+
     #[test]
     fn a_link_that_keeps_holding_audio_up_gets_a_deeper_buffer_and_loses_it_again() {
         let mut r = rig(voice);
@@ -829,9 +855,10 @@ pub(crate) mod tests {
 
     #[test]
     fn a_tone_from_a_phone_whose_clock_runs_fast_or_slow_is_followed_without_a_jump() {
-        for ppm in [200.0, -200.0] {
+        // Unfollowed, half a minute of it is a buffer run dry and a minute one that is 40 ms behind
+        for ppm in [OFF, -OFF] {
             let mut r = rig(|i| 8000.0 * (i as f64 * 997.0 / RATE as f64 * std::f64::consts::TAU).sin());
-            for tick in 0..60_000i64 {
+            for tick in 0..6_500i64 {
                 *r.now.lock().unwrap() += 0.01;
                 while r.sent as f64 <= tick as f64 * (1.0 + ppm / 1e6) {
                     r.piece(r.sent);
@@ -841,7 +868,7 @@ pub(crate) mod tests {
             }
             assert_eq!(r.jb.ran_dry, 0);
             assert!(r.fills[500..].iter().all(|&f| f < 40));
-            assert!(biggest_step(r.last(590_000)) < 1100.0); // the tone's own steepest is 1040
+            assert!(biggest_step(r.last(60_000)) < 1100.0); // the tone's own steepest is 1040
         }
     }
 

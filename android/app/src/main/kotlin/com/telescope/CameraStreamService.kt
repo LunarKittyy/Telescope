@@ -950,6 +950,7 @@ class CameraStreamService : Service() {
             onControlError = { op, error -> recordControlError(op, error) },
             onH264         = { bytes, key, config -> server?.sendH264(bytes, key, config) },
             onCodecFailed  = { server?.closeH264Clients() },
+            h265Taken      = { server?.h265Taken() ?: false },
         )
         controller = ctrl
         ctrl.handoffRunner = { step -> phoneControls.takeIf { controller === ctrl }?.settleExposure(step) ?: step() }
@@ -1093,6 +1094,10 @@ class CameraStreamService : Service() {
             mainHandler.post { showStreamNotification() }
         }
         if (codec == H264Stream.CODEC_H264 && !h264Available) return  // the reader sees no data and gives up
+        if (codec == H264Stream.CODEC_H264) {
+            ctrl.setViewerOnWifi(!usb)
+            server?.dynamicH264 = ctrl.dynamicOn
+        }
         // Failed once this stream: stay on MJPEG rather than reopen, fail and reopen as the reader reconnects.
         if (codec == H264Stream.CODEC_H264 && ctrl.snapshot().codecFailure != null) return
         if (ctrl.wantedCodec == codec) return
@@ -1231,12 +1236,16 @@ class CameraStreamService : Service() {
             jpeg_quality = snap?.jpegQuality ?: 85,
             phone_fps = snap?.phoneFps ?: 30,
             camera_fps = server?.frameRate?.fps() ?: 0.0,
-            codecs = if (h264Available) listOf(H264Stream.CODEC_MJPEG, H264Stream.CODEC_H264)
-                     else listOf(H264Stream.CODEC_MJPEG),
+            codecs = listOfNotNull(H264Stream.CODEC_MJPEG, H264Stream.CODEC_H264.takeIf { h264Available },
+                H264Stream.CODEC_H265.takeIf { h264Available && H265Choice.available }),
             codec = snap?.codec ?: H264Stream.CODEC_MJPEG,
             bitrate = snap?.bitrate ?: 0,
+            auto_bitrate = snap?.autoBitrate ?: 0,
             dynamic_fps = snap?.dynamicFps ?: 0,
             low_light = snap?.lowLight ?: false,
+            h265 = controller?.h265?.running ?: false,
+            h265_helps = H265Choice.available && controller?.h265?.helps == true,
+            h265_error = controller?.h265?.failure,
             h264_profile = snap?.h264Profile,
             intra_refresh = snap?.intraRefresh == true,
             wifi_band = wifi?.band, wifi_rssi = wifi?.rssi, wifi_mbps = wifi?.mbps,
@@ -1357,6 +1366,7 @@ class CameraStreamService : Service() {
             ctrl.setCleanVideo(on)
             server?.dynamicH264 = ctrl.dynamicOn
         }
+        override fun takesH265(on: Boolean) { requireCtrl().takesH265(on) }
         override fun setNrMode(mode: Int) { requireCtrl().setNrMode(mode) }
         override fun setEdgeMode(mode: Int) { requireCtrl().setEdgeMode(mode) }
         override fun setBlackLevelLock(on: Boolean) { requireCtrl().setBlackLevelLock(on) }

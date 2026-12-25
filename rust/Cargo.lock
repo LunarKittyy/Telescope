@@ -5912,6 +5912,7 @@ dependencies = [
  "serde_json",
  "skrifa",
  "socket2",
+ "telescope-person-net",
  "telescope-start",
  "tiny-skia 0.12.0",
  "unicode-bidi",
@@ -6001,6 +6002,7 @@ dependencies = [
 name = "telescope-outputs"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "i-slint-backend-testing",
  "image",
  "libc",
@@ -6016,6 +6018,10 @@ dependencies = [
  "ureq",
  "windows",
 ]
+
+[[package]]
+name = "telescope-person-net"
+version = "0.1.0"
 
 [[package]]
 name = "telescope-plugin-host"

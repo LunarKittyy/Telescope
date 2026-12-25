@@ -32,6 +32,14 @@ unsafe impl<T: PartialEq + Clone + 'static> BindingCallable<T> for TwoWayBinding
 }
 
 impl<T: PartialEq + Clone + 'static> Property<T> {
+    /// Telescope patch: whether the value was set rather than computed, looking through two-way links.
+    pub fn telescope_is_free(self: Pin<&Self>) -> bool {
+        match self.check_common_property() {
+            Some(common) => common.as_ref().telescope_is_free(),
+            None => PropertyHandle::pointer_to_binding(self.handle.handle.get()).is_none(),
+        }
+    }
+
     /// If the property is a two way binding, return the common property
     pub(crate) fn check_common_property(self: Pin<&Self>) -> Option<Pin<Rc<Property<T>>>> {
         let handle_val = self.handle.handle.get();

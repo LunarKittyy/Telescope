@@ -107,7 +107,9 @@ pub struct Streams {
     /// By source: how long a resolution change may take before the status bar says it didn't land.
     resolution_timers: RefCell<std::collections::HashMap<String, slint::Timer>>,
     /// The packet steps plugins asked for, which go with the panels from stream to stream.
-    packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
+    pub(crate) packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
+    /// What each phone's stream was told about H.265.
+    pub(crate) h265: RefCell<crate::h265::Streams>,
     /// Starts workers in place of StreamWorker (tests).
     pub maker: RefCell<Option<WorkerMaker>>,
     /// Each tile's picture by source, with the number of the frame it's from.
@@ -333,7 +335,8 @@ impl Window {
             let st = w.state.borrow();
             // Light (H.264) without a Stream output card to say otherwise
             let cfg = st.plugin_config("stream_output").unwrap_or_else(|| serde_json::json!({"format": "h264"}));
-            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264") };
+            let fixed = cfg.get("bitrate_mbps").and_then(Value::as_f64).is_some_and(|b| b > 0.0);
+            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264"), fixed };
             let output = st.index("stream_output").filter(|&i| st.slots[i].stopped.is_none()).and_then(|i| st.slots[i].plugin.as_ref());
             StreamPlan { format, params: output.and_then(|p| p.stream_params()), opening: output.and_then(|p| p.opening()) }
         });
@@ -493,6 +496,7 @@ impl Window {
             st.upright.lock().unwrap().back(&id); // one that starts again is turned as the panels say
         }
         st.streams.streaming = !s.streams.is_empty();
+        (crate::window::app_hooks().frames_are_coming)(st.streams.streaming);
         st.streams.starting = s.is_starting();
         st.streams.restarting = s.restarting;
         st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
@@ -906,6 +910,7 @@ impl Window {
         *self.streams.packet_makers.borrow_mut() = makers;
         let focus = self.streams.flow.borrow().sessions.focus.clone();
         let Some(source) = focus else { return };
+        self.sync_h265(&source);
         let Some(worker) = source.session().and_then(|s| s.worker).and_then(|w| self.shell_worker(&w)) else { return };
         if worker.set_packets(&owners) {
             ask_keyframe(&source);
@@ -1127,6 +1132,8 @@ impl Window {
             WorkerEvent::Rate { fps, size } => self.worker_rate(&source, fps, size),
             WorkerEvent::Reconnected => self.with_flow(|flow, host| flow.stream_reconnected(host, &source)),
             WorkerEvent::NeedsKeyframe => ask_keyframe(&source),
+            WorkerEvent::TakesH265(takes) => self.h265_takes(&source, takes),
+            WorkerEvent::H265Trouble(trouble) => self.h265_trouble(&source, trouble),
             WorkerEvent::Moved(url) => self.moved_over(&source, Some(&worker), &url),
             WorkerEvent::MoveFailed(url) => {
                 if let Some(phone) = source.kind.as_phone() {
@@ -1893,6 +1900,7 @@ impl Window {
             telescope_core::control_groups::refresh_live(&mut kept, &state);
             st.streams.behind_states.extend(kept.map(|kept| (source.id_str().to_string(), kept)));
         }
+        self.h265_polled(source, &state);
         self.state.borrow().bus.emit(Event::PhonePolled { source_id: source.id_str().into(), session: session_id, shown, state });
         self.process();
     }
@@ -1960,6 +1968,7 @@ impl Window {
         }
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         session.client.note_state(&mut state);
+        self.h265_polled(source, &state);
         telescope_core::stats::Hub::global().note_phone(source.id_str(), &state);
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's

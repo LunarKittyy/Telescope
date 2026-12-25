@@ -351,6 +351,9 @@ msgstr ""
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr ""
 
@@ -577,6 +580,9 @@ msgid "Automatic"
 msgstr ""
 
 msgid "Automatic adjustments"
+msgstr ""
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
@@ -2655,11 +2661,17 @@ msgstr ""
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr ""
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+msgid "H.264 in place of H.265"
 msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
+msgstr ""
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
 msgstr ""
 
 msgid "HDR"
@@ -3305,10 +3317,10 @@ msgstr ""
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
-msgid "Less range gives finer steps. More range helps a quiet phone."
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
 msgstr ""
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr ""
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
@@ -3333,6 +3345,9 @@ msgid "Let the camera set the white balance or set it yourself."
 msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
+msgstr ""
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3381,6 +3396,9 @@ msgstr ""
 
 msgctxt "camera section"
 msgid "Light"
+msgstr ""
+
+msgid "Light format"
 msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
@@ -3671,7 +3689,7 @@ msgstr ""
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
 msgid "Manual"
@@ -7881,6 +7899,9 @@ msgstr ""
 msgid "The graphics card"
 msgstr ""
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr ""
 
@@ -8076,6 +8097,12 @@ msgid "The phone took too long to take the photo."
 msgstr ""
 
 msgid "The phone's H.264 encoder stopped"
+msgstr ""
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
 msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
@@ -8541,6 +8568,9 @@ msgstr ""
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr ""
 
+msgid "This computer was too slow for H.265"
+msgstr ""
+
 msgid "This counts for every camera."
 msgstr ""
 
@@ -8920,9 +8950,6 @@ msgstr ""
 msgid "UDP"
 msgstr ""
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr ""
-
 msgid "UDP on Wi-Fi"
 msgstr ""
 
@@ -9165,6 +9192,9 @@ msgstr ""
 msgid "Use {phone} over the cable?"
 msgstr ""
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr ""
 
@@ -9226,6 +9256,9 @@ msgid "Vibrance"
 msgstr ""
 
 msgid "Video"
+msgstr ""
+
+msgid "Video format"
 msgstr ""
 
 msgid "Video paused while exposing"
@@ -9478,6 +9511,9 @@ msgid "Which scope is drawn on the preview."
 msgstr ""
 
 msgid "Which source to stream from"
+msgstr ""
+
+msgid "Which video format Light uses"
 msgstr ""
 
 msgid "Which way the bands run."
@@ -10074,6 +10110,10 @@ msgid "gpu graphics card nvidia amd intel integrated discrete laptop hybrid swit
 msgstr ""
 
 msgid "green"
+msgstr ""
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
 msgstr ""
 
 msgid "held there on purpose"

@@ -366,7 +366,7 @@ pub mod v4l2 {
     pub(super) const VIDIOC_STREAMOFF: u32 = 0x4004_5613;
     pub(super) const VIDIOC_S_PARM: u32 = 0xc0cc_5616;
     /// How long a read waits for a frame before the camera counts as silent.
-    const READ_TIMEOUT_MS: i32 = 3000;
+    const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 
     pub struct V4l2Capture {
         file: File,
@@ -374,6 +374,8 @@ pub mod v4l2 {
         stride: u32,
         maps: Vec<(*mut libc::c_void, usize)>,
         stop: Arc<AtomicBool>,
+        /// How long a read waits for a frame.
+        patience: std::time::Duration,
     }
 
     // SAFETY: the mappings belong to this capture alone and are only touched from the thread reading it
@@ -434,7 +436,7 @@ pub mod v4l2 {
         if !io.call(VIDIOC_REQBUFS, &mut req) {
             return Err((false, "no buffers (another app has the camera?)".into()));
         }
-        let mut cap = V4l2Capture { file, format, stride, maps: Vec::new(), stop: Arc::default() };
+        let mut cap = V4l2Capture { file, format, stride, maps: Vec::new(), stop: Arc::default(), patience: READ_TIMEOUT };
         for i in 0..u32_at(&req, 0) {
             let io = super::Fd(&cap.file);
             let mut b = buffer(i);
@@ -462,7 +464,7 @@ pub mod v4l2 {
 
     impl Capture for V4l2Capture {
         fn read(&mut self) -> Result<Vec<u8>, String> {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(READ_TIMEOUT_MS as u64);
+            let deadline = std::time::Instant::now() + self.patience;
             loop {
                 if self.stop.load(Ordering::SeqCst) {
                     return Err("stopped".into());
@@ -477,7 +479,7 @@ pub mod v4l2 {
                     break;
                 }
                 if std::time::Instant::now() > deadline {
-                    return Err("no frame within 3 s".into());
+                    return Err(format!("no frame within {} s", self.patience.as_secs_f32()));
                 }
             }
             let io = super::Fd(&self.file);
@@ -540,11 +542,12 @@ pub mod v4l2 {
                 assert_eq!(libc::pipe(ends.as_mut_ptr()), 0);
                 (File::from_raw_fd(ends[0]), File::from_raw_fd(ends[1]))
             };
-            let mut capture = V4l2Capture { file: silent, format: Choice { fourcc: "MJPG".into(), width: 640, height: 480, fps: 30.0 }, stride: 0, maps: Vec::new(), stop: Arc::default() };
+            let mut capture = V4l2Capture { file: silent, format: Choice { fourcc: "MJPG".into(), width: 640, height: 480, fps: 30.0 }, stride: 0, maps: Vec::new(), stop: Arc::default(), patience: std::time::Duration::from_millis(300) };
+            assert_eq!(READ_TIMEOUT.as_secs(), 3);
             let started = std::time::Instant::now();
-            assert_eq!(capture.read().unwrap_err(), "no frame within 3 s");
+            assert_eq!(capture.read().unwrap_err(), "no frame within 0.3 s");
             let waited = started.elapsed().as_secs_f64();
-            assert!((3.0..4.0).contains(&waited), "{waited}");
+            assert!((0.3..1.3).contains(&waited), "{waited}");
         }
     }
 }

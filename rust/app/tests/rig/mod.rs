@@ -647,6 +647,7 @@ impl Plugin for Listener {
             Event::StillBusyChanged { source_id, busy } => note(&self.heard, format!("{} busy {source_id} {busy}", self.name)),
             Event::RequestProgress { data, .. } if data["state"] == "late" => note(&self.heard, format!("{} late {}", self.name, data["files"])),
             Event::StillSaved { source_id, paths } => note(&self.heard, format!("{} saved {source_id} {paths:?}", self.name)),
+            Event::H265Rests { why, .. } => note(&self.heard, format!("{} rests {why}", self.name)),
             Event::StillCapsChanged { source_id } => note(&self.heard, format!("{} caps {source_id}", self.name)),
             _ => {}
         }
@@ -799,6 +800,12 @@ impl Rig {
         Rig::built(name, false, plugins)
     }
 
+    /// As seeded, with a tray.
+    pub fn seeded_with_tray(name: &str, config: Value, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>) -> Rig {
+        SEED.with(|s| *s.borrow_mut() = Some(config));
+        Rig::built(name, true, plugins)
+    }
+
     /// As new, with a tray.
     pub fn with_tray(name: &str) -> Rig {
         Rig::built(name, true, |_, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(Listener::new("microphone", heard))])
@@ -883,6 +890,11 @@ impl Rig {
     pub fn skip(&self, ms: u64) {
         offscreen::skip(Duration::from_millis(ms));
         self.pump();
+    }
+
+    /// Moves the clock on by one frame of many. Unlike skip() it doesn't stop to let threads get on, which takes 15 ms of real time for each.
+    pub fn tick(&self, ms: u64) {
+        offscreen::skip(Duration::from_millis(ms));
     }
 
     /// Rests the pointer on what a screen reader calls `label`, and gives whether a tooltip came up.

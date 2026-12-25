@@ -82,7 +82,7 @@ pub use telescope_core::link::StreamFormat;
 pub fn stream_format(cfg: Option<&Value>, h264_available: bool) -> StreamFormat {
     let cfg = cfg.and_then(Value::as_object);
     let h264 = cfg.and_then(|c| c.get("format")).and_then(Value::as_str) == Some("h264") && h264_available;
-    StreamFormat { h264 }
+    StreamFormat { h264, fixed: cfg.and_then(|c| c.get("bitrate_mbps")).and_then(Value::as_f64).is_some_and(|b| b > 0.0) }
 }
 
 pub const VIDEO_MJPEG: &str = "/v1/video";
@@ -170,8 +170,10 @@ pub struct Connection {
     pub computer_id: String,
     pub computer_name: String,
     pub route_pref: RoutePreference,
-    /// Experimental H.264 over UDP on Wi-Fi.
+    /// UDP on Wi-Fi was switched on by hand: used whatever the phone's bitrate does.
     pub udp: bool,
+    /// It was switched off by hand. With neither, it's used where the phone keeps the video within what the link carries.
+    pub udp_off: bool,
     pub phones: Vec<PairedPhone>,
     /// The sources besides phones the person has added (the Browser camera to begin with, which they can remove).
     pub added_sources: Vec<String>,
@@ -244,7 +246,7 @@ pub fn default_sources() -> Vec<String> {
 impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
-            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
+            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, udp_off: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
             source_names: BTreeMap::new(), source_colours: BTreeMap::new(), phone_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
@@ -321,6 +323,10 @@ impl Connection {
         });
         // Only what isn't the default, so a file that never touched Sources stays as the last release wrote it
         let map = out.as_object_mut().expect("an object");
+        if self.udp_off {
+            // "udp": false alone is what every file had while UDP was off unless asked for
+            map.insert("udp_off".into(), Value::Bool(true));
+        }
         if self.added_sources != default_sources() {
             map.insert("added_sources".into(), json!(self.added_sources));
         }
@@ -357,6 +363,7 @@ impl Connection {
         }
         self.route_pref = get("route").and_then(Value::as_str).and_then(RoutePreference::parse).unwrap_or_default();
         self.udp = get("udp") == Some(&Value::Bool(true));
+        self.udp_off = !self.udp && get("udp_off") == Some(&Value::Bool(true));
         self.phones = get("phones").and_then(Value::as_array).into_iter().flatten().filter_map(|raw| match phone_from_value(raw) {
             Ok(p) => Some(p),
             Err(_) => {
@@ -556,22 +563,23 @@ impl Connection {
         if format.h264 { VIDEO_H264 } else { VIDEO_MJPEG }
     }
 
-    /// The H.264 path over UDP where it applies: Wi-Fi and switched on.
-    pub fn path_for(&self, route: &RouteSpec, path: &str) -> String {
-        if path == VIDEO_H264 && !is_usb(route) && self.udp {
+    /// The H.264 path over UDP where it applies: Wi-Fi, and not switched off. Left alone, only with a bitrate that follows what the link carries,
+    /// since UDP loses what doesn't fit.
+    pub fn path_for(&self, route: &RouteSpec, path: &str, format: StreamFormat) -> String {
+        if path == VIDEO_H264 && !is_usb(route) && (self.udp || !(self.udp_off || format.fixed)) {
             return VIDEO_UDP.to_string();
         }
         path.to_string()
     }
 
-    fn url_on(&self, route: &RouteSpec, path: &str) -> Option<(String, Option<String>)> {
+    fn url_on(&self, route: &RouteSpec, path: &str, format: StreamFormat) -> Option<(String, Option<String>)> {
         match route {
             RouteSpec::Usb { serial } => {
                 // The window waits for the model to draw, so a forward is only joined here: whoever needs one opens it before (Shared::pin)
                 let local = self.tunnels.acquire_now(serial, STREAM_PORT)?;
                 Some((format!("https://127.0.0.1:{local}{path}"), Some(serial.clone())))
             }
-            RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path)), None)),
+            RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path, format)), None)),
         }
     }
 
@@ -583,11 +591,19 @@ impl Connection {
         let path = if pid == self.selected_id { Connection::video_path(format).to_string() }
                    else { self.paths.get(&key(pid.as_deref())).cloned().unwrap_or_else(|| Connection::video_path(format).to_string()) };
         self.release_stream(pid.as_deref(), true);
-        let (url, forward) = self.url_on(route, &path)?;
+        let (url, forward) = self.url_on(route, &path, format)?;
         let k = key(pid.as_deref());
         self.holds.insert(k.clone(), (Some(route.clone()), forward));
         self.paths.insert(k, path);
         Some(url)
+    }
+
+    /// The Wi-Fi streams whose phone is at another address by now (as `now` knows it), and their route there.
+    pub fn moved_streams(&self, now: impl Fn(&str) -> Option<String>) -> Vec<(String, RouteSpec)> {
+        self.holds.iter().filter_map(|(pid, (route, _))| match route {
+            Some(RouteSpec::Network { address }) => Some((pid.clone(), RouteSpec::Network { address: now(address).filter(|a| a != address)? })),
+            _ => None,
+        }).collect()
     }
 
     /// pid's stream is over (or moving onto another route): let go of its route and forward.
@@ -625,7 +641,7 @@ impl Connection {
             return None; // already there
         }
         let path = self.paths.get(pid).cloned().unwrap_or_else(|| Connection::video_path(format).to_string());
-        let (url, forward) = self.url_on(route, &path)?;
+        let (url, forward) = self.url_on(route, &path, format)?;
         self.prepared.insert(pid.to_string(), (route.clone(), forward, path));
         Some(url)
     }
@@ -675,7 +691,7 @@ impl Connection {
         if !self.streaming || is_usb(&route) || Connection::video_path(format) != VIDEO_H264 {
             return false;
         }
-        let wants_udp = self.path_for(&route, VIDEO_H264) == VIDEO_UDP;
+        let wants_udp = self.path_for(&route, VIDEO_H264, format) == VIDEO_UDP;
         wants_udp != self.transport_udp
     }
 
@@ -1404,7 +1420,7 @@ mod tests {
     }
 
     fn h264() -> StreamFormat {
-        StreamFormat { h264: true }
+        StreamFormat { h264: true, fixed: false }
     }
 
     #[test]
@@ -2026,7 +2042,7 @@ mod tests {
         let (mut c, _) = model();
         add(&mut c, "id-a");
         let cfg = json!({"format": "h264"});
-        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.h264"));
+        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.udp"));
         assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), false)).unwrap().ends_with("/v1/video"));
     }
 
@@ -2193,7 +2209,7 @@ mod tests {
         add(&mut c, "id-a");
         streaming_over(&mut c, usb(), h264());
         c.selected_id = Some("id-b".into()); // the panels moved to another phone, on Heavy
-        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.h264"));
+        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.udp"));
     }
 
     #[test]
@@ -2488,17 +2504,26 @@ mod tests {
     }
 
     #[test]
-    fn udp_is_used_on_wifi_only_when_switched_on() {
+    fn udp_is_used_on_wifi_unless_switched_off_or_the_bitrate_stays_put() {
         let (mut c, _) = model();
         add(&mut c, "id-a");
+        c.set_config(&c.get_config(), |_| false); // "udp": false, as every file has it
         streaming_over(&mut c, usb(), h264());
-        assert!(c.adopt_stream_route(&wifi(), Some("id-a"), h264()).unwrap().ends_with("/v1/video.h264")); // off by default
-        c.udp = true;
-        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), h264()).as_deref(), Some("https://10.0.0.5:8080/v1/video.udp"));
+        let opens = |c: &mut Connection, format| c.adopt_stream_route(&wifi(), Some("id-a"), format).unwrap().ends_with("/v1/video.udp");
+        let fixed = StreamFormat { fixed: true, ..h264() };
+        assert!(opens(&mut c, h264()));
+        assert!(!opens(&mut c, fixed));
         assert!(c.adopt_stream_route(&usb(), Some("id-a"), h264()).unwrap().ends_with("/v1/video.h264")); // a cable: TCP
         c.set_hold("id-a", Some(wifi()), None);
         assert!(c.prepare_stream_route(&usb(), "id-a", h264()).unwrap().ends_with("/v1/video.h264"));
-        c.drop_stream_route(Some("id-a"), false, 0.0);
+        c.udp_off = true;
+        assert!(!opens(&mut c, h264()));
+        let saved = c.get_config();
+        c.udp_off = false;
+        c.set_config(&saved, |_| false);
+        assert!(c.udp_off, "off by hand survives a restart");
+        (c.udp, c.udp_off) = (true, false);
+        assert!(opens(&mut c, fixed), "on by hand means every bitrate");
     }
 
     #[test]

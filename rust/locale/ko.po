@@ -357,6 +357,9 @@ msgstr "다른 앱을 사용 중일 때도 작동해요"
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "항상 렌즈 왜곡을 보정해요."
 
@@ -586,6 +589,9 @@ msgstr "자동"
 
 msgid "Automatic adjustments"
 msgstr "자동 조정"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "자동은 시스템이 고른 것을 따라요. 시스템이 잘못 고르면 여기에서 그래픽 카드를 고르세요. 변경 사항은 다시 시작한 후에 적용돼요."
@@ -2661,12 +2667,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "이 휴대폰에서 {size}의 H.264로 인해 카메라가 중지됨"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "휴대폰의 하드웨어 인코더를 통한 H.264로, 무겁게 모드보다 데이터 사용량이 훨씬 적어요."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "이 휴대폰에서는 {size}에서 H.264를 사용할 수 없음"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3308,11 +3320,11 @@ msgstr "LensLink 카메라"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "'소스 추가'에서 LensLink 카메라가 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "범위가 좁을수록 더 세밀하게 조절할 수 있어요. 범위가 넓으면 소리가 작은 휴대폰에 도움이 돼요."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "연결이 느리면 동적이 비트레이트와 프레임 레이트를 낮추도록 허용해요. 비트레이트가 동적으로 설정된 동안에만 적용돼요."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3337,6 +3349,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "다음 키프레임을 통과시켜 화면을 복원해요."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "어두운 곳에서 웹캠이 프레임 레이트를 낮춰 화면을 더 밝게 만들어요."
@@ -3385,6 +3400,9 @@ msgstr "가볍게"
 msgctxt "camera section"
 msgid "Light"
 msgstr "조명"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "'가볍게' 형식이 필요해요. '무겁게' 형식은 참조할 키프레임 없이 전체 화면을 전송해요."
@@ -3674,8 +3692,8 @@ msgstr "글씨 또렷하게 보정"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "동적 대신, Telescope를 닫을 때까지 휴대폰이 일정한 비트레이트로 보내게 해요."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "수동"
@@ -7890,6 +7908,9 @@ msgstr "사진이 저장되는 폴더 경로예요."
 msgid "The graphics card"
 msgstr "그래픽 카드"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "그래픽 카드가 바빠요"
 
@@ -8095,6 +8116,12 @@ msgstr "휴대폰에서 사진을 촬영하는 데 시간이 너무 오래 걸�
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "휴대폰의 H.264 인코더가 중지됨"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "휴대폰의 Wi-Fi 신호가 약해요. 라우터 가까이로 이동하거나 케이블을 연결하는 것이 가장 효과적이에요."
@@ -8564,6 +8591,9 @@ msgstr ""
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "이 컴퓨터가 현재 네트워크에 연결되어 있지 않아요. USB로 페어링하세요."
 
+msgid "This computer was too slow for H.265"
+msgstr ""
+
 msgid "This counts for every camera."
 msgstr ""
 
@@ -8943,9 +8973,6 @@ msgstr "대본을 입력하거나 붙여넣으세요."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP는 TCP보다 끊김이 더 심할 수 있어요. 둘 다 사용해 보고 비교해 보세요."
-
 msgid "UDP on Wi-Fi"
 msgstr "Wi-Fi에서 UDP 사용"
 
@@ -9188,6 +9215,9 @@ msgstr "줌 사용"
 msgid "Use {phone} over the cable?"
 msgstr "케이블로 {phone}을(를) 사용할까요?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "adb 사용 중"
 
@@ -9250,6 +9280,9 @@ msgstr "생동감"
 
 msgid "Video"
 msgstr "비디오"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "노출하는 동안 영상 일시 중지"
@@ -9502,6 +9535,9 @@ msgstr "미리보기에 표시할 스코프를 선택해요."
 
 msgid "Which source to stream from"
 msgstr "스트리밍할 소스"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "띠가 지나가는 방향이에요."
@@ -10097,6 +10133,10 @@ msgstr "GPU 그래픽 카드 엔비디아 AMD 인텔 내장 외장 노트북 하
 
 msgid "green"
 msgstr "초록색"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "수동으로 고정됨"
@@ -11733,6 +11773,9 @@ msgstr "∞"
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "영상 통화처럼 휴대폰의 하드웨어 인코더를 사용하는 H.264예요."
 
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "휴대폰의 하드웨어 인코더를 통한 H.264로, 무겁게 모드보다 데이터 사용량이 훨씬 적어요."
+
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. 이 컴퓨터에 PyAV가 필요해요(pip install av)."
 
@@ -12012,6 +12055,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink 카메라가 장치 선택 목록에서 제거됐어요."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "연결이 느리면 동적이 비트레이트와 프레임 레이트를 낮추도록 허용해요. 비트레이트가 동적으로 설정된 동안에만 적용돼요."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "프레임이 늦고 가상 카메라가 고른 크기를 다 쓸 수 없을 때, Telescope가 휴대폰에 더 작은 영상을 요청하도록 허용해요."
 
@@ -12101,6 +12147,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "다른 앱에 전달되는 휴대폰 마이크 소리를 더 크게 또는 더 작게 조절해요. 범위 설정은 '고급'에 있어요."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "동적 대신, Telescope를 닫을 때까지 휴대폰이 일정한 비트레이트로 보내게 해요."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "종이를 반듯하게 펴려면 모서리 영역을 지정하세요."
@@ -13491,6 +13540,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "노트를 입력하거나 붙여넣으세요. 다음 및 이전 버튼으로 한 줄씩 이동해요."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP는 TCP보다 끊김이 더 심할 수 있어요. 둘 다 사용해 보고 비교해 보세요."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "adb가 설치될 때까지 USB를 사용할 수 없음(기기 추가에서 설치 가능)"

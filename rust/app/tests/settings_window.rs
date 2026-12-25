@@ -107,6 +107,19 @@ fn a_section_hears_when_its_tab_comes_on_screen() {
 }
 
 #[test]
+fn settings_open_where_they_were_left_after_the_tray_put_them_away() {
+    let (r, win, _) = opened("settings-put-away", vec![("one", "general"), ("two", "video")]);
+    win.show_tab("video");
+    win.ui.hide().unwrap();
+    drop(win);
+    telescope_shell::asleep::there_and_back(&r.w).unwrap();
+    assert!(settings::current().is_none(), "the window went too");
+    settings::open(&r.w, "");
+    assert_eq!(settings::current().expect("built again").current_tab(), "video");
+    settings::forget();
+}
+
+#[test]
 fn escape_closes_the_window_unless_something_in_it_takes_the_key() {
     let (r, win, heard) = opened("settings-escape", vec![("one", "general")]);
     let there = || win.ui.window().is_visible();

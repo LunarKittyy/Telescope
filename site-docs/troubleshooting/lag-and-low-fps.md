@@ -41,6 +41,10 @@ checked = "48c6c1683"
 
 Try **Dynamic** bitrate or USB first. Then try **UDP on Wi-Fi** in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's experimental. It skips lost packets instead of waiting for them, and on some networks it stutters more.
 
+{% <upcoming version="5.5.0"> %}
+**UDP on Wi-Fi** is on by default with the bitrate on **Auto** or **Dynamic**. If Light still freezes, switch it off and compare.
+{% </upcoming> %}
+
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}
 {% </pictures> %}

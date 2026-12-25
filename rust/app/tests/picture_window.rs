@@ -32,7 +32,7 @@ fn opened_with(name: &str, cameras: Value, on: bool, layout: &str, more: Vec<Box
     let out = if layout == "Desk" { &desk } else { &both };
     let config = json!({"plugins": {"on": ["composite"]}, "selected_device": "pixel", "cameras": cameras,
         "plugin_configs": {"composite": {"on": on, "layout": out, "layouts": [both, desk]}}});
-    let r = Rig::seeded(name, config, |link, _| {
+    let r = Rig::seeded_with_tray(name, config, |link, _| {
         link.pair("third", "Third");
         [Box::new(CompositePlugin::new()) as Box<dyn Plugin>, Box::new(Picker(link.clone()))].into_iter().chain(more).collect()
     });
@@ -190,6 +190,21 @@ fn the_editor_runs_the_cameras_it_shows_and_lets_them_go() {
     is_going(&r, &[("pixel", 0), ("oneplus", NOWHERE)]);
     call(&r, "picture-back", &[]);
     r.until("it stops with the editor", |r| r.streaming() == ["pixel"]);
+}
+
+#[test]
+fn a_camera_only_the_editor_shows_stops_while_telescope_is_in_the_tray() {
+    let r = opened("pic-editor-tray", joined(), false);
+    r.w.show_window();
+    stream(&r, 1);
+    call(&r, "picture-edit", &[]);
+    r.until("the other one is there to look at", |r| r.streaming().len() == 2);
+    r.w.ui.hide().unwrap();
+    r.w.report_shown();
+    r.skip(10_100);
+    r.until("nobody sees it", |r| r.streaming() == ["pixel"]);
+    r.w.show_window();
+    r.until("the editor is up again", |r| r.streaming().len() == 2);
 }
 
 #[test]
@@ -441,7 +456,7 @@ fn shots_of_the_editor() {
             feed();
             editor(&r, "layout-clicked", vec![json!(n)]);
             for _ in 0..8 {
-                r.skip(100);
+                r.tick(100);
             }
             small_pictures_drawn(&r);
             let shot = telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 950.0, 1.0).expect("a picture");

@@ -133,10 +133,18 @@ pub fn keep_still(ui: &ComponentInstance) {
     let_move_after(std::time::Duration::from_millis(300), ui.as_weak());
 }
 
+pub(crate) fn motion_now() -> Motion {
+    motion_of(&current())
+}
+
+pub(crate) fn untold() -> bool {
+    UNTOLD.get()
+}
+
 fn let_move_after(time: std::time::Duration, ui: slint::Weak<ComponentInstance>) {
     slint::Timer::single_shot(time, move || {
         if let Some(ui) = ui.upgrade() {
-            motion::set(&ui, motion_of(&current()));
+            motion::set(&ui, motion_now());
         }
     });
 }

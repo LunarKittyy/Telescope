@@ -357,6 +357,9 @@ msgstr "Funziona anche quando un'altra app è in primo piano"
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "Correggi sempre la distorsione dell'obiettivo."
 
@@ -587,6 +590,9 @@ msgstr "Automatico"
 
 msgid "Automatic adjustments"
 msgstr "Regolazioni automatiche"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "Automatico segue quello che sceglie il sistema. Scegli qui una scheda se il sistema ne sceglie una sbagliata. Le modifiche si applicano dopo il riavvio."
@@ -2664,12 +2670,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "H.264 a {size} ha arrestato la fotocamera su questo telefono"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "H.264 dal codificatore hardware del telefono, con molti meno dati rispetto a Pesante."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "H.264 non è disponibile a {size} su questo telefono"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3314,11 +3326,11 @@ msgstr "Fotocamera LensLink"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "Fotocamera LensLink viene rimossa da Aggiungi sorgente e i suoi telefoni dall'elenco delle sorgenti."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Un intervallo minore offre regolazioni più fini. Un intervallo maggiore aiuta con un telefono dal volume basso."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Lascia che Dinamico abbassi il bitrate e la frequenza dei fotogrammi quando la connessione è lenta. Questo vale solo mentre Bitrate è impostato su Dinamico."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3343,6 +3355,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Lascia passare il prossimo fotogramma chiave per ripristinare l'immagine."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Lascia che la webcam riduca la frequenza fotogrammi con poca luce per un'immagine più luminosa."
@@ -3391,6 +3406,9 @@ msgstr "Leggero"
 msgctxt "camera section"
 msgid "Light"
 msgstr "Luce"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "È richiesto il formato Leggero. Pesante invia immagini intere senza fotogrammi chiave su cui lavorare."
@@ -3680,8 +3698,8 @@ msgstr "Fai risaltare la scrittura"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Fa inviare al telefono un bitrate costante fino alla chiusura di Telescope, al posto di Dinamico."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Manuale"
@@ -7907,6 +7925,9 @@ msgstr "Il percorso della cartella in cui vengono salvate le foto."
 msgid "The graphics card"
 msgstr "La scheda grafica"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "La scheda grafica è occupata"
 
@@ -8112,6 +8133,12 @@ msgstr "Il telefono ha impiegato troppo tempo per scattare la foto."
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "Il codificatore H.264 del telefono si è arrestato"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "Il segnale Wi-Fi del telefono è debole. Avvicinarlo al router o collegare un cavo sarà la soluzione più efficace."
@@ -8582,6 +8609,9 @@ msgstr ""
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Questo computer non è connesso a una rete in questo momento. Esegui l'accoppiamento tramite USB."
 
+msgid "This computer was too slow for H.265"
+msgstr ""
+
 msgid "This counts for every camera."
 msgstr ""
 
@@ -8961,9 +8991,6 @@ msgstr "Scrivi o incolla il tuo copione."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP può scattare più di TCP. Provali entrambi e confrontali."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP su Wi-Fi"
 
@@ -9206,6 +9233,9 @@ msgstr "Usa lo zoom"
 msgid "Use {phone} over the cable?"
 msgstr "Usare {phone} tramite il cavo?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "Tramite adb"
 
@@ -9268,6 +9298,9 @@ msgstr "Vividezza"
 
 msgid "Video"
 msgstr "Video"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "Video in pausa durante l'esposizione"
@@ -9520,6 +9553,9 @@ msgstr "Quale grafico viene mostrato nell'anteprima."
 
 msgid "Which source to stream from"
 msgstr "Da quale sorgente trasmettere in streaming"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "La direzione delle bande."
@@ -10116,6 +10152,10 @@ msgstr "gpu scheda grafica nvidia amd intel integrata dedicata portatile ibrida 
 
 msgid "green"
 msgstr "verde"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "fissato di proposito"
@@ -11761,6 +11801,9 @@ msgstr "∞"
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "H.264 dal codificatore hardware del telefono, come nelle videochiamate."
 
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "H.264 dal codificatore hardware del telefono, con molti meno dati rispetto a Pesante."
+
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. Richiede PyAV su questo computer (pip install av)."
 
@@ -12040,6 +12083,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "La fotocamera LensLink non compare più nel selettore dei dispositivi."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Lascia che Dinamico abbassi il bitrate e la frequenza dei fotogrammi quando la connessione è lenta. Questo vale solo mentre Bitrate è impostato su Dinamico."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Lascia che Telescope chieda al telefono un'immagine più piccola quando i fotogrammi arrivano in ritardo e la fotocamera virtuale non può usare tutta la dimensione scelta."
 
@@ -12129,6 +12175,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Rende il microfono del telefono più forte o più debole per le altre app. L'intervallo è in Avanzate."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Fa inviare al telefono un bitrate costante fino alla chiusura di Telescope, al posto di Dinamico."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Segna gli angoli del foglio per raddrizzarlo."
@@ -13520,6 +13569,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Scrivi o incolla le tue note. Avanti e Indietro spostano di una riga alla volta."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP può scattare più di TCP. Provali entrambi e confrontali."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "L'USB non può essere usato finché non viene installato adb (puoi scaricarlo da Aggiungi dispositivo)"

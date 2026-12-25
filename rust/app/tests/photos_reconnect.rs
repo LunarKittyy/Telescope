@@ -112,7 +112,8 @@ fn camera() -> Arc<Mutex<Camera>> {
 }
 
 fn timing() -> Timing {
-    Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 40, silent: Duration::from_secs(5), grace: Duration::from_secs(1) }
+    let (refresh, cycle) = (Duration::from_millis(200), Duration::from_millis(300));
+    Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 40, silent: Duration::from_secs(5), grace: Duration::from_secs(1), refresh, cycle }
 }
 
 /// The Webcam plugin with the D5100 plugged in at `location`, which opens the fake camera.
@@ -144,7 +145,6 @@ struct Dslr {
     state: Arc<Mutex<Camera>>,
     plugged: Arc<Mutex<Vec<Device>>>,
     feed: Option<Box<dyn VideoFeed>>,
-    photos: usize,
 }
 
 fn started(name: &str) -> Dslr {
@@ -154,12 +154,11 @@ fn started(name: &str) -> Dslr {
     let r = Rig::with(name, move |link, heard| {
         vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(Picker(link.clone())), Box::new(webcam(&s, &p)), Box::new(SwitchedOn(PhotosPlugin::new()))]
     });
-    let photos = r.w.state.borrow().index("photos").unwrap();
     r.until("the webcam is offered", |r| r.w.streams.plugin_sources.borrow().contains_key(SOURCE));
     r.pick(SOURCE);
     r.emit(Event::SourceSelected { source_id: SOURCE.into() });
     r.start();
-    let mut d = Dslr { r, state, plugged, feed: None, photos };
+    let mut d = Dslr { r, state, plugged, feed: None };
     d.open_feed();
     d.r.worker(0).says("ok", "Streaming");
     d.r.pump();
@@ -207,7 +206,7 @@ impl Dslr {
     }
 
     fn prop(&self, name: &str) -> slint_interpreter::Value {
-        self.r.w.ui.get_property(&format!("p{}-{name}", self.photos)).unwrap_or_else(|e| panic!("{name}: {e:?}"))
+        self.r.w.ui.get_property(&self.r.w.card_property("photos", name).unwrap()).unwrap_or_else(|e| panic!("{name}: {e:?}"))
     }
 
     /// Whether the Photos card is up and can take a photo.

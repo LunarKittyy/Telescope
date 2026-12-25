@@ -357,6 +357,9 @@ msgstr "Працює також, коли активний інший додат
 msgid "Alt with an arrow key moves a row"
 msgstr ""
 
+msgid "Always H.264"
+msgstr ""
+
 msgid "Always fix lens distortion."
 msgstr "Завжди виправляти викривлення об'єктива."
 
@@ -588,6 +591,9 @@ msgstr "Автоматично"
 
 msgid "Automatic adjustments"
 msgstr "Автоматичні коригування"
+
+msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
+msgstr ""
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
 msgstr "«Автоматично» обирає те, що обрала система. Оберіть відеокарту тут, якщо система обрала не ту. Зміна застосується після перезапуску."
@@ -2667,12 +2673,18 @@ msgstr "H"
 msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "H.264 для {size} зупинив камеру на цьому телефоні"
 
-msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
-msgstr "H.264 з апаратного кодувальника телефону, передає значно менше даних, ніж «Важкий»."
+msgid "H.264 in place of H.265"
+msgstr ""
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "H.264 недоступний для {size} на цьому телефоні"
+
+msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
+msgstr ""
+
+msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
+msgstr ""
 
 msgid "HDR"
 msgstr "HDR"
@@ -3320,11 +3332,11 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera прибрано з «Додати джерело», а її телефони прибрано зі списку джерел."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Вужчий діапазон забезпечує точніше налаштування. Ширший діапазон допомагає для тихого телефону."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Дозвольте «Динамічному» режиму знижувати бітрейт і частоту кадрів, коли з'єднання повільне. Це діє, лише якщо бітрейт налаштовано на «Динамічний»."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3349,6 +3361,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Пропустити наступний ключовий кадр, щоб відновити картинку."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Дозволити веб-камері знижувати частоту кадрів за слабкого освітлення для яскравішої картинки."
@@ -3397,6 +3412,9 @@ msgstr "Легкий"
 msgctxt "camera section"
 msgid "Light"
 msgstr "Освітлення"
+
+msgid "Light format"
+msgstr ""
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "Потрібен формат «Легкий». Формат «Важкий» надсилає цілі картинки без ключових кадрів для роботи."
@@ -3686,8 +3704,8 @@ msgstr "Зробити текст виразнішим"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Телефон надсилатиме відео зі сталим бітрейтом, доки ви не закриєте Telescope, замість «Динамічного»."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Вручну"
@@ -7924,6 +7942,9 @@ msgstr "Шлях до папки, де зберігаються фото."
 msgid "The graphics card"
 msgstr "Відеокарта"
 
+msgid "The graphics card couldn't decode the phone's H.265"
+msgstr ""
+
 msgid "The graphics card is busy"
 msgstr "Відеокарта зайнята"
 
@@ -8129,6 +8150,12 @@ msgstr "Телефон надто довго робив фото."
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "Кодувальник H.264 на телефоні зупинився"
+
+msgid "The phone's H.265 encoder stopped working"
+msgstr ""
+
+msgid "The phone's H.265 encoder was too slow"
+msgstr ""
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "Сигнал Wi-Fi телефону слабкий. Найкраще перемістити його ближче до роутера або підключити кабель."
@@ -8600,6 +8627,9 @@ msgstr ""
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Цей комп'ютер зараз не підключений до мережі. Підключіть через USB."
 
+msgid "This computer was too slow for H.265"
+msgstr ""
+
 msgid "This counts for every camera."
 msgstr ""
 
@@ -8979,9 +9009,6 @@ msgstr "Введіть або вставте свій текст."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP може більше запинатися, ніж TCP. Спробуйте обидва варіанти та порівняйте."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP через Wi-Fi"
 
@@ -9224,6 +9251,9 @@ msgstr "Використовувати масштаб"
 msgid "Use {phone} over the cable?"
 msgstr "Використати {phone} через кабель?"
 
+msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgstr ""
+
 msgid "Using adb"
 msgstr "Використовує adb"
 
@@ -9286,6 +9316,9 @@ msgstr "Соковитість"
 
 msgid "Video"
 msgstr "Відео"
+
+msgid "Video format"
+msgstr ""
 
 msgid "Video paused while exposing"
 msgstr "Відео на паузі під час експозиції"
@@ -9538,6 +9571,9 @@ msgstr "Який прилад відображається на попередн
 
 msgid "Which source to stream from"
 msgstr "З якого джерела транслювати"
+
+msgid "Which video format Light uses"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "У якому напрямку йдуть смуги."
@@ -10135,6 +10171,10 @@ msgstr "gpu відеокарта nvidia amd intel вбудована дискр�
 
 msgid "green"
 msgstr "зеленого"
+
+msgctxt "search"
+msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
+msgstr ""
 
 msgid "held there on purpose"
 msgstr "закріплено навмисно"
@@ -11789,6 +11829,9 @@ msgstr "∞"
 #~ msgid "H.264 from the phone's hardware encoder, like video calls use."
 #~ msgstr "H.264 з апаратного кодувальника телефону, як у відеодзвінках."
 
+#~ msgid "H.264 from the phone's hardware encoder, with much less data than Heavy."
+#~ msgstr "H.264 з апаратного кодувальника телефону, передає значно менше даних, ніж «Важкий»."
+
 #~ msgid "H.264. Needs PyAV on this computer (pip install av)."
 #~ msgstr "H.264. Потрібен PyAV на цьому комп'ютері (pip install av)."
 
@@ -12068,6 +12111,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera прибрано зі списку пристроїв."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Дозвольте «Динамічному» режиму знижувати бітрейт і частоту кадрів, коли з'єднання повільне. Це діє, лише якщо бітрейт налаштовано на «Динамічний»."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Дозволити Telescope просити в телефона зображення меншого розміру, поки кадри відстають, якщо віртуальна камера не може використати весь обраний розмір."
 
@@ -12157,6 +12203,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Робить мікрофон телефону гучнішим або тихішим для інших програм. Діапазон налаштовується в розділі «Розширені налаштування»."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Телефон надсилатиме відео зі сталим бітрейтом, доки ви не закриєте Telescope, замість «Динамічного»."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Позначте кути аркуша, щоб вирівняти його."
@@ -13549,6 +13598,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Вводьте або вставляйте нотатки. «Вперед» і «Назад» переміщують по одному рядку."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP може більше запинатися, ніж TCP. Спробуйте обидва варіанти та порівняйте."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "USB не можна використовувати, доки не встановлено adb («Додати пристрій» може отримати його)"

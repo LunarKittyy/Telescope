@@ -429,6 +429,9 @@ pub trait Link: Send + Sync {
 pub struct StreamFormat {
     /// Light (H.264, and this computer decodes it) rather than Heavy (MJPEG).
     pub h264: bool,
+    /// A bitrate of the user's own, which stays put whatever the link carries.
+    #[serde(default)]
+    pub fixed: bool,
 }
 
 /// Where a phone's stream goes: the phone, the route it holds and the video URL to open (get_stream_info).
