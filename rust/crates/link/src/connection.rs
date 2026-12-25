@@ -598,6 +598,14 @@ impl Connection {
         Some(url)
     }
 
+    /// The Wi-Fi streams whose phone is at another address by now (as `now` knows it), and their route there.
+    pub fn moved_streams(&self, now: impl Fn(&str) -> Option<String>) -> Vec<(String, RouteSpec)> {
+        self.holds.iter().filter_map(|(pid, (route, _))| match route {
+            Some(RouteSpec::Network { address }) => Some((pid.clone(), RouteSpec::Network { address: now(address).filter(|a| a != address)? })),
+            _ => None,
+        }).collect()
+    }
+
     /// pid's stream is over (or moving onto another route): let go of its route and forward.
     pub fn release_stream(&mut self, pid: Option<&str>, moving: bool) {
         let k = key(self.pid(pid));
