@@ -1313,6 +1313,9 @@ msgstr "Konfirmasi diperlukan"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -2560,8 +2563,8 @@ msgstr "Kembali mengukur eksposur pada wajah Anda."
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 (mobcam://localhost:7790)"
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 (mobcam://localhost:7790). Codec video-nya harus H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
+msgstr ""
 
 msgid "Go to its card"
 msgstr ""
@@ -4376,6 +4379,10 @@ msgstr "Hanya diperlukan saat statusnya bukan Siap."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Hanya orang yang masuk di komputer ini yang bisa memakai ponsel lewat USB. Masuk di sana lalu coba lagi."
 
@@ -4930,8 +4937,8 @@ msgstr "Colokkan iPhone. Jika sudah tercolok, pastikan iTunes atau aplikasi Appl
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "Colokkan iPhone. Jika sudah tercolok, pastikan usbmuxd terinstal."
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr "Colokkan iPhone. Di Moblin, buat stream Mobcam dengan URL mobcam://localhost:7790, atur codec video-nya ke H.264/AVC, lalu tekan Mulai siaran langsung."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "Colokkan dengan debugging USB aktif, atau klik Kembali dan pilih Aplikasi Telescope lewat USB."
@@ -5016,6 +5023,9 @@ msgstr "Preset"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Tekan Unduh di bawah Potongan kualitas tinggi pada Latar Belakang untuk mencoba lagi."
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "Tekan tombol"
 
@@ -5098,6 +5108,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Tempatkan stream yang Anda jalankan berdampingan atau bertumpuk di satu kamera virtual."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "Masukkan stream ini ke gambar."
@@ -5760,11 +5773,11 @@ msgstr "Pilih APK"
 msgid "Select device"
 msgstr "Pilih ponsel"
 
-msgid "Send H.264 as the caller, with no passphrase."
-msgstr "Kirim H.264 sebagai caller, tanpa frasa sandi."
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
+msgstr ""
 
-msgid "Send H.264 from the app to this computer."
-msgstr "Kirim H.264 dari aplikasi ke komputer ini."
+msgid "Send H.264 or H.265 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Kirim tes"
@@ -5798,6 +5811,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Kirim video melalui Wi-Fi dengan UDP, yang melewati paket yang hilang alih-alih menunggunya"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "Kirim ke ponsel"
@@ -6515,8 +6531,8 @@ msgstr "Mulai stream untuk melihat angkanya."
 msgid "Start again to continue streaming."
 msgstr "Mulai lagi untuk melanjutkan streaming."
 
-msgid "Start an H.264 stream and enter its address."
-msgstr "Mulai stream H.264, lalu masukkan alamatnya."
+msgid "Start an H.264 or H.265 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "Mulai dan hentikan otomatis"
@@ -7346,8 +7362,8 @@ msgstr ""
 "Ingin membuka log?"
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr "Telescope membaca H.264 di sini, 8-bit. Aplikasi mengirim {codec}. Ubah ke H.264 di pengaturannya."
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope menolak permintaan karena bukan berasal dari perintah Telescope milik pengguna ini."
@@ -7960,11 +7976,11 @@ msgstr "Ponsel mengukur pada titik yang Anda pilih secara manual."
 msgid "The phone needs Android 12 or newer"
 msgstr "Ponsel perlu Android 12 atau lebih baru"
 
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
+msgstr ""
+
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Ponsel perlu mengirim H.264 dengan warna standar. Matikan HEVC, HDR, dan Log di LensLink."
-
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr "Ponsel harus mengirim H.264. Atur codec video ke H.264/AVC di Moblin."
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -8232,6 +8248,9 @@ msgstr "Versi di dalam .zip ini menggantikan versi yang terinstal dan pengaturan
 
 msgid "The version of Telescope you're running"
 msgstr "Versi Telescope yang Anda jalankan"
+
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
+msgstr ""
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "Video dijeda saat ponsel mengambil foto"
@@ -9011,8 +9030,8 @@ msgstr "Gunakan default"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "Gunakan pengurangan noise dan penajaman ekstra pada foto saja, bukan video. Pengambilan foto memakan waktu sedikit lebih lama."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "Pakai warna penuh dengan teks dan garis yang lebih terang."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "Pakai kualitas penuh"
@@ -11552,6 +11571,9 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "Kembali ke versi Python Telescope yang lebih lama"
 
+#~ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+#~ msgstr "Tekan Mulai siaran langsung di Moblin dengan stream Mobcam di port 7790 (mobcam://localhost:7790). Codec video-nya harus H.264/AVC."
+
 #~ msgid "Go live in Moblin with the Mobcam stream"
 #~ msgstr "Go live di Moblin dengan stream Mobcam"
 
@@ -12365,6 +12387,9 @@ msgstr "∞"
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Memutar gerakan setiap frame sekian kali lebih banyak"
 
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "Colokkan iPhone. Di Moblin, buat stream Mobcam dengan URL mobcam://localhost:7790, atur codec video-nya ke H.264/AVC, lalu tekan Mulai siaran langsung."
+
 #~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 #~ msgstr "Colokkan iPhone. Di Moblin, buat stream Mobcam, atur codec video-nya ke H.264/AVC, lalu tekan Go live."
 
@@ -12573,6 +12598,12 @@ msgstr "∞"
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
 #~ msgstr "Secure Boot hanya memuat modul yang ditandatangani, dan v4l2loopback belum ditandatangani. Aktifkan penandatanganan modul untuk DKMS."
 
+#~ msgid "Send H.264 as the caller, with no passphrase."
+#~ msgstr "Kirim H.264 sebagai caller, tanpa frasa sandi."
+
+#~ msgid "Send H.264 from the app to this computer."
+#~ msgstr "Kirim H.264 dari aplikasi ke komputer ini."
+
 #~ msgid "Send notes"
 #~ msgstr "Kirim catatan"
 
@@ -12691,6 +12722,9 @@ msgstr "∞"
 
 #~ msgid "Start again with the running streams laid out like this"
 #~ msgstr "Mulai lagi dengan stream yang sedang berjalan diatur seperti ini"
+
+#~ msgid "Start an H.264 stream and enter its address."
+#~ msgstr "Mulai stream H.264, lalu masukkan alamatnya."
 
 #~ msgid "Start and stop by itself"
 #~ msgstr "Mulai dan berhenti otomatis"
@@ -12955,6 +12989,10 @@ msgstr "∞"
 #~ msgstr "Telescope di {phone} tidak merespons. Tutup di ponsel, cabut ponsel, colokkan lagi, lalu coba lagi."
 
 #, python-brace-format
+#~ msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+#~ msgstr "Telescope membaca H.264 di sini, 8-bit. Aplikasi mengirim {codec}. Ubah ke H.264 di pengaturannya."
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescope dimulai ulang sebagai versi {version}, versi Python terakhir. Pengaturan dan ponsel tersanding Anda tetap dipertahankan, dengan salinan pengaturan saat ini disimpan terlebih dahulu di {folder}."
 
@@ -13144,6 +13182,9 @@ msgstr "∞"
 
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "Mode Malam, HDR, dan Bokeh bawaan produsen ponsel menjeda video saat mengambil foto"
+
+#~ msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+#~ msgstr "Ponsel harus mengirim H.264. Atur codec video ke H.264/AVC di Moblin."
 
 #, python-brace-format
 #~ msgid "The phone refused the microphone (HTTP {code})."
@@ -13377,6 +13418,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Perbarui PyAV di lingkungan Python Telescope ke {version} atau lebih baru, lalu mulai ulang Telescope."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "Pakai warna penuh dengan teks dan garis yang lebih terang."
 
 #~ msgid "Use it"
 #~ msgstr "Gunakan"

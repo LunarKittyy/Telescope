@@ -8,6 +8,7 @@ use crate::picture::{exif_orientation, kind, oriented, Kind};
 use crate::transfers;
 use crate::yuv;
 use telescope_core::frame::{Frame, PixelFormat};
+use telescope_core::h264::Standard;
 use telescope_core::time::{monotonic_ns, span};
 
 /// The decoder kind whose pictures can stay on the card, and the module that shares them with the frame steps' device.
@@ -162,10 +163,10 @@ pub(crate) struct Threads {
     pub whole_frames: bool,
 }
 
-/// Slice threads for software H.264: a stream of several slices a picture decodes up to this many times faster (4K in 4 slices: 13 ms
+/// Slice threads for software H.264 and H.265 (measured with H.264): a stream of several slices a picture decodes up to this many times faster (4K in 4 slices: 13 ms
 /// with one thread, 8.5 with 2, 6.8 with 4, no better with 8), one slice goes the same speed with any. Whole-picture threads would
 /// decode single-slice streams faster too, but each one holds back a picture, so they stay off.
-fn software_h264_threads() -> Threads {
+fn software_threads() -> Threads {
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     Threads { count: cores.clamp(1, 4) as i32, whole_frames: false }
 }
@@ -217,7 +218,7 @@ unsafe fn copy_uncached(to: *mut ff::AVFrame, from: *const ff::AVFrame) -> i32 {
     0
 }
 
-/// One libavcodec decoder with its parser (for H.264) and buffers.
+/// One libavcodec decoder with its parser (for H.264 and H.265) and buffers.
 pub struct Codec {
     ctx: *mut ff::AVCodecContext,
     parser: *mut ff::AVCodecParserContext,
@@ -301,7 +302,23 @@ unsafe impl Send for Codec {}
 impl Codec {
     /// H.264 with low delay, in software (two slice threads) or on hw with no software fallback.
     pub fn h264(hw: Option<Hw>) -> Result<Codec, String> {
-        Codec::open(ff::AVCodecID::AV_CODEC_ID_H264, hw, true)
+        Codec::video(Standard::H264, hw)
+    }
+
+    /// H.264 or H.265, as h264() has it.
+    pub fn video(standard: Standard, hw: Option<Hw>) -> Result<Codec, String> {
+        let id = match standard {
+            Standard::H264 => ff::AVCodecID::AV_CODEC_ID_H264,
+            Standard::H265 => ff::AVCodecID::AV_CODEC_ID_HEVC,
+        };
+        Codec::open(id, hw, true)
+    }
+
+    /// Which of the two video() opened it for.
+    pub fn standard(&self) -> Standard {
+        // SAFETY: the context is live, and the id is read as C's int
+        let id = unsafe { ptr::addr_of!((*self.ctx).codec_id).cast::<c_int>().read() };
+        if id == ff::AVCodecID::AV_CODEC_ID_HEVC as c_int { Standard::H265 } else { Standard::H264 }
     }
 
     /// Tests: copy pictures off the card the way FFmpeg does.
@@ -353,7 +370,7 @@ impl Codec {
     }
 
     fn open(id: ff::AVCodecID, hw: Option<Hw>, parse: bool) -> Result<Codec, String> {
-        Codec::open_threaded(id, hw, parse, software_h264_threads())
+        Codec::open_threaded(id, hw, parse, software_threads())
     }
 
     /// Software H.264 as a bench or test wants it: this many threads, slice threading (low delay) or whole-frame threading.
@@ -499,7 +516,7 @@ impl Codec {
         }
     }
 
-    /// Splits stream bytes into access units (H.264), calling unit for each one the parser finishes.
+    /// Splits stream bytes into access units (H.264 or H.265), calling unit for each one the parser finishes.
     pub fn parse(&mut self, data: &[u8], mut unit: impl FnMut(&mut Codec, &[u8])) {
         // Only a codec opened with a parser can split anything; the others have none to call
         if self.parser.is_null() {

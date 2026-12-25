@@ -1305,6 +1305,9 @@ msgstr ""
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -2554,7 +2557,7 @@ msgstr ""
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr ""
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
 msgstr ""
 
 msgid "Go to its card"
@@ -4376,6 +4379,10 @@ msgstr ""
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr ""
 
@@ -4930,7 +4937,7 @@ msgstr ""
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr ""
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
 msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
@@ -5016,6 +5023,9 @@ msgstr ""
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr ""
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr ""
 
@@ -5097,6 +5107,9 @@ msgid "Put it one layer up, on top of the stream that covers it."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
+msgstr ""
+
+msgid "Put this one in One picture."
 msgstr ""
 
 msgid "Put this stream in the picture."
@@ -5763,10 +5776,10 @@ msgstr ""
 msgid "Select device"
 msgstr ""
 
-msgid "Send H.264 as the caller, with no passphrase."
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 or H.265 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"
@@ -5800,6 +5813,9 @@ msgid "Send the script to the phone first"
 msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
+msgstr ""
+
+msgid "Send this one to other programs or put it in One picture."
 msgstr ""
 
 msgid "Send to phone"
@@ -6520,7 +6536,7 @@ msgstr ""
 msgid "Start again to continue streaming."
 msgstr ""
 
-msgid "Start an H.264 stream and enter its address."
+msgid "Start an H.264 or H.265 stream and enter its address."
 msgstr ""
 
 msgid "Start and stop automatically"
@@ -7343,7 +7359,7 @@ msgid ""
 msgstr ""
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
 msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
@@ -7942,10 +7958,10 @@ msgstr ""
 msgid "The phone needs Android 12 or newer"
 msgstr ""
 
-msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
 msgstr ""
 
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr ""
 
 #, python-brace-format
@@ -8208,6 +8224,9 @@ msgid "The version in this .zip replaces the installed version and its settings 
 msgstr ""
 
 msgid "The version of Telescope you're running"
+msgstr ""
+
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
 msgstr ""
 
 msgid "The video is paused while the phone takes a photo"
@@ -8988,7 +9007,7 @@ msgstr ""
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr ""
 
-msgid "Use full colours with brighter text and lines."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
 msgstr ""
 
 msgid "Use full quality"
