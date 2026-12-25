@@ -411,6 +411,7 @@ export component PictureSegmented inherits Rectangle {
     out property <length> worm-bottom: worm.bottom;
     // The pointer is on a tile, or holds one down (-1 for none)
     property <int> hover-i: -1;
+    out property <int> hovered: hover-i;
     property <int> press-i: -1;
     // The worm glides for a pick (a click, a key, or something outside) until it has arrived, and rests after, so a layout that resizes
     // moves it with no lag. Every pick sets it again and arriving clears it, so nothing counts and a pick mid-flight, or back to where

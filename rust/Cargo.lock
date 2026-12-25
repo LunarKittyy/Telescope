@@ -5913,6 +5913,7 @@ dependencies = [
  "skrifa",
  "socket2",
  "telescope-person-net",
+ "telescope-start",
  "tiny-skia 0.12.0",
  "unicode-bidi",
  "unicode-joining-type",
@@ -5981,12 +5982,15 @@ name = "telescope-media"
 version = "0.1.0"
 dependencies = [
  "ash",
+ "base64",
  "bytemuck",
  "ffmpeg-sys-next",
+ "flate2",
  "image",
  "libc",
  "libloading 0.9.1",
  "log",
+ "naga",
  "pollster",
  "serde_json",
  "socket2",
@@ -6080,6 +6084,13 @@ dependencies = [
  "windows",
  "x11-dl",
  "zbus",
+]
+
+[[package]]
+name = "telescope-start"
+version = "0.1.0"
+dependencies = [
+ "tiny-skia 0.12.0",
 ]
 
 [[package]]

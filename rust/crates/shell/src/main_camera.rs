@@ -55,7 +55,7 @@ impl State {
         match hook {
             Hook::StreamStarting => {
                 if let Some(black) = &self.main_camera.black {
-                    black.stop();
+                    black.make_way();
                 }
             }
             Hook::StreamStop => self.show_black(),
@@ -72,7 +72,7 @@ impl State {
         } else if was_idle && !idle && self.streams.streaming {
             // Two starts right after each other: this event comes after the second one's StreamStarting
             if let Some(black) = self.main_camera.black.as_ref().filter(|b| b.running()) {
-                black.stop();
+                black.make_way();
             }
         }
     }

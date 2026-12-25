@@ -337,6 +337,10 @@ impl CpuStep for Pixels {
         Touch::Changes
     }
 
+    fn too_slow(&self) -> bool {
+        self.slow > 0
+    }
+
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
         let began = std::time::Instant::now();
         // A try after a rest is only kept when it was quick, so a filter that stays too slow doesn't show up on one frame in every few hundred

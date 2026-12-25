@@ -136,6 +136,8 @@ pub enum WorkerEvent {
     FrameSizeChanged(u32, u32),
     /// The decoder changed mid-stream and has nothing to start from until a keyframe.
     NeedsKeyframe,
+    /// The `draw` control for the stream's phone: which steps it draws into the picture for this computer from now on.
+    PhoneDraws(serde_json::Value),
     /// A phone's Light stream is open: whether the graphics card that decodes it takes H.265 too.
     TakesH265(H265Card),
     /// The phone's H.265 doesn't go well here.
@@ -216,6 +218,13 @@ pub struct VisionFeed {
     /// Who owns each stream's state, and which worker this one is (what it gives back when it ends).
     pub owners: Arc<StateOwners>,
     pub owner: u64,
+}
+
+impl VisionFeed {
+    /// Whether anything looks for people or motion now.
+    fn watched(&self) -> bool {
+        self.service.wants_people() || self.motion.as_ref().is_some_and(|m| m.watching())
+    }
 }
 
 /// Which worker each stream's vision and motion state belongs to: the newest one started for that source id. A worker that is
@@ -332,6 +341,25 @@ impl Settle {
         self.since = None;
         true
     }
+}
+
+/// Set once this computer couldn't keep up with effects the phone can draw. It stays for the run of the app, so later streams have the phone draw from their start.
+static PHONE_HELPS: AtomicBool = AtomicBool::new(false);
+
+/// Whether the phone is to draw what it can: this computer couldn't keep up, or TELESCOPE_PHONE_DRAWS is set (for trying it on a fast one).
+fn phone_helps() -> bool {
+    static ASKED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("TELESCOPE_PHONE_DRAWS").is_some());
+    *ASKED || PHONE_HELPS.load(Ordering::Relaxed)
+}
+/// The share of a picture's time the steps may take, and of the pictures that may be dropped, before the phone is asked to draw effects.
+const STEPS_FULL: f32 = 0.4;
+const DROPPED_TOO_MANY: f32 = 0.1;
+/// How many windows of 2 s in a row have to be like that.
+const SLOW_WINDOWS: u32 = 2;
+
+/// Whether effects a phone could draw are more than this computer has room for: `share` is phone_could_save, `dropped` the share of a window's pictures.
+fn steps_too_slow(share: f32, dropped: f32) -> bool {
+    share > STEPS_FULL || (share > 0.0 && dropped > DROPPED_TOO_MANY)
 }
 
 /// What a frame's transparency goes over before the virtual camera gets it: black, until a layout can say another colour.
@@ -548,6 +576,8 @@ struct Shared {
     newest_arrival: AtomicU64,
     /// Frames that arrived and were dropped before the steps because they couldn't keep up, so the rate that counts is what is left.
     frames_shed: AtomicU64,
+    /// The pipeline's phone_could_save after the last picture, as f32 bits, for a thread that must not wait for the steps.
+    phone_could_save: AtomicU32,
     /// Why the virtual camera last didn't open, as already said.
     camera_refused: Mutex<Option<String>>,
     /// Frames that made it through the steps and into the slot, which the camera loop counts the ones it skipped from. Locked around the slot's
@@ -733,7 +763,7 @@ impl StreamWorker {
             restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), waits, failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), wanted: Mutex::default(), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), window_waits: AtomicU64::new(0), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
-            seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
+            seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), phone_could_save: AtomicU32::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
             last_arrival_fps: Mutex::new(0.0), feed_rate: Mutex::new(None), timing_probe: Mutex::new(None), fps_cell: Mutex::new(None), camera_size: Mutex::new(None), stopper: Mutex::new(None), trying: Mutex::new(None), opening: Mutex::new(Vec::new()),
             handover_busy: AtomicBool::new(false), handover_ready: Mutex::new(None),
             handover_thread: Mutex::new(None),
@@ -1163,6 +1193,10 @@ impl Shared {
             log::info!("An app is reading the camera again (or something needs frames): the frame steps and vision carry on");
         }
         let pipeline = publish.0.as_mut();
+        if !self.plugin_source {
+            // What looks for people or motion gets the picture as it came, which an effect could hide them in
+            pipeline.let_phone_draw(phone_helps() && !self.vision.as_ref().is_some_and(VisionFeed::watched));
+        }
         let arrived = frame.time_ns;
         let Ok(prepared) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             // what the steps that keep pictures of their own hold is from before the gap
@@ -1213,6 +1247,10 @@ impl Shared {
             self.hiding_owed.store(false, Ordering::SeqCst);
         }
         publish.1 = seq;
+        self.phone_could_save.store(publish.0.phone_could_save().to_bits(), Ordering::Relaxed);
+        if let Some(drawing) = publish.0.take_phone_drawing() {
+            (self.events)(WorkerEvent::PhoneDraws(drawing));
+        }
         true
     }
 
@@ -1522,6 +1560,8 @@ impl Shared {
         let now_s = telescope_core::time::monotonic_ns() as f64 / 1e9;
         let motion_due = self.vision.as_ref().and_then(|f| f.motion.as_ref()).is_some_and(|m| m.due(&self.source_id, now_s));
         // A copy for them: the frame keeps the decoder's picture, so a stream converting it on the card does so for every frame and the colours never switch ways
+        // One the phone still drew something into isn't looked at: it stops as soon as they watch
+        let (people_due, motion_due) = (people_due && frame.phone_drew == 0, motion_due && frame.phone_drew == 0);
         let seen = (people_due || motion_due).then(|| frame.materialise());
         if let (true, Some(seen)) = (people_due, &seen) {
             let feed = self.vision.as_ref().expect("a feed");
@@ -2096,6 +2136,7 @@ impl Shared {
             }
         };
         *self.camera_refused.lock().unwrap() = None;
+        let mut opening = self.outputs.opening(slot_number);
         let nv12 = !self.outputs.formats().contains(&PixelFormat::I420) && self.outputs.formats().contains(&PixelFormat::Nv12);
         // Name the camera the way other apps list it.
         let shown_as = self.outputs.slots().into_iter().find(|s| s.slot == slot_number).map(|s| s.name)
@@ -2109,6 +2150,7 @@ impl Shared {
         let (mut t0, mut bytes0, mut recv0) = (Instant::now(), arrived.bytes, arrived.received);
         let mut shed0 = self.frames_shed.load(Ordering::Relaxed);
         let mut weak_streak = 0;
+        let mut slow_windows = 0;
         let mut pacer = Pacer::new(period);
         let (mut seen, mut fitted): (u64, Option<Frame>) = (self.not_for_here(), None);
         let mut fitted_to = (cam_w, cam_h);
@@ -2292,6 +2334,12 @@ impl Shared {
                         (src, None)
                     }
                 };
+                // What was hidden is out of sight at once, and an animation would only let it through again bit by bit
+                let covered = opening.as_mut().filter(|_| !urgent).and_then(|o| o.over(fitted.as_ref().unwrap()));
+                if covered.is_none() {
+                    opening = None;
+                }
+                let going = covered.as_ref().or(fitted.as_ref()).unwrap();
                 let began = telescope_core::time::monotonic_ns();
                 // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
@@ -2301,7 +2349,7 @@ impl Shared {
                     continue;
                 }
                 cam.goes_with(telescope_core::media::Leave { slot: self.slot.clone(), entered: asked, layout: src.layout_at() });
-                let sent = if urgent { cam.send_now(fitted.as_ref().unwrap()) } else { cam.send(fitted.as_ref().unwrap()) };
+                let sent = if urgent { cam.send_now(going) } else { cam.send(going) };
                 drop(published);
                 if let Err(e) = sent {
                     self.status("warn", &fill(&tr("Virtual camera error: {error}"), &[("error", &e)]));
@@ -2350,6 +2398,13 @@ impl Shared {
                 let shed_now = self.frames_shed.load(Ordering::Relaxed);
                 let delivered_fps = (recv_now - recv0).saturating_sub(shed_now - shed0) as f64 / secs;
                 (self.events)(WorkerEvent::Rate { fps: delivered_fps, size: (src_w, src_h) });
+                let arrived_now = (recv_now - recv0).max(1) as f32;
+                let could_save = f32::from_bits(self.phone_could_save.load(Ordering::Relaxed));
+                let slow = self.steps_judged() && steps_too_slow(could_save, (shed_now - shed0) as f32 / arrived_now);
+                slow_windows = if slow { slow_windows + 1 } else { 0 };
+                if slow_windows == SLOW_WINDOWS && !PHONE_HELPS.swap(true, Ordering::Relaxed) {
+                    log::info!("This computer can't keep up with the effects: the phone is asked to draw them");
+                }
                 let mbps = (bytes_now - bytes0) as f64 * 8.0 / secs / 1_000_000.0;
                 // Warn only if frames sustainedly arrive well under the target rate. A window that started while the
                 // phone was still settling says nothing about the link, and nothing at all is a dropped link.
@@ -2674,6 +2729,7 @@ fn stretch(frame: &Frame, width: u32, height: u32) -> Frame {
     f.capture_ns = frame.capture_ns;
     f.phone_share = frame.phone_share;
     f.phone_lens = frame.phone_lens.clone();
+    f.phone_drew = frame.phone_drew;
     f
 }
 
@@ -2688,6 +2744,13 @@ fn is_new_failure(last: &mut Option<String>, now: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_phone_is_asked_for_effects_that_cost_too_much_and_never_for_a_slow_decoder() {
+        for (share, dropped, asks) in [(0.0, 0.0, false), (0.0, 0.9, false), (0.2, 0.0, false), (0.2, 0.3, true), (0.5, 0.0, true), (1.0, 0.0, true)] {
+            assert_eq!(steps_too_slow(share, dropped), asks, "{share} of the time, {dropped} dropped");
+        }
+    }
+
     #[test]
     fn an_open_failure_is_logged_once_until_it_changes() {
         let mut last = None;
@@ -2991,12 +3054,17 @@ mod tests {
 
     impl Decoder for Jpeg {
         fn decode(&mut self, packet: &Packet) -> Decoded {
-            Decoded { newest: Some(grey(4, 2, packet.data[0])), count: 1 }
+            let mut frame = grey(4, 2, packet.data[0]);
+            frame.phone_drew = (packet.data[0] == DRAWN_ON) as u32;
+            Decoded { newest: Some(frame), count: 1 }
         }
         fn hardware(&self) -> bool {
             false
         }
     }
+
+    /// The luma of a picture the phone drew an effect into.
+    const DRAWN_ON: u8 = 211;
 
     struct Pass;
 
@@ -3064,6 +3132,8 @@ mod tests {
         fit_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
         /// The first byte of every frame sent with send_now.
         urgent: Mutex<Vec<u8>>,
+        /// The start animation the next stream opens with.
+        opening: Mutex<Option<Box<dyn telescope_core::output::Opening>>>,
         /// What the watch of the camera's readers tells, None where nothing can.
         reads: Mutex<Option<Told>>,
         /// Its answer can't be trusted.
@@ -3160,6 +3230,9 @@ mod tests {
         }
         fn locked_size(&self, _slot: u32) -> Option<(u32, u32)> {
             *self.0.locked.lock().unwrap()
+        }
+        fn opening(&self, _slot: u32) -> Option<Box<dyn telescope_core::output::Opening>> {
+            self.0.opening.lock().unwrap().take()
         }
         fn watch_slot(&self, _slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
             if !self.0.watchable.load(Ordering::SeqCst) {
@@ -4206,6 +4279,53 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
         assert_eq!(*cams.urgent.lock().unwrap(), [7], "the hidden frame is not thinned out, and only that one");
         w.stop();
+    }
+
+    /// An opening that paints every frame 99 for as long as it is asked.
+    struct Paints;
+
+    impl telescope_core::output::Opening for Paints {
+        fn over(&mut self, frame: &Frame) -> Option<Frame> {
+            Some(Frame::new(frame.width, frame.height, frame.format, vec![99; frame.data.len()]))
+        }
+    }
+
+    /// What the camera was sent when something begins to hide after the opening's first frame, or while it paints one.
+    fn sent_with_a_hiding_in_an_opening(while_painting: bool) -> Vec<u8> {
+        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200)])]);
+        let asked = Arc::new(AtomicBool::new(false));
+        let media = WithPipeline(Box::new({
+            let asked = asked.clone();
+            move || Box::new(HidesWhenAsked(asked.clone()))
+        }));
+        *cams.opening.lock().unwrap() = Some(Box::new(Paints));
+        let w = start(setup(opener), Arc::new(media), &cams, &log);
+        wait_for(|| cams.sent.lock().unwrap().contains(&99));
+        if while_painting {
+            let shared = w.shared.clone();
+            *cams.fit_hook.lock().unwrap() = Some(Box::new(move || {
+                *shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
+                shared.hide_cached();
+            }));
+        } else {
+            w.set_steps(privacy_step());
+        }
+        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
+        std::thread::sleep(Duration::from_millis(150));
+        w.stop();
+        let sent = cams.sent.lock().unwrap().clone();
+        sent
+    }
+
+    #[test]
+    fn hiding_something_ends_the_start_animation_at_once() {
+        for while_painting in [false, true] {
+            let sent = sent_with_a_hiding_in_an_opening(while_painting);
+            let at = sent.iter().position(|v| *v == 7).unwrap();
+            assert!(sent[..at].iter().all(|v| *v == 99), "a frame went out without the opening: {sent:?}");
+            assert!(sent[at..].iter().all(|v| *v == 7), "the opening went on over what is hidden: {sent:?}");
+        }
     }
 
     #[test]
@@ -6294,6 +6414,8 @@ mod tests {
         numbers: Mutex<Vec<u64>>,
         /// How many steps the pipeline had at each frame.
         steps_at_first: Mutex<Vec<usize>>,
+        /// Whether the phone could draw effects, at each frame.
+        may_draw: Mutex<Vec<bool>>,
         /// The first byte of each frame's person mask.
         masks: Mutex<Vec<u8>>,
         /// Each tap this media handed out, and whether a decoder got the first, which is the one the worker keeps.
@@ -6344,6 +6466,9 @@ mod tests {
             self.0.sources.lock().unwrap().push(ctx.source_id().to_string());
             self.0.numbers.lock().unwrap().push(frame.number);
             frame
+        }
+        fn let_phone_draw(&mut self, on: bool) {
+            self.0.may_draw.lock().unwrap().push(on);
         }
         fn forget_history(&mut self) {
             self.0.forgotten.fetch_add(1, Ordering::SeqCst);
@@ -6473,8 +6598,13 @@ mod tests {
     }
 
     fn running(seen: &Arc<Seen>, steps: Vec<StagedStep>, vision: Option<VisionFeed>, gate: Option<Arc<crate::handover::ViewGate>>) -> StreamWorker {
-        let opener: Opener = Arc::new(|_| {
-            Ok((Codec::Mjpeg, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(5) }) as Box<dyn VideoFeed>).into())
+        running_on(5, seen, steps, vision, gate)
+    }
+
+    /// The same on pictures of this luma.
+    fn running_on(luma: u8, seen: &Arc<Seen>, steps: Vec<StagedStep>, vision: Option<VisionFeed>, gate: Option<Arc<crate::handover::ViewGate>>) -> StreamWorker {
+        let opener: Opener = Arc::new(move |_| {
+            Ok((Codec::Mjpeg, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(luma) }) as Box<dyn VideoFeed>).into())
         });
         let setup = WorkerSetup { label: String::new(), url: "https://phone/v1/video".into(), opener, width: None, height: None, fps: 30, canvas: (None, None), slot: 0,
                                   waiting_text: None, source_id: "phone-1".into(), hardware_decode: false, hardware_default: false, plugin_source: false, vision, steps, gate, idle: None };
@@ -7045,6 +7175,33 @@ mod tests {
         s.upright.lock().unwrap().show(telescope_core::vision::Upright::default());
         with_steps(Vec::new(), s.vision_feed(), 1);
         assert_eq!(fed.lock().unwrap()[0].1, *upright);
+    }
+
+    #[test]
+    fn what_looks_for_people_or_motion_gets_the_picture_as_it_came() {
+        PHONE_HELPS.store(true, Ordering::Relaxed);
+        let feed = |people: bool, motion: bool| {
+            let (fed, watch) = (Fed::default(), Arc::new(telescope_core::motion::Motion::new(Box::new(|_, _, _| {}))));
+            if motion {
+                watch.watch("phototrap", &[[0.0, 0.0, 1.0, 1.0]], 50);
+            }
+            let service = Arc::new(Masks(people.then(|| fed.clone()), Mutex::new(None), Mutex::default()));
+            (VisionFeed { service, upright: Arc::default(), frame_sizes: Arc::default(), motion: Some(watch.clone()), owners: Arc::default(), owner: 1 }, fed, watch)
+        };
+        for (people, motion) in [(false, false), (true, false), (false, true)] {
+            for luma in [5, DRAWN_ON] {
+                let (vision, fed, watch) = feed(people, motion);
+                let seen = Arc::new(Seen::default());
+                let w = running_on(luma, &seen, Vec::new(), Some(vision), None);
+                wait_for(|| seen.sources.lock().unwrap().len() >= 5);
+                let looked = motion && !watch.due("phone-1", f64::NEG_INFINITY);
+                w.stop();
+                assert!(seen.may_draw.lock().unwrap().iter().all(|on| *on != (people || motion)), "people {people}, motion {motion}");
+                let clean = luma != DRAWN_ON;
+                assert_eq!(!fed.lock().unwrap().is_empty(), people && clean, "a picture drawn on isn't looked at for people");
+                assert_eq!(looked, motion && clean, "nor for motion");
+            }
+        }
     }
 
     // Which kind of feed a URL gets is link's (feeds::a_feed_goes_by_what_the_url_asks_for); here the worker gets what link hands it

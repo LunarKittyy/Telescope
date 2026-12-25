@@ -130,6 +130,9 @@ class CameraSessionController(
         private const val ENCODER_SILENT_MS = 3_000L
         private const val ENCODER_SILENT_RESULTS = 10
         private const val COOL_DOWN_MS = 30_000L
+        // Of the time a picture has, the most that drawing for the computer may take
+        private const val STEPS_SHARE = 0.4
+        private const val STEPS_CHECK_MS = 30_000L
         // False once this phone's encoder was caught ignoring KEY_MAX_FPS_TO_ENCODER; every step is checked until then
         @Volatile var encoderCapWorks: Boolean? = null
         // True once a FrameGate failed here: steps restart the camera from then on, until the app restarts
@@ -462,18 +465,56 @@ class CameraSessionController(
     }
 
     // A FrameGate in front of the encoder; the session has to be rebuilt to send the camera into it
-    private fun addGate(): Boolean {
+    private fun addGate(first: Boolean = true): Boolean {
         val enc = encoder ?: return false
         if (gate != null) return true
         if (gateBroken) return false
         return try {
-            gate = FrameGate(streamWidth, streamHeight, enc.inputSurface) { e -> post { gateFailed(e) } }
+            if (first) drew.clear()  // the encoder before still looks up what was drawn into its last pictures
+            gate = FrameGate(streamWidth, streamHeight, enc.inputSurface, drew::put) { e -> post { gateFailed(e) } }.also {
+                it.budgetMs = stepsBudgetMs()
+                it.mayDraw = stepsAllowed
+                it.setSteps(pictureSteps)
+            }
             true
         } catch (e: Exception) {
             gateBroken = true
             onControlError("frameGate", e)
             false
         }
+    }
+
+    // What the computer wants drawn into the pictures, and whether this phone has room for it (looked at when it warms or cools and every half minute)
+    private var pictureSteps: StepList? = null
+    private val drew = DrewLog()  // one for good: the encoder keeps hold of it
+    private var stepsAllowed = true
+    private val checkSteps = object : Runnable {
+        override fun run() {
+            handler?.removeCallbacks(this)
+            if (pictureSteps == null) return
+            val battery = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            val level = battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val was = stepsAllowed
+            stepsAllowed = StepList.allowed(thermalStatus, level, battery.isCharging, was)
+            if (was != stepsAllowed) android.util.Log.i(TAG, "Drawing for the computer: $stepsAllowed (thermal status $thermalStatus, battery $level%)")
+            gate?.mayDraw = stepsAllowed
+            gate?.budgetMs = stepsBudgetMs()
+            handler?.postDelayed(this, STEPS_CHECK_MS)
+        }
+    }
+
+    private fun stepsBudgetMs() = STEPS_SHARE * 1000 / currentPhoneFps.coerceAtLeast(1)
+
+    /** Draw these steps into the pictures for the computer, null for none. The first time puts the gate in, which reopens the camera; it stays in for the run after that. */
+    fun setPictureSteps(list: StepList?) = post { applyPictureSteps(list) }
+
+    private fun applyPictureSteps(list: StepList?) {
+        if (photoHold.hold("pictureSteps") { applyPictureSteps(list) }) return
+        pictureSteps = list
+        checkSteps.run()
+        val running = gate
+        if (running != null) running.setSteps(list)
+        else if (list != null && encoder != null && !gateBroken && stepsAllowed) reopen("pictureSteps")
     }
 
     private fun gateFailed(e: Throwable) {
@@ -515,6 +556,7 @@ class CameraSessionController(
         if (photoHold.hold("thermal") { applyThermalStatus(status) }) return
         val before = cameraFps() to streamFps()
         thermalStatus = status
+        checkSteps.run()
         val pause = HeatStep.paused(status, heatPaused)
         if (pause != heatPaused) {
             heatPaused = pause
@@ -1251,6 +1293,7 @@ class CameraSessionController(
             refreshCropClock()
             try {
                 encoder = makeEncoder(LightFormat.H264, onH264)
+                if (pictureSteps != null) addGate()
                 // An encoder known to ignore the cap gets a FrameGate straight away; Dynamic's step is then its job
                 if (encoderCapWorks == false && addGate() && frameRate?.cap != null) {
                     gate?.maxFps = frameRate?.cap
@@ -1288,7 +1331,7 @@ class CameraSessionController(
                 if (!keep && previewRecovery.requestKeyframe(SystemClock.uptimeMillis())) built.requestKeyFrame()
                 keep
             },
-            tagFor = { ptsUs, waitMs -> CropLog.shared.takeTag(ptsUs, waitMs) },
+            tagFor = { ptsUs, waitMs -> CropLog.shared.takeTag(ptsUs, waitMs) }, drewFor = drew::of,
             onPacket = onPacket, onError = { e -> post { if (encoder === built) encoderFailed(e) } },
             onReorder = { post { if (encoder === built && codec == H264Stream.CODEC_H264) reordered() } },
             onEncoded = { delay ->
@@ -1369,7 +1412,7 @@ class CameraSessionController(
         lasting = surface
         encoder = next
         gate = null
-        if (oldGate != null) addGate()
+        if (oldGate != null) addGate(first = false)
         capAgain()
         h265.began(true)
         reconfigureSession(onComplete = ::releaseOutgoing)

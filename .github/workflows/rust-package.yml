@@ -138,11 +138,11 @@ jobs:
           path: ffmpeg
 
       # Every outside crate, also our changed copies in rust/vendor. rust-cache leaves those out, and Slint was built again after them each time.
-      # The key names everything they are built from, and stable and nightly build with different Cargo profiles
+      # Stable and nightly build with different Cargo profiles. The month is in the name because old versions would pile up otherwise
       - name: Name the kept crates
         id: name
         shell: bash
-        run: echo "rustc=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: echo "name=package-windows-${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}-$(rustc -vV | sha256sum | cut -c1-16)-$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v6
         id: kept
@@ -152,13 +152,13 @@ jobs:
             ~/.cargo/registry/cache
             rust/target
             rust/target-lto
-          key: package-windows-${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}-${{ steps.name.outputs.rustc }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/vendor/**', 'rust/tools/build_windows.ps1', 'rust/tools/build_ffmpeg.sh') }}
+          key: ${{ steps.name.outputs.name }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/vendor/**', 'rust/tools/build_windows.ps1', 'rust/tools/build_ffmpeg.sh') }}
+          restore-keys: ${{ steps.name.outputs.name }}-
 
-      # Cargo builds again what is newer than its last build, and the checkout is
-      - name: Give rust/vendor an old date
-        if: steps.kept.outputs.cache-hit == 'true'
+      # Of rust/vendor only what changed since is built again
+      - name: Tell Cargo what is unchanged
         shell: bash
-        run: find rust/vendor -exec touch -d 2020-01-01 {} +
+        run: rust/.config/build_dates.sh apply
 
       # Only crates that aren't kept from the last merge assemble with it
       - name: Install NASM
@@ -214,6 +214,7 @@ jobs:
             cargo clean --profile $profile --target x86_64-pc-windows-msvc $ours
           done
           rm -rf target/virtualcamera
+          .config/build_dates.sh note
 
       - uses: actions/cache/save@v6
         if: github.ref == 'refs/heads/master' && steps.kept.outputs.cache-hit != 'true'

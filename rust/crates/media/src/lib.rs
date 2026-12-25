@@ -23,6 +23,7 @@ pub mod sound;
 #[cfg(ffmpeg)]
 pub mod vp8;
 pub mod packets;
+mod phone_draw;
 pub mod picture;
 pub mod pipeline;
 pub mod plain_jpeg;
@@ -146,6 +147,22 @@ fn decoder_missing(what: &str, why: Option<&str>) -> String {
         }
         Some(why) => format!("{what} decoding needs FFmpeg, which couldn't be loaded: {why}"),
         None => format!("{what} decoding isn't in this build"),
+    }
+}
+
+/// Held by a test that opens network streams, so they're closed before it is over. With the libsrt of an FFmpeg other than ours (tools/build_ffmpeg.sh)
+/// a Windows program that ends while it still has a stream open never does.
+pub struct TestStreams;
+
+impl Drop for TestStreams {
+    fn drop(&mut self) {
+        #[cfg(ffmpeg)]
+        if !netfeed::wait_until_closed(std::time::Duration::from_secs(30)) {
+            eprintln!("a network stream is still open");
+            // The normal way out would hang there and say nothing
+            #[cfg(windows)]
+            std::process::abort();
+        }
     }
 }
 

@@ -1,0 +1,12 @@
+[package]
+name = "telescope-start"
+description = "The start animations: every look, its drawing over a frame and the frame's way there and back"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tiny-skia = "0.12"
+
+[lints]
+workspace = true

@@ -801,11 +801,15 @@ pub fn eval_expression(ctx: &mut EvalContext, expression: &Expression) -> Value 
             ctx.locals.get(name).cloned().unwrap_or(Value::Void)
         }
         Expression::StructFieldAccess { base, name } => {
-            if let Value::Struct(s) = eval_expression(ctx, base) {
-                s.get_field(name).cloned().unwrap_or(Value::Void)
-            } else {
-                Value::Void
-            }
+            // Telescope patch: a field Rust left out is its default, not a Void its reader panics on
+            let field = match eval_expression(ctx, base) {
+                Value::Struct(s) => s.get_field(name).filter(|v| !matches!(v, Value::Void)).cloned(),
+                _ => None,
+            };
+            field.unwrap_or_else(|| match base.ty(&*ctx) {
+                Type::Struct(s) if s.fields.contains_key(name) => default_value_for_struct_field(&s, name),
+                _ => Value::Void,
+            })
         }
         Expression::ArrayIndex { array, index } => {
             let array_v = eval_expression(ctx, array);

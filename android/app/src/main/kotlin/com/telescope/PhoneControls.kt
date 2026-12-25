@@ -114,6 +114,7 @@ interface ControlTarget {
     fun setFpsTarget(fps: Int)
     fun setBitrate(bps: Int)
     fun setCleanVideo(on: Boolean)
+    fun setPictureSteps(list: StepList?) {}
     fun takesH265(on: Boolean)
     fun setNrMode(mode: Int)
     fun setEdgeMode(mode: Int)
@@ -160,6 +161,7 @@ class PhoneControls(
     // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
     private var orientation: Int? = null
     private var closed = false
+    private var pictureSteps: StepList? = null  // the last list the computer sent, which the next one may take pictures from
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
     // Inside transaction(): listeners hear the last change once, after it, not each step with the lock held
     private var transactionDepth = 0
@@ -538,6 +540,14 @@ class PhoneControls(
             "clean_video" -> {
                 target.setCleanVideo(params["value"] == "1")
                 ControlResult(ok = true)
+            }
+            "draw" -> {
+                val id = params["id"]?.toLongOrNull()?.toInt() ?: return err("bad id")
+                val steps = params["steps"].orEmpty()
+                val list = if (steps.isEmpty()) null else StepList.parse(id, steps, before = pictureSteps)
+                pictureSteps = list
+                target.setPictureSteps(list)
+                if (list == null && steps.isNotEmpty()) err("bad steps") else ControlResult(ok = true)
             }
             "h265" -> {
                 target.takesH265(params["value"] == "1")

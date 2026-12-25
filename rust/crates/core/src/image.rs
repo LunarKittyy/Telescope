@@ -1148,6 +1148,7 @@ pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
     fitted.capture_ns = frame.capture_ns;
     fitted.phone_share = frame.phone_share;
     fitted.phone_lens = frame.phone_lens.clone();
+    fitted.phone_drew = frame.phone_drew;
     fitted
 }
 

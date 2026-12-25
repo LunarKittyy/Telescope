@@ -869,6 +869,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "Kamerans bildfrekvens"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "Kameranivå: {level}"
@@ -1152,6 +1155,9 @@ msgstr "Välj bilden som appar ser på den virtuella kameran när ingenting str�
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "Välj vad som slår på skylten."
 
@@ -1370,6 +1376,9 @@ msgstr "Anslutning"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "Prova att sluta ladda eller stänga andra appar."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2317,6 +2326,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "Brandvägg"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "Anpassa formen"
@@ -6084,6 +6096,9 @@ msgstr "Ställ in vitbalans, ljusstyrka, kontrast och färg utifrån ungefär en
 msgid "Set {changes}"
 msgstr "Ställde in {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "Ställer in fler virtuella kameror…"
 
@@ -6362,6 +6377,9 @@ msgstr "Skylt på en annan enhet"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Lekfulla effekter som kloner, osynlighetsmantel, ljusmålning, retrolook och datamosh."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "Enkel"
 
@@ -6600,6 +6618,9 @@ msgstr "Starta och stoppa automatiskt"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Starta och stoppa strömmen automatiskt när ett program använder den virtuella kameran."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "Starta ändå"
@@ -9362,6 +9383,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "Väntar på den första bildrutan…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "Väntar på den första bilden från telefonen"
 
@@ -9394,6 +9418,9 @@ msgstr "Väntar på {source}"
 
 msgid "Warm"
 msgstr "Varm"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "Titta på 3D-bilden i ett headsets webbläsare på samma Wi-Fi."
@@ -10452,6 +10479,10 @@ msgstr "vårgrön"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "stabil nightly beta utgåva kanal spår byggen test testning stable release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"

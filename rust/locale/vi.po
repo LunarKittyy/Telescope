@@ -869,6 +869,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "Tốc độ khung hình camera"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "Cấp độ camera: {level}"
@@ -1152,6 +1155,9 @@ msgstr "Chọn hình ảnh mà các ứng dụng thấy trên camera ảo khi kh
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "Chọn điều kiện để bật biển báo."
 
@@ -1370,6 +1376,9 @@ msgstr "Kết nối"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "Cân nhắc ngắt sạc hoặc đóng các ứng dụng khác."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2315,6 +2324,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "Tường lửa"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "Khớp khung gốc"
@@ -6073,6 +6085,9 @@ msgstr "Đặt cân bằng trắng, độ sáng, độ tương phản và màu s
 msgid "Set {changes}"
 msgstr "Đã đặt {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "Đang thiết lập thêm camera ảo…"
 
@@ -6351,6 +6366,9 @@ msgstr "Biển báo trên thiết bị khác"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Các hiệu ứng vui nhộn như phân thân, áo tàng hình, vẽ bằng ánh sáng, màu cổ điển và datamosh."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "Đơn"
 
@@ -6587,6 +6605,9 @@ msgstr "Tự động bắt đầu và dừng"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Tự động bắt đầu và dừng luồng phát khi có ứng dụng dùng camera ảo."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "Vẫn bắt đầu"
@@ -9345,6 +9366,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "Đang chờ khung hình đầu tiên…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "Đang chờ hình ảnh đầu tiên từ điện thoại"
 
@@ -9377,6 +9401,9 @@ msgstr "Đang chờ {source}"
 
 msgid "Warm"
 msgstr "Ấm"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "Xem ảnh 3D trong trình duyệt của tai nghe trên cùng Wi-Fi."
@@ -10434,6 +10461,10 @@ msgstr "xanh lục xuân"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "ổn định nightly beta bản phát hành kênh bản dựng kiểm thử stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"

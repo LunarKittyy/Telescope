@@ -1132,6 +1132,11 @@ impl Window {
             WorkerEvent::Rate { fps, size } => self.worker_rate(&source, fps, size),
             WorkerEvent::Reconnected => self.with_flow(|flow, host| flow.stream_reconnected(host, &source)),
             WorkerEvent::NeedsKeyframe => ask_keyframe(&source),
+            WorkerEvent::PhoneDraws(drawing) => {
+                if let Some(session) = source.session().filter(|_| source.kind.as_phone().is_some()) {
+                    session.client.send(&drawing);
+                }
+            }
             WorkerEvent::TakesH265(takes) => self.h265_takes(&source, takes),
             WorkerEvent::H265Trouble(trouble) => self.h265_trouble(&source, trouble),
             WorkerEvent::Moved(url) => self.moved_over(&source, Some(&worker), &url),
@@ -1626,7 +1631,12 @@ impl Window {
             }
         };
         match answer {
-            Answer::WakeProgress(text) => self.with_flow(|_, host| host.source_status(&source, &text, "dim")),
+            Answer::WakeProgress(text, opens) => self.with_flow(|flow, host| {
+                host.source_status(&source, &text, "dim");
+                if opens {
+                    flow.camera_opens(host, &source);
+                }
+            }),
             Answer::WakeDone(Ok(session)) => {
                 let Some(phone) = phone else { return };
                 phone.woke(session);
@@ -2264,6 +2274,12 @@ impl FlowHost for Host<'_> {
             self.w.show_streaming(1);
         } else {
             self.w.show_idle_button();
+        }
+    }
+    fn start_step(&mut self, slot: u32, step: usize) {
+        let outputs = self.w.state.borrow().outputs.clone();
+        if let Some(outputs) = outputs {
+            outputs.start_step(slot, telescope_core::start::look(crate::appearance::current().start), step);
         }
     }
     fn enable_start(&mut self, enabled: bool) {

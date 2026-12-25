@@ -61,6 +61,8 @@ pub struct Frame {
     pub phone_share: Option<crate::view::PhoneZoom>,
     /// The phone lens that took this picture, for a phone that names it in the stream; the view's gate reads it.
     pub phone_lens: Option<PhoneLens>,
+    /// The number of the list of steps the phone drew into this picture before it sent it (docs/development/protocol.md, `draw`), 0 for none.
+    pub phone_drew: u32,
     /// The view in full source coordinates, for remapping a held person mask; None is the unchanged source.
     pub geometry: Option<Box<crate::view::Geometry>>,
     /// Source field of view and any geometry that cannot be remapped in camera coordinates.
@@ -286,7 +288,7 @@ impl Frame {
     pub fn from_surface(width: u32, height: u32, format: PixelFormat, surface: Arc<dyn DecodedSurface>) -> Frame {
         let data = Arc::new(Vec::new());
         let decoded = Some(Decoded { of: Arc::downgrade(&data), picture: None, surface: Some(surface), size: (width, height, format) });
-        Frame { width, height, format, data, number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, geometry: None, mask_space: MaskSpace::default(), decoded, alpha: None, copied: Copied::default(), layout: LayoutAt::default() }
+        Frame { width, height, format, data, number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, phone_drew: 0, geometry: None, mask_space: MaskSpace::default(), decoded, alpha: None, copied: Copied::default(), layout: LayoutAt::default() }
     }
 
     /// A flat dark picture: black luma and neutral chroma for the YUV formats, opaque black for the others.
@@ -301,7 +303,7 @@ impl Frame {
 
     /// The frame's size, format and stamps with no pixels and no hold on a decoder surface, for a record of a picture that is kept elsewhere.
     pub fn without_pixels(&self) -> Frame {
-        Frame { width: self.width, height: self.height, format: self.format, data: Arc::default(), number: self.number, time_ns: self.time_ns, capture_ns: self.capture_ns, phone_share: self.phone_share, phone_lens: self.phone_lens.clone(), geometry: self.geometry.clone(), mask_space: self.mask_space, decoded: None, alpha: self.alpha.clone(), copied: Copied::default(), layout: self.layout }
+        Frame { width: self.width, height: self.height, format: self.format, data: Arc::default(), number: self.number, time_ns: self.time_ns, capture_ns: self.capture_ns, phone_share: self.phone_share, phone_lens: self.phone_lens.clone(), phone_drew: self.phone_drew, geometry: self.geometry.clone(), mask_space: self.mask_space, decoded: None, alpha: self.alpha.clone(), copied: Copied::default(), layout: self.layout }
     }
 
     /// The surface while the frame still names the decoder's original picture.
@@ -339,6 +341,7 @@ impl Frame {
     pub fn take_stamps(&mut self, from: &Frame) {
         (self.number, self.time_ns, self.capture_ns, self.phone_share) = (from.number, from.time_ns, from.capture_ns, from.phone_share);
         self.phone_lens = from.phone_lens.clone();
+        self.phone_drew = from.phone_drew;
         self.geometry = from.geometry.clone();
         self.mask_space = from.mask_space;
         self.layout = from.layout;
@@ -355,7 +358,7 @@ impl Frame {
 
     pub fn new(width: u32, height: u32, format: PixelFormat, data: Vec<u8>) -> Frame {
         debug_assert_eq!(data.len(), format.size(width, height));
-        Frame { width, height, format, data: Arc::new(data), number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, geometry: None, mask_space: MaskSpace::default(), decoded: None, alpha: None, copied: Copied::default(), layout: LayoutAt::default() }
+        Frame { width, height, format, data: Arc::new(data), number: 0, time_ns: crate::time::monotonic_ns(), capture_ns: None, phone_share: None, phone_lens: None, phone_drew: 0, geometry: None, mask_space: MaskSpace::default(), decoded: None, alpha: None, copied: Copied::default(), layout: LayoutAt::default() }
     }
 
     /// The alpha plane, while it is the size of the picture: one left behind by a step that changed the size reads as none.
@@ -703,6 +706,10 @@ pub trait CpuStep: Send {
     /// Asked right before process. Only a step that's certain may answer less than Changes.
     fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
         Touch::Changes
+    }
+    /// Whether it lets pictures pass because this computer was too slow for it lately.
+    fn too_slow(&self) -> bool {
+        false
     }
     /// Whether this step lays several streams' pictures into this stream's, which the card can do from the pictures it has (compose).
     fn composes(&self, _source_id: &str) -> bool {
