@@ -84,6 +84,15 @@ impl SlotSetup {
         waited
     }
 
+    /// Everything was stopped: the setup or removal goes on, and nothing starts after it.
+    pub(crate) fn forget_all(&self) {
+        for queue in [&self.waiting, &self.removing] {
+            if let Some(ids) = queue.borrow_mut().as_mut() {
+                ids.clear();
+            }
+        }
+    }
+
     fn finish(&self) -> Vec<String> {
         self.waiting.borrow_mut().take().unwrap_or_default()
     }
