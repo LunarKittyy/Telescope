@@ -1314,6 +1314,9 @@ msgstr "Bestätigung erforderlich"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -4385,6 +4388,10 @@ msgstr "Nur nötig, wenn der Status nicht Bereit ist."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Nur wer an diesem Computer angemeldet ist, kann ein Telefon über USB nutzen. Melde dich dort an und versuche es erneut."
 
@@ -5025,6 +5032,9 @@ msgstr "Voreinstellungen"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Klicke unter Hochwertige Freistellung in Hintergrund auf Download, um es erneut zu versuchen."
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "Taste drücken"
 
@@ -5107,6 +5117,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Laufende Streams nebeneinander oder ineinander auf einer virtuellen Kamera anordnen."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "Diesen Stream ins Bild setzen."
@@ -5810,6 +5823,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Das Video über Wi-Fi per UDP übertragen, wodurch verlorene Pakete übersprungen werden, statt auf sie zu warten"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "Ans Smartphone senden"
@@ -9029,8 +9045,8 @@ msgstr "Standard"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "Zusätzliche Rauschunterdrückung und Schärfen nur auf das Foto anwenden, nicht auf das Video. Die Aufnahme dauert etwas länger."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "Volle Farben, mit hellerem Text und helleren Linien."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "Volle Qualität"
@@ -13406,6 +13422,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Aktualisiere PyAV in Telescopes Python-Umgebung auf {version} oder neuer und starte Telescope dann neu."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "Volle Farben, mit hellerem Text und helleren Linien."
 
 #~ msgid "Use it"
 #~ msgstr "Verwenden"

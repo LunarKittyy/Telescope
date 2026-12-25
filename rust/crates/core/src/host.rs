@@ -350,6 +350,15 @@ pub enum MotionChoice {
     Off,
 }
 
+/// Whether text and lines get the higher contrast: as the system has it, or picked by the person over it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ContrastChoice {
+    #[default]
+    System,
+    On,
+    Off,
+}
+
 /// The longest wait before a tooltip, in milliseconds (the slider's far end).
 pub const TIP_DELAY_MAX_MS: u32 = 1500;
 
@@ -361,7 +370,7 @@ pub struct Appearance {
     pub text: TextSize,
     pub density: Density,
     /// Full colours at rest, near-white text and lines
-    pub contrast: bool,
+    pub contrast: ContrastChoice,
     pub motion: MotionChoice,
     /// How long the pointer rests before a tooltip shows, in milliseconds
     pub tip_delay_ms: u32,
@@ -371,7 +380,7 @@ pub struct Appearance {
 
 impl Default for Appearance {
     fn default() -> Appearance {
-        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: false, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true }
+        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: ContrastChoice::System, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true }
     }
 }
 
@@ -415,7 +424,7 @@ impl Appearance {
         put("corners", self.corners != was.corners, Value::from(match self.corners { Corners::Sharp => "sharp", Corners::Normal => "default", Corners::Round => "round" }));
         put("text", self.text != was.text, Value::from(match self.text { TextSize::Small => "small", TextSize::Normal => "default", TextSize::Large => "large" }));
         put("density", self.density != was.density, Value::from(match self.density { Density::Compact => "compact", Density::Normal => "default", Density::Comfortable => "comfortable" }));
-        put("contrast", self.contrast != was.contrast, Value::from(self.contrast));
+        put("contrast", self.contrast != was.contrast, Value::from(self.contrast == ContrastChoice::On));
         put("motion", self.motion != was.motion, Value::from(match self.motion { MotionChoice::System => "system", MotionChoice::Full => "full", MotionChoice::Reduced => "reduced", MotionChoice::Off => "off" }));
         put("tip_delay_ms", self.tip_delay_ms != was.tip_delay_ms, Value::from(self.tip_delay_ms));
         put("tip_warm", self.tip_warm != was.tip_warm, Value::from(self.tip_warm));
@@ -430,7 +439,7 @@ impl Appearance {
             corners: match word("corners") { "sharp" => Corners::Sharp, "round" => Corners::Round, _ => Corners::Normal },
             text: match word("text") { "small" => TextSize::Small, "large" => TextSize::Large, _ => TextSize::Normal },
             density: match word("density") { "compact" => Density::Compact, "comfortable" => Density::Comfortable, _ => Density::Normal },
-            contrast: get("contrast") == Some(&Value::Bool(true)),
+            contrast: match get("contrast") { Some(Value::Bool(true)) => ContrastChoice::On, Some(Value::Bool(false)) => ContrastChoice::Off, _ => ContrastChoice::System },
             motion: match word("motion") { "full" => MotionChoice::Full, "reduced" => MotionChoice::Reduced, "off" => MotionChoice::Off, _ => MotionChoice::System },
             tip_delay_ms: get("tip_delay_ms").and_then(Value::as_u64).map_or(500, |ms| ms.min(u64::from(TIP_DELAY_MAX_MS)) as u32),
             tip_warm: get("tip_warm") != Some(&Value::Bool(false)),

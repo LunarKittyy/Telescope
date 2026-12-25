@@ -1313,6 +1313,9 @@ msgstr "需要确认"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -4376,6 +4379,10 @@ msgstr "仅在状态不是“就绪”时需要。"
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "只有在这台电脑上登录的用户才能通过 USB 使用手机。请在那里登录后再试一次。"
 
@@ -5016,6 +5023,9 @@ msgstr "预设"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "点击“背景”中“高质量抠图”下方的“下载”以重试。"
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "请按键"
 
@@ -5098,6 +5108,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "将运行的串流并排或以画中画形式呈现在一个虚拟相机中。"
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "将此串流放入画面。"
@@ -5798,6 +5811,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "通过 UDP 在 Wi-Fi 上发送视频，丢包时直接跳过而非等待重传"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "发送到手机"
@@ -9011,8 +9027,8 @@ msgstr "使用默认"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "仅对照片（而非视频）使用额外的降噪和锐化。拍照耗时将略微增加。"
 
-msgid "Use full colours with brighter text and lines."
-msgstr "使用完整色彩，并让文字和线条更亮。"
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "使用完整质量"
@@ -13377,6 +13393,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "将 Telescope 的 Python 环境中的 PyAV 升级至 {version} 或更新版本，然后重启 Telescope。"
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "使用完整色彩，并让文字和线条更亮。"
 
 #~ msgid "Use it"
 #~ msgstr "使用此版本"

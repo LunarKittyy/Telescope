@@ -1314,6 +1314,9 @@ msgstr "Onay gerekiyor"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -4385,6 +4388,10 @@ msgstr "Sadece durum Hazır olmadığında gerekir."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB üzerinden telefon kullanmaya sadece bu bilgisayarda oturum açmış kişi izinlidir. Orada oturum aç ve yeniden dene."
 
@@ -5025,6 +5032,9 @@ msgstr "Ön ayarlar"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Tekrar denemek için Arka plan içindeki Yüksek kaliteli kırpma altındaki İndir'e bas."
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "Bir tuşa bas"
 
@@ -5107,6 +5117,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Yayınları tek bir sanal kamerada yan yana veya iç içe yerleştir."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "Bu yayını görüntüye ekle."
@@ -5810,6 +5823,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Videoyu Wi-Fi üzerinden, kayıp paketleri beklemek yerine onları atlayan UDP ile gönder"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "Telefona gönder"
@@ -9029,8 +9045,8 @@ msgstr "Varsayılanı kullan"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "Videoda değil, sadece fotoğrafta ek gürültü azaltma ve keskinleştirme kullan. Fotoğrafın çekilmesi biraz daha uzun sürer."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "Daha parlak metin ve çizgilerle tam renkleri kullan."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "Tam kaliteyi kullan"
@@ -13406,6 +13422,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Telescope'un Python ortamındaki PyAV'yi {version} veya daha yeni bir sürüme yükselt, ardından Telescope'u yeniden başlat."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "Daha parlak metin ve çizgilerle tam renkleri kullan."
 
 #~ msgid "Use it"
 #~ msgstr "Bunu kullan"

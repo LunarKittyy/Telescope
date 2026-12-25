@@ -3,12 +3,15 @@
 //! own frame.
 
 use slint_interpreter::ComponentInstance;
+#[cfg(windows)]
+use windows::Win32::Graphics::Dwm::DWMWA_COLOR_DEFAULT;
 
 /// Dresses the frame of a window that was just shown, once the system has made it, and again when the look changes (the look changes).
 pub(crate) fn dress(ui: &ComponentInstance) {
     #[cfg(windows)]
     {
-        let colours = (colour(ui, "chrome"), colour(ui, "ink"));
+        // Windows' contrast themes draw the bar in their own colour, so the text on it is theirs too
+        let colours = if crate::contrast::current() { (Some(DWMWA_COLOR_DEFAULT), Some(DWMWA_COLOR_DEFAULT)) } else { (colour(ui, "chrome"), colour(ui, "ink")) };
         crate::screen::when_made(ui, hwnd_of, move |_, hwnd| windows_frame(hwnd, colours));
     }
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -50,7 +53,7 @@ fn windows_frame(hwnd: isize, (caption, text): (Option<u32>, Option<u32>)) {
     };
     // A dark look gets a dark title bar (it darkens the buttons as well), Light a light one; the caption takes the header bar's colour and the
     // text the bar's ink, both Windows 11 only
-    let dark = caption.is_none_or(|c| (c & 0xff) + (c >> 8 & 0xff) + (c >> 16 & 0xff) < 3 * 128);
+    let dark = caption.is_none_or(|c| c != DWMWA_COLOR_DEFAULT && (c & 0xff) + (c >> 8 & 0xff) + (c >> 16 & 0xff) < 3 * 128);
     set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark));
     if let Some(c) = caption {
         set(DWMWA_CAPTION_COLOR, c);
@@ -59,6 +62,7 @@ fn windows_frame(hwnd: isize, (caption, text): (Option<u32>, Option<u32>)) {
         set(DWMWA_TEXT_COLOR, c);
     }
     set_icons(hwnd);
+    crate::contrast::watch(hwnd);
 }
 
 /// The program's icon, resource 1 (build.rs), at the sizes the title bar and the alt-tab list use. Loaded shared, so the system owns the

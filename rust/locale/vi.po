@@ -1313,6 +1313,9 @@ msgstr "Cần xác nhận"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -4376,6 +4379,10 @@ msgstr "Chỉ cần thiết khi trạng thái không phải là Sẵn sàng."
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "Chỉ người đăng nhập trên máy tính này mới dùng được điện thoại qua USB. Hãy đăng nhập ở đó rồi thử lại."
 
@@ -5016,6 +5023,9 @@ msgstr "Cài đặt sẵn"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Nhấn Tải về dưới mục Tách nền chất lượng cao trong thẻ Nền để thử lại."
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "Nhấn một phím"
 
@@ -5098,6 +5108,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Đặt các luồng phát đang chạy cạnh nhau hoặc lồng vào nhau trên một camera ảo."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "Đưa luồng này vào hình."
@@ -5798,6 +5811,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Gửi video qua Wi-Fi bằng giao thức UDP, bỏ qua các gói tin bị mất thay vì chờ đợi chúng"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "Gửi đến điện thoại"
@@ -9011,8 +9027,8 @@ msgstr "Dùng mặc định"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "Tăng cường giảm nhiễu và tăng độ nét cho riêng ảnh chụp, không áp dụng cho video. Chụp ảnh sẽ mất thêm một chút thời gian."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "Dùng màu đầy đủ với chữ và đường kẻ sáng hơn."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "Dùng chất lượng đầy đủ"
@@ -13377,6 +13393,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Nâng cấp PyAV trong môi trường Python của Telescope lên {version} hoặc mới hơn, sau đó khởi động lại Telescope."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "Dùng màu đầy đủ với chữ và đường kẻ sáng hơn."
 
 #~ msgid "Use it"
 #~ msgstr "Dùng"

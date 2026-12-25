@@ -1314,6 +1314,9 @@ msgstr "पुष्टि आवश्यक है"
 msgid "Connect"
 msgstr ""
 
+msgid "Connect it again or pick something else here."
+msgstr ""
+
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
 msgstr ""
 
@@ -4385,6 +4388,10 @@ msgstr "सिर्फ़ तब ज़रूरी है जब स्थि�
 msgid "Only seen while the border is thicker than 0."
 msgstr ""
 
+#, python-brace-format
+msgid "Only the first {n} cameras get a virtual camera."
+msgstr ""
+
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB से फ़ोन इस्तेमाल करने की अनुमति सिर्फ़ इस कंप्यूटर में साइन-इन व्यक्ति को है. वहाँ साइन इन करके दोबारा कोशिश करें."
 
@@ -5025,6 +5032,9 @@ msgstr "प्रीसेट"
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "फिर कोशिश करने के लिए बैकग्राउंड में हाई क्वालिटी कटआउट के तहत डाउनलोड दबाएं."
 
+msgid "Press Set up to add it."
+msgstr ""
+
 msgid "Press a key"
 msgstr "कोई कुंजी दबाएं"
 
@@ -5107,6 +5117,9 @@ msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "अपनी चलाई जाने वाली स्ट्रीम्स को एक वर्चुअल कैमरे पर अगल-बगल या एक-दूसरे के अंदर रखें."
+
+msgid "Put this one in One picture."
+msgstr ""
 
 msgid "Put this stream in the picture."
 msgstr "इस स्ट्रीम को तस्वीर में रखें."
@@ -5810,6 +5823,9 @@ msgstr ""
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "UDP के साथ Wi-Fi पर वीडियो भेजें, जो खोए हुए पैकेटों का इंतज़ार करने के बजाय उन्हें छोड़ देता है"
+
+msgid "Send this one to other programs or put it in One picture."
+msgstr ""
 
 msgid "Send to phone"
 msgstr "फ़ोन पर भेजें"
@@ -9029,8 +9045,8 @@ msgstr "डिफ़ॉल्ट इस्तेमाल करें"
 msgid "Use extra noise reduction and sharpening on the photo only, not the video. Taking the photo takes a little longer."
 msgstr "वीडियो पर नहीं, सिर्फ़ फ़ोटो पर अतिरिक्त नॉइज़ रिडक्शन और शार्पनेस इस्तेमाल करें. फ़ोटो लेने में थोड़ा ज़्यादा समय लगता है."
 
-msgid "Use full colours with brighter text and lines."
-msgstr "चमकदार टेक्स्ट और लाइनों के साथ पूरे रंग इस्तेमाल करें."
+msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
+msgstr ""
 
 msgid "Use full quality"
 msgstr "पूरी क्वालिटी रखें"
@@ -13406,6 +13422,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Upgrade PyAV in Telescope's Python environment to {version} or newer, then restart Telescope."
 #~ msgstr "Telescope के Python एनवायरमेंट में PyAV को {version} या नए वर्शन में अपग्रेड करें, फिर Telescope को रीस्टार्ट करें."
+
+#~ msgid "Use full colours with brighter text and lines."
+#~ msgstr "चमकदार टेक्स्ट और लाइनों के साथ पूरे रंग इस्तेमाल करें."
 
 #~ msgid "Use it"
 #~ msgstr "इसका इस्तेमाल करें"

@@ -55,6 +55,8 @@ struct Place {
     state: String,
     kind: &'static str,
     problem: String,
+    /// What to do about the problem, where that isn't in it.
+    hint: String,
     can_start: bool,
     can_set_up: bool,
     can_remove: bool,
@@ -797,6 +799,8 @@ impl Window {
             ("state".to_string(), text(place.state)),
             ("kind".to_string(), text(place.kind)),
             ("problem".to_string(), text(place.problem)),
+            ("hint".to_string(), text(place.hint)),
+            ("asks".to_string(), text(if place.can_set_up { crate::extra_cameras::system_asks() } else { String::new() })),
             ("has-thumb".to_string(), SValue::Bool(thumb.is_some())),
             ("thumb".to_string(), SValue::Image(thumb.unwrap_or_default())),
             ("can-start".to_string(), SValue::Bool(place.can_start)),
@@ -845,12 +849,16 @@ impl Window {
         place.can_set_up = !self.slot_is_ready(output);
         place.can_start = there && !place.can_set_up && !place.unused && !s.streams.is_empty();
         place.problem = if !there {
+            place.hint = tr("Connect it again or pick something else here.");
             tr("It isn't connected.")
         } else if let Some(why) = self.state.borrow().banners.start_problem(&place.id) {
             why.to_string()
         } else if place.can_set_up {
+            place.hint = format!("{} {}", tr("Press Set up to add it."), crate::extra_cameras::system_asks());
             tr("This virtual camera isn't set up yet.")
         } else if place.unused {
+            let goes = if self.sender_words().is_some() { tr("Send this one to other programs or put it in One picture.") } else { tr("Put this one in One picture.") };
+            place.hint = format!("{} {goes}", tr("Only the first {n} cameras get a virtual camera.").field("n", MAX_SLOTS));
             tr("Off until you pick where it goes.")
         } else {
             String::new()
@@ -921,7 +929,7 @@ impl Window {
             let Some(SValue::Struct(mut row)) = places.row_data(at) else { return };
             let past = goes_nowhere(at as u32);
             for (field, value) in [("has-thumb", SValue::Bool(true)), ("thumb", SValue::Image(faded(*colour))), ("state", text(tr("{fps} fps").field("fps", 30))),
-                ("kind", text("status_ok")), ("problem", text("")), ("can-start", SValue::Bool(false)), ("can-set-up", SValue::Bool(false)),
+                ("kind", text("status_ok")), ("problem", text("")), ("hint", text("")), ("asks", text("")), ("can-start", SValue::Bool(false)), ("can-set-up", SValue::Bool(false)),
                 ("unused", SValue::Bool(false)), ("sent", SValue::Bool(past && at % 2 == 0)), ("also", SValue::Bool(past && at % 2 == 1))] {
                 row.set_field(field.into(), value);
             }
