@@ -11,7 +11,7 @@ paths-ignore:
   # Somebody else's library, used as released
   - 'site/static/js/three/**'
 
-# Skip CodeQL's internal Rust consistency and telemetry queries; all security queries stay enabled
+# Skip CodeQL's internal Rust consistency, diagnostic and telemetry queries; all 18 security queries stay enabled
 query-filters:
   - exclude:
       id:
@@ -20,4 +20,10 @@ query-filters:
         - rust/diagnostics/ssa-consistency-counts
         - rust/diagnostics/data-flow-consistency-counts
         - rust/diagnostics/type-inference-consistency-counts
-        - rust/summary/nodes-with-type-at-length-limit
+        - rust/diagnostics/unresolved-macro-calls
+        - rust/summary/nodes-at-type-path-length-limit
+        - rust/summary/summary-statistics
+        - rust/summary/reduced-summary-statistics
+        - rust/summary/query-sink-counts
+        - rust/summary/lines-of-code
+        - rust/summary/lines-of-user-code
