@@ -99,6 +99,8 @@ The window doesn't jump when a state changes (streaming starts or stops, a devic
 
 The swap from placeholder to content happens in one frame. There must be no frame where the old thing is gone and the new one isn't there yet (a model cleared then refilled, an `if` that removes one element before another is made, a size that collapses while data loads). Build it so both come from the same state change, by updating a model in place, switching visibility in one property change or holding the reserved height until the new content is laid out. `app/tests/card_stability.rs` steps a card through a state change one loop turn at a time and checks its height only ever goes from the one height to the other.
 
+What is under the pointer never moves unless the person did something. When a banner, a row or a card above it takes or gives up room, its column, page, dialog or open list gives way by the same height, and glides back once the pointer has left (`shell/src/steady.rs`). A banner that comes while the pointer is on the tiles or at the top of the cards stands under the cards instead. If the control does go away, a press in the next 0.4 s does nothing. A plugin has nothing to do for it, except give the rows of its lists a `key` or an `id`.
+
 A column's scrollbar always has its room (`doc.rs`'s gutter is a gap and the 11 px bar, with a settings page's `ScrollPage` the same) and the cards neither move nor narrow when the bar appears. The last column's bar sits in the window's own right margin, flush with the window's edge.
 
 ## Lines
@@ -215,6 +217,8 @@ Every one of these emits `moved` then `released` like a drag and emits neither w
 At rest everything is muted, with the fill and the handle's border in the quietened colour and the handle's inside in the card's (`tolerance`, `edges` and `spill` lie under a heavier veil, `Fills.rest-veil`, since their colours run bright along the whole track). While the slider is grabbed its full colour comes up (handle included) and dims when it is let go. The colour eases up and down (see Motion).
 
 Text over a threshold bar's live fill is `Theme.on(fill)`, held or not. It takes the card colour or the ink, whichever is further from the fill in lightness. A full colour fill under higher contrast never carries light text.
+
+A control may show a pick before its card has answered, but it lets go of it when `Answers.count` moves (or `Answers.quiet` for one that is dragged). So it ends up showing what the card holds, also when the card refused or rounded the value.
 
 ## Shift is finer
 

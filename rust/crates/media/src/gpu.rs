@@ -57,6 +57,12 @@ const KEPT_DOWNLOADS: usize = 8;
 const READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 /// The same for a card that is the processor drawing in software (Windows' WARP, llvmpipe): a heavy shader on a big picture really takes that long there, and the wait only ends so a stream isn't stuck for good.
 const SOFTWARE_READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
+/// How long after the window last asked for a small picture the next ones still come with one.
+#[cfg(not(test))]
+const SMALL_LASTS_NS: u64 = 500_000_000;
+/// Longer than a software card under load takes between two pictures of a test.
+#[cfg(test)]
+const SMALL_LASTS_NS: u64 = 300_000_000_000;
 /// How long one wait on the card lasts before a stop is looked for.
 const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(50);
 /// How many rounds a trial with the person in it takes and the pause between them, near a stream's pace so the card runs as fast as it would for one.
@@ -193,6 +199,9 @@ pub struct Gpu {
     pub adapter_name: String,
     /// Set when the device is lost or wgpu panicked: nothing more goes to this card.
     lost: Arc<AtomicBool>,
+    /// Whether a decoder's picture was taken in on this card before.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    took_in: AtomicBool,
     /// How long a readback waits for the card (READBACK_WAIT, or SOFTWARE_READBACK_WAIT for a software one).
     wait_limit: std::time::Duration,
     #[cfg(test)]
@@ -575,6 +584,8 @@ impl Gpu {
             pack_refused: AtomicBool::new(false),
             adapter_name,
             lost,
+            #[cfg(all(target_os = "linux", ffmpeg))]
+            took_in: AtomicBool::new(false),
             wait_limit,
             #[cfg(test)]
             fault: Mutex::new(None),
@@ -596,6 +607,11 @@ impl Gpu {
     }
 
     fn render_pipeline(&self, label: &str, layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, entries: (&str, &str), target: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+        self.render_pipeline_into(label, layout, module, entries, &[target])
+    }
+
+    fn render_pipeline_into(&self, label: &str, layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, entries: (&str, &str), targets: &[wgpu::TextureFormat]) -> wgpu::RenderPipeline {
+        let targets: Vec<_> = targets.iter().map(|target| Some((*target).into())).collect();
         self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(layout),
@@ -607,7 +623,7 @@ impl Gpu {
                 module,
                 entry_point: Some(entries.1),
                 compilation_options: Default::default(),
-                targets: &[Some(target.into())],
+                targets: &targets,
             }),
             multiview_mask: None,
             cache: None,
@@ -853,7 +869,7 @@ impl Gpu {
     }
 
     /// A texture's bytes, for tests.
-    #[cfg(all(test, target_os = "linux", ffmpeg))]
+    #[cfg(test)]
     pub(crate) fn pixels(&self, texture: &wgpu::Texture) -> Vec<u8> {
         self.download_timed(self.device.create_command_encoder(&Default::default()), &[texture], &[4]).unwrap().0
     }
@@ -901,15 +917,15 @@ impl Gpu {
 
     /// As download_timed, without reusing or keeping the staging buffer afterwards (for one-off latency trials).
     fn download_unkept(&self, enc: wgpu::CommandEncoder, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool) -> Result<(Vec<u8>, u64), String> {
-        self.guarded("reading a picture back", || self.read_back(enc, textures, bpp, cancel, false))
+        self.guarded("reading a picture back", || self.read_back(enc.into(), textures, bpp, cancel, false))
     }
 
     /// As download_timed, giving up with an error as soon as cancel says so (a stop doesn't wait out a card that has stalled).
-    fn download_until(&self, enc: wgpu::CommandEncoder, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool) -> Result<(Vec<u8>, u64), String> {
-        self.guarded("reading a picture back", || self.read_back(enc, textures, bpp, cancel, true))
+    fn download_until(&self, enc: impl Into<Work>, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool) -> Result<(Vec<u8>, u64), String> {
+        self.guarded("reading a picture back", || self.read_back(enc.into(), textures, bpp, cancel, true))
     }
 
-    fn read_back(&self, mut enc: wgpu::CommandEncoder, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool, keep_buf: bool) -> Result<(Vec<u8>, u64), String> {
+    fn read_back(&self, Work { mut enc, decoders }: Work, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool, keep_buf: bool) -> Result<(Vec<u8>, u64), String> {
         let mut offsets = Vec::new();
         let mut size = 0u64;
         for (t, b) in textures.iter().zip(bpp) {
@@ -942,7 +958,7 @@ impl Gpu {
             enc.copy_buffer_to_buffer(&buf, 0, &buf, 0, Some(size));
         }
         let began = monotonic_ns();
-        let index = self.submit([enc.finish()]);
+        let index = self.send_with(enc, decoders)?;
         span("submit", began);
         let began = monotonic_ns();
         let slice = buf.slice(..);
@@ -1028,12 +1044,23 @@ impl Gpu {
 
     /// As lift, with block_chroma reading YUV chroma a sample to its 2 x 2 block as the CPU does, where lift blends it linearly.
     pub fn lift_with(&self, frame: &Frame, block_chroma: bool) -> Result<Held, String> {
-        #[cfg(test)]
-        let _timing = transfers::measurement::time(transfers::measurement::Stage::Lift);
-        self.guarded("putting a picture on the card", || self.lift_unguarded(frame, block_chroma))
+        self.lifted(frame, block_chroma, false)
     }
 
-    fn lift_unguarded(&self, frame: &Frame, block_chroma: bool) -> Result<Held, String> {
+    /// As lift_with, for a picture that goes through steps on the card next: a decoder's is taken in by the submission they go with, and is on the card once that's sent.
+    pub(crate) fn lift_along(&self, frame: &Frame, block_chroma: bool) -> Result<Held, String> {
+        self.lifted(frame, block_chroma, true)
+    }
+
+    fn lifted(&self, frame: &Frame, block_chroma: bool, along: bool) -> Result<Held, String> {
+        #[cfg(test)]
+        let _timing = transfers::measurement::time(transfers::measurement::Stage::Lift);
+        self.guarded("putting a picture on the card", || self.lift_unguarded(frame, block_chroma, along))
+    }
+
+    fn lift_unguarded(&self, frame: &Frame, block_chroma: bool, along: bool) -> Result<Held, String> {
+        #[cfg(not(all(target_os = "linux", ffmpeg)))]
+        let _ = along;
         #[cfg(test)]
         if self.take_fault(|f| matches!(f, Fault::LiftPanic)) {
             panic!("an injected panic while lifting");
@@ -1044,12 +1071,12 @@ impl Gpu {
         if let Some(source) = frame.surface() {
             let (source, way) = unturned(source);
             if let Some(surface) = source.as_any().downcast_ref::<crate::vaapi_import::Surface>() {
-                match self.lift_surface(frame, source.clone(), surface, way, block_chroma) {
+                match self.lift_surface(frame, source.clone(), surface, way, (block_chroma, along)) {
                     Ok(held) => return Ok(held),
                     Err(why) => surface.disable(&why),
                 }
             }
-            return self.lift_unguarded(&frame.materialise(), block_chroma);
+            return self.lift_unguarded(&frame.materialise(), block_chroma, false);
         }
         #[cfg(all(windows, ffmpeg))]
         if let Some(source) = frame.surface() {
@@ -1061,7 +1088,7 @@ impl Gpu {
                     Err(why) => surface.disable(&why),
                 }
             }
-            return self.lift_unguarded(&frame.materialise(), block_chroma);
+            return self.lift_unguarded(&frame.materialise(), block_chroma, false);
         }
         if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Nv12 | PixelFormat::Rgba | PixelFormat::Bgra) {
             return Err(format!("{:?} frames can't go on the card", frame.format));
@@ -1086,7 +1113,7 @@ impl Gpu {
             }
         })?;
         span("upload", began);
-        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new() })
+        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new(), small: Shrunk::default() })
     }
 
     /// A decoder's NV12 picture as I420 planes of the camera's encoding and this size, recorded on enc. `read` says how it's encoded and turned.
@@ -1101,30 +1128,30 @@ impl Gpu {
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: telescope_core::orientation::Orientation, block_chroma: bool) -> Result<Held, String> {
+    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: telescope_core::orientation::Orientation, (block_chroma, along): (bool, bool)) -> Result<Held, String> {
         let planes = surface.import(&self.device, &self.import_capabilities)?;
         let (w, h) = (frame.width, frame.height);
-        let (a, kept_planes, index) = self.scoped(|| -> Result<_, String> {
-            // wgpu refuses one encoder that mixes its own commands with raw ones, so the two barriers get encoders of their own
-            let mut acquire = self.device.create_command_encoder(&Default::default());
-            crate::vaapi_import::Surface::ownership(&self.device, &mut acquire, &planes, true)?;
+        let (enc, a, kept_planes) = self.scoped(|| {
             let mut enc = self.device.create_command_encoder(&Default::default());
             let views = [planes[0].create_view(&Default::default()), planes[1].create_view(&Default::default()), self.blank.clone()];
-            let out = if frame.format == PixelFormat::I420 {
-                (None, Some(self.surface_planes(&mut enc, &planes, (w, h), FROM_NV12 | surface.colour() | way.bits() << TURNED_SHIFT)))
+            if frame.format == PixelFormat::I420 {
+                let i420 = self.surface_planes(&mut enc, &planes, (w, h), FROM_NV12 | surface.colour() | way.bits() << TURNED_SHIFT);
+                (enc, None, Some(i420))
             } else {
                 let a = self.texture(w, h, WORK);
                 self.convert_pass_encoded(&mut enc, &views, Mode::Nv12, &a, 1, (w, h), block_chroma, surface.colour());
-                (Some(a), None)
-            };
-            let mut release = self.device.create_command_encoder(&Default::default());
-            crate::vaapi_import::Surface::ownership(&self.device, &mut release, &planes, false)?;
-            let index = self.submit([acquire.finish(), enc.finish(), release.finish()]);
-            // Keep both the decoder's AVFrame and its imported images until the conversion submission has finished.
-            self.queue.on_submitted_work_done(move || drop((source, planes)));
-            Ok((out.0, out.1, index))
-        })??;
-        Ok(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: Some(index), decoders: Vec::new(), reads: Vec::new() })
+                (enc, Some(a), None)
+            }
+        })?;
+        let mut held = Held { enc, a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: vec![(source, planes)], reads: Vec::new(), small: Shrunk::default() };
+        // The first one goes by itself, so a card that can't take the decoder's pictures in shows it here and not as a step that failed
+        if !along || !self.took_in.swap(true, Ordering::Relaxed) {
+            if let Err(why) = self.send_decoders(&mut held) {
+                self.took_in.store(false, Ordering::Relaxed);
+                return Err(why);
+            }
+        }
+        Ok(held)
     }
 
     /// Ensures held.a holds the current picture as RGBA, converting from held.planes on demand.
@@ -1182,7 +1209,18 @@ impl Gpu {
             self.queue.on_submitted_work_done(move || drop((source, imported)));
             Ok(out)
         })??;
-        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new() }))
+        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new(), small: Shrunk::default() }))
+    }
+
+    /// An RGBA picture's I420 planes.
+    fn planes_of(&self, enc: &mut wgpu::CommandEncoder, rgba: &wgpu::Texture) -> [wgpu::Texture; 3] {
+        let (w, h) = (rgba.width(), rgba.height());
+        let views = [rgba.create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
+        [(Mode::ToY, w, h), (Mode::ToU, chroma(w), chroma(h)), (Mode::ToV, chroma(w), chroma(h))].map(|(mode, across, down)| {
+            let plane = self.texture(across, down, wgpu::TextureFormat::R8Unorm);
+            self.convert_pass(enc, &views, mode, &plane, 1, (w, h));
+            plane
+        })
     }
 
     /// One shader step on the held picture. Nothing runs yet; land sends it all to the card in one go.
@@ -1289,7 +1327,6 @@ impl Gpu {
         let _timing = transfers::measurement::time(transfers::measurement::Stage::Land);
         self.card_ok()?;
         held.usable()?;
-        self.send_decoders(held)?;
         let (w, h) = (held.width, held.height);
         let rgba = if held.format == PixelFormat::I420 && held.planes.is_some() {
             None
@@ -1297,6 +1334,7 @@ impl Gpu {
             Some(self.ensure_rgba(held))
         };
         let mut enc = std::mem::replace(&mut held.enc, self.device.create_command_encoder(&Default::default()));
+        let decoders = std::mem::take(&mut held.decoders);
         let mut targets = Vec::new();
         let mut target = |width: u32, height: u32, format: wgpu::TextureFormat| {
             let t = self.texture(width, height, format);
@@ -1306,31 +1344,27 @@ impl Gpu {
         let (out, waited) = match held.format {
             PixelFormat::I420 if held.planes.is_some() => {
                 let [y, u, v] = held.planes.clone().unwrap();
-                self.download_until(enc, &[&y, &u, &v], &[1, 1, 1], cancel)?
+                self.download_until(Work { enc, decoders }, &[&y, &u, &v], &[1, 1, 1], cancel)?
             }
             PixelFormat::I420 => {
-                let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
-                let (y, u, v) = (target(w, h, wgpu::TextureFormat::R8Unorm), target(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm),
-                                 target(chroma(w), chroma(h), wgpu::TextureFormat::R8Unorm));
-                self.convert_pass(&mut enc, &work, Mode::ToY, &y, 1, (w, h));
-                self.convert_pass(&mut enc, &work, Mode::ToU, &u, 1, (w, h));
-                self.convert_pass(&mut enc, &work, Mode::ToV, &v, 1, (w, h));
-                self.download_until(enc, &[&y, &u, &v], &[1, 1, 1], cancel)?
+                let planes = self.planes_of(&mut enc, rgba.as_ref().unwrap());
+                targets.extend(planes.iter().cloned());
+                self.download_until(Work { enc, decoders }, &planes.each_ref(), &[1, 1, 1], cancel)?
             }
             PixelFormat::Nv12 => {
                 let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
                 let (y, uv) = (target(w, h, wgpu::TextureFormat::R8Unorm), target(chroma(w), chroma(h), wgpu::TextureFormat::Rg8Unorm));
                 self.convert_pass(&mut enc, &work, Mode::ToY, &y, 1, (w, h));
                 self.convert_pass(&mut enc, &work, Mode::ToUv, &uv, 1, (w, h));
-                self.download_until(enc, &[&y, &uv], &[1, 2], cancel)?
+                self.download_until(Work { enc, decoders }, &[&y, &uv], &[1, 2], cancel)?
             }
             PixelFormat::Bgra => {
                 let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
                 let t = target(w, h, wgpu::TextureFormat::Bgra8Unorm);
                 self.convert_pass(&mut enc, &work, Mode::Rgba, &t, 1, (w, h));
-                self.download_until(enc, &[&t], &[4], cancel)?
+                self.download_until(Work { enc, decoders }, &[&t], &[4], cancel)?
             }
-            _ => self.download_until(enc, &[rgba.as_ref().unwrap()], &[4], cancel)?,
+            _ => self.download_until(Work { enc, decoders }, &[rgba.as_ref().unwrap()], &[4], cancel)?,
         };
         held.waited_ns += waited;
         self.give_back(targets);
@@ -1346,7 +1380,6 @@ impl Gpu {
         self.guarded("reading a small picture back", || {
             self.card_ok()?;
             held.usable()?;
-            self.send_decoders(held)?;
             let (w, h) = (held.width, held.height);
             let (sw, sh) = size;
             // One output pixel averages a grid of this many samples a side, enough to cover the source pixels it stands for
@@ -1388,7 +1421,8 @@ impl Gpu {
                     return Ok(None);
                 }
             }
-            let read = self.download_until(enc, &[&planes[0], &planes[1], &planes[2]], &[1, 1, 1], cancel);
+            let decoders = std::mem::take(&mut held.decoders);
+            let read = self.download_until(Work { enc, decoders }, &[&planes[0], &planes[1], &planes[2]], &[1, 1, 1], cancel);
             targets.extend(planes);
             self.give_back(targets);
             let (out, waited) = read?;
@@ -1401,7 +1435,7 @@ impl Gpu {
     }
 
     /// Submit the recorded steps without copying any pixels to RAM, after the pipeline's own last submission has finished.
-    pub(crate) fn submit_held(&self, held: &mut Held, pacing: &mut Pacing, cancel: &dyn Fn() -> bool) -> Result<(), String> {
+    pub(crate) fn submit_held(self: &Arc<Self>, held: &mut Held, pacing: &mut Pacing, wish: &Arc<Wish>, cancel: &dyn Fn() -> bool) -> Result<(), String> {
         self.guarded("submitting a card picture", || {
             held.usable()?;
             // Wait for this pipeline's previous picture before queuing more work; other streams on the card have their own
@@ -1414,28 +1448,50 @@ impl Gpu {
                 pacing.0 = Some((self.serial, index));
                 return Ok(());
             }
+            self.scoped(|| self.draw_small(held, wish))?;
             let index = self.send(held)?;
             pacing.0 = Some((self.serial, index));
             Ok(())
         })
     }
 
-    fn paint_held(&self, picture: &Shown, (width, height): (u32, u32), target: &wgpu::Texture) -> Result<(), String> {
+    fn paint_held(&self, picture: &Shown, size: (u32, u32), target: &wgpu::Texture) -> Result<(), String> {
         self.guarded("painting a card picture", || self.scoped(|| {
             let mut enc = self.device.create_command_encoder(&Default::default());
-            let taps = width.div_ceil(target.width()).max(height.div_ceil(target.height())).clamp(1, 8);
-            match picture {
-                Shown::Rgba(tex) => {
-                    let views = [tex.create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
-                    self.convert_pass(&mut enc, &views, Mode::Rgba, target, taps, (width, height));
-                }
-                Shown::Planes(planes, block_chroma) => {
-                    let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
-                    self.convert_pass_with(&mut enc, &views, Mode::I420, target, taps, (width, height), *block_chroma);
-                }
-            }
+            self.paint_into(&mut enc, picture, size, target);
             self.submit([enc.finish()]);
         }))
+    }
+
+    fn paint_into(&self, enc: &mut wgpu::CommandEncoder, picture: &Shown, size: (u32, u32), target: &wgpu::Texture) {
+        match picture {
+            Shown::Rgba(tex) => {
+                let views = [tex.create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
+                self.convert_pass(enc, &views, Mode::Rgba, target, taps_for(size, target), size);
+            }
+            Shown::Planes(planes, block_chroma) => {
+                let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
+                self.convert_pass_with(enc, &views, Mode::I420, target, taps_for(size, target), size, *block_chroma);
+            }
+        }
+    }
+
+    /// Room for the window's small picture of a stream's next one, while a preview has asked for it lately.
+    fn small(self: &Arc<Self>, wish: &Wish) -> Option<Arc<Small>> {
+        wish.size().map(|(w, h)| Arc::new(Small { gpu: self.clone(), texture: self.texture(w, h, WORK) }))
+    }
+
+    /// Records the window's small picture of a held one, if a preview of its stream wants any.
+    fn draw_small(self: &Arc<Self>, held: &mut Held, wish: &Arc<Wish>) {
+        held.small = Shrunk { wish: wish.clone(), picture: None };
+        let picture = match (&held.planes, &held.a) {
+            (Some(planes), _) => Shown::Planes(planes.clone(), held.block_chroma),
+            (None, Some(a)) => Shown::Rgba(a.clone()),
+            (None, None) => return,
+        };
+        let Some(small) = self.small(wish) else { return };
+        self.paint_into(&mut held.enc, &picture, (held.width, held.height), &small.texture);
+        held.small.picture = Some(small);
     }
 
     /// Done with a held picture: its textures go back for the next frame.
@@ -1618,14 +1674,20 @@ fn device_removed(_device: &wgpu::Device) -> Option<String> {
 }
 
 fn draw(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: &[&wgpu::BindGroup], view: &wgpu::TextureView) {
+    draw_into(enc, pipeline, binds, &[view]);
+}
+
+/// The same into several pictures of one size at once.
+fn draw_into(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: &[&wgpu::BindGroup], views: &[&wgpu::TextureView]) {
+    let targets: Vec<_> = views.iter().map(|view| Some(wgpu::RenderPassColorAttachment {
+        view,
+        depth_slice: None,
+        resolve_target: None,
+        ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+    })).collect();
     let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: None,
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view,
-            depth_slice: None,
-            resolve_target: None,
-            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
-        })],
+        color_attachments: &targets,
         depth_stencil_attachment: None,
         timestamp_writes: None,
         occlusion_query_set: None,
@@ -1636,6 +1698,18 @@ fn draw(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: 
         pass.set_bind_group(i as u32, *b, &[]);
     }
     pass.draw(0..3, 0..1);
+}
+
+/// What is recorded for one submission, with the decoders' pictures it reads where they are.
+struct Work {
+    enc: wgpu::CommandEncoder,
+    decoders: Vec<compose::InPlace>,
+}
+
+impl From<wgpu::CommandEncoder> for Work {
+    fn from(enc: wgpu::CommandEncoder) -> Work {
+        Work { enc, decoders: Vec::new() }
+    }
 }
 
 /// A shader step and what it became on the card, built the first time it runs.
@@ -1691,6 +1765,8 @@ pub struct Held {
     decoders: Vec<compose::InPlace>,
     /// The other streams' pictures it was laid out from, kept until the card has been told to read them.
     reads: Vec<(String, telescope_core::media::PipelineFrame)>,
+    /// The window's small picture of it, once it's recorded.
+    small: Shrunk,
 }
 
 impl Held {
@@ -1707,6 +1783,68 @@ impl Held {
     pub fn take_waited(&mut self) -> u64 {
         std::mem::take(&mut self.waited_ns)
     }
+}
+
+/// How many samples a side an output pixel takes to cover the pixels it stands for.
+fn taps_for((width, height): (u32, u32), target: &wgpu::Texture) -> u32 {
+    width.div_ceil(target.width()).max(height.div_ceil(target.height())).clamp(1, 8)
+}
+
+/// A picture as small as the window shows it, made along with the big one. Its texture serves another picture once nobody shows this one.
+pub(crate) struct Small {
+    gpu: Arc<Gpu>,
+    texture: wgpu::Texture,
+}
+
+impl Small {
+    fn is(&self, (width, height): (u32, u32)) -> bool {
+        (self.texture.width(), self.texture.height()) == (width, height)
+    }
+}
+
+impl Drop for Small {
+    fn drop(&mut self) {
+        self.gpu.give_back([self.texture.clone()]);
+    }
+}
+
+/// How big a preview wants one stream's pictures: the stream's next ones come with one, drawn in the submission that makes them.
+#[derive(Default)]
+pub(crate) struct Wish(Mutex<Option<Asked>>);
+
+#[derive(Clone, Copy)]
+struct Asked {
+    /// Which preview (CardPreview's number).
+    by: u64,
+    size: (u32, u32),
+    at_ns: u64,
+}
+
+impl Wish {
+    /// The first preview to ask is served until it stops asking. Another one of the same stream draws its own.
+    fn ask(&self, by: u64, size: (u32, u32)) {
+        let mut asked = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if asked.is_none_or(|a| a.by == by || !a.lasts()) {
+            *asked = Some(Asked { by, size, at_ns: monotonic_ns() });
+        }
+    }
+
+    fn size(&self) -> Option<(u32, u32)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).filter(Asked::lasts).map(|a| a.size)
+    }
+}
+
+impl Asked {
+    fn lasts(&self) -> bool {
+        monotonic_ns().saturating_sub(self.at_ns) < SMALL_LASTS_NS
+    }
+}
+
+/// A picture's small one, if it came with any, and where a preview asks for its stream's next ones.
+#[derive(Clone, Default)]
+struct Shrunk {
+    wish: Arc<Wish>,
+    picture: Option<Arc<Small>>,
 }
 
 /// What a submitted card picture paints from: either its RGBA texture or its I420 planes directly.
@@ -1728,6 +1866,7 @@ pub(crate) struct CardFrame {
     /// Only a landing takes this lock; painting uses `shown`, so the window never waits behind a readback.
     held: Mutex<Option<Held>>,
     shown: (Shown, (u32, u32)),
+    small: Shrunk,
     landed: OnceLock<Frame>,
     /// What the card steps began from, only until the picture lands (its last good frame if the landing fails, and the cut-out it carries): a decoder surface in it isn't held longer.
     before: Mutex<Option<Frame>>,
@@ -1761,7 +1900,8 @@ impl CardFrame {
         };
         gpu.give_back(release);
         let size = held.size();
-        Self { gpu, shown: (shown, size), held: Mutex::new(Some(held)), landed: OnceLock::new(), before: Mutex::new(Some(before)), cut_out, stood_in: OnceLock::new(), i420: OnceLock::new(), shape, fallback, failed, balance }
+        let small = std::mem::take(&mut held.small);
+        Self { gpu, shown: (shown, size), small, held: Mutex::new(Some(held)), landed: OnceLock::new(), before: Mutex::new(Some(before)), cut_out, stood_in: OnceLock::new(), i420: OnceLock::new(), shape, fallback, failed, balance }
     }
 
     /// The state a landing in progress leaves the picture in, for tests: what it began from is taken and nothing has landed yet.
@@ -1793,6 +1933,10 @@ impl CardFrame {
             gpu.submit([enc.finish()]);
             planes
         }).clone()
+    }
+
+    fn small(&self) -> &Shrunk {
+        &self.small
     }
 
     fn paint(&self, gpu: &Gpu, target: &wgpu::Texture) -> Option<Result<(), String>> {
@@ -1964,7 +2108,8 @@ struct BlurKit {
     shrink: wgpu::RenderPipeline,
     shrink_planes: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
-    combine: wgpu::RenderPipeline,
+    blur_both: wgpu::RenderPipeline,
+    finish_both: wgpu::RenderPipeline,
     compose: wgpu::RenderPipeline,
 }
 
@@ -1976,21 +2121,22 @@ impl BlurKit {
         });
         let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("blur"), source: wgpu::ShaderSource::Wgsl(BLUR.into()) });
         let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("blur"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
-        let make = |fs: &str, target| gpu.render_pipeline("blur", &pipeline_layout, &module, ("vs_main", fs), target);
+        let make = |fs: &str, targets: &[wgpu::TextureFormat]| gpu.render_pipeline_into("blur", &pipeline_layout, &module, ("vs_main", fs), targets);
         BlurKit {
-            shrink: make("fs_shrink", BLUR_FORMAT),
-            shrink_planes: make("fs_shrink_yuv", BLUR_FORMAT),
-            blur: make("fs_blur", BLUR_FORMAT),
-            combine: make("fs_combine", BLUR_FORMAT),
-            compose: make("fs_composite", wgpu::TextureFormat::R8Unorm),
+            shrink: make("fs_shrink", &[BLUR_FORMAT]),
+            shrink_planes: make("fs_shrink_yuv", &[BLUR_FORMAT]),
+            blur: make("fs_blur", &[BLUR_FORMAT]),
+            blur_both: make("fs_blur_both", &[BLUR_FORMAT; 2]),
+            finish_both: make("fs_finish_both", &[BLUR_FORMAT; 2]),
+            compose: make("fs_composite", &[wgpu::TextureFormat::R8Unorm]),
             layout,
         }
     }
 
-    /// One pass into target; the textures (up to five) are bound in order, what's left over is blank, `edges` is what the person's edge is drawn from, and the settings are the Pass struct in blur.wgsl.
-    fn pass(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, inputs: &[&wgpu::TextureView], edges: Option<&wgpu::TextureView>, target: &wgpu::Texture, settings: Pass) {
+    /// One pass into the targets, of one size; the textures (up to five) are bound in order, what's left over is blank, `edges` is what the person's edge is drawn from, and the settings are the Pass struct in blur.wgsl.
+    fn pass(&self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, inputs: &[&wgpu::TextureView], edges: Option<&wgpu::TextureView>, targets: &[&wgpu::Texture], settings: Pass) {
         let mut bytes = Vec::with_capacity(64);
-        for v in [settings.src.0, settings.src.1, target.width(), target.height(), settings.dir.0, settings.dir.1, settings.chroma.0, settings.chroma.1, settings.taps, settings.weighted] {
+        for v in [settings.src.0, settings.src.1, targets[0].width(), targets[0].height(), settings.dir.0, settings.dir.1, settings.chroma.0, settings.chroma.1, settings.taps, settings.weighted] {
             bytes.extend(v.to_le_bytes());
         }
         bytes.extend((settings.sigma as f32).to_le_bytes());
@@ -2012,7 +2158,8 @@ impl BlurKit {
                 wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(edges.unwrap_or(&gpu.blank_layers)) },
             ],
         });
-        draw(enc, pipeline, &[&bind], &target.create_view(&Default::default()));
+        let views: Vec<_> = targets.iter().map(|t| t.create_view(&Default::default())).collect();
+        draw_into(enc, pipeline, &[&bind], &views.iter().collect::<Vec<_>>());
     }
 }
 
@@ -2295,24 +2442,25 @@ impl ShaderSlot {
         match planes {
             Some(planes) => {
                 let [y, u, v] = planes.each_ref().map(view);
-                kit.pass(gpu, enc, &kit.shrink_planes, &[&y, &u, &v], None, &small, Pass { chroma: (planes[1].width(), planes[1].height()), ..Pass::of(size) });
+                kit.pass(gpu, enc, &kit.shrink_planes, &[&y, &u, &v], None, &[&small], Pass { chroma: (planes[1].width(), planes[1].height()), ..Pass::of(size) });
             }
-            None => kit.pass(gpu, enc, &kit.shrink, &[&view(src.expect("blur without planes needs RGBA source"))], None, &small, Pass::of(size)),
+            None => kit.pass(gpu, enc, &kit.shrink, &[&view(src.expect("blur without planes needs RGBA source"))], None, &[&small], Pass::of(size)),
         }
-        let blur = |dir, weighted| Pass { src: (sw, sh), dir, taps, weighted, sigma, ..Pass::of((sw, sh)) };
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small)], None, &across, blur((1, 0), 0));
-        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], None, &plain, blur((0, 1), 0));
+        let blur = |dir| Pass { src: (sw, sh), dir, taps, sigma, ..Pass::of((sw, sh)) };
         // Weights count only at the size the blur is worked at, whether the step declared them or its CPU half gave them
         let weights = self.step.textures.iter().position(|(n, _)| n == shader::BLUR_WEIGHTS)
             .filter(|&i| (views[i].texture().width(), views[i].texture().height()) == (sw, sh)).map(|i| &views[i]);
         // Where the card found the person itself, its own word for what is room
         let weights = room.or(weights);
-        let Some(weights) = weights else { return Some((view(&plain), view(&plain))) };
-        let total = texture();
-        kit.pass(gpu, enc, &kit.blur, &[&view(&small), weights], None, &across, blur((1, 0), 1));
-        kit.pass(gpu, enc, &kit.blur, &[&view(&across)], None, &total, blur((0, 1), 0));
-        kit.pass(gpu, enc, &kit.combine, &[&view(&plain), &view(&total)], None, &across, Pass::of((sw, sh)));
-        Some((view(&plain), view(&across)))
+        let Some(weights) = weights else {
+            kit.pass(gpu, enc, &kit.blur, &[&view(&small)], None, &[&across], blur((1, 0)));
+            kit.pass(gpu, enc, &kit.blur, &[&view(&across)], None, &[&plain], blur((0, 1)));
+            return Some((view(&plain), view(&plain)));
+        };
+        let (weighted_across, weighted) = (texture(), texture());
+        kit.pass(gpu, enc, &kit.blur_both, &[&view(&small), weights], None, &[&across, &weighted_across], blur((1, 0)));
+        kit.pass(gpu, enc, &kit.finish_both, &[&view(&across), &view(&weighted_across)], None, &[&plain, &weighted], blur((0, 1)));
+        Some((view(&plain), view(&weighted)))
     }
 
     /// The picture's own planes laid over the blur plane by plane where the step's cutout says (shader::BLUR_CUTOUT, nothing where it has none), made as the CPU makes them so what the cutout keeps is the picture's samples untouched; the three planes as textures.
@@ -2323,7 +2471,7 @@ impl ShaderSlot {
         let own = planes.each_ref().map(|t| t.create_view(&Default::default()));
         let out = planes.each_ref().map(|t| gpu.texture(t.width(), t.height(), wgpu::TextureFormat::R8Unorm));
         for (plane, target) in out.iter().enumerate() {
-            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], edges, target, Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), piece, ..Pass::of((target.width(), target.height())) });
+            kit.pass(gpu, enc, &kit.compose, &[&own[0], &own[1], &own[2], room, cutout], edges, &[target], Pass { plane: plane as u32, weighted: u32::from(fit.is_some()), piece, ..Pass::of((target.width(), target.height())) });
         }
         Some(out)
     }
@@ -3197,6 +3345,44 @@ mod tests {
         }
         let whole = gpu.trial_with_person(&yuv_frame(64, 36, |_, _| 100, 128, 128), &PersonCut::default(), &|| false);
         assert_eq!(whole.is_ok_and(|ns| ns > 0), gpu.finds_people() == Some(true));
+    }
+
+    #[test]
+    fn the_small_picture_made_along_is_the_one_the_window_would_paint() {
+        let Some(gpu) = Gpu::shared() else { return };
+        let frame = yuv_frame(640, 360, |x, y| (16 + (x * 7 + y * 3) % 220) as u8, 90, 160);
+        let steps: [&[&str]; 2] = [&[], &[IDENTITY]];
+        for shaders in steps {
+            let made = |wish: &Arc<Wish>| {
+                let mut held = gpu.lift(&frame).unwrap();
+                for wgsl in shaders {
+                    let mut slot = ShaderSlot::new(step(wgsl, json!({})));
+                    slot.prepare(&gpu).unwrap();
+                    gpu.shade(&mut held, &slot, 0.0, None).unwrap();
+                }
+                gpu.submit_held(&mut held, &mut Pacing::default(), wish, &|| false).unwrap();
+                let card = CardFrame::new(gpu.clone(), held, frame.clone(), LandingFailure::Dark, Arc::default(), None);
+                telescope_core::media::PipelineFrame::new(frame.clone(), Some(Arc::new(card)))
+            };
+            let small = |picture: &telescope_core::media::PipelineFrame| later::on_card(picture).unwrap().small().picture.as_ref().map(|s| s.texture.clone());
+            let (shown, hidden) = (Arc::<Wish>::default(), Arc::<Wish>::default());
+            let mut preview = CardPreview::new(gpu.clone(), 64);
+            let first = made(&shown);
+            assert!(small(&first).is_none(), "nobody asked for one");
+            let painted = preview.paint_picture(&first, 160, 90, None).unwrap();
+            let second = made(&shown);
+            let along = small(&second).expect("one of the size asked for");
+            assert_eq!(gpu.pixels(&along), gpu.pixels(&painted), "{shaders:?}");
+            assert_eq!(preview.paint_picture(&second, 160, 90, None).unwrap(), along, "it's shown as it is");
+            assert!(small(&made(&hidden)).is_none(), "a stream nobody looks at draws none");
+            // Another preview of the same stream paints its own, and the first one is still served
+            let mut other = CardPreview::new(gpu.clone(), 64);
+            assert_eq!(other.paint_picture(&second, 80, 45, None).unwrap().width(), 80);
+            assert_eq!(small(&made(&shown)).unwrap().width(), 160);
+            // One that changed its size gets the next picture in it
+            preview.paint_picture(&second, 200, 112, None).unwrap();
+            assert_eq!(small(&made(&shown)).unwrap().width(), 200);
+        }
     }
 
     #[test]

@@ -1499,7 +1499,10 @@ impl Window {
         self.streams.thumbs.borrow_mut().retain(|id, _| ids.contains(id));
         self.streams.thumb_asked.borrow_mut().retain(|id, _| ids.contains(id));
         self.streams.thumb_runs.borrow_mut().retain(|id, _| ids.contains(id));
-        let _ = crate::same::set(&self.ui, "tiles", SValue::Model(ModelRc::new(VecModel::from(rows))));
+        let rows = SValue::Model(ModelRc::new(VecModel::from(rows)));
+        if !crate::same::keyed_rows(&self.ui, "tiles", &rows) {
+            let _ = crate::same::set(&self.ui, "tiles", rows);
+        }
     }
 
     /// _update_thumbnails: each tile gets its stream's newest frame, small, while there are tiles and someone can see them.

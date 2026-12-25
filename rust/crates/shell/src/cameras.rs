@@ -190,7 +190,10 @@ impl Window {
             let rows: Vec<SValue> = self.choices_for(output).into_iter().map(|c| SValue::Struct(Struct::from_iter(look_fields(c.look).into_iter().chain([
                 ("id".to_string(), text(c.id)), ("name".to_string(), text(c.name)), ("detail".to_string(), text(c.detail)), ("why".to_string(), text(c.why)),
             ])))).collect();
-            let _ = self.ui.set_property("camera-choices", SValue::Model(ModelRc::new(VecModel::from(rows))));
+            let rows = SValue::Model(ModelRc::new(VecModel::from(rows)));
+            if !crate::same::keyed_rows(&self.ui, "camera-choices", &rows) {
+                let _ = self.ui.set_property("camera-choices", rows);
+            }
         }
         self.cameras.picking.set(output);
         let _ = crate::same::set(&self.ui, "camera-picking", SValue::Number(output.map_or(-1.0, f64::from)));

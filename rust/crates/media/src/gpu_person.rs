@@ -1,11 +1,12 @@
 //! The person cut out of a picture on the card (shaders/person.wgsl): core::person_net's layers and the fit to the picture's own edges, recorded with the frame's other work, so nothing comes down and the mask is this frame's own.
 
 use super::{chroma, Gpu};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use telescope_core::frame::PersonCut;
 use telescope_core::person_cut::{Area, Closer, View, WayUp, ROUNDS};
-use telescope_core::person_net::{padding, Act, Kind, Net, Runner, HEIGHT, SHAPES, WIDTH};
+use telescope_core::person_net::{padding, Act, At, Kind, Layer, Net, Runner, HEIGHT, SHAPES, WIDTH};
 use telescope_core::person_room::room_size;
 
 const SHADER: &str = include_str!("shaders/person.wgsl");
@@ -40,10 +41,11 @@ pub(super) enum Kit {
 pub(super) struct PersonKit {
     /// The layers in order for each of SHAPES: pipeline, where its settings start, and how many groups to run.
     layers: [Vec<(wgpu::ComputePipeline, u32, [u32; 3])>; SHAPES.len()],
-    before: [wgpu::ComputePipeline; 2],
-    answer: wgpu::ComputePipeline,
+    look: wgpu::ComputePipeline,
+    /// The mask from the answer, and where its settings start.
+    answer: (wgpu::ComputePipeline, u32),
     /// The room's own, and which of them go over the picture at the room's size.
-    learn: [(wgpu::ComputePipeline, Over); 4],
+    learn: [(wgpu::ComputePipeline, Over); 5],
     certain: wgpu::ComputePipeline,
     /// What happens to the mask after the model, in order, each with where its settings start.
     after: Vec<(wgpu::ComputePipeline, u32)>,
@@ -58,7 +60,6 @@ pub(super) struct PersonKit {
 /// What a pipeline goes over.
 #[derive(Clone, Copy)]
 enum Over {
-    View,
     Room,
     Once,
 }
@@ -165,6 +166,31 @@ impl Settings {
     }
 }
 
+/// Room for the sums of every 8 x 8 pixels: less than a sixteenth of the layers' own in each shape.
+fn sums_room(net: &Net) -> usize {
+    net.room / 16
+}
+
+/// Where in data, from `at` on, the layers a Squeeze reads leave the sums of every 8 x 8 pixels, and the Last what its answer comes to.
+fn sums(layers: &[Layer], mut at: usize) -> HashMap<At, usize> {
+    let read = layers.iter().flat_map(|l| match l.kind {
+        Kind::Squeeze { plus, .. } => [Some(l.from), plus],
+        Kind::Last => [Some(l.to), None],
+        _ => [None, None],
+    }).flatten().collect::<HashSet<At>>();
+    layers.iter().filter(|l| read.contains(&l.to)).map(|l| {
+        let stride = match l.kind {
+            Kind::First => 2,
+            Kind::Deep { stride, .. } => stride,
+            _ => 1,
+        };
+        let planes = if l.kind == Kind::Last { 2 } else { l.outs / 4 };
+        let own = at;
+        at += (l.w / stride).div_ceil(8) * (l.h / stride).div_ceil(8) * planes;
+        (l.to, own)
+    }).collect()
+}
+
 fn storage_entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
@@ -224,8 +250,54 @@ fn bytes(values: &[u32]) -> Vec<u8> {
 /// Whether the device was opened with what the shader needs.
 fn able(limits: &wgpu::Limits, net: &Net) -> bool {
     limits.max_storage_buffers_per_shader_stage >= 3 && limits.max_storage_textures_per_shader_stage >= 2 && limits.max_compute_invocations_per_workgroup >= 64
-        && limits.max_compute_workgroup_size_x >= 64 && limits.max_compute_workgroup_size_y >= 8 && limits.max_compute_workgroup_storage_size >= 2048
-        && limits.max_storage_buffer_binding_size as usize >= (net.room + WORK * PIXELS) * 16
+        && limits.max_compute_workgroup_size_x >= 64 && limits.max_compute_workgroup_size_y >= 8 && limits.max_compute_workgroup_storage_size >= 10 << 10
+        && limits.max_storage_buffer_binding_size as usize >= (net.room + WORK * PIXELS + sums_room(net)) * 16
+}
+
+/// Every entry of person.wgsl, the ones that take longest to compile first.
+const ENTRIES: [&str; 22] = ["squeeze", "carry", "deep", "answer", "first", "lines", "look", "last", "point", "certain", "look_round", "put_right", "lines_down", "beside", "light", "same_room", "others", "pull_in", "merge", "mend", "whole_room", "learn"];
+/// How many are compiled side by side.
+const COMPILING: usize = 4;
+
+/// The pipelines of ENTRIES and what they're bound to.
+struct Made {
+    net_layout: wgpu::BindGroupLayout,
+    picture_layout: wgpu::BindGroupLayout,
+    pipelines: HashMap<&'static str, wgpu::ComputePipeline>,
+}
+
+impl Made {
+    fn new(gpu: &Gpu) -> Result<Made, String> {
+        let device = &gpu.device;
+        let net_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("person net"), entries: &[storage_entry(0, false), storage_entry(1, true), settings_entry(2, true)] });
+        let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("person picture"),
+            entries: &[for_compute(super::tex_entry(0)), for_compute(super::tex_entry(1)), for_compute(super::tex_entry(2)), for_compute(super::sampler_entry(3)), storage_entry(4, false), settings_entry(5, false), target_entry(6, wgpu::TextureViewDimension::D2Array), target_entry(7, wgpu::TextureViewDimension::D2)],
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("person"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("person"), bind_group_layouts: &[Some(&net_layout), Some(&picture_layout)], immediate_size: 0 });
+        let make = |entry: &'static str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(entry),
+            layout: Some(&layout),
+            module: &module,
+            entry_point: Some(entry),
+            compilation_options: wgpu::PipelineCompilationOptions { zero_initialize_workgroup_memory: false, ..Default::default() },
+            cache: None,
+        });
+        // Windows' compiler takes over a second for all of them one after the other, and the card's errors only reach the thread that asked
+        let next = AtomicUsize::new(0);
+        let some = || gpu.scoped(|| std::iter::from_fn(|| ENTRIES.get(next.fetch_add(1, Ordering::Relaxed))).map(|&entry| (entry, make(entry))).collect::<Vec<_>>());
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().div_ceil(2)).min(COMPILING);
+        let pipelines = std::thread::scope(|s| {
+            let others: Vec<_> = (1..threads).map(|_| s.spawn(some)).collect();
+            let mut made = some()?;
+            for other in others {
+                made.extend(other.join().map_err(|_| "compiling a shader panicked")??);
+            }
+            Ok::<_, String>(made.into_iter().collect())
+        })?;
+        Ok(Made { net_layout, picture_layout, pipelines })
+    }
 }
 
 impl PersonKit {
@@ -234,41 +306,33 @@ impl PersonKit {
         if gpu.is_software() || !able(&device.limits(), net) {
             return Err("the card has no room for it".into());
         }
-        let net_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("person net"), entries: &[storage_entry(0, false), storage_entry(1, true), settings_entry(2, true)] });
-        let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("person picture"),
-            entries: &[for_compute(super::tex_entry(0)), for_compute(super::tex_entry(1)), for_compute(super::tex_entry(2)), for_compute(super::sampler_entry(3)), storage_entry(4, false), settings_entry(5, false), target_entry(6, wgpu::TextureViewDimension::D2Array), target_entry(7, wgpu::TextureViewDimension::D2)],
-        });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("person"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("person"), bind_group_layouts: &[Some(&net_layout), Some(&picture_layout)], immediate_size: 0 });
-        let make = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some(entry),
-            layout: Some(&layout),
-            module: &module,
-            entry_point: Some(entry),
-            compilation_options: wgpu::PipelineCompilationOptions { zero_initialize_workgroup_memory: false, ..Default::default() },
-            cache: None,
-        });
+        let Made { net_layout, picture_layout, mut pipelines } = Made::new(gpu)?;
+        let mut make = |entry: &str| pipelines.remove(entry).expect("every entry is in ENTRIES and used once");
         let (first, point, deep, squeeze, merge, last) = (make("first"), make("point"), make("deep"), make("squeeze"), make("merge"), make("last"));
         let apart = device.limits().min_uniform_buffer_offset_alignment.max(64);
         let mut settings = Vec::new();
-        let mut shaped = |(w, h): (usize, usize)| net.layers.iter().map(|l| l.shaped(w, h)).map(|l| {
-            let at = settings.len() as u32;
-            let (ins, outs) = ((l.ins / 4) as u32, (l.outs / 4) as u32);
-            let (pipeline, gain, more, act, size, stride, mid) = match l.kind {
-                Kind::First => (&first, None, None, Act::HardSwish, 3, 2, 0),
-                Kind::Point { gain, add, act } => (&point, gain, add, act, 1, 1, 0),
-                Kind::Deep { size, stride, act, add_self } => (&deep, None, add_self.then_some(1), act, size, stride, 0),
-                Kind::Squeeze { plus, mid } => (&squeeze, None, plus, Act::None, 1, 1, mid / 4),
-                Kind::Merge { gain, low } => (&merge, Some(gain), Some(low), Act::Relu, 1, 1, 0),
-                Kind::Last => (&last, None, None, Act::None, 1, 1, 0),
-            };
-            let place = |at: Option<usize>| at.map_or(NONE, |at| at as u32);
-            settings.extend(bytes(&[l.from as u32, l.to as u32, l.weights as u32, place(gain), place(more), act as u32, size as u32, stride as u32, l.w as u32, l.h as u32, ins, outs, mid as u32, padding(size, stride) as u32, 0, 0]));
-            settings.resize(settings.len().next_multiple_of(apart as usize), 0);
-            let groups = if matches!(l.kind, Kind::Squeeze { .. }) { [1, 1, 1] } else { [((l.w / stride) as u32).div_ceil(8), ((l.h / stride) as u32).div_ceil(8), if l.kind == Kind::Last { 1 } else { outs }] };
-            (pipeline.clone(), at, groups)
-        }).collect();
+        let mut shaped = |(w, h): (usize, usize)| {
+            let layers: Vec<Layer> = net.layers.iter().map(|l| l.shaped(w, h)).collect();
+            let left = sums(&layers, net.room + WORK * PIXELS);
+            layers.iter().map(|l| {
+                let at = settings.len() as u32;
+                let (ins, outs) = ((l.ins / 4) as u32, (l.outs / 4) as u32);
+                let (pipeline, gain, more, act, size, stride, mid) = match l.kind {
+                    Kind::First => (&first, None, None, Act::HardSwish, 3, 2, 0),
+                    Kind::Point { gain, add, act } => (&point, gain, add, act, 1, 1, 0),
+                    Kind::Deep { size, stride, act, add_self } => (&deep, None, add_self.then_some(1), act, size, stride, 0),
+                    Kind::Squeeze { plus, mid } => (&squeeze, None, plus.map(|at| left[&at]), Act::None, 1, 1, mid / 4),
+                    Kind::Merge { gain, low } => (&merge, Some(gain), Some(low), Act::Relu, 1, 1, 0),
+                    Kind::Last => (&last, None, None, Act::None, 1, 1, 0),
+                };
+                let place = |at: Option<usize>| at.map_or(NONE, |at| at as u32);
+                let from = if matches!(l.kind, Kind::Squeeze { .. }) { left[&l.from] } else { l.from };
+                settings.extend(bytes(&[from as u32, l.to as u32, l.weights as u32, place(gain), place(more), act as u32, size as u32, stride as u32, l.w as u32, l.h as u32, ins, outs, mid as u32, padding(size, stride) as u32, place(left.get(&l.to).copied()), 0]));
+                settings.resize(settings.len().next_multiple_of(apart as usize), 0);
+                let groups = if matches!(l.kind, Kind::Squeeze { .. }) { [1, 1, 1] } else { [((l.w / stride) as u32).div_ceil(8), ((l.h / stride) as u32).div_ceil(8), if l.kind == Kind::Last { 1 } else { outs }] };
+                (pipeline.clone(), at, groups)
+            }).collect()
+        };
         let layers = SHAPES.map(&mut shaped);
         // Which of the work pictures each round after the model takes the mask from and leaves it in
         let mut turned = |from: usize, to: usize| {
@@ -288,7 +352,7 @@ impl PersonKit {
         let (weights, settings) = (filled("person weights", wgpu::BufferUsages::STORAGE, &weights), filled("person layers", wgpu::BufferUsages::UNIFORM, &settings));
         let data = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("person data"),
-            size: ((net.room + WORK * PIXELS) * 16) as u64,
+            size: ((net.room + WORK * PIXELS + sums_room(net)) * 16) as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
@@ -301,19 +365,18 @@ impl PersonKit {
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &settings, offset: 0, size: std::num::NonZeroU64::new(64) }) },
             ],
         });
-        let (fitted, put_right) = (["means_across", "lines", "lines_across"].map(make), make("put_right"));
+        let (lines, put_right) = (make("lines"), make("put_right"));
         // Each round puts the mask right by the picture's edges and leaves it in the other of two pictures, mend in the first; then the edge itself is drawn
         let [there, back] = turns;
         let turn = |left: usize| if left.is_multiple_of(2) { back } else { there };
-        let mut after = vec![(make("decide"), turn(ROUNDS + 1))];
+        let mut after = Vec::new();
         for left in (1..=ROUNDS).rev() {
-            after.extend(fitted.iter().chain([&put_right]).map(|pipeline| (pipeline.clone(), turn(left))));
+            after.extend([&lines, &put_right].map(|pipeline| (pipeline.clone(), turn(left))));
         }
-        after.push((make("mend"), back));
-        after.extend(fitted.iter().cloned().chain([make("lines_down")]).map(|pipeline| (pipeline, back)));
-        after.insert(after.len() - 4, (make("pull_in"), there));
-        after.extend(["beside", "blocks", "blocks_around", "carry"].map(|entry| (make(entry), back)));
-        Ok(PersonKit { layers, before: ["shrink", "recall"].map(make), answer: make("answer"), learn: [("free", Over::View), ("look_round", Over::Room), ("light", Over::Once), ("learn", Over::Room)].map(|(entry, over)| (make(entry), over)), certain: make("certain"), after, whole_room: make("whole_room"), net_group, picture_layout, data, took: std::time::Duration::ZERO })
+        after.extend([("mend", back), ("pull_in", there)].map(|(entry, turn)| (make(entry), turn)));
+        after.push((lines, back));
+        after.extend(["lines_down", "beside", "carry"].map(|entry| (make(entry), back)));
+        Ok(PersonKit { layers, look: make("look"), answer: (make("answer"), turn(ROUNDS + 1)), learn: [("look_round", Over::Room), ("light", Over::Once), ("others", Over::Room), ("same_room", Over::Once), ("learn", Over::Room)].map(|(entry, over)| (make(entry), over)), certain: make("certain"), after, whole_room: make("whole_room"), net_group, picture_layout, data, took: std::time::Duration::ZERO })
     }
 
     pub(super) fn state(&self, gpu: &Gpu, size: (u32, u32)) -> PersonState {
@@ -400,10 +463,8 @@ impl PersonKit {
             let (across, down) = settings.view.grid;
             pass.set_bind_group(0, &self.net_group, &[0]);
             pass.set_bind_group(1, group, &[]);
-            for pipeline in &self.before {
-                pass.set_pipeline(pipeline);
-                pass.dispatch_workgroups(across as u32 / 8, down as u32 / 8, 1);
-            }
+            pass.set_pipeline(&self.look);
+            pass.dispatch_workgroups(across as u32 / 8, down as u32 / 8, 1);
             let stood = if way % 2 == 1 { (down, across) } else { (across, down) };
             let shape = SHAPES.iter().position(|s| *s == stood).unwrap_or(0);
             for (pipeline, at, [x, y, z]) in self.layers[shape].iter().filter(|_| !state.skipped) {
@@ -413,16 +474,17 @@ impl PersonKit {
             }
             if heard {
                 pass.set_pipeline(&self.certain);
+                pass.set_bind_group(0, &self.net_group, &[self.layers[shape].last().map_or(0, |last| last.1)]);
                 pass.dispatch_workgroups(1, 1, 1);
             }
         }
         let (across, down) = view.grid;
-        pass.set_pipeline(&self.answer);
+        pass.set_pipeline(&self.answer.0);
+        pass.set_bind_group(0, &self.net_group, &[self.answer.1]);
         pass.dispatch_workgroups(across as u32 / 8, down as u32 / 8, 1);
         // The last picture's mask is no word on this one's room
         for (pipeline, over) in self.learn.iter().filter(|_| follows != 2) {
             let (x, y) = match over {
-                Over::View => view.grid,
                 Over::Room => room_size((w, h)),
                 Over::Once => (1, 1),
             };
@@ -558,6 +620,26 @@ mod tests {
         let kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
         let took = gpu.scoped(|| kit.check(&gpu)).unwrap().unwrap();
         eprintln!("{}: {:.2} ms a picture", gpu.adapter_name, took.as_secs_f64() * 1e3);
+    }
+
+    /// Runs on a card that is software too, so the checks on Windows try every entry with its shader compiler.
+    #[test]
+    fn every_entry_compiles() {
+        let Some(gpu) = Gpu::shared().filter(|gpu| able(&gpu.device.limits(), Net::shared())) else { return eprintln!("no graphics card here with the room for it: skipped") };
+        let began = std::time::Instant::now();
+        let made = Made::new(&gpu).unwrap();
+        eprintln!("{}: {} ms", gpu.adapter_name, began.elapsed().as_millis());
+        assert_eq!(made.pipelines.len(), SHADER.matches("@compute").count(), "ENTRIES lacks one");
+    }
+
+    #[test]
+    fn the_sums_of_every_shape_have_room() {
+        let net = Net::shared();
+        for (w, h) in SHAPES {
+            let layers: Vec<Layer> = net.layers.iter().map(|l| l.shaped(w, h)).collect();
+            let last = sums(&layers, 0).values().copied().max().unwrap();
+            assert!(last + 2 * (w / 2).div_ceil(8) * (h / 2).div_ceil(8) <= sums_room(net), "{w} x {h}: {last} of {}", sums_room(net));
+        }
     }
 
     #[test]

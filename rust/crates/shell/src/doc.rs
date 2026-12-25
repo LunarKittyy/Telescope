@@ -114,8 +114,16 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
             "    property <length> extra{c}: col{c}-centers > 0 ? max(0px, max(view-h, col{c}-full) - col{c}-pref) / col{c}-centers : 0px;\n"));
         out.push_str(&format!("    property <length> s{c}: clamp(scroll{c}, 0px, max(0px, col{c}-full - view-h));\n"));
         out.push_str(&format!("    changed col{c}-full => {{ check-bars(); }}\n"));
+        // How far the column has given way so what is under the pointer stays (steady.rs), and whether it is on its way back
+        out.push_str(&format!("    in-out property <bool> glides{c};\n    in-out property <length> hold{c};\n    animate hold{c} {{ duration: glides{c} ? Motion.reflow-close : 0ms; easing: ease-in-out; }}\n"));
     }
     out.push_str("    changed view-h => { check-bars(); }\n    property <bool> bars-checked;\n    Timer { interval: 1ms; running: !root.bars-checked; triggered => { root.check-bars(); root.bars-checked = true; } }\n");
+    // The person scrolls: how far a column has given way becomes part of its scroll, so its top can be reached
+    out.push_str("    public function take-holds() {\n");
+    for c in 0..3 {
+        out.push_str(&format!("        if (hold{c} != 0px) {{ scroll{c} = clamp(s{c} - hold{c}, 0px, max(0px, col{c}-full - view-h)); glides{c} = false; hold{c} = 0px; }}\n"));
+    }
+    out.push_str("    }\n");
     out.push_str("    public function check-bars() {\n");
     for c in 0..3 {
         out.push_str(&format!("        bar{c} = col{c}-full > view-h;\n"));
@@ -136,7 +144,7 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace], edi
     for (i, card) in cards.iter().enumerate() {
         let id = &card.piece.id;
         let column = |m: usize| cols[m].iter().position(|(list, _)| list.contains(&i)).unwrap_or(0);
-        let modes: String = (0..3).map(|m| format!("        if (root.mode == {m}) {{ root.scroll{c} = clamp({id}.y + root.s{c}, 0px, max(0px, root.col{c}-full - root.view-h)); }}\n", c = column(m))).collect();
+        let modes: String = (0..3).map(|m| format!("        if (root.mode == {m}) {{ root.scroll{c} = clamp({id}.y + root.s{c} - root.hold{c}, 0px, max(0px, root.col{c}-full - root.view-h)); }}\n", c = column(m))).collect();
         out.push_str(&format!("    public function show-{id}() {{\n        if ({id}.y >= 0px && {id}.y + {id}.height <= root.view-h) {{ return; }}\n{modes}    }}\n"));
     }
 
@@ -386,7 +394,7 @@ fn card_element(i: usize, card: &CardPlace, cards: &[CardPlace], cols: &[[(Vec<u
     let x = mode_expr(|m| format!("root.c{}x", place(m).0));
     let w = mode_expr(|m| format!("root.card{}w", place(m).0));
     let y = mode_expr(|m| match place(m) {
-        (c, None) => format!("(-root.s{c})"),
+        (c, None) => format!("(root.hold{c} - root.s{c})"),
         (_, Some(prev)) => {
             let p = &cards[prev].piece.id;
             format!("({p}.y + ({p}.visible ? {p}.height + {GAP}px : 0px))")
@@ -416,6 +424,9 @@ export component TelescopeWindow inherits Window {
     in property <bool> streaming;
     in property <bool> start-enabled: true;
     in property <[BannerData]> banners;
+    // Those that came while the pointer was on the tiles or the top of the cards, where a strip more would move or cover it: they stand under the cards
+    in property <[BannerData]> late-banners;
+    out property <length> tiles-top: tiles-row.y;
     // The ones that lie over the preview (PICTURE_BANNERS)
     in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
@@ -564,13 +575,14 @@ export component TelescopeWindow inherits Window {
     in-out property <bool> bar1;
     in-out property <bool> bar2;
     property <length> body-top: 60px + banner-area.preferred-height + tiles-row.preferred-height;
-    property <length> view-h: max(0px, root.height - 40px - body-top - 32px);
+    property <length> view-h: max(0px, root.height - 40px - body-top - 32px - late-banner-area.preferred-height);
     property <length> body-w: max(0px, root.width - {margin_sum}px);
     out property <length> content-height: max(col0-full, max(col1-full, col2-full));
     // False for a card shown on its own (the card scenes), which doesn't fold
     in property <bool> card-folds: true;
     out property <length> view-top: body-top + 16px;
     out property <length> view-height: view-h;
+    out property <length> late-height: late-banner-area.preferred-height;
 
     init => {
         WindowBox.width = self.width;
@@ -753,6 +765,18 @@ const HEADER: &str = r#"
         focus-requested(id) => { root.tile-focus(id); }
         stop-requested(id) => { root.tile-stop(id); }
         layout-picked(i) => { root.tile-layout(i); }
+    }
+    late-banner-area := BannerArea {
+        margin-left: {margin_left}px;
+        x: 0;
+        y: root.height - 40px - 16px - self.height;
+        width: root.width;
+        height: self.preferred-height;
+        cap: banner-area.cap;
+        banners: root.late-banners;
+        action(key, i) => { root.banner-action(key, i); }
+        dismissed(key) => { root.banner-dismissed(key); }
+        closed(key) => { root.banner-closed(key); }
     }
 "#;
 

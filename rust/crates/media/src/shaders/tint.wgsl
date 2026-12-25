@@ -117,7 +117,8 @@ fn fs_shrink(in: VsOut) -> @location(0) vec4<f32> {
             total += w;
         }
     }
-    return vec4<f32>(sum / total, 1.0);
+    // Rounded here, as cards may store a value close to half way as either level
+    return vec4<f32>(round(sum / total * 255.0) / 255.0, 1.0);
 }
 
 // The zebras' and peaking's masks on work (red and green), for a picture that is bigger: they're smoothed up to its size from here

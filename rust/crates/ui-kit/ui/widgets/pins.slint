@@ -109,6 +109,9 @@ export component PinReadout inherits Rectangle {
     out property <length> at: place.value * 1px;
     property <length> drag-x;
     property <bool> here;
+    // A pin that isn't hidden any more says how wide it is, and is placed a step after that, when the others that came back with it have said theirs
+    property <bool> said;
+    property <bool> placed;
     // How wide it would be with everything on it, whether or not the size it was given leaves room for the dim text after the value
     property <length> natural: (pin.icon != "" ? Theme.icon-small + Theme.u(3) : 0px) + val.preferred-width + (pin.sub != "" ? Theme.u(3) + sub-ruler.preferred-width : 0px);
     property <length> plain: natural - (pin.sub != "" ? Theme.u(3) + sub-ruler.preferred-width : 0px);
@@ -116,17 +119,26 @@ export component PinReadout inherits Rectangle {
     property <bool> sub-fits: pin.w + 0.5px >= natural;
     init => {
         here = true;
+        said = pin.state != 2;
+        placed = said;
         root.measured(natural, plain);
     }
     changed natural => { root.measured(natural, plain); }
     changed plain => { root.measured(natural, plain); }
     // A pin that comes back from hidden says how wide it is again: the bar forgets widths while nothing shows, and a row that kept its text has nothing else to report
     property <int> st: pin.state;
-    changed st => { root.measured(natural, plain); }
+    changed st => {
+        root.measured(natural, plain);
+        said = st != 2;
+    }
+    changed said => {
+        place.sync();
+        placed = said;
+    }
     function open-menu() { spot.show({ x: 0px, y: 0px }); }
-    fade := Fade { shown: here && pin.state == 0; }
-    // Folded pins slide into their chip while they fade; a pin that is hidden follows its place at once, so it comes back where it belongs
-    place := Settle { to: (dragging ? drag-x : pin.x) / 1px; snap: dragging || pin.state == 2; }
+    fade := Fade { shown: here && placed && pin.state == 0; }
+    // Folded pins slide into their chip while they fade; a pin that is hidden follows its place at once, and one that comes back is there before it shows
+    place := Settle { to: (dragging ? drag-x : pin.x) / 1px; snap: dragging || pin.state == 2 || !placed; }
     x: round(place.value * 1px / 1phx) * 1phx;
     y: Theme.u(4);
     width: pin.w;

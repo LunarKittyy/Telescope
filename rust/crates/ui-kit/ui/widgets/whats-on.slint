@@ -379,7 +379,7 @@ export component WhatsOn inherits Rectangle {
         MenuAround { pressed => { root.leaving = true; } }
         MenuSurface {
             x: root.absolute-position.x;
-            y: root.absolute-position.y - (root.list-height + Theme.u(5));
+            y: root.absolute-position.y - (root.list-height + Theme.u(5)) + WindowBox.hold;
             width: Theme.u(160);
             height: root.list-height;
             leaving: root.leaving;
@@ -388,6 +388,7 @@ export component WhatsOn inherits Rectangle {
                 height: parent.height;
                 init => { self.focus(); }
                 accessible-role: AccessibleRole.list;
+                accessible-id: "gives-way";
                 accessible-label: @tr("Active cards");
                 accessible-delegate-focus: root.current;
                 // Before a switch that was clicked, which has the focus then

@@ -43,6 +43,8 @@ export global KeyFocus {
 // Goes up when a plugin answers a click with something else than was picked. A control then shows what its card holds, not the pick.
 export global Answers {
     in-out property <int> count;
+    // Goes up once no control has been used for a moment, for the ones that are dragged: they keep the exact place while the card rounds it
+    in-out property <int> quiet;
 }
 
 // A setting an outside caller (the MCP server) just read or changed, by its id ("colour_grading.contrast"). The window fills items

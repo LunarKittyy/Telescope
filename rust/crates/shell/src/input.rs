@@ -6,7 +6,7 @@ use i_slint_core::item_tree::{ItemRc, ParentItemTraversalMode};
 use i_slint_core::items::{Clip, ContextMenu, Flickable, FocusReason, FocusScope, TextInput};
 use i_slint_core::lengths::LogicalRect;
 use i_slint_core::window::WindowInner;
-use slint::winit_030::winit::event::{ElementState, WindowEvent};
+use slint::winit_030::winit::event::{ElementState, TouchPhase, WindowEvent};
 use slint::winit_030::winit::keyboard::{Key, NamedKey};
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, LogicalPosition};
@@ -301,6 +301,7 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
     let weak = ui.as_weak();
     let press = Press::default();
     let cursor = Cell::new(LogicalPosition::default());
+    let refused = Cell::new(false);
     ui.window().on_winit_window_event(move |window, event| {
         if matches!(event, WindowEvent::MouseInput { .. } | WindowEvent::CursorMoved { .. } | WindowEvent::CursorEntered { .. } | WindowEvent::MouseWheel { .. }
             | WindowEvent::KeyboardInput { .. } | WindowEvent::Touch(_) | WindowEvent::Focused(_) | WindowEvent::Resized(_)) {
@@ -308,6 +309,37 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
         }
         if matches!(event, WindowEvent::RedrawRequested) {
             weak.upgrade().iter().for_each(crate::asleep::drawing);
+        }
+        match event {
+            WindowEvent::KeyboardInput { .. } => { weak.upgrade().inspect(|ui| crate::steady::of(ui).acted()); }
+            WindowEvent::Touch(touch) => {
+                let down = matches!(touch.phase, TouchPhase::Started | TouchPhase::Moved);
+                weak.upgrade().inspect(|ui| crate::steady::of(ui).pressed(down));
+            }
+            _ => {}
+        }
+        let steady = weak.upgrade().map(|ui| (crate::steady::of(&ui), ui));
+        if let Some((steady, ui)) = steady.filter(|_| matches!(event, WindowEvent::RedrawRequested | WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. }
+            | WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } | WindowEvent::Resized(_))) {
+            steady.keep(&ui);
+            match event {
+                WindowEvent::CursorMoved { position, .. } => {
+                    let at = position.to_logical::<f32>(window.scale_factor() as f64);
+                    steady.pointer_at(Some(LogicalPosition::new(at.x, at.y)));
+                }
+                WindowEvent::CursorLeft { .. } => {
+                    steady.pointer_at(None);
+                    steady.keep(&ui);
+                }
+                WindowEvent::MouseInput { state: ElementState::Pressed, .. } if steady.refuses() => {
+                    refused.set(true);
+                    return EventResult::PreventDefault;
+                }
+                WindowEvent::MouseInput { state: ElementState::Released, .. } if refused.take() => return EventResult::PreventDefault,
+                WindowEvent::MouseInput { state, .. } => steady.pressed(*state == ElementState::Pressed),
+                WindowEvent::MouseWheel { .. } | WindowEvent::Resized(_) => steady.person_moved(&ui),
+                _ => {}
+            }
         }
         let pointer = match event {
             WindowEvent::MouseInput { state: ElementState::Pressed, .. } => {
@@ -367,6 +399,7 @@ pub fn watch(ui: &ComponentInstance, mut then: impl FnMut(&slint::Window, &Windo
         };
         if pointer.is_some_and(|p| press.seen(p)) {
             end_press(window);
+            weak.upgrade().inspect(|ui| crate::steady::of(ui).pressed(false));
         }
         then(window, event)
     });

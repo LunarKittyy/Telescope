@@ -14,6 +14,7 @@
 //!   telescope-rs effect NAME W H          raw RGBA frames on stdin through a plugin's picture change to stdout, for the site's clips
 //!   telescope-rs camera-wait-screen OUT   the Windows 11 camera's built-in wait screen (build_windows.ps1 builds it into the DLL)
 //!   telescope-rs save-windows             a fresh start's windows, compiled into the ui-kit folder of the package this program is in
+//!   telescope-rs save-windows mine        the main window of this person's next start, for the updater before it restarts into a new version
 //!   telescope-rs build-info               version, build, channel and commit as JSON, for the package checks
 //!   telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...]   the dev desktop, in a profile of its own (dev.rs)
 //!
