@@ -42,14 +42,15 @@ case "$1" in
     if [ -d rust/target/saved-windows ]; then
       (cd rust/target/saved-windows && ls -1t | tail -n +251 | xargs rm -f 2>/dev/null || true)
     fi
-    # Drop orphaned test binaries left behind by older Cargo.lock or Cargo.toml hashes
-    if [ -d rust/target/debug/deps ]; then
-      python3 - "$@" <<'PY'
-import json, os, subprocess, sys
+    # Drop orphaned build directories and test binaries left behind by older Cargo.lock or Cargo.toml hashes
+    python3 - "$@" <<'PY'
+import json, os, shutil, subprocess, sys
 extra = sys.argv[1:]
-active = set()
+active_files = set()
+active_build_dirs = set()
 for cmd in [
     ["cargo", "test", "--workspace", "--locked", "--no-run", "--message-format=json", *extra],
+    ["cargo", "clippy", "--workspace", "--locked", "--all-targets", "--message-format=json", *extra],
     ["cargo", "build", "--workspace", "--locked", "--bin", "telescope-rs", "--message-format=json", *extra],
 ]:
     proc = subprocess.run(cmd, cwd="rust", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
@@ -59,27 +60,56 @@ for cmd in [
         if not line.startswith("{"):
             continue
         msg = json.loads(line)
+        paths = []
         if msg.get("reason") == "compiler-artifact":
-            for f in msg.get("filenames") or []:
-                active.add(os.path.basename(f))
+            paths.extend(msg.get("filenames") or [])
             if msg.get("executable"):
-                active.add(os.path.basename(msg["executable"]))
-keep_ext = (".rlib", ".rmeta", ".so", ".dll", ".dylib", ".lib", ".a", ".d", ".exp", ".ilk")
-removed = 0
-saved = 0
+                paths.append(msg["executable"])
+        elif msg.get("reason") == "build-script-executed":
+            if msg.get("out_dir"):
+                paths.append(msg["out_dir"])
+        for p in paths:
+            norm = p.replace("\\", "/")
+            active_files.add(os.path.basename(norm))
+            marker = "/target/debug/build/"
+            if marker in norm:
+                rel = norm.split(marker, 1)[1].split("/")
+                if len(rel) >= 2:
+                    active_build_dirs.add((rel[0], rel[1]))
+
+# Cargo 1.100+ build/<crate>/<hash> layout
+build_root = "rust/target/debug/build"
+if os.path.isdir(build_root) and len(active_build_dirs) > 100:
+    removed_dirs = 0
+    for crate in os.listdir(build_root):
+        cpath = os.path.join(build_root, crate)
+        if not os.path.isdir(cpath):
+            continue
+        for h in os.listdir(cpath):
+            hpath = os.path.join(cpath, h)
+            if os.path.isdir(hpath) and (crate, h) not in active_build_dirs:
+                shutil.rmtree(hpath, ignore_errors=True)
+                removed_dirs += 1
+    if removed_dirs:
+        print(f"Pruned {removed_dirs} stale build/<crate>/<hash> directories")
+
+# Legacy target/debug/deps layout fallback
 deps = "rust/target/debug/deps"
-for name in os.listdir(deps):
-    if name in active or name.startswith("build_script_") or name.endswith(keep_ext):
-        continue
-    path = os.path.join(deps, name)
-    if os.path.isfile(path) and os.path.getsize(path) > 5 * 1024 * 1024:
-        saved += os.path.getsize(path)
-        os.remove(path)
-        removed += 1
-if removed:
-    print(f"Pruned {removed} stale binaries ({saved / (1024*1024):.1f} MB)")
+if os.path.isdir(deps):
+    keep_ext = (".rlib", ".rmeta", ".so", ".dll", ".dylib", ".lib", ".a", ".d", ".exp", ".ilk")
+    removed = 0
+    saved = 0
+    for name in os.listdir(deps):
+        if name in active_files or name.startswith("build_script_") or name.endswith(keep_ext):
+            continue
+        path = os.path.join(deps, name)
+        if os.path.isfile(path) and os.path.getsize(path) > 5 * 1024 * 1024:
+            saved += os.path.getsize(path)
+            os.remove(path)
+            removed += 1
+    if removed:
+        print(f"Pruned {removed} stale binaries ({saved / (1024*1024):.1f} MB)")
 PY
-    fi
     du -sh rust/target/debug/* 2>/dev/null || true
     ;;
   pack)
