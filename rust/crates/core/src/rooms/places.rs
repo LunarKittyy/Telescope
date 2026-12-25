@@ -15,7 +15,6 @@ pub const BOOKS: Room = Room { id: "books", name: n_("Books"), draw: books };
 pub const WINDOW: Room = Room { id: "window", name: n_("Evening window"), draw: window };
 pub const GARDEN: Room = Room { id: "garden", name: n_("Garden lights"), draw: garden };
 pub const HILLS: Room = Room { id: "hills", name: n_("Dusk"), draw: hills };
-pub const OBSERVATORY: Room = Room { id: "observatory", name: n_("Observatory"), draw: observatory };
 pub const MOON_LAMP: Room = Room { id: "moon_lamp", name: n_("Moon lamp"), draw: moon_lamp };
 pub const LILAC: Room = Room { id: "lilac", name: n_("Lilac paper"), draw: lilac };
 
@@ -184,41 +183,6 @@ fn hills(c: &mut Canvas) {
         c.lay(&[fill(at.round(&points), rgb(hex))], blur, 1.0);
         c.haze((3.0, y + 0.3), (7.0, 0.9), 0xf0ae90, 0.22 - 0.05 * i);
     }
-}
-
-/// Under the dome, its slit open on the night.
-fn observatory(c: &mut Canvas) {
-    c.sky(&[(0.0, 0x20283f), (9.0, 0x171b2b)]);
-    let at = c.at;
-    let mut ribs = Vec::new();
-    for i in 0..9 {
-        let x = -1.0 + i as f32 * 2.25;
-        ribs.push(pen(at.line(&[(x, 9.5), (mix(x, 8.0, 0.1), 5.0), (mix(x, 8.0, 0.36), 1.6), (mix(x, 8.0, 0.75), -0.6)]), rgb(0x2a334d), 0.17 * at.k));
-    }
-    for y in [2.2, 5.4] {
-        ribs.push(pen(at.line(&[(-1.0, y + 0.9), (4.0, y + 0.12), (8.0, y - 0.1), (12.0, y + 0.12), (17.0, y + 0.9)]), rgb(0x262f47), 0.13 * at.k));
-    }
-    c.lay(&ribs, 0.17, 1.0);
-    // The slit, to the right of the middle
-    let slit = |grow: f32| at.round(&[(9.7 - grow, -0.9), (9.9 - grow, 1.4), (10.5 - grow, 4.6 + grow), (11.9 + grow, 4.8 + grow), (12.0 + grow, 1.6), (11.6 + grow, -0.9)]);
-    c.lay(&[fill(slit(0.22), rgb(0x465274))], 0.1, 1.0);
-    c.lay(&[fill(slit(0.0), rgb(0x3d5a94))], 0.1, 1.0);
-    let mut stars = Vec::new();
-    for i in 0..11u32 {
-        let y = 0.15 + 0.38 * i as f32;
-        let r = mix(0.035, 0.08, chance(i, 63));
-        stars.push(fill(at.oval((10.15 + 0.1 * y + 1.3 * ((i as f32 * 0.618).fract()), y), r, r), rgb(0xe8eeff).alpha(0.85)));
-    }
-    c.lay(&stars, 0.028, 1.2);
-    c.glow((10.9, 2.4), (3.2, 4.0), 0x6f8fd0, 0.2);
-    // The telescope on its pillar, looking out
-    let scope = at.part(13.4, 6.3, 1.0, -58.0);
-    c.lay(&[fill(at.poly(&[(12.9, 6.4), (13.9, 6.4), (14.3, 10.0), (12.5, 10.0)]), rgb(0x141826)), fill(scope.slab((-1.9, -0.55), (4.6, 1.1), 0.1), rgb(0x54608a)),
-        fill(scope.slab((-1.9, 0.1), (4.6, 0.45), 0.1), rgb(0x3a4468)), fill(scope.slab((2.2, -0.68), (0.6, 1.36), 0.1), rgb(0x66739e)), fill(scope.slab((-2.4, -0.3), (0.7, 0.6), 0.1), rgb(0x232a40))], 0.15, 1.0);
-    // A desk lamp down on the left keeps the log readable
-    c.glow((1.4, 6.9), (4.4, 3.0), 0xff8a4a, 0.3);
-    c.lay(&[slab(at, -0.6, 7.7, 5.0, 1.8, 0x33262a), slab(at, 1.33, 6.8, 0.14, 1.0, 0x241c24), slab(at, 1.0, 7.58, 0.8, 0.14, 0x241c24), slab(at, 2.5, 7.45, 1.3, 0.26, 0x7d6a58)], 0.12, 1.0);
-    c.lay(&[fill(at.poly(&[(1.0, 6.3), (1.8, 6.3), (2.25, 6.95), (0.55, 6.95)]), rgb(0xffb778))], 0.11, 1.3);
 }
 
 /// A dark room with a moon to see by.

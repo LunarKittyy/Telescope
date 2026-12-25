@@ -14,8 +14,7 @@ pub const SUNFLOWERS: Room = Room { id: "sunflowers", name: n_("Sunflowers"), dr
 pub const GREENHOUSE: Room = Room { id: "greenhouse", name: n_("Greenhouse"), draw: greenhouse };
 pub const NORTHERN_LIGHTS: Room = Room { id: "northern_lights", name: n_("Northern lights"), draw: northern_lights };
 pub const BLUE_HOUR: Room = Room { id: "blue_hour", name: n_("Blue hour"), draw: blue_hour };
-pub const DOME: Room = Room { id: "dome", name: n_("Observatory"), draw: |c| dome(c, false) };
-pub const DOME_TUBE: Room = Room { id: "dome_tube", name: n_("Observatory"), draw: |c| dome(c, true) };
+pub const OBSERVATORY: Room = Room { id: "observatory", name: n_("Observatory"), draw: dome };
 pub const BLOSSOM: Room = Room { id: "blossom", name: n_("Blossom"), draw: blossom };
 pub const WHITE_ROOM: Room = Room { id: "white_room", name: n_("White room"), draw: white_room };
 pub const RAIN: Room = Room { id: "rain", name: n_("Rainy window"), draw: rain };
@@ -242,7 +241,7 @@ fn blue_hour(c: &mut Canvas) {
 }
 
 /// The dome from outside, open and awake.
-fn dome(c: &mut Canvas, tube: bool) {
+fn dome(c: &mut Canvas) {
     c.sky(&[(0.0, 0x0e1c46), (3.0, 0x183468), (5.6, 0x32568f), (7.2, 0x6484b4), (9.0, 0x6484b4)]);
     let at = c.at;
     // The Milky Way from corner to corner, behind the dome
@@ -262,7 +261,7 @@ fn dome(c: &mut Canvas, tube: bool) {
     let (x, y) = (13.0, 4.75);
     c.glow((x - 0.6, y - 0.6), (4.2, 3.4), 0xffb070, 0.1);
     c.lay(&[slab(at, x - 2.3, y - 0.05, 4.6, 2.2, 0x8f97c4), slab(at, x + 0.7, y, 1.6, 2.2, 0x5f689c)], 0.08, 1.0);
-    dome_shell(c, (x, y), tube);
+    dome_shell(c, (x, y));
     c.lay(&[slab(at, x - 1.75, y + 0.95, 0.62, 1.2, 0xffc98a)], 0.07, 1.1);
     let trees: Vec<Shape> = (0..7u32).map(|i| { let (tx, t) = (0.2 + 0.75 * i as f32, mix(0.9, 1.7, chance(i, 147))); fill(at.poly(&[(tx, 8.2 - t), (tx + 0.5, 8.6), (tx - 0.5, 8.6)]), rgb(0x132248)) }).collect();
     c.lay(&trees, 0.1, 1.0);
@@ -270,7 +269,7 @@ fn dome(c: &mut Canvas, tube: bool) {
 }
 
 /// The dome itself, flat pictures of one round thing: `on` is a place on it, at a distance from its middle, this many degrees up along the slit and to one side of the slit's middle.
-fn dome_shell(c: &mut Canvas, (x, y): (f32, f32), tube: bool) {
+fn dome_shell(c: &mut Canvas, (x, y): (f32, f32)) {
     const ROUND: f32 = 2.55;
     /// Half the slit.
     const WIDE: f32 = 0.56;
@@ -294,24 +293,6 @@ fn dome_shell(c: &mut Canvas, (x, y): (f32, f32), tube: bool) {
     c.lay(&[fill(at.poly(&bright), rgb(0xffd596))], 0.26, 1.1);
     let thick: Vec<_> = edge(ROUND, away, low, 90.0 - over).chain(edge(ROUND * 0.93, away, 90.0 - over, low)).collect();
     c.lay(&[fill(at.poly(&thick), rgb(0x9c6656))], 0.05, 1.0);
-    // The tube turns about the middle of the dome and looks out of the middle of the slit
-    let up = 50f32.to_radians();
-    let (ahead, high, to_us) = (up.cos() * sin, up.sin(), up.cos() * cos);
-    let flat = ahead.hypot(high);
-    let along = at.part(x, y, 1.0, (-high).atan2(ahead).to_degrees());
-    let round_tube = |from: f32, to: f32, r: f32, light: Light| {
-        let (from, to) = (from * flat, to * flat);
-        // Across it from the side the light is on, as a round thing takes it
-        let mut out = vec![fill(along.poly(&[(from, -r), (to, -r), (to, r), (from, r)]), light.on(rgb(0x7f72cc)))];
-        for (a, b, hex) in [(-1.0, -0.72, 0x9488dc), (-0.72, -0.34, 0xb0a4f0), (-0.34, 0.1, 0x9d8fe8), (0.45, 0.76, 0x6658ac), (0.76, 1.0, 0x4e4389)] {
-            out.push(fill(along.poly(&[(from, a * r), (to, a * r), (to, b * r), (from, b * r)]), light.on(rgb(hex))));
-        }
-        out
-    };
-    let ring = |far: f32, r: f32, hex: u32| fill(along.oval((far * flat, 0.0), r * to_us, r), rgb(hex));
-    if tube {
-        c.lay(&round_tube(0.2, ROUND * 1.02, 0.31, Light([1.0, 0.88, 0.96])), 0.05, 1.0);
-    }
     let arch = |side: f32, from: f32, to: f32| edge(ROUND, side, from, to).chain(edge(ROUND * 1.045, side, to, from)).collect::<Vec<_>>();
     // The arches along the slit run on over the back of the dome
     let (left_arch, right_arch) = (rgb(0xeef0fb), rgb(0x7f88b8));
@@ -329,24 +310,13 @@ fn dome_shell(c: &mut Canvas, (x, y): (f32, f32), tube: bool) {
     c.lay(&[pen(at.line(&line), rgb(0x99a2cb), 0.05 * at.k)], 0.05, 1.0);
     c.lit((x + 2.4, y + 0.4), (2.1, 3.4), [0.4, 0.44, 0.6]);
     c.lay(&[fill(at.poly(&arch(away, low - 2.0, 94.0)), left_arch), fill(at.poly(&arch(near, low - 2.0, 101.0)), right_arch)], 0.045, 1.0);
-    if tube {
-        // What is out in the night: the tube, a wider end that keeps the dew off, and its glass
-        let night = Light([0.92, 0.92, 1.0]);
-        let mut out = round_tube(ROUND * 0.99, ROUND * 1.28, 0.31, night);
-        out.push(ring(ROUND * 1.2, 0.37, 0x4e4389));
-        out.extend(round_tube(ROUND * 1.2, ROUND * 1.42, 0.37, night));
-        out.extend([ring(ROUND * 1.42, 0.37, 0xb9aef2), ring(ROUND * 1.42, 0.31, 0x1e2348), ring(ROUND * 1.41, 0.24, 0x4a68b0)]);
-        out.push(fill(along.oval((ROUND * 1.42 * flat, -0.1), 0.05, 0.07), rgb(0xcfe0ff).alpha(0.8)));
-        c.lay(&out, 0.045, 1.0);
-    } else {
-        // What gets out of it hangs in the air for a bit
-        c.add(|u, v| {
-            let (dx, dy) = (u - (x - 0.75), y - 1.9 - v);
-            let wide = 0.5 + 0.28 * dy.max(0.0);
-            let much = 0.07 * ease(dy / 0.9 + 0.5) * (-dy.max(0.0) / 1.0).exp() * (-((dx + 0.36 * dy) / wide).powi(2)).exp();
-            [much, much * 0.58, much * 0.34]
-        });
-    }
+    // What gets out of it hangs in the air for a bit
+    c.add(|u, v| {
+        let (dx, dy) = (u - (x - 0.75), y - 1.9 - v);
+        let wide = 0.5 + 0.28 * dy.max(0.0);
+        let much = 0.07 * ease(dy / 0.9 + 0.5) * (-dy.max(0.0) / 1.0).exp() * (-((dx + 0.36 * dy) / wide).powi(2)).exp();
+        [much, much * 0.58, much * 0.34]
+    });
     c.lay(&[slab(at, x - 2.75, y - 0.12, 5.5, 0.26, 0x7078ab)], 0.07, 1.0);
 }
 

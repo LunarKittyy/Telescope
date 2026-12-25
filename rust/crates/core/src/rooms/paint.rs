@@ -144,7 +144,7 @@ impl Canvas {
 }
 
 /// A running mean along the rows and then the columns; three of them are close to a round blur.
-fn smear(layer: &mut Vec<[f32; 4]>, w: usize, h: usize, radius: f32) {
+fn smear(layer: &mut [[f32; 4]], w: usize, h: usize, radius: f32) {
     let r = (radius * 0.98).round() as i64;
     if r < 1 {
         return;

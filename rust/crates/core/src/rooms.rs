@@ -14,14 +14,10 @@ pub struct Room {
     draw: fn(&mut paint::Canvas),
 }
 
-pub const ROOMS: [Room; 8] = [
-    places::DAYLIGHT, places::BOOKS, places::WINDOW, places::GARDEN, places::HILLS, places::OBSERVATORY, places::MOON_LAMP, places::LILAC,
-];
-
-/// Drafts to choose from.
-pub const MORE: [Room; 12] = [
-    colours::RED_LIGHT, colours::AUTUMN, colours::SUNFLOWERS, colours::GREENHOUSE, colours::NORTHERN_LIGHTS, colours::BLUE_HOUR, colours::DOME, colours::DOME_TUBE,
-    colours::BLOSSOM, colours::WHITE_ROOM, colours::RAIN, colours::STUDIO,
+/// Round the colours, the light everyday ones first.
+pub const ROOMS: [Room; 18] = [
+    places::DAYLIGHT, colours::WHITE_ROOM, places::WINDOW, places::HILLS, colours::BLOSSOM, colours::RED_LIGHT, colours::AUTUMN, colours::SUNFLOWERS, colours::GREENHOUSE,
+    places::GARDEN, colours::NORTHERN_LIGHTS, colours::BLUE_HOUR, colours::OBSERVATORY, places::MOON_LAMP, places::LILAC, places::BOOKS, colours::RAIN, colours::STUDIO,
 ];
 
 pub fn room(id: &str) -> Option<&'static Room> {
