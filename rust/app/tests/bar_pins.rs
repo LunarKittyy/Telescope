@@ -6,6 +6,7 @@ use rig::{Listener, Rig};
 use serde_json::json;
 use slint::ComponentHandle;
 use std::collections::BTreeMap;
+use telescope_core::load::{Load, Part, PartLoad};
 use telescope_core::event::Event;
 use telescope_core::host::HostShell;
 use telescope_core::plugin::Plugin;
@@ -109,6 +110,40 @@ fn the_camera_the_frame_rate_and_the_throughput_are_pinned_to_begin_with() {
 }
 
 #[test]
+fn the_load_shows_once_there_is_one_and_stays_off_when_unpinned() {
+    let r = without_stats("bar-load");
+    r.start();
+    reports(&r, 0, "Telescope", 30, "12.4 Mbps");
+    let say = |percent: Option<u32>| {
+        let mut snapshot = telescope_core::stats::Snapshot::default();
+        snapshot.app.load = percent.map(|percent| Load { percent, limit: Part::Card, parts: vec![PartLoad { part: Part::Card, percent }, PartLoad { part: Part::Memory, percent: 2 }] });
+        r.emit(Event::StatsUpdated { snapshot });
+        r.w.process();
+        settle(&r);
+    };
+    assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"]);
+    say(Some(45));
+    assert_eq!(shown_ids(&r), ["camera", "load", "fps", "throughput"], "without the Stats plugin");
+    assert_eq!((pin(&r, "load")["value"].as_str(), pin(&r, "load")["tone"].as_str()), ("45%", ""));
+    // The window's own pins; the Stats card's and the plugins' have tests beside them
+    let unknown: Vec<Row> = pins(&r).into_iter().filter(|p| !p["icon"].is_empty() && !telescope_ui_kit::is_named(&p["icon"])).collect();
+    assert!(unknown.is_empty(), "these would show the sliders: {unknown:?}");
+    assert!(pin(&r, "load")["tip"].ends_with("Graphics card: 45%\nMemory: 2%"), "{:?}", pin(&r, "load")["tip"]);
+    say(Some(118));
+    assert_eq!((pin(&r, "load")["value"].as_str(), pin(&r, "load")["tone"].as_str()), ("118%", "warn"));
+    assert!(pin(&r, "load")["tip"].starts_with("The graphics card is too slow"));
+    say(None);
+    assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"], "no stream has settled");
+    say(Some(45));
+    r.w.unpin_from_bar("load");
+    assert_eq!(saved(&r), json!({"left": ["camera"], "right": ["fps", "throughput"], "known": ["load"]}));
+    r.w.state.borrow_mut().apply_saved_config();
+    r.w.process();
+    settle(&r);
+    assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"]);
+}
+
+#[test]
 fn per_stream_pins_follow_the_focused_stream_and_never_the_one_that_reported_last() {
     let r = with_stats("bar-two");
     r.start();
@@ -172,7 +207,7 @@ fn a_pin_its_side_and_its_order_are_kept_and_the_defaults_are_not_written() {
         r.emit(Event::StatsUpdated { snapshot: hub.snapshot_at(telescope_core::time::monotonic_ns() + 10_000_000_000, Some(1_000_000_000), Some(200 << 20)) });
     }
     tap_star(&r, "stats.frames_in", true);
-        assert_eq!(saved(&r), json!({"left": ["camera"], "right": ["stats.frames_in", "fps", "throughput"]}));
+    assert_eq!(saved(&r), json!({"left": ["camera"], "right": ["stats.frames_in", "load", "fps", "throughput"], "known": ["load"]}));
     assert!(shown_ids(&r).contains(&"stats.frames_in".to_string()));
     // Drag the frame rate to the left side, in front of the camera
     {
@@ -182,21 +217,21 @@ fn a_pin_its_side_and_its_order_are_kept_and_the_defaults_are_not_written() {
         assert!(st.bar.drag_end("fps"));
     }
     r.w.process();
-    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["stats.frames_in", "throughput"]}));
+    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["stats.frames_in", "load", "throughput"], "known": ["load"]}));
     // A restart: the bar starts from the file
     r.w.state.borrow_mut().bar.load(None);
     assert_eq!(r.w.state.borrow().bar.persisted().0, ["camera"]);
     r.w.state.borrow_mut().apply_saved_config();
     r.w.process();
-    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["stats.frames_in".to_string(), "throughput".to_string()]));
+    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["stats.frames_in".to_string(), "load".to_string(), "throughput".to_string()]));
     // Unpin from the bar's own menu
     r.w.unpin_from_bar("stats.frames_in");
-    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["throughput"]}));
+    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["load", "throughput"], "known": ["load"]}));
     // Back to the defaults: the file drops the entry again
     {
         let mut st = r.w.state.borrow_mut();
         st.bar.pin("stats.frames_in", false);
-        st.bar.load(Some((vec!["camera".into()], vec!["fps".into(), "throughput".into()])));
+        st.bar.load(Some((vec!["camera".into()], vec!["load".into(), "fps".into(), "throughput".into()])));
     }
     assert!(saved(&r).is_null());
 }
@@ -204,7 +239,7 @@ fn a_pin_its_side_and_its_order_are_kept_and_the_defaults_are_not_written() {
 #[test]
 fn a_damaged_pins_entry_starts_from_the_defaults() {
     let r = without_stats("bar-damaged");
-    let defaults = (vec!["camera".to_string()], vec!["fps".to_string(), "throughput".to_string()]);
+    let defaults = (vec!["camera".to_string()], vec!["load".to_string(), "fps".to_string(), "throughput".to_string()]);
     for bad in [json!("left"), json!({"left": "camera"}), json!({"left": ["camera"], "right": 5}), json!({"left": [1, null], "right": {"a": 1}}), json!(7)] {
         let mut cfg = r.w.state.borrow().file.load();
         cfg["bar_pins"] = bad.clone();
@@ -217,7 +252,7 @@ fn a_damaged_pins_entry_starts_from_the_defaults() {
     cfg["bar_pins"] = json!({"left": ["camera", 3, "camera"]});
     r.w.state.borrow().file.save(&mut cfg);
     r.w.state.borrow_mut().apply_saved_config();
-    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["camera".to_string()], vec![]));
+    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["camera".to_string()], vec!["load".to_string()]), "and the load, which these pins have never had");
 }
 
 #[test]
@@ -319,7 +354,7 @@ fn a_wide_bar_shows_every_pin_and_a_narrow_one_folds_in_the_middle() {
     let r = full_bar("bar-fold");
     resize(&r, 1400.0);
     let (drawn, folded) = check_bar(&r, 1400.0);
-    assert_eq!((drawn.len(), folded.len()), (7, 0), "{drawn:?}");
+    assert_eq!((drawn.len(), folded.len()), (8, 0), "{drawn:?}");
     let mut seen = vec![];
     for width in [900.0, 640.0, 480.0, 360.0, 260.0, 160.0] {
         resize(&r, width);
@@ -394,8 +429,8 @@ fn a_pin_dragged_across_the_bar_lands_on_the_other_side_and_the_others_make_room
     offscreen::redraw(r.w.ui.window());
     pointer(&r, WindowEvent::PointerReleased { position: slint::LogicalPosition::new(x, y), button: PointerEventButton::Left });
     settle(&r);
-    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["throughput".to_string()]));
-    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["throughput"]}));
+    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["load".to_string(), "throughput".to_string()]));
+    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["load", "throughput"], "known": ["load"]}));
     assert!(r.w.state.borrow().bar.dragging().is_none());
     assert_eq!(pin(&r, "fps")["side"], "0");
 }

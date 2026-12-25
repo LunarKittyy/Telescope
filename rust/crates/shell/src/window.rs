@@ -1153,10 +1153,12 @@ impl Window {
             Some(shown) if !text("status-camera").is_empty() => shown,
             _ => (text("status-camera"), text("status-size")),
         };
+        let load = self.state.try_borrow().ok().and_then(|st| st.load.as_ref().map(telescope_core::load::Load::bar_stat)).unwrap_or_default();
         let own = vec![
+            BarStat { id: bar::LOAD.into(), ..load },
             BarStat { sub: size, tip: camera.clone(), ..BarStat::new(bar::CAMERA, &tr("Virtual camera"), "", &camera) },
             BarStat { tip: text("fps-tip"), tone: tone("fps-tone"), ..BarStat::new(bar::FPS, &tr("Frame rate"), "film", &rate(text("fps"))) },
-            BarStat { tip: tr("How much data per second reaches this computer."), tone: tone("net-tone"), ..BarStat::new(bar::THROUGHPUT, &tr("Throughput"), "gauge", &reading(text("net"))) },
+            BarStat { tip: tr("How much data per second reaches this computer."), tone: tone("net-tone"), ..BarStat::new(bar::THROUGHPUT, &tr("Throughput"), "scroll", &reading(text("net"))) },
         ];
         let streams = self.streams.flow.try_borrow().ok().map(|flow| flow.sessions.streams.len());
         // While the flow is busy nothing is known about its streams, and a call follows when it's done
@@ -1379,6 +1381,7 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
+        self.keep_source_names();
         if self.tell_cameras() {
             return self.process(); // the picture's plugin hears of it
         }
@@ -2214,6 +2217,7 @@ impl Window {
             Effect::OpenWindow { plugin, id, window } => self.open_plugin_window(&plugin, &id, &window),
             Effect::CloseWindow { plugin, id } => self.close_plugin_window(&plugin, &id),
             Effect::PictureChanged => self.picture_changed(),
+            Effect::SendsChanged => self.sends_changed(),
             Effect::OpenPicture => self.open_picture_editor(),
             Effect::UseInPicture { source_id, on } => self.use_in_picture(source_id.as_deref(), on),
             Effect::Stopped(plugin) => self.plugin_stopped(&plugin),

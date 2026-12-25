@@ -488,6 +488,8 @@ impl Pipeline {
         let mut chain = Chain::default();
         // Asked once, so a frame doesn't change its mind halfway
         let on_card = self.balance.place() == Place::Card;
+        // A card drawn in software is the processor itself, only much slower at what a step can do without it
+        let free = self.balance.is_free();
         if let Some(stats) = &self.stats {
             stats.set_steps_on_card(on_card);
         }
@@ -536,7 +538,7 @@ impl Pipeline {
             if let (Some(way), Kind::Cpu(step)) = (turned, &mut self.steps[i].kind) {
                 frame = way.of_surface(&frame);
                 step.card_frame(&mut frame);
-            } else if either && !(on_card && self.gpu().is_some()) {
+            } else if either && !(on_card && self.gpu().is_some_and(|gpu| !(free && gpu.is_software()))) {
                 if !lays {
                     self.ready_on_card(i);
                 }
@@ -970,7 +972,8 @@ impl Pipeline {
             Some(None) => false,
             None => true,
         };
-        let on_card = card && self.balance.place() == Place::Card && !self.card_lost;
+        let software = self.balance.is_free() && self.gpu.as_ref().is_some_and(|gpu| gpu.as_ref().is_some_and(|gpu| gpu.is_software()));
+        let on_card = card && self.balance.place() == Place::Card && !self.card_lost && !software;
         match self.steps.iter().find(|e| !e.passes_through()) {
             None => self.plain_on_card(),
             Some(e) => match &e.kind {
@@ -3458,6 +3461,21 @@ pub(crate) mod tests {
         (p, balance)
     }
 
+    /// WARP on a computer without a graphics driver took 0.9 s for a frame of a step that costs the processor a few ms.
+    #[test]
+    fn a_step_that_can_run_either_way_never_waits_for_a_card_drawn_in_software() {
+        if Gpu::shared().is_none_or(|gpu| !gpu.is_software()) {
+            return eprintln!("no card drawn in software; skipped");
+        }
+        let mut p = either(Place::Card).0;
+        p.balance = Arc::new(Balance::free()).lane();
+        let picture = p.process_picture(grey(16, 16, 100), &NoContext);
+        assert!(picture.picture().is_none(), "the frame went to the card");
+        assert_eq!(picture.land().data[0], 167);
+        let mut held = either(Place::Card).0;
+        assert!(held.process_picture(grey(16, 16, 100), &NoContext).picture().is_some(), "a setting still holds it there");
+    }
+
     /// A busy card is left, and a step the card finds the person for only comes back after a try with that in it.
     #[test]
     fn a_step_that_finds_the_person_on_the_card_is_tried_whole_beside_the_frames() {
@@ -3514,7 +3532,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_busy_card_moves_the_step_from_the_next_frame_on() {
-        if Gpu::shared().is_none() {
+        if Gpu::shared().is_none_or(|gpu| gpu.is_software()) {
             return eprintln!("no graphics card; skipped");
         }
         let balance = Arc::new(Balance::free());

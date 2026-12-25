@@ -1108,6 +1108,16 @@ fn a_finished_driver_install_is_no_longer_the_primary_button() {
 }
 
 #[test]
+fn the_setup_guide_hears_when_the_driver_was_installed_from_settings() {
+    let mut r = Rig::windows();
+    let told = |r: &Rig| r.host.events.iter().filter(|e| matches!(e, Event::Posted { owner, token, .. } if owner == "onboarding" && token == "camera_changed")).count();
+    r.plugin.install_uc(&mut r.host);
+    assert_eq!(told(&r), 0);
+    r.deliver();
+    assert_eq!(told(&r), 1);
+}
+
+#[test]
 fn a_preset_applied_while_idle_reaches_the_host_and_the_open_sections() {
     let mut r = Rig::linux();
     r.plugin.on_plugins_ready(&mut r.host);

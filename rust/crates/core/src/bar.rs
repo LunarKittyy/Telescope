@@ -14,9 +14,14 @@ pub const FPS: &str = "fps";
 /// How much data per second reaches this computer from the shown stream.
 pub const THROUGHPUT: &str = "throughput";
 
+/// How close all of it is to not keeping up (core::load).
+pub const LOAD: &str = "load";
+
 /// The pins a fresh settings file starts with: (left side, right side), each in the order it is drawn from the left.
 pub const DEFAULT_LEFT: &[&str] = &[CAMERA];
-pub const DEFAULT_RIGHT: &[&str] = &[FPS, THROUGHPUT];
+pub const DEFAULT_RIGHT: &[&str] = &[LOAD, FPS, THROUGHPUT];
+/// Readouts that joined the default pins later: pins someone arranged before get each of them once.
+pub const JOINED: &[&str] = &[LOAD];
 
 /// One readout for the bar. Texts are already translated.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

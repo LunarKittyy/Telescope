@@ -301,6 +301,10 @@ msgstr "Todas las transmisiones"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Totalmente a la derecha es Dinámico, que se adapta a tu conexión."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "Permitir"
 
@@ -881,6 +885,10 @@ msgstr "Cámara {id} (trasera)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "Cámara {id} (frontal)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2287,6 +2295,9 @@ msgstr "Firewall"
 msgid "Fit its shape"
 msgstr "Ajustar a su forma"
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr "Corrige un texto o agrega un idioma sin programar."
 
@@ -3153,6 +3164,9 @@ msgstr "Mantén el atajo funcionando cuando otra app esté en primer plano"
 msgid "Keep this copy where it is"
 msgstr "Mantener esta copia donde está"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "Módulo del kernel"
 
@@ -3428,6 +3442,10 @@ msgstr "Apilado en vivo"
 
 msgid "Load"
 msgstr "Cargar"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "Cargar LUT"
@@ -3782,6 +3800,9 @@ msgstr "Monocromático"
 
 msgid "More"
 msgstr "Más"
+
+msgid "More cameras"
+msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
@@ -4229,6 +4250,9 @@ msgstr "Cantidad de fotos en la ráfaga."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Número de fotos en el horquillado de exposición, repartidas en torno a la exposición del video."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4255,6 +4279,9 @@ msgstr "Fuera del aire"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Desactivado porque los archivos del complemento cambiaron después de haberlo activado. Actívalo de nuevo si confías en la nueva versión."
 
@@ -4265,6 +4292,9 @@ msgstr "Desactivado porque se alcanzó el límite de {size} GB de fotos"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Desactivado porque quedan menos de {size} GB libres en el disco"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Desactivado hasta que reinicies Telescope porque la tarjeta gráfica falló"
@@ -4491,6 +4521,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Opción"
 
@@ -4504,6 +4537,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4817,6 +4853,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr "Elige la imagen que va detrás de ti."
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Elige qué cámara del teléfono transmitir."
 
@@ -4851,6 +4890,9 @@ msgstr "Vista previa de la imagen"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Imágenes (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "Píldora"
@@ -6786,9 +6828,6 @@ msgstr "Transmite desde cámaras web y capturadoras conectadas a esta computador
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Transmisión en la cámara virtual {n}"
@@ -6800,6 +6839,9 @@ msgid "Stream reconnected"
 msgstr "Transmisión reconectada"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7326,7 +7368,7 @@ msgstr "Telescope lee H.264 aquí, de 8 bits. La app está enviando {codec}. Cá
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope rechazó la solicitud porque no provino del comando Telescope de este usuario."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7669,6 +7711,9 @@ msgstr "El color que resalta las partes nítidas de la imagen"
 msgid "The computer is low on memory."
 msgstr "A la computadora le queda poca memoria."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "La computadora funciona con batería."
 
@@ -7677,6 +7722,9 @@ msgstr "La computadora está ahorrando energía"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "La computadora es demasiado lenta para los efectos en uso."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7760,6 +7808,9 @@ msgstr "La tarjeta gráfica"
 
 msgid "The graphics card is busy"
 msgstr "La tarjeta gráfica está ocupada"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "La tarjeta gráfica era demasiado lenta"
@@ -8090,6 +8141,9 @@ msgstr "El procesador"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "El procesador está decodificando durante un rato porque la tarjeta gráfica era demasiado lenta. Después, la tarjeta vuelve a tener su turno."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "La resolución y los FPS ya están en su mínimo."
@@ -10329,6 +10383,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "tema clásico oscuro azul apariencia aspecto antiguo oled negro claro blanco theme classic dark blue appearance look old black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "a {output}"
@@ -10666,6 +10721,10 @@ msgid "{name} isn't streaming."
 msgstr ""
 
 #, python-brace-format
+msgid "{name} joined"
+msgstr ""
+
+#, python-brace-format
 msgid "{name} paired as a new phone. This happens after Telescope is reinstalled on the phone or the app's data is cleared. Yes moves {name}'s settings and presets to the new entry and removes the old one."
 msgstr "{name} se vinculó como un teléfono nuevo. Esto ocurre después de reinstalar Telescope en el teléfono o de borrar los datos de la app. Si seleccionas Sí, se moverán la configuración y los ajustes preestablecidos de {name} a la nueva entrada y se eliminará la anterior."
 
@@ -10770,6 +10829,10 @@ msgstr "{on} de {total} activados"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} está moviendo el zoom y la panorámica"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

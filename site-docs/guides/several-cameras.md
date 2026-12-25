@@ -39,6 +39,12 @@ The first time, Telescope adds a virtual camera for each extra one (**Telescope 
 **Cameras**{{ <button_icon name="grid" /> }} replaces the plus button and is there before you start. It opens a window with a place for each virtual camera. Click an empty one to pick what goes to it and press **Start streaming** to start them all. Your picks are saved.
 
 When a camera can't start, its place shows why and the others start anyway. Drag one picture onto another to swap them, or select it with Tab and press an arrow key.
+
+### More than four
+
+With all four virtual cameras in use, **More cameras** at the bottom of the **Cameras** window adds five places. Those cameras have no virtual camera of their own and need no password. Each one goes into **One picture**, to OBS through **PipeWire output** (Linux) or **Spout send** (Windows), or both. The buttons for that are on its place. Until you press one, the camera is off.
+
+Phones from the fifth on send 720p to save power and Wi-Fi. For another size, click its tile and pick one in **Stream output**.
 {% </upcoming> %}
 
 A row of small tiles shows every stream and where it goes. Click a tile to get that camera's settings. Its **x** stops only that one.
@@ -60,7 +66,7 @@ Then fine-tune it. Drag a stream to move it and pull its corners or sides to res
 
 The combined picture goes out on the **Telescope** camera, the one your apps already use.
 
-{% <upcoming version="5.6.0"> %}
+{% <upcoming version="5.5.0"> %}
 All of this is in the **Cameras** window. Click **Telescope** there and pick **Several cameras in one picture**. The editor opens and your apps keep getting the old picture until you press **Show on Telescope**. For one camera again, click **Telescope** and pick it.
 
 **Add a camera** in the editor puts one in the picture without a virtual camera of its own.
@@ -70,7 +76,7 @@ All of this is in the **Cameras** window. Click **Telescope** there and pick **S
 
 **Save as** in the same window saves the layout under a name. Make another, then switch between them on the card. Pick the **Transition** it plays there too. A [keyboard shortcut](@/guides/presets-and-shortcuts.md) can switch layouts while you're in another app.
 
-{% <upcoming version="5.6.0"> %}
+{% <upcoming version="5.5.0"> %}
 **Save as** is now called **Save as new**. The layouts are in a list beside the picture. Click one to open it and change it before anyone sees it. If you'd rather have it show at once, turn on **Show a layout as soon as it's clicked**. Shortcuts and the tile in the main window always switch right away.
 
 The keyboard button{{ <button_icon name="keyboard" /> }} under the list gives a layout its own shortcut.

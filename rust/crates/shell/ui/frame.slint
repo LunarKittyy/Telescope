@@ -618,12 +618,14 @@ export component BannerArea inherits Rectangle {
     }
 }
 
-component StreamTile inherits Rectangle {
+// What the two sizes of a stream's tile share: the box that shows the stream when it's clicked
+component TileFrame inherits Rectangle {
     in property <TileData> data;
+    in property <string> tip;
+    in property <string> tip-detail;
     callback focus-requested;
     callback stop-requested;
     callback layout-picked(int);
-    width: lay.preferred-width;
     border-radius: Theme.r-card;
     border-width: data.focused ? Theme.stroke : touch.has-hover ? Theme.outline-w-over : Theme.card-outline-w;
     background: touch.has-hover ? Theme.hover : Theme.card;
@@ -643,7 +645,14 @@ component StreamTile inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-card; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.focus-requested(); } }
-    Tip { says: data.joined ? @tr("Edit picture") : data.focused ? "" : @tr("Show settings"); detail: data.focused ? "" : data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    @children
+}
+
+component StreamTile inherits TileFrame {
+    width: lay.preferred-width;
+    tip: root.data.joined ? @tr("Edit picture") : root.data.focused ? "" : @tr("Show settings");
+    tip-detail: root.data.focused ? "" : root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards.");
     lay := HorizontalLayout {
         padding-left: Theme.u(4);
         padding-right: Theme.u(3);
@@ -656,8 +665,8 @@ component StreamTile inherits Rectangle {
             background: Theme.stage;
             rim: Theme.dis-outline;
             clip: true;
-            if data.has-thumb: Image { source: data.thumb; width: parent.width; height: parent.height; image-fit: contain; }
-            if !data.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+            if root.data.has-thumb: Image { source: root.data.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+            if !root.data.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
         }
         VerticalLayout {
             spacing: Theme.u(1);
@@ -667,34 +676,98 @@ component StreamTile inherits Rectangle {
                 alignment: start;
                 VerticalLayout {
                     alignment: center;
-                    SourceIcon { named: data.icon; system: data.system; colour: data.colour; width: Theme.icon-small; height: self.width; }
+                    SourceIcon { named: root.data.icon; system: root.data.system; colour: root.data.colour; width: Theme.icon-small; height: self.width; }
                 }
-                Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+                Text { text: root.data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
             }
-            Text { text: data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
-            if data.joined && data.layouts.length > 0: ChoiceField {
+            Text { text: root.data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
+            if root.data.joined && root.data.layouts.length > 0: ChoiceField {
                 width: Theme.u(68);
                 compact: true;
                 caption: @tr("Layout");
                 placeholder: @tr("Not saved");
-                items: data.layouts;
-                current: data.layout;
+                items: root.data.layouts;
+                current: root.data.layout;
                 tip: @tr("Layout");
                 tip-detail: @tr("Another one goes out right away.");
                 shortcut: "composite.layout";
                 picked(i) => { root.layout-picked(i); }
             }
-            if !data.joined: Text { text: data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(data.kind); }
+            if !root.data.joined: Text { text: root.data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(root.data.kind); }
         }
         VerticalLayout {
             alignment: start;
             IconButton { raised: true;
-                icon: data.joined ? Icons.pencil : Icons.v-close;
-                icon-size: data.joined ? Theme.icon : Theme.icon-small;
-                label: data.joined ? @tr("Edit picture") : data.stop-label;
+                icon: root.data.joined ? Icons.pencil : Icons.v-close;
+                icon-size: root.data.joined ? Theme.icon : Theme.icon-small;
+                label: root.data.joined ? @tr("Edit picture") : root.data.stop-label;
                 tip: self.label;
-                tip-detail: data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Only this one stops.");
-                clicked => { if (data.joined) { root.focus-requested(); } else { root.stop-requested(); } }
+                tip-detail: root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Only this one stops.");
+                clicked => { if (root.data.joined) { root.focus-requested(); } else { root.stop-requested(); } }
+            }
+        }
+    }
+}
+
+// A tile while more than four stream: about half as high, with where it goes or else what is wrong with it under the name
+component SmallTile inherits TileFrame {
+    property <bool> tight: self.width < Theme.u(100);
+    property <bool> fine: root.data.state == "" || root.data.kind == "ok" || root.data.kind == "status_ok";
+    property <bool> picks: root.data.joined && root.data.layouts.length > 0;
+    tip: root.data.name;
+    tip-detail: root.data.state == "" ? root.data.output : root.data.output + ". " + root.data.state;
+    HorizontalLayout {
+        padding: Theme.u(3);
+        spacing: root.tight ? Theme.u(3) : Theme.u(4);
+        VerticalLayout {
+            alignment: center;
+            Well {
+                width: root.tight ? Theme.u(24) : Theme.u(32);
+                height: self.width * 9 / 16;
+                background: Theme.stage;
+                rim: Theme.dis-outline;
+                clip: true;
+                if root.data.has-thumb: Image { source: root.data.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+                if !root.data.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: Theme.u(0.5);
+            if root.picks: ChoiceField {
+                compact: true;
+                name: @tr("Layout");
+                placeholder: @tr("Not saved");
+                items: root.data.layouts;
+                current: root.data.layout;
+                tip: root.data.name;
+                tip-detail: @tr("Another one goes out right away.");
+                shortcut: "composite.layout";
+                picked(i) => { root.layout-picked(i); }
+            }
+            if !root.picks: Text { text: root.data.name; min-width: 0px; overflow: elide; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            if !root.picks: Text {
+                text: root.fine ? root.data.output : root.data.state;
+                min-width: 0px;
+                overflow: elide;
+                accessible-role: none;
+                font-family: Theme.font;
+                font-size: Theme.tiny;
+                color: root.fine ? Theme.ink2 : StatusColors.of(root.data.kind);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                raised: true;
+                icon: root.data.joined ? Icons.pencil : Icons.v-close;
+                icon-size: root.data.joined ? Theme.icon : Theme.icon-small;
+                label: root.data.joined ? @tr("Edit picture") : root.data.stop-label;
+                tip: self.label;
+                tip-detail: root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Only this one stops.");
+                clicked => { if (root.data.joined) { root.focus-requested(); } else { root.stop-requested(); } }
             }
         }
     }
@@ -709,13 +782,36 @@ export component StreamTiles inherits Rectangle {
     property <length> above: tiles.length > 1 ? Theme.u(6) : 0px;
     // Where the last tile ends: those that don't fit go on a second line, which the layout's own preferred height leaves out
     property <length> ends;
-    preferred-height: tiles.length > 1 ? max(line.preferred-height, ends) + above : 0px;
+    preferred-height: small ? rows * small-h + (rows - 1) * Theme.u(3) + above : tiles.length > 1 ? max(line.preferred-height, ends) + above : 0px;
+    // Past four they get small ones in even columns: two rows of them, or more in a window too narrow for that
+    property <bool> small: tiles.length > 5 || (tiles.length == 5 && !tiles[0].joined);
+    property <length> room: root.width - margin-left - Theme.u(8);
+    property <length> small-h: Theme.u(24);
+    property <int> columns: max(1, min(Math.ceil(tiles.length / 2), Math.floor((room + Theme.u(3)) / Theme.u(81))));
+    property <int> rows: Math.ceil(tiles.length / columns);
+    property <length> small-w: (room - (columns - 1) * Theme.u(3)) / columns;
+    if small: Rectangle {
+        x: margin-left;
+        y: above;
+        width: root.room;
+        height: parent.height - above;
+        for t[i] in tiles: SmallTile {
+            x: Math.mod(i, root.columns) * (root.small-w + Theme.u(3));
+            y: Math.floor(i / root.columns) * (root.small-h + Theme.u(3));
+            width: root.small-w;
+            height: root.small-h;
+            data: t;
+            focus-requested => { root.focus-requested(t.id); }
+            stop-requested => { root.stop-requested(t.id); }
+            layout-picked(i) => { root.layout-picked(i); }
+        }
+    }
     line := FlexboxLayout {
         x: margin-left;
         y: above;
         width: root.width - margin-left - Theme.u(8);
         spacing: Theme.u(5);
-        for t[i] in tiles.length > 1 ? tiles : []: StreamTile {
+        for t[i] in tiles.length > 1 && !small ? tiles : []: StreamTile {
             property <length> bottom: self.y + self.height;
             property <bool> last: i == tiles.length - 1;
             init => { if (last) { root.ends = bottom; } }

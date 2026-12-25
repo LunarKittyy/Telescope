@@ -24,7 +24,7 @@ Use these names in the apps, the guides, issues and code comments. Buttons go by
 | Status bar | Its left end also says why a shortcut did nothing |
 | Status | One word most of the time, like **Live** |
 | Active cards | The effects that are on. The button in front opens the list with a switch for each |
-| Pinned stats | Come from the stars on the Stats card. Drag them to change their order |
+| Pinned stats | Load, frame rate and throughput until you change them with the stars on the Stats card. Drag them to change their order |
 
 Buttons lose their words in a narrow window. The names stay the same.
 
@@ -34,10 +34,11 @@ Buttons lose their words in a narrow window. The names stay the same.
 
 | Name | Good to know |
 |---|---|
-| Place | One for each virtual camera. Drag it onto another to swap them |
+| Place | One camera. The first four have a virtual camera, up to five more go into One picture or to programs such as OBS. Drag a place onto another to swap them |
 | Empty place | Click it to pick a camera |
 | Edit picture | Only on a place with several cameras in one picture |
 | Change | Opens the list of cameras in the place itself |
+| More cameras | Adds five places. Only there once the first four are full |
 | Take out | The last camera can't be taken out |
 | Done | Closes the window. Changes are already saved |
 
