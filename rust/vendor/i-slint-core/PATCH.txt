@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with nine additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with ten additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -53,3 +53,7 @@ Ninth addition, in graphics/wgpu_30.rs (search for "Telescope patch"): telescope
 can then close its card while no window is shown, which it couldn't when Slint held one from the start (crates/shell/src/asleep.rs). The renderer is handed an empty instance in place of
 the card's: it keeps it while the window is hidden, only to show it to rendering notifiers, and with the real one every graphics driver would stay loaded.
 ImageInner::telescope_is_on_card in graphics/image.rs belongs to it: the hidden window lets go of the pictures that are on the card.
+
+Tenth addition, in graphics/wgpu_30.rs and api.rs (search for "Telescope patch"): telescope_around_setup. What it is given runs a window's setup on the graphics card, the first one and
+each new size, and crates/shell/src/preview.rs gives it core::busy::alone_on_card, which holds back what streams send the card. Why: docs/development/upstream-bugs.md, "wgpu gives up on a window while a
+stream sends work". Drop it together with that entry.

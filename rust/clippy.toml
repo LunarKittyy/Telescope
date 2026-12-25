@@ -1,4 +1,5 @@
 disallowed-methods = [
     { path = "std::net::UdpSocket::set_read_timeout", reason = "now and then crashes the program on Windows: use telescope_link::net::recv_within" },
     { path = "wgpu::Device::push_error_scope", reason = "wgpu keeps something for every thread that ever called it: use CardErrors in telescope_media::gpu" },
+    { path = "wgpu::Queue::submit", reason = "a window that is setting itself up on the card has to be waited for: use Gpu::submit in telescope_media::gpu" },
 ]

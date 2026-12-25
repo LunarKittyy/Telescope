@@ -370,9 +370,10 @@ pub(crate) fn select_wgpu_backend() -> Option<Box<dyn Painter>> {
     painter_on(factory, opened)
 }
 
-/// Slint borrows the card for as long as a window needs it, so a hidden one can let go of it.
+/// Slint borrows the card for as long as a window needs it, so a hidden one can let go of it. No stream sends the card work while a window sets itself up on it.
 fn lend(config: slint::wgpu_30::WGPUConfiguration) -> slint::wgpu_30::WGPUConfiguration {
     i_slint_core::graphics::wgpu_30::telescope_set_card(Some(config));
+    i_slint_core::graphics::wgpu_30::telescope_around_setup(telescope_core::busy::alone_on_card);
     slint::wgpu_30::WGPUConfiguration::Automatic(Default::default())
 }
 
@@ -1034,6 +1035,25 @@ mod tests {
         drop(painter);
         assert_eq!(steps.runs.load(std::sync::atomic::Ordering::SeqCst), 1, "the scaler was still running when the painter went");
         release.join().unwrap();
+    }
+
+    #[test]
+    fn a_window_sets_itself_up_once_nobody_sends_the_card_work() {
+        use slint::ComponentHandle;
+        crate::offscreen::install();
+        lend(slint::wgpu_30::WGPUConfiguration::Automatic(Default::default()));
+        let ui = crate::compile::compile("setup.slint", "export component T inherits Window { }", Vec::new(), "T").unwrap().create().unwrap();
+        let (begun, sent) = (std::sync::Barrier::new(2), std::sync::atomic::AtomicBool::new(false));
+        std::thread::scope(|s| {
+            s.spawn(|| telescope_core::busy::sending_to_card(|| {
+                begun.wait();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                sent.store(true, std::sync::atomic::Ordering::SeqCst);
+            }));
+            begun.wait();
+            ui.window().dispatch_event(slint::platform::WindowEvent::Resized { size: slint::LogicalSize::new(200.0, 100.0) });
+            assert!(sent.load(std::sync::atomic::Ordering::SeqCst));
+        });
     }
 
     #[test]

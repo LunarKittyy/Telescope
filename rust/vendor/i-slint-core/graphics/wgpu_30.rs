@@ -451,6 +451,21 @@ pub fn telescope_set_card(card: Option<api::WGPUConfiguration>) {
     TELESCOPE_CARD.with(|c| *c.borrow_mut() = card);
 }
 
+std::thread_local!(static TELESCOPE_AROUND_SETUP: core::cell::Cell<Option<fn(&mut dyn FnMut())>> = const { core::cell::Cell::new(None) });
+
+/// Telescope patch: what runs a window's setup on the card (its first one and each new size), so nothing else sends work meanwhile.
+pub fn telescope_around_setup(around: fn(&mut dyn FnMut())) {
+    TELESCOPE_AROUND_SETUP.with(|a| a.set(Some(around)));
+}
+
+/// Telescope patch: runs `work` inside what telescope_around_setup was given.
+pub(crate) fn telescope_set_up<R>(work: impl FnOnce() -> R) -> R {
+    let Some(around) = TELESCOPE_AROUND_SETUP.with(|a| a.get()) else { return work() };
+    let (mut work, mut done) = (Some(work), None);
+    around(&mut || done = work.take().map(|work| work()));
+    done.expect("the setup runs once")
+}
+
 /// Blocking wrapper around [`async_init_instance_adapter_device_queue_surface`] that uses
 /// `poll_once` to synchronously drive the future. This works on all platforms except WASM
 /// where the wgpu futures don't resolve on first poll.
@@ -507,7 +522,8 @@ pub fn init_instance_adapter_device_queue_surface_then(
             .map_err(|e| {
                 crate::api::PlatformError::from(alloc::format!("WGPU initialization failed: {e}"))
             })?;
-        finalize(instance, adapter, device, queue, surface)
+        // Telescope patch
+        telescope_set_up(|| finalize(instance, adapter, device, queue, surface))
     };
 
     #[cfg(not(target_arch = "wasm32"))]
