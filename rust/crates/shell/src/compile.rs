@@ -52,7 +52,7 @@ pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &
         return Ok(def);
     }
     // Settings may be compiling ahead on its thread as it is opened, and then the rest of that is less work than doing it over
-    let _turn = place.as_ref().and_then(saved::Place::turn);
+    let _turn = place.as_ref().map(saved::Place::turn);
     if let Some(def) = read() {
         return Ok(def);
     }
@@ -252,25 +252,75 @@ mod tests {
         saved::use_folder(None);
     }
 
+    const PROBE: &str = "export component Probe inherits Window { }";
+
+    /// Compiles the probe on a thread of its own, into `folder`: how it went, and how many windows it had to compile for that.
+    fn on_a_thread(folder: &Path) -> std::thread::JoinHandle<(Result<(), String>, usize)> {
+        let folder = folder.to_path_buf();
+        std::thread::spawn(move || {
+            crate::offscreen::install();
+            saved::use_folder(Some(folder));
+            let made = compile("probe.slint", PROBE, Vec::new(), "Probe").map(drop);
+            (made, compiled())
+        })
+    }
+
+    fn place_in(folder: &Path) -> saved::Place {
+        saved::use_folder(Some(folder.to_path_buf()));
+        saved::place("probe.slint", PROBE, &[], "Probe").unwrap()
+    }
+
     #[test]
     fn a_window_that_is_being_compiled_already_is_waited_for() {
-        let folder = scratch_dir("compile-turns");
-        let doc = "export component Probe inherits Window { }";
-        crate::offscreen::install();
-        saved::use_folder(Some(folder.clone()));
-        let place = saved::place("probe.slint", doc, &[], "Probe").unwrap();
-        let turn = place.turn().expect("nobody else is at it");
-        let other = std::thread::spawn(move || {
-            saved::use_folder(Some(folder));
-            let made = compile("probe.slint", doc, Vec::new(), "Probe").is_ok();
-            (made, compiled())
-        });
+        let place = place_in(&scratch_dir("compile-turns"));
+        let turn = place.turn();
+        let other = on_a_thread(&saved::folder().unwrap());
         std::thread::sleep(std::time::Duration::from_millis(100));
         assert!(!other.is_finished(), "it didn't wait");
-        compile_into(Some(&place), "probe.slint", doc, &[], "Probe").unwrap();
+        compile_into(Some(&place), "probe.slint", PROBE, &[], "Probe").unwrap();
         drop(turn);
-        assert_eq!(other.join().unwrap(), (true, 0), "it was compiled twice");
-        saved::use_folder(None);
+        assert_eq!(other.join().unwrap(), (Ok(()), 0), "it was compiled twice");
+        // One that gives up lets the next one do it
+        let place = place_in(&scratch_dir("compile-turns-given-up"));
+        let turn = place.turn();
+        let other = on_a_thread(&saved::folder().unwrap());
+        drop(turn);
+        assert_eq!(other.join().unwrap(), (Ok(()), 1));
+    }
+
+    /// Another program's lock on the window: the same file, opened once more.
+    fn lock_of_another(folder: &Path) -> std::fs::File {
+        let id = saved::id("probe.slint", PROBE, &[], "Probe");
+        std::fs::create_dir_all(folder.join("turns")).unwrap();
+        let file = std::fs::File::create(folder.join("turns").join(id)).unwrap();
+        file.lock().unwrap();
+        file
+    }
+
+    #[test]
+    fn a_start_doesnt_wait_for_another_program_that_may_be_stopped() {
+        let folder = scratch_dir("compile-other-program");
+        let _held = lock_of_another(&folder);
+        assert_eq!(on_a_thread(&folder).join().unwrap(), (Ok(()), 1));
+        assert!(place_in(&folder).is_saved());
+    }
+
+    #[test]
+    fn programs_take_turns_in_a_folder_named_by_hand_and_one_that_cant_be_written_keeps_nobody() {
+        let folder = scratch_dir("compile-named");
+        std::env::set_var("TELESCOPE_SAVED_WINDOWS", &folder);
+        let held = lock_of_another(&folder);
+        let other = on_a_thread(&folder);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!other.is_finished(), "it didn't wait");
+        compile_into(Some(&place_in(&folder)), "probe.slint", PROBE, &[], "Probe").unwrap();
+        drop(held);
+        assert_eq!(other.join().unwrap(), (Ok(()), 0), "it was compiled twice");
+        // A file in the place of the folder, which no system lets anyone write into
+        let blocked = folder.join("blocked");
+        std::fs::write(&blocked, "").unwrap();
+        std::env::set_var("TELESCOPE_SAVED_WINDOWS", &blocked);
+        assert_eq!(on_a_thread(&blocked).join().unwrap(), (Ok(()), 1));
     }
 
     /// Two plugin folders, as a plugin's card file would see them.

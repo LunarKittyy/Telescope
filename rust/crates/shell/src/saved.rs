@@ -12,7 +12,9 @@
 
 use slint_interpreter::ComponentDefinition;
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use telescope_core::i18n::{tr, tr_ctx};
 
@@ -23,7 +25,7 @@ const NOTES_KEPT: usize = 200;
 /// A half-written file this old was left behind. A younger one may be another Telescope's, still being written.
 const LEFTOVER_AFTER: Duration = Duration::from_secs(600);
 
-/// How long another one's compiling is waited for. A slow computer needs about 20 s for the largest window.
+/// How long another program's compiling is waited for in a folder named by hand. A slow computer needs about 20 s for the largest window.
 const TURN_AT_MOST: Duration = Duration::from_secs(60);
 
 thread_local! {
@@ -132,35 +134,61 @@ pub(crate) fn place(name: &str, doc: &str, files: &[(String, String)], component
     Some(Place { own: if folder == shipped { fixed.clone() } else { folder.join(&id) }, shipped: fixed, id })
 }
 
-/// Held while a window is compiled, so nobody else compiles the same one meanwhile.
+/// The windows this program is compiling into their files right now.
+static COMPILING: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+static ONE_IS_DONE: Condvar = Condvar::new();
+
+fn compiling() -> MutexGuard<'static, BTreeSet<PathBuf>> {
+    COMPILING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Held while a window is compiled into its file, so nobody else does the same work meanwhile.
 pub(crate) struct Turn {
-    _lock: std::fs::File,
     file: PathBuf,
+    _lock: Option<std::fs::File>,
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.file);
-        // Goes with the last one, so a package doesn't come with an empty folder
-        let _ = self.file.parent().map(std::fs::remove_dir);
+        compiling().remove(&self.file);
+        ONE_IS_DONE.notify_all();
     }
 }
 
 impl Place {
-    /// Waits until no other thread or program compiles this window. None where that can't be told, or when the other one takes too long.
-    pub(crate) fn turn(&self) -> Option<Turn> {
+    /// Whether it's kept in the folder TELESCOPE_SAVED_WINDOWS names.
+    fn is_named(&self) -> bool {
+        named_folder().flatten().is_some_and(|named| self.own.parent() == Some(&named))
+    }
+
+    /// Waits while another thread of this program compiles this window, which has less left to do than starting over would be. Another program
+    /// may be stopped or run behind everything else on the computer, so a start doesn't wait for one. Only in a folder named by hand they take turns.
+    pub(crate) fn turn(&self) -> Turn {
+        let mut busy = compiling();
+        while busy.contains(&self.own) {
+            busy = ONE_IS_DONE.wait(busy).unwrap_or_else(PoisonError::into_inner);
+        }
+        busy.insert(self.own.clone());
+        drop(busy);
+        let mut turn = Turn { file: self.own.clone(), _lock: None };
+        turn._lock = self.is_named().then(|| self.lock()).flatten();
+        turn
+    }
+
+    /// The lock on this window that other programs respect: None where there can't be one, or when another program keeps it too long. Its empty
+    /// file stays, since a program that waits for it has it open.
+    fn lock(&self) -> Option<std::fs::File> {
         let file = self.own.parent()?.join("turns").join(&self.id);
         std::fs::create_dir_all(file.parent()?).ok()?;
         let lock = std::fs::File::create(&file).ok()?;
         let started = std::time::Instant::now();
         while let Err(e) = lock.try_lock() {
-            // One that ends without a word lets go of its lock, so this is for one that hangs
             if matches!(e, std::fs::TryLockError::Error(_)) || started.elapsed() > TURN_AT_MOST {
                 return None;
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        Some(Turn { _lock: lock, file })
+        Some(lock)
     }
 
     /// What `file` holds, if it's whole and this window.
@@ -189,7 +217,7 @@ impl Place {
         let file = [hash([self.id.as_bytes(), &document]).as_ref(), &document].concat();
         let back = load(document, component).ok_or("it can't be read back")?;
         // One named by hand serves many different starts, so there none makes another go
-        let kept = if named_folder().flatten().is_some_and(|named| self.own.parent() == Some(&named)) { usize::MAX } else { KEPT };
+        let kept = if self.is_named() { usize::MAX } else { KEPT };
         if let Err(e) = put_in_place(&self.own, &file, kept) {
             log::warn!("A compiled window couldn't be saved in {}: {e}", self.own.display());
         }
