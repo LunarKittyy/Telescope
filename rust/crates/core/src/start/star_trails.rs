@@ -1,5 +1,6 @@
 //! Star trails: a long exposure over a small hill. Every step leaves the shutter open longer, and the picture opens from the pole outwards.
 
+use super::path::Ring;
 use super::*;
 use crate::i18n::n_;
 
@@ -44,7 +45,7 @@ fn trails(group: u32, pole: (f32, f32), reach: f32, turned: f32, inside: f32) ->
         if r > inside && r > 5.0 {
             // The golden angle keeps neighbours apart
             let from = i as f32 * 2.4 + 1.1 * chance(i, 2);
-            path.arc(pole, r, from, from + turned.to_radians(), false);
+            path.ring(Ring { middle: pole, r, from, to: from + turned.to_radians() });
         }
     }
     path

@@ -2,6 +2,7 @@
 
 mod light;
 
+use super::path::Streak;
 use super::*;
 use crate::i18n::n_;
 
@@ -69,15 +70,6 @@ fn stars(m: &Moment) -> Vec<Star> {
 
 fn streak(star: &Star, middle: (f32, f32), path: &mut Path) {
     let (sin, cos) = star.angle.sin_cos();
-    let at = |r: f32, side: f32| (middle.0 + r * cos - side * sin, middle.1 + r * sin + side * cos);
-    if star.head - star.tail < 1.5 * star.half {
-        path.circle(at(star.head, 0.0), star.half);
-        return;
-    }
-    let half = star.half;
-    let points = [at(star.head - half, -half), at(star.head, -half / 2.0), at(star.head, half / 2.0), at(star.head - half, half)];
-    let tail = at(star.tail, 0.0);
-    path.from(tail.0, tail.1);
-    points.iter().for_each(|p| _ = path.to(p.0, p.1));
-    path.close();
+    let at = |r: f32| (middle.0 + r * cos, middle.1 + r * sin);
+    path.streak(Streak { tail: at(star.tail), head: at(star.head), half: star.half });
 }

@@ -9,6 +9,7 @@ mod iris;
 mod path;
 pub mod raster;
 mod simple;
+mod soft;
 mod star_trails;
 mod warp;
 

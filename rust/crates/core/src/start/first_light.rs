@@ -2,6 +2,7 @@
 
 mod focus;
 
+use super::path::Ring;
 use super::*;
 use crate::i18n::n_;
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -31,8 +32,8 @@ fn draw(m: &Moment) -> Scene {
         let disc = (1.1 + 2.3 * b) * size + blur * field * 0.31;
         // Out of focus it is a stack of fine rings, as light bends round the telescope's own edge, and they close up into the point
         if blur > 0.03 {
-            (0..8).for_each(|n| _ = rings[i / 3].circle(at, disc * mix(0.26, 0.93, (n as f32 / 7.0).powf(0.8))));
-            rims[i / 3].circle(at, disc);
+            (0..8).for_each(|n| rings[i / 3].ring(Ring::whole(at, disc * mix(0.26, 0.93, (n as f32 / 7.0).powf(0.8)))));
+            rims[i / 3].ring(Ring::whole(at, disc));
         }
         // What a telescope's own frame puts on a bright star once it's sharp
         if b > 0.45 && blur < 0.22 {
