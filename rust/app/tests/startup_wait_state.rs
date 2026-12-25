@@ -202,12 +202,12 @@ fn asked_to_stand_in_for_the_stream_the_wait_screen_joins_the_pipeline_at_its_st
             frame.clone()
         }
     }
-    // The stream's picture is replaced at its own size (black until the screen is made on its thread)
-    let mut frame = Frame::new(64, 36, PixelFormat::Rgba, vec![99; 64 * 36 * 4]);
+    // The stream's picture is replaced at its own size (soft patches until the screen is made on its thread)
+    let mut frame = Frame::new(64, 36, PixelFormat::Rgba, (0..64 * 36 * 4).map(|i| if i % 8 < 4 { 50 } else { 150 }).collect());
     frame.number = 7;
     cpu.process(&mut frame, &Ctx);
     assert_eq!((frame.width, frame.height, frame.number), (64, 36, 7));
-    assert_ne!(frame.data[0], 99);
+    assert!(frame.data[0].abs_diff(50) > 30, "the room shows");
     s.bus.emit(Event::CoverRequested { owner: "Privacy blur".into(), on: false, note: None });
     s.deliver_events();
     assert!(idle(&mut s));
