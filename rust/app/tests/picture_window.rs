@@ -114,6 +114,61 @@ fn it_is_picked_for_telescope_and_goes_out_only_once_it_is_shown() {
 }
 
 #[test]
+fn escape_closes_the_editor_after_the_picture_was_shown() {
+    use slint::platform::{Key, WindowEvent};
+    let press = |r: &Rig, key: Key| {
+        r.w.ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+        r.w.ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+        r.skip(500);
+    };
+    let r = opened("picture-escape", two(), false);
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 900.0));
+    r.w.ui.show().unwrap();
+    stream(&r, 2);
+    let id = picture_id(&r);
+    call(&r, "camera-pick", &[SValue::Number(0.0)]);
+    r.skip(500);
+    assert!(ElementHandle::find_by_accessible_label(&r.w.ui, "Close the list").next().is_some());
+    call(&r, "camera-picked", &[SValue::Number(0.0), SValue::String(id.into())]);
+    r.skip(500);
+    for key in [Key::Backtab, Key::Return] {
+        press(&r, key);
+    }
+    r.until("it goes out", is_on);
+    r.skip(500);
+    r.skip(500);
+    assert!(r.w.cameras_open());
+    press(&r, Key::Escape);
+    r.skip(500);
+    r.skip(500);
+    assert!(!r.w.cameras_open());
+}
+
+#[test]
+fn a_tile_the_rows_layout_depends_on_follows_its_picture() {
+    use slint::{Model, ModelRc, VecModel};
+    let r = opened("picture-tile", joined(), true);
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 900.0));
+    r.w.ui.show().unwrap();
+    stream(&r, 2);
+    let Ok(SValue::Model(now)) = r.w.ui.get_property("tiles") else { panic!("tiles") };
+    // The picture and four cameras: only then does the row look at what the first tile is
+    let tiles = std::rc::Rc::new(VecModel::from([0, 1, 1, 1, 1].map(|n| now.row_data(n).unwrap()).to_vec()));
+    r.w.ui.set_property("tiles", SValue::Model(ModelRc::from(tiles.clone()))).unwrap();
+    // Looking also builds what is there
+    let drawn = || {
+        let first = ElementHandle::find_by_element_type_name(&r.w.ui, "StreamTile").next().expect("the first tile").absolute_position();
+        ElementHandle::find_by_element_type_name(&r.w.ui, "Image").any(|i| i.size().width > 100.0 && i.absolute_position().y > first.y && (i.absolute_position().x - first.x).abs() < 20.0)
+    };
+    assert!(!drawn(), "nothing to show yet");
+    let Some(SValue::Struct(mut tile)) = tiles.row_data(0) else { panic!("the picture's tile") };
+    tile.set_field("has-thumb".into(), SValue::Bool(true));
+    tile.set_field("thumb".into(), SValue::Image(slint::Image::from_rgb8(slint::SharedPixelBuffer::new(16, 9))));
+    tiles.set_row_data(0, SValue::Struct(tile));
+    assert!(drawn());
+}
+
+#[test]
 fn a_camera_picked_for_telescope_takes_it_off() {
     let r = opened("pic-off", joined(), true);
     stream(&r, 2);

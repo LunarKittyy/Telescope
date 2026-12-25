@@ -137,7 +137,7 @@ export component UpdatesSettings inherits Card {
             open: status-text != "";
             RailRow {
                 has-icon: false;
-                Status { text: held-status; live: status-text; kind: StatusKind.of(held-kind); horizontal: "end"; }
+                Status { text: held-status; live: status-text; kind: StatusKind.of(held-kind); horizontal: "end"; wraps: true; }
             }
         }
         Unfolding {

@@ -482,6 +482,11 @@ export component CamerasDialog inherits Rectangle {
         y: 0px;
         width: root.width;
         height: root.height;
+        // The source list, or the button pressed from the keyboard, had the keys and is gone, so Escape would reach nothing
+        property <int> picking: root.picking;
+        property <bool> unseen: root.picture-unseen;
+        changed picking => { if (picking < 0) { frame.take-focus(); } }
+        changed unseen => { if (!unseen && root.editing) { frame.take-focus(); } }
         frame := DialogFrame {
             width: root.frame-w;
             height: root.frame-h;
