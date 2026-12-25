@@ -339,8 +339,10 @@ fn chatter(opening: Vec<u8>) -> (MobcamSource, thread::JoinHandle<()>) {
 fn a_phone_that_never_sends_a_keyframe_ends_the_open() {
     let (mut source, peer) = chatter([hello(), config(0, (1280, 720), RECORD)].concat());
     source.limits.keyframe = Duration::from_millis(300);
+    let began = Instant::now();
     let Err(error) = source.open_feed() else { panic!("opened without a picture") };
     assert_eq!(error, "Mobcam: no keyframe from the phone");
+    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
@@ -351,8 +353,10 @@ fn no_keyframe_after_a_new_config_ends_the_feed() {
     let keyframe = frame_at(fake_phone::CLOCK_US, IDR, true);
     let (mut source, peer) = chatter([hello(), config(0, (1280, 720), RECORD), keyframe, config(0, (1280, 720), &other)].concat());
     source.limits.keyframe = Duration::from_millis(500);
+    let began = Instant::now();
     let (_, mut feed) = source.open_feed().unwrap();
     feed.read().unwrap();
     assert_eq!(feed.read().unwrap_err(), FeedEnd::Error("Mobcam: no keyframe from the phone".into()));
+    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }

@@ -239,7 +239,7 @@ fn pings_do_not_keep_the_wait_for_the_first_keyframe_going() {
         socket.write_all(&start()).unwrap();
         let started = Instant::now();
         while socket.write_all(&packet(4, false, &[])).is_ok() {
-            assert!(started.elapsed() < Duration::from_secs(20), "the computer never gave up");
+            assert!(started.elapsed() < Duration::from_secs(3), "the computer never gave up");
             thread::sleep(Duration::from_millis(20));
         }
     });
@@ -277,7 +277,9 @@ fn a_phone_that_vanishes_in_standby_is_given_up_on() {
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     source.times.silence = Duration::from_millis(300);
+    let began = Instant::now();
     assert_eq!(source.open_feed().err().unwrap(), "LensLink: the phone stopped answering");
+    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
@@ -339,10 +341,12 @@ fn a_partial_packet_has_its_own_deadline() {
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     source.times.feed.message = Duration::from_millis(300);
+    let began = Instant::now();
     match source.open_feed() {
         Err(error) => assert_eq!(error, "LensLink: message completion deadline exceeded"),
         Ok(_) => panic!("opened an incomplete packet"),
     }
+    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
@@ -523,10 +527,12 @@ fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     source.times.feed.handshake = Duration::from_millis(500);
+    let began = Instant::now();
     match source.open_feed() {
         Err(error) => assert!(error.ends_with("expected an H.264 SDR camera VIDEO_CONFIG"), "{error}"),
         Ok(_) => panic!("opened a feed that can't be shown"),
     }
+    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 

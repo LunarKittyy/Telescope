@@ -1759,6 +1759,7 @@ mod tests {
         wait_for("sent back", || phone.at() == "normal");
         settle(&aoa);
         let tried = phone.switches.load(Ordering::SeqCst);
+        age(&aoa, Duration::from_secs(50));
         aoa.offer("s");
         settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), tried, "cooling down");
@@ -1778,6 +1779,7 @@ mod tests {
         wait_for("linked", || aoa.linked("s"));
         phone.kill_app();
         wait_for("noticed", || !aoa.linked("s"));
+        age(&aoa, Duration::from_secs(50));
         aoa.offer("s");
         settle(&aoa);
         assert_eq!(phone.resets.load(Ordering::SeqCst), 0);

@@ -679,7 +679,8 @@ fn a_metamethod_on_the_plugin_table_cant_hang_hook_lookup() {
     let folder = plugin("sly", r#"return setmetatable({ real = function() return 1 end }, { __index = function() while true do end end })"#, json!({}));
     let mut t = PluginTest::open_limited(&folder, std::time::Duration::from_millis(200)).unwrap();
     assert_eq!(t.call("real", vec![]).unwrap(), json!(1));
-    assert!(t.call("missing", vec![]).is_err());
+    let began = std::time::Instant::now();
+    assert!(t.call("missing", vec![]).is_err() && began.elapsed().as_secs() < 2);
 }
 
 #[test]
@@ -702,9 +703,11 @@ fn a_plugin_that_inherits_its_hooks_and_handlers_from_a_base_module_still_has_th
 fn a_looping_inherited_lookup_is_stopped_for_hooks_and_events_alike() {
     let folder = plugin("loopy", r#"return setmetatable({}, { __index = function() while true do end end })"#, json!({}));
     let mut t = PluginTest::open_limited(&folder, std::time::Duration::from_millis(200)).unwrap();
+    let began = std::time::Instant::now();
     // A lookup that never ends is a hook that fails, not one that isn't there, so the plugin's answer isn't taken for an empty one
     assert!(t.call("anything", vec![]).unwrap_err().contains("took too long"));
     t.event(Event::StreamStopped);
+    assert!(began.elapsed().as_secs() < 3, "stopped after {:?}", began.elapsed());
 }
 
 #[test]
