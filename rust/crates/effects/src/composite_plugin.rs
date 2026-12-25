@@ -174,6 +174,14 @@ impl Shared {
         out
     }
 
+    /// The target stream's picture before the others were drawn in. One from before something began hiding is never shown: what goes out has it hidden by then.
+    fn own_picture(&self) -> Option<PipelineFrame> {
+        let hub = self.hub();
+        let (own, _) = hub.main_frame.as_ref()?;
+        let owes = hub.main_entered.is_some_and(|entered| self.store().owes_hiding(hub.target.as_deref(), entered));
+        if owes { self.newest(hub.target.as_deref()) } else { Some(own.clone()) }
+    }
+
     /// {source id: (frame, number)} of every stream with a fresh frame; main is the target stream's own.
     fn drawable(&self, hub: &Hub, main: Option<&Frame>, now: u64) -> Frames {
         let kept = hub.main_frame.as_ref().filter(|(_, at)| main.is_none() && now.saturating_sub(*at) < STALE_NS).map(|(f, _)| f.land());
@@ -1381,7 +1389,7 @@ impl Plugin for CompositePlugin {
         let shared = self.shared.clone();
         Some(PictureSpec {
             id: editor::WINDOW.into(), ui: self.editor_spec(), short: tr("One picture"), icon: "layout".into(),
-            own: Arc::new(move || shared.hub().main_frame.as_ref().map(|(picture, _)| picture.clone())),
+            own: Arc::new(move || shared.own_picture()),
         })
     }
 

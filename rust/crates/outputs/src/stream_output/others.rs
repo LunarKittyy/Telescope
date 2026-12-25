@@ -297,7 +297,7 @@ impl StreamOutputPlugin {
             pace::Phone { id: p.id.clone(), levels, unseen }
         }).collect();
         let (plans, before_main) = pace::plans(&choices, phones.last().is_some_and(|p| p.id == main));
-        if (std::mem::take(&mut self.others.replan) || moved) && !alone {
+        if std::mem::take(&mut self.others.replan) || moved {
             self.pace.follow(&plans, now);
         }
         if self.next_phone(host, &phones, now) {
@@ -400,6 +400,27 @@ impl StreamOutputPlugin {
             self.resumed = Some(sent.now.size);
         }
         self.show_fps();
+    }
+
+    /// Overdrive was switched off: phones behind the panels leave slow motion too, for the fastest rate their lens has without it.
+    pub(super) fn end_overdrive(&mut self, host: &mut dyn Host) {
+        for id in host.background_streams().into_iter().map(|s| s.source_id) {
+            let Some(state) = host.phone_state(Some(&id)).filter(|s| truthy(s.get("overdrive"))) else { continue };
+            let current = state.get("cameras").and_then(Value::as_array).and_then(|all| all.iter().find(|c| truthy(c.get("current"))));
+            let usual = current.and_then(|c| c.get("maxFps")).and_then(Value::as_u64).map_or(30, |f| f.max(1) as u32);
+            let Some(size) = dim(&state, "stream_width").zip(dim(&state, "stream_height")) else { continue };
+            let runs = Level { size, fps: state.get("phone_fps").and_then(Value::as_u64).map_or(usual, |f| f as u32) };
+            let mut sent = self.others.sent.get(&id).copied().unwrap_or(Sent { picked: runs, now: runs, changed: false });
+            let was = sent.now;
+            for level in [&mut sent.picked, &mut sent.now] {
+                level.fps = level.fps.min(usual);
+            }
+            sent.changed = true;
+            host.phone_control(Some(&id), &json!({"action": "overdrive", "value": 0, "fps": sent.now.fps, "width": sent.now.size.0, "height": sent.now.size.1}));
+            send_level(host, &id, was, sent.now);
+            self.pace.picked(&id, sent.picked);
+            self.others.sent.insert(id, sent);
+        }
     }
 
     /// A phone behind the panels has a new connection: it may have started over at what was picked, or never heard the last change.

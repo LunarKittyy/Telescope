@@ -1,6 +1,6 @@
 use super::*;
 use std::future::Future;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use telescope_core::output::VideoOutput;
 use telescope_core::testing::{scratch_dir, FakeHost};
 
@@ -963,11 +963,12 @@ fn a_slow_wait_screen_never_holds_up_the_stream() {
         Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
     }));
     r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    let frame = Frame::new(64, 36, PixelFormat::Rgba, vec![99; 64 * 36 * 4]);
+    // A bright room with an edge at every other pixel
+    let frame = Frame::new(320, 180, PixelFormat::Rgba, (0..320 * 180).flat_map(|i| [[250; 4], [150, 150, 150, 255]][i % 2]).collect());
     let mut step = step_of(&mut r.plugin).unwrap();
     let mut out = frame.clone();
     step.process(&mut out, &Ctx);
-    assert!(out.data.as_chunks::<4>().0.iter().all(|p| p[..3] == [0, 0, 0]), "black until it's made, never the camera's picture");
+    assert!(out.data.as_chunks::<4>().0.iter().all(|p| p[..3].iter().all(|v| v.abs_diff(200) < 6)), "it goes dark until it's made, or shows the room");
     {
         let (open, cv) = &*release;
         *open.lock().unwrap() = true;
@@ -988,7 +989,7 @@ fn a_cover_that_is_made_after_the_stream_stalled_asks_for_the_step_again() {
     }));
     let refreshes = |r: &Rig| r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
     r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    // The stream stalls on the black stand-in, so no frame comes to ask for the step again
+    // The stream stalls on the stand-in, so no frame comes to ask for the step again
     let asked = refreshes(&r);
     {
         let (open, cv) = &*release;
@@ -1051,12 +1052,12 @@ fn a_wait_screen_that_wont_load_is_not_retried_on_every_frame() {
         Err("unreadable".into())
     }));
     r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    let frame = Frame::new(64, 36, PixelFormat::I420, vec![200; PixelFormat::I420.size(64, 36)]);
+    // A room with an edge at every other pixel
+    let frame = Frame::new(64, 36, PixelFormat::I420, (0..PixelFormat::I420.size(64, 36)).map(|i| if i >= 64 * 36 { 128 } else if i % 2 == 0 { 80 } else { 160 }).collect());
     for _ in 0..5 {
-        // Black, never the camera's picture
         let out = covered(&mut r.plugin, &frame);
         let (luma, chroma) = out.data.split_at(64 * 36);
-        assert!(luma.iter().all(|&y| y == 16) && chroma.iter().all(|&c| c == 128));
+        assert!(luma.iter().all(|y| y.abs_diff(120) < 5) && chroma.iter().all(|c| c.abs_diff(128) < 3), "the room shows");
     }
     let count = |tries: &Arc<Mutex<Vec<(u32, u32)>>>| tries.lock().unwrap().iter().filter(|t| **t == (64, 36)).count();
     // The warm-up at the canvas size was one try, and the frames at 64 x 36 made one of their own
@@ -1285,4 +1286,27 @@ fn a_promised_frame_is_covered_at_any_size_though_nobody_asks_any_more() {
         until_made(&r.plugin);
         step.process(&mut frame(64, 36), &Ctx);
     }
+}
+
+#[test]
+fn a_wait_screen_changed_while_it_covers_a_stream_stays_until_the_new_one_is_made() {
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let (wait, made) = (Mutex::new(wait), AtomicUsize::new(0));
+    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+        // The one after the change takes until the test says so
+        if (w, h) == (64, 36) && made.fetch_add(1, Ordering::SeqCst) == 1 {
+            let _ = wait.lock().unwrap().recv();
+        }
+        Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
+    }));
+    let frame = Frame::new(64, 36, PixelFormat::I420, vec![60; PixelFormat::I420.size(64, 36)]);
+    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+    let up = covered(&mut r.plugin, &frame);
+    assert!(up.data[0] > 150);
+    r.plugin.set_mirror(&mut r.host, true);
+    let mut step = step_of(&mut r.plugin).unwrap();
+    let mut out = frame.clone();
+    step.process(&mut out, &Ctx);
+    go.send(()).unwrap();
+    assert_eq!(out.data[0], up.data[0], "it went dark in between");
 }

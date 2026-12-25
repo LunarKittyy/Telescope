@@ -264,8 +264,8 @@ fn the_wait_screen_is_asked_for_and_the_picture_blurred_until_it_answers() {
     assert_eq!(rig.process(), blurred(&stripes()));
     assert!(rig.shown("vision-text").as_str().unwrap().contains("Wait screen"));
     rig.event(Event::StreamCovered { covered: true });
-    // the wait screen goes over it further on, so the frame is left alone
-    assert_eq!(rig.process(), stripes());
+    // Under the wait screen too, for whatever takes the picture before that goes over it
+    assert_eq!(rig.process(), blurred(&stripes()));
     rig.see(1, OFF_S + 1.0);
     assert_eq!(rig.asks(), [true, false]);
 }
@@ -395,7 +395,7 @@ fn a_camera_left_under_the_wait_screen_is_blurred_below_it() {
     rig.see(2, 0.5);
     rig.event(Event::StreamCovered { covered: true });
     let mut step = rig.step();
-    assert_eq!(rig.through(&mut step, &stripes()), stripes(), "blurred for nothing, the wait screen covers it");
+    assert_eq!(rig.through(&mut step, &stripes()), blurred(&stripes()));
     rig.host.live.push("phone".into());
     rig.show("laptop");
     rig.event(Event::StreamCovered { covered: false });

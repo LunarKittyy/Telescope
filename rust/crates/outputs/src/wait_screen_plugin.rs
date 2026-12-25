@@ -19,6 +19,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
+use telescope_core::image::{fit_frame, frame_rgb, soft_patches};
 use telescope_core::output::{Held, Outputs, Shown, WaitScreen};
 use telescope_core::own_pictures::{full_text, id_of, path_of, Lookup, Missing, OwnPictures};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
@@ -134,7 +135,7 @@ pub struct Covers {
     /// How long after a stream last asked for a stand-in it still counts as showing it.
     showing: Duration,
     cache: Mutex<CoverCache>,
-    /// Told whenever a cover has been made, so a stream that stalled on the black stand-in can show it.
+    /// Told whenever a cover has been made, so a stream that stalled on the stand-in can show it.
     on_made: Mutex<Option<Arc<dyn Poster>>>,
 }
 
@@ -150,6 +151,16 @@ impl Covers {
     fn find(&self, key: &CoverKey) -> Option<Arc<Cover>> {
         let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         cache.made.iter_mut().find(|(k, ..)| k == key).map(|(_, cover, asked)| {
+            *asked = Instant::now();
+            cover.clone()
+        })
+    }
+
+    /// What a stream like this one showed until a moment ago, while what is to be shown now is still being made.
+    fn latest(&self, size: (u32, u32), format: PixelFormat) -> Option<Arc<Cover>> {
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let showing = |(k, _, asked): &&mut (CoverKey, Arc<Cover>, Instant)| (k.size, k.format) == (size, format) && asked.elapsed() < self.showing;
+        cache.made.iter_mut().filter(showing).max_by_key(|(.., asked)| *asked).map(|(_, cover, asked)| {
             *asked = Instant::now();
             cover.clone()
         })
@@ -226,13 +237,13 @@ impl Covers {
     }
 }
 
-/// The wait screen at the stream's size, as the virtual camera shows it (animations play); black while it's being made.
+/// The wait screen at the stream's size, as the virtual camera shows it (animations play); soft patches while it's being made.
 struct CoverStep {
     covers: Arc<Covers>,
     asked: Arc<Mutex<Asked>>,
     /// Handed out while the shown stream's picture was to be covered, so the stream that has it is covered for as long as that's asked.
     shown: bool,
-    black: Option<Frame>,
+    patches: Option<Frame>,
     /// The size and format of the last frame that came by here while it was asked for.
     last: Option<((u32, u32), PixelFormat)>,
     /// What the frame on its way was promised when it began, which holds though nobody may ask for it any more.
@@ -294,14 +305,15 @@ impl CoverStep {
         self.shown && !asked.shown.is_empty()
     }
 
-    /// A plain dark picture for this frame.
-    fn black(&mut self, frame: &Frame) -> Option<Frame> {
-        if let Some(black) = self.black.as_ref().filter(|b| (b.width, b.height, b.format) == (frame.width, frame.height, frame.format)) {
-            return Some(black.clone());
+    /// The first frame that found no wait screen as a few soft patches, so the camera doesn't go dark in between.
+    fn patches(&mut self, frame: &Frame) -> Option<Frame> {
+        if let Some(patches) = self.patches.as_ref().filter(|p| (p.width, p.height, p.format) == (frame.width, frame.height, frame.format)) {
+            return Some(patches.clone());
         }
-        let zeros = Rgb { width: frame.width, height: frame.height, data: vec![0; frame.width as usize * frame.height as usize * 3] };
-        self.black = picture_in(&zeros, frame.format, false);
-        self.black.clone()
+        let data = soft_patches(frame, frame.width, frame.height).and_then(|soft| frame_rgb(&soft))
+            .unwrap_or_else(|| vec![0; frame.width as usize * frame.height as usize * 3]);
+        self.patches = picture_in(&Rgb { width: frame.width, height: frame.height, data }, frame.format, false);
+        self.patches.clone()
     }
 }
 
@@ -352,7 +364,10 @@ impl CpuStep for CoverStep {
         };
         let now = monotonic_ns() as f64 / 1e9;
         let picture = match self.covers.find(&key) {
-            Some(cover) => cover.at(now),
+            Some(cover) => {
+                self.patches = None;
+                cover.at(now)
+            }
             None => {
                 self.covers.make(key);
                 // Hidden already by whoever named this stream, so it doesn't go dark in between
@@ -360,8 +375,9 @@ impl CpuStep for CoverStep {
                     return;
                 }
                 // A frame of another size than the last gets the picture that was made, fitted
-                let fitted = promised.and_then(|p| p.cover).map(|c| telescope_core::image::fit_frame(&c.at(now), frame.width, frame.height)).filter(|f| ((f.width, f.height), f.format) == (size, format));
-                let Some(picture) = fitted.or_else(|| self.black(frame)) else { return };
+                let fitted = promised.and_then(|p| p.cover).map(|c| fit_frame(&c.at(now), frame.width, frame.height)).filter(|f| ((f.width, f.height), f.format) == (size, format));
+                let before = || self.covers.latest(size, format).map(|c| c.at(now));
+                let Some(picture) = fitted.or_else(before).or_else(|| self.patches(frame)) else { return };
                 picture
             }
         };
@@ -1111,7 +1127,7 @@ impl Plugin for WaitScreenPlugin {
                     self.on_extra_watched(slot, data.as_bool().unwrap_or(false));
                 }
             }
-            // A stream that stalled while its cover was still being made keeps sending the black stand-in until its step is asked for again
+            // A stream that stalled while its cover was still being made keeps sending the stand-in until its step is asked for again
             Event::Posted { owner, token, .. } if owner == NAME && token == COVER_MADE => {
                 if self.covering {
                     host.refresh_frame_step();
@@ -1162,7 +1178,7 @@ impl Plugin for WaitScreenPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        Some(FrameStep::Cpu(Box::new(CoverStep { covers: self.covers.clone(), asked: self.asked.clone(), shown: self.covering, black: None, last: None, promised: None })))
+        Some(FrameStep::Cpu(Box::new(CoverStep { covers: self.covers.clone(), asked: self.asked.clone(), shown: self.covering, patches: None, last: None, promised: None })))
     }
 
     fn settings_sections(&mut self) -> Vec<SettingsSection> {

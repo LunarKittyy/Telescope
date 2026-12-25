@@ -327,6 +327,26 @@ fn a_phone_in_slow_motion_is_only_asked_for_what_it_has_there() {
 }
 
 #[test]
+fn switching_overdrive_off_takes_every_camera_out_of_slow_motion() {
+    let mut room = in_slow_motion(120);
+    room.host.phone_state.as_mut().unwrap()["phone_fps"] = json!(120);
+    room.host.background = ["b", "c"].map(|id| telescope_core::host::BackgroundStream { source_id: id.into(), name: id.into(), session: 1 }).into();
+    room.run(3);
+    room.host.calls.clear();
+    room.read = 0;
+    room.host.share("setup", "overdrive", None).unwrap();
+    room.p.on_event(&mut room.host, &Event::SharedChanged { key: OVERDRIVE.into() });
+    for id in ["b", "c"] {
+        assert!(room.host.calls.iter().any(|c| c.starts_with(&format!("phone_control Some(\"{id}\")")) && c.contains("\"overdrive\"") && c.contains("\"value\":0")), "{id}: {:?}", room.host.calls);
+    }
+    room.hear();
+    let state = room.host.phone_state.as_mut().unwrap();
+    (state["overdrive"], state["phone_fps"]) = (json!(false), json!(30));
+    room.run(30);
+    assert!(room.phones.iter().all(|p| p.1.fps == 30), "{:?}", room.changes);
+}
+
+#[test]
 fn the_camera_a_layout_is_drawn_into_keeps_its_rate() {
     let mut room = Room::of(3);
     // It has no tile of its own, and the picture is drawn once for each of its frames
@@ -335,6 +355,19 @@ fn the_camera_a_layout_is_drawn_into_keeps_its_rate() {
     room.computer = 1.6;
     room.run(60);
     assert_eq!((room.at("a"), room.at("b")), (Level { size: (640, 360), fps: 30 }, FULL), "{:?}", room.changes);
+}
+
+#[test]
+fn the_last_camera_gets_its_pick_back_once_one_that_kept_its_own_is_gone() {
+    let mut room = Room::of(2);
+    room.p.on_event(&mut room.host, &Event::CameraPickHeld { source_id: "b".into(), pick: PICK_SIZE.into(), on: true });
+    room.computer = 1.2;
+    room.run(60);
+    assert!(room.at("a") != FULL && room.at("b") == FULL, "{:?}", room.changes);
+    room.phones.pop();
+    room.computer = 9.0;
+    room.run(300);
+    assert_eq!(room.at("a"), FULL, "{:?}", room.changes);
 }
 
 #[test]
