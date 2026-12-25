@@ -3,7 +3,7 @@
 
 Any device that sends video can let Telescope control its camera. It needs one web address and two requests, which even a small ESP32 board can manage.
 
-You can try it with [`pretend_camera.py`](pretend_camera.py), which only needs Python. The first part of it is the API alone. Copy that to start your own.
+You can try it with [`pretend_camera.py`](pretend_camera.py), which only needs Python. The first part of it is the API alone. Copy that to start your own. Its other kinds of camera, like a slow one or one that changes its lens, are for [testing Telescope](building.md).
 
 ## Read the camera
 
@@ -33,7 +33,7 @@ You can try it with [`pretend_camera.py`](pretend_camera.py), which only needs P
 { "zoom": 2.0, "torch": true }
 ```
 
-The answer is the same document as above with the values the camera has now. If the zoom only went to 1.9, it answers 1.9.
+The answer is the same document as above with the values the camera has now. If the zoom only went to 1.9, it answers 1.9. A zoom with a motor can answer before it's there. Telescope then asks again until it stops moving, for up to 10 seconds.
 
 That's the whole API. With curl:
 
@@ -52,7 +52,7 @@ It follows from the value. There's no type to fill in.
 | `true` or `false` | a switch |
 | `min` and `max` | a slider |
 
-Anything else is left out.
+Anything else is left out. That includes numbers in quotes.
 
 A control can also have these:
 
@@ -115,6 +115,7 @@ On plain HTTP other people on the network can read the key and the video. Use HT
 - Don't change anything on a `GET`. A web page can send one without `Origin`.
 - Don't check the request's `Content-Type`.
 - If something is wrong, answer with an error status and `{"error": "what was wrong"}`. Telescope shows up to 64 characters of it.
-- Answer within 5 seconds. Telescope reads the camera every 3 seconds to pick up changes made on it.
+- Answer within 5 seconds, also while the video runs. A server that does one thing at a time needs its video on another port, as many ESP32 boards have it. Telescope reads the camera every 3 seconds to pick up changes made on it.
+- Controls can come and go, for example when someone changes the lens.
 - Telescope reads at most 64 KB, 64 controls and 64 options for each. Names, labels and options can have up to 64 characters.
 - `"telescope": 1` only changes when old versions of Telescope would stop working. New optional fields don't change it.

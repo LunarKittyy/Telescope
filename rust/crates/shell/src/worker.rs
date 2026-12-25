@@ -1000,10 +1000,11 @@ impl Shared {
     /// The reader the opener makes and the clock its capture times are read against (the slot takes it once the reader is the stream's).
     fn open_cap_with(&self, opener: &Opener) -> Result<(Cap, Extras), String> {
         // Listed before the stop flag is looked at, so a stop either sees this open in the list or is seen here
-        let events = self.events.clone();
-        let open = telescope_core::media::OpenStop::with_waiting(move |text| {
-            events(WorkerEvent::Status("info".into(), text.into()));
-        });
+        let says = |kind: &'static str| {
+            let events = self.events.clone();
+            move |text: &str| events(WorkerEvent::Status(kind.into(), text.into()))
+        };
+        let open = telescope_core::media::OpenStop::with_waiting(says("info")).with_needed(says("warn"));
         self.opening.lock().unwrap().push(open.clone());
         if self.stopped() {
             // Not even begun: a hand-over's opener opens the phone's session on its route first, and nothing would release that one

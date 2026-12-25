@@ -1181,7 +1181,7 @@ impl Window {
             let flow = self.streams.flow.borrow();
             (crate::session::same(&flow.sessions.focus, source), flow.sessions.streams.len() > 1)
         };
-        if several && matches!(kind, "ok" | "waiting" | "reconnecting") {
+        if several && matches!(kind, "ok" | "waiting" | "reconnecting" | "warn") {
             self.refresh_tiles(); // its tile says how it's doing
         }
         if !active {
@@ -1392,6 +1392,8 @@ impl Window {
                 (tr("Reconnecting"), "status_warn")
             } else if st.connected || !has_worker {
                 (tr("Live"), "status_ok")
+            } else if st.status.1 == "warn" {
+                (tr("Waiting"), "status_warn")
             } else {
                 (tr("Connecting"), "status_dim")
             };
@@ -1904,6 +1906,10 @@ impl Window {
 
     /// _apply_state: the phone's state, to the plugins that hear about its stream.
     fn apply_state(self: &Rc<Self>, source: &SourceRef, session_id: u64, mut state: Value) {
+        // A camera with nothing to control, or that waits for its key, has no lens to tell about
+        if state.get(telescope_core::source::MISSING_CONTROLS).is_some() && state.get("cameras").is_none() {
+            return self.state_polled(source, session_id, state);
+        }
         let Some(session) = source.session_for_state(session_id, &state) else { return };
         if let Err(e) = telescope_core::models::PhoneState::from_value(&state) {
             log::error!("Phone sent a malformed /v1/state response - not applying it: {e}");
@@ -1929,12 +1935,18 @@ impl Window {
             stills.note_state(Some(source.id_str()), &state);
         }
         self.fetch_left_photos(source, session_id);
+        // Someone zoomed on the camera while the panels showed another one
+        let mut zoomed_there = None;
         if !focused {
             self.state.borrow_mut().streams.behind_states.insert(source.id_str().into(), state.clone());
         } else {
             self.follow_sensors(Some(&state));
             let mut st = self.state.borrow_mut();
-            st.streams.phone_state = Some(state.clone());
+            let before = st.streams.phone_state.replace(state.clone());
+            zoomed_there = before.filter(|before| {
+                let moved = telescope_core::control_groups::phone_moved(&telescope_core::control_groups::revs_of(before), &state);
+                moved.contains(&"zoom") && !moved.contains(&"lens")
+            }).and_then(|_| telescope_core::control_groups::phone_zoom_of(&state));
             st.bus.emit(Event::PhoneStateUpdated { state: state.clone() });
             drop(st);
             self.process();
@@ -1952,7 +1964,11 @@ impl Window {
             }
             if hearing.iter().any(|n| n == "view") {
                 let st = &mut *st;
-                let said = st.vc.phone_state(&st.view, &state, crate::shell::now_s());
+                let mut said = st.vc.phone_state(&st.view, &state, crate::shell::now_s());
+                if let Some((zoom, preview)) = zoomed_there {
+                    said.retain(|said| !matches!(said, crate::view_control::Said::Zoom(..)));
+                    said.extend(st.vc.phone_zoomed(&mut st.view, zoom, preview, false, crate::shell::now_s()));
+                }
                 st.apply_said(said);
             }
         }

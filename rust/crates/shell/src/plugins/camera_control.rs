@@ -1952,7 +1952,15 @@ impl CameraControl {
 
     fn reset_shown(&self) -> bool {
         let modes = !matches!(self.stabilization.as_str(), "" | "standard") || !matches!(self.anti_flicker.as_str(), "" | "auto");
-        modes || off_default(&self.without_modes(), &CameraControl::new().config(), Self::RESET_KEPT)
+        let (mut now, mut usual) = (self.without_modes(), CameraControl::new().config());
+        if self.theirs.contains_key(&self.source) {
+            // What this camera hasn't got, or its automatic sets, is nothing to reset
+            for (_, setting) in [("stabilization", "ois"), ("brightness", "ae_comp"), ("iso", "iso"), ("shutter", "shutter_ns")].iter().filter(|(control, _)| self.lacks(control)) {
+                now[*setting] = usual[*setting].clone();
+            }
+            self.preset_compare(&mut now, &mut usual);
+        }
+        modes || off_default(&now, &usual, Self::RESET_KEPT)
     }
 
     /// The settings every phone has, for the Reset: the modes have their own defaults.

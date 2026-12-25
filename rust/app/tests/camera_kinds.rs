@@ -175,10 +175,3 @@ fn the_window_follows_cameras_that_differ_change_and_wait() {
     r.until("its picture", |r| state(r, 3) == "Live");
     assert_eq!(r.tile(&id(3)).unwrap()["name"], "Locked camera");
 }
-
-#[test]
-fn zz_for_pictures() {
-    let (r, _cameras) = streaming(&["everything", "sloppy"]);
-    r.until("both", |r| (0..2).all(|n| state(r, n) == "Live"));
-    for (n, name) in ["everything", "sloppy"].into_iter().enumerate() { show(&r, n); for _ in 0..60 { r.pump(); } shot(&r, name); }
-}

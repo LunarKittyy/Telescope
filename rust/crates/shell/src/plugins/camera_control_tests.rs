@@ -2112,6 +2112,7 @@ fn a_cameras_aperture_is_a_setting_like_the_others_and_its_own_controls_are_only
     assert_eq!((props["own-places"].clone(), props["own-texts"].clone()), (json!([8.0, 1]), json!(["40%", "day"])));
     assert_eq!((props["own-rows"][0]["steps"].clone(), props["own-rows"][1]["enabled"].clone()), (json!(20.0), json!(false)));
     assert!(r.cam.get_config().get("aperture").is_none(), "what the camera is at isn't what the person set");
+    assert_eq!(props["reset-shown"], false, "nobody changed anything");
 
     // From the card, a shortcut (which is how the MCP server gets there too) and a preset
     let ui = |callback: &str, args: Vec<Value>| UiEvent { ui: "card".into(), callback: callback.into(), args };
