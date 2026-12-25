@@ -80,8 +80,8 @@ impl Missing {
             self.again = true;
             return;
         }
-        for path in list.paths.iter().cloned() {
-            let (there, poster) = (self.there.clone(), poster.clone());
+        for path in &list.paths {
+            let (there, poster, path) = (self.there.clone(), poster.clone(), path.clone());
             let looks = move || poster.post(token, json!({"path": path, "missing": !there(Path::new(&path))}));
             if std::thread::Builder::new().name("own-picture".into()).spawn(looks).is_ok() {
                 self.waiting += 1;
