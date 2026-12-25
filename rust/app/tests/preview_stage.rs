@@ -201,7 +201,7 @@ impl Stage {
         ElementHandle::find_by_accessible_label(&self.r.w.ui, label).next()
     }
 
-    /// A real click on the toolbar's button with this name, then a turn of the preview's timer.
+    /// A real click on the preview bar's button with this name, then a turn of the preview's timer.
     fn press_button(&self, label: &str) {
         let e = self.element(label).unwrap_or_else(|| panic!("no {label} button"));
         let (p, size) = (e.absolute_position(), e.size());

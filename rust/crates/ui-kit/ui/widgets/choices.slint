@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { Icon, FocusRing, TouchRing, KeyFocus } from "basics.slint";
+import { Icon, FocusRing, TouchRing, KeyFocus, Answers } from "basics.slint";
 import { WindowBox } from "dialog.slint";
 import { FlickBar } from "scroll.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -34,6 +34,8 @@ export component Segmented inherits Rectangle {
     property <bool> touched;
     out property <int> shown: touched ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     function pick(i: int) {
         if (disabled[i]) { return; }
         worm.sync();
@@ -299,6 +301,8 @@ export component PictureSegmented inherits Rectangle {
     property <bool> touched;
     out property <int> shown: touched ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     function pick(i: int) {
         if (disabled[i]) { return; }
         worm.sync();
@@ -407,6 +411,7 @@ export component PictureSegmented inherits Rectangle {
     out property <length> worm-bottom: worm.bottom;
     // The pointer is on a tile, or holds one down (-1 for none)
     property <int> hover-i: -1;
+    out property <int> hovered: hover-i;
     property <int> press-i: -1;
     // The worm glides for a pick (a click, a key, or something outside) until it has arrived, and rests after, so a layout that resizes
     // moves it with no lag. Every pick sets it again and arriving clears it, so nothing counts and a pick mid-flight, or back to where
@@ -583,6 +588,8 @@ export component ChoiceField inherits Rectangle {
     in property <bool> follows;
     out property <int> shown: touched && !follows ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     function pick(i: int) {
         if (!enabled) { return; }
         local = i;

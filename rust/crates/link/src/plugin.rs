@@ -50,6 +50,9 @@ const STALE_CHECK_S: f64 = 10.0;
 // Timer tokens
 const T_POLL: &str = "poll";
 const T_USB_WATCH: &str = "usb_watch";
+const T_MOVED: &str = "moved";
+/// How often a stream over UDP is looked at for a phone that got another address.
+const MOVED_WATCH: Duration = Duration::from_secs(1);
 const T_PAIR_POLL: &str = "pair_poll";
 const T_PAIR_USB: &str = "pair_usb";
 /// Looks for phones announcing themselves and phones on a cable this often.
@@ -312,6 +315,8 @@ pub struct ConnectionPlugin {
     step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
     same_phone: Option<SamePhone>,
+    /// Sources to remove once they have stopped streaming.
+    removing: Vec<String>,
     /// What the picker lists, in its order: the added sources, then the hardware, with each one's group.
     picker_ids: Vec<String>,
     picker_names: Vec<String>,
@@ -374,7 +379,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
-            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None, removing: Vec::new(),
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -449,7 +454,7 @@ impl ConnectionPlugin {
     fn catch_up(&mut self, host: &mut dyn Host) {
         if self.stale {
             self.stale = false;
-            let udp = self.conn().udp;
+            let udp = !self.conn().udp_off;
             host.set_ui_props("udp", &json!({"udp": udp}));
             self.refresh_picker(host);
             self.render(host);
@@ -1013,6 +1018,22 @@ impl ConnectionPlugin {
         } else {
             self.conn().switch_usb_visible = true;
             self.render(host);
+        }
+    }
+
+    /// The video follows a phone to its new address by itself (udp.rs). Its controls and sound don't, so the stream is opened again there next to
+    /// the running one, which takes them along.
+    fn follow_moved(&mut self, host: &mut dyn Host) {
+        let moved = {
+            let c = self.conn();
+            if !c.streaming || !c.transport_udp {
+                return;
+            }
+            c.moved_streams(|address| crate::udp::moved(address).map(|ip| ip.to_string()))
+        };
+        host.schedule(MOVED_WATCH.as_millis() as u64, T_MOVED);
+        for (phone_id, route) in moved {
+            host.hand_over_stream(&route, Some(&phone_id)); // refused while it's busy with another move: the next look tries again
         }
     }
 
@@ -2539,36 +2560,49 @@ impl ConnectionPlugin {
         self.refresh_picker(host);
     }
 
-    /// Remove on a row, once asked: a phone is unpaired, a browser that streamed is forgotten and the Browser camera is taken off the list.
+    /// Remove on a row, once asked. One that streams is stopped first, while its phone can still be told, and goes once it has.
     fn remove_row(&mut self, host: &mut dyn Host, id: &str) {
+        if !host.is_streaming_from(Some(id)) {
+            return self.remove_idle(host, id);
+        }
+        if !self.removing.iter().any(|r| r == id) {
+            self.removing.push(id.to_string());
+        }
+        host.stop_stream(Some(id));
+    }
+
+    /// The sources that were to go and have stopped.
+    fn remove_stopped(&mut self, host: &mut dyn Host) {
+        let (stopped, still): (Vec<String>, Vec<String>) = std::mem::take(&mut self.removing).into_iter().partition(|id| !host.is_streaming_from(Some(id)));
+        self.removing = still;
+        stopped.iter().for_each(|id| self.remove_idle(host, id));
+    }
+
+    /// A phone is unpaired, a browser that streamed is forgotten and the Browser camera is taken off the list.
+    fn remove_idle(&mut self, host: &mut dyn Host, id: &str) {
         if self.remembered.iter().any(|r| r.id == id) {
             self.conn().colour_source(id, "");
             host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else if self.conn().phone(Some(id)).is_some() {
             self.forget_phone(host, id);
-        } else if self.offered(id).is_some() {
-            // Listed for the moment, so removing it picks another source like any added one
-            self.conn().add_source(id);
-            self.remove_added_source(host, id);
-            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else {
-            self.remove_added_source(host, id);
-            if id == BROWSER_SOURCE {
-                host.emit(Event::ForgetSourceRequested { source_id: id.to_string() }); // its link ends with it
+            if self.offered(id).is_some() {
+                self.conn().add_source(id); // Listed for the moment, so removing it picks another source like any added one
             }
+            self.remove_added_source(host, id);
+            // The Browser camera's link ends with it, and its place in the Cameras window empties
+            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         }
         self.refresh_sources(host);
     }
 
     /// A camera that streams on when id goes: picked next, as picking one that doesn't stream would stop the ones that do.
     fn live_next_to(host: &dyn Host, id: &str) -> Option<String> {
-        host.background_streams().into_iter().map(|s| s.source_id).find(|s| s != id)
+        let shown = host.focused_source_id().filter(|s| s != id && host.is_streaming_from(Some(s)));
+        shown.or_else(|| host.background_streams().into_iter().map(|s| s.source_id).find(|s| s != id))
     }
 
     fn remove_added_source(&mut self, host: &mut dyn Host, id: &str) {
-        if host.is_streaming_from(Some(id)) {
-            host.stop_stream(Some(id));
-        }
         let live = Self::live_next_to(host, id);
         let reselect = self.conn().remove_source(id);
         if let Some(next) = reselect.map(|first| live.or(first)) {
@@ -2598,18 +2632,6 @@ impl ConnectionPlugin {
     }
 
     pub fn forget_phone(&mut self, host: &mut dyn Host, pid: &str) {
-        let (selected, streaming) = {
-            let c = self.conn();
-            if c.phone(Some(pid)).is_none() {
-                return;
-            }
-            (c.selected_id.as_deref() == Some(pid), c.streaming)
-        };
-        if selected && streaming {
-            host.stop_stream(None); // while it's still paired, so the stop can reach the phone's camera
-        } else if host.is_streaming_from(Some(pid)) {
-            host.stop_stream(Some(pid));
-        }
         let live = Self::live_next_to(host, pid);
         let Some((phone, reselect)) = self.conn().forget_phone(pid) else { return };
         let reselect = reselect.map(|first| live.or(first));
@@ -2724,10 +2746,13 @@ impl ConnectionPlugin {
     }
 
     fn on_udp(&mut self, host: &mut dyn Host, on: bool) {
-        if self.conn().udp == on {
+        if self.conn().udp_off != on {
             return;
         }
-        self.conn().udp = on;
+        {
+            let mut conn = self.conn();
+            (conn.udp, conn.udp_off) = (on, !on);
+        }
         host.schedule_save();
         self.refresh_transport(host);
     }
@@ -2826,6 +2851,7 @@ impl ConnectionPlugin {
                 }
             }
             T_USB_WATCH => self.watch_usb(host),
+            T_MOVED => self.follow_moved(host),
             T_LOOK => {
                 host.schedule(LOOK_MS, T_LOOK);
                 self.look(host);
@@ -3142,6 +3168,7 @@ impl Plugin for ConnectionPlugin {
             Event::AddIphoneRequested => self.open_add_system(host, "ios"),
             Event::StreamStartBegan => self.link.presence_hint(),
             Event::ForgetSourceRequested { source_id } => self.forget_picked_source(host, source_id),
+            Event::StreamsChanged { .. } => self.remove_stopped(host),
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
             Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.sources.iter().any(|s| s.id == BROWSER_SOURCE) => {
                 self.add_offered(host, BROWSER_SOURCE);
@@ -3277,7 +3304,7 @@ impl Plugin for ConnectionPlugin {
         vec![SettingsSection {
             id: "udp".into(),
             tab: "streaming".into(),
-            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": self.conn().udp}) },
+            ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ConnectionSettings".into(), props: json!({"udp": !self.conn().udp_off}) },
             order: 0,
             tab_title: String::new(),
             keywords: String::new(),
@@ -3533,6 +3560,7 @@ impl Plugin for ConnectionPlugin {
         if self.conn().usb_watch_active {
             host.schedule(USB_WATCH.as_millis() as u64, T_USB_WATCH);
         }
+        self.follow_moved(host);
         self.render(host);
     }
 
@@ -3558,6 +3586,7 @@ impl Plugin for ConnectionPlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         let now = self.now();
         host.cancel_schedule(T_USB_WATCH);
+        host.cancel_schedule(T_MOVED);
         let ids: HashSet<String> = self.conn().phones.iter().map(|p| p.id.clone()).collect();
         let still: HashSet<String> = ids.into_iter().filter(|id| host.is_streaming_from(Some(id))).collect();
         let check = self.conn().on_stream_stop(|pid| still.contains(pid), now);
@@ -4570,15 +4599,24 @@ mod tests {
     }
 
     #[test]
-    fn forgetting_the_phone_being_streamed_stops_it_while_it_can_still_be_reached() {
+    fn removing_a_phone_that_streams_stops_it_first_and_starts_no_other() {
         let mut e = env();
         e.add("id-a", "Pixel");
+        e.add("id-b", "Galaxy");
+        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let (noted, shared) = (seen.clone(), e.shared.clone());
-        e.host.on_stop = Some(Box::new(move || noted.lock().unwrap().push(shared.conn().session_target(None).0.is_some_and(|p| !p.token.is_empty()))));
-        e.plugin.forget_phone(&mut e.host, "id-a");
-        assert_eq!(seen.lock().unwrap().first(), Some(&true));
+        (e.host.streaming, e.host.focused) = (true, Some("id-a".into()));
+        e.host.calls.clear();
+        e.ui("sources", "remove", vec![json!("id-a")]);
+        assert_eq!((e.ids(), e.called(r#"stop_stream Some("id-a")"#)), (vec!["id-a".to_string(), "id-b".into()], true), "still paired, so the stop reaches it");
+        e.plugin.on_event(&mut e.host, &Event::StreamsChanged { count: 1 });
+        assert_eq!(e.ids().len(), 2, "another stream's news");
+
+        (e.host.streaming, e.host.focused) = (false, None);
+        e.plugin.on_stream_stop(&mut e.host);
+        e.plugin.on_event(&mut e.host, &Event::StreamsChanged { count: 0 });
+        assert_eq!((e.ids(), e.shared.picked_source().as_deref()), (vec!["id-b".to_string()], Some("id-b")));
+        assert!(e.called("forget_device_settings id-a") && !e.called("start_stream"));
     }
 
     #[test]
@@ -4624,6 +4662,17 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn a_webcam_taken_off_the_list_leaves_its_place_in_the_cameras_window() {
+        let mut e = env();
+        e.add("id-a", "A");
+        let webcam = SourceName { id: "webcam:desk".into(), name: "Desk cam".into(), ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![webcam] });
+        e.plugin.conn().add_source("webcam:desk");
+        e.ui("sources", "remove", vec![json!("webcam:desk")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "webcam:desk")));
     }
 
     #[test]
@@ -6318,6 +6367,27 @@ mod tests {
     }
 
     #[test]
+    fn a_phone_that_got_a_new_address_takes_its_controls_and_sound_along() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        let address = "10.9.8.7"; // no other test streams from here
+        e.shared.conn().set_hold("id-a", Some(RouteSpec::Network { address: address.into() }), None);
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: format!("https://{address}:8080/v1/video.udp"), session: 0 });
+        assert!(e.host.is_scheduled(T_MOVED));
+        e.plugin.follow_moved(&mut e.host);
+        assert!(!e.called("hand_over_stream"));
+        crate::udp::set_moved(address, "10.9.8.70".parse().unwrap());
+        e.plugin.follow_moved(&mut e.host);
+        assert!(e.host.calls.iter().any(|c| c.starts_with("hand_over_stream") && c.contains("10.9.8.70") && c.ends_with(" id-a")), "{:?}", e.host.calls);
+        assert!(!e.shared.conn().switch_usb_visible);
+        // Over TCP the video can't have moved
+        e.plugin.on_stream_stop(&mut e.host);
+        assert!(!e.host.is_scheduled(T_MOVED));
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
+        assert!(!e.host.is_scheduled(T_MOVED));
+    }
+
+    #[test]
     fn a_lost_stream_says_reconnecting_until_frames_return() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -6386,20 +6456,22 @@ mod tests {
     }
 
     #[test]
-    fn udp_is_used_on_wifi_only_when_switched_on() {
-        let h264 = telescope_core::link::StreamFormat { h264: true };
+    fn udp_is_used_on_wifi_unless_switched_off() {
+        let h264 = telescope_core::link::StreamFormat { h264: true, fixed: false };
         let mut e = env();
         e.add("id-a", "Pixel");
         e.shared.set_format(h264);
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(usb());
         let adopt = |e: &Env, route: &RouteSpec| e.shared.adopt_route(Some("id-a"), route).unwrap();
-        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264")); // off by default
+        assert!(adopt(&e, &wifi()).ends_with("/v1/video.udp")); // left alone
 
         let sections = e.plugin.settings_sections(); // in the Settings window, not on the card
         let udp = sections.iter().find(|s| s.id == "udp").unwrap();
-        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(false)));
+        assert_eq!((udp.tab.as_str(), &udp.ui.props["udp"]), ("streaming", &json!(true)));
         assert_eq!(sections.iter().find(|s| s.id == "sources").map(|s| s.tab.as_str()), Some("sources"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
+        assert!(adopt(&e, &wifi()).ends_with("/v1/video.h264"));
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert_eq!(adopt(&e, &wifi()), "https://10.0.0.5:8080/v1/video.udp");
@@ -6420,7 +6492,7 @@ mod tests {
         e.add("id-a", "Pixel"); // added last, so it's the one picked
         e.stream_config(json!({"format": "h264"}));
         e.stream_over(wifi());
-        e.shared.set_format(telescope_core::link::StreamFormat { h264: true }); // the other phone started last
+        e.shared.set_format(telescope_core::link::StreamFormat { h264: true, fixed: false }); // the other phone started last
         e.stream_config(json!({"format": "mjpeg"}));
         e.plugin.on_focus_gained(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video".into(), session: 0 });
         assert!(e.shared.adopt_route(Some("id-a"), &wifi()).unwrap().ends_with("/v1/video"));
@@ -6432,6 +6504,7 @@ mod tests {
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
         e.shared.conn().set_stream_route(Some(wifi()));
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: String::new(), url: "https://phone/v1/video.h264".into(), session: 0 });
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.count("reconnect_stream"), 1);
     }
@@ -6440,9 +6513,11 @@ mod tests {
     fn the_udp_switch_is_read_from_the_settings() {
         let mut e = env();
         e.stream_config(json!({"format": "h264", "bitrate_mbps": 0}));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         let mut cfg = e.plugin.get_config();
         cfg["udp"] = json!(false);
+        cfg["udp_off"] = json!(true);
         e.plugin.set_config(&cfg).unwrap();
         e.settle();
         e.plugin.on_event(&mut e.host, &Event::WindowShown { shown: true });
@@ -6454,6 +6529,7 @@ mod tests {
         let mut e = env();
         let sections = e.plugin.settings_sections();
         assert_eq!((sections[0].tab.as_str(), sections[0].ui.component.as_str()), ("streaming", "ConnectionSettings"));
+        e.ui("udp", "udp-toggled", vec![json!(false)]);
         e.ui("udp", "udp-toggled", vec![json!(true)]);
         assert_eq!(e.plugin.get_config()["udp"], true);
         assert!(e.called("schedule_save"));

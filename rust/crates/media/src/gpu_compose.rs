@@ -414,7 +414,7 @@ impl Gpu {
     #[cfg(all(target_os = "linux", ffmpeg))]
     fn send_with(&self, enc: wgpu::CommandEncoder, decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
         if decoders.is_empty() {
-            return Ok(self.queue.submit([enc.finish()]));
+            return Ok(self.submit([enc.finish()]));
         }
         // One encoder for each side, as wgpu refuses one that mixes its own commands with raw ones
         let hand = |acquire: bool| -> Result<wgpu::CommandBuffer, String> {
@@ -422,7 +422,7 @@ impl Gpu {
             decoders.iter().try_for_each(|(_, planes)| crate::vaapi_import::Surface::ownership(&self.device, &mut enc, planes, acquire))?;
             Ok(enc.finish())
         };
-        let index = self.queue.submit([hand(true)?, enc.finish(), hand(false)?]);
+        let index = self.submit([hand(true)?, enc.finish(), hand(false)?]);
         self.queue.on_submitted_work_done(move || drop(decoders));
         Ok(index)
     }
@@ -435,7 +435,7 @@ impl Gpu {
 
     #[cfg(not(all(target_os = "linux", ffmpeg)))]
     fn send_with(&self, enc: wgpu::CommandEncoder, _decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
-        Ok(self.queue.submit([enc.finish()]))
+        Ok(self.submit([enc.finish()]))
     }
 
     /// `scene` at `size` from the streams' pictures, and `own` in place of one of them: this stream's, when it is on the card and not finished yet. `stamps` is this stream's frame.

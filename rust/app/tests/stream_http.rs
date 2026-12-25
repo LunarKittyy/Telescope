@@ -1,6 +1,6 @@
 //! An HTTP stream in the real window with a real worker, from a server of our own that goes away and comes back.
 
-use crate::plugin_removal::build;
+use crate::plugin_removal::build_bare;
 use crate::stand_ins::OneCamera;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -13,7 +13,8 @@ use telescope_shell::offscreen;
 use telescope_shell::window::{self, Window};
 use telescope_shell::worker::{StreamWorker, WorkerEvent};
 
-/// Gives raw H.264 at 30 pictures a second until dropped, which closes its port and every connection.
+/// Gives raw H.264 at 30 pictures a second until dropped, which closes its port and every connection. A viewer starts at a keyframe, every
+/// second picture here: the ones between can't start a stream.
 struct Server {
     gone: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -27,18 +28,19 @@ impl Server {
         let done = gone.clone();
         let thread = std::thread::spawn(move || {
             let mut watching: Vec<TcpStream> = Vec::new();
-            for picture in clip.iter().cycle() {
+            for (at, picture) in clip.iter().enumerate().cycle() {
                 if done.load(Ordering::SeqCst) {
                     return;
                 }
-                if let Ok((mut conn, _)) = listener.accept() {
+                if let Some((mut conn, _)) = (at % 2 == 0).then(|| listener.accept().ok()).flatten() {
                     conn.set_nonblocking(false).unwrap();
                     let _ = conn.read(&mut [0; 2048]);
                     let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
                     watching.push(conn);
                 }
                 watching.retain_mut(|conn| conn.write_all(picture).is_ok());
-                std::thread::sleep(Duration::from_millis(33));
+                // Faster than it was filmed: the reader looks at a number of pictures first
+                std::thread::sleep(Duration::from_millis(10));
             }
         });
         Server { gone, thread: Some(thread) }
@@ -60,7 +62,7 @@ struct Watched {
 
 /// The window with this address as its only network stream.
 fn window(name: &str, url: String) -> Watched {
-    let w = build(&telescope_core::testing::scratch_dir(name), Some("network_stream"));
+    let w = build_bare(&telescope_core::testing::scratch_dir(name));
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
     w.state.borrow_mut().register(Box::new(telescope_streams::network::NetworkStreamPlugin::new(media, Some(NetworkStream::Http { url })))).unwrap();
     w.process();

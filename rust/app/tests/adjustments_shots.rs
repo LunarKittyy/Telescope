@@ -69,7 +69,7 @@ fn snapshot(items: usize, shed: u64, level: u8) -> Snapshot {
 fn feed(r: &Rig, snap: Snapshot) {
     r.emit(Event::StatsUpdated { snapshot: snap });
     for _ in 0..30 {
-        r.skip(40);
+        r.tick(40);
         r.w.process();
     }
 }
@@ -97,7 +97,7 @@ fn narrowest(r: &Rig) -> f32 {
 fn settle(r: &Rig, width: f32) {
     r.w.ui.window().set_size(slint::LogicalSize::new(width, 700.0));
     for _ in 0..24 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
         r.w.process();
     }
@@ -116,8 +116,15 @@ fn shot(r: &Rig, dir: &Option<PathBuf>, name: &str, width: f32, tall: f32) {
 
 /// Where Start streaming ends, which has to stay inside the window.
 fn start_right(r: &Rig) -> f32 {
-    let start = ElementHandle::find_by_element_id(&r.w.ui, "TelescopeWindow::start-button").next().expect("the start button");
-    start.absolute_position().x + start.size().width
+    right_of(&start_button(r))
+}
+
+fn start_button(r: &Rig) -> ElementHandle {
+    ElementHandle::find_by_element_id(&r.w.ui, "TelescopeWindow::start-button").next().expect("the start button")
+}
+
+fn right_of(e: &ElementHandle) -> f32 {
+    e.absolute_position().x + e.size().width
 }
 
 /// The chip's button, found by its tooltip's name.
@@ -173,7 +180,7 @@ fn the_list_and_the_banner() {
         settle(&r, 1100.0);
         chip(&r).expect("the chip").invoke_accessible_default_action();
         for _ in 0..30 {
-            r.skip(40);
+            r.tick(40);
             r.w.process();
         }
         shot(&r, &dir, &format!("list-open-{look_name}"), 1100.0, 420.0);
@@ -181,11 +188,34 @@ fn the_list_and_the_banner() {
         r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
         r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: slint::platform::Key::Escape.into() });
         for _ in 0..20 {
-            r.skip(40);
+            r.tick(40);
             r.w.process();
         }
         phone_hot(&r, false);
         feed(&r, snapshot(0, 0, 0));
+    }
+}
+
+#[test]
+fn a_cameras_name_that_doesnt_fit_in_the_list_is_in_a_tooltip() {
+    use telescope_core::host::HostUi;
+    let dir = out();
+    let r = rig();
+    feed(&r, snapshot(3, 0, 2));
+    settle(&r, 1100.0);
+    chip(&r).expect("the chip").invoke_accessible_default_action();
+    let long = "The camera on the tall tripod behind the door in the upstairs room that looks onto the garden";
+    for name in ["Pixel", long] {
+        let rows = json!([{"key": "a/", "here": true, "heading": true, "name": name, "icon": "phone", "why": "Streaming", "kind": "status_dim"},
+                          {"key": "a/effort", "here": true, "name": "Lighter effects", "why": "The computer is busy", "tip": "Less work."}]);
+        telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "adjustments".into() }.set_ui_props("header", &json!({"rows": rows}));
+        r.w.process();
+        r.skip(600);
+        assert_eq!(r.tip_over(name), name == long, "{name}");
+    }
+    if let Some(dir) = dir {
+        r.skip(400);
+        offscreen::draw(r.w.ui.window(), 1100.0, 420.0, 3.0).expect("a picture").save_png(&dir.join("heading-tooltip.png")).unwrap();
     }
 }
 
@@ -202,7 +232,7 @@ fn the_settings_card() {
         settings.ui.set_global_property("Theme", "look", Value::Number(look)).unwrap();
         for _ in 0..20 {
             offscreen::pump();
-            r.skip(40);
+            r.tick(40);
             r.w.process();
         }
         let labels = ["Lighter effects", "Framing by face", "Effects off a busy graphics card", "Dynamic bitrate"];
@@ -234,7 +264,7 @@ fn the_framing_by_face_switch_in_settings() {
                 settings.ui.window().set_size(slint::LogicalSize::new(width, 2600.0));
                 for _ in 0..20 {
                     offscreen::pump();
-                    r.skip(40);
+                    r.tick(40);
                     r.w.process();
                 }
                 let find = |label: &str| ElementHandle::find_by_accessible_label(&settings.ui, label).next().unwrap_or_else(|| panic!("no {label}"));
@@ -273,7 +303,7 @@ fn the_framing_by_face_row_and_its_switch() {
                 assert!(start_right(&r) <= width + 0.5, "{look_name}{size} at {width}: Start ends at {}", start_right(&r));
                 chip(&r).expect("the chip").invoke_accessible_default_action();
                 for _ in 0..30 {
-                    r.skip(40);
+                    r.tick(40);
                     r.w.process();
                 }
                 assert!(ElementHandle::find_by_accessible_label(&r.w.ui, "Framing by face").next().is_some(), "{look_name}{size} at {width}: the row is in the list");
@@ -282,7 +312,7 @@ fn the_framing_by_face_row_and_its_switch() {
                 r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
                 r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: slint::platform::Key::Escape.into() });
                 for _ in 0..20 {
-                    r.skip(40);
+                    r.tick(40);
                     r.w.process();
                 }
             }
@@ -308,7 +338,7 @@ fn the_chip_comes_and_goes_without_moving_what_is_beside_it() {
         r.emit(Event::StatsUpdated { snapshot: snapshot(items, 0, level) });
         // One loop turn at a time: nothing next to the chip moves on the way in or out
         for step in 0..40 {
-            r.skip(16);
+            r.tick(16);
             r.w.process();
             // Under half a pixel: layout sums can land a hair off the same spot
             let now = (start_right(&r), x_of(&r, "Settings"));
@@ -326,7 +356,7 @@ impl telescope_link::connection::Tunnels for NoTunnels {
     fn release(&self, _: &str, _: u16) {}
 }
 
-/// A window with everything that can sit in the top bar but `without`, a source with a long name picked and streaming.
+/// A window with everything that can sit in the header bar but `without`, a source with a long name picked and streaming.
 fn full_bar(without: &'static str) -> Rig {
     let r = Rig::seeded("top-bar", json!({"plugins": {"on": ["adjustments", "mcp", "on_air"]}}), move |link, heard| {
         link.pair("pixel", "The phone on the tripod by the window");
@@ -360,8 +390,12 @@ fn resize(r: &Rig, width: f32) {
     offscreen::pump();
 }
 
+fn called(r: &Rig, label: &str) -> ElementHandle {
+    ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}"))
+}
+
 fn width_of(r: &Rig, label: &str) -> f32 {
-    ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
+    called(r, label).size().width
 }
 
 /// A widget whose plugin is off leaves the least width by its own size and the 8 px gap it had, whatever the Plugins button needs.
@@ -384,12 +418,17 @@ fn the_least_width_drops_with_every_widget_that_is_switched_off() {
     assert!(fewer <= full - on_air - 9.0 + 0.5, "{full} with the {on_air} wide sign, {fewer} without");
 }
 
-/// Whether Sources, Settings, Plugins and Cameras show their words, which is all four or none.
-fn words(r: &Rig) -> bool {
+/// Sources, Settings, Plugins and Cameras.
+fn four_buttons(r: &Rig) -> [ElementHandle; 4] {
     use telescope_core::i18n::tr;
     // The last of a name: in some languages the picker before Sources has the same one
-    let shown = [tr("Sources"), tr("Settings"), tr("Plugins"), tr("Cameras")]
-        .map(|word| ElementHandle::find_by_accessible_label(&r.w.ui, &word).last().unwrap_or_else(|| panic!("no {word}")).size().width > 36.5);
+    [tr("Sources"), tr("Settings"), tr("Plugins"), tr("Cameras")].map(|word| ElementHandle::find_by_accessible_label(&r.w.ui, &word).last().unwrap_or_else(|| panic!("no {word}")))
+}
+
+/// Whether the four buttons show their words, which is all four or none.
+fn words(four: &[ElementHandle; 4]) -> bool {
+    assert!(four.iter().all(|e| e.is_valid()), "a button was made anew");
+    let shown = four.each_ref().map(|e| e.size().width > 36.5);
     assert!(shown.iter().all(|s| *s == shown[0]), "the four go together: {shown:?}");
     shown[0]
 }
@@ -417,17 +456,23 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             assert!((picker_wide - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state}: the bar is as before at 1380");
             let least = narrowest(&r);
             assert!(least <= most, "{lang} {state}: the window can't go under {least}");
+            let four = four_buttons(&r);
             // The words on Sources, Settings, Plugins and Cameras go first, once, while the name and Start are still whole
             let mut first_at = None;
+            // Looked up once: going through the whole window for each at every width was most of the time
+            let (presets, name, start_streaming) = (called(&r, &tr("Presets")), called(&r, &tr("Source")), start_button(&r));
+            let started = called(&r, start);
+            let same_buttons = |width: f32| assert!([&presets, &name, &start_streaming].iter().all(|e| e.is_valid()), "{lang} {state} at {width}: a button was made anew");
             for width in (901..=1700).rev().step_by(10).map(|w| w as f32) {
                 resize(&r, width);
-                if !words(&r) {
+                if !words(&four) {
                     first_at.get_or_insert(width);
                     continue;
                 }
                 assert!(first_at.is_none(), "{lang} {state} at {width}: the first words are back after {first_at:?}");
-                assert!((width_of(&r, &tr("Source")) - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state} at {width}: they go before the name and Presets");
-                assert!(width_of(&r, start) >= 176.0 && start_right(&r) <= width - 7.5, "{lang} {state} at {width}: and before Start");
+                same_buttons(width);
+                assert!((name.size().width - 260.0).abs() < 0.5 && presets.size().width > 40.0, "{lang} {state} at {width}: they go before the name and Presets");
+                assert!(started.size().width >= 176.0 && right_of(&start_streaming) <= width - 7.5, "{lang} {state} at {width}: and before Start");
             }
             // Dragged back and forth over that edge, a quarter of a pixel at a time, it is one edge, each side stays as it is and the least width is one
             let edge = first_at.unwrap_or_else(|| panic!("{lang} {state}: the first words never go"));
@@ -435,9 +480,9 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             for way in [steps.clone(), steps.into_iter().rev().collect()] {
                 let seen: Vec<(bool, f32)> = way.iter().map(|w| {
                     resize(&r, *w);
-                    let now = (words(&r), narrowest(&r));
+                    let now = (words(&four), narrowest(&r));
                     offscreen::pump();
-                    assert_eq!(words(&r), now.0, "{lang} {state} at {w}: it flips by itself");
+                    assert_eq!(words(&four), now.0, "{lang} {state} at {w}: it flips by itself");
                     now
                 }).collect();
                 assert_eq!(seen.windows(2).filter(|s| s[0].0 != s[1].0).count(), 1, "{lang} {state} around {edge}: {seen:?}");
@@ -447,9 +492,10 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             let mut icons_at = None;
             for width in ((least.ceil() as u32)..=1000).rev().map(|w| w as f32) {
                 resize(&r, width);
-                assert!(width >= 900.0 || !words(&r), "{lang} {state} at {width}: the first words are gone where Start gets its short form");
-                let (presets, name) = (width_of(&r, &tr("Presets")), width_of(&r, &tr("Source")));
-                assert!(start_right(&r) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", start_right(&r));
+                same_buttons(width);
+                assert!(width >= 900.0 || !words(&four), "{lang} {state} at {width}: the first words are gone where Start gets its short form");
+                let (presets, name) = (presets.size().width, name.size().width);
+                assert!(right_of(&start_streaming) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", right_of(&start_streaming));
                 if presets <= 36.5 {
                     icons_at.get_or_insert(width);
                 } else {

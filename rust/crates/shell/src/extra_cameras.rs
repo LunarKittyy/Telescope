@@ -3,38 +3,17 @@
 
 use telescope_core::i18n::Fields;
 use crate::window::{with_window, Window};
-use slint::ComponentHandle;
-use slint_interpreter::{ComponentInstance, Value as SValue};
+use slint_interpreter::Value as SValue;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use telescope_core::i18n::tr;
 use telescope_core::output::{SetupAction, SetupResult, SETUP_CANCELLED};
 use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
-const QUESTION: &str = r#"
-import { Ask } from "shell/settings.slint";
-import { Theme, Motion } from "@ui-kit/ui-kit.slint";
-export { Theme, Motion }
-
-export component SlotsQuestion inherits Window {
-    in property <string> window-title;
-    in property <string> text;
-    in property <string> yes;
-    callback answered(bool);
-    title: window-title;
-    width: 460px;
-    height: 220px;
-    background: Theme.ground;
-    Ask {
-        width: root.width;
-        height: root.height;
-        title: root.window-title;
-        text: root.text;
-        yes: root.yes;
-        answered(yes) => { root.answered(yes); }
-    }
+/// What the system asks before virtual cameras are added.
+pub(crate) fn system_asks() -> String {
+    if cfg!(target_os = "linux") { tr("Your password is needed.") } else { tr("Windows asks for permission.") }
 }
-"#;
 
 #[derive(Default)]
 pub(crate) struct SlotSetup {
@@ -42,7 +21,8 @@ pub(crate) struct SlotSetup {
     waiting: RefCell<Option<Vec<String>>>,
     /// The person said no, so a camera picked while nothing streams doesn't ask again: its place has a Set up button.
     refused: Cell<bool>,
-    question: RefCell<Option<ComponentInstance>>,
+    /// The question is up in the window.
+    asking: Cell<bool>,
     /// While the extra cameras are being removed nothing starts on one: the ids that asked for one meanwhile.
     removing: RefCell<Option<Vec<String>>>,
 }
@@ -68,10 +48,6 @@ impl SlotSetup {
         self.waiting.borrow().is_some()
     }
 
-    fn cancel(&self) {
-        *self.waiting.borrow_mut() = None;
-    }
-
     /// source_id isn't started once the cameras are ready. Whether it was to.
     pub(crate) fn forget(&self, source_id: &str) -> bool {
         let mut waited = false;
@@ -82,6 +58,15 @@ impl SlotSetup {
             }
         }
         waited
+    }
+
+    /// Everything was stopped: the setup or removal goes on, and nothing starts after it.
+    pub(crate) fn forget_all(&self) {
+        for queue in [&self.waiting, &self.removing] {
+            if let Some(ids) = queue.borrow_mut().as_mut() {
+                ids.clear();
+            }
+        }
     }
 
     fn finish(&self) -> Vec<String> {
@@ -97,6 +82,8 @@ impl Window {
         }
         if self.streams.slots.want(source_id) {
             self.ask_slots();
+        } else if self.asks_for_slots() {
+            self.show_question(false);
         }
     }
 
@@ -123,14 +110,26 @@ impl Window {
 
     /// Whether this virtual camera is set up to stream to.
     pub(crate) fn slot_is_ready(&self, slot: u32) -> bool {
-        // One that's going away isn't ready, and a stream only for the joined picture needs none
-        slot == 0 || telescope_core::output::goes_nowhere(slot)
+        // One that's going away isn't ready. A stream only for the joined picture needs none, nor does any where the system has none (macOS)
+        slot == 0 || telescope_core::output::goes_nowhere(slot) || self.services.as_ref().is_some_and(|s| !s.outputs.available())
             || self.streams.slots.removing.borrow().is_none() && self.services.as_ref().is_some_and(|s| s.outputs.slots().iter().any(|x| x.slot == slot))
     }
 
-    /// The question about more virtual cameras, while it's open.
-    pub fn slots_question(&self) -> Option<ComponentInstance> {
-        self.streams.slots.question.borrow().as_ref().map(|q| q.clone_strong())
+    /// Whether the question about more virtual cameras is up.
+    pub fn asks_for_slots(&self) -> bool {
+        self.streams.slots.asking.get()
+    }
+
+    pub(crate) fn wire_slots(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let _ = self.ui.set_callback("slots-answered", move |args| {
+            let yes = args.first() == Some(&SValue::Bool(true));
+            if let Some(w) = weak.upgrade() {
+                // After the callback returns: a camera may start in the window it came from
+                slint::Timer::single_shot(std::time::Duration::ZERO, move || w.slots_answered(yes));
+            }
+            SValue::Void
+        });
     }
 
     fn ask_slots(self: &Rc<Self>) {
@@ -138,51 +137,24 @@ impl Window {
         let label = |slot| outputs.as_ref().map_or_else(String::new, |o| o.slot_label(slot));
         let last = outputs.as_ref().map_or(1, |o| o.max_slots().saturating_sub(1));
         let names = tr("{first} to {last}").field("first", label(1)).field("last", label(last));
-        let asks = if cfg!(target_os = "linux") { tr("Your password is needed.") } else { tr("Windows asks for permission.") };
-        let text = format!("{} {asks}", tr("To stream several cameras at the same time, Telescope adds more virtual cameras ({names}).").field("names", &names));
-        let built = crate::compile::compile("slots-question.slint", QUESTION, Vec::new(), "SlotsQuestion").and_then(|d| crate::parent::make(&self.ui, || d.create()).map_err(|e| e.to_string()));
-        let ui = match built {
-            Ok(ui) => ui,
-            Err(e) => {
-                log::error!("The question about more virtual cameras didn't build: {e}");
-                return self.streams.slots.cancel();
-            }
-        };
-        // It is a window of its own, with a Theme of its own: it starts in the look the app is in, and later changes reach it (Effect::Look)
-        for name in ["look", "own-hues"] {
-            if let Ok(value) = self.ui.get_global_property("Theme", name) {
-                let _ = ui.set_global_property("Theme", name, value);
-            }
-        }
-        crate::appearance::apply_opening(&ui);
-        let string = |t: &str| SValue::String(t.into());
-        let _ = ui.set_property("window-title", string(&tr("Set up more virtual cameras")));
-        let _ = ui.set_property("text", string(&text));
-        let _ = ui.set_property("yes", string(&tr("OK")));
+        let text = format!("{} {}", tr("To stream several cameras at the same time, Telescope adds more virtual cameras ({names}).").field("names", &names), system_asks());
+        let _ = self.ui.set_property("slots-text", SValue::String(text.into()));
+        self.streams.slots.asking.set(true);
+        self.show_question(true);
+    }
+
+    /// Puts the question up, or just the window it is in. Later, since a start that asks still holds the streams, which a window coming up looks at.
+    fn show_question(self: &Rc<Self>, open: bool) {
         let weak = Rc::downgrade(self);
-        let _ = ui.set_callback("answered", move |args| {
-            let yes = args.first() == Some(&SValue::Bool(true));
-            if let Some(w) = weak.upgrade() {
-                // After the callback returns: the window it came from goes
-                slint::Timer::single_shot(std::time::Duration::ZERO, move || w.slots_answered(yes));
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            let Some(w) = weak.upgrade().filter(|w| w.asks_for_slots()) else { return };
+            w.show_if_away();
+            if let Some(Err(e)) = open.then(|| w.ui.invoke("ask-slots", &[])) {
+                log::error!("The question about more virtual cameras didn't open: {e}");
+                w.streams.slots.asking.set(false);
+                w.slots_refused();
             }
-            SValue::Void
         });
-        let weak = Rc::downgrade(self);
-        ui.window().on_close_requested(move || {
-            if let Some(w) = weak.upgrade() {
-                slint::Timer::single_shot(std::time::Duration::ZERO, move || w.slots_answered(false));
-            }
-            slint::CloseRequestResponse::HideWindow
-        });
-        crate::input::watch(&ui, |_, _| slint::winit_030::EventResult::Propagate);
-        let _ = ui.show();
-        crate::frame::dress(&ui);
-        crate::parent::attach(&ui, &self.ui);
-        // Windows opens an owned window in the corner
-        let place = crate::screen::Placement::new(crate::screen::Limits::new((460.0, 220.0)));
-        crate::screen::centre_over(&ui, &self.ui, &place);
-        *self.streams.slots.question.borrow_mut() = Some(ui);
     }
 
     /// Nothing that waited for the extra cameras starts, now or with a banner's action of today when it's added some other day.
@@ -195,8 +167,9 @@ impl Window {
     }
 
     fn slots_answered(self: &Rc<Self>, yes: bool) {
-        let Some(question) = self.streams.slots.question.borrow_mut().take() else { return };
-        let _ = question.hide();
+        if !self.streams.slots.asking.replace(false) {
+            return;
+        }
         let Some(outputs) = self.services.as_ref().map(|s| s.outputs.clone()).filter(|_| yes) else {
             return self.slots_refused();
         };
@@ -239,40 +212,68 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slint::ComponentHandle;
     use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
-    use telescope_core::host::Look;
     use telescope_core::plugin::Plugin;
 
-    fn look_of(ui: &ComponentInstance) -> SValue {
-        ui.get_global_property("Theme", "look").unwrap()
+    fn window(name: &str) -> Rc<Window> {
+        i_slint_backend_testing::init_no_event_loop();
+        let dir = telescope_core::testing::scratch_dir(name);
+        crate::window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap()
     }
 
     #[test]
-    fn the_question_opens_in_the_look_the_app_is_in_and_follows_a_change() {
-        i_slint_backend_testing::init_no_event_loop();
-        let dir = telescope_core::testing::scratch_dir("slots-question-look");
-        let w = crate::window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap();
-        w.state.borrow_mut().effects.push(crate::shell::Effect::Look(Look::Light));
-        w.process();
+    fn a_question_that_comes_while_the_window_is_in_the_tray_brings_it_up() {
+        let w = window("slots-question-tray");
+        let later = || i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        assert!(!w.ui.window().is_visible());
         w.set_up_slots(Some("b"));
-        let question = w.slots_question().expect("the question is up");
-        assert_eq!(look_of(&question), SValue::Number(Look::Light.index() as f64), "it starts in the app's look");
-        w.state.borrow_mut().effects.push(crate::shell::Effect::Look(Look::Oled));
-        w.process();
-        assert_eq!(look_of(&question), SValue::Number(Look::Oled.index() as f64), "and takes a later change");
+        later();
+        assert!(w.ui.window().is_visible() && w.asks_for_slots());
+        let _ = w.ui.hide();
+        w.set_up_slots(Some("c"));
+        later();
+        assert!(w.ui.window().is_visible(), "and again for the next camera, which waits for the same answer");
         w.slots_answered(false);
+        assert!(!w.asks_for_slots());
     }
 
+    /// The question is in the window as a dialog, named once, and a no by Escape leaves nothing behind.
     #[test]
-    fn the_question_follows_the_motion_setting_like_every_other_window() {
-        i_slint_backend_testing::init_no_event_loop();
-        let dir = telescope_core::testing::scratch_dir("slots-question-motion");
-        let w = crate::window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap();
+    fn the_question_is_a_dialog_of_the_window_and_escape_is_a_no() {
+        let w = window("slots-question-dialog");
+        w.ui.window().set_size(slint::LogicalSize::new(700.0, 500.0));
+        w.ui.show().unwrap();
+        let title = tr("Set up more virtual cameras");
+        let named = || i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, &title).count();
+        assert_eq!(named(), 0);
         w.set_up_slots(Some("b"));
-        let question = w.slots_question().expect("the question is up");
-        let reduced = question.get_global_property("Motion", "reduced").expect("its Motion is reachable");
-        assert_eq!(reduced, SValue::Bool(crate::motion::current() != crate::motion::Motion::Full), "it starts in the mode the app is in");
-        w.slots_answered(false);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        assert_eq!(named(), 1);
+        for text in [tr("OK"), tr("Cancel")] {
+            assert_eq!(i_slint_backend_testing::ElementHandle::find_by_accessible_label(&w.ui, &text).count(), 1, "{text}");
+        }
+        w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        assert!(named() == 0 && !w.asks_for_slots() && w.streams.slots.refused.get());
+    }
+
+    /// Shift+Tab goes from the title round to the last button, OK, and from there to Cancel.
+    #[test]
+    fn shift_tab_walks_the_question_backwards() {
+        let w = window("slots-question-back");
+        w.ui.window().set_size(slint::LogicalSize::new(700.0, 500.0));
+        w.ui.show().unwrap();
+        w.set_up_slots(Some("b"));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        for key in [slint::platform::Key::Backtab, slint::platform::Key::Backtab, slint::platform::Key::Return] {
+            w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: key.into() });
+            w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: key.into() });
+        }
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        assert!(!w.asks_for_slots() && w.streams.slots.refused.get());
     }
 
     #[test]
@@ -282,7 +283,7 @@ mod tests {
         assert!(!setup.want(Some("c")));
         assert_eq!(setup.finish(), ["b", "c"]);
         assert!(setup.want(Some("d")), "and after that it can ask again");
-        setup.cancel();
+        setup.finish();
         assert!(setup.want(Some("e")));
     }
 }

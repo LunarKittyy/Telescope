@@ -312,13 +312,11 @@ pub struct FakeHost {
     pub appearance: Option<crate::host::Appearance>,
     /// What set_power_saving last said (None until it's called).
     pub power_saving: Option<bool>,
-    /// What the plugin last offered the bottom bar (offer_bar_stats), and the ids pinned to it (bar_pins), which pin_to_bar changes.
+    /// What the plugin last offered the status bar (offer_bar_stats), and the ids pinned to it (bar_pins), which pin_to_bar changes.
     pub bar_offers: Vec<crate::bar::BarStat>,
     /// What the window itself reads out (the camera, frame rate and throughput), which bar_stat() answers besides the offers.
     pub bar_own: Vec<crate::bar::BarStat>,
     pub bar_pinned: Vec<String>,
-    /// Runs inside stop_stream, for a test that looks at what the plugin holds at that moment.
-    pub on_stop: Option<Box<dyn FnMut() + Send>>,
     next_request: u64,
 }
 
@@ -456,9 +454,6 @@ impl HostStreams for FakeHost {
     fn stop_stream(&mut self, source_id: Option<&str>) {
         self.note(format!("stop_stream {source_id:?}"));
         self.starting = false;
-        if let Some(on_stop) = self.on_stop.as_mut() {
-            on_stop();
-        }
     }
     fn stop_all_streams(&mut self) {
         self.note("stop_all_streams");

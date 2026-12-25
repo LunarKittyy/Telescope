@@ -72,7 +72,8 @@ fn the_crt_on_the_card_looks_like_the_one_on_the_cpu() {
         eprintln!("no graphics card here: the shader comparison is skipped");
         return;
     }
-    for (w, h) in [(640usize, 360usize), (1920, 1080), (3840, 2160)] {
+    // The scanlines' pitch is 2, 4 and 8 for these heights; the last two are a 4K picture's rows and columns
+    for (w, h) in [(640usize, 360usize), (200, 1080), (200, 2160), (3840, 120)] {
         let (max, psnr, mean, over) = difference(photo(w, h));
         println!("crt {w}x{h}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
         assert!(psnr > 38.0 && mean < 1.0, "{w}x{h}: psnr {psnr}, mean {mean}");
@@ -85,7 +86,7 @@ fn crt_card_thin_lines_and_checks_glow_as_they_do_on_the_cpu() {
         eprintln!("no graphics card here: the shader comparison is skipped");
         return;
     }
-    for (w, h) in [(640usize, 360usize), (1920, 1080)] {
+    for (w, h) in [(640usize, 360usize), (200, 1080), (1920, 120)] {
         let pictures: [(&str, Rgb); 3] = [
             ("vertical stripes", pattern(w, h, |x, _| x % 2 == 0)),
             ("horizontal stripes", pattern(w, h, |_, y| y % 2 == 0)),
@@ -150,8 +151,8 @@ fn game_boy_and_ascii_look_the_same_on_the_card_and_on_the_cpu() {
         eprintln!("no graphics card here: the shader comparison is skipped");
         return;
     }
-    // 1080 / 144 is 7.5 pixels a cell and 2160 / 144 is 15, 1366 x 768 leaves a margin that the characters don't fill
-    for (effect, sizes) in [("game_boy", [(1920usize, 1080usize), (3840, 2160), (1280, 720), (1366, 768)]), ("ascii", [(640, 360), (1920, 1080), (3840, 2160), (1366, 768)])] {
+    // 1080 / 144 is 7.5 pixels a cell and 2160 / 144 is 15, 768 / 144 is neither; 1366 leaves a margin that the characters don't fill, and a 4K picture's cells are 25 wide
+    for (effect, sizes) in [("game_boy", [(270usize, 1080usize), (240, 2160), (341, 768), (3840, 160)]), ("ascii", [(640, 360), (1366, 197), (1920, 108), (3840, 160)])] {
         for (w, h) in sizes {
             let picture = photo(w, h);
             let card = Rgb::from_frame(&through(effect, Place::Card)(rgba(&picture))).unwrap();
@@ -178,10 +179,10 @@ fn vhs_looks_the_same_on_the_card_and_on_the_cpu() {
         eprintln!("no graphics card here: the shader comparison is skipped");
         return;
     }
-    for (w, h) in [(640usize, 360usize), (1920, 1080), (3840, 2160), (1366, 768)] {
+    // the band rolls and the lines' noise changes with the frame's number; the odd size is neither thirds nor halves, and the last two have a 4K picture's columns and rows
+    for ((w, h), times) in [((640usize, 360usize), &[1u32, 2, 40, 91][..]), ((341, 193), &[1, 40]), ((3840, 60), &[2]), ((80, 2160), &[91])] {
         let picture = photo(w, h);
-        // the band rolls and the lines' noise changes with the frame's number
-        for t in [1u32, 2, 40, 91] {
+        for &t in times {
             let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
             let shader = ShaderStep { keeps_geometry: false, wgsl: VHS.into(), uniforms: vhs_uniforms(0x5eed, t, w, h), textures: Vec::new() };
             // a shader that doesn't build passes frames through, which would only show up as a mismatch

@@ -652,8 +652,6 @@ class CameraStreamService : Service() {
     @Volatile private var phoneControls: PhoneControls? = null
     // The controller Preview's surface was attached to, until it is detached
     @Volatile private var previewOwner: CameraSessionController? = null
-    // Watches the gravity/accelerometer sensor while streaming for /v1/state and /v1/changes orientation.
-    private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
     val controls: PhoneControls? get() = phoneControls
     // Takes a stream nobody else has for caller; false when another computer has it.
@@ -864,8 +862,7 @@ class CameraStreamService : Service() {
         phoneControls?.close()
         phoneControls = PhoneControls(ServiceControlTarget(),
             appliedBefore = StreamPrefs.applied(this), onApplied = { session, seq -> StreamPrefs.setApplied(this, session, seq) })
-        orientationWatcher?.stop()
-        orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
+        sensors.watchDirection { deg -> phoneControls?.setOrientation(deg) }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
         covered = (intent?.getBooleanExtra(EXTRA_COVERED, false) ?: false) && WaitingService.covering
 
@@ -897,8 +894,7 @@ class CameraStreamService : Service() {
             startServer()
         } catch (e: Exception) {
             // A start failure is e.g. EADDRINUSE if a just-stopped instance's port hasn't been released yet.
-            orientationWatcher?.stop()
-            orientationWatcher = null
+            sensors.stopAll()
             phoneControls?.close()
             phoneControls = null
             setState(StreamState.Failed, failedOp, e)
@@ -950,6 +946,7 @@ class CameraStreamService : Service() {
             onControlError = { op, error -> recordControlError(op, error) },
             onH264         = { bytes, key, config -> server?.sendH264(bytes, key, config) },
             onCodecFailed  = { server?.closeH264Clients() },
+            h265Taken      = { server?.h265Taken() ?: false },
         )
         controller = ctrl
         ctrl.handoffRunner = { step -> phoneControls.takeIf { controller === ctrl }?.settleExposure(step) ?: step() }
@@ -1093,6 +1090,10 @@ class CameraStreamService : Service() {
             mainHandler.post { showStreamNotification() }
         }
         if (codec == H264Stream.CODEC_H264 && !h264Available) return  // the reader sees no data and gives up
+        if (codec == H264Stream.CODEC_H264) {
+            ctrl.setViewerOnWifi(!usb)
+            server?.dynamicH264 = ctrl.dynamicOn
+        }
         // Failed once this stream: stay on MJPEG rather than reopen, fail and reopen as the reader reconnects.
         if (codec == H264Stream.CODEC_H264 && ctrl.snapshot().codecFailure != null) return
         if (ctrl.wantedCodec == codec) return
@@ -1231,12 +1232,16 @@ class CameraStreamService : Service() {
             jpeg_quality = snap?.jpegQuality ?: 85,
             phone_fps = snap?.phoneFps ?: 30,
             camera_fps = server?.frameRate?.fps() ?: 0.0,
-            codecs = if (h264Available) listOf(H264Stream.CODEC_MJPEG, H264Stream.CODEC_H264)
-                     else listOf(H264Stream.CODEC_MJPEG),
+            codecs = listOfNotNull(H264Stream.CODEC_MJPEG, H264Stream.CODEC_H264.takeIf { h264Available },
+                H264Stream.CODEC_H265.takeIf { h264Available && H265Choice.available }),
             codec = snap?.codec ?: H264Stream.CODEC_MJPEG,
             bitrate = snap?.bitrate ?: 0,
+            auto_bitrate = snap?.autoBitrate ?: 0,
             dynamic_fps = snap?.dynamicFps ?: 0,
             low_light = snap?.lowLight ?: false,
+            h265 = controller?.h265?.running ?: false,
+            h265_helps = H265Choice.available && controller?.h265?.helps == true,
+            h265_error = controller?.h265?.failure,
             h264_profile = snap?.h264Profile,
             intra_refresh = snap?.intraRefresh == true,
             wifi_band = wifi?.band, wifi_rssi = wifi?.rssi, wifi_mbps = wifi?.mbps,
@@ -1357,6 +1362,7 @@ class CameraStreamService : Service() {
             ctrl.setCleanVideo(on)
             server?.dynamicH264 = ctrl.dynamicOn
         }
+        override fun takesH265(on: Boolean) { requireCtrl().takesH265(on) }
         override fun setNrMode(mode: Int) { requireCtrl().setNrMode(mode) }
         override fun setEdgeMode(mode: Int) { requireCtrl().setEdgeMode(mode) }
         override fun setBlackLevelLock(on: Boolean) { requireCtrl().setBlackLevelLock(on) }
@@ -1410,7 +1416,7 @@ class CameraStreamService : Service() {
             is StillOptions.Parsed.Ok -> parsed.request
         }
         val id = params["id"]?.takeIf(StillJobs::isId) ?: stillJobs.newId()
-        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps))) {
+        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps), StillTiming.exposureBudgetMs(request))) {
             StillJobs.Start.BUSY -> return refuse("busy", "The phone is already taking a photo")
             StillJobs.Start.FULL -> return refuse("full", "The phone has no room for the photo")
             StillJobs.Start.CANCELLED -> return refuse("interrupted", "The computer cancelled the photo")
@@ -1436,8 +1442,6 @@ class CameraStreamService : Service() {
         val leaseToRelease = takeOwnershipLease()
         stills?.stop()
         stills = null
-        orientationWatcher?.stop()
-        orientationWatcher = null
         phoneControls?.close()
         phoneControls = null
         server?.stop()

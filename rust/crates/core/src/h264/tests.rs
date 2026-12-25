@@ -80,7 +80,7 @@ fn record(length_size: u8, sps: &[u8], pps: &[u8]) -> Vec<u8> {
 }
 
 fn converter(length_size: u8, sps: &[u8]) -> Converter {
-    Converter::new(Config::from_extradata(&record(length_size, sps, PPS_NAL)).unwrap())
+    Converter::new(Config::from_extradata(Standard::H264, &record(length_size, sps, PPS_NAL)).unwrap())
 }
 
 fn prefixed(size: usize, nals: &[&[u8]]) -> Vec<u8> {
@@ -117,21 +117,21 @@ fn every_length_size_reads_and_a_keyframe_gets_the_parameter_sets() {
 fn a_unit_with_its_own_parameter_sets_and_delimiter_gets_neither_twice() {
     let whole: [&[u8]; 4] = [&[0x09, 0xf0], &hd(), PPS_NAL, IDR_NAL];
     assert_eq!(converter(4, &hd()).unit(&prefixed(4, &whole)), picture(&whole[1..]));
-    let mut plain = Converter::new(Config::from_extradata(&annex(&[&hd(), PPS_NAL])).unwrap());
+    let mut plain = Converter::new(Config::from_extradata(Standard::H264, &annex(&[&hd(), PPS_NAL])).unwrap());
     assert_eq!(plain.unit(&annex(&whole)), picture(&whole[1..]));
 }
 
 #[test]
 fn parameter_sets_behind_the_picture_dont_count_as_its_own() {
     assert_eq!(check_access_unit(&annex(&[IDR_NAL, &hd(), PPS_NAL])), Ok(false));
-    assert!(!starts_decoding(&annex(&[IDR_NAL, &hd(), PPS_NAL])));
+    assert!(!Standard::H264.starts_decoding(&annex(&[IDR_NAL, &hd(), PPS_NAL])));
     let unit = converter(4, &hd()).unit(&prefixed(4, &[IDR_NAL, &hd(), PPS_NAL]));
     assert_eq!(unit, picture(&[&hd(), PPS_NAL, IDR_NAL, &hd(), PPS_NAL]));
 }
 
 #[test]
 fn annex_b_with_either_start_code_passes_and_a_bare_keyframe_gets_the_sets() {
-    let mut converter = Converter::new(Config::from_extradata(&annex(&[&hd(), PPS_NAL])).unwrap());
+    let mut converter = Converter::new(Config::from_extradata(Standard::H264, &annex(&[&hd(), PPS_NAL])).unwrap());
     assert_eq!(converter.unit(&[&[0, 0, 1], IDR_NAL].concat()), picture(&[&hd(), PPS_NAL, IDR_NAL]));
     // With the zeros some senders pad with
     assert_eq!(converter.unit(&[&annex(&[SLICE_NAL])[..], &[0, 0, 0], &annex(&[SLICE_NAL])].concat()), picture(&[SLICE_NAL, SLICE_NAL]));
@@ -149,7 +149,7 @@ fn what_decoders_skip_is_left_out_instead_of_ending_the_stream() {
 
 #[test]
 fn nothing_comes_out_before_a_keyframe_with_parameter_sets() {
-    let mut converter = Converter::new(Config::from_extradata(&[]).unwrap());
+    let mut converter = Converter::new(Config::from_extradata(Standard::H264, &[]).unwrap());
     for early in [&[SLICE_NAL][..], &[IDR_NAL], &[&hd(), IDR_NAL], &[PPS_NAL, IDR_NAL], &[&hd(), PPS_NAL]] {
         assert_eq!(converter.unit(&annex(early)), Ok(None));
     }
@@ -166,7 +166,7 @@ fn a_new_configuration_replaces_the_old_and_waits_for_a_keyframe() {
     assert!(converter.unit(&prefixed(4, &[IDR_NAL])).unwrap().is_some());
     // The sender starts again with 2-byte lengths and other parameter sets
     let full_hd = sps(100, 1920, 1088, 8);
-    converter.set_config(Config::from_extradata(&record(2, &full_hd, PPS_NAL)).unwrap());
+    converter.set_config(Config::from_extradata(Standard::H264, &record(2, &full_hd, PPS_NAL)).unwrap());
     assert!(!converter.synced());
     assert_eq!(converter.unit(&prefixed(2, &[SLICE_NAL])), Ok(None), "waits for a keyframe");
     assert_eq!(converter.unit(&prefixed(2, &[IDR_NAL])), picture(&[&full_hd, PPS_NAL, IDR_NAL]));
@@ -175,16 +175,16 @@ fn a_new_configuration_replaces_the_old_and_waits_for_a_keyframe() {
 
 #[test]
 fn sequence_sets_are_read_for_size_and_depth() {
-    let sized = |profile, width, height, depth| check_sps(&sps(profile, width, height, depth)[1..]);
+    let sized = |profile, width, height, depth| Standard::H264.check_sps(&sps(profile, width, height, depth));
     for (width, height) in [(320, 240), (1920, 1088), (2176, 3840), (4096, 2304)] {
         assert_eq!((sized(66, width, height, 8), sized(100, width, height, 8)), (Ok(()), Ok(())), "{width}x{height}");
     }
     for (width, height) in [(4112, 16), (16, 4112), (4096, 2320), (8192, 4320)] {
         assert_eq!(sized(100, width, height, 8), Err(Refusal::TooLarge { width: width.into(), height: height.into() }));
     }
-    assert_eq!(sized(110, 1280, 720, 10), Err("H.264 with 10 bits".into()));
-    assert!(check_sps(&hd()[1..5]).is_err(), "cut short");
-    assert!(check_sps(&[0x01, 0x02, 0x03, 0x04, 0x05]).is_err(), "an unknown profile");
+    assert_eq!(sized(110, 1280, 720, 10), Err(Refusal::Unsupported("H.264 with 10 bits".into())));
+    assert!(Standard::H264.check_sps(&hd()[..5]).is_err(), "cut short");
+    assert!(Standard::H264.check_sps(&[0x67, 0x01, 0x02, 0x03, 0x04, 0x05]).is_err(), "an unknown profile");
 }
 
 #[test]
@@ -202,10 +202,10 @@ fn a_picture_that_grows_past_the_limit_later_in_the_stream_is_refused() {
 fn broken_configurations_are_refused() {
     let good = record(4, &hd(), PPS_NAL);
     for end in 1..good.len() {
-        assert!(Config::from_extradata(&good[..end]).is_err(), "cut at {end}");
-        assert!(Config::from_avcc(&good[..end]).is_err(), "cut at {end}");
+        assert!(Config::from_extradata(Standard::H264, &good[..end]).is_err(), "cut at {end}");
+        assert!(Config::from_record(Standard::H264, &good[..end]).is_err(), "cut at {end}");
     }
-    assert!(Config::from_avcc(&[]).is_err() && Config::from_avcc(&annex(&[&hd(), PPS_NAL])).is_err(), "only a record will do");
+    assert!(Config::from_record(Standard::H264, &[]).is_err() && Config::from_record(Standard::H264, &annex(&[&hd(), PPS_NAL])).is_err(), "only a record will do");
     let hidden = |nal: &[u8]| [nal, &[0, 0, 1], &hd()].concat();
     for (bad, why) in [
         (record(3, &hd(), PPS_NAL), "3-byte lengths"),
@@ -224,7 +224,7 @@ fn broken_configurations_are_refused() {
         (vec![9, 9, 9, 9], "neither form"),
         ([&[0][..], &annex(&[&hd(), PPS_NAL])].concat(), "a byte before the start code"),
     ] {
-        assert!(Config::from_extradata(&bad).is_err(), "{why}");
+        assert!(Config::from_extradata(Standard::H264, &bad).is_err(), "{why}");
     }
 }
 
@@ -273,7 +273,7 @@ fn damaged_input_never_panics_or_gets_past_the_check() {
                 }
             }
         }
-        let Ok(config) = Config::from_extradata(&extra) else { continue };
+        let Ok(config) = Config::from_extradata(Standard::H264, &extra) else { continue };
         if let Ok(Some(unit)) = Converter::new(config).unit(&packet) {
             assert_eq!(check_access_unit(&unit.data), Ok(true), "{extra:02x?} {packet:02x?}");
             passed += 1;

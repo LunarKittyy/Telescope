@@ -1,5 +1,5 @@
 //! The window's side of the stream flow: sources by
-//! id, workers, the footer and tiles, and what phones' threads report back.
+//! id, workers, the status bar and tiles, and what phones' threads report back.
 
 use telescope_core::i18n::Fields;
 use crate::cameras::look_fields;
@@ -31,7 +31,7 @@ const COLOUR_SETTLE: Duration = Duration::from_secs(1);
 
 /// How long a phone gets to reopen its camera at a new size: a camera reopen and a possible brief reconnect.
 const RESOLUTION_WAIT: Duration = Duration::from_secs(8);
-/// How long the footer stays red after a size that didn't land.
+/// How long the status bar stays red after a size that didn't land.
 const RESOLUTION_FAILED_SHOWN: Duration = Duration::from_secs(4);
 
 /// A running worker as the flow sees it.
@@ -104,10 +104,12 @@ pub struct Streams {
     streams_logged: RefCell<String>,
     /// Takes the red off the frame rate again after a size that didn't land.
     fps_tone_timer: slint::Timer,
-    /// By source: how long a resolution change may take before the footer says it didn't land.
+    /// By source: how long a resolution change may take before the status bar says it didn't land.
     resolution_timers: RefCell<std::collections::HashMap<String, slint::Timer>>,
     /// The packet steps plugins asked for, which go with the panels from stream to stream.
-    packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
+    pub(crate) packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
+    /// What each phone's stream was told about H.265.
+    pub(crate) h265: RefCell<crate::h265::Streams>,
     /// Starts workers in place of StreamWorker (tests).
     pub maker: RefCell<Option<WorkerMaker>>,
     /// Each tile's picture by source, with the number of the frame it's from.
@@ -160,7 +162,8 @@ struct ThumbShared {
 #[derive(Default)]
 struct ThumbWaiting {
     frames: std::collections::HashMap<String, ThumbJob>,
-    closed: bool,
+    /// Set once no more pictures are wanted: the thread keeps the end of the process waiting with it until its scaler is gone too.
+    closed: Option<telescope_core::busy::Held>,
 }
 
 struct ThumbJob {
@@ -178,18 +181,26 @@ impl ThumbWorker {
         let shared = Arc::new(ThumbShared::default());
         let work = shared.clone();
         let spawned = std::thread::Builder::new().name("thumbnails".into()).spawn(move || loop {
-            let batch = {
+            let (batch, _card) = {
                 let mut waiting = work.waiting.lock().unwrap_or_else(|e| e.into_inner());
-                while waiting.frames.is_empty() && !waiting.closed {
+                while waiting.frames.is_empty() && waiting.closed.is_none() {
                     waiting = work.asked.wait(waiting).unwrap_or_else(|e| e.into_inner());
                 }
-                if waiting.closed {
+                if let Some(card) = waiting.closed.take() {
+                    let left = std::mem::take(&mut waiting.frames);
+                    drop(waiting);
+                    drop((left, scaler));
+                    drop(card);
                     return;
                 }
-                std::mem::take(&mut waiting.frames)
+                // Held before the lock goes, so the end of the process can't come in between
+                (std::mem::take(&mut waiting.frames), telescope_core::busy::CARD.hold())
             };
-            let (mut made, _card) = (false, telescope_core::busy::CARD.hold());
+            let mut made = false;
             for (id, job) in batch {
+                if work.waiting.lock().unwrap_or_else(|e| e.into_inner()).closed.is_some() {
+                    break;
+                }
                 let (w, h) = job.size;
                 let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(w, h);
                 // A scaler that panics costs that one picture, not every tile's updates from then on
@@ -228,7 +239,7 @@ impl ThumbWorker {
 
 impl Drop for ThumbWorker {
     fn drop(&mut self) {
-        self.shared.waiting.lock().unwrap_or_else(|e| e.into_inner()).closed = true;
+        self.shared.waiting.lock().unwrap_or_else(|e| e.into_inner()).closed = Some(telescope_core::busy::CARD.hold());
         self.shared.asked.notify_one();
     }
 }
@@ -324,7 +335,8 @@ impl Window {
             let st = w.state.borrow();
             // Light (H.264) without a Stream output card to say otherwise
             let cfg = st.plugin_config("stream_output").unwrap_or_else(|| serde_json::json!({"format": "h264"}));
-            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264") };
+            let fixed = cfg.get("bitrate_mbps").and_then(Value::as_f64).is_some_and(|b| b > 0.0);
+            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264"), fixed };
             let output = st.index("stream_output").filter(|&i| st.slots[i].stopped.is_none()).and_then(|i| st.slots[i].plugin.as_ref());
             StreamPlan { format, params: output.and_then(|p| p.stream_params()), opening: output.and_then(|p| p.opening()) }
         });
@@ -338,7 +350,7 @@ impl Window {
         flow.active_source(&mut host)
     }
 
-    /// Whether the footer speaks for source now.
+    /// Whether the status bar speaks for source now.
     fn is_shown(self: &Rc<Self>, source: &SourceRef) -> bool {
         match self.streams.flow.try_borrow() {
             Ok(_) => Rc::ptr_eq(&self.active_source(), source),
@@ -484,6 +496,7 @@ impl Window {
             st.upright.lock().unwrap().back(&id); // one that starts again is turned as the panels say
         }
         st.streams.streaming = !s.streams.is_empty();
+        (crate::window::app_hooks().frames_are_coming)(st.streams.streaming);
         st.streams.starting = s.is_starting();
         st.streams.restarting = s.restarting;
         st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
@@ -814,7 +827,7 @@ impl Window {
             restart
         };
         let command = result.command.clone().unwrap_or_default();
-        // The status line is soon taken over by the stream starting again, so a banner keeps the reason
+        // The status is soon taken over by the stream starting again, so a banner keeps the reason
         let blocked_now = !result.ok && device_kept && restart;
         if result.ok {
             let linux = cfg!(target_os = "linux");
@@ -897,6 +910,7 @@ impl Window {
         *self.streams.packet_makers.borrow_mut() = makers;
         let focus = self.streams.flow.borrow().sessions.focus.clone();
         let Some(source) = focus else { return };
+        self.sync_h265(&source);
         let Some(worker) = source.session().and_then(|s| s.worker).and_then(|w| self.shell_worker(&w)) else { return };
         if worker.set_packets(&owners) {
             ask_keyframe(&source);
@@ -1083,7 +1097,11 @@ impl Window {
     }
 
     pub fn stop_all_streams(self: &Rc<Self>) {
-        self.stop_all_because("a shortcut, the remote or a plugin");
+        if self.is_streaming() {
+            self.stop_all_because("a shortcut, the remote or a plugin");
+        } else {
+            self.with_flow(|flow, host| flow.end_waiting(host));
+        }
     }
 
     pub fn stop_all_because(self: &Rc<Self>, why: &'static str) {
@@ -1114,6 +1132,8 @@ impl Window {
             WorkerEvent::Rate { fps, size } => self.worker_rate(&source, fps, size),
             WorkerEvent::Reconnected => self.with_flow(|flow, host| flow.stream_reconnected(host, &source)),
             WorkerEvent::NeedsKeyframe => ask_keyframe(&source),
+            WorkerEvent::TakesH265(takes) => self.h265_takes(&source, takes),
+            WorkerEvent::H265Trouble(trouble) => self.h265_trouble(&source, trouble),
             WorkerEvent::Moved(url) => self.moved_over(&source, Some(&worker), &url),
             WorkerEvent::MoveFailed(url) => {
                 if let Some(phone) = source.kind.as_phone() {
@@ -1167,13 +1187,13 @@ impl Window {
         if !crate::session::same(&self.streams.flow.borrow().sessions.focus, source) {
             return;
         }
-        self.set("fps", text); // the status line already gives the size
+        self.set("fps", text); // the status already gives the size
         if source.state.borrow().pending_resolution == Some(size) {
             self.clear_pending_resolution(source);
         }
     }
 
-    /// _on_worker_status: the footer for the shown stream, the tile and recovery for the others. `running` is what an "ok" sentence says.
+    /// _on_worker_status: the status bar for the shown stream, the tile and recovery for the others. `running` is what an "ok" sentence says.
     pub fn worker_status(self: &Rc<Self>, source: &SourceRef, kind: &str, msg: &str, running: Option<Running>) {
         match &running {
             Some(running) => source.state.borrow_mut().note_running(running),
@@ -1188,7 +1208,7 @@ impl Window {
             let flow = self.streams.flow.borrow();
             (crate::session::same(&flow.sessions.focus, source), flow.sessions.streams.len() > 1)
         };
-        if several && matches!(kind, "ok" | "waiting" | "reconnecting") {
+        if several && matches!(kind, "ok" | "waiting" | "reconnecting" | "warn") {
             self.refresh_tiles(); // its tile says how it's doing
         }
         if !active {
@@ -1320,7 +1340,7 @@ impl Window {
         }
     }
 
-    /// Puts what `source` keeps as its status back in the footer.
+    /// Puts what `source` keeps as its status back in the status bar.
     pub(crate) fn show_status(&self, source: &SourceRef) {
         let state = source.state.borrow();
         let ((msg, kind), running) = (state.status.clone(), state.running.clone());
@@ -1399,6 +1419,8 @@ impl Window {
                 (tr("Reconnecting"), "status_warn")
             } else if st.connected || !has_worker {
                 (tr("Live"), "status_ok")
+            } else if st.status.1 == "warn" {
+                (tr("Waiting"), "status_warn")
             } else {
                 (tr("Connecting"), "status_dim")
             };
@@ -1601,7 +1623,12 @@ impl Window {
             }
         };
         match answer {
-            Answer::WakeProgress(text) => self.with_flow(|_, host| host.source_status(&source, &text, "dim")),
+            Answer::WakeProgress(text, opens) => self.with_flow(|flow, host| {
+                host.source_status(&source, &text, "dim");
+                if opens {
+                    flow.camera_opens(host, &source);
+                }
+            }),
             Answer::WakeDone(Ok(session)) => {
                 let Some(phone) = phone else { return };
                 phone.woke(session);
@@ -1873,6 +1900,7 @@ impl Window {
             telescope_core::control_groups::refresh_live(&mut kept, &state);
             st.streams.behind_states.extend(kept.map(|kept| (source.id_str().to_string(), kept)));
         }
+        self.h265_polled(source, &state);
         self.state.borrow().bus.emit(Event::PhonePolled { source_id: source.id_str().into(), session: session_id, shown, state });
         self.process();
     }
@@ -1917,6 +1945,10 @@ impl Window {
 
     /// _apply_state: the phone's state, to the plugins that hear about its stream.
     fn apply_state(self: &Rc<Self>, source: &SourceRef, session_id: u64, mut state: Value) {
+        // A camera with nothing to control, or that waits for its key, has no lens to tell about
+        if state.get(telescope_core::source::MISSING_CONTROLS).is_some() && state.get("cameras").is_none() {
+            return self.state_polled(source, session_id, state);
+        }
         let Some(session) = source.session_for_state(session_id, &state) else { return };
         if let Err(e) = telescope_core::models::PhoneState::from_value(&state) {
             log::error!("Phone sent a malformed /v1/state response - not applying it: {e}");
@@ -1936,6 +1968,7 @@ impl Window {
         }
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         session.client.note_state(&mut state);
+        self.h265_polled(source, &state);
         telescope_core::stats::Hub::global().note_phone(source.id_str(), &state);
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's
@@ -1943,12 +1976,18 @@ impl Window {
             stills.note_state(Some(source.id_str()), &state);
         }
         self.fetch_left_photos(source, session_id);
+        // Someone zoomed on the camera while the panels showed another one
+        let mut zoomed_there = None;
         if !focused {
             self.state.borrow_mut().streams.behind_states.insert(source.id_str().into(), state.clone());
         } else {
             self.follow_sensors(Some(&state));
             let mut st = self.state.borrow_mut();
-            st.streams.phone_state = Some(state.clone());
+            let before = st.streams.phone_state.replace(state.clone());
+            zoomed_there = before.filter(|before| {
+                let moved = telescope_core::control_groups::phone_moved(&telescope_core::control_groups::revs_of(before), &state);
+                moved.contains(&"zoom") && !moved.contains(&"lens")
+            }).and_then(|_| telescope_core::control_groups::phone_zoom_of(&state));
             st.bus.emit(Event::PhoneStateUpdated { state: state.clone() });
             drop(st);
             self.process();
@@ -1966,7 +2005,11 @@ impl Window {
             }
             if hearing.iter().any(|n| n == "view") {
                 let st = &mut *st;
-                let said = st.vc.phone_state(&st.view, &state, crate::shell::now_s());
+                let mut said = st.vc.phone_state(&st.view, &state, crate::shell::now_s());
+                if let Some((zoom, preview)) = zoomed_there {
+                    said.retain(|said| !matches!(said, crate::view_control::Said::Zoom(..)));
+                    said.extend(st.vc.phone_zoomed(&mut st.view, zoom, preview, false, crate::shell::now_s()));
+                }
                 st.apply_said(said);
             }
         }
@@ -2052,6 +2095,8 @@ impl Window {
 
     pub fn stop_streams_for_quit_by(self: &Rc<Self>, deadline: std::time::Instant) {
         self.stop_all_because("quitting");
+        // Its thread may be on the graphics card, and nobody sees another picture
+        drop(self.streams.thumb_worker.take());
         for source in self.streams.sources.borrow().values() {
             if let Some(p) = source.kind.as_phone() {
                 p.drain_stops(deadline);
@@ -2223,11 +2268,17 @@ impl FlowHost for Host<'_> {
             self.w.show_idle_button();
         }
     }
+    fn start_step(&mut self, slot: u32, step: usize) {
+        let outputs = self.w.state.borrow().outputs.clone();
+        if let Some(outputs) = outputs {
+            outputs.start_step(slot, telescope_core::start::look(crate::appearance::current().start), step);
+        }
+    }
     fn enable_start(&mut self, enabled: bool) {
         let _ = self.w.ui.set_property("start-enabled", SValue::Bool(enabled));
     }
     fn source_status(&mut self, source: &SourceRef, msg: &str, kind: &str) {
-        // The flow only reports on the source it's starting, which is the one the footer shows
+        // The flow only reports on the source it's starting, which is the one the status bar shows
         let mut state = source.state.borrow_mut();
         (state.status, state.running) = ((msg.into(), kind.into()), None);
         drop(state);
@@ -2315,6 +2366,9 @@ impl FlowHost for Host<'_> {
     }
     fn stop_waiting(&mut self, source_id: &str) -> bool {
         self.w.streams.slots.forget(source_id)
+    }
+    fn end_waiting(&mut self) {
+        self.w.streams.slots.forget_all();
     }
     fn slot_came(&mut self, source_id: &str) {
         self.w.state.borrow_mut().banners.source_is_back(source_id);
@@ -2840,6 +2894,35 @@ mod thumb_tests {
         assert!(!CARD.wait(Duration::from_millis(20)));
         release.send(()).unwrap();
         assert!(CARD.wait(Duration::from_secs(5)));
+    }
+
+    #[test]
+    fn a_closed_thumbnail_thread_leaves_the_rest_and_lets_go_of_the_card_last() {
+        use telescope_core::busy::CARD;
+        /// Says whether the end of the process still waited when it went.
+        struct Last(mpsc::Sender<bool>, Grey);
+        impl Scaler for Last {
+            fn rgb(&mut self, frame: &telescope_core::Frame, width: u32, height: u32) -> Vec<u8> {
+                self.1.rgb(frame, width, height)
+            }
+        }
+        impl Drop for Last {
+            fn drop(&mut self) {
+                let _ = self.0.send(CARD.is_busy());
+            }
+        }
+        let (seen, scaled) = mpsc::channel();
+        let (release, hold) = mpsc::channel();
+        let (went, gone) = mpsc::channel();
+        let worker = ThumbWorker::start(Box::new(Last(went, Grey { seen, hold_first: Some(hold) })), || {}).expect("a thread");
+        worker.ask("a".into(), job(1, 10));
+        assert_eq!(scaled.recv_timeout(Duration::from_secs(5)), Ok(1));
+        worker.ask("b".into(), job(2, 11));
+        drop(worker);
+        release.send(()).unwrap();
+        assert!(CARD.wait(Duration::from_secs(5)));
+        assert_eq!(gone.try_recv(), Ok(true), "the scaler is gone once nothing is waited for, and went while it was");
+        assert!(scaled.try_recv().is_err(), "the picture that waited is not made any more");
     }
 
     #[test]

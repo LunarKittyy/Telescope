@@ -31,6 +31,8 @@ const MAX_PHOTO_FILES: usize = 240;
 /// The most they may come to together. A RAW and a JPEG at 200 megapixels are about half a gigabyte.
 const MAX_PHOTO_BYTES: u64 = 32 << 30;
 const MAX_REPLY: usize = 1 << 20;
+/// The most exposing the phone can add to the time limits, above what the longest focus stack takes.
+const MAX_EXPOSURE_MS: u64 = 2 * 60 * 60 * 1000;
 /// The most pictures one request may be said to take: the card lists every count up to it, so a nonsense number from a phone can't be taken at its word.
 const MAX_BURST: i64 = 1000;
 /// The most EV a bracket's photo may be from the middle.
@@ -313,31 +315,6 @@ pub fn safe_name(name: &str, index: usize) -> String {
 /// `stem` cut to `len` characters, with no dot left at its end.
 fn cleaned_stem(stem: &str, len: usize) -> &str {
     stem[..stem.len().min(len)].trim_end_matches('.')
-}
-
-/// The exposure as a Duration; a value that can't be one (NaN, negative, absurdly long) is clamped rather than panicking.
-fn exposure_duration(seconds: f64) -> Duration {
-    Duration::from_secs_f64(if seconds.is_nan() { 0.0 } else { seconds.clamp(0.0, 1e9) })
-}
-
-/// How long the sensor is open in all for a photo with these /v1/still options (0 for the video's exposure).
-pub fn exposure_seconds(options: &Value) -> f64 {
-    let float = |key: &str| match options.get(key) {
-        None | Some(Value::Null) => Some(0.0),
-        Some(Value::Number(n)) => n.as_f64(),
-        Some(Value::String(s)) if s.is_empty() => Some(0.0),
-        Some(Value::String(s)) => s.trim().parse().ok(),
-        Some(Value::Bool(b)) => Some(*b as i64 as f64),
-        Some(_) => None,
-    };
-    let (Some(exposure_ns), Some(count), Some(steps)) = (float("exposure_ns"), py_int(options.get("count")), py_int(options.get("focus_steps"))) else {
-        return 0.0;
-    };
-    let bracket = match options.get("bracket_ev") {
-        Some(Value::String(s)) => s.split(',').filter(|p| !p.trim().is_empty()).count(),
-        _ => 0,
-    }.max(1);
-    (exposure_ns / 1e9).max(0.0) * count.max(1) as f64 * bracket as f64 * steps.max(1) as f64
 }
 
 type Progress = Box<dyn Fn(StillProgress) + Send>;
@@ -643,11 +620,9 @@ fn collect_once(inner: &Arc<Inner>, source: &str, base: &str, auth: &PhoneAuth, 
             } else {
                 let owner = note.owner.clone();
                 let before = note.got.len();
-                let longest = look.timings().longest;
                 let stand_in = note.stand_in.clone();
                 let mut end = match std::fs::create_dir_all(&note.folder) {
-                    // One the phone is still taking may be a long exposure
-                    Ok(()) => photo.follow(note, longest, None),
+                    Ok(()) => photo.follow(note, None),
                     Err(e) => End::over("save", &e.to_string(), &[], Then::Keep),
                 };
                 photo.settle(&end.then);
@@ -880,7 +855,6 @@ impl<'a> Photo<'a> {
     /// Waits for its turn, asks the phone for the photo and fetches it.
     fn take(&self, source: &str, options: Map<String, Value>, folder: PathBuf, turn: Turn) -> End {
         let not_taken = |code: &str, english: &str| End::over(code, english, &[], Then::Nothing);
-        let exposure = exposure_duration(exposure_seconds(&Value::Object(options.clone())));
         let mut body = options;
         let transform = body.remove("_photo_transform").and_then(|v| serde_json::from_value::<PhotoTransform>(v).ok());
         let lens_ratio = body.remove("_photo_lens_ratio").and_then(|v| v.as_f64()).unwrap_or(1.0);
@@ -929,18 +903,17 @@ impl<'a> Photo<'a> {
                 log::info!("No answer to a photo, asking whether it's being taken: {}", e.text());
             }
         }
-        let end = self.follow(note, exposure, Some(turn));
+        let end = self.follow(note, Some(turn));
         if !heard && end.result.code == "dropped" { not_taken("lost", "") } else { end }
     }
 
     /// Fetches a photo's files as the phone gets them done, until all of it is here. `turn` is given up as soon as the phone stopped shooting.
-    fn follow(&self, note: Note, exposure: Duration, turn: Option<Turn>) -> End {
+    fn follow(&self, note: Note, turn: Option<Turn>) -> End {
         let shared = Shared { board: Mutex::default(), news: Condvar::new() };
-        let patience = self.timings().longest + exposure;
         let mut why = std::thread::scope(|scope| {
             for _ in 0..LANES {
                 scope.spawn(|| {
-                    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.fetch_files(&shared, &note, patience)));
+                    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.fetch_files(&shared, &note)));
                     if ran.is_err() {
                         shared.end("failed");
                     }
@@ -956,7 +929,7 @@ impl<'a> Photo<'a> {
                     None => std::thread::sleep(WATCH_EVERY),
                 }
             });
-            let why = self.watch(&shared, exposure, turn);
+            let why = self.watch(&shared, turn);
             shared.end("over");
             shared.hang_up();
             why
@@ -987,10 +960,9 @@ impl<'a> Photo<'a> {
     }
 
     /// Asks the phone how the photo is getting on until it's over; why it ended ("" when all of it is here).
-    fn watch(&self, shared: &Shared, exposure: Duration, mut turn: Option<Turn>) -> &'static str {
+    fn watch(&self, shared: &Shared, mut turn: Option<Turn>) -> &'static str {
         let t = self.timings();
         let (begun, mut heard) = (Instant::now(), Instant::now());
-        let (stall_after, longest) = (t.stall + exposure, t.longest + exposure);
         shared.lock().moved = Some(begun);
         let (mut last, mut rev): (Option<Value>, Option<i64>) = (None, None);
         loop {
@@ -1047,6 +1019,8 @@ impl<'a> Photo<'a> {
             // A phone that holds the answer until there's news is asked again at once
             let held = next_rev.is_some() && (next_rev != rev || asked.elapsed() > t.poll);
             rev = next_rev;
+            // A shutter the photo took over from the video is something only the phone knows
+            let exposure = Duration::from_millis(status.get("exposure_ms").and_then(Value::as_u64).unwrap_or(0).min(MAX_EXPOSURE_MS));
             let stuck = {
                 let mut board = shared.lock();
                 if new || board.loading > 0 {
@@ -1054,7 +1028,7 @@ impl<'a> Photo<'a> {
                 }
                 (board.listed, board.whole, board.status) = (files, whole, status);
                 shared.news.notify_all();
-                !whole && (begun.elapsed() > longest || board.moved.is_some_and(|m| m.elapsed() > stall_after))
+                !whole && (begun.elapsed() > t.longest + exposure || board.moved.is_some_and(|m| m.elapsed() > t.stall + exposure))
             };
             if stuck {
                 log::warn!("Photo {} got nowhere on the phone ({state}), giving up on it", self.id);
@@ -1082,7 +1056,7 @@ impl<'a> Photo<'a> {
     }
 
     /// Fetches one file after the other that nobody else is on. The next one is asked for before it's there, so the phone sends it the moment it is.
-    fn fetch_files(&self, shared: &Shared, note: &Note, patience: Duration) {
+    fn fetch_files(&self, shared: &Shared, note: &Note) {
         let t = self.timings();
         loop {
             let n = {
@@ -1116,7 +1090,7 @@ impl<'a> Photo<'a> {
                     }
                 }
                 let Some(download) = self.inner.downloads.start(self.base, || shared.lock().end.is_none()) else { return };
-                let got = self.fetch(shared, n, note, patience, early);
+                let got = self.fetch(shared, n, note, early);
                 drop(download);
                 match got {
                     Fetch::Saved(path) => {
@@ -1172,8 +1146,8 @@ impl<'a> Photo<'a> {
 
     /// File n of the photo into its folder under the phone's name (made free). A picture that is hidden before the file is saved is left unsaved.
     /// `early` asks for a file the phone may not have yet, which it then holds the answer for.
-    fn fetch(&self, shared: &Shared, n: usize, note: &Note, patience: Duration, early: bool) -> Fetch {
-        let deadline = Instant::now() + patience;
+    fn fetch(&self, shared: &Shared, n: usize, note: &Note, early: bool) -> Fetch {
+        let deadline = Instant::now() + self.timings().longest;
         let aborter: Mutex<Option<Aborter>> = Mutex::new(None);
         // Set when the download was cut because the picture went hidden
         let cut = AtomicBool::new(false);
@@ -1574,23 +1548,13 @@ mod tests {
         assert!(first.exists() && second.exists());
     }
 
-    #[test]
-    fn a_long_exposure_gets_its_exposure_on_top_of_the_stall_time() {
-        assert_eq!(exposure_seconds(&json!({"format": "jpeg"})), 0.0);
-        assert_eq!(exposure_seconds(&json!({"exposure_ns": 30_000_000_000i64})), 30.0);
-        assert_eq!(exposure_seconds(&json!({"exposure_ns": 2_000_000_000i64, "count": 2, "bracket_ev": "-1,0,1"})), 12.0);
-        assert_eq!(exposure_seconds(&json!({"exposure_ns": "x"})), 0.0);
-        assert_eq!(exposure_duration(f64::NAN), Duration::ZERO);
-        assert_eq!(exposure_duration(-1.0), Duration::ZERO);
-        assert_eq!(exposure_duration(1e28), Duration::from_secs(1_000_000_000));
-    }
-
     /// /v1/still as the phone serves it: a photo that takes a couple of polls and leaves the files given.
     #[derive(Clone)]
     struct Phone {
         files: Vec<(String, Vec<u8>)>,
         lens_ratio: Option<f64>,
         polls: i64,
+        exposure_ms: u64,
         start: Option<Value>,
         fail: Option<String>,
         unreachable: bool,
@@ -1606,7 +1570,7 @@ mod tests {
 
     impl Default for Phone {
         fn default() -> Self {
-            Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(100)), ("IMG_2.dng".into(), b"dng!".repeat(5000))], lens_ratio: None, polls: 2,
+            Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(100)), ("IMG_2.dng".into(), b"dng!".repeat(5000))], lens_ratio: None, polls: 2, exposure_ms: 0,
                     start: None, fail: None, unreachable: false, dropped: false, early: false, listed: false, deaf: false, unheard: 0,
                     posts: Vec::new(), forgotten: Vec::new() }
         }
@@ -1655,7 +1619,7 @@ mod tests {
         }).collect();
         let files: Vec<Value> = if done { all } else if p.early { all.into_iter().take(1).collect() } else { Vec::new() };
         let state = if done { if p.fail.is_some() { "failed" } else { "done" } } else { "capturing" };
-        let mut body = json!({"id": "abc", "state": state, "shots": 2, "taken": if done { 2 } else { 1 }, "files": files});
+        let mut body = json!({"id": "abc", "state": state, "shots": 2, "taken": if done { 2 } else { 1 }, "files": files, "exposure_ms": p.exposure_ms});
         if let (Some(code), true) = (&p.fail, done) {
             body["code"] = json!(code);
             body["error"] = json!("English");
@@ -2486,11 +2450,15 @@ mod tests {
         assert!(r.ok && r.files.len() == 2, "{r:?}");
     }
 
+    // The request names no exposure: the shots take the video's manual shutter, which only the phone knows
     #[test]
-    fn a_long_exposure_batch_gets_its_exposures_on_top_of_the_longest_wait() {
-        let (r, _, _) = timed(Phone { polls: 2, ..Phone::default() }, Timings { longest: Duration::ZERO, ..quick() },
-                              json!({"format": "jpeg", "exposure_ns": 5_000_000_000i64}), None);
-        assert!(r.ok && r.files.len() == 2);
+    fn a_long_exposure_gets_the_time_the_phone_says_it_needs() {
+        for timings in [Timings { stall: Duration::from_millis(300), ..quick() }, Timings { longest: Duration::from_millis(300), ..quick() }] {
+            for (exposure_ms, code) in [(30_000, ""), (0, "timeout")] {
+                let (r, _, _) = timed(Phone { polls: 40, exposure_ms, ..Phone::default() }, timings, json!({"format": "jpeg"}), None);
+                assert_eq!((r.ok, r.code.as_str()), (code.is_empty(), code));
+            }
+        }
     }
 
     #[test]

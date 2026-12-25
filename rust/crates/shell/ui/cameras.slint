@@ -31,6 +31,10 @@ export struct CameraPlace {
     kind: string,
     // Why it doesn't stream, in place of the picture
     problem: string,
+    // What to do about it, for the tooltip: the problem itself is on the place
+    hint: string,
+    // What the system asks for when virtual cameras are added
+    asks: string,
     has-thumb: bool,
     thumb: image,
     // Which buttons it has: Start, or Set up while its virtual camera isn't there yet
@@ -235,7 +239,7 @@ component PlaceTile inherits Rectangle {
         badge: place.state;
         badge-ink: StatusColors.of(place.kind);
         tip: place.filled ? place.output : @tr("Pick a camera");
-        tip-detail: !place.filled ? @tr("Choose a phone, a webcam or another source.") : place.problem != "" ? place.problem : place.joined ? place.missing : @tr("Drag it onto another camera to swap them.");
+        tip-detail: !place.filled ? @tr("Choose a phone, a webcam or another source.") : place.hint != "" ? place.hint : place.problem != "" ? place.problem : place.joined ? place.missing : @tr("Drag it onto another camera to swap them.");
         held: root.held;
         target: root.target;
         any-held: root.any-held;
@@ -305,7 +309,7 @@ component PlaceTile inherits Rectangle {
                 Button {
                     text: @tr("Set up");
                     tip: @tr("Set up");
-                    tip-detail: @tr("Add the virtual cameras this one needs.");
+                    tip-detail: @tr("Add the virtual cameras this one needs.") + " " + place.asks;
                     accessible-label: place.set-up-label;
                     clicked => { root.set-up(); }
                 }
@@ -440,8 +444,8 @@ export component CamerasDialog inherits Rectangle {
     callback picture-back;
     callback picture-show;
     callback closed;
-    public function open() { popup.show(); }
-    public function close() { popup.close(); root.closed(); }
+    public function open() { popup.show(); up = true; }
+    public function close() { popup.close(); up = false; root.closed(); }
 
     property <int> rows: Math.ceil(places.length / columns);
     property <length> gap: Theme.u(5);
@@ -452,12 +456,16 @@ export component CamerasDialog inherits Rectangle {
     property <length> around-h: Theme.u(64);
     property <length> fits-h: (most-h - around-h - (rows - 1) * gap) / max(1, rows) - foot-h;
     property <length> fits-w: columns * fits-h * 16 / 9 + (columns - 1) * gap + around-w;
-    property <length> frame-w: min(root.width - Theme.u(16), max(Theme.u(420), min(root.width * 0.86, fits-w)));
+    out property <length> frame-w: min(root.width - Theme.u(16), max(Theme.u(420), min(root.width * 0.86, fits-w)));
     property <length> tile-w: (frame-w - around-w - (columns - 1) * gap) / columns;
     property <length> stage-h: max(Theme.u(30), min(tile-w * 9 / 16, fits-h));
     property <length> tile-h: stage-h + foot-h;
     property <length> grid-h: rows * tile-h + max(0, rows - 1) * gap;
-    property <length> frame-h: min(most-h, grid-h + around-h);
+    out property <length> frame-h: min(most-h, grid-h + around-h);
+    // Where the frame is while it's up, for a question over it
+    out property <bool> up;
+    out property <length> frame-x: (root.width - frame-w) / 2;
+    out property <length> frame-y: max(Theme.u(8), (root.height - frame-h) / 2);
     out property <length> picture-width: tile-w;
     out property <length> picture-height: stage-h;
     // The place under the pointer, how far it has gone from its own spot and the one it would swap with
@@ -474,11 +482,16 @@ export component CamerasDialog inherits Rectangle {
         y: 0px;
         width: root.width;
         height: root.height;
+        // The source list, or the button pressed from the keyboard, had the keys and is gone, so Escape would reach nothing
+        property <int> picking: root.picking;
+        property <bool> unseen: root.picture-unseen;
+        changed picking => { if (picking < 0) { frame.take-focus(); } }
+        changed unseen => { if (!unseen && root.editing) { frame.take-focus(); } }
         frame := DialogFrame {
             width: root.frame-w;
             height: root.frame-h;
-            x: (root.width - self.width) / 2;
-            y: max(Theme.u(8), (root.height - self.height) / 2);
+            x: root.frame-x;
+            y: root.frame-y;
             dismissable: true;
             title: root.editing ? root.picture-title : @tr("Cameras");
             subtitle: root.editing ? root.picture-status : "";

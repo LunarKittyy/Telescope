@@ -3,7 +3,8 @@
 //!
 //!   smoothness_probe URL TOKEN PIN SECONDS OUT
 //!
-//! Each line of OUT is `<monotonic ns> <frame number or -1> <frames it stands for>`. A feed that ends is opened again, as a stream would.
+//! Each line of OUT is `<monotonic ns> <frame number or -1> <frames it stands for> <luma sum>`, the sum over a few rows, which the sender knows too.
+//! A feed that ends is opened again, as a stream would, at the address in the file BENCH_ADDRESS_FILE names (the app has to look for it).
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -29,6 +30,21 @@ fn frame_number(y: &[u8], width: usize, height: usize) -> Option<u32> {
     let number = (value >> 8) as u32;
     let check = number.to_be_bytes().iter().fold(0xa5u8, |c, b| c.wrapping_add(*b).rotate_left(1));
     (value as u8 == check).then_some(number)
+}
+
+/// Eight columns of every 64 in every 16th row down to row 192, added up. The picture moves sideways, so one decoded without the frame it builds on
+/// comes out different.
+fn luma_sum(y: &[u8], width: usize) -> u64 {
+    (BLOCK..6 * BLOCK).step_by(16).flat_map(|r| y[r * width..(r + 1) * width].chunks(64)).flat_map(|c| &c[..8]).map(|v| u64::from(*v)).sum()
+}
+
+/// The URL with the host the phone has now.
+fn current(url: &str) -> String {
+    let now = std::env::var("BENCH_ADDRESS_FILE").ok().and_then(|f| std::fs::read_to_string(f).ok());
+    match (now, url.split_once("://").and_then(|(scheme, rest)| Some((scheme, rest.split_once(':')?.1)))) {
+        (Some(host), Some((scheme, rest))) if !host.is_empty() => format!("{scheme}://{}:{rest}", host.trim()),
+        _ => url.to_string(),
+    }
 }
 
 struct Stderr;
@@ -57,7 +73,7 @@ fn main() {
     let auth = PhoneAuth::new(token, pin);
     let media = telescope_media::FfmpegMedia;
     while Instant::now() < until {
-        let (codec, feed) = match telescope_link::feeds::open_feed(url, &auth, Duration::from_secs(3)) {
+        let (codec, feed) = match telescope_link::feeds::open_feed(&current(url), &auth, Duration::from_secs(3)) {
             Ok(opened) => opened,
             Err(e) => {
                 eprintln!("probe open-failed {} {e}", monotonic_ns());
@@ -83,7 +99,7 @@ fn main() {
                     let at = monotonic_ns();
                     let (w, h) = (read.frame.width as usize, read.frame.height as usize);
                     let number = frame_number(&read.frame.data, w, h).map_or(-1, i64::from);
-                    writeln!(out, "{at} {number} {}", read.count).unwrap();
+                    writeln!(out, "{at} {number} {} {}", read.count, luma_sum(&read.frame.data, w)).unwrap();
                 }
                 Err(end) => {
                     eprintln!("probe feed-ended {} {end:?}", monotonic_ns());

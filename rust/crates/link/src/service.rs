@@ -557,7 +557,7 @@ impl Link for LinkService {
     }
 
     fn ensure_streaming(&self, phone: &PairedPhone, route: &RouteSpec, opening: Option<StreamRequest>, after_stop: bool,
-                        progress: &dyn Fn(&str)) -> Result<(), String> {
+                        progress: &dyn Fn(&str, bool)) -> Result<(), String> {
         let opening = opening.map(|r| {
             let mut body = opening_of(r.width, r.height, r.fps);
             if r.camera_off {
@@ -778,7 +778,7 @@ impl PhoneSession for Session {
     fn start(&self, r: StreamRequest) -> Result<(), String> {
         let opening = opening_of(r.width, r.height, r.fps);
         with_session(Some(&self.auth), Some(&self.route), &*self.tunnels, |client| {
-            connection::ensure_streaming(client.map(|c| c as &dyn SessionCtl), Some(&opening), false, &|_| {}, &RealPace)
+            connection::ensure_streaming(client.map(|c| c as &dyn SessionCtl), Some(&opening), false, &|_, _| {}, &RealPace)
         })
     }
 
@@ -1353,7 +1353,7 @@ mod tests {
         link.shared.conn().on_phone_paired(phone.clone(), |_| false);
         let usb = RouteSpec::Usb { serial: "serial-1".into() };
         let ready = Resolution { route: Some(usb.clone()), ..Resolution::new(PhoneStatus::Ready) };
-        let format = crate::connection::StreamFormat { h264: true };
+        let format = crate::connection::StreamFormat { h264: true, fixed: false };
         let target = link.shared.start_route(Some("p"), format, &|_, _| ready.clone()).unwrap();
         let session = link.session(&phone, &usb, VIDEO_H264, None).unwrap();
         assert_eq!(session.video_url, target.video_url);

@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { WindowBox, Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipLayer, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuAround, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip, WhatsOn, OnEntry } from "@ui-kit/ui-kit.slint";
+import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Glow, MenuSurface, FlickBar, BarPin, PinReadout, PinChip, WhatsOn, OnEntry, EditRoom, ButtonEdit } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -82,7 +82,7 @@ export component StartButton inherits Rectangle {
     property <length> long-w: around + long.preferred-width;
     property <length> short-w: around + short.preferred-width;
     property <bool> shortened: narrow || self.width < long-w - 0.5px;
-    // For the window: the width beyond its full label, the first thing a narrow top bar takes, and how much narrower than that it is now
+    // For the window: the width beyond its full label, the first thing a narrow header bar takes, and how much narrower than that it is now
     property <length> full-size: max(long-w, Theme.u(88));
     out property <length> bar-give: full-size - long-w;
     out property <length> bar-saving: full-size - self.preferred-width;
@@ -134,7 +134,7 @@ component FoldedPin inherits Rectangle {
     }
 }
 
-// The bar under the window, the top bar's colour. The pins are the readouts people pinned from the Stats card (the camera, the frame rate
+// The status bar, in the header bar's colour. The pins are the readouts people pinned from the Stats card (the camera, the frame rate
 // and the throughput to begin with), each side stacking from its own edge and folding the innermost ones into "+N" when they do not
 // fit. Not streaming (or while the stream says something else), the status is a dim word on the left. No dot, no badge.
 export component Footer inherits Rectangle {
@@ -183,9 +183,10 @@ export component Footer inherits Rectangle {
     property <length> held-word;
     init => { held-word = word; }
     changed word => { if (word > held-word || word < held-word - Theme.u(6)) { held-word = word; } }
-    property <length> word-room: max(0px, on-chips.length > 0 ? min(status-room, whats-on.x - Theme.u(8) - status-x) : status-room);
+    property <length> word-room: max(0px, on-chips.length > 0 || ButtonEdit.on ? min(status-room, whats-on.x - Theme.u(8) - status-x) : status-room);
     height: Theme.u(20);
     background: Theme.chrome;
+    EditRoom { bar: "bar:status"; }
     whats-on := WhatsOn {
         chips: on-chips;
         rows: on-rows;
@@ -198,10 +199,7 @@ export component Footer inherits Rectangle {
         opening => { root.on-opening(); }
         switched(id, on) => { root.on-switched(id, on); }
         picked(id) => { root.on-picked(id); }
-        menu-asked(x) => {
-            root.menu-hides = true;
-            root.open-menu(x - root.absolute-position.x);
-        }
+        hidden => { root.on-hidden(); }
     }
     status-fade := Fade { shown: status-shown && status != "" && said == ""; }
     said-fade := Fade { shown: said != ""; }
@@ -243,12 +241,7 @@ export component Footer inherits Rectangle {
         drag-moved(cx) => { root.drag-moved(pin.id, cx); }
         drag-ended => { root.drag-ended(pin.id); }
         nudged(right) => { root.pin-nudged(pin.id, right); }
-        menu-asked(x) => {
-            root.menu-pin = pin.id;
-            root.menu-locked = pin.locked;
-            root.menu-hides = false;
-            root.open-menu(x);
-        }
+        unpin => { root.unpin(pin.id); }
     }
     PinChip {
         count: left-folded;
@@ -263,92 +256,14 @@ export component Footer inherits Rectangle {
         clicked => { root.open-folded(1, self.x); }
     }
 
-    // The right-click menu of a pin or the active cards, and the folded pins' list, are pop-ups above the bar that ease out before they go
-    property <string> menu-pin;
-    property <bool> menu-locked;
-    // It's the active cards' menu, not a pin's
-    property <bool> menu-hides;
-    property <string> menu-title: menu-hides ? @tr("Hide active cards") : @tr("Unpin");
-    property <string> menu-more: menu-hides ? @tr("Layout in Settings brings them back.") : "";
-    property <bool> menu-usable: menu-hides || !menu-locked;
-    property <length> menu-w: max(Theme.u(60), menu-ruler.preferred-width + Theme.u(13));
-    menu-ruler := Text { visible: false; text: menu-title; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
-    property <length> menu-x;
-    property <int> menu-current: -1;
-    property <bool> leaving;
     property <int> folded-side: -1;
     property <length> folded-x;
-    function leave() { leaving = true; }
-    function open-menu(x: length) {
-        menu-x = x;
-        menu-current = KeyFocus.keyboard ? 0 : -1;
-        leaving = false;
-        menu.show();
-    }
-    function use-menu() {
-        if (menu-hides) { root.on-hidden(); } else { root.unpin(menu-pin); }
-        leave();
-    }
     // How tall the folded pins' list is, for a test
     out property <length> list-height: min(root.folded-count * Theme.u(13) + Theme.u(5), max(Theme.u(18), root.absolute-position.y - Theme.u(6)));
     public function open-folded(side: int, x: length) {
         root.folded-side = side;
         root.folded-x = x;
-        root.leaving = false;
         list.show();
-    }
-    Gone {
-        leaving: root.leaving;
-        done => {
-            root.leaving = false;
-            menu.close();
-            list.close();
-        }
-    }
-    menu := PopupWindow {
-        // The whole window, for a tooltip in it to know where it is
-        x: -root.absolute-position.x;
-        y: -root.absolute-position.y;
-        width: WindowBox.cover-w(root.menu-w);
-        height: WindowBox.cover-h(Theme.u(18));
-        close-policy: no-auto-close;
-        MenuAround { pressed => { root.leaving = true; } }
-        MenuSurface {
-            x: root.absolute-position.x + clamp(root.menu-x - Theme.u(4), 0px, max(0px, root.width - root.menu-w));
-            y: root.absolute-position.y - (Theme.u(18) + Theme.u(3));
-            width: root.menu-w;
-            height: Theme.u(18);
-            leaving: root.leaving;
-            FocusScope {
-                init => { self.focus(); }
-                accessible-role: AccessibleRole.list;
-                accessible-delegate-focus: root.menu-current;
-                key-pressed(e) => {
-                    if (root.leaving || (e.repeat && (e.text == " " || e.text == "\n"))) { return accept; }
-                    if (e.text == Key.Escape || e.text == Key.Tab) { root.leave(); return accept; }
-                    if (e.text == Key.UpArrow || e.text == Key.DownArrow) { root.menu-current = 0; return accept; }
-                    if ((e.text == " " || e.text == "\n") && root.menu-current == 0 && root.menu-usable) {
-                        root.use-menu();
-                        return accept;
-                    }
-                    reject
-                }
-                VerticalLayout {
-                    padding: Theme.u(2.5);
-                    MenuItem {
-                        title: root.menu-title;
-                        spoken: root.menu-more;
-                        enabled: root.menu-usable;
-                        current: root.menu-current == 0;
-                        hovered => { root.menu-current = 0; }
-                        left => { root.menu-current = -1; }
-                        activate => { root.use-menu(); }
-                    }
-                }
-            }
-            Tip { says: root.menu-hides ? root.menu-title : ""; detail: root.menu-more; hover: root.menu-current == 0 && !KeyFocus.keyboard && !root.leaving; focused: root.menu-current == 0 && KeyFocus.keyboard && !root.leaving; }
-        }
-        TipLayer { }
     }
     list := PopupWindow {
         x: clamp(root.folded-x, 0px, max(0px, root.width - Theme.u(120)));
@@ -360,7 +275,6 @@ export component Footer inherits Rectangle {
         MenuSurface {
             width: parent.width;
             height: parent.height;
-            leaving: root.leaving;
             Flickable {
                 viewport-width: self.width;
                 viewport-height: rows.preferred-height;
@@ -452,7 +366,7 @@ component BannerBody inherits HorizontalLayout {
     Rectangle { width: root.dismiss-room; }
 }
 
-// A strip under the top bar. It grows open from nothing (the strip first, its words fade up as it opens) and shuts the same way back, on
+// A strip under the header bar. It grows open from nothing (the strip first, its words fade up as it opens) and shuts the same way back, on
 // the pace of the Name tag's position move, and everything under it follows because its height is what the BannerArea adds up. A message
 // that changes under the same banner (a new `rev`) cross-fades the words and the height moves with them, so it is no close and open.
 // A banner that is going keeps what it said until it has shut and then says `closed`: its row is removed after the motion, never before.
@@ -595,7 +509,7 @@ export component BannerArea inherits Rectangle {
                 data: b;
                 open: b.open;
                 rev: b.rev;
-                // The first strip sits Theme.u(6) under the top bar, the rest Theme.u(4) from the one above
+                // The first strip sits Theme.u(6) under the header bar, the rest Theme.u(4) from the one above
                 lead: i == 0 ? Theme.u(6) : Theme.u(4);
                 action(n) => { root.action(b.key, n); }
                 dismissed => { root.dismissed(b.key); }

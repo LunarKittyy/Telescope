@@ -196,20 +196,51 @@ fn a_place_past_the_first_asks_once_for_more_virtual_cameras_and_a_start_never_d
     r.cameras.extras.store(0, Ordering::SeqCst);
     pick(&r, 1, "oneplus");
     let answer = |r: &Rig, yes: bool| {
-        r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(yes)]).unwrap();
+        assert!(r.w.asks_for_slots());
+        r.w.ui.invoke("slots-answered", &[SValue::Bool(yes)]).unwrap();
         r.pump();
     };
     answer(&r, false);
     assert_eq!((names(&r)[1].as_str(), place(&r, 1)["can-set-up"].as_str()), ("OnePlus", "true"), "a no keeps what was picked");
     pick(&r, 2, "third");
-    assert!(r.w.slots_question().is_none(), "asked once");
+    assert!(!r.w.asks_for_slots(), "asked once");
     r.start();
     is_going(&r, &[("pixel", 0)]);
-    assert!(r.w.slots_question().is_none());
+    assert!(!r.w.asks_for_slots());
     call(&r, "camera-set-up", &[SValue::Number(1.0)]);
     answer(&r, true);
     r.until("they're set up", |r| place(r, 1)["can-set-up"] == "false");
     assert_eq!(place(&r, 1)["can-start"], "true");
+}
+
+#[test]
+fn where_there_are_no_virtual_cameras_several_stream_and_nothing_is_set_up() {
+    let r = opened("cams-none", json!({}));
+    r.cameras.none.store(true, Ordering::SeqCst);
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    r.start();
+    pick(&r, 1, "oneplus");
+    assert!(!r.w.asks_for_slots());
+    r.until("both stream", |r| r.workers_made() == 2);
+    is_going(&r, &[("pixel", 0), ("oneplus", 1)]);
+}
+
+#[test]
+fn escape_closes_the_window_after_a_pick() {
+    let r = opened("cams-escape", json!({}));
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 900.0));
+    r.w.ui.show().unwrap();
+    r.skip(500);
+    call(&r, "camera-pick", &[SValue::Number(1.0)]);
+    r.skip(500);
+    // Looking for the list also builds it, and it takes the keys
+    assert!(i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, "Close the list").next().is_some());
+    call(&r, "camera-picked", &[SValue::Number(1.0), SValue::String("oneplus".into())]);
+    r.skip(500);
+    r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    r.skip(500);
+    r.skip(500);
+    assert!(!r.w.cameras_open());
 }
 
 #[test]
@@ -331,6 +362,25 @@ fn there_are_four_places_until_they_are_all_taken_and_someone_asks_for_more() {
     assert_eq!(place(&r, 8)["output"], "Camera 9");
 }
 
+/// Only the second to the fourth can be set up, so nothing about the fifth place offers a virtual camera.
+#[test]
+fn the_question_is_only_about_the_virtual_cameras_there_are() {
+    let r = with_five("cams-fifth-set-up");
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    let (fourth, fifth) = (place(&r, 3), place(&r, 4));
+    assert!(fourth["can-set-up"] == "true" && !fourth["asks"].is_empty() && fourth["hint"].contains("Press Set up"));
+    assert_eq!((fifth["can-set-up"].as_str(), fifth["asks"].as_str()), ("false", ""));
+    assert!(fifth["hint"].starts_with("Only the first 4 cameras get a virtual camera."), "{}", fifth["hint"]);
+    r.link.pair("p6", "p6");
+    r.pump();
+    pick(&r, 5, "p6");
+    assert!(!r.w.asks_for_slots(), "a camera picked past them needs none");
+    call(&r, "camera-set-up", &[SValue::Number(3.0)]);
+    assert!(r.w.asks_for_slots());
+    let Ok(SValue::String(text)) = r.w.ui.get_property("slots-text") else { panic!("no text") };
+    assert!(text.contains("(Telescope #2 to Telescope #4)"), "{text}");
+}
+
 #[test]
 fn a_fifth_camera_stays_off_and_says_so_until_something_shows_it() {
     let r = with_five("cams-fifth");
@@ -346,7 +396,7 @@ fn a_fifth_camera_stays_off_and_says_so_until_something_shows_it() {
     assert_eq!((place(&r, 4)["sent"].as_str(), place(&r, 4)["problem"].as_str()), ("true", ""));
     sends(&r, &[]);
     r.until("it stops", |r| going(r).len() == 4);
-    assert!(r.w.slots_question().is_none(), "none of it asks for a password");
+    assert!(!r.w.asks_for_slots(), "none of it asks for a password");
 }
 
 #[test]
@@ -357,7 +407,8 @@ fn cameras_five_and_six_start_and_change_places_while_the_virtual_ones_are_set_u
     sends(&r, &["p5"]);
     r.cameras.held.store(true, Ordering::SeqCst);
     call(&r, "camera-set-up", &[SValue::Number(1.0)]);
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
     r.until("the setup runs", |r| !r.cameras.asked.lock().unwrap().is_empty());
     start_all(&r, 2);
     is_going(&r, &[("pixel", 0), ("p5", 4)]);
@@ -387,7 +438,8 @@ fn a_camera_whose_place_another_took_during_the_setup_doesnt_start_after_it() {
     r.cameras.extras.store(0, Ordering::SeqCst);
     r.cameras.held.store(true, Ordering::SeqCst);
     call(&r, "camera-set-up", &[SValue::Number(1.0)]);
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
     start_all(&r, 1);
     pick(&r, 1, "third");
     r.cameras.held.store(false, Ordering::SeqCst);

@@ -57,8 +57,11 @@ impl Hidings {
     }
 }
 
-/// How long a layout waits for a stream's hidden picture before it shows the stream dark.
+/// How long a layout waits for a stream whose turn to hide hasn't come before it blurs that stream itself.
 const HIDDEN_WAIT: Duration = Duration::from_millis(150);
+
+/// How long a layout waits for a picture on the card to be hidden before it shows the stream dark: a slow computer can take a good part of a second.
+const WITHHELD_WAIT: Duration = Duration::from_secs(1);
 
 /// How long a stream goes on landing its pictures before they go out once nothing has read one from memory.
 const RAM_LEASE_NS: u64 = 1_000_000_000;
@@ -282,7 +285,7 @@ impl FrameSlot for Slot {
 
     fn hidden_soon(&self) -> bool {
         let asked = Duration::from_nanos(monotonic_ns().saturating_sub(self.hidden_at.load(Ordering::SeqCst)));
-        let withheld = self.state.lock().unwrap().withheld.as_ref().is_some_and(|(_, since)| since.elapsed() < HIDDEN_WAIT);
+        let withheld = self.state.lock().unwrap().withheld.as_ref().is_some_and(|(_, since)| since.elapsed() < WITHHELD_WAIT);
         withheld || asked < HIDDEN_WAIT && self.owes_hiding(None)
     }
 
@@ -365,8 +368,8 @@ impl FrameStore for Frames {
     }
 
     fn wait_for_hidden(&self, except: &str) {
-        let streams = self.streams();
-        while streams.iter().any(|e| e.0 != except && e.2.hidden_soon()) {
+        // Looked up each time, so nothing is waited for from a stream that stopped
+        while self.streams().iter().any(|e| e.0 != except && e.2.hidden_soon()) {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -845,7 +848,17 @@ mod tests {
         slot.withhold(true);
         let began = Instant::now();
         frames.wait_for_hidden("another");
-        assert!(began.elapsed() >= HIDDEN_WAIT, "one that takes long is shown dark");
+        assert!(began.elapsed() >= WITHHELD_WAIT, "one that takes long is shown dark");
+        slot.withhold(true);
+        let began = Instant::now();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(Duration::from_millis(20));
+                frames.set_streams(Vec::new());
+            });
+            frames.wait_for_hidden("another");
+        });
+        assert!(began.elapsed() < WITHHELD_WAIT / 2, "a stream that stopped isn't waited for");
         slot.withhold(false);
         assert_eq!(slot.published().unwrap().data[0], 60, "nothing was hidden after all");
     }

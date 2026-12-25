@@ -20,6 +20,10 @@ The idea was to run the video decoder in a separate process so hardware decoding
 
 The idea was to copy the next Spout frame while the last one is converted. Capture already does that, since a reader thread fetches the next picture while a decoder thread converts the last. A benchmark that showed a gain had compared against a version that ran the two one after the other.
 
+## Stills as raw YUV (December 2026)
+
+A burst of stills could have come as raw YUV and skipped JPEG. The phone it was tried on delivers full-size YUV no faster than JPEG, and a JPEG at quality 100 showed no visible difference.
+
 ## One working frame and effects on the YUV planes (November 2026)
 
 Two ideas were meant to cut the cost of steps on the processor. They were converting a frame to RGB once for the entire chain and running brightness and colour steps on the YUV planes. Measured at 4K, the steps left on the processor cost about 1 ms each, too little to be worth the change. Two more ideas went the same way. The copy of a decoded frame and the BT.709 conversion would each save under 0.5 ms. Keeping the picture in RGB between filters was measured too. The round trip only costs about 0.5 ms a filter at 1080p. Three filters ran 3 to 6 % faster and five filters ran 2 to 3 % slower.

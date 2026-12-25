@@ -114,6 +114,7 @@ interface ControlTarget {
     fun setFpsTarget(fps: Int)
     fun setBitrate(bps: Int)
     fun setCleanVideo(on: Boolean)
+    fun takesH265(on: Boolean)
     fun setNrMode(mode: Int)
     fun setEdgeMode(mode: Int)
     fun setBlackLevelLock(on: Boolean)
@@ -530,12 +531,16 @@ class PhoneControls(
             }
             "bitrate" -> {
                 val bps = params["value"]?.toIntOrNull() ?: return err("bad value")
-                val dynamic = bps == H264Stream.DYNAMIC
-                target.setBitrate(if (dynamic) bps else bps.coerceAtLeast(0))
+                val special = bps == H264Stream.DYNAMIC || bps == H264Stream.STEADY
+                target.setBitrate(if (special) bps else bps.coerceAtLeast(0))
                 ControlResult(ok = true)
             }
             "clean_video" -> {
                 target.setCleanVideo(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "h265" -> {
+                target.takesH265(params["value"] == "1")
                 ControlResult(ok = true)
             }
             "nr_mode" -> {

@@ -1,7 +1,7 @@
 //! Adjustments: what Telescope changes by itself to cope, said out loud and undoable. It keeps the list of adjustments in effect now (effects
 //! stepped down, Auto framing following faces, effects moved to the processor, Dynamic lowering the bitrate or frame rate, the phone's heat cap,
-//! decoding on the processor)
-//! for the chip in the top bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
+//! decoding on the processor, H.264 for a phone whose H.265 failed)
+//! for the chip in the header bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
 //! in Settings. It reads stats and the phone's state and acts through the host and events, never through another plugin. What it learns of the
 //! computer (busiest programs, load) is used live: never logged, saved or sent.
 //! What belongs to one camera (its bitrate, rate, heat and size, and what was asked to stay as picked) is kept by its source id for every camera that
@@ -93,6 +93,8 @@ pub enum Kind {
     StreamSize,
     /// A smaller size or a lower rate than the ones picked, which this computer can hold.
     Lighter,
+    /// H.264 where H.265 would look better, because that went badly with this phone.
+    Format,
 }
 
 /// What a person can do about one.
@@ -110,6 +112,7 @@ pub enum Override {
     OpenVideoSettings,
     /// For this run of the app.
     KeepPickedSize,
+    TryH265,
 }
 
 /// Why it is in effect, with what the text needs.
@@ -127,6 +130,8 @@ pub enum Reason {
     /// Frames ran late and the camera fits them to less than the size picked: the size sent and the one picked.
     SizeNotUsed { sent: (u32, u32), picked: (u32, u32) },
     TooMuch(Sent),
+    /// What went wrong with H.265, as the code H265Rests came with.
+    H265(String),
 }
 
 /// What Stream output sends in place of what was picked (StreamSizeTrimmed).
@@ -177,7 +182,7 @@ fn switches() -> Controls {
             .keywords(n_ctx("search", "battery saver power saver profile mode laptop effects power saving")),
         switch("balance", n_("Effects off a busy graphics card"), true).icon("chip").tip(n_("Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."))
             .keywords(n_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
-        switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."))
+        switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."))
             .keywords(n_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
         switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."))
             .keywords(n_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
@@ -191,15 +196,22 @@ pub struct Phone {
     pub dynamic_fps: Option<i64>,
     pub heat_fps: Option<i64>,
     pub bitrate_bps: Option<f64>,
-    /// The highest bitrate seen this stream, which Dynamic starts from.
+    /// The highest bitrate seen this stream, which Dynamic starts from, or all of Auto's.
     pub peak_bps: f64,
+    /// The bitrate is low enough that H.265 would look better.
+    pub h265_helps: bool,
+    /// Auto follows the connection now, which it does over Wi-Fi.
+    pub auto_follows: bool,
 }
 
 impl Phone {
     pub fn from_state(state: &Value, before: Phone) -> Phone {
         let whole = |key: &str| state.get(key).and_then(Value::as_f64).filter(|n| *n > 0.0).map(|n| n as i64);
         let bitrate_bps = state.get("bitrate").and_then(Value::as_f64).filter(|n| *n > 0.0);
-        Phone { dynamic_fps: whole("dynamic_fps"), heat_fps: whole("heat_fps"), bitrate_bps, peak_bps: before.peak_bps.max(bitrate_bps.unwrap_or(0.0)) }
+        let auto = state.get("auto_bitrate").and_then(Value::as_f64).filter(|n| *n > 0.0);
+        let peak_bps = auto.unwrap_or_else(|| before.peak_bps.max(bitrate_bps.unwrap_or(0.0)));
+        let h265_helps = state.get("h265_helps") == Some(&Value::Bool(true));
+        Phone { dynamic_fps: whole("dynamic_fps"), heat_fps: whole("heat_fps"), bitrate_bps, peak_bps, h265_helps, auto_follows: auto.is_some() }
     }
 }
 
@@ -214,13 +226,15 @@ pub struct Computer {
 }
 
 /// What one camera's rows are made from.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Camera {
     pub phone: Phone,
-    /// Its bitrate is set to Dynamic, and nothing has asked for a fixed one.
+    /// Its bitrate follows the connection (Dynamic, or Auto over Wi-Fi), and nothing has asked for a fixed one.
     pub dynamic_in_use: bool,
     /// Stream output sends less than what was picked.
     pub trimmed: Option<Sent>,
+    /// Why this phone doesn't get H.265 for now.
+    pub h265_rests: Option<String>,
 }
 
 /// What the computer adjusted for every camera.
@@ -276,6 +290,10 @@ fn camera_items(id: &str, seen: &Camera) -> Vec<Item> {
     if let Some(sent) = seen.trimmed {
         let (kind, reason) = if sent.slow { (Kind::Lighter, Reason::TooMuch(sent)) } else { (Kind::StreamSize, Reason::SizeNotUsed { sent: sent.size, picked: sent.picked }) };
         add(kind, reason, vec![Override::KeepPickedSize, Override::TurnOff]);
+    }
+    // With plenty of bits nobody misses H.265
+    if let Some(why) = seen.h265_rests.as_ref().filter(|_| p.h265_helps) {
+        add(Kind::Format, Reason::H265(why.clone()), vec![Override::TryH265]);
     }
     out
 }
@@ -349,8 +367,13 @@ pub fn status_line(source: &SourceSnapshot) -> (String, &'static str) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlowPart {
     Effects,
-    /// card_off: a graphics card could decode this stream and Hardware acceleration is off.
-    Decoder { card_off: bool },
+    /// card_off: a graphics card could decode this stream and Hardware acceleration is off. h265: every slow one decodes H.265 on the processor.
+    Decoder { card_off: bool, h265: bool },
+}
+
+/// Whether Light always stays in H.264, so nothing is missed.
+fn h265_never(host: &dyn Host) -> bool {
+    host.plugin_config("setup").is_some_and(|c| c.get("h265") == Some(&json!("never")))
 }
 
 /// Whether a graphics card could decode this stream and Hardware acceleration is off.
@@ -367,11 +390,14 @@ pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Optio
     let title = if cameras.is_empty() { tr("Telescope is falling behind") } else { tr("Telescope is falling behind on {cameras}").field("cameras", and_list(cameras)) };
     let issue = |text: String, actions: Vec<IssueAction>| Issue { title: title.clone(), text, actions, kind: "warn".into(), details: String::new(), tell_dismiss: true };
     // A card that another program keeps busy is no help
-    if slow == (SlowPart::Decoder { card_off: true }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
+    if matches!(slow, SlowPart::Decoder { card_off: true, .. }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
         let switch_on = IssueAction { label: tr("Switch on"), does: IssueDoes::Plugin { id: A_CARD.into() } };
         return issue(tr("Decoding the video is too much for the processor. Hardware acceleration can help."), vec![switch_on]);
     }
     if slow != SlowPart::Effects && matches!(cause, None | Some(Cause::TelescopeItself)) {
+        if matches!(slow, SlowPart::Decoder { h265: true, .. }) {
+            return issue(tr("The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."), Vec::new());
+        }
         return issue(tr("Try a lower resolution or FPS."), Vec::new());
     }
     let (cause_text, help) = match cause {
@@ -434,6 +460,7 @@ fn name_of(kind: Kind) -> String {
         Kind::Decoding => tr("Decoding on the processor"),
         Kind::StreamSize => tr("Smaller stream size"),
         Kind::Lighter => tr("Lighter stream"),
+        Kind::Format => tr("H.264 in place of H.265"),
     }
 }
 
@@ -448,6 +475,12 @@ fn why_of(reason: &Reason) -> String {
         Reason::SlowConnection { fps } => tr("The connection is slow: {n} fps").field("n", *fps),
         Reason::PhoneHot { fps } => tr("The phone is hot: {n} fps").field("n", *fps),
         Reason::CardTooSlow => tr("The graphics card was too slow"),
+        Reason::H265(why) => match why.as_str() {
+            "card" => tr("The graphics card couldn't decode the phone's H.265"),
+            "computer_slow" => tr("This computer was too slow for H.265"),
+            "late" | "slow" | "reorders" => tr("The phone's H.265 encoder was too slow"),
+            _ => tr("The phone's H.265 encoder stopped working"),
+        },
         Reason::SizeNotUsed { sent, .. } => tr("Frames ran late: {size}").field("size", format!("{} × {}", sent.0, sent.1)),
         Reason::TooMuch(s) => tr("{sent}, too slow for more").field("sent", Sent::text(s.size, s.fps)),
     }
@@ -473,6 +506,7 @@ fn row_tip_of(kind: Kind) -> String {
         Kind::Heat => tr("The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."),
         Kind::Decoding => tr("The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."),
         Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."),
+        Kind::Format => tr("H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."),
         Kind::Lighter => tr("This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."),
     }
 }
@@ -483,11 +517,12 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
         Override::KeepFull => ("sparkle", tr("Use full quality"), tr("Runs effects at full quality until you close Telescope, even while frames run late.")),
         Override::KeepBodies => ("framing", tr("Follow your body"), tr("Auto framing follows your body until you close Telescope, even while effects are lighter.")),
         Override::KeepOnCard => ("chip", tr("Use graphics card"), tr("Runs effects on the graphics card until you close Telescope, even while it is busy.")),
-        Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic.")),
+        Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection.")),
         Override::OpenVideoSettings => ("sliders", tr("Open Video settings"), tr("Hardware acceleration is set there.")),
         Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
         Override::KeepPickedSize if kind == Kind::Lighter => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
         Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Sends the size you picked until you close Telescope, even while frames run late.")),
+        Override::TryH265 => ("repeat", tr("Try again"), tr("Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264.")),
         Override::TurnOff => ("power", tr("Turn this off"), match kind {
             Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
             Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),
@@ -566,6 +601,8 @@ pub struct AdjustmentsPlugin {
     held_card: bool,
     /// For this run of the app: the picks each camera keeps (PICK_SIZE, PICK_BITRATE), whether it streams now or not.
     held: BTreeSet<(String, &'static str)>,
+    /// The phones that don't get H.265 for now and why, whether they stream now or not.
+    h265_rests: BTreeMap<String, String>,
     /// What the switches last asked of every camera, so a repeat says nothing.
     told_fixed: bool,
     told_size: bool,
@@ -600,7 +637,7 @@ pub struct AdjustmentsPlugin {
 impl AdjustmentsPlugin {
     pub fn new(media: Arc<dyn Media>) -> AdjustmentsPlugin {
         AdjustmentsPlugin {
-            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held: BTreeSet::new(), told_fixed: false, told_size: false,
+            media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held: BTreeSet::new(), h265_rests: BTreeMap::new(), told_fixed: false, told_size: false,
             running: Vec::new(), cameras: BTreeMap::new(), computer: Computer::default(), costs: Vec::new(), lightened: None, lighter: Vec::new(), shown_lighter: None, shown: None,
             rows: Vec::new(), lines: Vec::new(), dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, window_shown: true, asking: false, last_cause: None,
         }
@@ -658,6 +695,11 @@ impl AdjustmentsPlugin {
             }
             Override::FixedBitrate => self.hold(host, camera, PICK_BITRATE),
             Override::KeepPickedSize => self.hold(host, camera, PICK_SIZE),
+            Override::TryH265 => {
+                if let Some(id) = camera {
+                    host.emit(Event::H265Again { source_id: id.into() });
+                }
+            }
             Override::OpenVideoSettings => host.open_settings("video"),
             Override::TurnOff => self.switch_off(host, match kind {
                 Kind::Effects => "effects",
@@ -748,7 +790,8 @@ impl AdjustmentsPlugin {
 
     fn dynamic_in_use(&self, host: &dyn Host, id: &str) -> bool {
         let shown = host.focused_source_id().is_some_and(|shown| shown == id);
-        let chosen = if shown { Self::is_dynamic(host.plugin_config("stream_output")) } else { self.cameras.get(id).is_some_and(|c| c.dynamic) };
+        let follows = self.cameras.get(id).is_some_and(|c| c.phone.auto_follows);
+        let chosen = follows || if shown { Self::is_dynamic(host.plugin_config("stream_output")) } else { self.cameras.get(id).is_some_and(|c| c.dynamic) };
         chosen && !self.told_fixed && !self.held.contains(&(id.to_string(), PICK_BITRATE))
     }
 
@@ -778,7 +821,7 @@ impl AdjustmentsPlugin {
             decoding_slow: decoding.hardware_slow,
         };
         let was_behind = self.any_behind();
-        let (mut sources, mut behind, mut slow_decoder, mut shed) = (Vec::new(), Vec::new(), false, 0.0f32);
+        let (mut sources, mut behind, mut slow_decoders, mut shed) = (Vec::new(), Vec::new(), Vec::new(), 0.0f32);
         for RunningCamera { source_id, .. } in &self.running {
             let Some(camera) = self.cameras.get_mut(source_id) else { continue };
             let source = snapshot.sources.iter().find(|s| s.source_id == *source_id);
@@ -791,7 +834,7 @@ impl AdjustmentsPlugin {
             sources.push(source);
             if camera.behind {
                 behind.push(source_id.clone());
-                slow_decoder |= source.decoder_is_slow();
+                slow_decoders.extend(Some(source).filter(|s| s.decoder_is_slow()));
                 shed = shed.max(source.shed_share(KEPT_UP_SECONDS).unwrap_or(0.0));
             }
         }
@@ -813,8 +856,10 @@ impl AdjustmentsPlugin {
             // The stream gets lighter by itself first, which is the better answer while it helps
             let settling = self.lightened.is_some_and(|at| now.saturating_sub(at) < SETTLES_NS);
             if self.dismissed.is_none() && (self.shown.is_some() || !settling) {
-                let card_off = slow_decoder && behind.iter().any(|id| self.cameras[id].card_off);
-                let slow = if slow_decoder { SlowPart::Decoder { card_off } } else { SlowPart::Effects };
+                let slow = if slow_decoders.is_empty() { SlowPart::Effects } else {
+                    let card_off = behind.iter().any(|id| self.cameras[id].card_off);
+                    SlowPart::Decoder { card_off, h265: slow_decoders.iter().all(|s| s.h265_on_processor) }
+                };
                 // One banner for all of them, as they have the one computer in common
                 let names: Vec<String> = behind.iter().map(|id| self.name_in_banner(id)).filter(|name| !name.is_empty()).collect();
                 let issue = behind_issue(slow, self.last_cause.as_ref(), self.costs.first().map(|c| c.name.as_str()), &names);
@@ -895,10 +940,11 @@ impl AdjustmentsPlugin {
 
     /// Works the rows out again and draws them.
     fn refresh(&mut self, host: &mut dyn Host) {
+        let h265_never = h265_never(host);
         let known = |c: &&RunningCamera| self.cameras.get(&c.source_id).is_some_and(|c| c.measured);
         let cameras: Vec<(String, Camera)> = self.running.iter().filter(known).map(|c| {
             let (id, live) = (c.source_id.clone(), &self.cameras[&c.source_id]);
-            let seen = Camera { phone: live.phone, dynamic_in_use: self.dynamic_in_use(host, &id), trimmed: live.trimmed };
+            let seen = Camera { phone: live.phone, dynamic_in_use: self.dynamic_in_use(host, &id), trimmed: live.trimmed, h265_rests: self.h265_rests.get(&id).filter(|_| !h265_never).cloned() };
             (id, if live.lost { Camera::default() } else { seen })
         }).collect();
         self.rows = if cameras.is_empty() { Vec::new() } else { items(&self.computer, &cameras, self.running.len() == 1) };
@@ -1047,6 +1093,13 @@ impl Plugin for AdjustmentsPlugin {
             Event::TimerFired { token, .. } if token == FOLDED => {
                 self.lines.retain(|(_, over)| !over);
                 host.set_ui_props("header", &self.header_props());
+            }
+            Event::H265Rests { source_id, why } => {
+                if why.is_empty() {
+                    self.h265_rests.remove(source_id);
+                } else {
+                    self.h265_rests.insert(source_id.clone(), why.clone());
+                }
             }
             Event::StreamStopped => self.stopped(host),
             Event::DeviceChanged { .. } | Event::StreamsChanged { .. } => self.cameras_changed(host),

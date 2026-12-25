@@ -194,7 +194,12 @@ struct Step {
     card_mask: Option<CardMask>,
     /// The picture covering a frame of this size, as the card takes it (the same data for as long as nothing changes, so it goes up once).
     card_room: Option<((usize, usize), Frame)>,
+    /// Pictures in a row the card did on its own.
+    on_card: u32,
 }
+
+/// Pictures in a row on the card after which the step lets go of what only the processor's way uses: a little before the pipeline hands freed memory back to the system.
+const CARD_FOR_A_WHILE: u32 = 240;
 
 struct CardMask {
     source: String,
@@ -307,6 +312,7 @@ impl CpuStep for Step {
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
+        self.on_card = 0;
         let mut spares = std::mem::take(&mut self.spares);
         with_spares(&mut spares, || self.run(frame, ctx));
         self.spares = spares;
@@ -332,6 +338,10 @@ impl CpuStep for Step {
     fn card_person(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
         if self.settings.high_quality || self.wants_cut_out(frame, ctx) {
             return None;
+        }
+        self.on_card = self.on_card.saturating_add(1);
+        if self.on_card == CARD_FOR_A_WHILE {
+            (self.finder, self.covered, self.covered_yuv, self.derived, self.quarter, self.spares) = (None, None, None, None, None, Vec::new());
         }
         let room = self.card_room_picture((frame.width as usize, frame.height as usize)).map(|f| (ROOM_PICTURE.to_string(), f));
         Some((person_cut(self.settings.edges, self.settings.cut_in), room.into_iter().collect()))
@@ -1216,7 +1226,7 @@ impl Plugin for BackgroundPlugin {
             // What was kept goes with the last step that uses it
             self.finders = Finders::default();
         }
-        let step = Box::new(Step { settings, finder: None, finders: self.finders.clone(), wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None });
+        let step = Box::new(Step { settings, finder: None, finders: self.finders.clone(), wanted: self.wanted.clone(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 });
         // Both go to the graphics card while it has room; a picture that can't be read leaves Picture mode on the CPU, where it blurs
         Some(match (MODES[mode].0, &self.picture) {
             ("picture", Some(_)) => FrameStep::Either(card_picture_step(), step),

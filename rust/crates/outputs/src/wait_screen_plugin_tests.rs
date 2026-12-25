@@ -12,6 +12,8 @@ type Shown = (u32, (u32, u32), Option<String>, bool);
 struct Log {
     shown: Vec<Shown>,
     stops: Vec<u32>,
+    /// Which of the stops were for a stream.
+    ways: Vec<u32>,
     watched: Vec<(u32, bool)>,
 }
 
@@ -39,6 +41,10 @@ impl WaitScreen for FakeScreen {
     }
     fn set_watched(&self, watched: bool) {
         self.log.lock().unwrap().watched.push((self.slot, watched));
+    }
+    fn make_way(&self) {
+        self.stop();
+        self.log.lock().unwrap().ways.push(self.slot);
     }
 }
 
@@ -234,6 +240,20 @@ fn gives_the_camera_to_the_stream_and_takes_it_back() {
     r.host.streaming = false;
     r.plugin.on_stream_stop(&mut r.host);
     assert_eq!(r.shown(0).len(), 2);
+}
+
+/// A screen that draws a start may stay for a stream, never for anything else.
+#[test]
+fn only_a_stream_is_made_way_for_and_the_end_stops_every_screen() {
+    let mut r = Rig::new();
+    r.idle(&[1, 2]);
+    r.plugin.on_stream_starting(&mut r.host);
+    r.host.streaming = true;
+    r.idle(&[1]);
+    assert_eq!(r.outputs.log.lock().unwrap().ways, [0, 2]);
+    r.plugin.shutdown(&mut r.host);
+    assert_eq!(r.outputs.log.lock().unwrap().ways, [0, 2]);
+    assert_eq!([0, 1, 2].map(|slot| r.stops(slot)), [2, 1, 2]);
 }
 
 #[test]
@@ -736,8 +756,17 @@ fn blank(w: u32, h: u32, format: PixelFormat) -> Frame {
 /// The step the stream would run, as the host asks for it.
 fn step_of(plugin: &mut WaitScreenPlugin) -> Option<Box<dyn CpuStep>> {
     match plugin.frame_step()? {
-        FrameStep::Cpu(step) => Some(step),
+        FrameStep::Cpu(step) => Some(step).filter(|s| !s.idle(Some(Ctx.source_id()), false)),
         FrameStep::Shader(_) | FrameStep::Either(..) => panic!("a shader"),
+    }
+}
+
+fn until_made(plugin: &WaitScreenPlugin) {
+    for _ in 0..500 {
+        if !plugin.covers.loading() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -746,12 +775,7 @@ fn covered(plugin: &mut WaitScreenPlugin, frame: &Frame) -> Frame {
     let mut step = step_of(plugin).expect("covering");
     let mut first = frame.clone();
     step.process(&mut first, &Ctx);
-    for _ in 0..500 {
-        if !plugin.covers.loading() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    until_made(plugin);
     let mut out = frame.clone();
     step.process(&mut out, &Ctx);
     out
@@ -765,7 +789,7 @@ fn answers(host: &FakeHost) -> Vec<bool> {
 fn it_stands_in_for_the_streams_picture_when_asked() {
     let mut r = Rig::new();
     let frame = blank(320, 180, PixelFormat::I420);
-    assert!(r.plugin.frame_step().is_none());
+    assert!(step_of(&mut r.plugin).is_none());
     r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
     assert_eq!(answers(&r.host), [true]);
     assert!(r.host.calls.iter().any(|c| c == "refresh_frame_step"));
@@ -775,10 +799,10 @@ fn it_stands_in_for_the_streams_picture_when_asked() {
     r.event(Event::CoverRequested { owner: "Other".into(), on: true, note: None });
     r.event(Event::CoverRequested { owner: "Blur".into(), on: false, note: None });
     assert_eq!(answers(&r.host), [true, true, true]);
-    assert!(r.plugin.frame_step().is_some(), "someone still wants it");
+    assert!(step_of(&mut r.plugin).is_some(), "someone still wants it");
     r.event(Event::CoverRequested { owner: "Other".into(), on: false, note: None });
     assert_eq!(answers(&r.host).last(), Some(&false));
-    assert!(r.plugin.frame_step().is_none());
+    assert!(step_of(&mut r.plugin).is_none());
 }
 
 #[test]
@@ -1039,7 +1063,7 @@ fn the_declared_settings_round_trip() {
 #[test]
 fn the_host_is_told_the_moment_the_picture_is_covered_or_let_go() {
     let mut r = Rig::new();
-    assert!(r.host.hiding.is_empty(), "no step and nothing to say while it isn't covering");
+    assert_eq!(r.host.hiding, [(NAME.to_string(), None, false)], "its step is there, and hides nothing");
     r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
     assert_eq!(r.host.hiding.last(), Some(&(NAME.to_string(), None, true)));
     r.event(Event::CoverRequested { owner: "Other".into(), on: true, note: None });
@@ -1074,4 +1098,87 @@ fn a_report_from_the_watch_of_an_extra_camera_that_stopped_idling_is_ignored() {
     r.idle(&[]);
     r.app_reads_slot(1, true);
     assert!(r.watched(1).is_empty());
+}
+
+/// Asks for the wait screen on these streams.
+fn cover_streams(r: &mut Rig, streams: &[&str]) {
+    r.event(Event::StreamsCoverRequested { owner: "Blur".into(), streams: streams.iter().map(|s| s.to_string()).collect(), note: None });
+}
+
+#[test]
+fn a_step_handed_out_long_ago_follows_which_streams_are_asked_for() {
+    let mut r = Rig::new();
+    let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let covers = |ids: &[&str]| ids.iter().map(|id| !step.idle(Some(id), false)).collect::<Vec<_>>();
+    assert_eq!(covers(&["a", "b"]), [false, false]);
+    cover_streams(&mut r, &["a"]);
+    assert_eq!(covers(&["a", "b"]), [true, false]);
+    cover_streams(&mut r, &["b"]);
+    assert_eq!(covers(&["a", "b"]), [false, true]);
+    // Another's request for the shown stream says nothing about this one, and letting go of it takes nothing away
+    r.event(Event::CoverRequested { owner: "Other".into(), on: true, note: None });
+    r.event(Event::CoverRequested { owner: "Other".into(), on: false, note: None });
+    assert_eq!(covers(&["a", "b"]), [false, true]);
+    cover_streams(&mut r, &[]);
+    assert_eq!(covers(&["a", "b"]), [false, false]);
+}
+
+#[test]
+fn a_named_stream_is_told_hidden_by_itself_and_with_all_the_others() {
+    let mut r = Rig::new();
+    let said = |r: &Rig, id: Option<&str>| r.host.hiding.iter().rev().find(|(_, s, _)| s.as_deref() == id).map(|(_, _, on)| *on);
+    cover_streams(&mut r, &["a"]);
+    assert_eq!((said(&r, Some("a")), said(&r, None)), (Some(true), Some(false)));
+    cover_streams(&mut r, &[]);
+    assert_eq!(said(&r, Some("a")), Some(false));
+    // Its own answer counts before the one for every stream, so it has to follow
+    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+    assert_eq!((said(&r, Some("a")), said(&r, None)), (Some(true), Some(true)));
+}
+
+#[test]
+fn a_named_stream_keeps_what_hides_it_until_its_wait_screen_is_made() {
+    let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+    let gate = release.clone();
+    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+        let (open, cv) = &*gate;
+        let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
+        Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
+    }));
+    let named = Ctx.source_id().to_string();
+    cover_streams(&mut r, &[&named]);
+    let hidden = Frame::new(64, 36, PixelFormat::Rgba, vec![99; 64 * 36 * 4]);
+    let mut step = step_of(&mut r.plugin).unwrap();
+    let mut out = hidden.clone();
+    step.process(&mut out, &Ctx);
+    assert_eq!(out.data, hidden.data, "it went dark in between");
+    *release.0.lock().unwrap() = true;
+    release.1.notify_all();
+    assert!(covered(&mut r.plugin, &hidden).data.as_chunks::<4>().0.iter().all(|p| p[..3] == [200, 200, 200]));
+}
+
+#[test]
+fn a_promised_frame_is_covered_at_any_size_though_nobody_asks_any_more() {
+    let mut r = Rig::with_loader(Arc::new(|_, w, h| Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])));
+    let named = Ctx.source_id().to_string();
+    let frame = |w, h| Frame::new(w, h, PixelFormat::I420, vec![60; PixelFormat::I420.size(w, h)]);
+    cover_streams(&mut r, &[&named]);
+    let mut step = step_of(&mut r.plugin).unwrap();
+    assert!(!step.covers(&named), "its picture isn't made yet");
+    step.process(&mut frame(64, 36), &Ctx);
+    until_made(&r.plugin);
+    let made = |f: &Frame| f.data[..(f.width * f.height) as usize].iter().all(|y| *y > 150);
+    for size in [(64, 36), (128, 72)] {
+        cover_streams(&mut r, &[&named]);
+        assert!(step.covers(&named) && !step.covers("another"));
+        assert!(step.covers(&named));
+        cover_streams(&mut r, &[]);
+        let mut out = frame(size.0, size.1);
+        assert_eq!((step.idle(Some(&named), false), step.touch(&Ctx)), (false, Touch::Changes));
+        step.process(&mut out, &Ctx);
+        assert!(made(&out) && (out.width, out.height) == size, "{size:?}");
+        assert!(step.idle(Some(&named), false) && !step.covers(&named), "only that frame");
+        until_made(&r.plugin);
+        step.process(&mut frame(64, 36), &Ctx);
+    }
 }

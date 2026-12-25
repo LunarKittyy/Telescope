@@ -1,4 +1,4 @@
-// The active cards in the bottom bar: a button with how many, a chip for each and the list the button opens, with a switch per row.
+// The active cards in the status bar: a button with how many, a chip for each and the list the button opens, with a switch per row.
 
 import { Theme } from "../theme.slint";
 import { WindowBox } from "window-box.slint";
@@ -9,6 +9,7 @@ import { Switch } from "switch.slint";
 import { Spoken } from "spoken.slint";
 import { MenuAround, MenuSurface, MenuRows } from "menu.slint";
 import { Motion, Settle, Fade, Gone } from "motion.slint";
+import { EditSpot, ButtonEdit } from "button-slot.slint";
 
 export struct OnEntry {
     id: string,
@@ -31,8 +32,6 @@ component OnChip inherits Rectangle {
     in property <bool> named;
     in property <bool> ringed;
     callback clicked;
-    // A right click: where, in the window
-    callback menu-asked(length);
     height: Theme.u(13);
     width: named ? Theme.u(11) + Theme.icon-small + word.preferred-width : self.height;
     border-radius: Theme.r-ctl;
@@ -69,9 +68,6 @@ component OnChip inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
-        pointer-event(e) => {
-            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { tip.press(); root.menu-asked(self.absolute-position.x + self.mouse-x); }
-        }
     }
     tip := Tip { says: root.named ? @tr("Go to its card") : entry.name; detail: entry.detail; hint: root.named ? "" : @tr("Click to go to its card"); hover: touch.has-hover; focused: root.ringed && KeyFocus.keyboard; }
 }
@@ -86,8 +82,6 @@ component OnButton inherits Rectangle {
     in property <string> tip;
     in property <string> tip-detail;
     callback clicked;
-    // A right click or the Menu key: where, in the window
-    callback menu-asked(length);
     height: Theme.u(13);
     width: Theme.u(8) + word.preferred-width + (chevron ? Theme.u(2) + Theme.icon-small : 0px);
     border-radius: Theme.r-ctl;
@@ -104,7 +98,6 @@ component OnButton inherits Rectangle {
         enabled: root.takes-tab;
         key-pressed(e) => {
             if ((e.text == " " || e.text == "\n") && !e.repeat) { root.clicked(); return accept; }
-            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.menu-asked(root.absolute-position.x); return accept; }
             reject
         }
     }
@@ -133,9 +126,6 @@ component OnButton inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
-        pointer-event(e) => {
-            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { bubble.press(); root.menu-asked(self.absolute-position.x + self.mouse-x); }
-        }
     }
     bubble := Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
 }
@@ -249,10 +239,10 @@ export component WhatsOn inherits Rectangle {
     callback opening;
     callback switched(string, bool);
     callback picked(string);
-    // A right click or the Menu key on any of it: where, in the window
-    callback menu-asked(length);
+    // Hide active cards in its right-click menu
+    callback hidden;
     // How much of the bar it takes at the least, for the pins to leave
-    out property <length> least: chips.length > 0 ? button.width : 0px;
+    out property <length> least: listed-now ? button.width : 0px;
     property <length> gap: Theme.u(2);
     property <length> cell: Theme.u(13);
     property <length> room: max(0px, to - at - button.width - gap);
@@ -263,14 +253,16 @@ export component WhatsOn inherits Rectangle {
     out property <int> shown: named || fit >= chips.length ? chips.length : max(0, fit - 1);
     property <bool> more: shown > 0 && shown < chips.length;
     property <length> at: max(0px, min(max(Theme.u(100), from), to - button.width));
-    presence := Fade { shown: chips.length > 0; }
-    place := Settle { to: root.at / 1px; snap: chips.length == 0; }
+    // The button is there while editing too, so it can be hidden with nothing on
+    property <bool> listed-now: chips.length > 0 || ButtonEdit.on;
+    presence := Fade { shown: listed-now; }
+    place := Settle { to: root.at / 1px; snap: !listed-now; }
     x: round(place.value * 1px / 1phx) * 1phx;
     y: Theme.u(3.5);
     height: Theme.u(13);
     width: button.width + (shown > 0 ? gap + (named ? ruler.preferred-width : fit * (cell + gap)) : 0px);
-    opacity: presence.value;
-    visible: chips.length > 0;
+    opacity: presence.value * (ButtonEdit.on && spot.hidden ? 0.45 : 1);
+    visible: listed-now;
     Rectangle {
         width: 0px;
         height: 0px;
@@ -290,7 +282,6 @@ export component WhatsOn inherits Rectangle {
         tip: @tr("Active cards");
         tip-detail: @tr("Switch effects off here without looking for their cards.");
         clicked => { root.open(); }
-        menu-asked(x) => { root.menu-asked(x); }
     }
     property <int> current-chip;
     changed shown => { current-chip = max(0, min(current-chip, shown - 1)); }
@@ -308,7 +299,6 @@ export component WhatsOn inherits Rectangle {
             if (e.text == Key.Home) { current-chip = 0; return accept; }
             if (e.text == Key.End) { current-chip = shown - 1; return accept; }
             if ((e.text == " " || e.text == "\n") && !e.repeat) { root.picked(chips[current-chip].id); return accept; }
-            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.menu-asked(row.absolute-position.x + (named ? 0px : current-chip * (cell + gap))); return accept; }
             reject
         }
         HorizontalLayout {
@@ -323,7 +313,6 @@ export component WhatsOn inherits Rectangle {
                     named: root.named;
                     ringed: row.has-focus && root.current-chip == i;
                     clicked => { root.picked(e.id); }
-                    menu-asked(x) => { root.menu-asked(x); }
                 }
             }
         }
@@ -335,8 +324,17 @@ export component WhatsOn inherits Rectangle {
             tip: self.name;
             tip-detail: shown < chips.length ? chips[shown].rest : "";
             clicked => { root.open(); }
-            menu-asked(x) => { root.menu-asked(x); }
         }
+    }
+
+    spot := EditSpot {
+        // As far as the last chip
+        width: named ? root.width : button.width + (shown + (more ? 1 : 0)) * (cell + gap);
+        part: "active-cards";
+        name: @tr("Active cards");
+        there: listed-now;
+        entry: @tr("Hide active cards");
+        entry-picked => { root.hidden(); }
     }
 
     // The list

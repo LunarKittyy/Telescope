@@ -54,7 +54,7 @@ pub mod perf;
 pub mod people;
 pub mod photo;
 pub mod person_cut;
-pub mod person_net;
+pub use telescope_person_net as person_net;
 pub mod person_room;
 pub mod plugin;
 pub mod plugin_admin;

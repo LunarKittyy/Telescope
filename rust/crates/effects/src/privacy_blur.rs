@@ -153,6 +153,8 @@ pub struct PrivacyBlurPlugin {
     shown: String,
     covered: bool,
     asked_cover: bool,
+    /// The streams the wait screen was last asked for, each because of its own count.
+    asked_streams: Vec<String>,
     /// What the host was last told with set_hiding for each stream, and under an empty id for those without an answer of their own.
     told_hiding: HashMap<String, bool>,
     shown_blurs: Arc<AtomicBool>,
@@ -195,6 +197,7 @@ impl PrivacyBlurPlugin {
             shown: String::new(),
             covered: false,
             asked_cover: false,
+            asked_streams: Vec::new(),
             told_hiding: HashMap::new(),
             shown_blurs: Arc::new(AtomicBool::new(false)),
             looked: Arc::default(),
@@ -247,6 +250,14 @@ impl PrivacyBlurPlugin {
         self.tell_hiding(host);
         if before != (self.active, self.covered && self.wants_cover()) {
             host.refresh_frame_step();
+        }
+        // Before letting go of the shown one: a crowded camera the panels leave stays covered in between
+        let mut streams: Vec<String> = if self.controls.picked("mode") == "wait" { self.looked.crowded().iter().cloned().collect() } else { Vec::new() };
+        streams.sort();
+        if streams != self.asked_streams {
+            self.asked_streams = streams.clone();
+            let note = (!streams.is_empty()).then(|| tr(COVER_NOTE));
+            host.emit(Event::StreamsCoverRequested { owner: TITLE.into(), streams, note });
         }
         let want_cover = self.wants_cover();
         if want_cover != self.asked_cover {
@@ -362,6 +373,9 @@ impl Plugin for PrivacyBlurPlugin {
             if on {
                 host.set_hiding(NAME, (!sid.is_empty()).then_some(sid.as_str()), false);
             }
+        }
+        if !std::mem::take(&mut self.asked_streams).is_empty() {
+            host.emit(Event::StreamsCoverRequested { owner: TITLE.into(), streams: Vec::new(), note: None });
         }
         if self.asked_cover {
             host.emit(Event::CoverRequested { owner: TITLE.into(), on: false, note: None });

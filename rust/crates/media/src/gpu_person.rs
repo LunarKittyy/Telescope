@@ -462,7 +462,7 @@ impl PersonKit {
             self.find(gpu, &mut enc, &mut state, &planes, (w, h), 0, (&PersonCut::default(), 0));
             enc.copy_buffer_to_buffer(&self.data, (Net::shared().answer * 16) as u64, &read, 0, size);
             let began = std::time::Instant::now();
-            let index = gpu.queue.submit([enc.finish()]);
+            let index = gpu.submit([enc.finish()]);
             gpu.wait_for(index, &|| false)?;
             best = best.min(began.elapsed());
         }

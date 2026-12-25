@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { Icon, FocusRing, TouchRing, KeyFocus } from "basics.slint";
+import { Icon, FocusRing, TouchRing, KeyFocus, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Motion, Flick, Tone } from "motion.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -17,6 +17,8 @@ export component Switch inherits Rectangle {
     property <bool> touched;
     out property <bool> shown: touched ? local : checked;
     changed checked => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     // A key just changed it, so the handle and colours follow at once; a click flicks the handle and eases the colours
     property <bool> quick;
     Timer {
@@ -232,6 +234,8 @@ export component ToggleTile inherits Rectangle {
     property <bool> touched;
     out property <bool> shown: touched ? local : checked;
     changed checked => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     // A key just changed it, so the colours follow at once
     property <bool> quick;
     Timer {

@@ -364,15 +364,17 @@ fn quitting_while_on_air_turns_the_light_off() {
     assert_eq!(rig.web.served.lock().unwrap()[0].stopped.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert_eq!(rig.tags().last().map(String::as_str), Some("quit"));
 
-    // A hub that doesn't answer is given three seconds and no more
+    // A hub that doesn't answer is given that long and no more
+    assert_eq!(rig.plugin.quit_wait, Duration::from_secs(3));
     let mut rig = Rig::new(json!({"webhook_url": "http://hub.local/hook"}));
     rig.watched(true);
     rig.later(2.0);
     rig.bodies();
     rig.hold.store(true, Ordering::SeqCst);
+    rig.plugin.quit_wait = Duration::from_millis(400);
     let started = Instant::now();
     rig.plugin.shutdown(&mut rig.host);
-    assert!((2.9..3.5).contains(&started.elapsed().as_secs_f64()), "{:?}", started.elapsed());
+    assert!((0.3..1.0).contains(&started.elapsed().as_secs_f64()), "{:?}", started.elapsed());
     rig.hold.store(false, Ordering::SeqCst);
 }
 

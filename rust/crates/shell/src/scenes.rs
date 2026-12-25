@@ -238,9 +238,90 @@ pub fn open_popups(w: &std::rc::Rc<crate::window::Window>, width: f32, height: f
     }
 }
 
+/// What putting a scene's window away and building it again did to it.
+pub enum Hidden {
+    /// The same picture and the same controls.
+    Same,
+    /// The window isn't put away in this state, with why.
+    Stays(String),
+    /// What isn't as it was; both pictures are in the folder.
+    Changed(Vec<String>),
+}
+
+/// Puts each scene's main window away as the tray does, builds it again and compares it with how it was.
+pub fn check_hidden(scenes: &[Scene], out: &Path) -> Result<Vec<(String, Result<Hidden, String>)>, String> {
+    if !crate::offscreen::install() {
+        return Err("a window system was already set up".into());
+    }
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    Ok(scenes.iter().map(|scene| (scene.id.clone(), hide_one(scene, out))).collect())
+}
+
+const LOW: f32 = 520.0;
+
+fn hide_one(scene: &Scene, out: &Path) -> Result<Hidden, String> {
+    let (w, page, (width, height)) = built(scene)?;
+    // What is still opening gets there before the first picture
+    grown(&w, width, height, 1.0);
+    (0..4).for_each(|_| crate::offscreen::skip(Duration::from_millis(250)));
+    hold_still(&w);
+    if let Page::Card { plugin } = &page {
+        w.only_card(plugin);
+    }
+    // A whole window is looked at too low for its cards, with each column scrolled some way down
+    let low = matches!(page, Page::Window);
+    if low {
+        crate::offscreen::draw(w.ui.window(), width, LOW, 1.0);
+        for column in 0..6 {
+            let position = slint::LogicalPosition::new(width * (column as f32 + 0.5) / 6.0, LOW * 0.6);
+            w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -170.0 });
+        }
+        w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerExited);
+    }
+    let look = || {
+        settle(&w);
+        let picture = if low { crate::offscreen::draw(w.ui.window(), width, LOW, 1.0) } else { grown(&w, width, height, 1.0) }.ok_or("nothing drawn")?;
+        Ok::<_, String>((picture, crate::controls::of(w.ui.window())))
+    };
+    look()?;
+    let (before, controls) = look()?;
+    let found = match crate::asleep::there_and_back(&w) {
+        Err(why) => Hidden::Stays(why),
+        Ok(()) => {
+            let (after, now) = look()?;
+            let mut changed = Vec::new();
+            if (before.width, before.height) != (after.width, after.height) {
+                changed.push(format!("{} x {} became {} x {}", before.width, before.height, after.width, after.height));
+            } else {
+                let other = before.rgba.as_chunks::<4>().0.iter().zip(after.rgba.as_chunks::<4>().0).filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 2)).count();
+                changed.extend((other > 0).then(|| format!("{other} pixels")));
+            }
+            let say = |c: &Control| format!("{} {:?} {:?} at {:.0} {:.0}", c.role, c.text, c.value, c.x, c.y);
+            changed.extend(controls.iter().filter(|c| !now.contains(c)).map(|c| format!("gone: {}", say(c))));
+            changed.extend(now.iter().filter(|c| !controls.contains(c)).map(|c| format!("new: {}", say(c))));
+            if changed.is_empty() {
+                Hidden::Same
+            } else {
+                before.save_png(&out.join(format!("{}-before.png", scene.id)))?;
+                after.save_png(&out.join(format!("{}-after.png", scene.id)))?;
+                Hidden::Changed(changed)
+            }
+        }
+    };
+    w.shut_down();
+    window::forget();
+    Ok(found)
+}
+
 /// The controls of a scene's window, which is walked through too when that was asked for.
 fn looked_at(ui: &slint_interpreter::ComponentInstance) -> Vec<Control> {
-    let controls = crate::controls::of(ui.window());
+    // Nobody asks where they are when the window is walked through, which only needs it laid out
+    let controls = if WALKS.with(|w| w.borrow().is_some()) {
+        crate::controls::lay_out(ui.window());
+        Vec::new()
+    } else {
+        crate::controls::of(ui.window())
+    };
     WALKS.with(|w| if let Some(walks) = w.borrow_mut().as_mut() {
         // What is still opening gets there first and nothing moves after that, so a quick computer and a slow one find the same
         (0..4).for_each(|_| crate::offscreen::skip(Duration::from_millis(250)));
@@ -545,21 +626,31 @@ pub fn on_active_cards(w: &std::rc::Rc<window::Window>, right_click: bool, size:
     }
 }
 
-/// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.
 /// Turns the window's motion off, so a picture is never caught mid-spring and the same settings always draw the same pixels.
 pub fn hold_still(w: &std::rc::Rc<window::Window>) {
     let _ = w.ui.set_global_property("Motion", "off", slint_interpreter::Value::Bool(true));
 }
 
+/// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.
 pub(crate) fn settle(w: &std::rc::Rc<window::Window>) {
-    let (start, mut quiet) = (Instant::now(), Instant::now());
-    while start.elapsed() < Duration::from_secs(3) && quiet.elapsed() < Duration::from_millis(150) {
+    const A_WHILE: Duration = Duration::from_millis(150);
+    // Where threads can be seen at rest, only one that looks again every few milliseconds needs any longer
+    const AT_REST: Duration = Duration::from_millis(25);
+    let start = Instant::now();
+    let (mut quiet, mut rest) = (start, start);
+    while start.elapsed() < Duration::from_secs(3) && quiet.elapsed() < A_WHILE && rest.elapsed() < AT_REST {
         if crate::offscreen::pump() {
             quiet = Instant::now();
+            rest = quiet;
+        } else if crate::offscreen::others_at_work() != Some(false) {
+            rest = Instant::now();
         }
         w.process();
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(3));
     }
+    // What moves on by the clock gets as far either way
+    crate::offscreen::skip(A_WHILE.saturating_sub(quiet.elapsed()));
+    w.process();
 }
 
 /// Renders the reference scenes into out/<scale>x; how many it wrote.
@@ -688,7 +779,7 @@ pub fn click(w: &std::rc::Rc<window::Window>, label: &str, size: (f32, f32)) -> 
     true
 }
 
-/// Opens the Card order dialog and moves cards as a drop would: 1 sends the first left card to the top of the right rail, 2 puts every card on the left rail.
+/// Opens the Card order dialog and moves cards as a drop would: 1 sends the first left card to the top of the right column, 2 puts every card on the left column.
 pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     use slint::Model;
     use slint_interpreter::Value as V;
@@ -721,6 +812,20 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     }
 }
 
+/// Puts a drawn picture on the preview, as a running stream would.
+pub fn show_picture(w: &window::Window) {
+    let Some(preview) = w.pieces.iter().find(|r| r.plugin == "preview" && r.ui == "card") else { return };
+    let mut pixels = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(960, 540);
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = ((i % 960) as i32, (i / 960) as i32);
+        let person = (x - 480).pow(2) + (y - 200).pow(2) < 95 * 95 || (x - 480).pow(2) + (y - 560).pow(2) * 2 < 230 * 230;
+        let light = (y * 60 / 540) as u8;
+        *pixel = if person { slint::Rgb8Pixel::new(214 - light, 176 - light, 148 - light) } else { slint::Rgb8Pixel::new(120 - light, 138 - light, 160 - light) };
+    }
+    let _ = w.ui.set_property(&format!("{}-frame", preview.id), slint_interpreter::Value::Image(slint::Image::from_rgb8(pixels)));
+    let _ = w.ui.set_property(&format!("{}-has-frame", preview.id), slint_interpreter::Value::Bool(true));
+}
+
 const COLOURS: [[u8; 3]; 9] = [[92, 122, 150], [150, 118, 88], [104, 140, 104], [140, 100, 130], [96, 134, 140], [146, 136, 92], [120, 112, 152], [152, 104, 100], [110, 118, 126]];
 
 /// The row of tiles with streams of these names, each with a drawn picture; those past the four virtual cameras are sent on or in One picture.
@@ -728,10 +833,13 @@ pub fn pretend_tiles(w: &std::rc::Rc<window::Window>, names: &[&str]) {
     w.pretend_tiles(names, &COLOURS);
 }
 
-/// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 the first seven.
+/// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 the first seven, 6 asks about more
+/// virtual cameras. 7 asks that without it.
 pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
     use slint_interpreter::Value as V;
-    w.open_cameras();
+    if how != 7 {
+        w.open_cameras();
+    }
     match how {
         1 => {
             let _ = w.ui.invoke("camera-pick", &[V::Number(1.0)]);
@@ -741,6 +849,7 @@ pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
         4 => {
             let _ = w.ui.invoke("camera-pick", &[V::Number(0.0)]);
         }
+        6 | 7 => w.set_up_slots(None),
         _ => {}
     }
 }

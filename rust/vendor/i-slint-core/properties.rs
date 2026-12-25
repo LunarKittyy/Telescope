@@ -29,7 +29,7 @@ mod node_pool {
     #[cfg(feature = "std")]
     impl Drop for Pool {
         fn drop(&mut self) {
-            for block in self.0.get_mut().drain(..) {
+            for block in core::mem::take(self.0.get_mut()) {
                 // Safety: every block in the pool was allocated with this layout and nobody else has it
                 unsafe { alloc::alloc::dealloc(block, NODE) }
             }
@@ -37,6 +37,13 @@ mod node_pool {
     }
     #[cfg(feature = "std")]
     std::thread_local! { static POOL: Pool = const { Pool(core::cell::UnsafeCell::new(alloc::vec::Vec::new())) } }
+
+    /// Gives the kept nodes back to the allocator, for a thread whose windows are gone.
+    #[cfg(feature = "std")]
+    pub fn empty() {
+        // Safety: nothing else borrows the list while it is taken
+        let _ = POOL.try_with(|p| drop(Pool(core::cell::UnsafeCell::new(core::mem::take(unsafe { &mut *p.0.get() })))));
+    }
 
     /// Safety: as `alloc::alloc::alloc`
     #[inline]
@@ -74,6 +81,9 @@ mod node_pool {
         unsafe { alloc::alloc::dealloc(block, layout) }
     }
 }
+
+#[cfg(feature = "std")]
+pub use node_pool::empty as telescope_free_kept_nodes;
 
 /// A singly linked list whose nodes are pinned in raw allocations.
 /// Nodes are also referenced through external raw pointers in the

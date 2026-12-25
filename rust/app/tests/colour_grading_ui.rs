@@ -2,7 +2,7 @@
 
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
-use slint_interpreter::{Compiler, ComponentHandle, ComponentInstance};
+use slint_interpreter::{ComponentHandle, ComponentInstance};
 use std::path::{Path, PathBuf};
 use telescope_core::event::Event;
 use telescope_core::plugin::Plugin;
@@ -19,16 +19,6 @@ fn width() -> f32 {
 }
 const HEIGHT: f32 = 900.0;
 
-fn spin_on<F: std::future::Future>(f: F) -> F::Output {
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut f = std::pin::pin!(f);
-    loop {
-        if let std::task::Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-            return v;
-        }
-    }
-}
-
 /// The card in a window; a wrapper hands down the properties these tests set.
 fn window(plugin: &mut ColourGradingPlugin) -> ComponentInstance {
     offscreen::install();
@@ -42,16 +32,8 @@ fn window(plugin: &mut ColourGradingPlugin) -> ComponentInstance {
         c = card.ui.component,
         width = width()
     );
-    let mut compiler = Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/wrapper.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    let w = result.component("W").unwrap().create().unwrap();
+    let files = vec![("plugin/card.slint".to_string(), source)];
+    let w = telescope_shell::compile::compile("wrapper.slint", &doc, files, "W").unwrap_or_else(|e| panic!("{e}")).create().unwrap();
     w.show().unwrap();
     w
 }
@@ -275,7 +257,11 @@ fn page_switch(from: usize, to: usize, shots: Option<&Path>, name: &str) -> Vec<
     ui(&mut plugin, &mut host, "page-picked", to);
     feed(&w, &host);
     for _ in 0..40 {
-        pics.push(offscreen::draw(w.window(), width(), HEIGHT, 1.0).expect("a picture"));
+        if shots.is_some() {
+            pics.push(offscreen::draw(w.window(), width(), HEIGHT, 1.0).expect("a picture"));
+        } else {
+            offscreen::redraw(w.window());
+        }
         heights.push(match w.get_property("card-h").unwrap() { slint_interpreter::Value::Number(n) => n as f32, v => panic!("{v:?}") });
         offscreen::skip(std::time::Duration::from_millis(16));
     }

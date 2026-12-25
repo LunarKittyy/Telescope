@@ -30,7 +30,7 @@ class DynamicBitrateTest {
     @Test
     fun `climbs while the link keeps up and the encoder uses its budget`() {
         val d = DynamicBitrate(auto, top)
-        repeat(8) { d.feed(0, 7.5, 7.5) }
+        repeat(12) { d.feed(0, 7.5, 7.5) }
         assertTrue(d.bitrate > auto)
     }
 
@@ -50,6 +50,17 @@ class DynamicBitrateTest {
         d.feed(100, 4.0, 7.5)
         val cut = d.feed(150, 4.0, 7.5)!!
         assertTrue(cut in 3_000_000..4_500_000, "$cut")
+    }
+
+    @Test
+    fun `samples over a second apart on a full link are measured like any others`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        d.feed(150, 4.0, 7.5)
+        now += 1_250  // reports that got lost
+        d.feed(150, 4.0, 7.5)
+        val cut = d.feed(150, 4.0, 7.5)!!
+        assertTrue(cut < auto, "$cut")
     }
 
     @Test
@@ -102,6 +113,44 @@ class DynamicBitrateTest {
     }
 
     @Test
+    fun `once the link is clear again after a long stall the bitrate goes straight back`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        repeat(8) { d.feed(500, 0.0, 7.5) }
+        repeat(3) { d.feed(0, 1.0, 1.0) }  // three quarters of a second
+        assertTrue(d.bitrate >= auto * 0.98) { "${d.bitrate}" }
+    }
+
+    @Test
+    fun `loss that sending less doesn't cure costs the bitrate for a moment only`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        val rates = List(60) { val m = d.bitrate / 1e6; d.feed(0, m * 0.6, m, loss = 0.4); d.bitrate }  // a microwave oven for 15 s
+        assertTrue(rates.min() < auto)
+        val most = DynamicBitrate.LOSS_TRIAL_AFTER_MS + DynamicBitrate.CUT_GAP_MS + DynamicBitrate.LOSS_TRIAL_MS
+        assertTrue(rates.count { it < auto * 0.98 } <= most / 250 + 1) { "$rates" }
+        repeat(3) { d.feed(DynamicBitrate.SEVERE_MS, 2.0, 8.0, loss = 0.4) }  // and then the link fills up for real
+        assertTrue(d.bitrate < auto / 2) { "${d.bitrate}" }
+    }
+
+    @Test
+    fun `losing most of it is a full link, whatever sending less does`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        repeat(60) { val m = d.bitrate / 1e6; d.feed(0, m * 0.3, m, loss = 0.7) }
+        assertTrue(d.bitrate < auto / 4) { "${d.bitrate}" }
+    }
+
+    @Test
+    fun `loss that goes away with the cut was the link being full`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        // Room for 4 Mbps in front of a router that queues nothing
+        repeat(24) { val m = d.bitrate / 1e6; d.feed(0, minOf(m, 4.0), m, loss = maxOf(0.0, 1 - 4.0 / m)) }
+        assertTrue(d.bitrate <= 4_500_000) { "${d.bitrate}" }
+    }
+
+    @Test
     fun `a viewer coming back after a while isn't a stall`() {
         val d = DynamicBitrate(auto, top)
         repeat(4) { d.feed(0, 7.5, 7.5) }
@@ -109,6 +158,20 @@ class DynamicBitrateTest {
         assertNull(d.feed(100, 0.2, 7.5))
         assertNull(d.feed(0, 7.5, 7.5))
         assertEquals(auto, d.bitrate)
+    }
+
+    @Test
+    fun `a step up that makes the wait grow goes straight back and isn't tried again soon`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(12) { d.feed(0, 7.5, 7.5) }
+        val good = auto
+        val up = d.bitrate
+        assertTrue(up > good, "$up")
+        assertNull(d.feed(30, 7.5, 7.5))       // a little wait: could be noise
+        val back = d.feed(40, 7.5, 7.5)!!         // growing: back at once, before it reaches a full link's 60 ms
+        assertTrue(back in good * 95 / 100..good, "$back")
+        repeat(30) { d.feed(0, 7.5, 7.5) }      // seven seconds that keep up
+        assertTrue(d.bitrate < up, "the rate that failed stays out of reach: ${d.bitrate}")
     }
 
     @Test
@@ -121,7 +184,7 @@ class DynamicBitrateTest {
     @Test
     fun `a smaller size keeps the bitrate under its own ceiling`() {
         val d = DynamicBitrate(auto, top)
-        repeat(80) { d.feed(0, d.bitrate / 1e6 * 0.9, d.bitrate / 1e6 * 0.9) }
+        repeat(120) { d.feed(0, d.bitrate / 1e6 * 0.9, d.bitrate / 1e6 * 0.9) }
         assertEquals(top, d.bitrate)
         val small = H264Stream.dynamicCeiling(1280, 720, 30)
         d.rebound(small)

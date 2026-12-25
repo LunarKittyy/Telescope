@@ -350,7 +350,7 @@ fn a_real_click_on_the_stage_comes_out_as_a_focus_point() {
         vec![Box::new(Focus(h)) as Box<dyn Plugin>, Box::new(telescope_shell::plugins::preview::Preview::default())]
     }, None, None).unwrap();
     w.ui.window().set_size(LogicalSize::new(1200.0, 800.0));
-    w.ui.set_property("p1-has-frame", SValue::Bool(true)).unwrap();
+    w.ui.set_property(&w.card_property("preview", "has-frame").unwrap(), SValue::Bool(true)).unwrap();
     w.state.borrow_mut().bus.emit(Event::FocusPointAvailable { available: true });
     w.process();
     let at = LogicalPosition::new(600.0, 300.0);
@@ -362,7 +362,7 @@ fn a_real_click_on_the_stage_comes_out_as_a_focus_point() {
     let heard = heard.lock().unwrap();
     assert_eq!(heard.len(), 1, "{heard:?}");
     assert!((0.0..=1.0).contains(&heard[0].0) && (0.0..=1.0).contains(&heard[0].1), "{heard:?}");
-    assert_eq!(w.ui.get_property("p1-marker-shown").unwrap(), SValue::Bool(true));
+    assert_eq!(w.ui.get_property(&w.card_property("preview", "marker-shown").unwrap()).unwrap(), SValue::Bool(true));
 }
 
 /// Keeps an outline on the preview, as QR codes does.
@@ -393,12 +393,40 @@ fn a_layer_on_the_preview_moves_to_the_pop_out() {
         Ok(SValue::Model(m)) => m.row_count(),
         other => panic!("{other:?}"),
     };
-    assert_eq!(paths(&w.ui, "p1-layer-paths"), 1);
+    assert_eq!(paths(&w.ui, &w.card_property("preview", "layer-paths").unwrap()), 1);
     assert!(w.call_ui("preview", "card", "pop-out"));
     w.paint_preview();
     w.paint_layers();
     let popout = w.popout_window().expect("it opened");
     assert_eq!(paths(&popout, "layer-paths"), 1);
+}
+
+#[test]
+fn the_pop_out_follows_a_change_of_theme_and_card_colours() {
+    use telescope_core::host::Look;
+    use telescope_shell::shell::Effect;
+    i_slint_backend_testing::init_no_event_loop();
+    let dir = telescope_core::testing::scratch_dir("window-popout-look");
+    let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| vec![Box::new(telescope_shell::plugins::preview::Preview::default()) as Box<dyn Plugin>], None, None).unwrap();
+    w.ui.show().unwrap();
+    let change = |look, hues| {
+        w.state.borrow_mut().effects.extend([Effect::Look(look), Effect::PluginHues(hues)]);
+        w.process();
+    };
+    let same = |what: &str| {
+        let popout = w.popout_window().expect("it is open");
+        for name in ["look", "own-hues"] {
+            assert_eq!(popout.get_global_property("Theme", name).unwrap(), w.ui.get_global_property("Theme", name).unwrap(), "{name} {what}");
+        }
+        assert_eq!(popout.get_property("marker-colour").unwrap(), w.ui.get_global_property("Theme", "accent-soft").unwrap(), "the marker {what}");
+        assert_eq!(popout.get_property("bone").unwrap(), w.ui.invoke_global("Theme", "plugin-hue", &[SValue::String("vision".into())]).unwrap(), "the skeleton {what}");
+    };
+    change(Look::Classic, false);
+    assert!(w.call_ui("preview", "card", "pop-out"));
+    w.paint_preview();
+    same("as it opens");
+    change(Look::Light, true);
+    same("while it is open");
 }
 
 /// All windows share one list of fonts, which never lets go of any.

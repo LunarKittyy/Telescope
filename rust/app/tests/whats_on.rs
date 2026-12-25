@@ -1,4 +1,4 @@
-//! The list of what's on in the bottom bar: every plugin with a card is in it or says here why not, switching off and on again brings everything
+//! The list of what's on in the status bar: every plugin with a card is in it or says here why not, switching off and on again brings everything
 //! back, and a click goes to the card.
 use crate::plugin_removal::{every_plugin, every_plugin_on};
 use crate::rig::Rig;
@@ -84,7 +84,7 @@ fn window(name: &str, phones: &[&str]) -> Rig {
 
 fn settle(r: &Rig) {
     for _ in 0..12 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
         r.w.process();
     }
@@ -281,11 +281,6 @@ fn everything_new_has_a_tooltip() {
     assert_eq!(tip(slint::LogicalPosition::new(row.x + 40.0, middle)).0, "Go to its card", "a row of the list");
     assert_eq!(tip(slint::LogicalPosition::new(row.x + row.width - 25.0, middle)).0, "Switch off");
     key(&r, Key::Escape);
-    click_first(&r, "2 on", slint::platform::PointerEventButton::Right);
-    let hide = in_list(&r, "Hide active cards");
-    let (says, detail) = tip(slint::LogicalPosition::new(hide.x + 20.0, hide.y + 10.0));
-    assert!(says == "Hide active cards" && detail.contains("Settings"), "{says}: {detail}");
-    key(&r, Key::Escape);
     r.w.go_to_card("privacy_blur");
     settle(&r);
     let (says, detail) = tip(at("All cameras", AccessibleRole::Text));
@@ -321,7 +316,7 @@ fn a_click_opens_the_card_and_brings_it_into_view() {
         let card = || r.w.card_rect(plugin).unwrap_or_else(|| panic!("{plugin} is out of view"));
         go(plugin);
         let open = card().3;
-        let title = match r.w.ui.get_property(&format!("p{}-card-title", r.w.state.borrow().index(plugin).unwrap())) { Ok(slint_interpreter::Value::String(s)) => s.to_string(), v => panic!("{v:?}") };
+        let title = match r.w.ui.get_property(&r.w.card_property(plugin, "card-title").unwrap()) { Ok(slint_interpreter::Value::String(s)) => s.to_string(), v => panic!("{v:?}") };
         let _ = r.w.ui.invoke_global("Folds", "toggle", &[slint_interpreter::Value::String(format!("{plugin}/{title}").into())]);
         settle(&r);
         assert!(card().3 < open, "{plugin} is folded");
@@ -413,7 +408,7 @@ fn click_first(r: &Rig, label: &str, button: slint::platform::PointerEventButton
 }
 
 #[test]
-fn hidden_in_settings_they_leave_the_bar_to_the_pins() {
+fn hidden_they_leave_the_bar_to_the_pins() {
     let r = window("whats-on-hidden", &["pixel"]);
     r.w.ui.window().set_size(slint::LogicalSize::new(560.0, 800.0));
     settle(&r);
@@ -421,17 +416,7 @@ fn hidden_in_settings_they_leave_the_bar_to_the_pins() {
     everything_on(&r);
     settle(&r);
     assert!(bar_free(&r) > 0.0 && stops(&r).len() == 2, "{:?}", stops(&r));
-    // The switch in Settings, under Layout
-    telescope_shell::settings::open(&r.w, "general");
-    let settings = telescope_shell::settings::current().expect("the settings window");
-    settings.ui.window().set_size(slint::LogicalSize::new(940.0, 9000.0));
-    settle(&r);
-    let switch = || ElementHandle::find_by_accessible_label(&settings.ui, "Active cards").find(|e| e.accessible_checkable() == Some(true)).expect("its switch");
-    let show = |on: bool| {
-        assert_eq!(switch().accessible_checked(), Some(!on));
-        switch().invoke_accessible_default_action();
-        assert_eq!(switch().accessible_checked(), Some(on));
-    };
+    let show = |on: bool| r.w.hide_part("active-cards", !on);
     let on = chips(&r);
     // Even with the list open
     let _ = r.w.ui.invoke("open-whats-on", &[]);
@@ -452,10 +437,6 @@ fn hidden_in_settings_they_leave_the_bar_to_the_pins() {
     assert_eq!(chips(&r), on.into_iter().filter(|c| c != "name_tag").collect::<Vec<_>>(), "back at once, as things are now");
     settle(&r);
     assert!(bar_free(&r) > 0.0);
-    // Hidden from the bar, the switch goes with it
-    r.w.show_active_cards(false);
-    assert_eq!(switch().accessible_checked(), Some(false));
-    telescope_shell::settings::forget();
 }
 
 /// The status text stays whole while there is a pin left to fold.
@@ -528,10 +509,10 @@ fn a_right_click_or_the_menu_key_hides_them_for_good() {
     let r = window("whats-on-menu", &["pixel"]);
     let setting = |r: &Rig| {
         r.skip(5000);
-        r.w.state.borrow().file.load()["active_cards"].clone()
+        r.w.state.borrow().file.load()["hidden_parts"].clone()
     };
     let show = || {
-        r.w.show_active_cards(true);
+        r.w.hide_part("active-cards", false);
         settle(&r);
     };
     r.w.switch_from_bar("name_tag", true);
@@ -541,7 +522,7 @@ fn a_right_click_or_the_menu_key_hides_them_for_good() {
         click_first(&r, label, slint::platform::PointerEventButton::Right);
         assert_eq!(chips(&r).len(), 2, "the menu only asks");
         click_first(&r, "Hide active cards", slint::platform::PointerEventButton::Left);
-        assert_eq!((chips(&r), setting(&r)), (vec![], json!(false)), "{label}");
+        assert_eq!((chips(&r), setting(&r)), (vec![], json!(["active-cards"])), "{label}");
         show();
         assert_eq!((chips(&r).len(), setting(&r)), (2, Value::Null), "and back");
     }
@@ -559,18 +540,18 @@ fn a_right_click_or_the_menu_key_hides_them_for_good() {
         let open: Vec<String> = telescope_shell::controls::of(r.w.ui.window()).into_iter().filter(|c| c.layer > 0).map(|c| c.text).collect();
         assert!(open.iter().any(|t| t == "Hide active cards"), "stop {stop}: {open:?}");
         key(&r, Key::Return);
-        assert_eq!((chips(&r), setting(&r)), (vec![], json!(false)), "stop {stop}");
+        assert_eq!((chips(&r), setting(&r)), (vec![], json!(["active-cards"])), "stop {stop}");
         show();
     }
     // After a restart they stay away
     click_first(&r, "2 on", slint::platform::PointerEventButton::Right);
     click_first(&r, "Hide active cards", slint::platform::PointerEventButton::Left);
-    assert_eq!(setting(&r), false);
-    r.w.state.borrow_mut().hides_active_cards = false;
+    assert_eq!(setting(&r), json!(["active-cards"]));
+    r.w.state.borrow_mut().hidden_parts.clear();
     r.w.state.borrow_mut().apply_saved_config();
     r.w.switch_from_bar("qr_reader", true);
     settle(&r);
-    assert!(r.w.state.borrow().hides_active_cards && chips(&r).is_empty());
+    assert!(r.w.state.borrow().hidden_parts.contains("active-cards") && chips(&r).is_empty());
 }
 
 #[test]
@@ -615,4 +596,20 @@ fn cards_for_every_camera_say_so_while_several_stream() {
     assert_eq!(tags(&r), 3, "Privacy blur, 3D and One picture");
     assert!(!r.text("on-camera").is_empty(), "the list says whose rows come first");
     assert_eq!(chips(&r).last().unwrap(), "privacy_blur", "what goes for every camera comes last");
+}
+
+#[test]
+fn a_renamed_camera_has_its_new_name_over_the_active_cards() {
+    let r = window("whats-on-renamed", &["pixel", "oneplus"]);
+    r.add("oneplus");
+    r.last_worker().says("ok", "Streaming");
+    r.pump();
+    set(&r, "name_tag", &json!({"on": true, "name": "Me"}));
+    settle(&r);
+    assert_eq!((r.shown().as_deref(), r.text("on-camera").as_str()), (Some("oneplus"), "OnePlus"));
+    r.link.rename("oneplus", "Desk");
+    r.emit(telescope_core::event::Event::PhonesChanged { count: 2 });
+    r.w.process();
+    settle(&r);
+    assert_eq!(r.text("on-camera"), "Desk");
 }

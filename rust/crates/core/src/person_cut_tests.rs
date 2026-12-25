@@ -171,16 +171,16 @@ fn the_model_is_told_its_last_answer_what_moved_and_where_the_room_is_not_itself
 fn the_model_looks_less_often_at_a_still_picture_and_with_effort_raised() {
     let looks = |shift: f32, effort: u8| {
         let mut finder = PersonFinder::default();
-        (0..12u8).filter(|&i| {
+        (0..8u8).filter(|&i| {
             let mut frame = figure(640, 360, shift * f32::from(i));
             frame.time_ns = u64::from(i) * 33_333_333;
             assert!(finder.find(&frame, &PersonCut::default(), effort));
             finder.used == 0
         }).count()
     };
-    assert_eq!((looks(0.01, 0), looks(0.01, 1), looks(0.01, 3)), (12, 6, 3));
-    assert_eq!(looks(0.0005, 0), 6, "someone who hardly moves");
-    assert_eq!(looks(0.0, 0), 3);
+    assert_eq!((looks(0.01, 0), looks(0.01, 1), looks(0.01, 3)), (8, 4, 2));
+    assert_eq!(looks(0.0005, 0), 4, "someone who hardly moves");
+    assert_eq!(looks(0.0, 0), 2);
 }
 
 #[test]

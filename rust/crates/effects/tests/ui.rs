@@ -34,132 +34,111 @@ fn spin_on<F: std::future::Future>(f: F) -> F::Output {
     }
 }
 
-fn compile(plugin: &mut dyn Plugin) -> slint_interpreter::ComponentDefinition {
-    let card = plugin.card().expect("a card");
-    let SlintSource::Text(source) = card.ui.source.clone() else { panic!("source text") };
-    let doc = format!(
-        "import {{ {c} }} from \"plugin/card.slint\";\nexport component Wrapper inherits Window {{ VerticalLayout {{ {c} {{ }} }} }}",
-        c = card.ui.component
-    );
-    let mut compiler = slint_interpreter::Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/wrapper.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    result.component("Wrapper").expect("the wrapper")
+/// Pieces of UI built together in one go, so ui-kit is read once for all of them instead of once for each.
+#[derive(Default)]
+struct Cards {
+    sources: Vec<String>,
+    doc: String,
 }
 
-#[test]
-fn the_colour_grading_card_compiles() {
-    compile(&mut ColourGradingPlugin::new());
-}
-
-#[test]
-fn the_transforms_card_compiles() {
-    compile(&mut TransformsPlugin::new());
-}
-
-/// Builds the card's own component and checks it has every property the plugin sets and every callback it listens for.
-fn has_what_the_plugin_uses(plugin: &mut dyn Plugin, callbacks: &[&str]) {
-    let card = plugin.card().expect("a card");
-    ui_has(&card.ui, callbacks);
-}
-
-thread_local!(static INIT: std::sync::Once = const { std::sync::Once::new() });
-
-/// The same for any piece of UI a plugin hands over (a header button, a settings section).
-fn ui_has(ui: &UiSpec, callbacks: &[&str]) {
-    let SlintSource::Text(source) = ui.source.clone() else { panic!("source text") };
-    // A file with two exported components (a card and its settings) hands over only the last one, so ask for this one by name
-    let doc = format!("import {{ {c} }} from \"plugin/card.slint\";\nexport {{ {c} }}", c = ui.component);
-    let mut compiler = slint_interpreter::Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/card.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    INIT.with(|once| once.call_once(i_slint_backend_testing::init_no_event_loop));
-    let instance = result.component(&ui.component).expect("the component").create().expect("an instance");
-    for name in ui.props.as_object().expect("props").keys() {
-        assert!(instance.get_property(name).is_ok(), "the card has no property {name}");
+impl Cards {
+    /// One piece of UI with every property the plugin sets and every callback it listens for.
+    fn add(&mut self, ui: &UiSpec, callbacks: &[&str]) {
+        let (n, name) = (self.sources.len(), &ui.component);
+        let SlintSource::Text(source) = ui.source.clone() else { panic!("source text") };
+        let set: String = ui.props.as_object().expect("props").keys().map(|p| format!("card.{p} = card.{p}; ")).collect();
+        let listen: String = callbacks.iter().map(|c| format!("{c} => {{ }} ")).collect();
+        self.doc += &format!(
+            "import {{ {name} as Card{n} }} from \"plugin/{n}.slint\";\n\
+             export component Wrapper{n} inherits Window {{ init => {{ {set}}} VerticalLayout {{ card := Card{n} {{ {listen}}} }} }}\n"
+        );
+        self.sources.push(source);
     }
-    for name in callbacks {
-        assert!(instance.set_callback(name, |_| slint_interpreter::Value::Void).is_ok(), "the card has no callback {name}");
+
+    /// A piece that isn't a card: it only has to compile.
+    fn add_piece(&mut self, component: &str, source: String) {
+        let n = self.sources.len();
+        self.doc += &format!("import {{ {component} }} from \"plugin/{n}.slint\";\nexport component Wrapper{n} inherits Window {{ {component} {{ }} }}\n");
+        self.sources.push(source);
+    }
+
+    /// Compiles them the way the shell builds plugin UI and shows each one.
+    fn check(self) {
+        let count = self.sources.len();
+        let mut compiler = slint_interpreter::Compiler::default();
+        compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
+        let sources = self.sources;
+        compiler.set_file_loader(move |path: &Path| {
+            let ours = path.parent().is_some_and(|folder| folder.ends_with("plugin"));
+            let n = path.file_stem().and_then(|stem| stem.to_str()).and_then(|stem| stem.parse::<usize>().ok());
+            let found = n.filter(|_| ours).map(|n| Ok(sources[n].clone()));
+            Box::pin(async move { found })
+        });
+        let result = spin_on(compiler.build_from_source(self.doc, Path::new("/root/cards.slint").to_path_buf()));
+        let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
+        i_slint_backend_testing::init_no_event_loop();
+        for n in 0..count {
+            result.component(&format!("Wrapper{n}")).expect("the wrapper").create().expect("an instance");
+        }
     }
 }
 
 /// One test, because Slint's platform lives on the thread that first builds an instance.
 #[test]
 fn the_cards_have_what_their_plugins_use() {
+    let mut cards = Cards::default();
+    cards.add(&ColourGradingPlugin::new().card().expect("a card").ui, &[]);
+    cards.add(&TransformsPlugin::new().card().expect("a card").ui, &[]);
+    cards.add(&ChromaKeyPlugin::new().card().expect("a card").ui, &["reset-clicked"]);
+    cards.add(&FunPackPlugin::new().card().expect("a card").ui, &["reset-clicked"]);
     let mut notes = NotesPlugin::new();
-    compile(&mut notes);
-    has_what_the_plugin_uses(&mut notes, &[
+    cards.add(&notes.card().expect("a card").ui, &[
         "set-picked", "new-clicked", "delete-clicked", "text-edited", "size-moved", "scroll-picked", "speed-moved", "back-clicked",
         "play-toggled", "next-clicked", "send-clicked", "clear-clicked", "reset-clicked",
     ]);
     let mut tag = NameTagPlugin::new();
-    compile(&mut tag);
-    has_what_the_plugin_uses(&mut tag, &["switch-toggled-by-hand", "text-edited", "choice-picked", "reset-clicked"]);
+    cards.add(&tag.card().expect("a card").ui, &["switch-toggled-by-hand", "text-edited", "choice-picked", "reset-clicked"]);
     let mut desk = DeskPlugin::new();
-    compile(&mut desk);
-    has_what_the_plugin_uses(&mut desk, &[
+    cards.add(&desk.card().expect("a card").ui, &[
         "switch-toggled-by-hand", "mark-clicked", "done-clicked", "cancel-clicked", "reset-clicked", "clean-picked", "shape-picked", "stretch-moved",
     ]);
     let mut photos = PhotosPlugin::new();
-    compile(&mut photos);
-    has_what_the_plugin_uses(&mut photos, &[
+    cards.add(&photos.card().expect("a card").ui, &[
         "take-clicked", "open-clicked", "tile-picked", "tile-step", "tile-hold-down", "tile-hold-up", "quality-moved", "timer-picked", "best-toggled", "folder-clicked", "reset-clicked",
         "shot-focus-moved", "shot-focus-reset",
     ]);
     let mut trap = PhototrapPlugin::new();
-    compile(&mut trap);
-    has_what_the_plugin_uses(&mut trap, &["switch-toggled-by-hand", "draw-clicked", "clear-clicked", "sensitivity-moved", "count-moved", "pause-moved", "night-toggled", "shot-focus-moved", "shot-focus-reset"]);
+    cards.add(&trap.card().expect("a card").ui, &["switch-toggled-by-hand", "draw-clicked", "clear-clicked", "sensitivity-moved", "count-moved", "pause-moved", "night-toggled", "shot-focus-moved", "shot-focus-reset"]);
     let mut stargazer = StargazerPlugin::new();
-    compile(&mut stargazer);
-    has_what_the_plugin_uses(&mut stargazer, &["mode-picked", "input-picked", "frames-moved", "keep-moved", "trail-moved", "photo-count-moved", "photo-every-moved", "run-clicked", "save-clicked", "reset-clicked", "settings-reset-clicked", "camera-toggled", "open-clicked", "customize-toggled", "shutter-picked", "iso-picked"]);
+    cards.add(&stargazer.card().expect("a card").ui, &["mode-picked", "input-picked", "frames-moved", "keep-moved", "trail-moved", "photo-count-moved", "photo-every-moved", "run-clicked", "save-clicked", "reset-clicked", "settings-reset-clicked", "camera-toggled", "open-clicked", "customize-toggled", "shutter-picked", "iso-picked"]);
     let mut composite = CompositePlugin::new();
-    compile(&mut composite);
-    has_what_the_plugin_uses(&mut composite, &["edit-clicked"]);
-    compile_editor();
+    cards.add(&composite.card().expect("a card").ui, &["edit-clicked"]);
+    cards.add_piece("CompositeEditor", concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/composite_editor.slint")).to_string());
     let mut stereo = StereoPlugin::new();
-    compile(&mut stereo);
-    has_what_the_plugin_uses(&mut stereo, &[
+    cards.add(&stereo.card().expect("a card").ui, &[
         "switch-toggled-by-hand", "look-picked", "depth-moved", "height-moved", "size-moved", "tilt-left-moved", "tilt-right-moved", "timing-moved", "fine-toggled", "swap-toggled",
         "match-clicked", "reset-match-clicked", "reset-clicked",
     ]);
     let mut qr = QrReaderPlugin::new();
-    compile(&mut qr);
-    has_what_the_plugin_uses(&mut qr, &["switch-toggled-by-hand", "notify-toggled", "copy-clicked"]);
+    cards.add(&qr.card().expect("a card").ui, &["switch-toggled-by-hand", "notify-toggled", "copy-clicked"]);
     let mut background = BackgroundPlugin::new();
-    compile(&mut background);
-    has_what_the_plugin_uses(&mut background, &["mode-picked", "blur-moved", "edges-moved", "cut-in-moved", "picture-clicked", "high-quality-toggled", "cutout-download-clicked", "reset-clicked"]);
+    cards.add(&background.card().expect("a card").ui, &["mode-picked", "blur-moved", "edges-moved", "cut-in-moved", "picture-clicked", "high-quality-toggled", "cutout-download-clicked", "reset-clicked"]);
     let mut privacy = PrivacyBlurPlugin::new();
-    compile(&mut privacy);
-    has_what_the_plugin_uses(&mut privacy, &["control", "download-clicked", "reset-clicked"]);
+    cards.add(&privacy.card().expect("a card").ui, &["control", "download-clicked", "reset-clicked"]);
     let mut filters = telescope_effects::filters::FiltersPlugin::new();
-    compile(&mut filters);
-    has_what_the_plugin_uses(&mut filters, &["control", "download-clicked", "reset-clicked"]);
+    cards.add(&filters.card().expect("a card").ui, &["control", "download-clicked", "reset-clicked"]);
     let mut framing = FramingPlugin::new();
-    compile(&mut framing);
-    has_what_the_plugin_uses(&mut framing, &[
+    cards.add(&framing.card().expect("a card").ui, &[
         "switch-toggled-by-hand", "framing-moved", "speed-moved", "room-moved", "hand-toggled", "download-clicked", "reset-clicked",
     ]);
     let mut face = FaceExposurePlugin::new();
-    compile(&mut face);
-    has_what_the_plugin_uses(&mut face, &["switch-toggled-by-hand", "follow-clicked", "download-clicked"]);
+    cards.add(&face.card().expect("a card").ui, &["switch-toggled-by-hand", "follow-clicked", "download-clicked"]);
     // Cinema tools has a card, and its colours and sliders in the Video tab
     let mut cinema = CinemaPlugin::new();
-    compile(&mut cinema);
-    has_what_the_plugin_uses(&mut cinema, &["control", "reset-clicked"]);
+    cards.add(&cinema.card().expect("a card").ui, &["control", "reset-clicked"]);
     let section = cinema.settings_sections().remove(0);
-    ui_has(&section.ui, &["control", "reset-clicked"]);
+    cards.add(&section.ui, &["control", "reset-clicked"]);
     // Every kind of control with everything a script can write about it, on a card and in Settings
     let row = |key: &str, more: serde_json::Value| {
         let mut c = serde_json::json!({"key": key, "tip": "Tip", "icon": "blur", "shortcut": "Do it", "needs": "on", "section": "Heading"});
@@ -171,21 +150,22 @@ fn the_cards_have_what_their_plugins_use() {
         row("more", serde_json::json!({"slider": "Under it", "under": "much"})), row("mode", serde_json::json!({"choice": "Choice", "options": [["a", "A"], ["b", "B"]]})), row("now", serde_json::json!({"button": "Button"})),
     ]});
     let all = telescope_core::controls::Controls::from_json("all", &all, telescope_ui_kit::has_icon).unwrap().note("Note", "Detail");
-    ui_has(&all.card().unwrap().ui, &["control", "reset-clicked"]);
-    ui_has(&all.in_settings("video", 1, "vision", "words".into()).settings_sections()[0].ui, &["control", "reset-clicked"]);
-    a_control_can_have_any_key();
-    // On Air has no card: a button in the header and its tab in Settings
+    cards.add(&all.card().unwrap().ui, &["control", "reset-clicked"]);
+    cards.add(&all.in_settings("video", 1, "vision", "words".into()).settings_sections()[0].ui, &["control", "reset-clicked"]);
+    a_control_can_have_any_key(&mut cards);
+    // On Air has no card: a button in the header bar and its tab in Settings
     let mut on_air = OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()));
-    ui_has(&on_air.header_widget().expect("a header button"), &["clicked"]);
+    cards.add(&on_air.header_widget().expect("a header button"), &["clicked"]);
     let section = on_air.settings_sections().remove(0);
-    ui_has(&section.ui, &[
+    cards.add(&section.ui, &[
         "trigger-picked", "page-toggled", "new-link-clicked", "address-picked", "copy-clicked", "url-edited", "method-picked", "on-edited",
         "off-edited", "test-clicked", "sign-reset-clicked", "webhook-reset-clicked",
     ]);
+    cards.check();
 }
 
 /// A script's keys can be words that Card, the card's own text or Slint already have, or another control's key with an ending.
-fn a_control_can_have_any_key() {
+fn a_control_can_have_any_key(cards: &mut Cards) {
     let keys = ["strength", "strength_text", "text", "value", "width", "height", "x", "title", "tip", "icon", "hue", "visible", "active", "enabled", "idle", "blocked", "reset_shown", "reset_clicked", "control", "vision_text", "problem", "root", "parent", "self", "if", "in", "property", "float"];
     for kind in ["switch", "slider", "choice", "button"] {
         let list: Vec<serde_json::Value> = keys.iter().map(|key| {
@@ -200,38 +180,8 @@ fn a_control_can_have_any_key() {
             c
         }).collect();
         let card = telescope_core::controls::Controls::from_json("any", &serde_json::json!({"title": "Any", "reset": "Back", "controls": list}), telescope_ui_kit::has_icon).unwrap();
-        ui_has(&card.card().unwrap().ui, &["control", "reset-clicked"]);
+        cards.add(&card.card().unwrap().ui, &["control", "reset-clicked"]);
     }
-}
-
-#[test]
-fn the_chroma_key_card_compiles() {
-    let mut chroma = ChromaKeyPlugin::new();
-    compile(&mut chroma);
-    has_what_the_plugin_uses(&mut chroma, &["reset-clicked"]);
-}
-
-#[test]
-fn the_fun_pack_card_compiles() {
-    let mut fun = FunPackPlugin::new();
-    compile(&mut fun);
-    has_what_the_plugin_uses(&mut fun, &["reset-clicked"]);
-}
-
-/// One picture's editor, a window of its own: it compiles against ui-kit like a card.
-fn compile_editor() {
-    let source = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/composite_editor.slint")).to_string();
-    let doc = "import { CompositeEditor } from \"plugin/card.slint\";\nexport { CompositeEditor }".to_string();
-    let mut compiler = slint_interpreter::Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/editor.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    assert!(result.component("CompositeEditor").is_some());
 }
 
 /// Desk's Width and Height sliders go back to 100% by a double-click (slider.set_snaps([100]) in desk.py).

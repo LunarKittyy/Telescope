@@ -40,6 +40,11 @@ export global KeyFocus {
     in-out property <int> given-back;
 }
 
+// Goes up when a plugin answers a click with something else than was picked. A control then shows what its card holds, not the pick.
+export global Answers {
+    in-out property <int> count;
+}
+
 // A setting an outside caller (the MCP server) just read or changed, by its id ("colour_grading.contrast"). The window fills items
 // and lets `on` go false after a moment, which fades the outline, then clears them. Controls that carry that id draw a TouchRing.
 export struct TouchedSetting {

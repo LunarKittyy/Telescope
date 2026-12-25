@@ -59,6 +59,8 @@ pub struct SourceState {
     pub slot: u32,
     /// The slot a restart comes back to.
     pub keep_slot: Option<u32>,
+    /// The virtual camera that shows its start, from when someone asked for it until the stream is there or not coming.
+    pub starts_on: Option<u32>,
     /// The stream is the mic alone, with no video worker. Before a start it means Start mic only.
     pub camera_off: bool,
     /// Automatic streaming turned it off, so an app opening the camera turns it on.
@@ -72,7 +74,7 @@ pub struct SourceState {
     pub settling_reports: u32,
     /// Frames coming in under the rate asked for.
     pub arrival_slow: bool,
-    /// What the footer shows for it while the panels show another: (text, kind).
+    /// What the status bar shows for it while the panels show another: (text, kind).
     pub status: (String, String),
     /// What `status` says, while it is the running stream's sentence.
     pub running: Option<Running>,
@@ -86,7 +88,7 @@ pub struct SourceState {
 impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
-            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false,
+            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, starts_on: None, camera_off: false, camera_off_auto: false,
             camera_gone: None, recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };
@@ -96,7 +98,7 @@ impl Default for SourceState {
 }
 
 impl SourceState {
-    /// What the footer shows for this stream while the panels show another, back to before it started.
+    /// What the status bar shows for this stream while the panels show another, back to before it started.
     pub fn forget_stream_status(&mut self) {
         self.status = (tr("Not streaming"), "dim".into());
         self.running = None;
@@ -111,7 +113,7 @@ impl SourceState {
         self.running = Some(running.clone());
     }
 
-    /// A status report from this stream's worker, kept for the footer and its tile.
+    /// A status report from this stream's worker, kept for the status bar and its tile.
     pub fn note_status(&mut self, kind: &str, msg: &str) {
         if !matches!(kind, "net" | "net_warn") {
             self.running = None;

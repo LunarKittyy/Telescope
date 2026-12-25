@@ -543,11 +543,11 @@ fn fragmented_messages_and_pings_are_handled() {
 #[test]
 fn a_quiet_page_that_answers_pings_stays_and_one_that_doesnt_goes() {
     let run = server();
-    run.server.set_timings(Duration::from_millis(100), Duration::from_millis(600));
+    run.server.set_timings(Duration::from_millis(50), Duration::from_millis(400));
     let feed = run.feed();
     let mut b = run.browser("");
     b.recv_json();
-    let deadline = Instant::now() + Duration::from_millis(1500);
+    let deadline = Instant::now() + Duration::from_millis(800);
     let mut pings = 0;
     while Instant::now() < deadline {
         let (op, payload) = b.recv();
@@ -678,16 +678,16 @@ fn a_plain_request_to_the_socket_tells_an_old_code_from_a_good_one() {
 #[test]
 fn guesses_being_held_back_give_their_place_to_a_good_link() {
     let run = server();
-    run.server.set_penalty(Duration::from_secs(4));
+    // Longer than the test takes, so a guess that ends early was made to
+    run.server.set_penalty(Duration::from_secs(60));
     let port = run.server.port();
     // As many as one address may hold, each waiting for its answer
     let guesses: Vec<_> = (0..6).map(|_| std::thread::spawn(move || Browser::connect(port, &link("guess")).status)).collect();
     std::thread::sleep(Duration::from_millis(500));
-    let started = Instant::now();
     assert_eq!(run.browser("").status, 101);
-    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
-    let answers: Vec<u16> = guesses.into_iter().map(|g| g.join().unwrap()).collect();
-    assert_eq!(answers.iter().filter(|a| **a == 0).count(), 1, "the one that made room got no answer: {answers:?}");
+    assert!(wait(|| guesses.iter().any(|g| g.is_finished()), Duration::from_secs(5)), "one makes room");
+    let answers: Vec<u16> = guesses.into_iter().filter(|g| g.is_finished()).map(|g| g.join().unwrap()).collect();
+    assert_eq!(answers, [0], "the one that made room got no answer");
 }
 
 #[test]

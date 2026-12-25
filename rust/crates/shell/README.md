@@ -14,11 +14,11 @@ At startup `window::build` registers the plugins into `shell::State` (settings, 
 
 ## How streams run
 
-- `stream_flow.rs` is `stream_flow.py` and covers starting, stopping, waking and moving the panels between streams, with the bookkeeping in `session.rs`. It reaches the window only through `FlowHost` and its tests use a stand-in.
-- `streams.rs` is the window's side (app.py's `_FlowHost`, `_SourceHost` and the worker's signals). It has a `Source` per id, starts workers and updates the footer and tiles. Phones' threads report back to it on the UI thread.
+- `stream_flow.rs` is `stream_flow.py` and covers starting, stopping, waking and moving the cards between streams, with the bookkeeping in `session.rs`. It reaches the window only through `FlowHost` and its tests use a stand-in.
+- `streams.rs` is the window's side (app.py's `_FlowHost`, `_SourceHost` and the worker's signals). It has a `Source` per id, starts workers and updates the status bar and tiles. Phones' threads report back to it on the UI thread.
 - `sources.rs` contains the two kinds of source. A phone wakes through link's `check`, `open_route` and `ensure_streaming` and looks for another route when its stream drops. When Connection's USB watch requests a hand-over (`hand_over_stream`), the host gets the new route from link's `prepare_route`, the worker attempts it next to the running one and the phone then calls `commit_route` or `drop_route`. A plugin's `StreamSource` opens its own feed.
 - `worker.rs` is `StreamWorker`. It reads the feed, decodes it through media's frame reader (H.264) or two JPEG decoders side by side, runs the plugins' frame steps and feeds the virtual camera. `telescope-rs stream` runs one without a window. It reconnects, hands over to another route without a gap, settles after camera restarts and reports the same status texts as Python.
-- `preview.rs` and `plugins/preview.rs` are the Preview card. The plugin stores what the stage shows and the toolbar; a new frame in the live worker's slot wakes the window (`WakingSlot` in `streams.rs`, one wake waiting at a time, to let a busy window drop frames rather than queue them), which paints the newest at the stage's size, or the pop-out's. A 100 ms timer covers focus and the tiles. With a GPU painter from the app (`preview::use_gpu_painter`, media's scaler in `app/src/main.rs`), the window opens one wgpu device, hands it to Slint (`WGPUConfiguration::Manual`) and the painter draws into textures Slint shows as they are. Every window can show them and core never names wgpu. Without one, or with `TELESCOPE_NO_GPU=1`, Slint uses its default renderer and media's swscale scaler fills an RGB image.
+- `preview.rs` and `plugins/preview.rs` are the Preview card. The plugin stores what the stage shows and the preview bar; a new frame in the live worker's slot wakes the window (`WakingSlot` in `streams.rs`, one wake waiting at a time, to let a busy window drop frames rather than queue them), which paints the newest at the stage's size, or the pop-out's. A 100 ms timer covers focus and the tiles. With a GPU painter from the app (`preview::use_gpu_painter`, media's scaler in `app/src/main.rs`), the window opens one wgpu device, hands it to Slint (`WGPUConfiguration::Manual`) and the painter draws into textures Slint shows as they are. Every window can show them and core never names wgpu. Without one, or with `TELESCOPE_NO_GPU=1`, Slint uses its default renderer and media's swscale scaler fills an RGB image.
 
 ## Why interpreted
 
@@ -46,6 +46,18 @@ Compiling is most of a start. `saved.rs` stores up to 8 compiled windows in `win
 - `TELESCOPE_SAVED_WINDOWS=off` compiles every window like before. `TELESCOPE_SAVED_WINDOWS=FOLDER` saves them there, which works for `scenes` and the tests too.
 
 Reading and writing Slint's compiled document is in `vendor/slint-interpreter/saved.rs`. The steps for a Slint update are in `vendor/slint-interpreter/PATCH.txt`.
+
+## A hidden window
+
+`asleep.rs` runs ten seconds after the window went into the tray. It drops the window's elements, its compiled document and, once nothing streams, the graphics card. `State` holds no Slint types and plugins, streams and sound carry on without the window. A click reads the saved document and rebuilds the window with the same values, scrolling and typed text.
+
+- Values set while the window is away are stored and applied on the next click. `get_property` returns the latest one. An `invoke` rebuilds the window out of sight first, which takes about a tenth of a second and most of its memory for the next ten seconds. Don't use it for something that happens regularly in the tray.
+- `Spoken` is quiet while the window is rebuilt, or a screen reader would read out every status in it.
+- `scenes OUT --hidden` drops and rebuilds the window of every scene and lists what isn't as it was. `scenes_after_hiding.rs` does it for a few of them.
+- A list whose rows moved while the window was away gives each row back what was its own, and a `changed` handler runs when what it watches isn't what it last saw. Both work as in a window that was only hidden (`tray_return.rs`).
+- Hiding also destroys the native window, as Wayland always does. The graphics card can only go once that window is gone. On Windows it stays while Settings or another window it owns is open, and on X11 after a start in the tray until the window was open once.
+- The main window isn't dropped while a dialog, a Settings window, a pop-out or a plugin window is open. Code that opens another window calls `asleep::ready` first, because that window reads the main one's values.
+- For testing, `TELESCOPE_PUT_AWAY` takes a wait in milliseconds, `off` or `keep-card` (everything but the graphics card is dropped). The log has a line for each drop and the time each click took.
 
 ## Drawing scenes
 

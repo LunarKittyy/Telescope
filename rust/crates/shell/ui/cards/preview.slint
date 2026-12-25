@@ -1,6 +1,6 @@
-// The video stage: the letterboxed picture and the toolbar under it, no card chrome.
+// The video stage: the letterboxed picture and the preview bar under it, no card chrome.
 
-import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer, StartStage } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer, StartStage, StartArt, ButtonSlot, EditRoom } from "@ui-kit/ui-kit.slint";
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "../../shell/preview.slint";
 
 // A shape a plugin draws on the preview (add_preview_layer), in px of the picture's rect
@@ -23,10 +23,9 @@ export component PreviewCard inherits Rectangle {
     in property <string> stage-text;
     in property <bool> camera-off;
     // What the stage draws until there's a picture (StartStage): which look, how far a start has come (0 none, 1 to 3, -1 failed) and what it waits for
-    in property <string> start-look;
     in property <int> start-step;
     in property <string> start-text;
-    property <bool> art: start-look != "" && showing && !camera-off;
+    property <bool> art: StartArt.look != "" && showing && !camera-off;
     in property <bool> showing: true;
     in property <string> toggle-text;
     in property <bool> camera-on: true;
@@ -182,7 +181,7 @@ export component PreviewCard inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
                 ground: Theme.stage;
-                look: start-look;
+                look: StartArt.look;
                 step: start-step;
                 text: start-text;
                 says: stage-text;
@@ -274,82 +273,120 @@ export component PreviewCard inherits Rectangle {
             // The picture above changes all the time, this hardly ever does
             cache-rendering-hint: true;
             background: Theme.card;
+            EditRoom { bar: "bar:preview"; }
             // Every control is an icon with its word in the tooltip. Actions are plain icon buttons, the ones that stay on are tiles with the outline
             HorizontalLayout {
                 padding-left: Theme.pad;
                 padding-right: Theme.pad;
                 padding-top: Theme.u(4);
                 padding-bottom: Theme.u(4);
-                spacing: Theme.gap;
-                IconButton {
-                    raised: true;
-                    icon: showing ? Icons.eye-off : Icons.eye;
-                    label: toggle-text;
-                    tip: showing ? @tr("Hide preview") : @tr("Show preview");
-                    tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : "";
+                ButtonSlot {
+                    part: "preview.show";
+                    name: @tr("Hide preview");
                     shortcut: "show_hide";
-                    enabled: !popout;
-                    clicked => { root.toggle(); }
+                    speaks: !showing;
+                    returns: @tr("Still shows while the preview is hidden.");
+                    after: Theme.gap;
+                    IconButton {
+                        raised: true;
+                        icon: showing ? Icons.monitor : Icons.monitor-off;
+                        label: toggle-text;
+                        tip: showing ? @tr("Hide preview") : @tr("Show preview");
+                        tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : "";
+                        shortcut: "show_hide";
+                        enabled: !popout;
+                        clicked => { root.toggle(); }
+                    }
                 }
-                ToggleTile {
-                    width: Theme.row;
-                    height: Theme.row;
-                    horizontal-stretch: 0;
-                    icon: camera-on ? Icons.camera : Icons.camera-off;
+                ButtonSlot {
+                    part: "preview.camera";
                     name: @tr("Device camera");
-                    hue: Theme.plugin-hue("preview");
-                    checked: camera-on;
-                    enabled: camera-enabled;
-                    tip: camera-on ? @tr("Camera on") : @tr("Camera off");
-                    tip-detail: camera-tip;
                     shortcut: "streaming.camera";
-                    toggled(on) => { root.camera-clicked(); }
+                    speaks: !camera-on;
+                    returns: @tr("Still shows while the camera is off.");
+                    ToggleTile {
+                        width: Theme.row;
+                        height: Theme.row;
+                        horizontal-stretch: 0;
+                        icon: camera-on ? Icons.camera : Icons.camera-off;
+                        name: @tr("Device camera");
+                        hue: Theme.plugin-hue("preview");
+                        checked: camera-on;
+                        enabled: camera-enabled;
+                        tip: camera-on ? @tr("Camera on") : @tr("Camera off");
+                        tip-detail: camera-tip;
+                        shortcut: "streaming.camera";
+                        toggled(on) => { root.camera-clicked(); }
+                    }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                if skeleton-shown: ToggleTile {
-                    width: Theme.row;
-                    height: Theme.row;
-                    horizontal-stretch: 0;
-                    icon: Icons.skeleton;
+                if skeleton-shown: ButtonSlot {
+                    part: "preview.skeleton";
                     name: @tr("Skeleton");
-                    hue: Theme.plugin-hue("preview");
-                    checked: skeleton-on;
-                    tip: @tr("Skeleton");
-                    tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only, not in the camera output.");
                     shortcut: "skeleton";
-                    toggled(on) => { root.skeleton-clicked(); }
+                    before: Theme.gap;
+                    ToggleTile {
+                        width: Theme.row;
+                        height: Theme.row;
+                        horizontal-stretch: 0;
+                        icon: Icons.skeleton;
+                        name: @tr("Skeleton");
+                        hue: Theme.plugin-hue("preview");
+                        checked: skeleton-on;
+                        tip: @tr("Skeleton");
+                        tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only, not in the camera output.");
+                        shortcut: "skeleton";
+                        toggled(on) => { root.skeleton-clicked(); }
+                    }
                 }
-                ToggleTile {
-                    width: Theme.row;
-                    height: Theme.row;
-                    horizontal-stretch: 0;
-                    icon: Icons.v-lenses;
+                ButtonSlot {
+                    part: "preview.lenses";
                     name: @tr("Lens outlines");
-                    hue: Theme.plugin-hue("preview");
-                    checked: lenses-on;
-                    enabled: lenses-enabled;
-                    tip: @tr("Lens outlines");
-                    tip-detail: @tr("Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output.");
                     shortcut: "lens_outlines";
-                    toggled(on) => { root.lenses-clicked(); }
+                    before: Theme.gap;
+                    ToggleTile {
+                        width: Theme.row;
+                        height: Theme.row;
+                        horizontal-stretch: 0;
+                        icon: Icons.v-lenses;
+                        name: @tr("Lens outlines");
+                        hue: Theme.plugin-hue("preview");
+                        checked: lenses-on;
+                        enabled: lenses-enabled;
+                        tip: @tr("Lens outlines");
+                        tip-detail: @tr("Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output.");
+                        shortcut: "lens_outlines";
+                        toggled(on) => { root.lenses-clicked(); }
+                    }
                 }
-                IconButton {
-                    raised: true;
-                    icon: Icons.pop-out;
-                    label: @tr("Pop out");
-                    tip: @tr("Pop out");
-                    tip-detail: @tr("Open the preview in a separate window.");
+                ButtonSlot {
+                    part: "preview.pop_out";
+                    name: @tr("Pop out");
                     shortcut: "pop_out";
-                    clicked => { root.pop-out(); }
+                    before: Theme.gap;
+                    IconButton {
+                        raised: true;
+                        icon: Icons.pop-out;
+                        label: @tr("Pop out");
+                        tip: @tr("Pop out");
+                        tip-detail: @tr("Open the preview in a separate window.");
+                        shortcut: "pop_out";
+                        clicked => { root.pop-out(); }
+                    }
                 }
-                IconButton {
-                    raised: true;
-                    icon: Icons.reset;
-                    label: @tr("Reset");
-                    tip: @tr("Reset");
-                    tip-detail: @tr("Switches the lens outlines and skeleton off.");
-                    enabled: reset-shown;
-                    clicked => { root.reset-clicked(); }
+                ButtonSlot {
+                    part: "preview.reset";
+                    name: @tr("Reset");
+                    before: Theme.gap;
+                    IconButton {
+                        raised: true;
+                        icon: Icons.reset;
+                        label: @tr("Reset");
+                        tip: @tr("Reset");
+                        tip-detail: @tr("Switches the lens outlines and skeleton off.");
+                        enabled: reset-shown;
+                        clicked => { root.reset-clicked(); }
+                    }
                 }
             }
         }

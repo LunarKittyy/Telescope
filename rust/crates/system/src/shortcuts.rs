@@ -1752,7 +1752,7 @@ mod tests {
         assert_eq!((props["picked"].clone(), props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(""), json!("Pick a control.")), "nothing is picked and nothing is wrong yet");
         let mute = row_of(&plugin, "Microphone", "Mute");
         ui(&mut plugin, &mut host, "control-picked", json!([mute]));
-        let meta = if cfg!(windows) { "Win" } else { "Meta" };
+        let meta = keys::META_NAME;
         let props = plugin.section_props();
         assert_eq!((props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(format!("Press a key, optionally with Ctrl, Alt, Shift or {meta}."))));
         ui(&mut plugin, &mut host, "param-picked", json!([0, 3]));
@@ -2346,6 +2346,10 @@ mod tests {
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));
         assert_eq!(host.calls.last().unwrap(), "stop_all_streams");
+        (host.streaming, host.starting) = (false, false);
+        host.calls.clear();
+        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "stop"}}))["text"], json!("Not streaming"));
+        assert_eq!(host.calls, ["stop_all_streams"], "for what only waits to start");
         host.can_turn_off = Some((true, String::new()));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.camera", "params": {"mode": "off"}}))["text"], json!("Phone camera: off"));
         assert!(host.camera_off);

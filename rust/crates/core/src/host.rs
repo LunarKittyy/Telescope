@@ -350,6 +350,15 @@ pub enum MotionChoice {
     Off,
 }
 
+/// Whether text and lines get the higher contrast: as the system has it, or picked by the person over it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ContrastChoice {
+    #[default]
+    System,
+    On,
+    Off,
+}
+
 /// The longest wait before a tooltip, in milliseconds (the slider's far end).
 pub const TIP_DELAY_MAX_MS: u32 = 1500;
 
@@ -361,17 +370,19 @@ pub struct Appearance {
     pub text: TextSize,
     pub density: Density,
     /// Full colours at rest, near-white text and lines
-    pub contrast: bool,
+    pub contrast: ContrastChoice,
     pub motion: MotionChoice,
     /// How long the pointer rests before a tooltip shows, in milliseconds
     pub tip_delay_ms: u32,
     /// The next tooltip shows at once while one is up or just went down
     pub tip_warm: bool,
+    /// The start animation, as crate::start::choices lists them
+    pub start: &'static str,
 }
 
 impl Default for Appearance {
     fn default() -> Appearance {
-        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: false, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true }
+        Appearance { corners: Corners::Normal, text: TextSize::Normal, density: Density::Normal, contrast: ContrastChoice::System, motion: MotionChoice::System, tip_delay_ms: 500, tip_warm: true, start: crate::start::choice("") }
     }
 }
 
@@ -415,10 +426,11 @@ impl Appearance {
         put("corners", self.corners != was.corners, Value::from(match self.corners { Corners::Sharp => "sharp", Corners::Normal => "default", Corners::Round => "round" }));
         put("text", self.text != was.text, Value::from(match self.text { TextSize::Small => "small", TextSize::Normal => "default", TextSize::Large => "large" }));
         put("density", self.density != was.density, Value::from(match self.density { Density::Compact => "compact", Density::Normal => "default", Density::Comfortable => "comfortable" }));
-        put("contrast", self.contrast != was.contrast, Value::from(self.contrast));
+        put("contrast", self.contrast != was.contrast, Value::from(self.contrast == ContrastChoice::On));
         put("motion", self.motion != was.motion, Value::from(match self.motion { MotionChoice::System => "system", MotionChoice::Full => "full", MotionChoice::Reduced => "reduced", MotionChoice::Off => "off" }));
         put("tip_delay_ms", self.tip_delay_ms != was.tip_delay_ms, Value::from(self.tip_delay_ms));
         put("tip_warm", self.tip_warm != was.tip_warm, Value::from(self.tip_warm));
+        put("start", self.start != was.start, Value::from(self.start));
         (!out.is_empty()).then_some(Value::Object(out))
     }
 
@@ -430,10 +442,11 @@ impl Appearance {
             corners: match word("corners") { "sharp" => Corners::Sharp, "round" => Corners::Round, _ => Corners::Normal },
             text: match word("text") { "small" => TextSize::Small, "large" => TextSize::Large, _ => TextSize::Normal },
             density: match word("density") { "compact" => Density::Compact, "comfortable" => Density::Comfortable, _ => Density::Normal },
-            contrast: get("contrast") == Some(&Value::Bool(true)),
+            contrast: match get("contrast") { Some(Value::Bool(true)) => ContrastChoice::On, Some(Value::Bool(false)) => ContrastChoice::Off, _ => ContrastChoice::System },
             motion: match word("motion") { "full" => MotionChoice::Full, "reduced" => MotionChoice::Reduced, "off" => MotionChoice::Off, _ => MotionChoice::System },
             tip_delay_ms: get("tip_delay_ms").and_then(Value::as_u64).map_or(500, |ms| ms.min(u64::from(TIP_DELAY_MAX_MS)) as u32),
             tip_warm: get("tip_warm") != Some(&Value::Bool(false)),
+            start: crate::start::choice(word("start")),
         }
     }
 }
@@ -713,7 +726,7 @@ pub trait HostShell {
     fn plugin_off(&self, _name: &str) -> Option<String> {
         None
     }
-    /// Says why something the person asked for with a key didn't happen: in the window's status line, or as a notification
+    /// Says why something the person asked for with a key didn't happen: in the status bar, or as a notification
     /// while no window of Telescope's is in front. Never over another program's full screen.
     fn tell(&mut self, _text: &str) {}
     /// The key held for another plugin's action came back up (Plugin::release_action).
@@ -774,11 +787,11 @@ pub trait HostUi {
     fn sends_streams(&mut self, _sources: &[String]) {}
     /// Opens the Cameras window on this plugin's picture editor.
     fn open_picture(&mut self) {}
-    /// The readouts this plugin can put in the bottom bar, as they read now; each call replaces the last. A pinned one shows its value
+    /// The readouts this plugin can put in the status bar, as they read now; each call replaces the last. A pinned one shows its value
     /// and one with an empty value takes no room. Offer nothing (or switch the plugin off) and its pins vanish quietly, to come back
     /// with the plugin. The ids are kept in the settings, so they stay the same from run to run.
     fn offer_bar_stats(&mut self, _stats: &[crate::bar::BarStat]) {}
-    /// The ids pinned to the bottom bar now, left side first, each side in the order it is drawn.
+    /// The ids pinned to the status bar now, left side first, each side in the order it is drawn.
     fn bar_pins(&self) -> Vec<String> {
         Vec::new()
     }

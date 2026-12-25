@@ -289,11 +289,11 @@ impl Outputs for ReadyOutputs {
 }
 
 /// A computer whose four virtual cameras are all set up, for the Cameras window.
-struct FourOutputs;
+struct FourOutputs(u32);
 
 impl Outputs for FourOutputs {
     fn slots(&self) -> Vec<Slot> {
-        (0..4).map(|n| Slot { slot: n, name: self.slot_label(n), device: format!("/dev/video{}", 11 + n) }).collect()
+        (0..self.0).map(|n| Slot { slot: n, name: self.slot_label(n), device: format!("/dev/video{}", 11 + n) }).collect()
     }
     fn slot_label(&self, slot: u32) -> String {
         if slot == 0 { "Telescope".into() } else { format!("Telescope #{}", slot + 1) }
@@ -738,7 +738,7 @@ struct Changes {
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
     vcam_ready: bool,
     /// Every virtual camera is set up (the Cameras window).
-    four_cameras: bool,
+    four_cameras: Option<u32>,
     /// Several cameras in one picture is there.
     one_picture: bool,
     /// The virtual camera isn't there and its setup check says this (the Get set up card's Linux states).
@@ -826,7 +826,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         media: Arc::new(telescope_media::FfmpegMedia),
         outputs: match &changes.vcam_status {
             Some(status) => Arc::new(StatusOutputs(status())),
-            None if changes.four_cameras => Arc::new(FourOutputs),
+            None if changes.four_cameras.is_some() => Arc::new(FourOutputs(changes.four_cameras.unwrap_or(4))),
             None if changes.vcam_ready => Arc::new(ReadyOutputs),
             None => Arc::new(SceneOutputs),
         },
@@ -971,7 +971,8 @@ fn cameras_window(how: u8, cameras: usize, (width, height): (f32, f32)) -> Setup
     if cameras > 1 {
         config["cameras"] = CAMERA_PHONES[..cameras].iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
     }
-    let changes = Changes { four_cameras: true, links: true, ..Changes::default() };
+    // 5 and up: only the first virtual camera is set up
+    let changes = Changes { four_cameras: Some(if how > 4 { 1 } else { 4 }), links: true, ..Changes::default() };
     Setup {
         page: Page::Dialog { frame: "DialogFrame".into(), owner: "CamerasDialog".into() },
         then: Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, how))),
@@ -983,7 +984,7 @@ fn cameras_window(how: u8, cameras: usize, (width, height): (f32, f32)) -> Setup
 /// The Cameras window with cameras past the four virtual ones: eight picked, of which `running` stream and one has nothing that shows it.
 fn nine_cameras(running: usize, size: (f32, f32)) -> Setup {
     let mut setup = cameras_window(0, 8, size);
-    let changes = Changes { four_cameras: true, links: true, one_picture: true, ..Changes::default() };
+    let changes = Changes { four_cameras: Some(4), links: true, one_picture: true, ..Changes::default() };
     setup.services = Some(services_with(SceneLink { paired: 9, ..quiet() }, changes));
     setup.then = Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, if running == 0 { 0 } else { 3 })));
     setup
@@ -997,7 +998,7 @@ fn nine_in_one_picture() -> Setup {
     let layouts = json!([layout(tr("Grid"), telescope_effects::composite::grid(&streams, 16.0 / 9.0)), layout(tr("Big and small"), telescope_effects::composite::big_and_small(&streams, 16.0 / 9.0))]);
     setup.config["plugin_configs"]["composite"] = json!({"on": true, "layout": layouts[0], "layouts": layouts});
     setup.config["cameras"] = CAMERA_PHONES.iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
-    let changes = Changes { four_cameras: true, links: true, one_picture: true, hotkeys: true, ..Changes::default() };
+    let changes = Changes { four_cameras: Some(4), links: true, one_picture: true, hotkeys: true, ..Changes::default() };
     setup.services = Some(services_with(SceneLink { paired: 9, ..quiet() }, changes));
     setup
 }
@@ -1032,7 +1033,7 @@ fn picture_window(then: impl Fn(&std::rc::Rc<telescope_shell::window::Window>) +
         {"source": CAMERA_PHONES[1].0, "name": CAMERA_PHONES[1].1},
         {"source": CAMERA_PHONES[2].0, "output": 1, "name": CAMERA_PHONES[2].1},
     ]);
-    let changes = Changes { four_cameras: true, links: true, one_picture: true, hotkeys: true, ..Changes::default() };
+    let changes = Changes { four_cameras: Some(4), links: true, one_picture: true, hotkeys: true, ..Changes::default() };
     setup.services = Some(services_with(SceneLink { paired: 4, ..quiet() }, changes));
     setup.then = Some(Box::new(then));
     setup
@@ -1073,6 +1074,28 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
+/// The window with Presets, Sources, Lens outlines and Pop out hidden, or with everything there: while `editing` or not.
+fn edit_buttons(hidden: bool, editing: bool, width: f32) -> Setup {
+    let mut setup = whats_on(&["background", "framing", "microphone"], width, "", false);
+    let before = setup.then.take();
+    if hidden {
+        setup.config["hidden_parts"] = json!(["presets", "connection.sources", "preview.lenses", "preview.pop_out"]);
+    }
+    setup.then = Some(Box::new(move |w| {
+        if let Some(before) = before {
+            before(w);
+        }
+        telescope_shell::scenes::show_picture(w);
+        w.state.borrow_mut().load = Some(Load { percent: 45, limit: Part::Card, parts: vec![PartLoad { part: Part::Card, percent: 45 }] });
+        w.process();
+        if editing {
+            w.edit_buttons();
+        }
+        wait(w, 900);
+    }));
+    setup
+}
+
 /// The window while `effects` are on, with the active cards' "list" or right-click "menu" open, with them "hidden" or beside more "pins", and as with several cameras or not.
 fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, several: bool) -> Setup {
     let mut config = main_window_config(true);
@@ -1104,7 +1127,7 @@ fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, se
             wait(w, 100);
             match open {
                 "list" => { let _ = w.ui.invoke("open-whats-on", &[]); }
-                "hidden" => w.show_active_cards(false),
+                "hidden" => w.hide_part(telescope_core::config::ACTIVE_CARDS, true),
                 "pins" => {
                     let stat = |id: &str, name: &str, icon: &str, value: &str| telescope_core::bar::BarStat::new(&format!("stats.{id}"), name, icon, value);
                     let stats = [stat("cpu", "Processor", "chip", "38%"), stat("memory", "Memory", "memory", "255 MB"), stat("temperature", "Phone temperature", "thermometer", "41.5 °C")];
@@ -1187,6 +1210,19 @@ fn lighter_stream(w: &std::rc::Rc<telescope_shell::window::Window>) {
     let sent = Event::CameraSizeTrimmed { source_id: "phone-1".into(), trimmed: true, width: 1280, height: 720, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow: true };
     start_stream(w, "phone-1", None);
     w.emit(sent);
+    let mut snapshot = example_stats();
+    snapshot.app.balance.on_card = true;
+    w.emit(Event::StatsUpdated { snapshot });
+    wait(w, 600);
+    telescope_shell::scenes::hold_still(w);
+}
+
+/// A phone on slow Wi-Fi whose H.265 encoder ran late, so it gets H.264 for a while.
+fn h265_rests(w: &std::rc::Rc<telescope_shell::window::Window>) {
+    use telescope_core::Event;
+    start_stream(w, "phone-1", None);
+    w.emit(Event::H265Rests { source_id: "phone-1".into(), why: "late".into() });
+    w.emit(Event::PhonePolled { source_id: "phone-1".into(), session: 0, shown: true, state: json!({"h265_helps": true}) });
     let mut snapshot = example_stats();
     snapshot.app.balance.on_card = true;
     w.emit(Event::StatsUpdated { snapshot });
@@ -1647,7 +1683,16 @@ fn first_start(width: f32) -> Setup {
     }
 }
 
-/// The bottom bar of a stream with these parts of the load, or the tooltip of its readout.
+/// The load with these parts, the fullest first.
+fn show_load(w: &std::rc::Rc<telescope_shell::window::Window>, parts: &[(Part, u32)]) {
+    let parts: Vec<PartLoad> = parts.iter().map(|&(part, percent)| PartLoad { part, percent }).collect();
+    let mut snapshot = telescope_core::stats::Snapshot::default();
+    snapshot.app.load = Some(Load { percent: parts[0].percent, limit: parts[0].part, parts });
+    w.emit(telescope_core::event::Event::StatsUpdated { snapshot });
+    w.process();
+}
+
+/// The status bar of a stream with these parts of the load, or the tooltip of its readout.
 fn load_bar(parts: &'static [(Part, u32)], tip: bool) -> Setup {
     let (width, height) = (1300.0, 760.0);
     Setup {
@@ -1658,12 +1703,7 @@ fn load_bar(parts: &'static [(Part, u32)], tip: bool) -> Setup {
             w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
             w.process();
             telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
-            let parts: Vec<PartLoad> = parts.iter().map(|&(part, percent)| PartLoad { part, percent }).collect();
-            let load = Load { percent: parts[0].percent, limit: parts[0].part, parts };
-            let mut snapshot = telescope_core::stats::Snapshot::default();
-            snapshot.app.load = Some(load);
-            w.emit(telescope_core::event::Event::StatsUpdated { snapshot });
-            w.process();
+            show_load(w, parts);
             wait(w, 400);
         })),
         ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), width, height)
@@ -1767,13 +1807,26 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
-        // The active cards in the bottom bar: with names, the list with several cameras, the menu that hides them, the bar without them and with more stats, and what is left in a narrow window
+        // The active cards in the status bar: with names, the list with several cameras, the menu that hides them, the bar without them and with more stats, and what is left in a narrow window
         Scene::new("main-whats-on", || whats_on(&["background", "framing", "microphone"], 1380.0, "", false)),
         Scene::new("main-whats-on-menu", || whats_on(&["background", "framing", "microphone"], 1380.0, "menu", false)),
         Scene::new("main-whats-on-pins", || whats_on(&["background", "framing", "microphone"], 1100.0, "pins", false)),
         Scene::new("main-whats-on-hidden", || whats_on(&["background", "framing", "microphone"], 1380.0, "hidden", false)),
         Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, "list", true)),
         Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, "", false)),
+        Scene::new("main-edit-buttons", || edit_buttons(true, true, 1380.0)),
+        Scene::new("main-edit-buttons-narrow", || edit_buttons(true, true, 760.0)),
+        Scene::new("main-edit-buttons-done", || edit_buttons(true, false, 1380.0)),
+        Scene::new("main-edit-buttons-before", || edit_buttons(false, false, 1380.0)),
+        Scene::new("main-edit-buttons-done-narrow", || edit_buttons(true, false, 760.0)),
+        Scene::new("main-edit-buttons-large", || {
+            let mut setup = edit_buttons(true, true, 620.0);
+            setup.config["plugin_configs"]["setup"] = json!({"appearance": {"text": "large"}});
+            setup
+        }),
+        Scene::new("main-edit-buttons-light", || with_look(edit_buttons(true, true, 1380.0), "light")),
+        Scene::new("main-edit-buttons-classic", || with_look(edit_buttons(true, true, 1380.0), "classic")),
+        Scene::new("main-edit-buttons-oled", || with_look(edit_buttons(true, true, 1380.0), "oled")),
         // translation_scenes_window.banner_plugins_off*: built-ins switched off in Plugins
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),
@@ -1813,7 +1866,7 @@ pub fn all() -> Vec<Scene> {
         Scene::new("banner-slow-decoder", || Setup {
             then: Some(Box::new(|w| {
                 use telescope_setup::adjustments::{behind_issue, SlowPart};
-                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true }, None, None, &[]));
+                telescope_shell::scenes::show_banner(w, "falling_behind", behind_issue(SlowPart::Decoder { card_off: true, h265: false }, None, None, &[]));
                 wait(w, 600);
                 telescope_shell::scenes::hold_still(w);
             })),
@@ -1827,6 +1880,15 @@ pub fn all() -> Vec<Scene> {
         Scene::new("lighter-stream-list", || Setup {
             then: Some(Box::new(|w| {
                 lighter_stream(w);
+                assert!(telescope_shell::scenes::click(w, &tr("Adjusting · {n}").field("n", 1), (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
+                wait(w, 600);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes { all: true, ..Changes::default() })), main_window_config(true), WIDTH_THREE_COL, 900.0)
+        }),
+        // A phone that stays in H.264 for a while, with the button that tries H.265 again
+        Scene::new("h265-rests-list", || Setup {
+            then: Some(Box::new(|w| {
+                h265_rests(w);
                 assert!(telescope_shell::scenes::click(w, &tr("Adjusting · {n}").field("n", 1), (WIDTH_THREE_COL, 900.0)), "no Adjusting chip to click");
                 wait(w, 600);
             })),
@@ -1899,7 +1961,7 @@ pub fn all() -> Vec<Scene> {
                     // A phone from this version, a few seconds into being asked for its own numbers
                     if phone {
                         let state = json!({
-                            "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
+                            "codec": "h264", "h265": true, "phone_fps": 30, "camera_fps": 29.6, "battery_temp_c": 41.5, "wifi_band": "5", "wifi_rssi": -61, "wifi_mbps": 780,
                             "heat_fps": 24, "stats": {"encode_ms": 9.2, "encode_max_ms": 16.5, "queue_ms": 4.0, "encoder_fps": 29.4, "thermal": 3, "thermal_headroom": 0.97}
                         });
                         w.state.borrow_mut().bus.emit(telescope_core::Event::PhoneStateUpdated { state });
@@ -1920,11 +1982,11 @@ pub fn all() -> Vec<Scene> {
     }
     // The controls an AI app changes get an outline for a moment
     scenes.push(Scene::new("mcp-outline", || mcp_scene(Mcp::Changing, Page::Card { plugin: "colour_grading".into() }, CARD_WIDTH)));
-    // The footer says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
+    // The status bar says why a shortcut did nothing: idle, beside a stream's pins, and in the narrowest window
     for (id, live, size) in [("refused-key", false, (1300.0, 760.0)), ("refused-key-live", true, (1300.0, 760.0)), ("refused-key-small", true, SMALLEST)] {
         scenes.push(Scene::new(id, move || refused_key(live, size)));
     }
-    // The load in the bottom bar, with room left and past its limit, and what its tooltip lists
+    // The load in the status bar, with room left and past its limit, and what its tooltip lists
     const ROOM: &[(Part, u32)] = &[(Part::Connection, 45), (Part::Card, 22), (Part::Processor, 9), (Part::Memory, 2)];
     const LATE: &[(Part, u32)] = &[(Part::Connection, 118), (Part::Card, 22), (Part::Processor, 9), (Part::Memory, 2)];
     for (id, parts, tip) in [("load", ROOM, false), ("load-late", LATE, false), ("load-tip", ROOM, true), ("load-late-tip", LATE, true)] {
@@ -1980,6 +2042,45 @@ pub fn all() -> Vec<Scene> {
                 })),
                 ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
             }
+        }));
+    }
+    // The Camera card for a camera with Telescope's camera API: one with the usual controls, one with some of its own, and one that wants its key
+    let usual = json!({
+        "zoom": {"value": 1.4, "min": 1, "max": 4}, "torch": {"value": false}, "exposureMode": {"value": "manual", "options": ["continuous", "manual"]},
+        "exposureTime": {"value": 0.01, "min": 0.0001, "max": 0.033}, "iso": {"value": 400, "min": 100, "max": 6400},
+        "aperture": {"value": 2.8, "options": [1.8, 2.8, 4, 5.6, 8]}, "exposureCompensation": {"value": 0, "min": -2, "max": 2, "step": 0.5},
+        "whiteBalanceMode": {"value": "manual", "options": ["continuous", "manual"]}, "colorTemperature": {"value": 4800, "min": 2500, "max": 9000},
+        "focusMode": {"value": "continuous", "options": ["continuous", "manual"]}, "focusDistance": {"value": 1.2, "min": 0.1, "max": 10},
+    });
+    let own = json!({
+        "torch": {"value": true}, "aperture": {"value": 4, "min": 1.8, "max": 22},
+        "nightLight": {"value": 40, "min": 0, "max": 100, "unit": "%", "label": "Night light"}, "pan": {"value": -15, "min": -90, "max": 90, "unit": "°"},
+        "resolution": {"value": "1080p", "options": ["1080p", "720p"], "label": "Resolution"}, "wiper": {"value": false, "label": "Wiper"},
+        "heater": {"value": false, "label": "Heater", "disabled": true},
+    });
+    let answered = |controls: serde_json::Value| telescope_streams::network::camera_state(&json!({"telescope": 1, "controls": controls})).expect("a camera");
+    let wants_key = json!({"missing_controls": telescope_core::source::CONTROLS, "needs_key": true, "key_refused": true});
+    let states = [("camera-api", answered(usual)), ("camera-api-own", answered(own)), ("camera-api-key", wants_key)];
+    for (id, state, look) in states.into_iter().flat_map(|(id, state)| [(id.to_string(), state.clone(), "dark"), (format!("{id}-light"), state, "light")]) {
+        scenes.push(Scene::new(id, move || {
+            let mut config = main_window_config(true);
+            config["plugins"] = json!({"on": ["scrcpy"]});
+            let state = state.clone();
+            let setup = Setup {
+                page: Page::Card { plugin: "camera_control".into() },
+                then: Some(Box::new(move |w| {
+                    let whole = state.get("cameras").is_some().then(|| state.clone());
+                    {
+                        let window = w.state.borrow_mut();
+                        window.bus.emit(telescope_core::Event::StreamState { source_id: "scrcpy".into(), state });
+                        window.bus.emit(telescope_core::Event::SourceSelected { source_id: "scrcpy".into() });
+                    }
+                    w.process();
+                    start_stream(w, "scrcpy", whole.as_ref());
+                })),
+                ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
+            };
+            with_look(setup, look)
         }));
     }
     // The Photos card for a DSLR in M mode and for a phone, and with a narrow card (where the tiles wrap)
@@ -2123,7 +2224,7 @@ pub fn all() -> Vec<Scene> {
     ] {
         scenes.push(Scene::new(id, move || picture_editor(did, size)));
     }
-    // The Card order dialog as it opens, after one card moved rail (restart bar up), and with every card on the left rail
+    // The Card order dialog as it opens, after one card moved column (restart bar up), and with every card on the left column
     for (id, how) in [("dialog-card-order", 0), ("dialog-card-order-changed", 1), ("dialog-card-order-one-rail", 2)] {
         scenes.push(Scene::new(id, move || Setup {
             page: Page::Dialog { frame: "DialogFrame".into(), owner: "CardOrderDialog".into() },
@@ -2150,6 +2251,19 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("tiles-four", || tile_row(4, (WIDTH_THREE_COL, 900.0))));
     // Two that stream in a window too small for tall pictures
     scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
+    // Only the first virtual camera is set up, the question about the others over it, over the main window alone, and in the smallest window at the largest text
+    scenes.push(Scene::new("cameras-set-up", || cameras_window(5, 3, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("cameras-set-up-tip", || {
+        let label = format!("Telescope #2, {}", CAMERA_PHONES[1].1);
+        Setup { page: Page::ControlTip { label, from: (40.0, 30.0), size: (560.0, 420.0) }, ..cameras_window(5, 3, (WIDTH_THREE_COL, 900.0)) }
+    }));
+    scenes.push(Scene::new("cameras-set-up-question", || Setup { page: Page::WindowTop, ..cameras_window(6, 3, (WIDTH_THREE_COL, 900.0)) }));
+    scenes.push(Scene::new("slots-question", || Setup { page: Page::WindowTop, ..cameras_window(7, 3, (WIDTH_THREE_COL, 900.0)) }));
+    scenes.push(Scene::new("cameras-set-up-question-narrow", || {
+        let mut setup = Setup { page: Page::WindowTop, ..cameras_window(6, 3, SMALLEST) };
+        setup.config["plugin_configs"]["setup"] = json!({"appearance": {"text": "large", "density": "comfortable", "contrast": true}});
+        setup
+    }));
     // The Plugins tab with a plugin switched off, so its restart bar is up
     scenes.push(Scene::new("settings-plugins-restart", || Setup {
         page: Page::Settings("plugins".into()),
@@ -2158,7 +2272,7 @@ pub fn all() -> Vec<Scene> {
         })),
         ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
     }));
-    // The main window as it starts with a saved custom order: microphone moved from the left rail to the right, the phone card to the left
+    // The main window as it starts with a saved custom order: microphone moved from the left column to the right, the phone card to the left
     for (id, width) in [("main-card-order-wide", WIDTH_THREE_COL), ("main-card-order-medium", WIDTH_TWO_COL), ("main-card-order-narrow", 560.0)] {
         scenes.push(Scene::new(id, move || {
             let mut config = main_window_config(true);
@@ -2493,7 +2607,7 @@ fn setup_clip_scenes(line: &str) -> Result<Vec<Scene>, String> {
     ])
 }
 
-/// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state. A state with "_idle" isn't streaming yet.
+/// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state. A state with "_idle" isn't streaming yet, "_on" has settings by plugin to switch some on and "_size" is the window's.
 fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
     lines.lines().filter(|l| !l.trim().is_empty()).enumerate().map(|(i, line)| {
         let state: Value = serde_json::from_str(line).map_err(|e| format!("the phone's state isn't JSON: {e}"))?;
@@ -2501,8 +2615,20 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
             let (mut config, state) = (main_window_config(true), state.clone());
             config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
             config["plugin_configs"]["onboarding"] = json!({"streamed": true});
+            let on = state["_on"].as_object().cloned().unwrap_or_default();
+            if !on.is_empty() {
+                for (plugin, settings) in &on {
+                    config["plugin_configs"][plugin] = settings.clone();
+                }
+                config["selected_device"] = json!("phone-1");
+                config["devices"] = json!({"phone-1": {"plugin_configs": on}});
+                config = with_plugins_on(config, &on.keys().map(String::as_str).collect::<Vec<_>>());
+            }
+            let changes = Changes { vcam_ready: true, every_card: !on.is_empty(), all: !on.is_empty(), ..Changes::default() };
+            let size = |i: usize, usual: f32| state["_size"][i].as_f64().map_or(usual, |v| v as f32);
+            let (width, height) = (size(0, 1640.0), size(1, 740.0));
             let link = SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, ..SceneLink::default() };
-            Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
+            Setup { page: Page::WindowTop, every_optional: on.is_empty(), then: Some(Box::new(move |w| {
                 telescope_shell::scenes::hold_still(w);
                 w.emit(telescope_core::event::Event::PhonesChanged { count: 1 });
                 if state.get("_idle").is_some() {
@@ -2513,18 +2639,24 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
                 w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
                 w.process();
                 telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
-            })), ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, 1640.0, 740.0) }
+                if state["_on"].is_object() {
+                    show_load(w, &[(Part::Connection, 45), (Part::Card, 22), (Part::Processor, 9), (Part::Memory, 2)]);
+                }
+            })), ..Setup::window(Some(services_with(link, changes)), config, width, height) }
         }))
     }).collect()
 }
 
-/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired").
+/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired"). TELESCOPE_START_LOOK picks the start animation.
 fn starts() -> Vec<Scene> {
     let start = |id: &'static str, phone: bool| Scene::new(id, move || {
         SITE_PHONE.store(true, std::sync::atomic::Ordering::Relaxed);
         let mut config = main_window_config(phone);
         config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
         config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+        if let Ok(look) = std::env::var("TELESCOPE_START_LOOK") {
+            config["plugin_configs"]["setup"]["appearance"]["start"] = json!(look);
+        }
         if phone {
             config["plugin_configs"]["connection"]["phones"][0]["name"] = json!(site_phone_name());
             config["plugin_configs"]["onboarding"] = json!({"streamed": true});
@@ -2559,12 +2691,12 @@ fn start_cue(step: &str) {
             "2" => status("Phone's camera is opening... ({seconds}s)"),
             "3" => status("Connecting..."),
             "slow" => {
-                w.set_card_property("preview", "card", "start-text", &json!(tr("Waiting for the phone's camera... ({seconds}s)").field("seconds", "9")));
+                w.set_card_property("preview", "card", "start-text", &json!(tr("Camera is opening")));
             }
             "failed" => {
                 w.show_idle_button();
                 status("Not streaming");
-                w.set_card_property("preview", "card", "start-text", &json!(tr("Couldn't start the phone's camera")));
+                w.set_card_property("preview", "card", "start-text", &json!(tr("Couldn't start streaming")));
             }
             "stopped" => {
                 w.show_idle_button();
@@ -2662,7 +2794,7 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
 
 /// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5), --controls to write where
 /// each picture's controls are next to it, and --width N to draw the scenes that are a whole window at another width; or
-/// --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
+/// --hidden to put each window away and back and compare it (check_hidden); or --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
     if words.first().map(String::as_str) == Some("--list") {
         println!("{}", list());
@@ -2691,13 +2823,15 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut width) = (Vec::new(), Vec::new(), false, false, false, None);
+    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut hidden, mut width) = (Vec::new(), Vec::new(), false, false, false, false, None);
     let mut rest = words[1..].iter();
     while let Some(w) = rest.next() {
         if w == "--controls" {
             controls = true;
         } else if w == "--check" {
             check = true;
+        } else if w == "--hidden" {
+            hidden = true;
         } else if w == "--width" {
             width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
         } else if w == "--scale" {
@@ -2725,12 +2859,40 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if check {
         return check_scenes(&scenes, std::path::Path::new(out));
     }
+    if hidden {
+        return check_hidden(&scenes, std::path::Path::new(out));
+    }
     let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
     println!("{n} pictures in {out}");
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
+}
+
+/// `scenes OUT --hidden`: what isn't as it was once a scene's window was put away and built again, with both pictures in OUT.
+fn check_hidden(scenes: &[Scene], out: &std::path::Path) -> Result<(), String> {
+    use telescope_shell::scenes::Hidden;
+    let (mut same, mut stays, mut wrong) = (0, 0, 0);
+    for (id, found) in telescope_shell::scenes::check_hidden(scenes, out)? {
+        match found {
+            Ok(Hidden::Same) => same += 1,
+            Ok(Hidden::Stays(why)) => {
+                println!("{id} isn't put away: {why}");
+                stays += 1;
+            }
+            Ok(Hidden::Changed(what)) => {
+                println!("{id} CHANGED: {}", what.join("; "));
+                wrong += 1;
+            }
+            Err(why) => {
+                println!("{id} FAILED: {why}");
+                wrong += 1;
+            }
+        }
+    }
+    println!("{same} came back the same, {stays} aren't put away in that state, {wrong} changed or failed");
+    if wrong == 0 { Ok(()) } else { Err(format!("{wrong} scenes don't come back as they were")) }
 }
 
 /// `scenes OUT --check`: what is wrong in each scene for someone who can't see it or can't use a mouse, and OUT/<id>.txt with what Tab stops at.
@@ -3324,7 +3486,8 @@ mod tests {
             .map(|_| {
                 ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
                 ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.clone() });
-                slint::platform::update_timers_and_animations();
+                // The page glides to what a key reached, and a fast computer presses the next one before it's there
+                telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
                 read()
             })
             .collect()

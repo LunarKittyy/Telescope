@@ -214,6 +214,10 @@ impl FakeLink {
         let phone = PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: vec!["10.0.0.2".into()], active_ip: None, cert_sha256: String::new() };
         self.phones.lock().unwrap().push(phone);
     }
+    pub fn unpair(&self, id: &str) {
+        self.phones.lock().unwrap().retain(|p| p.id != id);
+    }
+
     pub fn rename(&self, id: &str, name: &str) {
         self.phones.lock().unwrap().iter_mut().filter(|p| p.id == id).for_each(|p| p.name = name.into());
     }
@@ -325,7 +329,7 @@ impl Link for FakeLink {
         Ok(Box::new(Session { route: route.clone(), url, controls: self.control(&phone.id), released }))
     }
     fn ensure_streaming(&self, phone: &PairedPhone, _route: &RouteSpec, opening: Option<StreamRequest>, after_stop: bool,
-                        progress: &dyn Fn(&str)) -> Result<(), String> {
+                        progress: &dyn Fn(&str, bool)) -> Result<(), String> {
         if let Some(opening) = opening {
             self.openings.lock().unwrap().push((phone.id.clone(), opening, after_stop));
         }
@@ -336,7 +340,7 @@ impl Link for FakeLink {
         }
         drop(held);
         for text in self.progress.lock().unwrap().iter() {
-            progress(text);
+            progress(text, false);
         }
         while self.hold_after_progress.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(1));
@@ -643,6 +647,7 @@ impl Plugin for Listener {
             Event::StillBusyChanged { source_id, busy } => note(&self.heard, format!("{} busy {source_id} {busy}", self.name)),
             Event::RequestProgress { data, .. } if data["state"] == "late" => note(&self.heard, format!("{} late {}", self.name, data["files"])),
             Event::StillSaved { source_id, paths } => note(&self.heard, format!("{} saved {source_id} {paths:?}", self.name)),
+            Event::H265Rests { why, .. } => note(&self.heard, format!("{} rests {why}", self.name)),
             Event::StillCapsChanged { source_id } => note(&self.heard, format!("{} caps {source_id}", self.name)),
             _ => {}
         }
@@ -651,6 +656,8 @@ impl Plugin for Listener {
 
 #[derive(Default)]
 pub struct Cameras {
+    /// This system has no virtual cameras at all, as on a Mac.
+    pub none: AtomicBool,
     pub asked: Mutex<Vec<SetupAction>>,
     /// Slots set up, past the usual one.
     pub extras: AtomicU32,
@@ -665,6 +672,9 @@ pub struct Cameras {
 }
 
 impl Outputs for Cameras {
+    fn available(&self) -> bool {
+        !self.none.load(Ordering::SeqCst)
+    }
     fn setup_status(&self) -> SetupStatus {
         SetupStatus { ready: !self.gone.load(Ordering::SeqCst), ..SetupStatus::default() }
     }
@@ -744,8 +754,16 @@ impl Drop for Rig {
         // Threads asking these phones about their state stop now, not on the next test's window
         // A test that panicked may have poisoned the lock, and a second panic here would abort the whole run
         self.link.controls.lock().unwrap_or_else(|e| e.into_inner()).values().for_each(|c| c.close());
+        // Streams with real workers and the tiles' pictures end as they do when Telescope closes. A process that ends under a thread that draws can
+        // crash in the graphics driver
+        if !std::thread::panicking() {
+            self.w.shut_down();
+        }
         window::forget();
         offscreen::drop_jobs();
+        if !std::thread::panicking() {
+            telescope_core::busy::CARD.wait(Duration::from_secs(30));
+        }
     }
 }
 
@@ -785,6 +803,12 @@ impl Rig {
     pub fn seeded(name: &str, config: Value, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>) -> Rig {
         SEED.with(|s| *s.borrow_mut() = Some(config));
         Rig::built(name, false, plugins)
+    }
+
+    /// As seeded, with a tray.
+    pub fn seeded_with_tray(name: &str, config: Value, plugins: impl FnOnce(&Arc<FakeLink>, &Log) -> Vec<Box<dyn Plugin>>) -> Rig {
+        SEED.with(|s| *s.borrow_mut() = Some(config));
+        Rig::built(name, true, plugins)
     }
 
     /// As new, with a tray.
@@ -871,6 +895,28 @@ impl Rig {
     pub fn skip(&self, ms: u64) {
         offscreen::skip(Duration::from_millis(ms));
         self.pump();
+    }
+
+    /// Moves the clock on by one frame of many. Unlike skip() it doesn't stop to let threads get on, which takes 15 ms of real time for each.
+    pub fn tick(&self, ms: u64) {
+        offscreen::skip(Duration::from_millis(ms));
+    }
+
+    /// Rests the pointer on what a screen reader calls `label`, and gives whether a tooltip came up.
+    pub fn tip_over(&self, label: &str) -> bool {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::ComponentHandle as _;
+        let over = ElementHandle::find_by_accessible_label(&self.w.ui, label).next().unwrap_or_else(|| panic!("no {label}"));
+        let (at, size) = (over.absolute_position(), over.size());
+        let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        self.w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        for _ in 0..30 {
+            self.skip(100);
+            if ElementHandle::find_by_element_id(&self.w.ui, "TipBody::words").count() > 0 {
+                return true;
+            }
+        }
+        false
     }
 
     /// A plugin offers this source.

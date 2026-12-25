@@ -2,12 +2,7 @@
 
 The next release follows 5.4.1. Ticked here means merged and not released yet. Everything ticked is in the nightly builds.
 
-- [ ] [Stills as raw YUV](#stills-as-raw-yuv)
 - [ ] [Doing the picture work on the GPU](#doing-the-picture-work-on-the-gpu)
-
-## Stills as raw YUV
-
-The camera probe is out in the phone's developer settings. It writes a report of what the phone's camera supports (long exposures, burst rates, full-size YUV). The report decides whether a burst of stills could go as raw YUV rather than JPEG, with no compression and nothing to decode. That is a protocol change and gets its own design first. Nothing is built yet.
 
 ## Doing the picture work on the GPU
 

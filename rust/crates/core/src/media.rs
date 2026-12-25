@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 pub enum Codec {
     /// Annex-B H.264, in chunks that needn't line up with access units.
     H264,
+    /// Annex-B H.265, framed as H.264 is (network streams and Mobcam).
+    H265,
     /// One JPEG per packet (Heavy streams).
     Mjpeg,
     /// One VP8 frame per packet (the Browser camera, from a browser that has no H.264).
@@ -51,6 +53,7 @@ pub trait FeedStopper: Send + Sync {
 pub struct OpenStop {
     state: Arc<std::sync::Mutex<(bool, Option<Box<dyn Fn() + Send>>)>>,
     waiting: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    needed: Option<Arc<dyn Fn(&str) + Send + Sync>>,
 }
 
 impl OpenStop {
@@ -62,6 +65,19 @@ impl OpenStop {
     pub fn report_waiting(&self, text: &str) {
         if let Some(report) = &self.waiting {
             report(text);
+        }
+    }
+
+    /// The same with a report for what only the person can do.
+    pub fn with_needed(self, report: impl Fn(&str) + Send + Sync + 'static) -> Self {
+        Self { needed: Some(Arc::new(report)), ..self }
+    }
+
+    /// Report that opening waits for the person, like for a key.
+    pub fn report_needed(&self, text: &str) {
+        match &self.needed {
+            Some(report) => report(text),
+            None => self.report_waiting(text),
         }
     }
 
@@ -112,9 +128,10 @@ pub trait VideoFeed: Send {
         None
     }
     /// Whether this data (as read() gave it) lets decoding start afresh, for the reader that drops a stale backlog up to one.
-    /// Annex-B H.264 by default: an IDR slice or a sequence parameter set in it (the phone sends one just ahead of an IDR, as a write of its own over TCP).
+    /// Our phone's Light by default: an IDR slice or a sequence parameter set in H.264 (the phone sends one just ahead of an IDR, as a write of its own over TCP),
+    /// a video parameter set in H.265.
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        crate::h264::has_idr_or_sps(data)
+        crate::h264::has_idr_or_sps(data) || crate::h264::has_h265_vps(data)
     }
     /// Whether each packet read is a whole picture (or a unit the decoder can start at), so a reader may drop whole packets to catch up.
     /// A byte stream cut into chunks (TCP's H.264) isn't, so the reader cuts it into pictures itself.
@@ -149,6 +166,31 @@ pub struct Decoded {
     pub count: u32,
 }
 
+/// Why a phone's H.265 is given up on this computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum H265Trouble {
+    /// The graphics card doesn't decode it (any more), so the processor would have to.
+    Card,
+    /// The card got stuck and decodes nothing more this run, which isn't the phone's doing.
+    CardStuck,
+    /// The card decodes it more slowly than it comes.
+    TooSlow,
+    /// It says it may hold pictures back, or isn't 8-bit.
+    Setup,
+}
+
+/// What the graphics card makes of H.265.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum H265Card {
+    /// There's none that decodes it, or it got stuck this run.
+    #[default]
+    No,
+    /// It can, but went wrong at it this run: only when someone asks for another try (h265_again).
+    Failed,
+    Yes,
+}
+
 /// Encoded audio to 48 kHz mono s16le, the PCM the phone's /v1/audio sends.
 pub trait AudioDecoder: Send {
     /// One packet's samples; empty when it doesn't decode.
@@ -159,9 +201,18 @@ pub trait Decoder: Send {
     fn decode(&mut self, packet: &Packet) -> Decoded;
     /// Whether it really ended up on the graphics card.
     fn hardware(&self) -> bool;
+    /// Whether it reads H.265, which costs the processor more than H.264.
+    fn h265(&self) -> bool {
+        false
+    }
     /// For a decoder that may change horses mid-stream: ask gets the stream a keyframe, so a new decoder has something to start from.
     fn on_keyframe_needed(&mut self, ask: Box<dyn Fn() + Send>) {
         let _ = ask;
+    }
+    /// For our phone's stream, which goes from H.264 to H.265 and back while it runs: tell hears once each time H.265 doesn't go well here,
+    /// so the phone is asked for H.264. The decoder keeps the picture going meanwhile.
+    fn on_h265_trouble(&mut self, tell: Box<dyn Fn(H265Trouble) + Send>) {
+        let _ = tell;
     }
     /// Where the frame rate the stream is meant to run at goes, for a decoder that hands over to software when the card can't keep up.
     /// The stream sets it when it opens and whenever the rate changes.
@@ -248,6 +299,8 @@ pub enum Container {
     Matroska,
     /// Bare H.264 in Annex B.
     H264,
+    /// Bare H.265 in Annex B.
+    H265,
 }
 
 /// A stretch of downloaded video that reads as one file.
@@ -295,7 +348,7 @@ pub struct ByteStream {
 pub enum NetworkError {
     /// The open was stopped from this side.
     Stopped,
-    /// The stream carries video that isn't H.264; the codec's name.
+    /// The stream carries video Telescope doesn't take; the codec's name.
     Unsupported(String),
     /// The stream carries sound or data and no video.
     NoVideo,
@@ -417,18 +470,24 @@ pub trait Media: Send + Sync {
     fn decoding_status(&self) -> DecodingStatus {
         DecodingStatus::default()
     }
+    /// Whether the graphics card decodes H.265, found out once by giving it a small picture. Blocking the first time.
+    fn h265_on_card(&self) -> H265Card {
+        H265Card::No
+    }
+    /// Someone asked for H.265 again: a card that failed at it this run may be used for it once more.
+    fn h265_again(&self) {}
     /// A picture file's bytes (PNG, JPEG, WebP or BMP) as an RGBA frame, for the pictures plugins put behind the person.
     fn decode_picture(&self, bytes: &[u8]) -> Result<Frame, String> {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
     }
-    /// The H.264 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
-    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    /// The H.264 or H.265 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
     /// The same for video the source downloads itself.
-    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
@@ -689,12 +748,16 @@ pub trait FramePipeline: Send {
     fn hiding(&self, _ctx: &dyn FrameContext) -> Vec<(String, crate::frame::FrameStage)> {
         Vec::new()
     }
-    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result.
-    fn shows_others(&self, _source_id: &str) -> bool {
+    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result. That is decided here for the frame, and kept to.
+    fn shows_others(&mut self, _source_id: &str) -> bool {
         false
     }
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.
     fn forget_history(&mut self) {}
+    /// True once after pictures stopped being worked on in memory a while ago: what that freed can go back to the system.
+    fn take_freed(&mut self) -> bool {
+        false
+    }
     /// Where to count what each step costs while the stats ask for it (Timers::on); a pipeline that can't just doesn't.
     fn set_stats(&mut self, _stats: Arc<crate::stats::SourceStats>) {}
     /// Set while the first step to run does it on the graphics card: the only frames a decoder may leave on the card are the ones this wants.
@@ -867,6 +930,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// The processor decodes H.265, which takes it more work than H.264.
+    #[serde(default)]
+    pub h265_on_processor: bool,
     /// Where a card decoder's pictures go, like "stay on the card" or "are copied through memory (why)", or None with no card decoding.
     #[serde(default)]
     pub decoded_pictures: Option<String>,
