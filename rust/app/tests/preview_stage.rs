@@ -70,18 +70,10 @@ fn stage(name: &str) -> Stage {
     Stage { r, heard }
 }
 
-fn on_air_capped(name: &str) -> Stage {
+fn on_air(name: &str) -> Stage {
     let s = stage(name);
     s.r.start();
     s.r.worker(0).says("ok", "Streaming");
-    s.r.pump();
-    s
-}
-
-/// On air with Smooth on: these tests come from Python's, which paints every frame.
-fn on_air(name: &str) -> Stage {
-    let s = on_air_capped(name);
-    assert!(s.r.w.call_ui("preview", "card", "smooth-clicked"));
     s.r.pump();
     s
 }
@@ -536,7 +528,7 @@ fn a_popout_skips_hidden_frames_and_paints_the_latest_when_restored() {
 // The frame the stream stalled on may be one the card skipped: a resize still paints it
 #[test]
 fn a_stalled_stream_whose_last_frame_was_skipped_is_painted_at_the_new_size() {
-    let s = on_air_capped("stage-stalled-skipped");
+    let s = on_air("stage-stalled-skipped");
     s.show(0, grey(1920, 1080));
     let first = s.image_size();
     s.show(0, grey(1920, 1080));
@@ -958,35 +950,33 @@ fn second_popout_request_reuses_visible_window() {
 }
 
 #[test]
-fn the_card_paints_every_second_frame_but_all_of_them_reach_the_slot() {
-    let s = on_air_capped("stage-half");
+fn every_frame_is_painted_until_the_computer_is_behind_and_all_of_them_reach_the_slot() {
+    let s = on_air("stage-every");
+    let paced = |every: f64| s.r.w.ui.set_property(&s.name("sparse"), SValue::Number(every)).unwrap();
     s.show(0, blue(32, 18));
-    assert_eq!(s.image_size(), (32, 18), "the first one shows at once");
+    assert_eq!(s.image_size(), (32, 18));
     s.show(0, grey(64, 36));
-    assert_eq!(s.image_size(), (32, 18), "the second is skipped");
-    assert_eq!(s.r.worker(0).slot().latest().map(|(f, _)| f.width), Some(64), "only by the card");
-    s.r.w.paint_preview();
-    assert_eq!(s.image_size(), (32, 18), "and stays skipped however often the timer looks");
-    s.show(0, blue(48, 27));
-    assert_eq!(s.image_size(), (48, 27), "the third shows");
-
-    assert!(s.r.w.call_ui("preview", "card", "smooth-clicked"));
-    s.r.pump();
-    assert!(s.on("smooth-on"));
-    s.show(0, grey(64, 36));
-    assert_eq!(s.image_size(), (64, 36), "Smooth shows every frame");
+    assert_eq!(s.image_size(), (64, 36));
     s.show(0, blue(32, 18));
     assert_eq!(s.image_size(), (32, 18));
 
-    assert!(s.r.w.call_ui("preview", "card", "smooth-clicked"));
-    s.r.pump();
+    paced(2.0);
     s.show(0, grey(64, 36));
-    assert_eq!(s.image_size(), (32, 18), "and off again halves them again");
+    assert_eq!(s.image_size(), (32, 18), "left out");
+    assert_eq!(s.r.worker(0).slot().latest().map(|(f, _)| f.width), Some(64), "only by the preview");
+    s.r.w.paint_preview();
+    assert_eq!(s.image_size(), (32, 18), "and stays left out however often the timer looks");
+    s.show(0, blue(48, 27));
+    assert_eq!(s.image_size(), (48, 27), "the next one shows");
+
+    paced(0.0);
+    s.show(0, grey(64, 36));
+    assert_eq!(s.image_size(), (64, 36), "every one again at once");
 }
 
 #[test]
-fn the_pop_out_shows_every_frame_with_smooth_off() {
-    let s = on_air_capped("stage-popout-every");
+fn the_pop_out_shows_every_frame() {
+    let s = on_air("stage-popout-every");
     let p = s.pop_out();
     p.window().set_size(slint::PhysicalSize::new(160, 90));
     let blue_shown = || {
@@ -1199,7 +1189,7 @@ fn the_fallback_painter_never_holds_the_window_up_and_the_picture_lands_when_it_
 
 #[test]
 fn the_fallback_painter_still_paints_again_for_a_resize_and_a_stream_switch() {
-    let s = on_air_capped("stage-threaded-resize");
+    let s = on_air("stage-threaded-resize");
     threaded(&s);
     s.show(0, grey(1920, 1080));
     s.r.until("the picture lands", |_| s.has_frame());

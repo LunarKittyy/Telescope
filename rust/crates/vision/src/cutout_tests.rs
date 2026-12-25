@@ -447,6 +447,7 @@ fn runs_at(level: u8) -> [usize; 3] {
     wait(|| v.cutout_state() == READY);
     v.inner.effort.set_floor(level);
     v.want_people("x", true);
+    v.stream("a").people.lock().unwrap().looks = FIRST_LOOKS;
     v.inner.hold_people.store(true, Ordering::SeqCst);
     v.fake_clock();
     let still = Rgb::filled(160, 90, 80);

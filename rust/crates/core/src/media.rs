@@ -161,6 +161,10 @@ pub trait Decoder: Send {
     fn decode(&mut self, packet: &Packet) -> Decoded;
     /// Whether it really ended up on the graphics card.
     fn hardware(&self) -> bool;
+    /// Whether it reads H.265, which costs the processor more than H.264.
+    fn h265(&self) -> bool {
+        false
+    }
     /// For a decoder that may change horses mid-stream: ask gets the stream a keyframe, so a new decoder has something to start from.
     fn on_keyframe_needed(&mut self, ask: Box<dyn Fn() + Send>) {
         let _ = ask;

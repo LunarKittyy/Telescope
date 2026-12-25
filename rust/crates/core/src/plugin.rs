@@ -72,6 +72,9 @@ pub struct PluginInfo {
     pub presets_for_all: bool,
     /// Each phone (or other source) gets its own copy of its settings.
     pub device_local: bool,
+    /// Its card isn't about the picked camera alone, and what it does to all of them (in English): the tooltip of the "All cameras" tag the card
+    /// has while several stream. The list of what's on keeps it apart. Empty for a card about one camera.
+    pub all_cameras: String,
     #[serde(deserialize_with = "stage_or_effects")]
     pub frame_stage: FrameStage,
     /// With several streams, hear about the one the panels show (false: the main one, like the mic).
@@ -117,6 +120,7 @@ impl Default for PluginInfo {
             in_presets: false,
             presets_for_all: false,
             device_local: false,
+            all_cameras: String::new(),
             frame_stage: FrameStage::Effects,
             follows_focus: true,
             header_side: "left".into(),
@@ -135,6 +139,32 @@ pub struct StreamInfo {
     /// (what Python's ctrl object tells apart).
     #[serde(default)]
     pub session: u64,
+}
+
+/// Whether what a plugin does is on for the shown camera, as the bar's list of what's on shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Switched {
+    pub on: bool,
+    /// Which of its looks it is ("Blur"), already translated, or empty.
+    pub detail: String,
+    /// What it's set to while it's on, for `set_switched_on` to go back to. Null when on is all there is to it.
+    pub setting: Value,
+}
+
+impl Switched {
+    pub fn new(on: bool, detail: &str) -> Switched {
+        Switched { on, detail: detail.into(), setting: Value::Null }
+    }
+
+    pub fn set_to(self, setting: Value) -> Switched {
+        Switched { setting, ..self }
+    }
+}
+
+impl From<bool> for Switched {
+    fn from(on: bool) -> Switched {
+        Switched::new(on, "")
+    }
 }
 
 /// A set_config that couldn't take what it was given; the host then loads what fields it can (load_config_tolerantly).
@@ -184,6 +214,26 @@ pub trait Plugin: Send {
         self.card_controls().and_then(Controls::card)
     }
     fn header_widget(&mut self) -> Option<UiSpec> {
+        None
+    }
+    /// The picture it makes of several cameras, which the Cameras window offers for the first virtual camera. Asked for once, after card().
+    fn joined_picture(&mut self) -> Option<crate::joined::PictureSpec> {
+        None
+    }
+    /// For the list of what's on in the bottom bar: on when it changes the picture or the sound now, or acts by itself. Read after the plugin was
+    /// called, so it only looks at fields. None keeps it out of the list, and app/tests/whats_on.rs wants the reason for a built-in one with a card.
+    fn switched_on(&self) -> Option<Switched> {
+        self.card_controls().and_then(Controls::header_switch).map(Switched::from)
+    }
+    /// Its switch in that list. `was` is the `Switched::setting` it had when it was last on, whoever switched it off: on again, everything is as it was.
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
+        if let Some(key) = self.card_controls_mut().and_then(|c| c.set_header_switch(host, on)) {
+            self.on_control(host, &key);
+        }
+    }
+    /// How the Cameras window names this plugin where a camera with no virtual camera can go. Asked for once, after card(). A person's click there
+    /// is the UiEvent joined::SEND of the ui joined::SENDER, with the source's id, its name and whether to send it (Host::sends_streams answers).
+    fn stream_sender(&mut self) -> Option<crate::joined::StreamSender> {
         None
     }
     /// Asked for once when the settings window first opens.

@@ -203,8 +203,9 @@ pub struct FakeLink {
     pub held_moves: Mutex<std::collections::VecDeque<std::sync::mpsc::Receiver<bool>>>,
     /// The real Connection's pick, in a test that has one.
     pub picks: Mutex<Option<Box<dyn Fn() -> Option<String> + Send>>>,
-    /// Names given in the Sources tab, and the sources its eye hides.
+    /// Names and colours given in the Sources tab, and the sources its eye hides.
     pub given_names: Mutex<BTreeMap<String, String>>,
+    pub given_colours: Mutex<BTreeMap<String, String>>,
     pub hidden: Mutex<Vec<String>>,
 }
 
@@ -212,6 +213,9 @@ impl FakeLink {
     pub fn pair(&self, id: &str, name: &str) {
         let phone = PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: vec!["10.0.0.2".into()], active_ip: None, cert_sha256: String::new() };
         self.phones.lock().unwrap().push(phone);
+    }
+    pub fn rename(&self, id: &str, name: &str) {
+        self.phones.lock().unwrap().iter_mut().filter(|p| p.id == id).for_each(|p| p.name = name.into());
     }
 
     pub fn hold_wakes(&self, held: bool) {
@@ -288,6 +292,9 @@ impl Link for FakeLink {
     }
     fn source_name(&self, source_id: &str) -> Option<String> {
         self.given_names.lock().unwrap().get(source_id).cloned()
+    }
+    fn source_colour(&self, source_id: &str) -> Option<String> {
+        self.given_colours.lock().unwrap().get(source_id).cloned()
     }
     fn source_hidden(&self, source_id: &str) -> bool {
         self.hidden.lock().unwrap().iter().any(|h| h == source_id)

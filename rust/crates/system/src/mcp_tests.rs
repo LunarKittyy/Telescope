@@ -845,6 +845,13 @@ fn the_log_keeps_the_last_thirty_and_only_in_memory() {
 }
 
 #[test]
+fn a_zero_with_a_minus_reads_as_zero_in_the_log() {
+    let mut r = Rig::new();
+    r.ask("set", json!({"changes": {"grading.contrast": -0.0}})).unwrap();
+    assert_eq!(r.plugin.log()[0].text, "Set Contrast to 0.0");
+}
+
+#[test]
 fn a_long_list_of_settings_is_cut_short_in_the_log() {
     let mut r = Rig::new();
     r.ask("get", json!({"ids": ["grading.on", "grading.contrast", "grading.masters.gain", "grading.mode"]})).unwrap();
@@ -1492,6 +1499,19 @@ fn an_edit_that_lands_on_the_ais_value_before_a_restart_is_not_undone_after_it()
     let mut after = restarted(&r);
     after.plugin.undo_all(&mut after.host);
     assert_eq!(after.config()["contrast"], json!(1.4), "the person's last choice stays");
+}
+
+#[test]
+fn an_edit_noticed_after_the_save_is_saved_too() {
+    let mut r = Rig::new();
+    let saves = |r: &Rig| r.host.calls.iter().filter(|c| *c == "schedule_save").count();
+    set_contrast(&mut r, 0, 1.4);
+    by_hand(&mut r, 1.7);
+    let before = saves(&r);
+    r.plugin.on_event(&mut r.host, &Event::SettingsSaved);
+    assert_eq!(saves(&r), before + 1);
+    r.plugin.on_event(&mut r.host, &Event::SettingsSaved);
+    assert_eq!(saves(&r), before + 1, "once is enough");
 }
 
 #[test]

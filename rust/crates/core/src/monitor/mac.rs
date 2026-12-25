@@ -31,13 +31,15 @@ impl Reader {
         let mut sample = Sample {
             cpu: cpu_times(),
             own_ticks: self.task(self.me).map(|(_, micros)| micros),
-            memory_total_mb: crate::machine::total_memory_bytes().unwrap_or(0) >> 20,
             on_battery: crate::machine::on_battery(),
             power_saver: power_saver(),
             procs: self.processes(),
             ..Sample::default()
         };
-        sample.memory_available_mb = available_memory().map(|bytes| (bytes >> 20).min(sample.memory_total_mb));
+        if let Some((total, available)) = memory_mb() {
+            sample.memory_total_mb = total;
+            sample.memory_available_mb = available;
+        }
         sample
     }
 
@@ -121,6 +123,12 @@ fn cpu_times() -> Option<CpuTimes> {
     let micros = |state: libc::c_int| u64::from(load.cpu_ticks[state as usize]) * 1_000_000 / per_second;
     let busy = micros(libc::CPU_STATE_USER) + micros(libc::CPU_STATE_SYSTEM) + micros(libc::CPU_STATE_NICE);
     Some(CpuTimes { busy, total: busy + micros(libc::CPU_STATE_IDLE) })
+}
+
+/// All the memory there is and what a program could still get.
+pub(super) fn memory_mb() -> Option<(u64, Option<u64>)> {
+    let total = crate::machine::total_memory_bytes().unwrap_or(0) >> 20;
+    Some((total, available_memory().map(|bytes| (bytes >> 20).min(total))))
 }
 
 /// Memory a program could get without the system pushing something else out: what's free and what's kept but not in use.

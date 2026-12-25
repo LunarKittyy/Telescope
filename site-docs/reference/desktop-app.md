@@ -43,6 +43,15 @@ When Start can't go ahead
 Preview
 : Stops drawing while the window is minimised, in the tray or (on Windows) fully hidden behind another window, such as a game. Apps reading the camera still get every frame.
 
+  {% <upcoming version="5.5.0"> %}
+  Shows every frame. While the computer falls behind it shows every second one, and only if that isn't enough do the effects get lighter.
+  {% </upcoming> %}
+
+{% <upcoming version="5.5.0"> %}
+Active cards
+: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Layout** in Settings shows them again.
+{% </upcoming> %}
+
 ## Resetting {#reset}
 
 Most cards and Settings sections have a Reset button{{ <button_icon name="reset" /> }} in their header. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
@@ -67,6 +76,11 @@ Motion
 
 Tooltips
 : **Tooltip delay** from instant to 1.5 seconds. **Show the next tooltip sooner** cuts the wait for the one after.
+
+{% <upcoming version="5.5.0"> %}
+Plugins button
+: **Plugins** at the top of the window opens the list of cards and features you can add or switch off.
+{% </upcoming> %}
 
 {% <fold title="Folding and reordering cards"> %}
 Click a card's title to fold it and again to open it. Section titles inside a card work too. Folds are the same for every phone and shortcuts still work on folded controls. With the keyboard, Tab reaches the titles and Space or Enter folds them.

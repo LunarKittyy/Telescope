@@ -19,14 +19,18 @@ import java.util.concurrent.CopyOnWriteArraySet
 object Updater {
 
     sealed class State {
+        open val manifest: UpdateManifest? get() = null
+        // The update a tap on the button installs now
+        val installable: UpdateManifest? get() = manifest.takeIf { this is Available || this is Failed }
+
         object Idle : State()
         object Checking : State()
         object UpToDate : State()
         object CheckFailed : State()  // offline, or GitHub didn't answer
-        data class Available(val manifest: UpdateManifest) : State()
-        data class Downloading(val manifest: UpdateManifest, val percent: Int) : State()
-        data class Installing(val manifest: UpdateManifest, val sinceMs: Long = IntervalClock.nowMs()) : State()
-        data class Failed(val message: String, val manifest: UpdateManifest?) : State()
+        data class Available(override val manifest: UpdateManifest) : State()
+        data class Downloading(override val manifest: UpdateManifest, val percent: Int) : State()
+        data class Installing(override val manifest: UpdateManifest, val sinceMs: Long = IntervalClock.nowMs()) : State()
+        data class Failed(val message: String, override val manifest: UpdateManifest?) : State()
     }
 
     private const val PREFS = "updates"
