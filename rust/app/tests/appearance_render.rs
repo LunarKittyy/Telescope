@@ -303,9 +303,13 @@ fn text_fit(ui: &ComponentInstance) -> (Vec<Cut>, Vec<String>) {
     (cut, elided)
 }
 
+/// Every element that shows, found once for all that looks at them: a search goes through the whole window.
+fn everything_in(ui: &ComponentInstance) -> Vec<ElementHandle> {
+    ui.root_element().query_descendants().find_all()
+}
+
 /// The accessible things that are drawn partly outside the card they sit in (their middle is in it, an edge is not).
-fn leaving_cards(ui: &ComponentInstance) -> Vec<String> {
-    let all = ui.root_element().query_descendants().find_all();
+fn leaving_cards(all: &[ElementHandle]) -> Vec<String> {
     let cards: Vec<(f32, f32, f32, f32)> = all.iter()
         .filter(|e| e.accessible_role() == Some(AccessibleRole::Groupbox) && e.accessible_id().as_deref() == Some("card"))
         .map(|e| {
@@ -314,7 +318,7 @@ fn leaving_cards(ui: &ComponentInstance) -> Vec<String> {
         })
         .collect();
     let mut found = Vec::new();
-    for e in &all {
+    for e in all {
         let (p, s) = (e.absolute_position(), e.size());
         if s.width <= 0.0 || s.height <= 0.0 || matches!(e.accessible_role(), None | Some(AccessibleRole::None) | Some(AccessibleRole::Groupbox)) {
             continue;
@@ -330,9 +334,9 @@ fn leaving_cards(ui: &ComponentInstance) -> Vec<String> {
 }
 
 /// The cards' columns: where each card sits across, so a step that only changes how things look can be told not to move them.
-fn columns(ui: &ComponentInstance) -> Vec<(i32, i32)> {
-    let mut found: Vec<(i32, i32)> = ui.root_element().query_descendants().match_predicate(|e| e.accessible_role() == Some(AccessibleRole::Groupbox) && e.accessible_id().as_deref() == Some("card"))
-        .find_all().iter().map(|e| (e.absolute_position().x.round() as i32, e.size().width.round() as i32)).collect();
+fn columns(all: &[ElementHandle]) -> Vec<(i32, i32)> {
+    let mut found: Vec<(i32, i32)> = all.iter().filter(|e| e.accessible_role() == Some(AccessibleRole::Groupbox) && e.accessible_id().as_deref() == Some("card"))
+        .map(|e| (e.absolute_position().x.round() as i32, e.size().width.round() as i32)).collect();
     found.sort_unstable();
     found.dedup();
     found
@@ -366,8 +370,9 @@ fn look_at(ui: &ComponentInstance, label: &str, width: f32, fixed_height: Option
     let picture = draw(ui, width, height);
     let (cut, elided) = text_fit(ui);
     let mut problems: Vec<String> = cut.iter().map(|c| format!("{label}: \"{}\" is cut without an ellipsis ({:.0} px of room for {:.0})", c.text.replace('\n', " "), c.width, c.wanted)).collect();
-    problems.extend(leaving_cards(ui).into_iter().map(|p| format!("{label}: {p}")));
-    Seen { picture, skip_x: if fixed_height.is_some() { 0 } else { 240 }, columns: columns(ui), problems, elided }
+    let all = everything_in(ui);
+    problems.extend(leaving_cards(&all).into_iter().map(|p| format!("{label}: {p}")));
+    Seen { picture, skip_x: if fixed_height.is_some() { 0 } else { 240 }, columns: columns(&all), problems, elided }
 }
 
 /// The main window and every Settings tab, as they are now.
@@ -395,13 +400,14 @@ fn differ(a: &Seen, b: &Seen) -> String {
         return format!("{}x{} against {}x{}", a.width, a.height, b.width, b.height);
     }
     let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-    for y in 0..a.height {
-        for x in skip..a.width {
-            let i = ((y * a.width + x) * 4) as usize;
-            if a.rgba[i..i + 3] != b.rgba[i..i + 3] {
-                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
-            }
-        }
+    let row = a.width as usize * 4;
+    let rows = a.rgba.chunks_exact(row).zip(b.rgba.chunks_exact(row)).map(|(a, b)| (&a[skip as usize * 4..], &b[skip as usize * 4..]));
+    // A whole row at a time first: this is unoptimised code, and nearly every row is the same
+    for (y, (a, b)) in rows.enumerate().filter(|(_, (a, b))| a != b) {
+        let other = |(a, b): (&[u8; 4], &[u8; 4])| a != b;
+        let pixels = || a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0);
+        let (first, last) = (pixels().position(other).unwrap(), pixels().rposition(other).unwrap());
+        (x0, y0, x1, y1) = (x0.min(skip + first as u32), y0.min(y as u32), x1.max(skip + last as u32), y as u32);
     }
     if x0 == u32::MAX { String::new() } else { format!("{x0},{y0} to {x1},{y1}") }
 }
@@ -969,7 +975,7 @@ fn the_main_window_on_a_short_screen_gets_as_short_as_the_screen_and_its_columns
         let top = draw(&w.ui, width, height);
         let (cut, _) = text_fit(&w.ui);
         problems.extend(cut.iter().map(|c| format!("{name}: \"{}\" is cut without an ellipsis ({:.0} px of room for {:.0})", c.text.replace('\n', " "), c.width, c.wanted)));
-        problems.extend(leaving_cards(&w.ui).into_iter().map(|p| format!("{name}: {p}")));
+        problems.extend(leaving_cards(&everything_in(&w.ui)).into_iter().map(|p| format!("{name}: {p}")));
         // Scrolled to the end every column has its last card whole inside the view
         for column in ["scroll0", "scroll1", "scroll2"] {
             let _ = w.ui.set_property(column, Value::Number(100_000.0));

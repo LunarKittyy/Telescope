@@ -39,7 +39,7 @@ fn shown(r: &Rig) {
 
 fn settle(r: &Rig) {
     for _ in 0..12 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
         r.w.process();
     }
@@ -279,7 +279,7 @@ fn the_bar_adds_no_redraws_to_a_window_that_is_sitting_there() {
     reports(&r, 0, "Telescope", 30, "12.4 Mbps");
     let mut count = 0;
     for step in 0..100 {
-        r.skip(100);
+        r.tick(100);
         if step % 10 == 0 {
             r.w.process();
         }

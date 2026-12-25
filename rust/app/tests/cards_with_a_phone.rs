@@ -46,7 +46,7 @@ fn click(r: &Rig, e: &ElementHandle) {
     window.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
     window.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
     r.w.process();
-    r.skip(1000); // what glides after a click is where it stays
+    r.tick(1000); // what glides after a click is where it stays
 }
 
 /// What a plugin knows: its settings and what it writes in diagnostics.
@@ -161,7 +161,7 @@ fn disagree(r: &Rig, when: &str, after: &dyn Fn(), wrong: &mut Vec<String>) {
     let look_again = || {
         let Ok(slint_interpreter::Value::Number(count)) = r.w.ui.get_global_property("Answers", "count") else { panic!("no Answers") };
         r.w.ui.set_global_property("Answers", "count", slint_interpreter::Value::Number(count + 1.0)).unwrap();
-        r.skip(100);
+        r.tick(100);
     };
     for role in [AccessibleRole::Switch, AccessibleRole::RadioButton] {
         let mut all = ElementQuery::from_root(&r.w.ui).match_descendants().match_accessible_role(role).find_all();

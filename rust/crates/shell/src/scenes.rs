@@ -306,7 +306,13 @@ fn hide_one(scene: &Scene, out: &Path) -> Result<Hidden, String> {
 
 /// The controls of a scene's window, which is walked through too when that was asked for.
 fn looked_at(ui: &slint_interpreter::ComponentInstance) -> Vec<Control> {
-    let controls = crate::controls::of(ui.window());
+    // Nobody asks where they are when the window is walked through, which only needs it laid out
+    let controls = if WALKS.with(|w| w.borrow().is_some()) {
+        crate::controls::lay_out(ui.window());
+        Vec::new()
+    } else {
+        crate::controls::of(ui.window())
+    };
     WALKS.with(|w| if let Some(walks) = w.borrow_mut().as_mut() {
         // What is still opening gets there first and nothing moves after that, so a quick computer and a slow one find the same
         (0..4).for_each(|_| crate::offscreen::skip(Duration::from_millis(250)));
@@ -611,21 +617,31 @@ pub fn on_active_cards(w: &std::rc::Rc<window::Window>, right_click: bool, size:
     }
 }
 
-/// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.
 /// Turns the window's motion off, so a picture is never caught mid-spring and the same settings always draw the same pixels.
 pub fn hold_still(w: &std::rc::Rc<window::Window>) {
     let _ = w.ui.set_global_property("Motion", "off", slint_interpreter::Value::Bool(true));
 }
 
+/// Lets what plugins started on their threads come back: runs the event loop's jobs until none came for a while.
 pub(crate) fn settle(w: &std::rc::Rc<window::Window>) {
-    let (start, mut quiet) = (Instant::now(), Instant::now());
-    while start.elapsed() < Duration::from_secs(3) && quiet.elapsed() < Duration::from_millis(150) {
+    const A_WHILE: Duration = Duration::from_millis(150);
+    // Where threads can be seen at rest, only one that looks again every few milliseconds needs any longer
+    const AT_REST: Duration = Duration::from_millis(25);
+    let start = Instant::now();
+    let (mut quiet, mut rest) = (start, start);
+    while start.elapsed() < Duration::from_secs(3) && quiet.elapsed() < A_WHILE && rest.elapsed() < AT_REST {
         if crate::offscreen::pump() {
             quiet = Instant::now();
+            rest = quiet;
+        } else if crate::offscreen::others_at_work() != Some(false) {
+            rest = Instant::now();
         }
         w.process();
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(3));
     }
+    // What moves on by the clock gets as far either way
+    crate::offscreen::skip(A_WHILE.saturating_sub(quiet.elapsed()));
+    w.process();
 }
 
 /// Renders the reference scenes into out/<scale>x; how many it wrote.
