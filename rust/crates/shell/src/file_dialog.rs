@@ -351,7 +351,7 @@ mod portal {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -385,9 +385,9 @@ mod tests {
     /// is killed when this goes out of scope, even when a test fails half way: a daemon left running holds the test's output open, which is what
     /// made a failed run hang with no end.
     #[cfg(target_os = "linux")]
-    struct FakePortal {
+    pub(crate) struct FakePortal {
         daemon: std::process::Child,
-        address: String,
+        pub(crate) address: String,
         calls: Calls,
         config: std::path::PathBuf,
     }
@@ -425,13 +425,11 @@ mod tests {
 </busconfig>
 "#;
 
-    /// None, with the reason on stderr, when this machine can't make a private bus (no dbus-daemon, or it doesn't start in time): the test then has
+    /// A private bus with the portal's name taken on it, and the connection that has it. None, with the reason on stderr, when this machine can't make a private bus (no dbus-daemon, or it doesn't start in time): the test then has
     /// nothing to test and says so. Anything that goes wrong after the bus is up is a failure.
     #[cfg(target_os = "linux")]
-    fn fake_portal(answer: (u32, &'static str)) -> Option<FakePortal> {
+    pub(crate) fn portal_bus() -> Option<(FakePortal, zbus::blocking::Connection)> {
         use std::io::BufRead;
-        use zbus::blocking::{Connection, MessageIterator};
-        use zbus::zvariant::{OwnedValue, Value as Z};
         static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let config = std::env::temp_dir().join(format!("telescope-bus-{}-{}.conf", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
         std::fs::write(&config, BUS_CONFIG).ok()?;
@@ -470,6 +468,14 @@ mod tests {
             eprintln!("no private bus: can't take the portal's name");
             return None;
         }
+        Some((portal, conn))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn fake_portal(answer: (u32, &'static str)) -> Option<FakePortal> {
+        use zbus::blocking::{Connection, MessageIterator};
+        use zbus::zvariant::{OwnedValue, Value as Z};
+        let (portal, conn) = portal_bus()?;
         let seen = portal.calls.clone();
         let answer = (answer.0, answer.1.to_string());
         // Made before the thread starts: an iterator made inside it can come too late and miss the first call, which then never gets answered

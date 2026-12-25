@@ -1,5 +1,5 @@
 //! The preview plugin: the video stage in the middle of the window and the camera button under it. The frames
-//! themselves are drawn by the window (preview.rs); this keeps what the stage says and the toolbar.
+//! themselves are drawn by the window (preview.rs); this keeps what the stage says and the preview bar.
 
 use serde_json::{json, Value};
 use telescope_core::i18n::{n_, tr};
@@ -138,7 +138,7 @@ impl Preview {
         tr(WAITING_TEXT)
     }
 
-    /// The stage and toolbar as they are now; clear drops the frame the window drew (_clear).
+    /// The stage and preview bar as they are now; clear drops the frame the window drew (_clear).
     fn render(&self, host: &mut dyn Host, clear: bool) {
         let camera_on = host.is_camera_on();
         let (can, why) = host.can_turn_camera_off();
@@ -244,7 +244,7 @@ impl Preview {
         host.schedule_save();
     }
 
-    /// Saved settings or the plugins' start reached the toolbar: a button vision can't back goes off.
+    /// Saved settings or the plugins' start reached the preview bar: a button vision can't back goes off.
     fn settle(&mut self, host: &mut dyn Host) {
         self.skeleton &= Self::skeleton_there(host);
         self.sync_skeleton_demand(host);

@@ -24,8 +24,8 @@ const CLEAR: [u8; 2] = [214, 110];
 const HIDDEN: u8 = 60;
 const ROUNDS: u64 = 8;
 
-/// Hides while the cue is on, over the whole picture as Privacy blur does.
-struct Hides(Arc<AtomicBool>);
+/// Hides while the cue is on, over the whole picture as Privacy blur does, and takes this long over it.
+struct Hides(Arc<AtomicBool>, Duration);
 
 impl CpuStep for Hides {
     fn hides(&self) -> bool {
@@ -36,6 +36,7 @@ impl CpuStep for Hides {
     }
     fn process(&mut self, frame: &mut Frame, _: &dyn FrameContext) {
         if self.0.load(Ordering::SeqCst) {
+            std::thread::sleep(self.1);
             let luma = frame.width as usize * frame.height as usize;
             frame.data_mut()[..luma].fill(HIDDEN);
         }
@@ -101,10 +102,10 @@ impl Media for OnCard {
 
 type Told = Arc<dyn Fn(bool) + Send + Sync>;
 
-/// One camera: when each picture went in, how much of it is each stream's clear one, and whether it is all dark.
+/// One camera: when each picture went in, how much of it is each stream's clear one, and how much of it is dark.
 #[derive(Default)]
 struct Camera {
-    sent: Mutex<Vec<(Instant, [f64; 2], bool)>>,
+    sent: Mutex<Vec<(Instant, [f64; 2], f64)>>,
     reads: Mutex<Option<Told>>,
 }
 
@@ -118,7 +119,14 @@ impl Camera {
 
     /// How long after `then` a picture that is dark all over went in.
     fn went_dark_after(&self, then: Instant) -> Option<Duration> {
-        self.sent.lock().unwrap().iter().find(|(at, _, dark)| *at > then && *dark).map(|(at, ..)| *at - then)
+        self.sent.lock().unwrap().iter().find(|(at, _, dark)| *at > then && *dark == 1.0).map(|(at, ..)| *at - then)
+    }
+
+    /// The most of any picture after `then` that is dark, and how much of the last one before it was.
+    fn dark_share(&self, then: Instant) -> (f64, f64) {
+        let sent = self.sent.lock().unwrap();
+        let after = sent.iter().filter(|(at, ..)| *at > then).map(|(.., dark)| *dark).fold(0.0, f64::max);
+        (after, sent.iter().rfind(|(at, ..)| *at <= then).map_or(0.0, |(.., dark)| *dark))
     }
 
     fn shows(&self, i: usize) -> bool {
@@ -136,7 +144,10 @@ impl VideoOutput for Opened {
         let frame = frame.materialise();
         let luma = &frame.data[..frame.width as usize * frame.height as usize];
         let share = |value: u8| luma.iter().step_by(7).filter(|y| y.abs_diff(value) <= 3).count() as f64 / (luma.len() / 7) as f64;
-        self.0.sent.lock().unwrap().push((at, CLEAR.map(share), luma.iter().all(|y| *y <= 20)));
+        // The last picture blurred whole shows nobody, though the flat greys here keep their brightness in it: no edge is left between the streams
+        let row = &luma[luma.len() * 4 / 5..][..frame.width as usize];
+        let blurred = row.iter().max().unwrap() - row.iter().min().unwrap() > 40 && row.windows(2).all(|y| y[0].abs_diff(y[1]) < 10);
+        self.0.sent.lock().unwrap().push((at, if blurred { [0.0; 2] } else { CLEAR.map(share) }, luma.iter().filter(|y| **y <= 20).count() as f64 / luma.len() as f64));
         Ok(())
     }
     fn size(&self) -> (u32, u32) {
@@ -285,7 +296,11 @@ impl Rig {
 }
 
 fn steps(plugin: &mut CompositePlugin, cue: Option<&Arc<AtomicBool>>) -> Vec<StagedStep> {
-    let hides = cue.map(|cue| StagedStep { owner: "privacy".into(), stage: FrameStage::Privacy, step: FrameStep::Cpu(Box::new(Hides(cue.clone()))) });
+    slow_steps(plugin, cue, Duration::ZERO)
+}
+
+fn slow_steps(plugin: &mut CompositePlugin, cue: Option<&Arc<AtomicBool>>, takes: Duration) -> Vec<StagedStep> {
+    let hides = cue.map(|cue| StagedStep { owner: "privacy".into(), stage: FrameStage::Privacy, step: FrameStep::Cpu(Box::new(Hides(cue.clone(), takes))) });
     hides.into_iter().chain([StagedStep { owner: "composite".into(), stage: FrameStage::Combine, step: plugin.frame_step().unwrap() }]).collect()
 }
 
@@ -400,6 +415,61 @@ fn a_long_wait_for_its_turn_to_hide_never_flashes_dark() {
         rig.stalls[0].store(false, Ordering::SeqCst);
         rig.show(0, false);
     }
+}
+
+/// A slow computer takes a while to hide a picture that is still on the card: its place in the layout doesn't go dark until then.
+#[test]
+fn a_picture_on_the_card_that_is_hidden_slowly_never_leaves_its_tile_dark() {
+    let Some(mut rig) = Rig::new(true) else { return };
+    rig.read(1, false);
+    std::thread::sleep(Duration::from_millis(2100));
+    for round in 0..4 {
+        std::thread::sleep(Duration::from_millis(100 + round * 7));
+        rig.cues[1] = Arc::new(AtomicBool::new(true));
+        let steps = slow_steps(&mut rig.plugin, Some(&rig.cues[1]), Duration::from_millis(300));
+        rig.workers[1].set_steps(steps);
+        let then = Instant::now();
+        std::thread::sleep(Duration::from_millis(900));
+        assert_eq!(rig.cameras[0].clear_after(1, then).0, 0, "round {round}: a clear picture after hiding");
+        let (after, before) = rig.cameras[0].dark_share(then);
+        assert!(after < before + 0.02, "round {round}: {after:.2} of the picture flashed dark, {before:.2} before");
+        rig.show(1, true);
+    }
+}
+
+/// The whole app gets no time from the processor right after hiding came on, so the new layout is late however quickly it is drawn.
+#[cfg(target_os = "linux")]
+fn an_app_held_up_never_flashes_dark(waiting: bool) {
+    let Some(mut rig) = Rig::new(waiting) else { return };
+    // Nobody reads the other stream's own camera, as when only the layout is used
+    rig.read(1, false);
+    std::thread::sleep(Duration::from_millis(2100));
+    for round in 0..8 {
+        let mut wake = std::process::Command::new("sh").args(["-c", &format!("sleep 0.8; kill -CONT {}", std::process::id())]).spawn().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        let then = rig.hide(1, waiting);
+        std::thread::sleep(Duration::from_millis(round * 3));
+        // SAFETY: a plain libc call that stops this process; the shell above wakes it
+        unsafe { libc::raise(libc::SIGSTOP) };
+        wake.wait().unwrap();
+        std::thread::sleep(Duration::from_millis(120));
+        assert_eq!(rig.cameras[0].clear_after(1, then).0, 0, "round {round}: a clear picture after hiding");
+        let (after, before) = rig.cameras[0].dark_share(then);
+        assert!(after < before + 0.02, "round {round}: {after:.2} of the picture flashed dark, {before:.2} before");
+        rig.show(1, waiting);
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_app_held_up_while_a_stream_hides_never_flashes_dark() {
+    an_app_held_up_never_flashes_dark(false);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_app_held_up_while_a_stream_on_the_card_hides_never_flashes_dark() {
+    an_app_held_up_never_flashes_dark(true);
 }
 
 /// An app opens a camera nobody read right after hiding came on: what the camera holds is hidden or dark by then, and stays so.

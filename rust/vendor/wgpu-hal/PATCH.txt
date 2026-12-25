@@ -26,8 +26,8 @@ Fifth change, in src/vulkan/command.rs: begin_render_pass sets the stencil refer
 
 Why: every pipeline is made with a dynamic stencil reference, and wgpu-core only sets it for one that compares with it or writes it. femtovg counts a shape with holes into the stencil buffer without either, which Vulkan's validation reports in debug builds (VUID-vkCmdDraw-None-07839). The picture is the same. crates/media/tests/window_card.rs shows it.
 
-Sixth change, in build.rs: emit cargo::rerun-if-changed=build.rs.
+Sixth change, in build.rs: it says that it only depends on itself.
 
-Why: without it, Cargo treats the whole crate as a build script input and re-runs build.rs on every new commit in a cached build, rebuilding wgpu, Slint and every workspace crate that depends on them.
+Why: Cargo otherwise notes the date of the newest file in the folder. GitHub's kept build has other dates after some merges, so wgpu, Slint and nearly every crate of ours were built again.
 
 Drop the folder and the [patch] in Cargo.toml once none of the changes is needed.

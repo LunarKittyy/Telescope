@@ -478,3 +478,22 @@ fn a_phone_paired_while_nothing_is_there_takes_the_place_of_the_camera_that_isnt
         assert_eq!(show.going(), at(&[("pixel", 0)]));
     }
 }
+
+#[test]
+fn removing_the_phone_that_streams_shows_another_and_starts_none() {
+    for (n, places) in [json!([]), json!([{"source": "pixel", "output": 1}, {"source": "oneplus", "output": 0}])].into_iter().enumerate() {
+        let show = Show::opened(&format!("shuffle-remove-{n}"), json!({"cameras": places}));
+        for id in ["pixel", "oneplus"] {
+            show.pair(id);
+        }
+        show.r.w.start_source(Some("oneplus".into()), None);
+        show.r.pump();
+        assert_eq!(show.r.streaming(), ["oneplus"]);
+        show.ui("sources", "remove", vec![json!("oneplus")]);
+        assert_eq!((show.shared.phones().len(), show.r.streaming()), (1, vec![]), "{places}");
+        assert_eq!((show.selected().as_deref(), show.shared.picked_source().as_deref()), (Some("pixel"), Some("pixel")), "{places}");
+        assert!(show.r.w.state.borrow().file.load()["devices"].get("oneplus").is_none());
+        show.start();
+        assert_eq!(show.r.streaming(), ["pixel"], "{places}");
+    }
+}

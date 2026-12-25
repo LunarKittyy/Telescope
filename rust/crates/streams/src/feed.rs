@@ -2,7 +2,7 @@
 
 use telescope_core::socket::DeadlineSocket;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
-use telescope_core::h264;
+use telescope_core::h264::Standard;
 use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
 
 /// What a source remembers of its sender's rate between opens, so a stream that reconnects starts at the rate it had.
@@ -43,6 +43,11 @@ pub(crate) trait Protocol: Send {
     /// The rate the sender says it runs at, when the connection told.
     fn stated_fps(&self) -> Option<f64> {
         None
+    }
+
+    /// See [`VideoFeed::is_keyframe`].
+    fn is_keyframe(&self, data: &[u8]) -> bool {
+        Standard::H264.starts_decoding(data)
     }
 
     /// See [`VideoFeed::show_at_ns`].
@@ -114,7 +119,7 @@ impl<P: Protocol> VideoFeed for SocketFeed<P> {
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        h264::starts_decoding(data)
+        self.protocol.is_keyframe(data)
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {
