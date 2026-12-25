@@ -195,7 +195,7 @@ fn sleep(window: &Window) -> Result<usize, String> {
         speak(window, true);
         raise();
     })?;
-    crate::start_art::put_away();
+    crate::start_art::forget();
     Ok(kept)
 }
 
@@ -285,6 +285,8 @@ fn build(window: &Rc<Window>) {
         Ok(times) => log::debug!("Building the window again: {times:?}"),
         Err(why) => log::error!("The window couldn't be built again: {why}"),
     }
+    // It was built as it had been and then told what is new, which isn't happening now
+    crate::start_art::forget();
     speak(window, true);
 }
 

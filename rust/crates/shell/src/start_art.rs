@@ -56,8 +56,8 @@ pub fn give_picture(stage: i32, rgba: &[u8], (w, h): (u32, u32), ground: [u8; 3]
     });
 }
 
-/// The window's elements are dropped, and what the stages draw with goes along: it is as big as a few pictures.
-pub(crate) fn put_away() {
+/// Drops what the stages have seen and draw with, which is as big as a few pictures. What they see next was there before.
+pub(crate) fn forget() {
     STAGES.with_borrow_mut(BTreeMap::clear);
 }
 

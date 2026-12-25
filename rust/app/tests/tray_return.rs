@@ -246,6 +246,8 @@ fn a_stream_that_began_meanwhile_is_just_there() {
     r.w.show_window();
     for at in 0..5 {
         assert_eq!(there(), whole, "{at} pictures after the click");
+        // As the window's renderer says after a frame: from the first on it moves again
+        asleep::drawn(|| ());
         r.skip(100);
     }
     appearance::store(Appearance::default());
