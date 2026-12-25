@@ -48,10 +48,6 @@ impl SlotSetup {
         self.waiting.borrow().is_some()
     }
 
-    fn cancel(&self) {
-        *self.waiting.borrow_mut() = None;
-    }
-
     /// source_id isn't started once the cameras are ready. Whether it was to.
     pub(crate) fn forget(&self, source_id: &str) -> bool {
         let mut waited = false;
@@ -156,7 +152,7 @@ impl Window {
             if let Some(Err(e)) = open.then(|| w.ui.invoke("ask-slots", &[])) {
                 log::error!("The question about more virtual cameras didn't open: {e}");
                 w.streams.slots.asking.set(false);
-                w.streams.slots.cancel();
+                w.slots_refused();
             }
         });
     }
@@ -287,7 +283,7 @@ mod tests {
         assert!(!setup.want(Some("c")));
         assert_eq!(setup.finish(), ["b", "c"]);
         assert!(setup.want(Some("d")), "and after that it can ask again");
-        setup.cancel();
+        setup.finish();
         assert!(setup.want(Some("e")));
     }
 }
