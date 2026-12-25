@@ -101,7 +101,7 @@ The desktop includes its own crop in the `zoom` control, even when only the pan 
 
 ## Overdrive
 
-Overdrive uses Android's constrained high speed mode (the one behind slow motion in camera apps) for frame rates a lens doesn't have otherwise. Such a lens lists `overdrive` in its `cameras[]` entry with each size and the rates it adds there: `[{"width": 1280, "height": 720, "rates": [60, 120]}]`. Only rates past `maxFps` are in it. The desktop never sends `overdrive` for a lens without the list.
+Overdrive uses Android's constrained high speed mode (the one behind slow motion in camera apps) for frame rates a lens doesn't have otherwise. Such a lens lists `overdrive` in its `cameras[]` entry with each size and the rates it adds there: `[{"width": 1280, "height": 720, "rates": [60, 120]}]`. Only rates past `maxFps` are in it. The desktop doesn't send `overdrive` for a lens without the list.
 
 In `/v1/state`, `overdrive` is the switch as the computer last set it. `overdrive_active` is true while the camera runs in that mode. That only happens on Light, for a rate the usual mode doesn't have and while the phone isn't too hot. The camera then runs at 120 fps. For 60 the encoder drops every other frame. After the phone got too hot it runs in the usual mode until five minutes after it cooled down, with `heat_fps` at the usual rate.
 
@@ -357,7 +357,7 @@ A Light stream always starts in H.264. While it runs it can change to H.265 and 
 - First it encodes 12 drawn pictures in H.265 while H.264 carries on. The camera moves over only if they all come out, in order and with parameter sets a decoder can read.
 - Dynamic, and Auto over Wi-Fi, follow the link the same way in both formats. A change of format keeps the bitrate and the frame rate they were at.
 - H.264 returns when the H.265 encoder stops, drops more than 15% of the frames, puts them out of order or needs over 20 ms (or a frame) more than H.264 did right before. `h265_error` is then `refused`, `stopped`, `silent`, `slow`, `late` or `reorders`.
-- While Overdrive runs the stream is always H.264 and `h265_helps` is `false`.
+- Overdrive streams in H.264 only. `h265_helps` is `false` while it runs.
 - The desktop sends `0` when its graphics card fails at H.265 or is too slow for it. The processor only decodes the few pictures until H.264 arrives.
 - After a failure the desktop sends no `1` to that phone for a day, after the second one for a week and after that for 30 days. The rules are in `H265Choice.kt` and `rust/crates/shell/src/h265.rs`.
 
