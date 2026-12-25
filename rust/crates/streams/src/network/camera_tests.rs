@@ -357,6 +357,19 @@ fn a_change_the_camera_turns_down_goes_back_on_the_card_with_its_reason() {
 }
 
 #[test]
+fn a_change_the_camera_hung_up_on_is_made_again() {
+    let hung_up = std::sync::atomic::AtomicBool::new(false);
+    let fake = Fake::new(json!({"torch": {"value": false}}), Duration::ZERO, move |_, changes| (!changes.is_null() && !hung_up.swap(true, Ordering::SeqCst)).then(Vec::new));
+    let source = typed(&fake.address(), "");
+    let (card, told) = card_of(&source);
+    let _feed = source.open_feed().unwrap();
+    wait_for("the first state", || !told.lock().unwrap().is_empty());
+    card.send(&json!({"action": "torch", "value": "1"})).unwrap();
+    wait_for("the torch", || told.lock().unwrap().last().unwrap()["torch"] == true);
+    assert_eq!(fake.changes(), [json!({"torch": true}), json!({"torch": true})]);
+}
+
+#[test]
 fn the_card_shows_where_the_camera_really_got_to() {
     let at = |zoom: f64| json!({"zoom": {"value": zoom, "min": 1, "max": 4}});
     let short = answer(json!({"telescope": 1, "video": "/stream", "controls": at(1.9)}));
