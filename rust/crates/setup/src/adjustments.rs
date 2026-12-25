@@ -1,7 +1,7 @@
 //! Adjustments: what Telescope changes by itself to cope, said out loud and undoable. It keeps the list of adjustments in effect now (effects
 //! stepped down, Auto framing following faces, effects moved to the processor, Dynamic lowering the bitrate or frame rate, the phone's heat cap,
 //! decoding on the processor)
-//! for the chip in the top bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
+//! for the chip in the header bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
 //! in Settings. It reads stats and the phone's state and acts through the host and events, never through another plugin. What it learns of the
 //! computer (busiest programs, load) is used live: never logged, saved or sent.
 //! What belongs to one camera (its bitrate, rate, heat and size, and what was asked to stay as picked) is kept by its source id for every camera that
@@ -349,8 +349,8 @@ pub fn status_line(source: &SourceSnapshot) -> (String, &'static str) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlowPart {
     Effects,
-    /// card_off: a graphics card could decode this stream and Hardware acceleration is off.
-    Decoder { card_off: bool },
+    /// card_off: a graphics card could decode this stream and Hardware acceleration is off. h265: every slow one decodes H.265 on the processor.
+    Decoder { card_off: bool, h265: bool },
 }
 
 /// Whether a graphics card could decode this stream and Hardware acceleration is off.
@@ -367,11 +367,14 @@ pub fn behind_issue(slow: SlowPart, cause: Option<&Cause>, dearest_effect: Optio
     let title = if cameras.is_empty() { tr("Telescope is falling behind") } else { tr("Telescope is falling behind on {cameras}").field("cameras", and_list(cameras)) };
     let issue = |text: String, actions: Vec<IssueAction>| Issue { title: title.clone(), text, actions, kind: "warn".into(), details: String::new(), tell_dismiss: true };
     // A card that another program keeps busy is no help
-    if slow == (SlowPart::Decoder { card_off: true }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
+    if matches!(slow, SlowPart::Decoder { card_off: true, .. }) && !matches!(cause, Some(Cause::GpuBusy { .. })) {
         let switch_on = IssueAction { label: tr("Switch on"), does: IssueDoes::Plugin { id: A_CARD.into() } };
         return issue(tr("Decoding the video is too much for the processor. Hardware acceleration can help."), vec![switch_on]);
     }
     if slow != SlowPart::Effects && matches!(cause, None | Some(Cause::TelescopeItself)) {
+        if matches!(slow, SlowPart::Decoder { h265: true, .. }) {
+            return issue(tr("The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."), Vec::new());
+        }
         return issue(tr("Try a lower resolution or FPS."), Vec::new());
     }
     let (cause_text, help) = match cause {
@@ -778,7 +781,7 @@ impl AdjustmentsPlugin {
             decoding_slow: decoding.hardware_slow,
         };
         let was_behind = self.any_behind();
-        let (mut sources, mut behind, mut slow_decoder, mut shed) = (Vec::new(), Vec::new(), false, 0.0f32);
+        let (mut sources, mut behind, mut slow_decoders, mut shed) = (Vec::new(), Vec::new(), Vec::new(), 0.0f32);
         for RunningCamera { source_id, .. } in &self.running {
             let Some(camera) = self.cameras.get_mut(source_id) else { continue };
             let source = snapshot.sources.iter().find(|s| s.source_id == *source_id);
@@ -791,7 +794,7 @@ impl AdjustmentsPlugin {
             sources.push(source);
             if camera.behind {
                 behind.push(source_id.clone());
-                slow_decoder |= source.decoder_is_slow();
+                slow_decoders.extend(Some(source).filter(|s| s.decoder_is_slow()));
                 shed = shed.max(source.shed_share(KEPT_UP_SECONDS).unwrap_or(0.0));
             }
         }
@@ -813,8 +816,10 @@ impl AdjustmentsPlugin {
             // The stream gets lighter by itself first, which is the better answer while it helps
             let settling = self.lightened.is_some_and(|at| now.saturating_sub(at) < SETTLES_NS);
             if self.dismissed.is_none() && (self.shown.is_some() || !settling) {
-                let card_off = slow_decoder && behind.iter().any(|id| self.cameras[id].card_off);
-                let slow = if slow_decoder { SlowPart::Decoder { card_off } } else { SlowPart::Effects };
+                let slow = if slow_decoders.is_empty() { SlowPart::Effects } else {
+                    let card_off = behind.iter().any(|id| self.cameras[id].card_off);
+                    SlowPart::Decoder { card_off, h265: slow_decoders.iter().all(|s| s.h265_on_processor) }
+                };
                 // One banner for all of them, as they have the one computer in common
                 let names: Vec<String> = behind.iter().map(|id| self.name_in_banner(id)).filter(|name| !name.is_empty()).collect();
                 let issue = behind_issue(slow, self.last_cause.as_ref(), self.costs.first().map(|c| c.name.as_str()), &names);

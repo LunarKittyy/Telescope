@@ -193,10 +193,39 @@ fn open_error(bytes: Vec<u8>) -> (MobcamSource, String) {
 }
 
 #[test]
-fn hevc_says_what_to_change_on_the_phone() {
-    let (source, error) = open_error([hello(), config(1, (1280, 720), &[1; 23])].concat());
-    assert_eq!(error, "Mobcam: expected H.264 video");
-    assert!(source.waiting_text().contains("H.264"));
+fn video_telescope_cant_take_says_what_to_change_on_the_phone() {
+    // A codec that doesn't exist yet, then a record of 10-bit H.265
+    for (codec, record, error) in [(2, vec![1; 23], "Mobcam: unsupported video"), (1, fake_phone::TEN_BITS.to_vec(), "Mobcam: unsupported video (H.265 with 10 bits)")] {
+        let (source, said) = open_error([hello(), config(codec, (1280, 720), &record)].concat());
+        assert_eq!(said, error);
+        assert!(source.waiting_text().contains("H.264"));
+    }
+}
+
+#[test]
+fn h265_from_the_phone_is_shown() {
+    let Some(video) = Video::encode_h265(320, 240) else { return };
+    let phone = FakePhone::start(video);
+    pictures(&mut *open(&source(phone.port)), 45, (320, 240));
+}
+
+#[test]
+fn a_phone_that_changes_codec_is_opened_again() {
+    let (Some(first), Some(second)) = (Video::encode_h265(320, 240), Video::encode(320, 240)) else { return };
+    let phone = FakePhone::start(first);
+    let source = source(phone.port);
+    let mut reader = open(&source);
+    pictures(&mut *reader, 5, (320, 240));
+    *phone.video.lock().unwrap() = second;
+    guarded(&mut *reader, |reader| {
+        let end = loop {
+            if let Err(end) = reader.read() {
+                break end;
+            }
+        };
+        assert!(matches!(&end, FeedEnd::Error(why) if why.contains("changed its video codec")), "{end:?}");
+    });
+    pictures(&mut *open(&source), 5, (320, 240));
 }
 
 #[test]

@@ -69,7 +69,7 @@ fn kind_of(head: &[u8]) -> Kind {
     if let Some(nal) = head.strip_prefix(&[0, 0, 0, 1]).or_else(|| head.strip_prefix(&[0, 0, 1])) {
         // The first unit's header: parameter sets, a delimiter, extra information or a keyframe in H.264, VPS, SPS, PPS or a delimiter in H.265
         return match nal.first() {
-            Some(0x40 | 0x42 | 0x44 | 0x46) => Kind::Unread("H.265"),
+            Some(0x40 | 0x42 | 0x44 | 0x46) => Kind::Video(Container::H265),
             Some(header) if matches!(header & 0x9f, 5..=9) => Kind::Video(Container::H264),
             _ => Kind::Unknown,
         };
@@ -139,7 +139,6 @@ pub fn open(client: &Client, url: &Url, wanted: (u32, u32)) -> Result<Opened, Ht
             answer.body.by = None;
             Ok(Opened::Video(ByteStream { video: Box::new(Direct { body: answer.body, piece: Some(Piece { container, round: 0 }), _client: client.clone() }), sound: None, pace: None, stop }))
         }
-        Kind::Unread("H.265") => Err(client.failed(HttpError::Codec("H.265".into()))),
         Kind::Unread(what) => Err(client.failed(HttpError::Unread(what))),
         Kind::WebPage => Err(client.failed(HttpError::WebPage)),
         Kind::Unknown => Err(client.failed(HttpError::NotVideo(shown_type(&answer.content_type)))),
@@ -312,7 +311,7 @@ mod tests {
             (&[0xff, 0xd8, 0xff][..], Kind::Jpeg), (b"\r\n--frame\r\nContent-Type: image/jpeg", Kind::Multipart), (b"\xef\xbb\xbf#EXTM3U\n", Kind::Playlist), (b"#EXTM3U8", Kind::Playlist),
             (&ts(0), Kind::Video(Container::MpegTs)), (&ts(100), Kind::Video(Container::MpegTs)), (b"FLV\x01\x05", Kind::Video(Container::Flv)),
             (b"\0\0\0\x1cftypiso5", Kind::Video(Container::Mp4)), (&[0, 0, 0, 1, 0x67, 0x42], Kind::Video(Container::H264)), (&[0, 0, 1, 0x09, 0xf0], Kind::Video(Container::H264)),
-            (&[0, 0, 0, 1, 0x40, 1], Kind::Unread("H.265")), (&[0x1a, 0x45, 0xdf, 0xa3, 1], Kind::Video(Container::Matroska)), (b"<?xml version=\"1.0\"?>\n<MPD type=\"dynamic\">", Kind::Unread("DASH")),
+            (&[0, 0, 0, 1, 0x40, 1], Kind::Video(Container::H265)), (&[0x1a, 0x45, 0xdf, 0xa3, 1], Kind::Video(Container::Matroska)), (b"<?xml version=\"1.0\"?>\n<MPD type=\"dynamic\">", Kind::Unread("DASH")),
             (b"\n<!DOCTYPE html><html>", Kind::WebPage), (b"RIFF", Kind::Unknown), (b"", Kind::Unknown), (&[0x47; 100], Kind::Unknown),
         ] {
             assert_eq!(kind_of(head), want, "{:?}", &head[..head.len().min(12)]);

@@ -544,7 +544,7 @@ fn a_closed_banner_is_forgotten_after_a_long_quiet_spell() {
 
 #[test]
 fn the_banner_asks_to_hear_about_its_dismissal() {
-    assert!(behind_issue(SlowPart::Effects, None, None, &[]).tell_dismiss && behind_issue(SlowPart::Decoder { card_off: true }, None, None, &[]).tell_dismiss);
+    assert!(behind_issue(SlowPart::Effects, None, None, &[]).tell_dismiss && behind_issue(SlowPart::Decoder { card_off: true, h265: false }, None, None, &[]).tell_dismiss);
 }
 
 #[test]
@@ -650,6 +650,15 @@ fn slow_decoder_on(status: DecodingStatus, setup: Value) -> (AdjustmentsPlugin, 
     (p, host)
 }
 
+/// The same with this camera's video in H.265, which the processor decodes.
+fn slow_h265_on(setup: Value) -> FakeHost {
+    let (mut p, mut host) = slow_decoder_on(on_processor(), setup);
+    let mut snap = slow_decoder();
+    snap.sources[0].h265_on_processor = true;
+    p.on_stats_at(&mut host, &snap, SECOND);
+    host
+}
+
 fn on_processor() -> DecodingStatus {
     DecodingStatus { hardware_device: Some("d3d11va".into()), backends: vec!["processor".into()], ..Default::default() }
 }
@@ -710,9 +719,18 @@ fn a_slow_decoder_without_a_card_to_switch_to_suggests_a_smaller_picture() {
 }
 
 #[test]
+fn a_processor_too_slow_for_h265_suggests_h264_once_the_card_cant_help() {
+    let host = slow_h265_on(json!({"hw_decode": true}));
+    let issue = &host.issues.last().unwrap().1;
+    assert!(issue.text.contains("H.264") && issue.actions.is_empty(), "{}", issue.text);
+    let host = slow_h265_on(json!({"hw_decode": false}));
+    assert_eq!(host.issues.last().unwrap().1.actions.len(), 1, "the card first");
+}
+
+#[test]
 fn a_card_another_program_keeps_busy_is_not_offered() {
     let game = Cause::GpuBusy { name: Some("Game".into()) };
-    let issue = behind_issue(SlowPart::Decoder { card_off: true }, Some(&game), None, &[]);
+    let issue = behind_issue(SlowPart::Decoder { card_off: true, h265: false }, Some(&game), None, &[]);
     assert!(issue.actions.is_empty() && issue.text.starts_with("Game is keeping the graphics card busy."), "{}", issue.text);
 }
 
@@ -900,6 +918,25 @@ fn hardware_acceleration_reconnects_the_cameras_that_need_it() {
     assert!(host.issues[0].1.title.ends_with(" on Tripod"), "{}", host.issues[0].1.title);
     p.on_issue_action(&mut host, BANNER, A_CARD);
     assert_eq!(host.calls.iter().filter(|c| c.starts_with("reconnect")).collect::<Vec<_>>(), ["reconnect_source b"]);
+}
+
+#[test]
+fn h264_is_suggested_only_when_every_slow_camera_sends_h265() {
+    let behind = |cameras: &[(&str, bool, bool)]| {
+        let (mut p, mut host) = three();
+        let mut snap = calm();
+        for &(id, slow, h265) in cameras {
+            let source = snap.sources.iter_mut().find(|s| s.source_id == id).unwrap();
+            *source = SourceSnapshot { source_id: id.into(), h265_on_processor: h265, ..if slow { slow_decoder().sources.remove(0) } else { source.clone() } };
+        }
+        p.on_stats_at(&mut host, &snap, 0);
+        let issue = host.issues.remove(0).1;
+        (issue.title, issue.text.contains("H.264"))
+    };
+    let title = |names: &str| format!("Telescope is falling behind on {names}");
+    assert_eq!(behind(&[("b", true, false), ("c", false, true)]), (title("Tripod"), false), "Door's H.265 is no trouble");
+    assert_eq!(behind(&[("b", true, false), ("c", true, true)]), (title("Tripod and Door"), false), "Tripod sends H.264 already");
+    assert_eq!(behind(&[("b", true, true), ("c", true, true)]), (title("Tripod and Door"), true));
 }
 
 #[test]

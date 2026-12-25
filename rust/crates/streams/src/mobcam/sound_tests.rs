@@ -11,6 +11,7 @@ use std::io::Write;
 use std::net::TcpListener;
 use std::thread;
 use telescope_audio::worker::{AudioWorker, MicSink, OpenSink};
+use telescope_core::h264::Standard;
 use telescope_core::media::{DecodeOptions, FrameReader};
 use telescope_core::testing::FakeHost;
 use telescope_media::FfmpegMedia;
@@ -156,7 +157,7 @@ fn say(name: &str, offsets: &[f64]) {
 }
 
 fn together(name: &str, aac: bool, timing: Timing) {
-    let Some((video, audio)) = clip(aac, false) else { return };
+    let Some((video, audio)) = clip(aac, Standard::H264, false) else { return };
     let phone = FakePhone::start_with(video, Some(audio), timing);
     let mut app = App::new(phone.port, Instant::now(), timing.fast_ppm);
     let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
@@ -196,10 +197,9 @@ fn hole_and_bend(heard: &[i16]) -> (usize, i32) {
 }
 
 /// Moblin sends no pictures for up to half a second while it changes to another size and its sound goes on.
-#[test]
-fn sound_stays_with_its_picture_at_another_size() {
-    let Some((video, audio)) = clip(true, true) else { return };
-    let larger = Video::flashes((640, 480), 64).unwrap();
+fn another_size(standard: Standard) {
+    let Some((video, audio)) = clip(true, standard, true) else { return };
+    let larger = Video::flashes(standard, (640, 480), 64).unwrap();
     let phone = FakePhone::start_with(video.clone(), Some(audio), Timing { encoding: Duration::from_millis(40), fast_ppm: 0 });
     let mut app = App::new(phone.port, Instant::now(), 0);
     let before = app.play(Duration::from_secs(16));
@@ -222,6 +222,16 @@ fn sound_stays_with_its_picture_at_another_size() {
         late.iter().any(|late| late.abs() < 40.0) && now.0 < 10 && now.1 <= 2 * last.1.max(20)
     });
     assert!(good, "late, with a hole or with a click after every change");
+}
+
+#[test]
+fn sound_stays_with_its_picture_at_another_size() {
+    another_size(Standard::H264);
+}
+
+#[test]
+fn h265_stays_with_its_sound_at_another_size() {
+    another_size(Standard::H265);
 }
 
 /// Opus for 20 ms of silence.

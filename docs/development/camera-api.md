@@ -87,7 +87,7 @@ Any other name works too and is shown there. A camera with several picture sizes
 
 ## Video
 
-`video` is a path on the camera like `/stream`, or a full address if it has another port, like `http://192.168.1.50:81/stream`. MJPEG is the easiest to send. Everything else that **Network stream** plays over HTTP works too, like H.264 in MPEG-TS.
+`video` is a path on the camera like `/stream`, or a full address if it has another port, like `http://192.168.1.50:81/stream`. MJPEG is the easiest to send. Everything else that **Network stream** plays over HTTP works too, like H.264 or H.265 in MPEG-TS.
 
 It has to be on the camera itself. Telescope doesn't follow a camera to another device, since a camera could otherwise make your computer send requests to other devices and programs.
 

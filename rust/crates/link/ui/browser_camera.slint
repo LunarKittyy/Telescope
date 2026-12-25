@@ -78,7 +78,7 @@ export component BrowserCameraCard inherits Card {
     in property <bool> reset-shown;
     callback reset-clicked;
 
-    // It has the code to scan, and the column can be scrolled away from the top when Browser camera is picked in the header
+    // It has the code to scan, and the column can be scrolled away from the top when Browser camera is picked in the header bar
     changed shown => { reveal = shown; }
     property <bool> reveal;
     Timer {

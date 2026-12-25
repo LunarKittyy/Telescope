@@ -203,6 +203,10 @@ Moblin has to be open on the screen, since iOS stops an app that goes to the bac
 Moblin's sound works with the **Microphone** card, in time with the picture. Its switch works once sound arrives. Pick the microphone in Moblin.
 {% </upcoming> %}
 
+{% <upcoming version="5.5.0"> %}
+H.265 works too. Leave **Codec** the way Moblin sets it. 10-bit video doesn't work.
+{% </upcoming> %}
+
 ## Network stream {#network-stream}
 
 For video that an app or IP camera sends over the network by RTSP, SRT or RTMP, such as most IP cameras, Larix or Moblin. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
@@ -221,7 +225,7 @@ RTMP
 It accepts only 8-bit H.264 and has no sound, camera settings or photos. Encrypted streams don't work. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
 
 {% <upcoming version="5.5.0"> %}
-There's also **HTTP**, for a live stream with an `http://` or `https://` address, like `http://192.168.1.20:8080/video`. HLS (`.m3u8`), MPEG-TS, FLV, MP4 and Matroska streams work if the video is H.264, and so does MJPEG from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. A user name and password go in the address as `user:password@` and are kept like RTSP's. `https://` works if the certificate is trusted.
+There's also **HTTP**, for a live stream with an `http://` or `https://` address, like `http://192.168.1.20:8080/video`. HLS (`.m3u8`), MPEG-TS, FLV, MP4 and Matroska streams work, and so does MJPEG from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. A user name and password go in the address as `user:password@` and are kept like RTSP's. `https://` works if the certificate is trusted.
 
 HLS comes in parts and is usually a few seconds behind, or about one second with low-latency HLS. If it has several qualities, Telescope picks the one that fits your canvas size. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. Recordings and encrypted streams don't play.
 {% </upcoming> %}
@@ -235,6 +239,8 @@ Sound in a network stream works with the **Microphone** card, in time with the p
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
+The video can be H.264 or H.265, both 8-bit, in every kind of stream. HLS with several qualities plays the H.264 ones if there are any. For 10-bit or HDR video, switch the app or camera to 8-bit. A graphics card without H.265 leaves it to the processor, at up to two and a half times the work of H.264. Pick H.264 on an older computer that falls behind.
+
 If you build or program a camera yourself, like an ESP32 board, give it [Telescope's camera API](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/camera-api.md) and the **Camera** card controls its zoom, aperture and whatever else it has. Add it as **HTTP** by its address alone, like `192.168.1.50`. A camera with a key asks for it on the Camera card.
 {% </upcoming> %}
 

@@ -53,18 +53,18 @@ Webhook
   You get one banner until it works again. Telescope retries after 5 seconds, 15 seconds and a minute, then every 5 minutes. It also sends the current state when it starts, and shortly after you change the address. Quitting while on air sends the off request first, also when you log out or shut the computer down.
   {% </fold> %}
 
-While you're on air an **On air** button shows next to the settings button{{ <button_icon name="sliders" /> }}.
+While you're on air an **On air** button shows in the header bar, near **Settings**{{ <button_icon name="sliders" /> }}.
 
 {{ <shot src="steps/onair.webp" alt="The sign page in red with ON AIR in large letters" /> }}
 
 ## Monitoring {#monitoring}
 
 Frame rate
-: Frames per second and throughput are in the bar at the bottom. A stream that's falling behind gets a note that suggests what to try.
+: Frames per second and throughput are in the status bar at the bottom. A stream that's falling behind gets a note that suggests what to try.
 
 {% <upcoming version="5.5.0"> %}
 Load
-: A percentage in the bar at the bottom for all your cameras together. It's how full the fullest part is: the connection, the graphics card, the processor or memory. Point at it to see each one. Above 100% some pictures come late or not at all. At 125% a fifth of them are missing. To hide it, right-click it and pick **Unpin**. The **Stats** card has a star that brings it back.
+: A percentage in the status bar for all your cameras together. It's how full the fullest part is: the connection, the graphics card, the processor or memory. Point at it to see each one. Above 100% some pictures come late or not at all. At 125% a fifth of them are missing. To hide it, right-click it and pick **Unpin**. The **Stats** card has a star that brings it back.
 {% </upcoming> %}
 
 Dropped connection
@@ -77,7 +77,7 @@ Stats
 : A card you switch on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Extras**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
 
 Adjustments
-: Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why. Most changes can be undone there, or switched off under **Automatic adjustments** on the Video tab in Settings.
+: Telescope makes small changes for a smoother stream. The header bar shows **Adjusting** with a count. Click it to see why. Most changes can be undone there, or switched off under **Automatic adjustments** on the Video tab in Settings.
 
   {% <upcoming version="5.5.0"> %}
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.

@@ -1,4 +1,4 @@
-//! The bottom bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
+//! The status bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
 //!
 //! This holds no Slint. The bar's Slint (frame.slint) draws what `Bar::view` says, reports how wide each pin really is and where a drag
 //! is, and the window turns that into calls here. Plugins reach it only through `Host::offer_bar_stats`, `pin_to_bar` and
@@ -374,10 +374,11 @@ impl Bar {
                 None => (State::Hidden, self.side_of(&id).unwrap_or(Side::Right), self.last_x.get(&id).copied().unwrap_or(m.pad), self.widths.get(&id).copied().unwrap_or(GUESS_WIDTH)),
             };
             if state != State::Hidden {
-                if had.contains(&id) && !self.drawn.contains(&id) {
+                // One that comes back where it was, maybe still fading out there, is in its place already
+                let moved = self.last_x.insert(id.clone(), x) != Some(x);
+                if moved && had.contains(&id) && !self.drawn.contains(&id) {
                     returning.push(id.clone());
                 }
-                self.last_x.insert(id.clone(), x);
                 drawn.insert(id.clone());
             }
             let stat = self.stat(&id).cloned().unwrap_or_default();

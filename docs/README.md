@@ -9,6 +9,7 @@ These are the docs for working on Telescope. Guides, troubleshooting and every s
 - [The camera API](development/camera-api.md) lets a camera you built or program be controlled from Telescope, with a pretend camera to try
 - [Writing a plugin](development/writing-plugins.md) is a guide with examples in Lua, plus the [WASM design](development/plugin-wasm.md) for later
 - [Translating](development/translating.md) covers adding a language to either app and keeping new texts translatable
+- [Window parts](development/window-parts.md) has labelled pictures with the name of every part of both apps' main screens
 - [Building](development/building.md) covers building the apps and trying a change with a dev app
 - [A virtual camera on macOS](development/macos-virtual-camera.md) is a design note for the missing part of the macOS alpha
 - [Website](development/website.md) covers previewing telescope.webcam and adding a page to it

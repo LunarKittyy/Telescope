@@ -7,7 +7,7 @@ use rig::{Listener, Picker, Rig};
 use serde_json::{json, Value};
 use slint::ComponentHandle;
 use slint_interpreter::Value as SValue;
-use telescope_core::host::HostShell as _;
+use telescope_core::host::{HostSettings, HostShell as _};
 use telescope_core::plugin::Plugin;
 use telescope_core::ui::UiEvent;
 use telescope_shell::worker::VideoWorker as _;
@@ -135,7 +135,7 @@ fn a_camera_only_in_the_picture_needs_no_virtual_camera_and_no_password() {
     r.cameras.extras.store(0, Ordering::SeqCst);
     stream(&r, 2);
     is_going(&r, &[("pixel", 0), ("oneplus", NOWHERE)]);
-    assert!(r.w.slots_question().is_none() && r.cameras.asked.lock().unwrap().is_empty());
+    assert!(!r.w.asks_for_slots() && r.cameras.asked.lock().unwrap().is_empty());
     let r2 = r.rows("camera-places");
     assert_eq!(r2[1]["filled"], "false");
 }
@@ -148,7 +148,7 @@ fn a_running_fifth_camera_never_goes_to_a_virtual_camera_that_isnt_there() {
     is_going(&r, &[("pixel", 0), ("third", 4)]);
     pick(&r, 4, "oneplus");
     is_going(&r, &[("pixel", 0), ("third", 4)]);
-    assert!(r.w.slots_question().is_some(), "it asks to set that one up");
+    assert!(r.w.asks_for_slots(), "it asks to set that one up");
 }
 
 #[test]
@@ -214,11 +214,12 @@ fn a_shortcut_switches_the_picture_and_its_layouts_right_away() {
     };
     run("composite.layout", json!({"op": "set", "option": "Desk"}));
     assert_eq!(r.w.state.borrow().picture.layout, "Desk");
+    r.until("its other camera comes along", |r| r.streaming().len() == 3);
     call(&r, "picture-back", &[]);
     run("composite.on", json!({"op": "off"}));
     r.until("it's off with its cameras", |r| r.streaming() == ["pixel"]);
     run("composite.on", json!({"op": "on"}));
-    r.until("and back", |r| r.streaming().len() == 2);
+    r.until("and back", |r| r.streaming().len() == 3);
 }
 
 #[test]
@@ -285,6 +286,30 @@ fn a_layout_is_saved_renamed_and_deleted_with_the_pointer_and_the_keys() {
     assert_eq!(r.w.state.borrow().picture.layouts, ["Both", "Desk"]);
     click(&r, "Undo: Layout 3");
     assert_eq!(r.w.state.borrow().picture.layouts, ["Both", "Desk", "Layout 3"]);
+}
+
+#[test]
+fn the_name_of_a_deleted_layout_that_doesnt_fit_is_in_a_tooltip() {
+    let r = opened("pic-long-name", joined(), true);
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 900.0));
+    r.w.ui.show().unwrap();
+    call(&r, "picture-edit", &[]);
+    r.w.process();
+    let long = "Everybody round the big table with the whiteboard behind them";
+    for name in ["Desk", long] {
+        click(&r, "Save as new");
+        editor(&r, "name-entered", vec![json!(name.replace("Desk", "Short"))]);
+        r.pump();
+        click(&r, "Delete");
+        r.skip(400);
+        // As it was saved, which cuts off a name that goes on for too long
+        let Some(SValue::String(saved)) = r.w.ui_property("composite", "editor", "lost-name") else { panic!("nothing was deleted") };
+        assert_eq!(r.tip_over(&format!("Deleted: {saved}")), name == long, "{saved}");
+    }
+    if let Some(dir) = std::env::var_os("PICTURE_SHOTS") {
+        r.skip(400);
+        telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 900.0, 3.0).expect("a picture").save_png(&std::path::Path::new(&dir).join("deleted-layout-tooltip.png")).unwrap();
+    }
 }
 
 /// Notes which stream is on the first virtual camera whenever one is about to open it.
@@ -560,4 +585,171 @@ fn switched_off_the_preview_is_the_picked_camera_again() {
     editor(&r, "take-off", vec![]);
     assert_eq!(r.w.preview_source().as_deref(), Some("oneplus"));
     assert!(r.w.state.borrow().preview_own_told);
+}
+
+/// A preset of the picture with these cameras in it, picked the way the Presets window does.
+fn preset(r: &Rig, cameras: &[&str]) {
+    let tiles: Vec<Value> = cameras.iter().enumerate().map(|(i, id)| tile(id, i as f64 * 0.2)).collect();
+    let cfg = json!({"on": true, "layout": {"name": "", "tiles": tiles}});
+    telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "presets".into() }.apply_preset("composite", &cfg);
+}
+
+#[test]
+fn a_preset_that_brings_the_picture_brings_its_cameras() {
+    let r = opened("pic-preset", json!([{"source": "pixel", "output": 0}]), false);
+    stream(&r, 1);
+    // Picked twice before the window got to the first
+    preset(&r, &["pixel", "oneplus"]);
+    preset(&r, &["pixel", "oneplus"]);
+    r.w.process();
+    assert!(is_on(&r));
+    r.until("the layout's other camera streams", |r| r.streaming().contains(&"oneplus".to_string()));
+    r.skip(500);
+    assert_eq!((r.workers_made(), r.streaming().len()), (2, 2), "started once");
+    // An undo leaves everything as it was
+    undo_preset(&r);
+    r.until("the camera it brought stops", |r| r.streaming() == ["pixel"]);
+    assert!(!is_on(&r) && !r.w.state.borrow().grid.borrow().keeps("oneplus"));
+}
+
+#[test]
+fn a_preset_picked_while_nothing_streams_starts_no_camera_until_start() {
+    let r = opened("pic-preset-idle", json!([{"source": "pixel", "output": 0}]), false);
+    preset(&r, &["pixel", "oneplus"]);
+    r.w.process();
+    r.skip(500);
+    assert!(is_on(&r) && r.workers_made() == 0 && r.streaming().is_empty());
+    assert!(r.w.state.borrow().grid.borrow().only_in_picture("oneplus"));
+    stream(&r, 2);
+    r.until("both stream", |r| r.streaming().len() == 2);
+}
+
+#[test]
+fn a_preset_picked_while_a_camera_starts_brings_the_others_after_it() {
+    let r = opened("pic-preset-starting", json!([{"source": "pixel", "output": 0}]), false);
+    r.link.hold_wakes(true);
+    r.w.toggle_stream();
+    r.pump();
+    preset(&r, &["pixel", "oneplus"]);
+    r.w.process();
+    r.pump();
+    r.link.hold_wakes(false);
+    r.until("both stream", |r| r.streaming().len() == 2);
+    r.skip(500);
+    assert_eq!(r.workers_made(), 2);
+    let slots: Vec<(String, u32)> = r.w.streams.flow.borrow().sessions.streams.iter().map(|s| (s.id_str().to_string(), s.slot())).collect();
+    assert!(slots.contains(&("pixel".into(), 0)), "{slots:?}");
+}
+
+#[test]
+fn a_preset_works_without_the_cameras_that_are_away_and_says_which() {
+    let r = opened("pic-preset-away", json!([{"source": "pixel", "output": 0}]), false);
+    stream(&r, 1);
+    preset(&r, &["pixel", "webcam:gone", "webcam:lost", "oneplus"]);
+    r.w.process();
+    r.until("those that are there stream", |r| r.streaming().len() == 2);
+    r.skip(500);
+    assert!(is_on(&r) && r.streaming().iter().all(|id| ["pixel", "oneplus"].contains(&id.as_str())));
+    assert!(r.banners_up().is_empty(), "{:?}", r.banners_up());
+    let place = r.rows("camera-places").remove(0);
+    assert!(["webcam:gone", "webcam:lost"].iter().all(|id| place["missing"].contains(&format!("{id} isn't streaming."))), "{place:?}");
+}
+
+#[test]
+fn a_preset_with_phones_that_dont_answer_shows_one_banner_and_goes_on() {
+    let r = opened("pic-preset-off", json!([{"source": "pixel", "output": 0}]), false);
+    stream(&r, 1);
+    *r.link.wake_error.lock().unwrap() = Some("The phone doesn't answer.".into());
+    preset(&r, &["pixel", "oneplus", "third"]);
+    r.w.process();
+    r.until("it says so", |r| !r.banners_up().is_empty());
+    r.skip(1000);
+    assert!(is_on(&r) && r.streaming() == ["pixel"]);
+    assert_eq!(r.banners_up().len(), 1, "{:?}", r.banners_up());
+    let place = r.rows("camera-places").remove(0);
+    assert!(["OnePlus", "Third"].iter().all(|name| place["missing"].contains(&format!("{name} isn't streaming."))), "{place:?}");
+    // Back again, the next pick starts them
+    *r.link.wake_error.lock().unwrap() = None;
+    preset(&r, &["pixel", "oneplus", "third"]);
+    r.w.process();
+    r.until("all three stream", |r| r.streaming().len() == 3);
+}
+
+/// Takes the picture off again the way an undo of the preset does.
+fn undo_preset(r: &Rig) {
+    let before = json!({"on": false, "layout": {"name": "", "tiles": [tile("pixel", 0.0), tile("oneplus", 0.5)]}});
+    telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "mcp".into() }.put_back("composite", &before);
+    r.w.process();
+}
+
+#[test]
+fn a_preset_starts_a_camera_on_a_place_with_no_virtual_camera_and_leaves_it_there() {
+    let r = opened("pic-preset-place", json!([{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 5}]), false);
+    let place = || r.w.state.borrow().grid.borrow().output_of("oneplus");
+    stream(&r, 1);
+    *r.link.wake_error.lock().unwrap() = Some("The phone doesn't answer.".into());
+    preset(&r, &["pixel", "oneplus"]);
+    r.w.process();
+    r.until("it says why", |r| !r.banners_up().is_empty() || r.rows("camera-places").iter().any(|p| !p["missing"].is_empty() || !p["problem"].is_empty()));
+    r.skip(1000);
+    assert_eq!((r.streaming(), place()), (vec!["pixel".to_string()], Some(5)));
+    // On again, the next pick starts it
+    *r.link.wake_error.lock().unwrap() = None;
+    preset(&r, &["pixel", "oneplus"]);
+    r.w.process();
+    r.until("both stream", |r| r.streaming().len() == 2);
+    is_going(&r, &[("pixel", 0), ("oneplus", 5)]);
+    undo_preset(&r);
+    r.until("nothing takes it any more", |r| r.streaming() == ["pixel"]);
+    assert_eq!(place(), Some(5), "the place was there before the preset");
+}
+
+#[test]
+fn a_camera_a_preset_brought_stays_once_it_has_a_place() {
+    for output in [1, 6] {
+        let r = opened("pic-preset-kept", json!([{"source": "pixel", "output": 0}]), false);
+        stream(&r, 1);
+        preset(&r, &["pixel", "oneplus"]);
+        r.w.process();
+        r.until("both stream", |r| r.streaming().len() == 2);
+        pick(&r, output, "oneplus");
+        r.w.process();
+        r.pump();
+        assert_eq!(r.w.state.borrow().grid.borrow().output_of("oneplus"), Some(output));
+        undo_preset(&r);
+        r.skip(500);
+        assert_eq!(r.w.state.borrow().grid.borrow().output_of("oneplus"), Some(output), "it was put there by hand");
+        assert_eq!(r.streaming().len(), if output == 1 { 2 } else { 1 });
+    }
+}
+
+#[test]
+fn a_preset_brings_no_more_cameras_than_there_is_room_for() {
+    let full: Vec<Value> = (0..telescope_core::output::MAX_STREAMS).map(|n| json!({"source": if n == 0 { "pixel".into() } else { format!("webcam:{n}") }, "output": n})).collect();
+    let r = opened("pic-preset-full", json!(full), false);
+    let kept = r.w.state.borrow().grid.borrow().kept();
+    r.w.toggle_stream();
+    r.until("the one that is there streams", |r| r.streaming() == ["pixel"]);
+    preset(&r, &["pixel", "oneplus"]);
+    r.w.process();
+    r.skip(500);
+    assert!(is_on(&r) && r.streaming() == ["pixel"]);
+    assert_eq!(r.w.state.borrow().grid.borrow().kept(), kept, "nobody's camera gave way");
+}
+
+#[test]
+fn a_shortcut_pressed_on_and_off_again_at_once_starts_no_camera() {
+    let r = opened("pic-keys-quick", json!([{"source": "pixel", "output": 0}]), false);
+    stream(&r, 1);
+    let run = |op: &str| {
+        telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "shortcuts".into() }.run_action("composite", "composite.on", &json!({"op": op}));
+    };
+    run("on");
+    run("off");
+    r.w.process();
+    r.skip(500);
+    assert!(!is_on(&r) && r.workers_made() == 1 && r.streaming() == ["pixel"]);
+    run("on");
+    r.w.process();
+    r.until("on again it has its camera", |r| r.streaming().len() == 2);
 }

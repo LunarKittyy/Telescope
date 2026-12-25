@@ -309,10 +309,10 @@ impl NetworkStreamPlugin {
             icon: "stream".into(),
             card_hint: tr("Start streaming from the app or camera."),
             choices: vec![
-                choice("rtsp", "RTSP", tr("Start an H.264 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
-                listen("srt", "SRT", tr("Send H.264 as the caller, with no passphrase."), "9000", ""),
+                choice("rtsp", "RTSP", tr("Start an H.264 or H.265 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
+                listen("srt", "SRT", tr("Send H.264 or H.265 as the caller, with no passphrase."), "9000", ""),
                 // Any app path and stream key is taken; a full one suits the apps that want one
-                listen("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), "1935", "/live/telescope"),
+                listen("rtmp", "RTMP", tr("Send H.264 or H.265 from the app to this computer."), "1935", "/live/telescope"),
                 choice("http", "HTTP", tr("Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
             ],
             sources,
@@ -553,6 +553,8 @@ fn format_name(codec: &str) -> String {
         "mpeg4" => "MPEG-4".into(),
         "ac3" => "AC-3".into(),
         "eac3" => "E-AC-3".into(),
+        // One that is refused for more than its codec already comes in words
+        other if other.contains(' ') => other.into(),
         other => other.to_uppercase(),
     }
 }
@@ -663,10 +665,10 @@ impl NetworkSource {
             Opened::Video(stream) => stream,
         };
         match self.media.open_byte_stream(stream, open, &self.notes) {
-            Ok(mut feed) => {
+            Ok((codec, mut feed)) => {
                 self.listen_to(feed.as_mut());
                 self.find_name();
-                Ok((Codec::H264, feed))
+                Ok((codec, feed))
             }
             Err(NetworkError::Stopped) => Err(HttpError::Stopped),
             Err(NetworkError::Unsupported(codec)) => Err(HttpError::Codec(format_name(&codec))),
@@ -740,7 +742,7 @@ impl StreamSource for NetworkSource {
         }
         let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
-            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", format_name(codec)),
+            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings.").field("codec", format_name(codec)),
             Err(NetworkError::NoVideo) => tr("That stream has no video."),
             Err(NetworkError::WrongLogin) => tr("The camera turned down the user name or password. Check them in the stream address."),
             Err(NetworkError::PortInUse(port)) => tr("Port {port} is already used by another program. Close it or pick another port.").field("port", port),
@@ -749,11 +751,11 @@ impl StreamSource for NetworkSource {
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         match opened {
-            Ok(mut feed) => {
+            Ok((codec, mut feed)) => {
                 self.rate.remember(feed.as_ref());
                 self.find_name();
                 self.listen_to(feed.as_mut());
-                Ok((Codec::H264, feed))
+                Ok((codec, feed))
             }
             Err(NetworkError::Stopped) => Err("Network stream: stopped".into()),
             Err(NetworkError::Unsupported(codec)) => Err(format!("Network stream: unsupported video ({codec})")),

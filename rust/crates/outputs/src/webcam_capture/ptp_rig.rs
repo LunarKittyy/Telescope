@@ -112,7 +112,8 @@ impl PtpCamera {
     pub fn open(t: Box<dyn Transport>, pacing: Pacing) -> Result<PtpCamera, String> {
         let mut t = t;
         let reply = t.transact(ptp::OP_OPEN_SESSION, &[1], None)?;
-        if !reply.ok() && reply.code != ptp::RC_SESSION_ALREADY_OPEN {
+        let left_open = reply.code == ptp::RC_SESSION_ALREADY_OPEN;
+        if !reply.ok() && !left_open {
             return Err(format!("the camera wouldn't open a session ({:#06x})", reply.code));
         }
         let info = DeviceInfo::parse(&ptp::run(t.as_mut(), ptp::OP_GET_DEVICE_INFO, &[], None)?.data).ok_or("the camera's description didn't make sense")?;
@@ -122,8 +123,14 @@ impl PtpCamera {
             // Remote mode lets the computer drive the camera, and the event mode is how it reports back
             ptp::run(camera.t.as_mut(), CANON_SET_REMOTE_MODE, &[1], None)?;
             ptp::run(camera.t.as_mut(), CANON_SET_EVENT_MODE, &[1], None)?;
+            if left_open {
+                // Whoever left it may have had the shutter button down, which this lets go of
+                let _ = camera.t.transact(CANON_SET_REMOTE_MODE, &[0], None);
+                let _ = camera.t.transact(CANON_SET_REMOTE_MODE, &[1], None);
+            }
             camera.read_canon_events();
         }
+        camera.drop_old_photos();
         Ok(camera)
     }
 

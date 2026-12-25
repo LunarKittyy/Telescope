@@ -55,6 +55,8 @@ struct Place {
     state: String,
     kind: &'static str,
     problem: String,
+    /// What to do about the problem, where that isn't in it.
+    hint: String,
     can_start: bool,
     can_set_up: bool,
     can_remove: bool,
@@ -617,7 +619,7 @@ impl Window {
         };
         let on = !self.state.borrow().grid.borrow().is_sent(&id);
         if on {
-            // Only the stream the panels show gets the plugin's step
+            // Only the stream the cards show gets the plugin's step
             self.with_flow(|flow, host| flow.focus_stream(host, &id));
         }
         let args = vec![id.as_str().into(), self.camera_name(&id).into(), on.into()];
@@ -656,11 +658,17 @@ impl Window {
         let grid = self.state.borrow().grid.clone();
         let (mut gone, mut start) = (Vec::new(), Vec::new());
         if on {
-            if self.place_of_source(id).is_some() || !(grid.borrow().keeps(id) || grid.borrow().has_room()) {
+            let here = grid.borrow().only_in_picture(id) || grid.borrow().past_cameras(id);
+            if !here && (self.place_of_source(id).is_some() || !(grid.borrow().keeps(id) || grid.borrow().has_room())) {
                 return;
             }
-            grid.borrow_mut().keep_in_picture(id);
-            start.push(id.to_string());
+            if !here {
+                grid.borrow_mut().keep_in_picture(id);
+            }
+            // Switched off again by now, the picture starts it once it's back
+            if self.state.borrow().picture.on || self.cameras.editing.get() || grid.borrow().is_sent(id) {
+                start.push(id.to_string());
+            }
         } else {
             // The one it's drawn on has a place of its own once the picture isn't there
             let carries = self.state.borrow().picture.on && grid.borrow().output_of(id) == Some(0);
@@ -694,13 +702,15 @@ impl Window {
             let used = place.is_some() || self.state.borrow().grid.borrow().keeps(&id);
             let own = place.flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
             let running = self.streams.flow.borrow().sessions.is_streaming_from(Some(&id));
-            CameraInfo { look: self.source_look(&id), place: own, used, running, there: true, name, id }
+            let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
+            CameraInfo { look: self.source_look(&id), place: own, placed, used, running, there: true, name, id }
         }).collect();
         // Those that are gone for now, like an unplugged webcam
         let kept = self.state.borrow().grid.borrow().kept();
         for id in kept.into_iter().filter(|id| !cameras.iter().any(|c| c.id == *id)).collect::<Vec<_>>() {
             let place = self.place_of_source(&id).flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
-            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, used: true, running: false, there: false, id });
+            let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
+            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, placed, used: true, running: false, there: false, id });
         }
         cameras.sort_by_key(|c| !c.used);
         let mut state = self.state.borrow_mut();
@@ -797,6 +807,8 @@ impl Window {
             ("state".to_string(), text(place.state)),
             ("kind".to_string(), text(place.kind)),
             ("problem".to_string(), text(place.problem)),
+            ("hint".to_string(), text(place.hint)),
+            ("asks".to_string(), text(if place.can_set_up { crate::extra_cameras::system_asks() } else { String::new() })),
             ("has-thumb".to_string(), SValue::Bool(thumb.is_some())),
             ("thumb".to_string(), SValue::Image(thumb.unwrap_or_default())),
             ("can-start".to_string(), SValue::Bool(place.can_start)),
@@ -845,12 +857,16 @@ impl Window {
         place.can_set_up = !self.slot_is_ready(output);
         place.can_start = there && !place.can_set_up && !place.unused && !s.streams.is_empty();
         place.problem = if !there {
+            place.hint = tr("Connect it again or pick something else here.");
             tr("It isn't connected.")
         } else if let Some(why) = self.state.borrow().banners.start_problem(&place.id) {
             why.to_string()
         } else if place.can_set_up {
+            place.hint = format!("{} {}", tr("Press Set up to add it."), crate::extra_cameras::system_asks());
             tr("This virtual camera isn't set up yet.")
         } else if place.unused {
+            let goes = if self.sender_words().is_some() { tr("Send this one to other programs or put it in One picture.") } else { tr("Put this one in One picture.") };
+            place.hint = format!("{} {goes}", tr("Only the first {n} cameras get a virtual camera.").field("n", MAX_SLOTS));
             tr("Off until you pick where it goes.")
         } else {
             String::new()
@@ -921,7 +937,7 @@ impl Window {
             let Some(SValue::Struct(mut row)) = places.row_data(at) else { return };
             let past = goes_nowhere(at as u32);
             for (field, value) in [("has-thumb", SValue::Bool(true)), ("thumb", SValue::Image(faded(*colour))), ("state", text(tr("{fps} fps").field("fps", 30))),
-                ("kind", text("status_ok")), ("problem", text("")), ("can-start", SValue::Bool(false)), ("can-set-up", SValue::Bool(false)),
+                ("kind", text("status_ok")), ("problem", text("")), ("hint", text("")), ("asks", text("")), ("can-start", SValue::Bool(false)), ("can-set-up", SValue::Bool(false)),
                 ("unused", SValue::Bool(false)), ("sent", SValue::Bool(past && at % 2 == 0)), ("also", SValue::Bool(past && at % 2 == 1))] {
                 row.set_field(field.into(), value);
             }

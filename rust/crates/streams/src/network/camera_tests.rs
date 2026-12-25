@@ -623,6 +623,20 @@ mod pretend {
     }
 
     #[test]
+    fn a_camera_can_send_h265() {
+        let Some(video) = telescope_media::test_h265(&[60, 90, 120, 150, 180, 210], 320, 240, 2) else { return };
+        let video = [&b"HTTP/1.1 200 OK\r\nContent-Type: video/h265\r\n\r\n"[..], &video.concat().repeat(20)].concat();
+        let fake = Fake::new(json!({"zoom": {"value": 1, "min": 1, "max": 4}}), Duration::ZERO, move |request, _| request.contains(" /live ").then(|| video.clone()));
+        fake.document.lock().unwrap()["video"] = json!("/live");
+        let source = NetworkSource { media: Arc::new(telescope_media::FfmpegMedia), ..typed(&fake.address(), "") };
+        let (_card, told) = card_of(&source);
+        let opened = source.open_feed().unwrap();
+        assert_eq!(opened.0, Codec::H265);
+        assert_eq!(reader(opened).read().expect("a picture").frame.width, 320);
+        wait_for("its zoom on the card", || told.lock().unwrap().iter().any(|state| has(state, "zoom")));
+    }
+
+    #[test]
     fn a_ring_turned_on_the_camera_moves_the_card_and_is_left_where_it_is() {
         let (_camera, _source, card, told, _feed) = stream("ring", "4");
         let exposure = last(&told)["revs"]["exposure"].clone();

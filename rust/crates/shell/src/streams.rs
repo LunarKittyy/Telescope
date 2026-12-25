@@ -1,5 +1,5 @@
 //! The window's side of the stream flow: sources by
-//! id, workers, the footer and tiles, and what phones' threads report back.
+//! id, workers, the status bar and tiles, and what phones' threads report back.
 
 use telescope_core::i18n::Fields;
 use crate::cameras::look_fields;
@@ -31,7 +31,7 @@ const COLOUR_SETTLE: Duration = Duration::from_secs(1);
 
 /// How long a phone gets to reopen its camera at a new size: a camera reopen and a possible brief reconnect.
 const RESOLUTION_WAIT: Duration = Duration::from_secs(8);
-/// How long the footer stays red after a size that didn't land.
+/// How long the status bar stays red after a size that didn't land.
 const RESOLUTION_FAILED_SHOWN: Duration = Duration::from_secs(4);
 
 /// A running worker as the flow sees it.
@@ -104,7 +104,7 @@ pub struct Streams {
     streams_logged: RefCell<String>,
     /// Takes the red off the frame rate again after a size that didn't land.
     fps_tone_timer: slint::Timer,
-    /// By source: how long a resolution change may take before the footer says it didn't land.
+    /// By source: how long a resolution change may take before the status bar says it didn't land.
     resolution_timers: RefCell<std::collections::HashMap<String, slint::Timer>>,
     /// The packet steps plugins asked for, which go with the panels from stream to stream.
     packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
@@ -347,7 +347,7 @@ impl Window {
         flow.active_source(&mut host)
     }
 
-    /// Whether the footer speaks for source now.
+    /// Whether the status bar speaks for source now.
     fn is_shown(self: &Rc<Self>, source: &SourceRef) -> bool {
         match self.streams.flow.try_borrow() {
             Ok(_) => Rc::ptr_eq(&self.active_source(), source),
@@ -823,7 +823,7 @@ impl Window {
             restart
         };
         let command = result.command.clone().unwrap_or_default();
-        // The status line is soon taken over by the stream starting again, so a banner keeps the reason
+        // The status is soon taken over by the stream starting again, so a banner keeps the reason
         let blocked_now = !result.ok && device_kept && restart;
         if result.ok {
             let linux = cfg!(target_os = "linux");
@@ -1176,13 +1176,13 @@ impl Window {
         if !crate::session::same(&self.streams.flow.borrow().sessions.focus, source) {
             return;
         }
-        self.set("fps", text); // the status line already gives the size
+        self.set("fps", text); // the status already gives the size
         if source.state.borrow().pending_resolution == Some(size) {
             self.clear_pending_resolution(source);
         }
     }
 
-    /// _on_worker_status: the footer for the shown stream, the tile and recovery for the others. `running` is what an "ok" sentence says.
+    /// _on_worker_status: the status bar for the shown stream, the tile and recovery for the others. `running` is what an "ok" sentence says.
     pub fn worker_status(self: &Rc<Self>, source: &SourceRef, kind: &str, msg: &str, running: Option<Running>) {
         match &running {
             Some(running) => source.state.borrow_mut().note_running(running),
@@ -1329,7 +1329,7 @@ impl Window {
         }
     }
 
-    /// Puts what `source` keeps as its status back in the footer.
+    /// Puts what `source` keeps as its status back in the status bar.
     pub(crate) fn show_status(&self, source: &SourceRef) {
         let state = source.state.borrow();
         let ((msg, kind), running) = (state.status.clone(), state.running.clone());
@@ -2254,7 +2254,7 @@ impl FlowHost for Host<'_> {
         let _ = self.w.ui.set_property("start-enabled", SValue::Bool(enabled));
     }
     fn source_status(&mut self, source: &SourceRef, msg: &str, kind: &str) {
-        // The flow only reports on the source it's starting, which is the one the footer shows
+        // The flow only reports on the source it's starting, which is the one the status bar shows
         let mut state = source.state.borrow_mut();
         (state.status, state.running) = ((msg.into(), kind.into()), None);
         drop(state);

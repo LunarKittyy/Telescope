@@ -49,7 +49,7 @@ Preview
 
 {% <upcoming version="5.5.0"> %}
 Active cards
-: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Layout** in Settings shows them again.
+: The status bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Active cards** under **Layout** in Settings shows them again.
 {% </upcoming> %}
 
 ## Resetting {#reset}
@@ -69,7 +69,7 @@ Corners, text size and density
 : **Sharp**, **Default** or **Round**; **Small**, **Default** or **Large**; **Compact**, **Default** or **Comfortable**.
 
 Higher contrast
-: Brighter text and lines in all four looks.
+: Brighter text and lines in all four looks. Follows the system, or **On** or **Off**.
 
 Motion
 : Follows the system, or **Full**, **Reduced** or **Off**.
@@ -79,7 +79,7 @@ Tooltips
 
 {% <upcoming version="5.5.0"> %}
 Plugins button
-: **Plugins** at the top of the window opens the list of cards and features you can add or switch off.
+: **Plugins** in the header bar opens the list of cards and features you can add or switch off.
 {% </upcoming> %}
 
 {% <fold title="Folding and reordering cards"> %}
@@ -127,7 +127,7 @@ Every control in the window works from the keyboard. A screen reader reads its n
 
 To pair a phone without scanning the QR code, use **Telescope app over USB** or a phone found on your network.
 
-The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
+The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, which comes on with your system's own contrast setting, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
 {% </upcoming> %}
 
 ## Finding settings {#search}

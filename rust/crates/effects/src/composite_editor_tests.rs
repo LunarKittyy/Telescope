@@ -205,7 +205,7 @@ fn a_copy_goes_under_its_original_and_is_the_one_edited() {
 }
 
 fn camera(id: &str, place: &str, used: bool) -> CameraInfo {
-    CameraInfo { id: id.into(), name: format!("Camera {id}"), look: telescope_core::joined::SourceLook { icon: "phone".into(), system: "android".into(), ..Default::default() }, place: place.into(), used, running: used, there: true }
+    CameraInfo { placed: !place.is_empty(), id: id.into(), name: format!("Camera {id}"), look: telescope_core::joined::SourceLook { icon: "phone".into(), system: "android".into(), ..Default::default() }, place: place.into(), used, running: used, there: true }
 }
 
 #[test]
@@ -767,4 +767,47 @@ fn changes_to_the_layout_people_see_come_back_there() {
     assert_eq!(lost(&r).2, "One");
     r.ui("undo-clicked", json!([]));
     assert_eq!((r.plugin.layout().name.as_str(), r.plugin.layout().tiles[1].radius), ("One", 30));
+}
+
+/// What was asked of the window for the picture's cameras since the last time.
+fn asked(r: &mut Rig) -> Vec<String> {
+    std::mem::take(&mut r.host.calls).into_iter().filter(|c| c.starts_with("use_in_picture")).collect()
+}
+
+#[test]
+fn a_preset_a_shortcut_and_a_picked_layout_bring_their_cameras_and_an_undo_gives_them_back() {
+    let mut r = with_two();
+    r.host.all_cameras = vec![camera("a", "", true), camera("b", "", false), camera("c", "", false)];
+    let on = r.plugin.preset_config();
+    assert!(on["on"] == true && on.get("layouts").is_none());
+    r.plugin.run_action(&mut r.host, "composite.on", &json!({"op": "off"}));
+    let off = r.plugin.get_config();
+    assert!(asked(&mut r).is_empty());
+    // Twice before the window got to it, the first undo leaves the first preset's cameras alone
+    r.plugin.apply_preset(&mut r.host, &on).unwrap();
+    let once = r.plugin.get_config();
+    r.plugin.apply_preset(&mut r.host, &on).unwrap();
+    assert!(asked(&mut r).iter().all(|c| c == "use_in_picture b true"));
+    r.plugin.put_back(&mut r.host, &once).unwrap();
+    assert!(asked(&mut r).is_empty());
+    r.plugin.put_back(&mut r.host, &off).unwrap();
+    assert_eq!(asked(&mut r), ["use_in_picture b false"]);
+    r.plugin.put_back(&mut r.host, &off).unwrap();
+    assert!(asked(&mut r).is_empty(), "given back once");
+    // One without a layout, or that has the picture off, brings none
+    let mut bare = on.clone();
+    bare.as_object_mut().unwrap().shift_remove("layout");
+    r.plugin.apply_preset(&mut r.host, &bare).unwrap();
+    r.plugin.apply_preset(&mut r.host, &off).unwrap();
+    assert!(asked(&mut r).is_empty());
+    // The shortcut, also held down for a moment
+    r.plugin.run_action(&mut r.host, "composite.on", &json!({"op": "on"}));
+    assert_eq!(asked(&mut r), ["use_in_picture b true"]);
+    // A tool that changes how long a switch takes hands back everything else with it
+    let mut slower = r.plugin.get_config();
+    slower["transition"]["ms"] = json!(900);
+    r.plugin.apply_preset(&mut r.host, &slower).unwrap();
+    assert!(asked(&mut r).is_empty());
+    r.plugin.pick(&mut r.host, "Two");
+    assert!(asked(&mut r).iter().all(|c| c.ends_with("true")));
 }
