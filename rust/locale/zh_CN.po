@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "记录应用的操作历史以协助排查问题"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "由火柴人代替你。"
 
@@ -2107,8 +2110,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "请输入相机地址，例如 rtsp://192.168.1.20:8554/stream。"
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "请输入 iPhone 的 IP 地址，例如 192.168.1.20。"
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2195,8 +2204,8 @@ msgstr "曝光模式"
 msgid "Exposure time"
 msgstr "曝光时间"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "曝光、白平衡、对焦、镜头以及手机相机的其他设置。"
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "外接"
@@ -2781,8 +2790,8 @@ msgstr "多亮的光源才能留下光绘轨迹。"
 msgid "How bright something has to be to get stripes."
 msgstr "触发斑马纹的亮度阈值。"
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "相机对焦的距离，以手机显示的数值表示：∞ 为远，数值越大越近。"
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "相机的对焦距离。"
@@ -3164,8 +3173,8 @@ msgstr "保留原始背景、虚化背景或替换为图片。"
 msgid "Keep the black level from changing as the light changes."
 msgstr "防止黑电平随光线变化而浮动。"
 
-msgid "Keep the phone's flash on as a light."
-msgstr "使手机闪光灯常亮以充当补光灯。"
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "手机转动时保持画面不变。"
@@ -3308,17 +3317,14 @@ msgstr "显卡忙碌时（例如玩游戏时），允许既可在显卡也可在
 msgid "Let the camera decide."
 msgstr "由相机自行决定。"
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "放行下一关键帧以恢复正常画面。"
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "由手机自动对焦、点击预览画面对焦到某一点，或手动设置对焦距离。"
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "由手机自动选择曝光，或手动设置 ISO 和快门速度。"
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "由手机自动设置白平衡，或手动设置。"
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "允许网络摄像头在暗光下降低帧率以提亮画面。"
@@ -3632,8 +3638,8 @@ msgstr "调高或调低其他应用收到的浏览器麦克风音量。调节范
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "调高或调低其他应用收到的手机麦克风音量。调节范围在“高级设置”中。"
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "在手机自动曝光的基础上调亮或调暗画面。"
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "在摄像头自动曝光的基础上调亮或调暗画面。"
@@ -3817,6 +3823,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5034,6 +5043,9 @@ msgstr "预设：{name}"
 
 msgid "Presets"
 msgstr "预设"
+
+msgid "Presets don't save or change this setting."
+msgstr ""
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "点击“背景”中“高质量抠图”下方的“下载”以重试。"
@@ -7216,6 +7228,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope 无法读取此发送端的画面。请尝试其他发送端，或检查发送端的输出设置。"
 
@@ -7396,6 +7411,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope 拒绝了请求，因为此请求并非来自当前用户的 Telescope 命令。"
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7664,11 +7682,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "相机无法完成拍照。"
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "相机未能重新开启"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "相机未能重新开启。可能有其他应用正在使用。"
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7688,6 +7712,9 @@ msgstr "相机已暂停，画面已静止，直到手机降温。"
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "相机生成的帧数少于请求值。光线昏暗会降低帧率。"
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
 
@@ -7698,6 +7725,13 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "相机拒绝了用户名或密码。请检查串流地址中的用户名和密码。"
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8450,6 +8484,9 @@ msgstr "此相机无法拍摄此类照片。"
 msgid "This camera doesn't have this control"
 msgstr ""
 
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "此相机的麦克风不经过 Telescope。请直接在使用此相机的应用中选择此麦克风。"
 
@@ -9056,6 +9093,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "使用固定码率"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "使用默认"
@@ -9763,7 +9803,7 @@ msgstr "对视野更广的手机放大画面（右侧大于 100%，左侧小于 
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -11540,6 +11580,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "导出调色…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "曝光、白平衡、对焦、镜头以及手机相机的其他设置。"
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpeg 开发文件"
 
@@ -11688,6 +11731,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "画面的色彩鲜艳程度"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "相机对焦的距离，以手机显示的数值表示：∞ 为远，数值越大越近。"
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "“增益”滑块的最大范围。范围越小调节越精细，范围越大越适合声音较轻的手机。"
@@ -11908,6 +11954,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "请保持页面打开且屏幕常亮：离开浏览器时手机会暂停相机。"
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "使手机闪光灯常亮以充当补光灯。"
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "为此画面命名并保存"
 
@@ -11937,6 +11986,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "放行下一个关键帧，让画面恢复"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "由手机自动对焦、点击预览画面对焦到某一点，或手动设置对焦距离。"
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "由手机自动选择曝光，或手动设置 ISO 和快门速度。"
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "由手机自动设置白平衡，或手动设置。"
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "允许 Claude Desktop 等 AI 应用通过无需开放网络端口的命令查看 Telescope 并更改其设置。"
@@ -12000,6 +12058,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "使窗口恢复为视频流自身的形状，不裁剪且不拉伸"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "在手机自动曝光的基础上调亮或调暗画面。"
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "让纸上的字迹更醒目"
