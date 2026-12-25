@@ -528,6 +528,8 @@ pub struct State {
     pub passes: Vec<(String, Arc<dyn telescope_core::preview::PreviewPass>)>,
     /// The shapes plugins draw on the preview (add_preview_layer), by owner.
     pub layers: BTreeMap<String, telescope_core::host::PreviewLayer>,
+    /// What the bar's load readout says, from the newest stats.
+    pub load: Option<telescope_core::load::Load>,
     pub(crate) preview_messages: crate::preview_message::Messages,
     pub(crate) photo_messages: BTreeMap<u64, crate::preview_message::Photo>,
     /// A pass asked for the preview to be drawn again (refresh_preview, or an analysis that finished).
@@ -696,6 +698,7 @@ impl State {
             overlays: Default::default(),
             passes: Vec::new(),
             layers: BTreeMap::new(),
+            load: None,
             preview_messages: Default::default(),
             photo_messages: BTreeMap::new(),
             preview_dirty: Arc::new(std::sync::atomic::AtomicBool::new(true)),
@@ -2064,6 +2067,9 @@ impl State {
                     self.sync_idle();
                     self.idle.watched(watched);
                     self.main_camera.watched(watched);
+                }
+                if let Event::StatsUpdated { snapshot } = &event {
+                    self.load.clone_from(&snapshot.app.load);
                 }
                 if let Event::IdleOutputs { slots } = &event {
                     self.idle_outputs(slots);

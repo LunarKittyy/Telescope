@@ -6,7 +6,7 @@ use telescope_core::bar::{self, BarStat};
 use telescope_core::event::Event;
 use crate::titles::plugin_title;
 use telescope_core::host::{Host, PluginLook};
-use telescope_core::i18n::{n_, number, tr, Fields};
+use telescope_core::i18n::{n_, number, tr, tr_ctx, Fields};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::stats::{DropReason, NamedTiming, Route, Snapshot, SourceSnapshot, Transport};
 use crate::stats_phone::{self, PhoneReading};
@@ -28,6 +28,8 @@ const PIN_CONNECTION: &str = "stats.connection";
 const PIN_READING: &str = "stats.reading_camera";
 const PIN_STEPS_ON: &str = "stats.steps_on";
 const PIN_MOVES: &str = "stats.balancer_moves";
+/// Followed by the part it is of.
+const PIN_LOAD: &str = "stats.load_";
 
 /// How many plugins each of the per-plugin lists shows, slowest first.
 const LISTED: usize = 8;
@@ -356,7 +358,21 @@ fn rows_listing(snap: &Snapshot, s: &SourceSnapshot, view: View, ctx: &Context, 
     let nerd = view == View::Nerd;
     let target = s.target_fps.max(1) as f32;
     let period_ms = 1000.0 / target;
-    let mut out = vec![Row::head("video", &tr("Frames"))];
+    let mut out = Vec::new();
+    if let Some(load) = &snap.app.load {
+        out.push(Row::head("gauge", &tr("Keeping up")));
+        out.push(Row::line(&tr_ctx("how busy", "Load"), load.text()).note(load.limit.name()).kind(if load.is_late() { "status_warn" } else { "" }).graph(&snap.app.series.load, 100.0).pin(bar::LOAD));
+        if nerd {
+            let mut parts = load.parts.clone();
+            parts.sort_by_key(|p| p.part);
+            for p in parts {
+                let name = p.part.name();
+                let bar_name = tr("{part}, load").field("part", name.clone());
+                out.push(Row::line(&name, p.text()).pin(&format!("{PIN_LOAD}{}", p.part.key())).bar("", bar_name));
+            }
+        }
+    }
+    out.push(Row::head("video", &tr("Frames")));
     // Judged only once the stream has had a few seconds to get going
     let judged = s.seconds >= 3;
     let behind = judged && s.now.received_fps < target * 0.85;
@@ -486,32 +502,34 @@ fn rows_listing(snap: &Snapshot, s: &SourceSnapshot, view: View, ctx: &Context, 
     tidy(out)
 }
 
-/// The icon a pinned readout wears in the bar, one of its own for each so two numbers never look alike (the fps and throughput icons are the
-/// window's, which draws those two itself). A line without one is a text readout: the bar says its name with its value.
+/// The icon a pinned readout wears in the bar, one of its own for each so two numbers never look alike (the load, fps and throughput icons are the
+/// window's, which draws those three itself).
+const PIN_ICONS: &[(&str, &str)] = &[
+    (PIN_FRAMES_IN, "download"),
+    (PIN_DECODED, "cube"),
+    (PIN_REPEATED, "repeat"),
+    (PIN_DROPPED, "skip_next"),
+    (PIN_CPU, "chip"),
+    (PIN_MEMORY, "memory"),
+    (PIN_TOTAL, "layers"),
+    (PIN_CONNECTION, "link"),
+    (PIN_READING, "eye"),
+    (PIN_STEPS_ON, "layout"),
+    (PIN_MOVES, "compare"),
+    (stats_phone::PIN_DELAY, "timer"),
+    (stats_phone::PIN_WIFI, "wifi"),
+    (stats_phone::PIN_TEMPERATURE, "thermometer"),
+    (stats_phone::PIN_THROTTLING, "alert"),
+    (stats_phone::PIN_CAMERA_FPS, "aperture"),
+    (stats_phone::PIN_ENCODER_FPS, "video"),
+    (stats_phone::PIN_ENCODE, "phone"),
+    (stats_phone::PIN_QUEUE, "send-phone"),
+];
+
+/// Every other line (a drop cause, a stage of the pipeline, a balancer move) is a text readout: the bar says its name with its value. A plugin's line
+/// brings its own icon.
 fn pin_icon(id: &str) -> &'static str {
-    match id {
-        PIN_FRAMES_IN => "download",
-        PIN_DECODED => "cube",
-        PIN_REPEATED => "repeat",
-        PIN_DROPPED => "skip_next",
-        PIN_CPU => "chip",
-        PIN_MEMORY => "memory",
-        PIN_TOTAL => "layers",
-        PIN_CONNECTION => "link",
-        PIN_READING => "eye",
-        PIN_STEPS_ON => "layout",
-        PIN_MOVES => "compare",
-        stats_phone::PIN_DELAY => "timer",
-        stats_phone::PIN_WIFI => "wifi",
-        stats_phone::PIN_TEMPERATURE => "thermometer",
-        stats_phone::PIN_THROTTLING => "alert",
-        stats_phone::PIN_CAMERA_FPS => "aperture",
-        stats_phone::PIN_ENCODER_FPS => "video",
-        stats_phone::PIN_ENCODE => "phone",
-        stats_phone::PIN_QUEUE => "send-phone",
-        // Every other line (a drop cause, a stage of the pipeline, a balancer move) is a text readout that names itself, and a plugin's line brings its own icon
-        _ => "",
-    }
+    PIN_ICONS.iter().find(|(pin, _)| *pin == id).map_or("", |(_, icon)| icon)
 }
 
 /// A line the phone or this computer can't measure isn't shown, and a heading with nothing left under it goes too.
@@ -537,7 +555,7 @@ pub fn offers(snap: &Snapshot, s: Option<&SourceSnapshot>, ctx: &Context) -> Vec
     let mut out = Vec::new();
     let Some(source) = s.or(snap.sources.first()) else { return out };
     for row in rows_listing(snap, source, View::Nerd, ctx, usize::MAX) {
-        let app_wide = matches!(row.pin.as_str(), PIN_CPU | PIN_MEMORY | PIN_TOTAL);
+        let app_wide = matches!(row.pin.as_str(), PIN_CPU | PIN_MEMORY | PIN_TOTAL) || row.pin.starts_with(PIN_LOAD);
         if !row.head && row.pin.starts_with("stats.") && row.kind != "status_dim" && (s.is_some() || app_wide) {
             let tone = match row.kind.as_str() {
                 "status_warn" => "warn",

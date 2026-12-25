@@ -41,7 +41,7 @@ Source: <https://github.com/Genymobile/scrcpy>
 **Android SDK Platform Tools** - not included. On Windows, Telescope downloads `adb.exe` from Google when you ask for it, for USB mode.
 Copyright (c) Google LLC. Android Software Development Kit License Agreement: <https://developer.android.com/studio/terms>
 
-**MediaPipe's selfie segmenter** (`rust/crates/core/assets/person_net.f16`) - inside the program, the weights only. Background finds you with it. Copyright (c) Google LLC. Apache License 2.0.
+**MediaPipe's selfie segmenter** (`rust/crates/core/assets/person_net.f16`) - inside the program, the weights only. Background finds you with it. Copyright (c) Google LLC. Apache License 2.0. Changed for Telescope: `rust/tools/teach_person_net.py` trained the weights further on CC0 and public domain photos from Wikimedia Commons (listed in `rust/tools/teach_person_net.txt`) and its first layer takes four more inputs. The photos aren't included.
 Source: <https://github.com/google-ai-edge/mediapipe>
 
 **MediaPipe** and its selfie segmenter, pose landmarker and face detector models - not included. Telescope downloads them from its own GitHub releases when you switch on a plugin that needs them, like Auto framing. Copyright (c) Google LLC. Apache License 2.0. The download includes MediaPipe's own licence and third-party notices and a notices file (`NOTICES.txt`).
