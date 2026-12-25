@@ -165,6 +165,16 @@ class UdpLinkTest {
     }
 
     @Test
+    fun `an older report with nothing new in it doesn't turn the clock back`() {
+        val link = UdpLink()
+        link.report(report(0, 0, clockMs = 1_000), 0)
+        link.take(0, 0)
+        link.report(report(100, 100, bytes = 100_000, clockMs = 1_250), 250)
+        link.report(report(100, 100, bytes = 100_000, clockMs = 1_150), 251)  // overtaken on the way
+        assertEquals(100_000, link.take(250, 0)!!.sentBytes)
+    }
+
+    @Test
     fun `a frame given up on counts as loss even when the counters say little`() {
         val link = UdpLink()
         link.report(report(0, 0), 0)

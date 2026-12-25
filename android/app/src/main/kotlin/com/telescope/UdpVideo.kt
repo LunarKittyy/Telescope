@@ -216,7 +216,8 @@ class UdpLink {
         val prev = last
         if (prev != null) {
             val more = (r.highest - prev.highest) and U32
-            if (more > U32 / 2) return  // an older report that arrived late
+            // An older report that arrived late, which only its clock tells when nothing came in between
+            if (more > U32 / 2 || (r.clockMs - prev.clockMs) and U32 > U32 / 2) return
             // Nothing got through for a while: what was sent meanwhile went missing in the outage, which says nothing about how the link is now
             if (nowMs - lastReportMs < GAP_MS) {
                 expected += more
@@ -773,7 +774,7 @@ class UdpVideoClient(
                     backAtMs = Long.MIN_VALUE / 2
                     keyFrame(gapMs = 0)
                 }
-                handle(plain)
+                try { handle(plain) } catch (e: Exception) { runCatching { android.util.Log.w("UdpVideo", "Couldn't use a message from the desktop", e) } }
             } catch (_: Exception) {
                 if (!closed) try { Thread.sleep(QUIET_MS / 10) } catch (_: InterruptedException) { return }
             }

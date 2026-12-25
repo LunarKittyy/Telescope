@@ -1394,6 +1394,77 @@ mod tests {
         }
     }
 
+    /// Pieces lost, late, twice, damaged in their header and with silences in between, on a clock that jumps ahead now and then.
+    #[test]
+    fn whatever_the_link_does_the_frames_come_out_in_order_and_nothing_panics() {
+        for seed in 1..=60u64 {
+            let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut roll = move |below: u64| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                state % below
+            };
+            let (mut r, mut now, mut seq) = (Reassembler::new(), 0.0f64, roll(1000) as u32);
+            let (mut late, mut shown) = (Vec::<Vec<u8>>::new(), None::<u32>);
+            let mut sent = std::collections::VecDeque::<(u32, Vec<Vec<u8>>)>::new();
+            let loss = roll(60);
+            // A damaged header can pass one piece off as another, and what's in the frame then says nothing about the order
+            let damaged = seed % 2 == 0;
+            for _ in 0..600 {
+                let key = roll(40) == 0;
+                let size = if key { 1 + roll(40_000) } else { roll(9_000) } as usize;
+                let mut data = vec![seq as u8; size.max(4)];
+                data[..4].copy_from_slice(&seq.to_be_bytes());
+                sent.push_back((seq, fragments(seq, &data, key, 1_200)));
+                if sent.len() > 90 {
+                    sent.pop_front();
+                }
+                for mut piece in sent.back().unwrap().1.clone() {
+                    match roll(100) {
+                        n if n < loss => continue,
+                        n if n < loss + 4 => late.push(piece),
+                        n if n < loss + 6 => (0..2).for_each(|_| r.add(&piece, now)),
+                        99 if damaged => {
+                            piece[4 + roll(5) as usize] = roll(256) as u8;
+                            piece.truncate(roll(piece.len() as u64 + 1) as usize);
+                            r.add(&piece, now);
+                        }
+                        _ => r.add(&piece, now),
+                    }
+                }
+                seq += if roll(200) == 0 { 1 + roll(500) as u32 } else { 1 };
+                for _ in 0..1 + roll(4) {
+                    now += if roll(300) == 0 { roll(20_000) } else { roll(20) } as f64 / 1000.0;
+                    let (nacks, _) = r.chase(now);
+                    assert!(nacks.iter().all(|(s, missing)| nack(*s, missing).len() <= 805), "seed {seed}");
+                    for (wanted, missing) in nacks {
+                        let Some((_, pieces)) = sent.iter().find(|(seq, _)| *seq == wanted) else { continue };
+                        for (_, piece) in pieces.iter().enumerate().filter(|(i, _)| missing.is_empty() || missing.contains(&(*i as u16))) {
+                            match roll(100) {
+                                n if n < loss => {}
+                                n if n < 80 => r.add(piece, now),
+                                _ => late.push(piece.clone()),
+                            }
+                        }
+                    }
+                    if roll(8) == 0 {
+                        late.drain(..).for_each(|piece| r.add(&piece, now));
+                    }
+                    while let Some((data, stands_for)) = r.take(now) {
+                        assert!(stands_for >= 1, "seed {seed}");
+                        if let Some(number) = data.first_chunk().map(|n| u32::from_be_bytes(*n)).filter(|_| !damaged) {
+                            assert!(shown.is_none_or(|before| number > before), "seed {seed}: {number} after {shown:?}");
+                            shown = Some(number);
+                        }
+                    }
+                    assert_eq!(report(1, seq as i64, &r, now).len(), 25);
+                }
+            }
+            assert!(shown.is_some() || damaged || loss > 30, "seed {seed}: nothing was shown with {loss}% lost");
+        }
+    }
+
     fn unpack(body: &[u8]) -> (u8, u32, u32, u32, u32, u32, u16, u16) {
         let u32_at = |i: usize| u32::from_be_bytes(body[i..i + 4].try_into().unwrap());
         let u16_at = |i: usize| u16::from_be_bytes(body[i..i + 2].try_into().unwrap());

@@ -199,7 +199,8 @@ class MjpegServer(
         if (wantKey) requestKeyFrame()
         encodedBytes += packet.size
         rateBytes += packet.size
-        sampleH264Link()
+        // Nothing wrong with the measuring may reach the encoder, which would take it for its own failure and switch to Heavy
+        try { sampleH264Link() } catch (e: Exception) { runCatching { android.util.Log.w("MjpegServer", "Couldn't measure the link, the bitrate stays", e) } }
     }
 
     private fun sampleH264Link() {
