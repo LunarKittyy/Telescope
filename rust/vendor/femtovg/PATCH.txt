@@ -1,4 +1,4 @@
-femtovg 0.27.0 from crates.io with four changes. The first is in src/renderer/wgpu.rs (search for "Telescope patch"): the pipeline cache keeps
+femtovg 0.27.0 from crates.io with five changes. The first is in src/renderer/wgpu.rs (search for "Telescope patch"): the pipeline cache keeps
 pipelines a flush didn't use until it holds more than 128, instead of dropping them after every flush.
 
 Why: a Slint frame flushes several times, and each flush dropped the pipelines the other flushes used, so every frame compiled
@@ -25,3 +25,7 @@ Fourth change, in src/renderer/wgpu.rs (search for BindGroupCache): bind groups 
 
 Measured with both (window thread, processor time per picture, 1382x948 window, no limits): folding a card 3.5 -> 2.9 ms, resizing the window 17.1 -> 13.0 ms, a switch 2.1 -> 1.7 ms. Seventeen pictures of the
 window and Settings were the same to the pixel. To check after an update: tools or scenes drawn on a graphics card before and after, compared pixel by pixel (the offscreen tests draw in software and don't use this).
+
+Fifth change, in src/renderer/wgpu.rs (search for StencilBuffers and stencil_wanted): an image gets a stencil buffer only for a pass that draws something with it (a shape with holes, a stencil stroke). Images of the same size share it, and one that a flush didn't use goes. Every pass now starts with an empty stencil buffer and doesn't keep it: no shape goes on into another pass, and a fill with the even-odd rule only clears the lowest bit, so its marks would otherwise spoil the next image.
+
+Why: every cached layer of a Slint window is such an image, and each kept a stencil buffer of its own for as long as it lived. Measured in the open window: 167 of them, 20 MB of the card's memory.

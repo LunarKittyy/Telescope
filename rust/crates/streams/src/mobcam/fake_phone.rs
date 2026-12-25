@@ -3,6 +3,7 @@
 //! length-prefixed pictures without parameter sets in them, and stamps them in microseconds of capture time. Its sound goes out as each
 //! packet is full, on the same clock, which is before the picture of that moment has been encoded.
 
+use telescope_core::h264::Standard;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,55 +11,81 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// Encoded pictures of one size, and the avcC record that goes with them.
+/// Encoded pictures of one size, and the avcC or hvcC record that goes with them.
 #[derive(Clone)]
 pub(super) struct Video {
     pub size: (u16, u16),
+    codec: u8,
     record: Vec<u8>,
     /// Access units with four-byte lengths and no parameter sets, and whether each is a keyframe.
     frames: Vec<(Vec<u8>, bool)>,
 }
 
 impl Video {
-    /// None where this build's FFmpeg has no H.264 encoder.
     pub(super) fn encode(width: u16, height: u16) -> Option<Self> {
-        Some(Self::of(width, height, &telescope_media::test_h264_moving(30, width.into(), height.into(), 10, "high")?))
+        Some(Self::of(Standard::H264, (width, height), &telescope_media::test_h264_moving(30, width.into(), height.into(), 10, "high")?))
     }
 
-    /// 320x240 that's white for the first 100 ms of every `frames` frames and black otherwise.
-    fn flashes(frames: usize) -> Option<Self> {
+    /// The same in H.265.
+    pub(super) fn encode_h265(width: u16, height: u16) -> Option<Self> {
+        let greys: Vec<u8> = (0..30).map(|n| 60 + n * 5).collect();
+        Self::greys(Standard::H265, (width, height), &greys)
+    }
+
+    /// White for the first 100 ms of every `frames` frames and black otherwise.
+    pub(super) fn flashes(standard: Standard, size: (u16, u16), frames: usize) -> Option<Self> {
         let greys: Vec<u8> = (0..frames).map(|n| if n < 3 { 255 } else { 0 }).collect();
-        Some(Self::of(320, 240, &telescope_media::test_h264(&greys, 320, 240, 10, false)?))
+        Self::greys(standard, size, &greys)
     }
 
-    fn of(width: u16, height: u16, packets: &[Vec<u8>]) -> Self {
-        let (mut sps, mut pps) = (Vec::new(), Vec::new());
+    fn greys(standard: Standard, size: (u16, u16), greys: &[u8]) -> Option<Self> {
+        let (width, height) = (size.0.into(), size.1.into());
+        let packets = match standard {
+            Standard::H264 => telescope_media::test_h264(greys, width, height, 10, false),
+            Standard::H265 => telescope_media::test_h265(greys, width, height, 10),
+        };
+        Some(Self::of(standard, size, &packets?))
+    }
+
+    fn of(standard: Standard, size: (u16, u16), packets: &[Vec<u8>]) -> Self {
+        let mut sets = std::collections::BTreeMap::new();
         let frames = packets.iter().map(|packet| {
             let mut unit = Vec::new();
-            let mut keyframe = false;
-            for nal in nals(packet) {
-                match nal[0] & 0x1f {
-                    7 => sps = nal.to_vec(),
-                    8 => pps = nal.to_vec(),
-                    // A delimiter
-                    9 => {}
-                    kind => {
-                        keyframe |= kind == 5;
-                        unit.extend_from_slice(&u32::try_from(nal.len()).unwrap().to_be_bytes());
-                        unit.extend_from_slice(nal);
-                    }
+            for nal in nals(packet).into_iter().filter(|nal| !standard.delimiter()[4..].starts_with(&nal[..1])) {
+                let kind = standard.kind(nal[0]);
+                if standard.sets().contains(&kind) {
+                    sets.insert(kind, nal.to_vec());
+                } else {
+                    unit.extend_from_slice(&u32::try_from(nal.len()).unwrap().to_be_bytes());
+                    unit.extend_from_slice(nal);
                 }
             }
-            (unit, keyframe)
+            (unit, standard.has_key(packet))
         }).collect();
-        let mut record = vec![1, sps[1], sps[2], sps[3], 0xff, 0xe1];
-        record.extend_from_slice(&u16::try_from(sps.len()).unwrap().to_be_bytes());
-        record.extend_from_slice(&sps);
-        record.push(1);
-        record.extend_from_slice(&u16::try_from(pps.len()).unwrap().to_be_bytes());
-        record.extend_from_slice(&pps);
-        Self { size: (width, height), record, frames }
+        let sets: Vec<(u8, Vec<u8>)> = sets.into_iter().collect();
+        let (codec, record) = match standard {
+            Standard::H264 => (0, avcc(&sets[0].1, &sets[1].1)),
+            Standard::H265 => (1, hvcc(&sets)),
+        };
+        Self { size, codec, record, frames }
     }
+}
+
+fn avcc(sps: &[u8], pps: &[u8]) -> Vec<u8> {
+    let counted = |set: &[u8]| [&u16::try_from(set.len()).unwrap().to_be_bytes(), set].concat();
+    [&[1, sps[1], sps[2], sps[3], 0xff, 0xe1][..], &counted(sps), &[1], &counted(pps)].concat()
+}
+
+/// An hvcC record with one array for each parameter set.
+fn hvcc(sets: &[(u8, Vec<u8>)]) -> Vec<u8> {
+    let mut record = vec![0; 23];
+    (record[0], record[21], record[22]) = (1, 3, sets.len() as u8);
+    for (kind, set) in sets {
+        record.extend_from_slice(&[0x80 | kind, 0, 1]);
+        record.extend_from_slice(&u16::try_from(set.len()).unwrap().to_be_bytes());
+        record.extend_from_slice(set);
+    }
+    record
 }
 
 fn nals(data: &[u8]) -> Vec<&[u8]> {
@@ -71,6 +98,9 @@ fn nals(data: &[u8]) -> Vec<&[u8]> {
         &data[at + 3..end]
     }).collect()
 }
+
+/// An hvcC record with the sequence parameter set of a 10-bit stream.
+pub(super) const TEN_BITS: &[u8] = &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 161, 0, 1, 0, 43, 66, 1, 1, 2, 32, 0, 0, 3, 0, 144, 0, 0, 3, 0, 0, 3, 0, 93, 160, 2, 128, 128, 45, 19, 101, 149, 149, 41, 48, 188, 5, 160, 32, 0, 0, 3, 0, 32, 0, 0, 3, 3, 193];
 
 pub(super) fn message(kind: u8, payload: &[u8]) -> Vec<u8> {
     let mut bytes = vec![kind];
@@ -102,20 +132,23 @@ pub(super) struct Audio {
     samples: u64,
 }
 
-/// Flashes that beep, in loops that hold a whole number of pictures and of packets. None where this build's FFmpeg can't make them.
-pub(super) fn clip(aac: bool) -> Option<(Video, Audio)> {
+/// How loud the hum is, from 0 to 1.
+pub(super) const HUM: f64 = 0.03;
+
+/// Flashes that beep, in loops that hold a whole number of pictures and of packets, over a steady hum or a little noise. None where this build's FFmpeg can't make them.
+pub(super) fn clip(aac: bool, standard: Standard, hum: bool) -> Option<(Video, Audio)> {
     let (samples, frames) = if aac { (1024, 64) } else { (960, 60) };
     let count = 100;
     let sample = |n: usize| {
         let noise = (n.wrapping_mul(7919) % 1000) as f64 / 1000.0 - 0.5;
         let beep = if n % (count * samples) < 4800 { (n as f64 * std::f64::consts::TAU / 48.0).sin() * 0.6 } else { 0.0 };
-        beep + noise * 0.02
+        beep + if hum { (n as f64 * std::f64::consts::TAU / 128.0).sin() * HUM } else { noise * 0.02 }
     };
     // The second time around, so the loop's end leads into its start
     let (mut packets, header) = telescope_media::test_sound(aac, 2 * count, &sample)?;
     packets.drain(..count);
     let record = if aac { header } else { [&b"OpusHead"[..], &[1, 2, 0, 0], &48_000u32.to_le_bytes(), &[0, 0, 0]].concat() };
-    Some((Video::flashes(frames)?, Audio { codec: u8::from(!aac), record, packets, samples: samples as u64 }))
+    Some((Video::flashes(standard, (320, 240), frames)?, Audio { codec: u8::from(!aac), record, packets, samples: samples as u64 }))
 }
 
 /// How the phone's pictures and sound come out.
@@ -245,8 +278,15 @@ fn stream(mut socket: TcpStream, video: &Mutex<Video>, audio: Option<&Audio>, ti
         } else {
             let video = video.lock().unwrap();
             if video.record != sent_record {
+                let first = sent_record.is_empty();
                 sent_record.clone_from(&video.record);
-                bytes = config(0, video.size, &video.record);
+                bytes = config(video.codec, video.size, &video.record);
+                if !first {
+                    // Another size takes another encoder, and the camera a moment
+                    picture = (picture + 9..).find(|&n| video.frames[n as usize % video.frames.len()].1).unwrap();
+                    socket.write_all(&bytes)?;
+                    continue;
+                }
             }
             let (unit, keyframe) = &video.frames[picture as usize % video.frames.len()];
             bytes.extend(frame_at(stamp(taken(picture)), unit, *keyframe));

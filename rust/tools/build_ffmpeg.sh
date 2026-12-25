@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the small LGPL FFmpeg the release packages ship: only the decoders and hardware paths the app calls, the demuxers and protocols for RTSP, SRT and RTMP streams, no programs, no encoders.
+# Builds the small LGPL FFmpeg the release packages ship: only the decoders and hardware paths the app calls, the demuxers and protocols for RTSP, SRT, RTMP and HTTP streams, no programs, no encoders.
 # Usage: build_ffmpeg.sh linux|windows OUT [DOWNLOADS]
 # Runs on Ubuntu 22.04 (CI's rust-package.yml, or `docker run ubuntu:22.04` here), which sets how old a Linux the package still runs on.
 # Linux needs: build-essential cmake nasm patchelf pkg-config libva-dev libdrm-dev zlib1g-dev
@@ -11,14 +11,15 @@ FFMPEG_VERSION=8.1.3
 FFMPEG_SHA256=7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
 NVCODEC_VERSION=12.2.72.0
 NVCODEC_SHA256=dbeaec433d93b850714760282f1d0992b1254fc3b5a6cb7d76fc1340a1e47563
-# Every decoder the app opens (media/src/ffmpeg.rs and sound.rs). H.265 is not one: docs/roadmap/dropped.md has why
-DECODERS=h264,mjpeg,vp8,opus,aac,pcm_mulaw,pcm_alaw,png,webp,bmp
+# Every decoder the app opens (media/src/ffmpeg.rs and sound.rs)
+DECODERS=h264,hevc,mjpeg,vp8,opus,aac,pcm_mulaw,pcm_alaw,png,webp,bmp
 # The sound ones cut what MPEG-TS carries into frames
-PARSERS=h264,aac,opus
+PARSERS=h264,hevc,aac,opus
 # Network streams (media/src/netfeed.rs): rtsp pulls video and sound from a phone or camera, mpegts is what SRT carries, flv is what RTMP carries.
+# Over HTTP come those two, mov (MP4), matroska (WebM too), h264 and hevc. The app downloads them itself, so no HTTP or TLS is needed here.
 # Everything else a demuxer or protocol needs comes along through FFmpeg's own dependency list (configure prints it into BUILD.txt)
 # The MPEG-TS one recognises AAC with the aac one and holds the picture back for seconds without it
-DEMUXERS=rtsp,mpegts,flv,aac
+DEMUXERS=rtsp,mpegts,flv,aac,mov,matroska,h264,hevc
 PROTOCOLS=tcp,udp,rtp,rtmp,libsrt
 # SRT, built here as a static library without encryption (so no OpenSSL or mbed TLS) and linked into libavformat. MPL-2.0, its licence ships with the package
 SRT_VERSION=1.5.7
@@ -67,17 +68,17 @@ flags=(
     --enable-decoder="$DECODERS" --enable-parser="$PARSERS"
     --enable-demuxer="$DEMUXERS" --enable-protocol="$PROTOCOLS" --enable-libsrt
     --pkg-config-flags=--static
-    --enable-zlib --enable-ffnvcodec --enable-nvdec --enable-hwaccel=h264_nvdec
+    --enable-zlib --enable-ffnvcodec --enable-nvdec --enable-hwaccel=h264_nvdec,hevc_nvdec
 )
 case $target in
     linux)
         # libdrm is what lets VA-API hand a decoded picture to Vulkan on the card (media/src/vaapi_import.rs); without it every one is copied through memory
-        flags+=(--enable-vaapi --enable-libdrm --enable-hwaccel=h264_vaapi)
+        flags+=(--enable-vaapi --enable-libdrm --enable-hwaccel=h264_vaapi,hevc_vaapi)
         ;;
     windows)
         flags+=(--target-os=mingw32 --arch=x86_64 --enable-cross-compile --cross-prefix=x86_64-w64-mingw32- --pkg-config=pkg-config
                 --enable-w32threads --enable-d3d11va --enable-dxva2 --disable-stripping
-                --enable-hwaccel=h264_d3d11va,h264_d3d11va2,h264_dxva2
+                --enable-hwaccel=h264_d3d11va,h264_d3d11va2,h264_dxva2,hevc_d3d11va,hevc_d3d11va2,hevc_dxva2
                 --extra-ldflags=-static-libgcc --extra-ldflags=-Wl,--no-insert-timestamp --extra-ldflags="-L$work/zlib"
                 # libsrt is C++ and uses pthreads: -static brings its runtime and winpthreads in as archives, so no DLL for either ships
                 # (-lstdc++ comes after -lsrt, since pkg-config puts libstdc++ before it)

@@ -17,7 +17,7 @@ use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
 use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -994,6 +994,18 @@ impl Plugin for BackgroundPlugin {
         }
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        // Blur that only a cut-out switched on isn't shown behind anyone
+        let mode = if self.auto_on { 0 } else { self.mode };
+        Some(Switched::new(mode != 0, &tr(MODES[mode].1)).set_to(json!(MODES[mode].0)))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.mode = if on { MODES.iter().position(|m| was == m.0).unwrap_or(0) } else { 0 };
+        self.auto_on = false;
+        self.changed(host);
+    }
+
     fn card(&mut self) -> Option<CardSpec> {
         let props = with_props(BackgroundPlugin::fixed_props(), self.all_props());
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "BackgroundCard".into(), props }, region: "right".into() })
@@ -1119,6 +1131,10 @@ impl Plugin for BackgroundPlugin {
             SettingSpec::number("blur", "How blurred the room is in blur mode", 1.0, 10.0, 0, DEFAULT_BLUR as f64),
             SettingSpec::number("edges", "How soft the edge around you is", 0.0, 10.0, 0, DEFAULT_EDGES as f64),
         ]
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        tr(MODES.iter().find(|(key, _)| saved["mode"] == *key).unwrap_or(&MODES[0]).1)
     }
 
     fn get_config(&self) -> Value {

@@ -54,6 +54,8 @@ struct Waits {
     stable: Duration,
     /// How long the bus may take to show that the phone whose link ended has left it.
     gone: Duration,
+    /// Off the bus for less than this, a phone left alone for its files is changing its USB mode and wasn't unplugged.
+    unplugged: Duration,
     /// A phone asked to switch that's back in its usual mode for this long was plugged in again meanwhile, or doesn't do it.
     back: Duration,
     /// A phone just asked to switch may be showing "Open Telescope?" and wait for a tap.
@@ -75,7 +77,7 @@ struct Waits {
 impl Default for Waits {
     fn default() -> Waits {
         let secs = Duration::from_secs;
-        Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), gone: secs(1), back: secs(2), prompt: secs(25), picked: secs(60), attached: secs(4), returning: secs(1),
+        Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), gone: secs(1), unplugged: Duration::from_millis(1500), back: secs(2), prompt: secs(25), picked: secs(60), attached: secs(4), returning: secs(1),
                 claim: secs(2), switch: secs(10), reset: secs(20), rollback: secs(20) }
     }
 }
@@ -239,6 +241,8 @@ struct Phone {
     released: bool,
     /// Its reset out of accessory mode for that is under way: off the bus for a moment, which isn't being unplugged.
     releasing: bool,
+    /// Since when every look found it off the bus.
+    absent: Option<Instant>,
     /// Loopback ports the link handed out.
     ports: Vec<u16>,
 }
@@ -247,7 +251,16 @@ impl Phone {
     fn new() -> Phone {
         Phone { state: State::Idle, attempts: 0, failed_at: None, seat: None, generation: 0, up_since: Instant::now(), known: false,
                 ended: false, short: 0, loose: 0, fell: None, not_before: None, denied: None, switched: false,
-                released: false, releasing: false, ports: Vec::new() }
+                released: false, releasing: false, absent: None, ports: Vec::new() }
+    }
+
+    /// Notes whether this look found it on the bus: a phone left alone for its files is offered the link again only once it was really unplugged.
+    fn seen(&mut self, plugged: bool, waits: &Waits) {
+        if plugged {
+            self.absent = None;
+        } else if self.absent.get_or_insert_with(Instant::now).elapsed() >= waits.unplugged && !self.releasing {
+            self.released = false;
+        }
     }
 
     /// How long the links that didn't last make the next one wait, twice as long each time.
@@ -370,7 +383,7 @@ impl Accessories {
         let shared = Arc::get_mut(&mut self.shared).unwrap();
         let ms = Duration::from_millis;
         shared.timing = Timing { beat: ms(30), dead_after: ms(200) };
-        shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), gone: ms(0), back: ms(50), prompt: ms(500), picked: ms(1500), attached: ms(300), returning: ms(150),
+        shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), gone: ms(0), unplugged: ms(0), back: ms(50), prompt: ms(500), picked: ms(1500), attached: ms(300), returning: ms(150),
                                claim: ms(150), switch: ms(1000), reset: ms(1000), rollback: ms(3000) };
         self
     }
@@ -409,10 +422,11 @@ impl Accessories {
             // Gone from the bus, or a different seat than the last time: plugged in again
             let place = shared.bus.place(serial);
             phone.sort_fall(&place, &shared.waits);
+            phone.seen(!matches!(place, Place::Absent), &shared.waits);
             let (seat, usual) = match place {
                 Place::Absent => {
                     *phone = Phone { known: phone.known, generation: phone.generation, short: phone.short, loose: phone.loose, not_before: phone.not_before,
-                                     released: phone.released && phone.releasing, releasing: phone.releasing, ..Phone::new() };
+                                     released: phone.released, releasing: phone.releasing, absent: phone.absent, ..Phone::new() };
                     return;
                 }
                 Place::Accessory(seat) => (seat, false),
@@ -488,10 +502,7 @@ impl Accessories {
             let plugged = self.plugged_in(serial);
             let mut phones = self.shared.phones.lock().unwrap();
             if let Some(phone) = phones.get_mut(serial) {
-                // Unplugged: offered again when it comes back
-                if !plugged && !phone.releasing {
-                    phone.released = false;
-                }
+                phone.seen(plugged, &self.shared.waits);
                 if phone.released {
                     return false;
                 }
@@ -1526,6 +1537,39 @@ mod tests {
         // Picked by hand on the computer it links again
         aoa.link_now("s", Purpose::Link, wanted()).unwrap();
         assert!(aoa.linked("s"));
+    }
+
+    #[test]
+    fn a_phone_left_alone_for_its_files_can_change_its_usb_mode() {
+        let (aoa, phone) = rig("normal", true);
+        let aoa = aoa.waits(|w| w.unplugged = Duration::from_millis(400));
+        let looks = || {
+            aoa.offer("s");
+            aoa.waiting()
+        };
+        aoa.remember(["s".to_string()]);
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
+        phone.release();
+        wait_for("sent back", || !aoa.linked("s") && phone.at() == "normal");
+        // The person picks File transfer, then Photos: off the bus for a moment each time, and back in another seat
+        for _ in 0..2 {
+            *phone.place.lock().unwrap() = "gone";
+            assert!(!looks());
+            phone.seat.fetch_add(1, Ordering::SeqCst);
+            *phone.place.lock().unwrap() = "normal";
+            assert!(!looks(), "the cable was given back for files");
+        }
+        settle();
+        assert_eq!((phone.switches.load(Ordering::SeqCst), phone.at()), (1, "normal"));
+        // Really unplugged it's offered the link again
+        *phone.place.lock().unwrap() = "gone";
+        looks();
+        std::thread::sleep(Duration::from_millis(500));
+        looks();
+        *phone.place.lock().unwrap() = "normal";
+        assert!(looks());
+        wait_for("linked again", || aoa.linked("s"));
     }
 
     #[test]

@@ -11,9 +11,13 @@ export global Shortcuts {
     in property <bool> available;
     // Goes up whenever the saved shortcuts change, so bindings-for asks again
     in property <int> version;
+    // An action's id, or "id=option" for one thing it can pick
     pure callback bindings-for(string, int) -> [ShortcutEntry];
     // The keys of an action's first saved shortcut, one string per key ("Ctrl", "Alt", "M"), for the caps in its tooltip
     pure callback key-chips(string, int) -> [string];
+    // The keys of the shortcut for one choice of an action, like a preset ("": the longest any choice has), and its editor (a new one without any)
+    pure callback choice-chips(string, string, int) -> [string];
+    callback open-for(string, string);
     callback add(string);
     callback edit(string);
 }

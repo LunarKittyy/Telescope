@@ -1,0 +1,55 @@
+// The shadow of what floats over the window: a wide soft one and a close one, blurred beforehand (tools/soft_shadows.py draws the pictures).
+
+import { Theme } from "../theme.slint";
+
+// The corners stay as they are and what is between them is stretched. Not tiled: at a scale above 1 the graphics card draws a line where two tiles meet
+component ShadowPicture inherits Image {
+    in property <bool> large;
+    source: large ? (Theme.light ? @image-url("../shadows/dialog-light.png", nine-slice(99)) : @image-url("../shadows/dialog-dark.png", nine-slice(99)))
+        : Theme.light ? @image-url("../shadows/menu-light.png", nine-slice(71)) : @image-url("../shadows/menu-dark.png", nine-slice(71));
+    accessible-role: none;
+}
+
+// Kind "helper". Goes behind the face of a menu or a dialog (`large`), as big as it. Slint's own drop-shadow is drawn by the graphics card
+// only, and a PC without one had none. Nothing in OLED, where an outline does it.
+export component SoftShadow inherits Rectangle {
+    out property <string> control-kind: "helper";
+    in property <bool> large;
+    property <length> out: large ? 54px : 39px;
+    property <length> down: large ? 14px : 10px;
+    // Under this the picture's corners would lie over each other: a menu of one row is made of four quarters of a bigger shadow
+    property <length> least: large ? 90px : 64px;
+    property <length> pic-w: max(root.width, least) + 2 * out;
+    property <length> pic-h: max(root.height, least) + 2 * out;
+    if !Theme.oled && root.width >= least && root.height >= least: ShadowPicture {
+        x: -out;
+        y: down - out;
+        width: pic-w;
+        height: pic-h;
+        large: root.large;
+    }
+    if !Theme.oled && (root.width < least || root.height < least): Rectangle {
+        property <length> half-w: round((root.width / 2 + out) / 1phx) * 1phx;
+        property <length> half-h: round((root.height / 2 + out) / 1phx) * 1phx;
+        x: -out;
+        y: down - out;
+        width: root.width + 2 * out;
+        height: root.height + 2 * out;
+        for i in 4: Rectangle {
+            property <bool> right: mod(i, 2) == 1;
+            property <bool> low: i > 1;
+            x: right ? half-w : 0px;
+            y: low ? half-h : 0px;
+            width: right ? parent.width - half-w : half-w;
+            height: low ? parent.height - half-h : half-h;
+            clip: true;
+            ShadowPicture {
+                x: right ? parent.width - self.width : 0px;
+                y: low ? parent.height - self.height : 0px;
+                width: pic-w;
+                height: pic-h;
+                large: root.large;
+            }
+        }
+    }
+}

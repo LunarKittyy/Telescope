@@ -1,4 +1,4 @@
-// The video stage: the letterboxed picture and the toolbar under it, no card chrome.
+// The video stage: the letterboxed picture and the preview bar under it, no card chrome.
 
 import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer } from "@ui-kit/ui-kit.slint";
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "../../shell/preview.slint";
@@ -66,8 +66,7 @@ export component PreviewCard inherits Rectangle {
     in property <bool> lenses-on;
     in property <bool> skeleton-shown;
     in property <bool> skeleton-on;
-    in property <bool> smooth-on;
-    /// One frame in how many is painted here while the stream is too much for the computer, 0 for the usual (window.rs).
+    /// One frame in how many is shown while the computer is behind, 0 for every one (window.rs).
     in property <int> sparse;
     in property <bool> reset-shown;
     // Clicks and drags on the picture (FrameLabel): what the mouse would do here, and the square where it last focused
@@ -85,7 +84,6 @@ export component PreviewCard inherits Rectangle {
     callback popout-closed;
     callback lenses-clicked;
     callback skeleton-clicked;
-    callback smooth-clicked;
     callback reset-clicked;
 
     visible: visible-card;
@@ -257,8 +255,10 @@ export component PreviewCard inherits Rectangle {
             }
         }
         Rectangle {
+            // The picture above changes all the time, this hardly ever does
+            cache-rendering-hint: true;
             background: Theme.card;
-            // Every control is an icon with its word in the tooltip (Smooth is the one that also shows its word). Actions are plain icon buttons, the ones that stay on are tiles with the outline
+            // Every control is an icon with its word in the tooltip. Actions are plain icon buttons, the ones that stay on are tiles with the outline
             HorizontalLayout {
                 padding-left: Theme.pad;
                 padding-right: Theme.pad;
@@ -317,19 +317,6 @@ export component PreviewCard inherits Rectangle {
                     shortcut: "lens_outlines";
                     toggled(on) => { root.lenses-clicked(); }
                 }
-                // The one tile that says its word: people look for it by name, so its label is always shown and never cut
-                ToggleTile {
-                    height: Theme.row;
-                    natural: true;
-                    icon: Icons.film;
-                    text: @tr("Smooth");
-                    hue: Theme.plugin-hue("preview");
-                    checked: smooth-on;
-                    enabled: !popout;
-                    tip: @tr("Smooth");
-                    tip-detail: @tr("Show every frame in the preview at the cost of a bit more CPU.");
-                    toggled(on) => { root.smooth-clicked(); }
-                }
                 IconButton {
                     raised: true;
                     icon: Icons.pop-out;
@@ -344,7 +331,7 @@ export component PreviewCard inherits Rectangle {
                     icon: Icons.reset;
                     label: @tr("Reset");
                     tip: @tr("Reset");
-                    tip-detail: @tr("Switches the lens outlines and skeleton off and stops smoothing.");
+                    tip-detail: @tr("Switches the lens outlines and skeleton off.");
                     enabled: reset-shown;
                     clicked => { root.reset-clicked(); }
                 }

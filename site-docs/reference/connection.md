@@ -47,7 +47,7 @@ You can also add a phone from **Sources**{{ <button_icon name="devices" /> }} in
 
 ## USB {#usb}
 
-Telescope uses USB while the phone is plugged in and answering. Otherwise it uses Wi-Fi. **Connect via** on the **Connection** card forces one of them. Hover the status line there to see why a plugged-in cable isn't used.
+Telescope uses USB while the phone is plugged in and answering. Otherwise it uses Wi-Fi. **Connect via** on the **Connection** card forces one of them for every phone. Hover the status line there to see why a plugged-in cable isn't used.
 
 {% <pictures> %}
 {{ <picture src="steps/connected-usb.webp" alt="The Connection card showing Ready and USB cable" caption="With the cable in use" /> }}

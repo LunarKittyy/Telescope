@@ -80,14 +80,15 @@ fn every_exported_widget_says_its_kind() {
 /// are what's left to move into the kit, one card at a time; the numbers may only go down. A new file isn't on the list.
 const OWN_CONTROLS: &[(&str, usize, usize)] = &[
     ("audio/ui/microphone.slint", 0, 1),
-    ("effects/ui/composite_editor.slint", 8, 5),
+    ("effects/ui/composite_editor.slint", 7, 4),
     ("effects/ui/parts.slint", 1, 1),
     ("link/ui/connection.slint", 1, 1),
+    ("shell/ui/ask.slint", 0, 1),
     ("shell/ui/cards/onboarding.slint", 1, 0),
     ("shell/ui/cards/preview.slint", 1, 1),
     ("shell/ui/frame.slint", 1, 1),
     ("shell/ui/preview.slint", 2, 1),
-    ("shell/ui/settings.slint", 1, 5),
+    ("shell/ui/settings.slint", 1, 4),
     ("system/ui/mcp.slint", 1, 1),
     ("system/ui/shortcuts.slint", 1, 2),
     ("system/ui/updates.slint", 0, 1),
@@ -392,6 +393,7 @@ const DRAGS_THAT_ARE_NOT_VALUES: &[(&str, &str)] = &[
     ("ui-kit/ui/widgets/pins.slint", "a pin is carried along the bar by the pointer, it sets no number"),
     ("ui-kit/ui/widgets/reorder.slint", "a row or a tile is carried to another place by the pointer, it sets no number"),
     ("ui-kit/ui/widgets/wheel.slint", "it reports Shift and the owner takes the pace from the same tenth (WHEEL_FINE in effects/src/editors.rs)"),
+    ("ui-kit/ui/widgets/whats-on.slint", "the pointer only hovers a row"),
     ("effects/ui/composite_editor.slint", "Shift there already means stretch, and Alt crop"),
 ];
 
@@ -455,6 +457,28 @@ fn there_is_one_fine_factor_and_it_is_the_colour_wheels() {
             assert!(!(low.contains("fine") && low.contains("0.1") && low.contains('*')), "{}:{}: a factor of its own: {line}", file.display(), i + 1);
         }
     }
+}
+
+/// The square tile behind an icon means a kind of source (see STYLE.md, One source and a kind of source): only Add a source's rows draw it.
+#[test]
+fn only_a_kind_of_source_has_a_tile_behind_its_icon() {
+    let drawn: Vec<String> = all_slint().iter().flat_map(|(path, text)| {
+        let mut part = "";
+        text.lines().filter_map(move |line| {
+            if let Some(name) = line.trim_start_matches("export ").strip_prefix("component ") {
+                part = name.split_whitespace().next().unwrap_or(name);
+            }
+            (line.contains("Theme.system-tile(")).then(|| format!("{} {part}", path.replace('\\', "/").rsplit('/').next().unwrap()))
+        }).collect::<Vec<_>>()
+    }).collect();
+    assert_eq!(drawn, ["connection.slint KindRow"], "one source is its coloured icon alone (SourceIcon)");
+}
+
+/// DialogFrame dims the window behind it (see STYLE.md, What floats over the window), and a second dimming on top of that would be twice as dark.
+#[test]
+fn only_the_dialog_dims_what_is_behind_it() {
+    let dims: Vec<String> = all_slint().into_iter().filter(|(_, text)| text.contains("Theme.scrim")).map(|(path, _)| path.replace('\\', "/").rsplit('/').next().unwrap().to_string()).collect();
+    assert_eq!(dims, ["dialog.slint"]);
 }
 
 /// Every icon name v5.0.5 exported, so a user's Lua plugin card written against it still compiles

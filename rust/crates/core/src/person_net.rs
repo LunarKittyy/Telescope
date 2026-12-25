@@ -1,11 +1,19 @@
 //! The person model (MediaPipe's selfie segmenter for landscape pictures, Apache 2.0) as a list of layers and their weights, run here on the processor and by media on the graphics card.
-//! It takes a picture of 256 x 144, or 144 x 256 for a tall one, and says how sure it is that each pixel is a person. tools/person_net.py makes the weights from the .tflite file.
+//! It takes a picture of 256 x 144, or one of the other shapes with as many pixels, and what is known from the pictures before, and says how sure it is that each pixel is a person. tools/teach_person_net.py makes the weights.
 
 use std::sync::OnceLock;
 
 pub const WIDTH: usize = 256;
 pub const HEIGHT: usize = 144;
+/// What else than its colours the model is told of each pixel: its last answer (-1 to 1, 0 for none), how far the picture is from the remembered room (0 to 2), whether that is known (0 or 1) and how much the picture changed (0 to 2).
+pub type Aware = [f32; 4];
+/// The numbers a pixel its first layer takes, and those of the nine it looks at together.
+const GIVEN: usize = 7;
+const TAPS: usize = 9 * GIVEN;
 static HALVES: &[u8] = include_bytes!("../assets/person_net.f16");
+
+/// The shapes the model can look in: all have as many pixels, or a few less, and can be halved four times.
+pub const SHAPES: [(usize, usize); 5] = [(256, 144), (224, 160), (192, 192), (160, 224), (144, 256)];
 
 /// The size a picture of this size is looked at in: as wide or as tall as it is itself.
 pub fn grid(w: usize, h: usize) -> (usize, usize) {
@@ -25,7 +33,7 @@ pub enum Act {
 /// What a layer does. Pictures of numbers are kept four channels together: all of the first four, then the next four.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// The picture's colours through 3 x 3 weights at every second pixel.
+    /// The picture's colours and what else is known of it through 3 x 3 weights at every second pixel.
     First,
     /// Every pixel's channels mixed into new ones; `gain` weights the channels that go in, `add` is added to what comes out.
     Point { gain: Option<At>, add: Option<At>, act: Act },
@@ -54,9 +62,10 @@ pub struct Layer {
 }
 
 impl Layer {
-    /// The same layer for a tall picture.
-    pub fn tall(self) -> Layer {
-        Layer { w: self.h, h: self.w, ..self }
+    /// The same layer for a picture of another shape (one of SHAPES).
+    pub fn shaped(self, w: usize, h: usize) -> Layer {
+        // Layers are kept for the wide picture; a layer of n halvings has 1 / n of either side
+        Layer { w: w * self.w / WIDTH, h: h * self.h / HEIGHT, ..self }
     }
 }
 
@@ -181,11 +190,11 @@ impl Net {
         let mut b = Builder { layers: Vec::new(), weights: Vec::new(), halves: HALVES.as_chunks::<2>().0.iter(), room: 0 };
         let picture = Plane { at: 0, w: WIDTH, h: HEIGHT, c: 3 };
         let half = b.add(Kind::First, picture, (WIDTH / 2, HEIGHT / 2, 16));
-        // Out, down, across, in: four outs together for each of the 27 weights
-        let given = b.take(16 * 27);
+        // Out, down, across, in: four outs together for each weight
+        let given = b.take(16 * TAPS);
         for o in (0..16).step_by(4) {
-            for k in 0..27 {
-                b.weights.push(std::array::from_fn(|i| given[(o + i) * 27 + k]));
+            for k in 0..TAPS {
+                b.weights.push(std::array::from_fn(|i| given[(o + i) * TAPS + k]));
             }
         }
         b.offsets(16);
@@ -237,7 +246,7 @@ impl Default for Runner {
             starts.push(weights.len());
             let own = &net.weights[layer.weights..];
             match layer.kind {
-                Kind::First => mixing(&mut weights, own, 27, layer.outs),
+                Kind::First => mixing(&mut weights, own, TAPS, layer.outs),
                 Kind::Point { .. } | Kind::Merge { .. } => mixing(&mut weights, own, layer.ins, layer.outs),
                 Kind::Deep { size, .. } => {
                     let taps = size * size;
@@ -276,15 +285,15 @@ impl Runner {
         &self.data[self.net.answer * 4..][..WIDTH * HEIGHT]
     }
 
-    /// How sure it is that each pixel of an R, G, B picture of 256 x 144 or 144 x 256 is a person, 0..255.
-    pub fn run(&mut self, rgb: &[u8], (w, h): (usize, usize)) -> Vec<u8> {
-        assert!((w, h) == grid(w, h) && rgb.len() == w * h * 3);
+    /// How sure it is that each pixel of an R, G, B picture (its size one of SHAPES) is a person, 0..255. `aware` is what else is known of it, or empty.
+    pub fn run(&mut self, rgb: &[u8], aware: &[Aware], (w, h): (usize, usize)) -> Vec<u8> {
+        assert!(SHAPES.contains(&(w, h)) && rgb.len() == w * h * 3 && (aware.is_empty() || aware.len() == w * h));
         for (layer, &start) in self.net.layers.iter().zip(&self.starts) {
-            step(&if h > w { layer.tall() } else { *layer }, &self.weights[start..], &mut self.data, &mut self.row, rgb);
+            step(&layer.shaped(w, h), &self.weights[start..], &mut self.data, &mut self.row, (rgb, aware));
         }
-        let blocks = &self.data[self.net.answer * 4..][..WIDTH * HEIGHT];
+        let blocks = &self.data[self.net.answer * 4..][..w * h];
         let table = SURE.get_or_init(|| std::array::from_fn(|i| (sigmoid((i as f32 - 2048.0) / 256.0) * 255.0).round_ties_even() as u8));
-        let mut out = vec![0; WIDTH * HEIGHT];
+        let mut out = vec![0; w * h];
         for (y, row) in out.chunks_exact_mut(w).enumerate() {
             let line = &blocks[y / 2 * w * 2..][..w * 2];
             for (pair, block) in row.as_chunks_mut::<2>().0.iter_mut().zip(line.as_chunks::<4>().0) {
@@ -295,19 +304,19 @@ impl Runner {
     }
 }
 
-fn step(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, rgb: &[u8]) {
+fn step(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, picture: (&[u8], &[Aware])) {
     #[cfg(target_arch = "x86_64")]
     {
         #[target_feature(enable = "avx2,fma")]
-        fn wide(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, rgb: &[u8]) {
-            step_plain::<true>(layer, weights, data, row, rgb)
+        fn wide(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, picture: (&[u8], &[Aware])) {
+            step_plain::<true>(layer, weights, data, row, picture)
         }
         if crate::image::avx2_wanted() && std::arch::is_x86_feature_detected!("fma") {
             // SAFETY: the processor was just asked whether it has AVX2 and FMA
-            return unsafe { wide(layer, weights, data, row, rgb) };
+            return unsafe { wide(layer, weights, data, row, picture) };
         }
     }
-    step_plain::<false>(layer, weights, data, row, rgb)
+    step_plain::<false>(layer, weights, data, row, picture)
 }
 
 #[inline(always)]
@@ -387,27 +396,32 @@ fn mix<const FMA: bool>(input: &[f32], ins: usize, gain: Option<&[f32]>, weights
 }
 
 #[inline(always)]
-fn step_plain<const FMA: bool>(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, rgb: &[u8]) {
+fn step_plain<const FMA: bool>(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, picture: (&[u8], &[Aware])) {
     let &Layer { kind, from, to, w, h, ins, outs, .. } = layer;
+    let (rgb, aware) = picture;
     // What a layer writes always comes after everything it reads
     let (before, after) = data.split_at_mut(to * 4);
     let (area, from) = (w * h, from * 4);
     match kind {
         Kind::First => {
-            // The nine pixels each new one is made of as 27 numbers, 0 past the edges
+            // The nine pixels each new one is made of, 0 past the edges
             row.clear();
-            row.resize(w / 2 * 27, 0.0);
+            row.resize(w / 2 * TAPS, 0.0);
             for (y, out) in after[..area / 4 * outs].chunks_exact_mut(w / 2 * outs).enumerate() {
-                for (x, taps) in row.as_chunks_mut::<27>().0.iter_mut().enumerate() {
-                    for (ky, taps) in taps.as_chunks_mut::<9>().0.iter_mut().enumerate() {
-                        *taps = [0.0; 9];
-                        if y * 2 + ky < h {
-                            let line = &rgb[(y * 2 + ky) * w * 3..][..w * 3][x * 6..];
-                            taps.iter_mut().zip(line).for_each(|(t, p)| *t = f32::from(*p) / 255.0);
+                for (x, taps) in row.as_chunks_mut::<TAPS>().0.iter_mut().enumerate() {
+                    for (k, given) in taps.as_chunks_mut::<GIVEN>().0.iter_mut().enumerate() {
+                        let (across, down) = (x * 2 + k % 3, y * 2 + k / 3);
+                        *given = [0.0; GIVEN];
+                        if across < w && down < h {
+                            let at = down * w + across;
+                            given.iter_mut().zip(&rgb[at * 3..][..3]).for_each(|(t, p)| *t = f32::from(*p) / 255.0);
+                            if let Some(aware) = aware.get(at) {
+                                given[3..].copy_from_slice(aware);
+                            }
                         }
                     }
                 }
-                mix::<FMA>(row, 27, None, weights, out, outs, None);
+                mix::<FMA>(row, TAPS, None, weights, out, outs, None);
                 act_on(out, Act::HardSwish);
             }
         }

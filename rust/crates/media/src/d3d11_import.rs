@@ -666,6 +666,7 @@ impl Drop for Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telescope_core::h264::Standard;
     use crate::ffmpeg::{Codec, Hw};
     use crate::gpu::Gpu;
     use crate::testenc;
@@ -723,11 +724,11 @@ mod tests {
         if gpu.adapter_name.contains("Vulkan") && std::env::var_os("TELESCOPE_VULKAN_SURFACE_IMPORT").is_none() {
             return eprintln!("sharing with Vulkan is off; skipped");
         }
-        let Ok(mut codec) = Codec::h264(Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
-        codec.surfaces(true);
-        for (w, h) in [(256, 144), (1920, 1080)] {
+        for (standard, w, h) in [Standard::H264, Standard::H265].into_iter().flat_map(|standard| [(standard, 256, 144), (standard, 1920, 1080)]) {
+            let Ok(mut codec) = Codec::video(standard, Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
+            codec.surfaces(true);
             for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc")] {
-                let Some(packets) = testenc::h264_yuv(y, u, v, w, h, matrix, range) else { return eprintln!("no H.264 encoder; skipped") };
+                let Some(packets) = testenc::flat_yuv(standard, (y, u, v), w, h, matrix, range) else { return eprintln!("no {standard:?} encoder; skipped") };
                 let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
                 assert!(frame.data.is_empty(), "decode downloaded pixels before a RAM reader");
                 let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
@@ -742,8 +743,8 @@ mod tests {
                 gpu.put_down(uploaded);
                 let worst = shared_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
                 let mean = shared_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b) as u64).sum::<u64>() as f64 / shared_pixels.data.len() as f64;
-                println!("{w}x{h} {matrix}/{range}: shared against transferred, worst {worst} levels, mean {mean:.4}");
-                assert!(worst <= 3, "{w}x{h} {matrix}/{range}: shared and transferred pixels differ by {worst} levels");
+                println!("{standard:?} {w}x{h} {matrix}/{range}: shared against transferred, worst {worst} levels, mean {mean:.4}");
+                assert!(worst <= 3, "{standard:?} {w}x{h} {matrix}/{range}: shared and transferred pixels differ by {worst} levels");
             }
         }
     }

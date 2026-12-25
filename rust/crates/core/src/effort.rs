@@ -3,6 +3,7 @@
 //! back up slowly once there has been room for a while, and more slowly each time stepping back up didn't last. Power-saving effects is a floor
 //! under it, and people can switch the automatic part off or keep full quality for one run of the app. Above full quality Auto framing may follow
 //! faces instead of whole bodies (allow_heads), and the vision service says when it does (note_heads) so the Adjusting list can show it.
+//! Before the effects, the window's preview is painted half as often, since nobody else sees it. It gets every frame again after they are back.
 
 use crate::time::monotonic_ns;
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,8 @@ const STAYED: u64 = 45 * SECOND;
 const KEPT_MOVES: usize = 8;
 /// Faces count as followed this long after the last frame they were followed in.
 const HEADS_SHOWN: u64 = 2 * SECOND;
+/// The preview counts as painted this long after its last picture: with nobody looking at it, slowing it down would help nothing.
+const PREVIEW_SHOWN: u64 = 2 * SECOND;
 
 /// Why the effects' level changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +90,9 @@ pub struct EffortSnapshot {
     /// Auto framing follows faces instead of whole bodies right now.
     #[serde(default)]
     pub heads: bool,
+    /// The preview leaves out every second frame right now, to leave the computer to the stream.
+    #[serde(default)]
+    pub preview_halved: bool,
 }
 
 impl EffortSnapshot {
@@ -120,6 +126,8 @@ struct Step {
 /// The decision itself, with time passed in.
 struct Watch {
     level: u8,
+    /// The furthest it steps down.
+    most: u8,
     floor: u8,
     /// How many windows in a row were behind.
     behind: u8,
@@ -133,14 +141,27 @@ struct Watch {
 }
 
 impl Watch {
-    fn new() -> Watch {
-        Watch { level: FULL, floor: FULL, behind: 0, clear_since: None, clear_for: CLEAR_FOR, down_at: None, up_at: None, late_share: 0.0 }
+    fn new(most: u8) -> Watch {
+        Watch { level: FULL, most, floor: FULL, behind: 0, clear_since: None, clear_for: CLEAR_FOR, down_at: None, up_at: None, late_share: 0.0 }
     }
 
     /// A new stretch of evidence is needed (a setting just changed what the frames cost).
     fn restart(&mut self) {
         self.behind = 0;
         self.clear_since = None;
+    }
+
+    /// One step down from the level in force.
+    fn down(&mut self, now: u64) {
+        // Coming back didn't last, so the next time has to wait longer, and a long stay starts over
+        self.clear_for = match self.up_at.take() {
+            Some(at) if now.saturating_sub(at) < STAYED => (self.clear_for * 2).min(CLEAR_FOR_MOST),
+            Some(_) => CLEAR_FOR,
+            None => self.clear_for,
+        };
+        self.level = self.level.max(self.floor) + 1;
+        self.down_at = Some(now);
+        self.behind = 0;
     }
 
     fn judge(&mut self, now: u64, w: Window) -> Option<Step> {
@@ -165,18 +186,10 @@ impl Watch {
             }
             // From the level in force, so a floor isn't stepped down to as if it were room
             let from = self.level.max(self.floor);
-            if from >= MOST {
+            if from >= self.most {
                 return None;
             }
-            // Coming back didn't last, so the next time has to wait longer, and a long stay starts over
-            self.clear_for = match self.up_at.take() {
-                Some(at) if now.saturating_sub(at) < STAYED => (self.clear_for * 2).min(CLEAR_FOR_MOST),
-                Some(_) => CLEAR_FOR,
-                None => self.clear_for,
-            };
-            self.level = from + 1;
-            self.down_at = Some(now);
-            self.behind = 0;
+            self.down(now);
             return Some(Step { why: Why::Behind, late_share: share, clear_for: self.clear_for });
         }
         self.behind = 0;
@@ -203,6 +216,8 @@ impl Watch {
 /// Everything behind the lock: the decision, the switches and what happened.
 struct State {
     watch: Watch,
+    /// The same for the preview, which has one step.
+    preview: Watch,
     /// The floor power-saving effects asks for; `watch.floor` is the higher of this and the machine's.
     user_floor: u8,
     /// The computer says it is saving power (battery saver or a power-saver profile).
@@ -248,6 +263,8 @@ pub struct Effort {
     /// Whether people may be followed by their faces while the effects are lighter, and when they last were (0: never).
     heads_ok: AtomicBool,
     heads_at: AtomicU64,
+    /// When the preview was last painted (0: never).
+    preview_at: AtomicU64,
 }
 
 static SHARED: LazyLock<Arc<Effort>> = LazyLock::new(|| Arc::new(Effort::free()));
@@ -266,7 +283,7 @@ impl Effort {
     /// One of its own, for tests.
     pub fn free() -> Effort {
         Effort {
-            state: Mutex::new(State { watch: Watch::new(), user_floor: FULL, machine_saving: false, auto: true, held: false, window_start: 0, moves: VecDeque::new(), shown: FULL }),
+            state: Mutex::new(State { watch: Watch::new(MOST), preview: Watch::new(1), user_floor: FULL, machine_saving: false, auto: true, held: false, window_start: 0, moves: VecDeque::new(), shown: FULL }),
             level: AtomicU8::new(FULL),
             ran: AtomicU32::new(0),
             late: AtomicU32::new(0),
@@ -275,6 +292,7 @@ impl Effort {
             next_window: AtomicU64::new(0),
             heads_ok: AtomicBool::new(true),
             heads_at: AtomicU64::new(0),
+            preview_at: AtomicU64::new(0),
         }
     }
 
@@ -360,6 +378,27 @@ impl Effort {
         at != 0 && monotonic_ns().saturating_sub(at) < HEADS_SHOWN
     }
 
+    /// The window painted a picture of the preview.
+    pub fn note_preview(&self) {
+        self.preview_at.store(monotonic_ns().max(1), Ordering::Relaxed);
+    }
+
+    /// A decoder has hardly any room left, which the steps' times don't show: the preview gives way at once and stays so until it has.
+    pub fn note_full_decoder(&self) {
+        let now = monotonic_ns();
+        let mut st = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        if st.preview.level == FULL && self.preview_shown(now) {
+            st.preview.down(now);
+            log::info!("The preview shows every second frame: decoding has hardly any room left");
+        }
+        st.preview.restart();
+    }
+
+    fn preview_shown(&self, now: u64) -> bool {
+        let at = self.preview_at.load(Ordering::Relaxed);
+        at != 0 && now.saturating_sub(at) < PREVIEW_SHOWN
+    }
+
     /// What power-saving effects asks for (not the computer's own power saving).
     pub fn floor(&self) -> u8 {
         self.state.lock().unwrap_or_else(|p| p.into_inner()).user_floor
@@ -389,6 +428,7 @@ impl Effort {
             late_share: st.watch.late_share,
             moves: st.moves.iter().copied().collect(),
             heads: self.heads(),
+            preview_halved: st.preview.level > FULL,
         }
     }
 
@@ -410,14 +450,40 @@ impl Effort {
             span_ns: now.saturating_sub(st.window_start),
         };
         let first = std::mem::replace(&mut st.window_start, now) == 0;
-        // The very first window has no start, and while the automatic part is off or held nothing it sees says anything
-        if first || !st.auto || st.held {
-            return;
+        // The very first window has no start
+        if !first {
+            self.judged(&mut st, now, w, self.preview_shown(now));
         }
-        self.judged(&mut st, now, w);
     }
 
-    fn judged(&self, st: &mut State, now: u64, w: Window) {
+    /// The preview is the first to give way and the last to come back. While the automatic part is off or held the effects stay out of it.
+    fn judged(&self, st: &mut State, now: u64, w: Window, preview_shown: bool) {
+        let effects = st.auto && !st.held;
+        let gives_way = st.preview.level == FULL && preview_shown;
+        let comes_back = st.preview.level > FULL && (!effects || st.watch.level <= st.watch.floor);
+        if gives_way || comes_back {
+            let step = st.preview.judge(now, w);
+            st.watch.late_share = st.preview.late_share;
+            if let Some(step) = step {
+                // The effects wait to see what it helped
+                st.watch.restart();
+                st.watch.down_at = Some(now);
+                match step.why {
+                    Why::Behind => log::info!("The preview shows every second frame: {:.0}% of frames late", step.late_share * 100.0),
+                    _ => log::info!("The preview shows every frame again: frames have had room for {} s", step.clear_for / SECOND),
+                }
+                return;
+            }
+            // Only a first bad second so far: the preview's turn comes before the effects'
+            if gives_way && st.preview.behind > 0 {
+                return;
+            }
+        } else {
+            st.preview.restart();
+        }
+        if !effects {
+            return;
+        }
         let step = st.watch.judge(now, w);
         self.settled(st, now, step);
     }
@@ -480,14 +546,14 @@ mod tests {
 
     #[test]
     fn steady_lateness_steps_down_one_level_at_a_time_with_a_gap() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         let moved = run(&mut w, 100, &vec![behind(); 30]);
         assert_eq!(moved, [(101, 1), (104, 2), (107, 3)]);
     }
 
     #[test]
     fn a_single_bad_window_moves_nothing() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         let windows: Vec<Window> = (0..100).map(|i| if i % 2 == 0 { behind() } else { clear() }).collect();
         assert!(run(&mut w, 100, &windows).is_empty());
         let windows: Vec<Window> = (0..100).map(|i| if i % 2 == 0 { behind() } else { win(2, 0, 20) }).collect();
@@ -496,27 +562,27 @@ mod tests {
 
     #[test]
     fn dropped_frames_count_as_late() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         let shed = Window { ran: 20, late: 0, shed: 10, load: 20 * load(5 * MS), span_ns: SECOND };
         assert_eq!(run(&mut w, 100, &[shed, shed]), [(101, 1)]);
     }
 
     #[test]
     fn windows_with_few_frames_say_nothing() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         let few = Window { ran: 9, late: 9, shed: 0, load: 9 * load(100 * MS), span_ns: SECOND };
         assert!(run(&mut w, 100, &vec![few; 50]).is_empty());
         // One of them between two bad windows neither counts nor breaks the run
         assert_eq!(run(&mut w, 200, &[behind(), few, behind()]), [(202, 1)]);
         // A long gap does break it
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         let gap = Window { span_ns: 10 * SECOND, ..few };
         assert!(run(&mut w, 300, &[behind(), gap, behind()]).is_empty());
     }
 
     #[test]
     fn a_stale_window_after_a_pause_is_no_evidence_of_room() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         run(&mut w, 100, &[behind(), behind()]);
         assert_eq!(w.level, 1);
         let stale = Window { ran: 20, span_ns: 300 * SECOND, ..clear() };
@@ -527,7 +593,7 @@ mod tests {
 
     #[test]
     fn steps_are_judged_against_each_frames_own_interval() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         run(&mut w, 100, &[behind(), behind()]);
         // 10 ms steps on 60 fps frames (16.7 ms) are over half a frame, so no room, whatever another stream's rate is
         let sixty = Window { load: 30 * (10 * MS * 1000 / (1000 * MS / 60)), ..clear() };
@@ -537,13 +603,13 @@ mod tests {
 
     #[test]
     fn room_steps_back_up_after_ten_seconds_of_clear_windows() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         run(&mut w, 100, &[behind(), behind()]);
         assert_eq!(w.level, 1);
         assert!(run(&mut w, 200, &vec![clear(); 9]).is_empty(), "not quite long enough");
         assert_eq!(run(&mut w, 209, &[clear()]), [(209, 0)]);
         // A window that is only nearly clear starts the stretch over
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         run(&mut w, 100, &[behind(), behind()]);
         let mut windows = vec![clear(); 9];
         windows.push(win(1, 0, 5));
@@ -551,14 +617,14 @@ mod tests {
         assert!(run(&mut w, 200, &windows).is_empty());
         assert_eq!(run(&mut w, 219, &[clear()]), [(219, 0)]);
         // Steps that take over half a frame aren't room, however few are late
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         run(&mut w, 100, &[behind(), behind()]);
         assert!(run(&mut w, 200, &vec![win(0, 0, 20); 60]).is_empty());
     }
 
     #[test]
     fn a_step_up_that_was_undone_makes_the_next_wait_longer_and_a_long_stay_clears_that() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         let mut t = 100;
         let mut waits = Vec::new();
         for _ in 0..6 {
@@ -581,9 +647,65 @@ mod tests {
         assert_eq!((w.level, w.clear_for), (1, CLEAR_FOR));
     }
 
+    /// Windows ending at t seconds with the preview on screen: when it halved or came back, and the effects' level then.
+    fn seen(e: &Effort, first: u64, windows: &[Window]) -> Vec<(u64, bool, u8)> {
+        let mut st = e.state.lock().unwrap();
+        let mut moved = Vec::new();
+        for (i, window) in windows.iter().enumerate() {
+            let (t, before) = (first + i as u64, (st.preview.level, st.watch.level));
+            e.judged(&mut st, t * SECOND, *window, true);
+            if (st.preview.level, st.watch.level) != before {
+                moved.push((t, st.preview.level > 0, st.watch.level));
+            }
+        }
+        moved
+    }
+
+    #[test]
+    fn the_preview_gives_way_before_the_effects_and_comes_back_after_them() {
+        let e = Effort::free();
+        assert_eq!(seen(&e, 100, &[behind(); 6]), [(101, true, 0), (104, true, 1)]);
+        assert!(e.snapshot().preview_halved);
+        assert_eq!(seen(&e, 200, &[clear(); 30]), [(209, true, 0), (219, false, 0)]);
+    }
+
+    #[test]
+    fn a_computer_that_only_copes_with_half_the_preview_isn_t_asked_again_and_again() {
+        let e = Effort::free();
+        let (mut full, mut turns) = (0, Vec::new());
+        for t in 100..100 + 3600 {
+            let halved = e.snapshot().preview_halved;
+            full += u32::from(!halved);
+            turns.extend(seen(&e, t, &[if halved { clear() } else { behind() }]).into_iter().filter(|m| !m.1).map(|m| m.0));
+        }
+        assert!(turns.len() < 35 && turns.windows(2).skip(4).all(|w| w[1] - w[0] >= 120), "{turns:?}");
+        assert!(full < 80, "{full} seconds of an hour too much");
+        assert_eq!(e.level(), FULL, "the effects never had to");
+    }
+
+    #[test]
+    fn with_automatic_effects_off_or_held_the_preview_still_gives_way() {
+        for hold in [Effort::hold_full as fn(&Effort, bool), |e, on| e.set_auto(!on)] {
+            let e = Effort::free();
+            hold(&e, true);
+            assert_eq!(seen(&e, 100, &[behind(); 9]), [(101, true, 0)]);
+            assert_eq!(seen(&e, 200, &[clear(); 12]), [(209, false, 0)]);
+        }
+    }
+
+    #[test]
+    fn a_full_decoder_halves_the_preview_only_while_someone_sees_it() {
+        let e = Effort::free();
+        e.note_full_decoder();
+        assert!(!e.snapshot().preview_halved);
+        e.note_preview();
+        e.note_full_decoder();
+        assert!(e.snapshot().preview_halved);
+    }
+
     #[test]
     fn a_floor_is_not_room_to_step_down_to_and_nothing_is_given_back_under_it() {
-        let mut w = Watch::new();
+        let mut w = Watch::new(MOST);
         w.floor = 1;
         assert_eq!(run(&mut w, 100, &[behind(); 4]), [(101, 2)]);
         assert_eq!(run(&mut w, 200, &vec![clear(); 100]), [(209, 1)]);
@@ -595,8 +717,8 @@ mod tests {
         let e = Effort::free();
         assert_eq!((e.level(), e.floor()), (FULL, FULL));
         let mut st = e.state.lock().unwrap();
-        e.judged(&mut st, 100 * SECOND, behind());
-        e.judged(&mut st, 101 * SECOND, behind());
+        e.judged(&mut st, 100 * SECOND, behind(), false);
+        e.judged(&mut st, 101 * SECOND, behind(), false);
         drop(st);
         assert_eq!(e.level(), 1);
         e.set_floor(2);
@@ -619,8 +741,8 @@ mod tests {
         let e = Effort::free();
         {
             let mut st = e.state.lock().unwrap();
-            e.judged(&mut st, 100 * SECOND, behind());
-            e.judged(&mut st, 101 * SECOND, behind());
+            e.judged(&mut st, 100 * SECOND, behind(), false);
+            e.judged(&mut st, 101 * SECOND, behind(), false);
         }
         assert_eq!(e.level(), 1);
         e.hold_full(true);
@@ -648,8 +770,8 @@ mod tests {
         // It is one step from the level it holds, like any floor
         e.set_machine_saving(true);
         let mut st = e.state.lock().unwrap();
-        e.judged(&mut st, 100 * SECOND, behind());
-        e.judged(&mut st, 101 * SECOND, behind());
+        e.judged(&mut st, 100 * SECOND, behind(), false);
+        e.judged(&mut st, 101 * SECOND, behind(), false);
         drop(st);
         assert_eq!(e.level(), 2);
         assert_eq!(e.snapshot().auto_level, 2, "stepping down went on from the floor");
@@ -683,15 +805,15 @@ mod tests {
         let e = Effort::free();
         {
             let mut st = e.state.lock().unwrap();
-            e.judged(&mut st, 100 * SECOND, behind());
-            e.judged(&mut st, 101 * SECOND, behind());
+            e.judged(&mut st, 100 * SECOND, behind(), false);
+            e.judged(&mut st, 101 * SECOND, behind(), false);
         }
         e.set_floor(2);
         e.set_floor(0);
         {
             let mut st = e.state.lock().unwrap();
             for t in 0..10 {
-                e.judged(&mut st, (200 + t) * SECOND, clear());
+                e.judged(&mut st, (200 + t) * SECOND, clear(), false);
             }
         }
         let snap = e.snapshot();

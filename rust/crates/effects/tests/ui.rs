@@ -126,7 +126,7 @@ fn the_cards_have_what_their_plugins_use() {
     has_what_the_plugin_uses(&mut stargazer, &["mode-picked", "input-picked", "frames-moved", "keep-moved", "trail-moved", "photo-count-moved", "photo-every-moved", "run-clicked", "save-clicked", "reset-clicked", "settings-reset-clicked", "camera-toggled", "open-clicked", "customize-toggled", "shutter-picked", "iso-picked"]);
     let mut composite = CompositePlugin::new();
     compile(&mut composite);
-    has_what_the_plugin_uses(&mut composite, &["switch-toggled-by-hand", "layout-picked", "edit-clicked", "reset-clicked"]);
+    has_what_the_plugin_uses(&mut composite, &["edit-clicked"]);
     compile_editor();
     let mut stereo = StereoPlugin::new();
     compile(&mut stereo);
@@ -174,7 +174,7 @@ fn the_cards_have_what_their_plugins_use() {
     ui_has(&all.card().unwrap().ui, &["control", "reset-clicked"]);
     ui_has(&all.in_settings("video", 1, "vision", "words".into()).settings_sections()[0].ui, &["control", "reset-clicked"]);
     a_control_can_have_any_key();
-    // On Air has no card: a button in the header and its tab in Settings
+    // On Air has no card: a button in the header bar and its tab in Settings
     let mut on_air = OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()));
     ui_has(&on_air.header_widget().expect("a header button"), &["clicked"]);
     let section = on_air.settings_sections().remove(0);

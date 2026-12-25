@@ -42,6 +42,16 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** [`rust/vendor/accesskit_atspi_common/src/node.rs`](../../rust/vendor/accesskit_atspi_common/src/node.rs)
 - **Fixed when:** `a_value_in_words_and_open_or_shut_reach_a_screen_reader` in `rust/crates/system` passes without the vendored folder.
 
+## mdns-sd
+
+### mdns-sd ends a search after a busy moment
+
+- **Bug:** a search ends without a word once 1000 events wait to be read. Seen in 0.22.0. The code in 0.23.1 is the same.
+- **Symptom:** after many devices announced themselves on the network at once, the app found no new phones until it was restarted.
+- **Workaround:** `lan.rs` in `rust/crates/core` starts a search that ended again. The cache in `rust/vendor/mdns-sd` has a fixed size and drops what ran out (see its `PATCH.txt`).
+- **Code:** [`rust/crates/core/src/lan.rs`](../../rust/crates/core/src/lan.rs), `make_room` in [`rust/vendor/mdns-sd/src/dns_cache.rs`](../../rust/vendor/mdns-sd/src/dns_cache.rs)
+- **Fixed when:** the tests in `lan.rs` pass without the vendored folder.
+
 ## wgpu
 
 ### wgpu 30 crashes Intel's Windows Vulkan driver

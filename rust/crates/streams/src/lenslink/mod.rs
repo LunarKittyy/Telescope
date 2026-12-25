@@ -115,7 +115,7 @@ pub struct LensLinkPlugin {
     added: Added<Saved, Target>,
     seen: Seen,
     /// Stops the thread watching for announcements.
-    watching: Option<discovery::Watcher>,
+    watching: Option<telescope_core::lan::Listening>,
     discover: bool,
     /// Each source's phone mic.
     mics: Mics,
@@ -561,7 +561,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("video", tr("iPhone with LensLink"))
+        SourceAbout::found("video", tr("iPhone with LensLink")).from_system("ios")
     }
 
     fn url(&self) -> String {

@@ -57,6 +57,22 @@ fn it_is_an_optional_card_among_the_streaming_ones() {
 }
 
 #[test]
+fn the_load_comes_first_and_nerd_lists_its_parts() {
+    use telescope_core::load::{Load, Part, PartLoad};
+    let hub = Hub::new();
+    let mut snap = snapshot(&hub, "phone");
+    snap.app.load = None;
+    assert!(!rows(&snap, &snap.sources[0], View::Nerd, &Context::default()).iter().any(|r| r.label == "Load"), "nothing measured, nothing shown");
+    snap.app.load = Some(Load { percent: 118, limit: Part::Connection, parts: vec![PartLoad { part: Part::Connection, percent: 118 }, PartLoad { part: Part::Processor, percent: 9 }, PartLoad { part: Part::Card, percent: 5 }] });
+    let standard = rows(&snap, &snap.sources[0], View::Standard, &Context::default());
+    assert_eq!((standard[1].label.as_str(), standard[1].value.as_str(), standard[1].note.as_str(), standard[1].kind.as_str(), standard[1].pin.as_str()), ("Load", "118%", "Connection", "status_warn", "load"));
+    assert!(standard[2].head);
+    let nerd = rows(&snap, &snap.sources[0], View::Nerd, &Context::default());
+    assert_eq!(nerd[2..5].iter().map(|r| (r.label.as_str(), r.value.as_str())).collect::<Vec<_>>(), [("Connection", "118%"), ("Graphics card", "5%"), ("Processor", "9%")]);
+    assert!(offers(&snap, Some(&snap.sources[0]), &Context::default()).iter().all(|o| o.id != "load"), "the window has that one itself");
+}
+
+#[test]
 fn the_cards_numbers_are_the_streams() {
     let hub = Hub::new();
     let (_plugin, host) = set_up(snapshot(&hub, "phone"));
@@ -784,16 +800,14 @@ fn every_pinnable_stat_has_an_icon_of_its_own_or_names_itself() {
     let snap = snapshot(&hub, "phone");
     let all = rows(&snap, snap.sources.first().unwrap(), View::Nerd, &Context { streams: 2, ..Context::default() });
     // The lines with a fixed place in the card wear an icon of their own; a plugin's own icon and the text readouts (a drop cause, a stage) are the exceptions
-    let mut icons: Vec<(String, &'static str)> = all.iter().filter(|r| r.pin.starts_with("stats.") && r.bar_icon.is_empty() && !pin_icon(&r.pin).is_empty()).map(|r| (r.pin.clone(), pin_icon(&r.pin))).collect();
-    // The phone's lines only show once a phone has said something, so their ids are checked here
-    use crate::stats_phone as ph;
-    for id in [ph::PIN_DELAY, ph::PIN_WIFI, ph::PIN_TEMPERATURE, ph::PIN_THROTTLING, ph::PIN_CAMERA_FPS, ph::PIN_ENCODER_FPS, ph::PIN_ENCODE, ph::PIN_QUEUE] {
-        icons.push((id.into(), pin_icon(id)));
-    }
-    assert!(icons.iter().all(|(_, i)| !i.is_empty()), "{icons:?}");
+    let mut icons = PIN_ICONS.to_vec();
     // The window's own pins
-    icons.push(("fps".into(), "film"));
-    icons.push(("throughput".into(), "gauge"));
+    icons.push(("fps", "film"));
+    icons.push(("load", "gauge"));
+    icons.push(("throughput", "scroll"));
+    for (pin, icon) in &icons {
+        assert!(telescope_ui_kit::is_named(icon), "{pin} would show the sliders: Icons.named has no {icon:?}");
+    }
     let mut names: Vec<&str> = icons.iter().map(|(_, i)| *i).collect();
     names.sort();
     names.dedup();
@@ -827,8 +841,8 @@ fn plugins_are_listed_by_their_display_names_with_their_own_icons() {
     snap.sources[0].plugins = vec![timing.clone()];
     snap.app.hooks = vec![NamedTiming { name: "mcp".into(), ..timing }];
     let looks = vec![
-        PluginLook { name: "qr_reader".into(), title: "QR reader".into(), icon: "qr".into() },
-        PluginLook { name: "mcp".into(), title: "MCP".into(), icon: "plug".into() },
+        PluginLook { name: "qr_reader".into(), title: "QR reader".into(), icon: "qr".into(), ..Default::default() },
+        PluginLook { name: "mcp".into(), title: "MCP".into(), icon: "plug".into(), ..Default::default() },
     ];
     let all = rows(&snap, &snap.sources[0], View::Nerd, &Context { looks, ..Context::default() });
     let step = all.iter().find(|r| r.pin == "stats.step_qr_reader").expect("the frame step line");
@@ -849,7 +863,8 @@ fn the_apps_numbers_stay_offered_while_the_focused_stream_is_not_in_the_snapshot
     // A second stream took the focus before the next tick: the snapshot only knows the first
     host.focused = Some("phone-b".into());
     plugin.on_focus_gained(&mut host, &stream("phone-b"));
-    let ids: Vec<&str> = host.bar_offers.iter().map(|s| s.id.as_str()).collect();
+    // Which parts of the load can be measured differs between systems
+    let ids: Vec<&str> = host.bar_offers.iter().map(|s| s.id.as_str()).filter(|id| !id.starts_with(PIN_LOAD)).collect();
     assert_eq!(ids, ["stats.memory"], "the app's own number stays, the stream's go until it reports");
 }
 

@@ -3,7 +3,7 @@
 //! loading odd settings. The two "through real workers" tests run the plugin's step on the app's own stream worker, with a decoder
 //! that hands it the test's frames. Background pictures here are real PNG files through the app's own picture reader.
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,8 +63,11 @@ fn settings_load_and_save_as_python_does() {
         let mut plugin = CompositePlugin::new();
         plugin.set_config(&case["input"]).unwrap();
         let mut got = plugin.get_config();
-        // the transition is new in Rust: Python's settings have no such key
-        got.as_object_mut().unwrap().remove("transition");
+        // new in Rust: Python's settings have no such keys
+        got.as_object_mut().unwrap().retain(|key, _| !["transition", "pick_shows"].contains(&key.as_str()));
+        // and a layout holds nine cameras, where Python kept four
+        let tiles = got["layout"]["tiles"].as_array_mut().unwrap();
+        tiles.truncate(tiles.len().min(4));
         assert!(same(&got, &case["output"]), "given {}:\n  rust   {got}\n  python {}", case["input"], case["output"]);
     }
 }
@@ -290,7 +293,7 @@ fn workers_rig(cover: Option<Frame>) -> (CompositePlugin, FakeHost, Arc<StreamSt
     let b = Worker::new("b", &mut plugin, None);
     store.set_streams(vec![("a".into(), "Phone A".into(), a.slot.clone() as Arc<dyn FrameSlot>), ("b".into(), "Phone B".into(), b.slot.clone() as Arc<dyn FrameSlot>)]);
     plugin.set_layout(&mut host, Layout::of(vec![Tile::boxed("a", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("b", "", 0.5, 0.0, 0.5, 1.0)]));
-    plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(true)] });
+    plugin.on_ui(&mut host, &UiEvent { ui: "editor".into(), callback: "put-on".into(), args: Vec::new() });
     plugin.on_event(&mut host, &Event::StreamsChanged { count: 2 });
     (plugin, host, store, a, b)
 }

@@ -618,7 +618,7 @@ fn python_int(value: &Value) -> Option<i64> {
     }
 }
 
-/// The side cards' saved order: plugin names, top to bottom, for each rail. Names of plugins that aren't loaded stay in the lists.
+/// The side cards' saved order: plugin names, top to bottom, for each column. Names of plugins that aren't loaded stay in the lists.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CardLayout {
     #[serde(default)]
@@ -647,9 +647,11 @@ pub struct WindowState {
     pub collapsed: Vec<String>,
     /// Which virtual camera each source streamed to last (the stream flow's slot_memory).
     pub output_slots: Map<String, Value>,
-    /// The readouts pinned to the bottom bar, as (left side, right side) in the order they are drawn. None is the default pins, which
+    /// The readouts pinned to the status bar, as (left side, right side) in the order they are drawn. None is the default pins, which
     /// a settings file doesn't spell out (so one written by the Python app, or by a version before the pins, stays as it was).
     pub bar_pins: Option<(Vec<String>, Vec<String>)>,
+    /// The status bar leaves out what is on. Written only when it does.
+    pub hides_active_cards: bool,
     /// The custom card order. None is the default order, which a settings file doesn't spell out.
     pub card_layout: Option<CardLayout>,
     /// The cameras Start starts. Empty is the selected source alone on the first virtual camera, which a settings file doesn't spell out.
@@ -673,6 +675,7 @@ impl WindowState {
             collapsed,
             output_slots,
             bar_pins: bar_pins_from(cfg.get("bar_pins")),
+            hides_active_cards: cfg.get("active_cards") == Some(&Value::Bool(false)),
             card_layout: cfg.get("card_layout").and_then(|v| serde_json::from_value(v.clone()).ok()),
             cameras: cfg.get("cameras").and_then(Value::as_array).into_iter().flatten().filter_map(|c| serde_json::from_value(c.clone()).ok()).collect(),
         }
@@ -680,7 +683,7 @@ impl WindowState {
 }
 
 /// The `bar_pins` entry ({"left": [ids], "right": [ids]}) as the two lists, or None when it's missing or damaged (the default pins).
-/// Ids that are not text and ids that repeat are dropped.
+/// Ids that are not text and ids that repeat are dropped. A readout that joined the defaults after these pins were saved ("known" doesn't list it) is added.
 fn bar_pins_from(value: Option<&Value>) -> Option<(Vec<String>, Vec<String>)> {
     let object = value?.as_object()?;
     let mut seen = std::collections::BTreeSet::new();
@@ -693,7 +696,11 @@ fn bar_pins_from(value: Option<&Value>) -> Option<(Vec<String>, Vec<String>)> {
         }
     };
     let left = side("left")?;
-    let right = side("right")?;
+    let mut right = side("right")?;
+    let known: Vec<&str> = object.get("known").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    for new in crate::bar::JOINED.iter().filter(|id| !known.contains(id) && !left.iter().chain(&right).any(|p| p == *id)).collect::<Vec<_>>() {
+        right.insert(0, new.to_string());
+    }
     Some((left, right))
 }
 
@@ -735,11 +742,16 @@ pub fn merge_for_save(cfg: &mut Value, window: &WindowState, sections: &[PluginS
     // The default pins are not written, so the file stays what the Python app wrote until someone moves a pin
     match &window.bar_pins {
         Some((left, right)) if !crate::bar::is_default(left, right) => {
-            map.insert("bar_pins".into(), json!({"left": left, "right": right}));
+            map.insert("bar_pins".into(), json!({"left": left, "right": right, "known": crate::bar::JOINED}));
         }
         _ => {
             map.shift_remove("bar_pins");
         }
+    }
+    if window.hides_active_cards {
+        map.insert("active_cards".into(), json!(false));
+    } else {
+        map.shift_remove("active_cards");
     }
     match &window.card_layout {
         Some(layout) => {
@@ -781,6 +793,26 @@ mod tests {
             xdg_config_home: None,
             home: PathBuf::from(if windows { "C:/Users/luna" } else { "/home/luna" }),
         }
+    }
+
+    #[test]
+    fn pins_arranged_before_the_load_was_there_get_it_once() {
+        let pins = |entry: Value| WindowState::from_config(&json!({"bar_pins": entry})).bar_pins.unwrap();
+        let ids = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(pins(json!({"left": ["fps"], "right": ["stats.cpu", "camera"]})), (ids(&["fps"]), ids(&["load", "stats.cpu", "camera"])));
+        // Taken off again it stays off, over any number of starts
+        let mut cfg = json!({"version": 3});
+        let window = WindowState { bar_pins: Some((ids(&["fps"]), ids(&["camera"]))), ..WindowState::default() };
+        for _ in 0..2 {
+            merge_for_save(&mut cfg, &window, &[]);
+            assert_eq!(WindowState::from_config(&cfg).bar_pins, window.bar_pins);
+        }
+        // Someone who never touched the pins has nothing saved and gets the new defaults
+        assert_eq!(WindowState::from_config(&json!({})).bar_pins, None);
+        // Only the load taken off isn't the defaults, so it's saved
+        let window = WindowState { bar_pins: Some((ids(&["camera"]), ids(&["fps", "throughput"]))), ..WindowState::default() };
+        merge_for_save(&mut cfg, &window, &[]);
+        assert_eq!(WindowState::from_config(&cfg).bar_pins, window.bar_pins);
     }
 
     #[test]

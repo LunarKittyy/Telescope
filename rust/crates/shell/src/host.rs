@@ -41,6 +41,7 @@ impl Ctx<'_> {
         self.want_stats(&me, false);
         self.want_system(&me, false);
         self.want_frames(&me, false);
+        self.sends_streams(&[]);
         self.want_frame_history(&me, 0);
         self.state.colour.remove_owner(&me);
         // Whatever it said about hiding goes with it, for every stream and not only the one its shutdown reported on
@@ -120,11 +121,14 @@ impl HostSettings for Ctx<'_> {
     fn plugin_preset_config(&self, name: &str) -> Option<Value> {
         self.state.plugin_preset_config(name)
     }
-    fn plugin_preset_options(&self, name: &str) -> Vec<telescope_core::PresetOption> {
-        self.state.plugin_preset_options(name)
+    fn preset_update(&self, name: &str, saved: &Value) -> Option<Value> {
+        self.state.preset_update(name, saved)
     }
-    fn plugin_preset_config_with(&self, name: &str, picks: &[(String, String)]) -> Option<Value> {
-        self.state.plugin_preset_config_with(name, picks)
+    fn preset_words(&self, name: &str, saved: &Value) -> String {
+        self.state.preset_words(name, saved)
+    }
+    fn preset_changed(&self, name: &str, saved: &Value) -> bool {
+        self.state.preset_changed(name, saved)
     }
     fn apply_preset(&mut self, name: &str, cfg: &Value) {
         self.hand_config(name, cfg, false);
@@ -141,7 +145,7 @@ impl HostSettings for Ctx<'_> {
         self.state.slots.iter().filter(|s| s.info.in_presets && !s.info.name.is_empty()).map(|s| s.info.name.clone()).collect()
     }
     fn device_config(&self, source_id: Option<&str>, plugin_name: &str) -> Value {
-        profiles::device_config(&self.state.file.load(), source_id, plugin_name)
+        profiles::device_config(&self.state.settings_now(), source_id, plugin_name)
     }
     fn has_device_settings(&self, name: &str) -> bool {
         profiles::has_device_settings(&self.state.file.load(), name)
@@ -185,7 +189,8 @@ impl HostSettings for Ctx<'_> {
         self.state.slots.iter().filter(|s| !s.info.name.is_empty() && s.stopped.is_none()).map(|s| (s.info.name.clone(), s.info.title.clone())).collect()
     }
     fn plugin_looks(&self) -> Vec<telescope_core::host::PluginLook> {
-        self.state.slots.iter().filter(|s| !s.info.name.is_empty()).map(|s| telescope_core::host::PluginLook { name: s.info.name.clone(), title: s.info.title.clone(), icon: s.info.icon.clone() }).collect()
+        self.state.slots.iter().filter(|s| !s.info.name.is_empty()).map(|s| telescope_core::host::PluginLook { name: s.info.name.clone(), title: s.info.title.clone(), icon: s.info.icon.clone(),
+            group: s.info.card_group().into(), presets_for_all: s.info.presets_for_all }).collect()
     }
 }
 
@@ -241,8 +246,20 @@ impl HostStreams for Ctx<'_> {
     fn focused_source_id(&self) -> Option<String> {
         self.state.streams.source_id.clone().or_else(|| self.state.selected.clone())
     }
+    fn streams_small(&self, source_id: &str) -> bool {
+        self.state.streams.small.contains(source_id)
+    }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.state.streams.background.clone()
+    }
+    fn camera_name(&self, source_id: &str) -> Option<String> {
+        self.state.source_names.get(source_id).cloned()
+    }
+    fn carries_picture(&self, source_id: &str) -> bool {
+        self.state.picture.on && self.state.streams.cameras.iter().any(|c| c.slot == 0 && c.source_id == source_id)
+    }
+    fn running_cameras(&self) -> Vec<telescope_core::host::RunningCamera> {
+        self.state.streams.running.clone()
     }
     /// StreamFlow::pick_source's answer, known now from the streams as they are: the host takes over (moving the panels
     /// to a stream that's up, or swapping the focused stream while several run or are in the grid); false leaves the pick to the caller.
@@ -342,6 +359,12 @@ impl HostSources for Ctx<'_> {
     }
     fn stream_source(&mut self, source_id: &str) {
         self.state.effects.push(Effect::StreamSource(source_id.into()));
+    }
+    fn cameras(&self) -> Vec<telescope_core::joined::CameraInfo> {
+        self.state.cameras.clone()
+    }
+    fn use_in_picture(&mut self, source_id: Option<&str>, on: bool) {
+        self.state.effects.push(Effect::UseInPicture { source_id: source_id.map(str::to_string), on });
     }
 }
 
@@ -507,6 +530,26 @@ impl HostUi for Ctx<'_> {
     }
     fn close_window(&mut self, id: &str) {
         self.state.effects.push(Effect::CloseWindow { plugin: self.me.clone(), id: id.into() });
+    }
+    fn show_picture(&mut self, now: &telescope_core::joined::PictureNow) {
+        if self.state.picture != *now {
+            let shows_own = self.preview_shows_own_picture();
+            if self.state.picture.on != now.on {
+                self.state.preview_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+            self.state.picture = now.clone();
+            self.preview_source_changed(shows_own);
+            self.state.effects.push(Effect::PictureChanged);
+        }
+    }
+    fn sends_streams(&mut self, sources: &[String]) {
+        if self.state.sends.get(&self.me).map_or(&[][..], Vec::as_slice) != sources {
+            self.state.sends.insert(self.me.clone(), sources.to_vec());
+            self.state.effects.push(Effect::SendsChanged);
+        }
+    }
+    fn open_picture(&mut self) {
+        self.state.effects.push(Effect::OpenPicture);
     }
 }
 

@@ -10,15 +10,22 @@ use std::rc::Rc;
 use telescope_core::i18n::tr;
 use telescope_core::ui::{SettingsSection, SlintSource, UiSpec};
 
-/// What the settings window calls the owner of its Card order row, which the shell lists itself.
+/// What the settings window calls the owner of its Layout section, which the shell lists itself.
 pub const SHELL: &str = "shell";
 
-/// The row on the General tab that opens the dialog, after every plugin's sections.
-pub fn settings_section() -> SettingsSection {
+/// What the Layout section shows.
+pub fn section_props(active_cards: bool) -> serde_json::Value {
+    serde_json::json!({"active-cards": active_cards})
+}
+
+/// The Layout section on the General tab, after every plugin's sections: the row that opens the dialog and the status bar's Active cards.
+pub fn settings_section(active_cards: bool) -> SettingsSection {
+    let mut props = section_props(active_cards);
+    props["card-group"] = "extras".into();
     SettingsSection {
         id: "card-order".into(),
         tab: "general".into(),
-        ui: UiSpec { source: SlintSource::Text(include_str!("../ui/card-order-settings.slint").into()), component: "CardOrderSettings".into(), props: serde_json::json!({"card-group": "extras"}) },
+        ui: UiSpec { source: SlintSource::Text(include_str!("../ui/card-order-settings.slint").into()), component: "CardOrderSettings".into(), props },
         order: 1000,
         tab_title: String::new(),
         keywords: String::new(),
@@ -26,10 +33,10 @@ pub fn settings_section() -> SettingsSection {
     }
 }
 
-/// The two groups: the left rail, then the right rail.
+/// The two groups: the left column, then the right column.
 const SIDES: usize = 2;
 
-/// One card of the dialog: its plugin and where it is, `at` counting from the top of its rail.
+/// One card of the dialog: its plugin and where it is, `at` counting from the top of its column.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub name: String,
@@ -37,7 +44,7 @@ pub struct Place {
     pub at: usize,
 }
 
-/// The cards of a layout, left rail first.
+/// The cards of a layout, left column first.
 pub fn places(layout: &CardLayout) -> Vec<Place> {
     [&layout.left, &layout.right].into_iter().enumerate()
         .flat_map(|(side, names)| names.iter().enumerate().map(move |(at, name)| Place { name: name.clone(), side, at }))
@@ -62,7 +69,7 @@ pub fn moved(layout: &CardLayout, name: &str, side: usize, at: usize) -> Option<
 }
 
 /// `shown` (the cards that are loaded) with the names the settings file keeps for plugins that are off put back: each after the card that came
-/// before it in its old rail, wherever that card is now, or at the top of its old rail when nothing before it is left. So a plugin turned back
+/// before it in its old column, wherever that card is now, or at the top of its old column when nothing before it is left. So a plugin turned back
 /// on finds its place.
 pub fn with_absent(shown: CardLayout, file: Option<&CardLayout>) -> CardLayout {
     let Some(file) = file else { return shown };

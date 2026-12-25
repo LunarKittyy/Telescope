@@ -51,9 +51,10 @@ class TlsIdentityTest {
     @Test
     fun `an identity survives a round trip through its saved form`() {
         val identity = TlsIdentity.generate()
-        val restored = TlsIdentity.fromPkcs12(identity.toPkcs12())
+        val restored = TlsIdentity.fromBytes(identity.toBytes())
         assertEquals(identity.fingerprint, restored?.fingerprint)
-        assertNull(TlsIdentity.fromPkcs12(byteArrayOf(1, 2, 3)))
+        assertEquals(identity.privateKey, restored?.privateKey)
+        for (damaged in listOf(byteArrayOf(1, 2, 3), byteArrayOf(127, 0, 0, 0, 1), identity.toBytes().copyOf(60))) assertNull(TlsIdentity.fromBytes(damaged))
     }
 
     @Test

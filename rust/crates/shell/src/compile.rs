@@ -20,6 +20,7 @@ pub const ROOT: &str = "/telescope-ui";
 pub fn shell_files() -> Vec<(String, String)> {
     vec![
         ("shell/frame.slint".into(), include_str!("../ui/frame.slint").into()),
+        ("shell/ask.slint".into(), include_str!("../ui/ask.slint").into()),
         ("shell/settings.slint".into(), include_str!("../ui/settings.slint").into()),
         ("shell/preview.slint".into(), include_str!("../ui/preview.slint").into()),
         ("shell/restart-bar.slint".into(), include_str!("../ui/restart-bar.slint").into()),
@@ -39,10 +40,6 @@ pub fn compiled() -> usize {
 
 /// Compiles `doc` (as ROOT/<name>) with `files` (paths under ROOT to source text) and returns `component`, out of its saved file when there is one.
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
-    read_or_compile(name, doc, files, component)
-}
-
-fn read_or_compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
     let started = Instant::now();
     let place = saved::place(name, doc, &files, component);
     if let Some(def) = place.as_ref().and_then(|place| place.read(component)) {
@@ -121,7 +118,7 @@ fn from_source(name: &str, doc: &str, files: &[(String, String)], component: &st
         known.insert(Path::new(ROOT).join(path), texts(text));
     }
     let known = Rc::new(known);
-    // The made-up document has texts of its own (the Settings rail, the top bar)
+    // The made-up document has texts of its own (the Settings rail, the header bar)
     let doc = &texts(doc);
     // A plugin may use Slint's own widgets, which need the style's std-widgets-impl and can't have the kit's menus in its place: that
     // window keeps Slint's menus. A file only the loader reads shows it by failing, or by a panic for the widgets that are built in

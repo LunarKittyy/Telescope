@@ -1,5 +1,5 @@
 // Four kit rules from the owner's 12:26 feedback: a ProblemMark lines up with its row's control (circle and "!" both centred), an icon that is part of a row
-// shows the row's own tooltip, the lens row reflows slowly enough to see, and a Smooth-like tile keeps its word at any width.
+// shows the row's own tooltip, and the lens row reflows slowly enough to see.
 // FIX_SHOTS=dir also writes pictures.
 use crate::motion_film;
 
@@ -233,53 +233,6 @@ fn the_lens_row_takes_a_visible_time_to_slide_in_and_out_both_ways() {
     step(1000);
     let last = widths(&ui);
     assert!(last[3] < 0.5 && last[4] < 0.5 && last[2] > 10.0, "three dim tiles in the end: {last:?}");
-}
-
-const TILE: &str = r#"
-import { ToggleTile, IconButton, Icons, Theme } from "@ui-kit/ui-kit.slint";
-export component T inherits Window {
-    in property <length> w: 340px;
-    in property <bool> on;
-    out property <length> smooth-w: sm.width;
-    out property <length> smooth-right: sm.absolute-position.x + sm.width;
-    width: 420px;
-    height: 56px;
-    background: Theme.card;
-    HorizontalLayout {
-        x: 10px; y: 10px; width: root.w; height: 36px; spacing: 6px;
-        IconButton { icon: Icons.eye; label: "Hide"; }
-        ToggleTile { width: 36px; height: 36px; horizontal-stretch: 0; icon: Icons.camera; name: "Camera"; }
-        Rectangle { horizontal-stretch: 1; }
-        ToggleTile { width: 36px; height: 36px; horizontal-stretch: 0; icon: Icons.grid; name: "Outlines"; }
-        sm := ToggleTile { height: 36px; natural: true; icon: Icons.film; text: "Smooth"; checked: root.on; hue: #e5a158; }
-        IconButton { icon: Icons.pop-out; label: "Pop out"; }
-    }
-}
-"#;
-
-// A tile with `natural` is as wide as its icon and whole word, however narrow the row: the row gives way elsewhere
-#[test]
-fn a_natural_tile_keeps_its_whole_word_when_the_row_narrows() {
-    let _still = offscreen::freeze_clock();
-    let ui = make(TILE, 420.0, 56.0);
-    let mut seen = Vec::new();
-    for w in [400.0, 340.0, 300.0] {
-        set(&ui, "w", Value::Number(w as f64));
-        step(FRAME);
-        let (tile_w, right) = (num(&ui, "smooth-w"), num(&ui, "smooth-right"));
-        seen.push((w, tile_w));
-        assert!(tile_w >= 80.0, "{w}: the label has its room: {tile_w}");
-        assert!(right <= 10.0 + w + 0.5, "{w}: inside the row (right edge {right})");
-    }
-    assert!(seen.windows(2).all(|p| (p[0].1 - p[1].1).abs() < 0.5), "its width does not follow the row: {seen:?}");
-    if let Some(dir) = shots() {
-        for (name, on) in [("off", false), ("on", true)] {
-            set(&ui, "w", Value::Number(400.0));
-            set(&ui, "on", Value::Bool(on));
-            step(600);
-            save(&dir, &format!("smooth-tile-{name}.png"), &offscreen::draw(ui.window(), 420.0, 56.0, 2.0).unwrap());
-        }
-    }
 }
 
 const STAR: &str = r#"

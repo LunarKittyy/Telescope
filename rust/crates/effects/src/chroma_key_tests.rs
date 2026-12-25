@@ -1,6 +1,7 @@
 use super::*;
+use telescope_core::balance::{Balance, Place};
 use telescope_core::host::Pick;
-use telescope_core::media::{Media, StagedStep};
+use telescope_core::media::{FramePipeline, StagedStep};
 use telescope_core::testing::FakeHost;
 
 const GREEN: [u8; 3] = [60, 180, 50];
@@ -95,7 +96,7 @@ fn gpu_here() -> bool {
 
 /// A step through the app's own frame pipeline.
 fn through(step: FrameStep, frame: Frame) -> Frame {
-    let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+    let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
     pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step }]);
     pipeline.process(frame, &NoContext)
 }
@@ -950,7 +951,7 @@ fn the_cut_out_comes_out_of_the_pipeline_with_the_keyed_picture() {
     rig.event(Event::CutOutWanted { source_id: String::new(), on: true });
     let cut = cut_step(&mut rig).unwrap();
     let key = rig.plugin.frame_step().unwrap();
-    let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+    let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
     pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Reading, step: FrameStep::Cpu(cut) }, StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: key }]);
     let out = pipeline.process(scene(), &NoContext);
     let keyed = through(rig.plugin.frame_step().unwrap(), scene());
@@ -989,7 +990,7 @@ fn a_key_made_again_never_darkens_the_frame_sent_again_and_a_changed_key_does_no
     // The still frame a stalled stream keeps sending goes through the steps that hide again when any plugin's setting moves
     let mut p = ChromaKeyPlugin::new();
     p.set_config(&json!({"on": true, "screen": "green"})).unwrap();
-    let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+    let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
     let step = |p: &mut ChromaKeyPlugin| vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: p.frame_step().unwrap() }];
     pipeline.set_steps(step(&mut p));
     let out = pipeline.process(scene(), &NoContext);

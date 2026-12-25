@@ -69,32 +69,6 @@ fn the_stats_card_with_a_hovered_row() {
 }
 
 #[test]
-fn the_preview_buttons_with_smooth_on_and_off_at_two_widths() {
-    let Some(dir) = out() else { return };
-    offscreen::install();
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-    let marks = root.join("crates/shell/ui/preview.slint");
-    let text = std::fs::read_to_string(root.join("crates/shell/ui/cards/preview.slint")).unwrap().replace("\"../../shell/preview.slint\"", &format!("\"{}\"", marks.display()));
-    let head = "export component PreviewCard inherits Rectangle {";
-    let at = text.find(head).unwrap() + head.len();
-    let source = format!("{}\n    out property <length> shot-height: 340px;\n    height: 340px;{}\nexport {{ Theme }}", &text[..at], &text[at..]);
-    let def = telescope_shell::compile::compile("card.slint", &source, vec![], "PreviewCard").expect("the card compiles");
-    for (width, on) in [(520.0f32, false), (520.0, true), (330.0, true), (320.0, false)] {
-        let ui = def.create().unwrap();
-        for (key, value) in json!({"stage-text": "Start streaming to see the picture", "camera-on": true, "camera-enabled": true, "toggle-text": "Hide", "skeleton-shown": true, "lenses-enabled": true, "smooth-on": on}).as_object().unwrap() {
-            ui.set_property(key, to_property(&ui, key, value)).unwrap_or_else(|e| panic!("{key}: {e:?}"));
-        }
-        ui.window().set_size(slint::LogicalSize::new(width, 340.0));
-        ui.show().unwrap();
-        offscreen::pump();
-        offscreen::skip(std::time::Duration::from_millis(600));
-        let pic = offscreen::draw(ui.window(), width, 340.0, 2.0).unwrap();
-        pic.save_png(&dir.join(format!("preview-buttons-{}px-smooth-{}.png", width as u32, if on { "on" } else { "off" }))).unwrap();
-        ui.hide().unwrap();
-    }
-}
-
-#[test]
 fn the_specimen_sheet_for_a_look_at_every_segmented() {
     let Some(dir) = out() else { return };
     assert_eq!(telescope_shell::specimen::render(&dir.join("specimen")), Ok(4));

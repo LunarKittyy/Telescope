@@ -307,7 +307,7 @@ impl telescope_core::frame::CpuStep for Cover {
     fn hides(&self) -> bool {
         true
     }
-    fn covers(&self) -> bool {
+    fn covers(&mut self, _source_id: &str) -> bool {
         self.1
     }
 }

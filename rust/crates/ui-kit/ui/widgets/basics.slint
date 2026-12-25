@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { Reveal } from "folds.slint";
 import { Tip } from "tip.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -16,6 +17,20 @@ export component Icon inherits Image {
     image-rendering: smooth;
     // A picture beside words, never something to announce
     accessible-role: none;
+}
+
+// One source's icon (a phone, a webcam, a stream) in the colour a person gave it, else its kind's. Never on a tile, which means a kind.
+export component SourceIcon inherits Icon {
+    // An icon's name, what the source comes from (SourceAbout::system) and the person's colour ("" for none)
+    in property <string> named;
+    in property <string> system;
+    in property <string> colour;
+    // Kept out of the picker, or gone
+    in property <bool> off;
+    source: Icons.named(named);
+    tint: off ? Theme.dis : Theme.source-hue(system, colour);
+    width: Theme.icon;
+    height: Theme.icon;
 }
 
 // What the focus last came from: true after Tab or an arrow key, false after a pointer press. The window's input watch
@@ -41,15 +56,17 @@ export global Touched {
 export component TouchRing inherits Rectangle {
     in property <string> setting;
     in property <length> radius: Theme.r-ctl;
+    // How far outside its parent it goes
+    in property <length> outside: Theme.u(1.5);
     out property <string> control-kind: "outline";
     if setting != "": Rectangle {
         for t in Touched.items: Rectangle {
             if t.id == root.setting: Rectangle {
-                x: -Theme.u(1.5);
-                y: -Theme.u(1.5);
-                width: root.width + Theme.u(3);
-                height: root.height + Theme.u(3);
-                border-radius: radius + Theme.u(1.5);
+                x: -outside;
+                y: -outside;
+                width: root.width + 2 * outside;
+                height: root.height + 2 * outside;
+                border-radius: radius + outside;
                 border-width: t.changed ? Theme.stroke : Theme.u(0.5);
                 border-color: Theme.accent;
                 opacity: t.on ? 1 : 0;
@@ -179,10 +196,18 @@ export component Button inherits Rectangle {
     in property <string> shortcut;
     // The label gives way to a narrow place and ends in an ellipsis (a folder's name)
     in property <bool> shrinks;
+    // It opens a menu: a chevron at its end
+    in property <bool> opens;
+    // A quieter word after the label, and what a screen reader calls a button whose label is a value (the label is read as the value then)
+    in property <string> note;
+    in property <string> name;
+    property <length> tail: (opens ? gap + Theme.u(8) : 0px) + (note != "" ? gap + note-measure.preferred-width : 0px);
     // Only the icon, in a square: the word is never cut short (needs an icon and a tooltip)
     in property <bool> collapsed;
+    // The icon's size there
+    in property <length> collapsed-icon-size: icon-size;
     // How much narrower that makes it
-    out property <length> word-room: widest + 2 * padding-x + icon-size + gap - self.height;
+    out property <length> word-room: widest + tail + 2 * padding-x + icon-size + gap - self.height;
     // Every text the label can be, so the button is as wide as the widest of them and never changes width when the label does
     in property <[string]> reserve;
     // A button in a dialog's button row: a floor on its width so Cancel and Save sit as even blocks
@@ -212,7 +237,8 @@ export component Button inherits Rectangle {
     // A press comes in at once and a hover, a release or Start becoming Stop eases
     animate background, border-width, border-color { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
-    accessible-label: text;
+    accessible-label: name != "" ? name : text;
+    accessible-value: name != "" && name != text ? (note != "" ? text + ", " + note : text) : "";
     accessible-enabled: enabled;
     accessible-description: Spoken.more(root.accessible-label, tip, tip-detail, tip-hint);
     accessible-action-default => { if (enabled) { clicked(); } }
@@ -230,7 +256,7 @@ export component Button inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: root.border-radius; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     // The label is cut short in the room the button has now
-    property <bool> cut: !collapsed && own.preferred-width > root.width - 2 * padding-x - (has-icon ? icon-size + gap : 0px) - (has-swatch ? Theme.icon-small + gap : 0px) + 0.5px;
+    property <bool> cut: !collapsed && own.preferred-width > root.width - 2 * padding-x - (has-icon ? icon-size + gap : 0px) - (has-swatch ? Theme.icon-small + gap : 0px) - tail + 0.5px;
     usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: root.cut ? root.text : ""; keys: root.tip-keys; shortcut: root.shortcut; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -251,6 +277,7 @@ export component Button inherits Rectangle {
         background: filled || wears-hue ? Theme.shade : outlined ? Theme.stage : Theme.ink;
         opacity: (dim-fill ? 0 : filled || wears-hue ? 0.2 : 0.1) * press-t.value;
     }
+    note-measure := Text { visible: false; text: note; font-family: Theme.font; font-size: root.font-size; font-weight: Theme.w-label; accessible-role: none; }
     // Measures the widest text the label can be, out of the way
     Rectangle {
         width: 0px;
@@ -264,8 +291,8 @@ export component Button inherits Rectangle {
     if collapsed: Icon {
         source: icon;
         tint: !enabled && !at-full ? Theme.dis : filled ? ink-on-fill : icon-tint;
-        width: icon-size;
-        height: icon-size;
+        width: collapsed-icon-size;
+        height: collapsed-icon-size;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2 + press-t.value * 1px;
     }
@@ -313,6 +340,28 @@ export component Button inherits Rectangle {
                 animate color { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
                 vertical-alignment: center;
             }
+        }
+        if note != "": Rectangle {
+            horizontal-stretch: 0;
+            width: note-measure.preferred-width;
+            Text {
+                accessible-role: none;
+                y: -lift;
+                height: parent.height;
+                text: root.note;
+                font-family: Theme.font;
+                font-size: root.font-size;
+                font-weight: Theme.w-label;
+                color: Theme.ink2;
+                vertical-alignment: center;
+            }
+        }
+        if opens: Icon {
+            source: @image-url("../icons/chevron.svg");
+            tint: enabled ? Theme.ink2 : Theme.dis;
+            width: Theme.u(8);
+            height: Theme.u(8);
+            y: (parent.height - self.height) / 2;
         }
     }
 }

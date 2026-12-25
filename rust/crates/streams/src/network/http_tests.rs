@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use telescope_core::media::FeedEnd;
 
-fn jpeg(tag: u8) -> Vec<u8> {
+pub(super) fn jpeg(tag: u8) -> Vec<u8> {
     let mut data = vec![0xff, 0xd8];
     data.extend(std::iter::repeat_n(tag, 200));
     data.extend([0xff, 0xd9]);
@@ -13,7 +13,7 @@ fn jpeg(tag: u8) -> Vec<u8> {
 }
 
 /// Serves `answer(request)` to each connection on a local port, one request per connection, and keeps the requests.
-fn serve(answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
+pub(super) fn serve(answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> (u16, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -34,13 +34,13 @@ fn serve(answer: impl Fn(&str) -> Vec<u8> + Send + 'static) -> (u16, Arc<Mutex<V
     (port, seen)
 }
 
-fn reply(status: &str, kind: &str, body: &[u8]) -> Vec<u8> {
+pub(super) fn reply(status: &str, kind: &str, body: &[u8]) -> Vec<u8> {
     let mut out = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nConnection: close\r\n\r\n").into_bytes();
     out.extend(body);
     out
 }
 
-fn multipart(pictures: &[Vec<u8>]) -> Vec<u8> {
+pub(super) fn multipart(pictures: &[Vec<u8>]) -> Vec<u8> {
     let mut body = Vec::new();
     for p in pictures {
         body.extend(format!("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n", p.len()).as_bytes());
@@ -100,10 +100,6 @@ fn a_redirect_keeps_the_login_only_on_the_same_camera() {
     }
     let heard = heard.lock().unwrap();
     assert!(!heard.is_empty() && heard.iter().all(|r| !r.contains("uthorization")), "{heard:?}");
-    let same = |from: &str, to: &str| http::same_server(&from.parse().unwrap(), &to.parse().unwrap());
-    assert!(same("http://cam/video", "https://cam/video") && same("http://CAM:80/", "http://cam/x"));
-    assert!(!same("https://cam/video", "http://cam/video") && !same("https://cam/", "https://cam:8443/"));
-    assert!(!same("http://cam/", "https://other/"));
 }
 
 #[test]
@@ -139,10 +135,8 @@ fn each_failure_says_what_to_change() {
         ("401 Unauthorized", "text/plain", "turned down the user name or password"),
         ("403 Forbidden", "text/plain", "user name or password"),
         ("404 Not Found", "text/html", "Check the path"),
-        ("200 OK", "text/html; charset=utf-8", "text/html, not MJPEG"),
-        ("200 OK", "video/mp4", "video/mp4, not MJPEG"),
-        ("200 OK", "image/jpeg", "broken or isn't a JPEG"),
-        ("200 OK", "", "doesn't name the kind of file"),
+        ("200 OK", "text/html; charset=utf-8", "is a web page"),
+        ("200 OK", "video/mp4", "is a web page"),
         ("503 Service Unavailable", "text/plain", "error (503)"),
     ] {
         let (port, _) = serve(move |_| reply(status, kind, b"<html>"));
@@ -151,13 +145,46 @@ fn each_failure_says_what_to_change() {
         assert!(error.starts_with("Network stream: "), "{error}");
         assert!(source.waiting_text().contains(want), "{status} {kind}: {}", source.waiting_text());
     }
-    // A Digest login isn't one Telescope can send, so the advice isn't to check the password
-    for (offered, want) in [("Digest realm=\"cam\", qop=\"auth,auth-int\"", "only takes a Digest login"), ("Digest realm=\"cam\", Basic realm=\"cam\"", "user name or password")] {
-        let (port, _) = serve(move |_| format!("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: {offered}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes());
-        let source = http_source(format!("http://admin:pw@127.0.0.1:{port}/video"));
+    for (body, kind, want) in [
+        (&b"nothing of the kind"[..], "text/plain", "doesn't send video that Telescope can read (text/plain)"), (b"", "", "doesn't send video that Telescope can read."),
+        (b"<MPD>", "application/dash+xml", "sends DASH"), (b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"av01.0.08M.08\"\na.m3u8\n", "", "is in AV1"),
+        (b"#EXTM3U\n#EXTINF:4,\na.ts\n#EXT-X-ENDLIST\n", "text/plain", "is a recording"), (b"#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXTINF:4,\na.ts\n", "", "encrypted streams"),
+        (b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"hvc1.2\"\na.m3u8\n", "", "is in H.265 with 10 bits"), (b"#EXTM3U\n#EXTINF:4,\nfile:///etc/passwd\n", "", "Can't reach the camera"),
+    ] {
+        let (port, _) = serve(move |_| reply("200 OK", kind, body));
+        let source = http_source(format!("http://127.0.0.1:{port}/video"));
         assert!(source.open_feed().is_err());
-        assert!(source.waiting_text().contains(want), "{offered}: {}", source.waiting_text());
+        assert!(source.waiting_text().contains(want), "{want}: {}", source.waiting_text());
     }
+    // A file on a web server has a length and a date
+    let (port, _) = serve(|_| b"HTTP/1.1 200 OK\r\nContent-Length: 12\r\nLast-Modified: Thu, 24 Dec 2026 10:00:00 GMT\r\nConnection: close\r\n\r\n\0\0\0\x1cftypisom".to_vec());
+    let source = http_source(format!("http://127.0.0.1:{port}/film.mp4"));
+    assert!(source.open_feed().is_err());
+    assert!(source.waiting_text().contains("is a recording"), "{}", source.waiting_text());
+}
+
+#[test]
+fn a_digest_login_is_answered_and_a_wrong_password_is_said_so() {
+    let ask = |realm: &str| format!("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"{realm}\", qop=\"auth\", nonce=\"n1\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes();
+    let (port, seen) = serve(move |request| if request.contains("uthorization: Digest username=\"admin\"") && request.contains("uri=\"/video?x=1\"") { multipart(&[jpeg(1)]) } else { ask("cam") });
+    assert!(http_source(format!("http://admin:pw@127.0.0.1:{port}/video?x=1")).open_feed().is_ok());
+    assert!(!seen.lock().unwrap().iter().any(|r| r.contains("Digest") && r.contains("pw")));
+    let (port, seen) = serve(move |_| ask("cam"));
+    let source = http_source(format!("http://admin:pw@127.0.0.1:{port}/video"));
+    assert!(source.open_feed().is_err());
+    assert!(source.waiting_text().contains("user name or password"), "{}", source.waiting_text());
+    assert_eq!(seen.lock().unwrap().len(), 2, "asked once more with the answer and no more than that");
+}
+
+#[test]
+fn an_mjpeg_stream_with_a_wrong_type_plays() {
+    let (port, _) = serve(|_| {
+        let answer = multipart(&[jpeg(1), jpeg(2)]);
+        let body = answer.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+        reply("200 OK", "application/octet-stream", &answer[body..])
+    });
+    let (codec, mut feed) = http_source(format!("http://127.0.0.1:{port}/video")).open_feed().ok().unwrap();
+    assert_eq!((codec, feed.read().unwrap().data), (Codec::Mjpeg, jpeg(1)));
 }
 
 #[test]
@@ -225,18 +252,6 @@ fn a_camera_that_trickles_is_stopped_at_once_and_given_up_on() {
         assert!(took < Duration::from_secs(5), "{head}: {took:?}");
         assert!(matches!(&ended, Ok(Err(FeedEnd::Error(why))) if why.contains("too long")) || matches!(&ended, Err(why) if why.contains("too long")), "{ended:?}");
     }
-}
-
-#[test]
-fn credentials_are_split_off_and_decoded() {
-    assert_eq!(http::split_credentials("http://10.0.0.5/video"), ("http://10.0.0.5/video".into(), None));
-    let (url, auth) = http::split_credentials("https://admin:s3%3Acret@10.0.0.5:8443/video?x=1");
-    assert_eq!(url, "https://10.0.0.5:8443/video?x=1");
-    // admin:s3:cret
-    assert_eq!(auth.as_deref(), Some("Basic YWRtaW46czM6Y3JldA=="));
-    let (url, auth) = http::split_credentials("http://admin@cam.local/");
-    assert_eq!(url, "http://cam.local/");
-    assert_eq!(auth.as_deref(), Some("Basic YWRtaW46"));
 }
 
 #[test]

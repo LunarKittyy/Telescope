@@ -199,7 +199,7 @@ impl Plugin for Menu {
         PluginInfo { name: "keys".into(), ..Default::default() }
     }
     fn setup(&mut self, host: &mut dyn Host) {
-        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), text: "Ctrl+M: Mute".into() }]));
+        host.set_shortcut_menu(Some(vec![ShortcutEntry { id: "one".into(), action: "mute".into(), text: "Ctrl+M: Mute".into(), value: String::new() }]));
     }
     fn on_ui(&mut self, _host: &mut dyn Host, event: &UiEvent) {
         self.0.lock().unwrap().push(format!("{} {} {}", event.ui, event.callback, event.args[0]));
@@ -275,5 +275,24 @@ fn a_shortcut_is_added_with_the_keyboard_alone() {
     press(&win, Key::Return);
     done(&win);
     assert!(control("Show or hide Telescope").is_some());
+    settings::forget();
+}
+
+/// Shift+Tab goes from the question itself round to its last button, and from there to Cancel.
+#[test]
+fn shift_tab_walks_a_question_backwards() {
+    let r = Rig::with("settings-question-back", |_, _| Vec::new());
+    settings::forget();
+    settings::open(&r.w, "general");
+    let win = settings::current().expect("the settings window");
+    let done = || { r.skip(600); telescope_shell::offscreen::draw(win.ui.window(), 1000.0, 700.0, 1.0); };
+    win.ui.invoke("reset-all", &[]).unwrap();
+    done();
+    assert!(win.modal());
+    for key in [Key::Backtab, Key::Backtab, Key::Return] {
+        press(&win, key);
+        done();
+    }
+    assert!(!win.modal(), "Cancel had the focus");
     settings::forget();
 }

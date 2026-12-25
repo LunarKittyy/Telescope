@@ -215,6 +215,8 @@ impl Reader {
             let _priority = telescope_core::system::prioritise_thread("frame receive");
             let (mut last_ask, mut can_ask, mut ask_every) = (None::<Instant>, false, KEY_ASK_EVERY);
             let mut cutter = Cutter::default();
+            // Of the picture coming in now
+            let mut picture_bytes = 0;
             loop {
                 for _ in 0..d.swap(0, Ordering::Relaxed) {
                     feed.decoded();
@@ -252,6 +254,12 @@ impl Reader {
                         if pieces.iter().any(|(part, _)| *part == Part::Key) {
                             // The one it asked for (or the phone's own) is here: no more room to wait for it, and asks start over
                             (can_ask, ask_every) = (false, KEY_ASK_EVERY);
+                        }
+                        for (part, data) in &pieces {
+                            if matches!(part, Part::Picture | Part::Key) {
+                                telescope_core::stats::note_arrival(std::mem::take(&mut picture_bytes));
+                            }
+                            picture_bytes += data.len() as u64;
                         }
                         let mut q = sh.lock();
                         let at = (sh.clock)();
@@ -343,6 +351,7 @@ impl Reader {
                 (false, false) => self.decoder.decode(&packet),
             };
             telescope_core::stats::note_decoder_busy(telescope_core::time::monotonic_ns().saturating_sub(began));
+            telescope_core::stats::note_decoder_place(self.decoder.hardware(), self.decoder.h265());
             self.pending_frames += decoded.count;
             let finished = decoded.count.max(decoded.newest.is_some() as u32);
             telescope_core::stats::note_decoded(finished as u64);
@@ -451,7 +460,7 @@ mod tests {
     fn reads_frames_then_reports_the_end() {
         let Some(packets) = testenc::h264(&[30, 90, 150, 210], 64, 48, 5) else { return };
         let total: usize = packets.iter().map(Vec::len).sum();
-        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         let (mut frames, mut bytes) = (0, 0);
         loop {
             match r.read() {
@@ -472,7 +481,7 @@ mod tests {
     #[test]
     fn frames_read_unseen_are_counted_and_the_next_one_shows_its_own_picture() {
         let Some(packets) = testenc::h264(&[30, 90, 150, 210], 64, 48, 100) else { return };
-        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         assert_eq!(r.read().unwrap().count, 1);
         for _ in 0..2 {
             let arrived = r.read_unseen().unwrap();
@@ -489,7 +498,7 @@ mod tests {
         // Frames that come in together are all decoded; only the newest is shown, to stay live, but each counts as
         // arrived, or the stream would look like it's falling behind
         let Some(packets) = testenc::h264(&[30, 60, 90, 120, 150, 180], 64, 48, 5) else { return };
-        let mut r = Reader::new(Box::new(Chunks(vec![packets[..3].concat(), packets[3..].concat()])), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Chunks(vec![packets[..3].concat(), packets[3..].concat()])), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         let (mut shown, mut arrived) = (0, 0);
         while let Ok(f) = r.read() {
             shown += 1;
@@ -500,7 +509,7 @@ mod tests {
 
     #[test]
     fn data_that_never_makes_a_frame_ends_the_stream() {
-        let mut r = Reader::new(Box::new(Endless), Box::new(H264::new(false, None).unwrap()));
+        let mut r = Reader::new(Box::new(Endless), Box::new(H264::new(telescope_core::h264::Standard::H264, false, None).unwrap()));
         r.max_bytes = 1024 * 1024;
         assert!(matches!(r.read(), Err(FeedEnd::Error(_))));
     }

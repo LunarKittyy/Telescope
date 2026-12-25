@@ -901,6 +901,11 @@ fn leave(code: i32) {
     use std::io::Write;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
+    #[cfg(target_os = "linux")]
+    if telescope_media::driver_stopped() {
+        // SAFETY: _exit only ends the process, and a normal exit would wait for a thread that never ends
+        unsafe { libc::_exit(code) }
+    }
     #[cfg(all(unix, debug_assertions))]
     // SAFETY: _exit only ends the process, and everything that needs saving has been by now
     unsafe {
