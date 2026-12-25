@@ -861,6 +861,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr ""
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr ""
@@ -1144,6 +1147,9 @@ msgstr ""
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr ""
 
@@ -1361,6 +1367,9 @@ msgid "Connection"
 msgstr ""
 
 msgid "Consider stopping charging or closing other apps."
+msgstr ""
+
+msgid "Constellation"
 msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
@@ -2308,6 +2317,9 @@ msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to st
 msgstr ""
 
 msgid "Firewall"
+msgstr ""
+
+msgid "First light"
 msgstr ""
 
 msgid "Fit its shape"
@@ -6076,6 +6088,9 @@ msgstr ""
 msgid "Set {changes}"
 msgstr ""
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr ""
 
@@ -6354,6 +6369,9 @@ msgstr ""
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr ""
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr ""
 
@@ -6591,6 +6609,9 @@ msgid "Start and stop automatically"
 msgstr ""
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
+msgstr ""
+
+msgid "Start animation"
 msgstr ""
 
 msgid "Start anyway"
@@ -9322,6 +9343,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr ""
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr ""
 
@@ -9353,6 +9377,9 @@ msgid "Waiting for {source}"
 msgstr ""
 
 msgid "Warm"
+msgstr ""
+
+msgid "Warp"
 msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
@@ -10411,6 +10438,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
+msgstr ""
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
 msgstr ""
 
 msgctxt "search"

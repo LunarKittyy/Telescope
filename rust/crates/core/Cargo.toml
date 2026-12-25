@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 # A crate of its own only so that builds for development and tests can optimise it: it runs for most pictures
 telescope-person-net.workspace = true
+telescope-start.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 log.workspace = true

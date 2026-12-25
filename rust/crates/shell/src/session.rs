@@ -59,6 +59,8 @@ pub struct SourceState {
     pub slot: u32,
     /// The slot a restart comes back to.
     pub keep_slot: Option<u32>,
+    /// The virtual camera that shows its start, from when someone asked for it until the stream is there or not coming.
+    pub starts_on: Option<u32>,
     /// The stream is the mic alone, with no video worker. Before a start it means Start mic only.
     pub camera_off: bool,
     /// Automatic streaming turned it off, so an app opening the camera turns it on.
@@ -86,7 +88,7 @@ pub struct SourceState {
 impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
-            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false,
+            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, starts_on: None, camera_off: false, camera_off_auto: false,
             camera_gone: None, recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };

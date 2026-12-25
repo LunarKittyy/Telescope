@@ -869,6 +869,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "相机帧率"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "相机级别：{level}"
@@ -1152,6 +1155,9 @@ msgstr "选择未串流时其他应用在虚拟相机上看到的画面。"
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "选择点亮提示牌的触发条件。"
 
@@ -1370,6 +1376,9 @@ msgstr "连接"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "可以考虑停止充电，或关闭其他应用。"
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2315,6 +2324,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "防火墙"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "适应原始比例"
@@ -6073,6 +6085,9 @@ msgstr "根据约一秒的画面自动设置白平衡、亮度、对比度和色
 msgid "Set {changes}"
 msgstr "已将 {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "正在配置更多虚拟相机…"
 
@@ -6351,6 +6366,9 @@ msgstr "在其他设备上显示指示牌"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "分身、隐身斗篷、光绘、复古滤镜和故障艺术（Datamosh）等趣味特效。"
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "单张"
 
@@ -6587,6 +6605,9 @@ msgstr "自动启动和停止"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "当有应用使用虚拟相机时，自动开始和停止串流。"
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "仍然开始"
@@ -9345,6 +9366,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "正在等待首帧…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "正在等待手机的第一张画面"
 
@@ -9377,6 +9401,9 @@ msgstr "正在等待 {source}"
 
 msgid "Warm"
 msgstr "发热"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "在同一 Wi-Fi 下的耳机浏览器中观看 3D 画面。"
@@ -10434,6 +10461,10 @@ msgstr "春绿"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "稳定版 nightly 测试版 发布 通道 构建 测试 stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"

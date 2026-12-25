@@ -870,6 +870,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "Fréquence d'images caméra"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "Niveau de la caméra : {level}"
@@ -1153,6 +1156,9 @@ msgstr "Choisissez l'image que les applications voient sur la caméra virtuelle 
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "Choisissez ce qui allume l'indicateur."
 
@@ -1371,6 +1377,9 @@ msgstr "Connexion"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "Pensez à arrêter la charge ou à fermer d'autres applications."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2318,6 +2327,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "Pare-feu"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "Adapter aux proportions"
@@ -6085,6 +6097,9 @@ msgstr "Régler la balance des blancs, la luminosité, le contraste et la couleu
 msgid "Set {changes}"
 msgstr "A réglé {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "Configuration de caméras virtuelles supplémentaires…"
 
@@ -6363,6 +6378,9 @@ msgstr "Panneau sur un autre appareil"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Effets ludiques comme des clones, une cape d'invisibilité, du light painting, des styles rétro et du datamosh."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "Unique"
 
@@ -6601,6 +6619,9 @@ msgstr "Démarrer et arrêter automatiquement"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Démarrer et arrêter le flux automatiquement lorsqu'une application utilise la caméra virtuelle."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "Démarrer quand même"
@@ -9363,6 +9384,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "En attente de la première image…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "En attente de la première image du téléphone"
 
@@ -9395,6 +9419,9 @@ msgstr "En attente de {source}"
 
 msgid "Warm"
 msgstr "Tiède"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "Regardez l'image 3D dans le navigateur d'un casque connecté au même Wi-Fi."
@@ -10453,6 +10480,10 @@ msgstr "vert printemps"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "stable nightly bêta version canal builds tests stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"

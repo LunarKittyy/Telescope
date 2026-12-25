@@ -329,7 +329,7 @@ impl Link for FakeLink {
         Ok(Box::new(Session { route: route.clone(), url, controls: self.control(&phone.id), released }))
     }
     fn ensure_streaming(&self, phone: &PairedPhone, _route: &RouteSpec, opening: Option<StreamRequest>, after_stop: bool,
-                        progress: &dyn Fn(&str)) -> Result<(), String> {
+                        progress: &dyn Fn(&str, bool)) -> Result<(), String> {
         if let Some(opening) = opening {
             self.openings.lock().unwrap().push((phone.id.clone(), opening, after_stop));
         }
@@ -340,7 +340,7 @@ impl Link for FakeLink {
         }
         drop(held);
         for text in self.progress.lock().unwrap().iter() {
-            progress(text);
+            progress(text, false);
         }
         while self.hold_after_progress.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(1));
