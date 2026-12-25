@@ -175,6 +175,27 @@ class UdpLinkTest {
     }
 
     @Test
+    fun `a long queue on the way that loses a lot means starting over, and not again right away`() {
+        fun overruns(tripMs: Long, lost: Double): List<Long> {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            val at = ArrayList<Long>()
+            for (n in 1..16) {
+                val trip = if (n <= 4) 5L else tripMs
+                val got = (1..n).sumOf { if (it <= 4) 100.0 else 100 * (1 - lost) }.toLong()
+                link.sent(n, n * 250L - trip, n * 250L - trip)
+                link.report(report(got, 100L * n, clockMs = n * 250L, frame = n), n * 250L)
+                if (link.take(n * 250L, 0)!!.overrun) at.add(n * 250L)
+            }
+            return at
+        }
+        assertEquals(listOf(1_250L, 2_250L, 3_250L), overruns(tripMs = 200, lost = 0.5))
+        assertEquals(emptyList<Long>(), overruns(tripMs = 5, lost = 0.5))    // a microwave oven
+        assertEquals(emptyList<Long>(), overruns(tripMs = 200, lost = 0.05)) // it still gets through, only late
+    }
+
+    @Test
     fun `a frame given up on counts as loss even when the counters say little`() {
         val link = UdpLink()
         link.report(report(0, 0), 0)

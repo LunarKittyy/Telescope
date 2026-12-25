@@ -116,7 +116,7 @@ data class UdpReport(
 
 // What one desktop's reports say about the UDP link (lost datagrams, slower trips), taken each link sample; pure, so a JVM test
 class UdpLink {
-    data class Take(val queueMs: Long, val sentBytes: Long, val loss: Double, val routerMs: Long = 0, val lossLately: Double = loss)
+    data class Take(val queueMs: Long, val sentBytes: Long, val loss: Double, val routerMs: Long = 0, val lossLately: Double = loss, val overrun: Boolean = false)
 
     companion object {
         const val FLOOR_MS = 10_000L  // a frame's usual trip is the quickest one over this long
@@ -132,6 +132,8 @@ class UdpLink {
         const val SPARE_HOLES_SHARE = 0.3
         const val SPARE_START_MS = 500L  // ...for this long, by when the reports say whether datagrams get lost or only come out of order
         const val SPARE_QUEUE_MS = 30L // with a queue this long on the way the link is full, and more data would only lose more
+        const val OVERRUN_MS = 100L    // a queue this long on the way and loss that severe: the router is full, and whatever is sent now is lost or late
+        const val OVERRUN_GAP_MS = 1_000L  // starting over takes this long to show
         const val REPAIR_MS = 150L     // having pieces sent again takes a frame less than this: what takes longer queued
         const val PEAK_MS = 5_000L     // peakBps is the fastest the video came in over this long...
         const val PEAK_QUEUE_MS = 20L  // ...while every frame that came in meanwhile queued at least this long on the way
@@ -164,6 +166,7 @@ class UdpLink {
     private var batchLoss = 0.0  // the last loss share, which samples carry until the next one (or LATELY_MS)
     private var batchLossMs = Long.MIN_VALUE / 2
     private var spare = 0.0
+    private var overrunMs = Long.MIN_VALUE / 2  // when the router last was
     private var spareUntilMs = Long.MIN_VALUE / 2
     private var fullMs = Long.MIN_VALUE / 2  // when there last was a queue as long as Dynamic cuts for
     private var longTripMs = Long.MIN_VALUE / 2  // when a frame last queued SPARE_QUEUE_MS on the way
@@ -298,6 +301,7 @@ class UdpLink {
             if (sentLately > 0) (sentLately - batches.sumOf { it[2] }).coerceAtLeast(0).toDouble() / sentLately else 0.0
         }
         val gave = gaveUp > 0
+        val lost = loss
         if (gave) loss = maxOf(loss, GAVE_UP_LOSS)
         val wait = maxOf(if (waitMs == Long.MAX_VALUE) 0L else waitMs, waitingMs)
         val router = if (extraMs == Long.MAX_VALUE) 0L else extraMs
@@ -310,10 +314,12 @@ class UdpLink {
             spare = if (nowMs < spareUntilMs) maxOf(spare, share) else share
             spareUntilMs = nowMs + SPARE_MS
         }
+        val overrun = !first && router >= OVERRUN_MS && lost >= DynamicBitrate.LOSS_SEVERE && nowMs - overrunMs >= OVERRUN_GAP_MS
+        if (overrun) { overrunMs = nowMs; batchLoss = 0.0 }
         staleMs = 0
         expected = 0; got = 0; bytes = 0; clockMs = 0; gaveUp = 0; fresh = false
         extraMs = Long.MAX_VALUE; waitMs = Long.MAX_VALUE
-        return if (first) null else Take(queue, sent, loss, router, if (gave) maxOf(lately, GAVE_UP_LOSS) else lately)  // the first one only starts the count
+        return if (first) null else Take(queue, sent, loss, router, if (gave) maxOf(lately, GAVE_UP_LOSS) else lately, overrun)  // the first one only starts the count
     }
 }
 
@@ -445,6 +451,7 @@ class UdpSendQueue(
     private val later = java.util.ArrayDeque<Pair<Long, UdpJob>>()  // spare data and second copies with when each is due, oldest first
     private var waitingForKey = true
     private var cleared = false  // dropStale started over rather than jumping to a keyframe
+    private var pausedUntilMs = Long.MIN_VALUE  // nothing goes out before this, then a keyframe ([startOver])
     private var credit = 0.0
     private var creditMs = Long.MIN_VALUE
 
@@ -455,7 +462,7 @@ class UdpSendQueue(
     fun offer(frame: ByteArray, key: Boolean): Boolean {
         var dropped = -1L
         val ask = lock.withLock {
-            if (waitingForKey && !key) return@withLock false
+            if (waitingForKey && !key || pausedUntilMs != Long.MIN_VALUE) return@withLock false
             if (live.size >= capacity) {
                 dropped = ageOf(live.peek()!!, clock())
                 live.clear()
@@ -501,6 +508,16 @@ class UdpSendQueue(
         if (later.size < UdpVideoClient.REPAIR_QUEUE) later.add(clock() + UdpVideoClient.SPARE_AFTER_MS to job)
     }
 
+    /** The link is full: what waits here would only be late, so it goes, nothing is sent for [pauseMs] while the link empties, and a keyframe comes next. */
+    fun startOver(pauseMs: Long) = lock.withLock {
+        live.clear(); repairs.clear(); wanted.clear(); later.clear()
+        waitingForKey = true
+        pausedUntilMs = clock() + pauseMs
+        ready.signalAll()
+    }
+
+    val paused: Boolean get() = lock.withLock { pausedUntilMs != Long.MIN_VALUE }
+
     /** What [follow] put off and is due by now, for in between a big frame's pieces. */
     fun due(): UdpJob? = lock.withLock { if (later.isNotEmpty() && later.peek()!!.first <= clock()) later.remove().second else null }
 
@@ -513,6 +530,7 @@ class UdpSendQueue(
         lock.withLock {
             while (job == null) {
                 val now = clock()
+                if (pausedUntilMs != Long.MIN_VALUE && now >= pausedUntilMs) { pausedUntilMs = Long.MIN_VALUE; ask = true }
                 val waited = dropStale(now)
                 if (waited >= 0) { dropped = maxOf(dropped, waited); if (cleared) ask = true }
                 dropExpired(now)
@@ -534,6 +552,7 @@ class UdpSendQueue(
                     step = minOf(step, TimeUnit.MILLISECONDS.toNanos(ms))
                 }
                 if (later.isNotEmpty()) step = minOf(step, TimeUnit.MILLISECONDS.toNanos(maxOf(1L, later.peek()!!.first - now)))
+                if (pausedUntilMs != Long.MIN_VALUE) step = minOf(step, TimeUnit.MILLISECONDS.toNanos(maxOf(1L, pausedUntilMs - now)))
                 waitNs -= step - ready.awaitNanos(step)
             }
         }
@@ -654,7 +673,7 @@ class UdpVideoClient(
     @Volatile private var udp = DatagramSocket().apply { sendBufferSize = SEND_BUFFER }
     @Volatile private var peer = peer
     @Volatile private var closed = false
-    private val queue = UdpSendQueue(clock = ::nowMs, onNeedKey = requestKeyFrame, onStale = { link.stale(it) }, paced = { transmitter.pacedMs })
+    private val queue = UdpSendQueue(clock = ::nowMs, onNeedKey = { keyFrame(gapMs = 0) }, onStale = { link.stale(it) }, paced = { transmitter.pacedMs })
     private val link = UdpLink()
     private val sendBuf = ByteArray(8 + UdpWire.HEADER + UdpWire.SPARE_HEADER + UdpWire.MAX_PAYLOAD + UdpSeal.TAG)
     private val outPacket = DatagramPacket(sendBuf, sendBuf.size)
@@ -670,7 +689,7 @@ class UdpVideoClient(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, UdpFrame>) = size > KEEP_FRAMES
     }
     private var frameSeq = 0
-    private var lastKeyAskMs = Long.MIN_VALUE / 2  // monotonic ms have no fixed zero, so "never" is far in the past
+    @Volatile private var lastKeyAskMs = Long.MIN_VALUE / 2  // monotonic ms have no fixed zero, so "never" is far in the past
     @Volatile private var lastFeedbackMs = 0L
     private var backAtMs = Long.MIN_VALUE / 2  // when the desktop was last heard again after QUIET_MS of nothing
     private var from: java.net.InetAddress? = null  // the address this phone reaches the desktop from
@@ -797,6 +816,7 @@ class UdpVideoClient(
 
     private fun keyFrame(gapMs: Long) {
         val now = IntervalClock.nowMs()
+        if (queue.paused) return
         if (now - lastKeyAskMs >= gapMs) { lastKeyAskMs = now; requestKeyFrame() }
     }
 
@@ -834,7 +854,13 @@ class UdpVideoClient(
     val reporting: Boolean get() = link.reporting
 
     /** How the link to this desktop did since the last call, for Dynamic; null before its first report. */
-    fun takeLink(): UdpLink.Take? = link.take(nowMs(), queue.oldestAgeMs())
+    fun takeLink(): UdpLink.Take? = link.take(nowMs(), queue.oldestAgeMs())?.also { if (it.overrun) startOver(it.routerMs) }
+
+    // None of the frames sent so far is worth a repair any more, nor a keyframe before the link is empty
+    private fun startOver(pauseMs: Long) {
+        synchronized(sent) { sent.clear() }
+        queue.startOver(minOf(pauseMs, MAX_AGE_MS))
+    }
 
     /** The fastest video reached this desktop lately while it queued on the way (UdpLink.peakBps), 0 when not known. */
     fun peakBps(): Double = link.peakBps(nowMs())

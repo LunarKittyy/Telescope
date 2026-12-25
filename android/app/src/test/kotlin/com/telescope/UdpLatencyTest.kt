@@ -10,6 +10,32 @@ import java.nio.ByteBuffer
 
 // How old the video on the phone's UDP path can get: its queue, repairs and what Dynamic reads from it
 class UdpLatencyTest {
+    @Test
+    fun `starting over sends nothing until the link is empty, then asks for one keyframe`() {
+        var now = 1_000L
+        var asks = 0
+        val q = UdpSendQueue(clock = { now }, onNeedKey = { asks++ })
+        q.offer(ByteArray(100), key = true)
+        q.offer(ByteArray(100), key = false)
+        q.offerRepair(UdpFrame(0, ByteArray(3_000), key = true), 0)
+        q.follow(UdpJob.Repair(UdpFrame(0, ByteArray(3_000), key = true), 1))
+        q.startOver(200)
+        assertTrue(q.paused)
+        now += 199
+        assertFalse(q.offer(ByteArray(100), key = true), "nor does it ask for another")
+        assertNull(q.poll(0))
+        assertEquals(0, asks)
+        now += 1
+        assertNull(q.poll(0))
+        assertEquals(1, asks)
+        assertFalse(q.paused)
+        q.offer(ByteArray(100), key = false)
+        assertNull(q.poll(0), "a frame that needs the ones thrown away")
+        q.offer(ByteArray(100), key = true)
+        assertTrue((q.poll(0) as UdpJob.Live).key)
+        assertEquals(1, asks)
+    }
+
 
     @Test
     fun `a stall asks for a keyframe at once, not after the poll times out`() {
