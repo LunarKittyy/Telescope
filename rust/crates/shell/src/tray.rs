@@ -277,6 +277,9 @@ impl Window {
             let _ = self.ui.show();
             crate::frame::dress(&self.ui);
             self.ui.window().set_minimized(true);
+            // A Mac makes the window once the event loop runs, not minimized
+            #[cfg(target_os = "macos")]
+            crate::screen::when_made(&self.ui, |w| Some(w.set_minimized(true)), |_, ()| ());
         } else {
             crate::asleep::starts_unseen();
         }
