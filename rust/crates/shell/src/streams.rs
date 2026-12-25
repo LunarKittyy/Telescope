@@ -333,7 +333,8 @@ impl Window {
             let st = w.state.borrow();
             // Light (H.264) without a Stream output card to say otherwise
             let cfg = st.plugin_config("stream_output").unwrap_or_else(|| serde_json::json!({"format": "h264"}));
-            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264") };
+            let fixed = cfg.get("bitrate_mbps").and_then(Value::as_f64).is_some_and(|b| b > 0.0);
+            let format = telescope_core::link::StreamFormat { h264: cfg.get("format").and_then(Value::as_str) == Some("h264"), fixed };
             let output = st.index("stream_output").filter(|&i| st.slots[i].stopped.is_none()).and_then(|i| st.slots[i].plugin.as_ref());
             StreamPlan { format, params: output.and_then(|p| p.stream_params()), opening: output.and_then(|p| p.opening()) }
         });

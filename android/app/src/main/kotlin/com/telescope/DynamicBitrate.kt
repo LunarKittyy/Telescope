@@ -9,6 +9,10 @@ package com.telescope
  * through and waits for the backlog to drain. Then it climbs back quickly to just under where the link filled up,
  * settles there, and only later looks higher, a little at a time, less often each time it finds the same wall.
  *
+ * Every step up is on trial: an encoder takes a moment to change its output and buffers hide the first of it, so
+ * the next step waits until this one has shown it fits. A wait that starts growing meanwhile goes straight back to
+ * the rate before, and that rate stays out of reach for a while, so a thin link isn't pushed over its edge again and again.
+ *
  * A stall (nothing going out for a moment: Wi-Fi roaming, a microwave) isn't a slower link, so it doesn't count;
  * the server skips ahead if one lasts. And it only climbs while the encoder uses its budget: a still scene sends
  * little, which says nothing about the link. Tuned against simulated links in DynamicBitrateSimTest.
@@ -33,16 +37,20 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val SEVERE_MS = 400L       // this long means it's far over: straight to what gets through
         const val CLEAR_MS = 25L         // under this it keeps up
         const val CUT_GAP_MS = 1_000L    // a cut needs this long to show before the next one
-        const val HOLD_MS = 3_000L       // no climbing this soon after a cut
-        const val STEP_MS = 1_000L       // at most one step up a second, after a second that kept up
-        const val MEMORY_MS = 30_000L    // how long where the link filled up is remembered
+        const val HOLD_MS = 3_000L       // no climbing this soon after a cut or a failed step
+        const val STEP_MS = 2_000L       // at most one step up every 2 s, after a second that kept up: the last one has shown by then
+        const val CLEAR_FOR_MS = 1_000L
+        const val TRIAL_MS = 2_000L      // a step up that makes the wait grow this soon after goes back
+        const val RETURN_STEP_MS = 1_000L  // far under the wall, or after a stall, steps back up go every second
+        const val QUICK_BACK_MS = 15_000L  // back to the rate before a stall, for this long
         const val WINDOW_MS = 1_000L     // rates are measured over this long
         const val GAP_MS = 2_000L        // samples further apart than this (no viewer meanwhile) start over
         const val RECENT_MS = 500L       // the link's speed right now is measured over this long
         const val STALL_MS = 1_500L      // a stall this long counts as the worst link there is
         const val STALL_GRACE_MS = 1_000L  // after a stall the backlog drains first: no cuts meanwhile
         const val PROBE_MS = 10_000L     // after a cut, stays under where it filled up this long before looking higher,
-        const val PROBE_MAX_MS = 20_000L // and longer each time looking higher only found the same wall
+        const val PROBE_MAX_MS = 30_000L // and longer each time looking higher only found the same wall; a rate that failed stays out of reach as long
+        const val PROBE_STEP = 0.05      // looking higher goes up this much a step
         private const val MIN_CHANGE = 0.05  // smaller changes aren't worth reconfiguring the encoder
         // Over UDP a full link loses datagrams instead of queueing them: past what resends cover, loss counts like a queue
         const val LOSS_CLEAR = 0.03      // under this lately it keeps up
@@ -76,12 +84,20 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
     /** Whether the link has filled up at all: UDP then paces near the speed it last went at (UdpVideoClient.paceFor). */
     @Volatile var full = false
         private set
-    private var capacityAtMs = 0L
     private var lastCutMs = Long.MIN_VALUE / 2
     private var lastStepMs = Long.MIN_VALUE / 2
     private var clearSinceMs = -1L
     private var stallSinceMs = -1L
     private var climbs = 0  // steps up in a row since the last cut
+    private var trialSinceMs = -1L  // the last step up, still on trial; -1 = none
+    private var trialMs = TRIAL_MS
+    private var trialWaitMs = 0L    // the wait in the last sample on trial
+    private var trialPastWall = false  // the step on trial went past where the link filled up, or nothing was known
+    private var beforeTrial = 0.0   // the target before it
+    private var failedBps = 0.0     // the last rate a step up to went back from, out of reach for probeMs
+    private var failedAtMs = 0L
+    private var backMs = Long.MIN_VALUE / 2  // when a step up last went back
+    private var beforeStall = 0.0   // the rate a stall cut from, which the link carried: climbing back there is quick
     /** When the link last stalled (nothing going out), for [DynamicFrameRate]. */
     @Volatile var lastStallMs = Long.MIN_VALUE / 2
         private set
@@ -118,7 +134,8 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         val stall = prev != null && s.queueMs > CLEAR_MS && s.sentBytes * 8_000.0 / (s.nowMs - prev.nowMs) < target * 0.05
         window.addLast(s)
         stalled.addLast(stall)
-        while (window.size > 1 && s.nowMs - window.first().nowMs > WINDOW_MS) { window.removeFirst(); stalled.removeFirst() }
+        // Reports can be late, so the last two samples stay even when they're further apart than that
+        while (window.size > 2 && s.nowMs - window.first().nowMs > WINDOW_MS) { window.removeFirst(); stalled.removeFirst() }
         if (prev == null) return null
         // What the encoder actually spends of its budget (a VBR encoder rarely spends all of it).
         val usage = (rate { it.encodedBytes } / target).coerceIn(0.3, 1.2)
@@ -129,15 +146,29 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             if (stallSinceMs < 0) stallSinceMs = prev.nowMs
             if (s.nowMs - stallSinceMs < STALL_MS || s.nowMs - lastCutMs < CUT_GAP_MS) return null
             lastCutMs = s.nowMs
+            // What it sent before kept up: the climb back there afterwards is the quick one
+            capacity = maxOf(capacity, target * usage * 0.9)
+            if (s.nowMs - lastStallCutMs > QUICK_BACK_MS) beforeStall = 0.0
+            beforeStall = maxOf(beforeStall, target)
             lastStallCutMs = s.nowMs
+            trialSinceMs = -1
             // The worst link there is, but only down to what a usable link carries: a slower one shows as a queue
             return set(minOf(target, H264Stream.MIN_BPS.toDouble()), force = true)
         }
         stallSinceMs = -1
-        if (capacity > 0 && s.nowMs - capacityAtMs > MEMORY_MS) capacity = 0.0  // the link may be better now
         // A backlog draining shows the link carries at least that much, e.g. right after a stall that looked slow
         // (the kernel's buffer can make a half second look up to a fifth faster than it was).
         if (capacity > 0) capacity = maxOf(capacity, sentRate(s.nowMs, RECENT_MS) * 0.8)
+
+        if (trialSinceMs >= 0) {
+            // The wait growing right after a step up: that step was too far. Straight back, before it grows into lag.
+            // Only the wait itself: over UDP a keyframe's lost datagrams are noise the rules below sort out.
+            val wait = sample.queueMs
+            val growing = wait > CLEAR_MS && (wait >= CONGESTED_MS || (trialWaitMs > CLEAR_MS && wait >= trialWaitMs))
+            trialWaitMs = wait
+            if (growing) return stepBack(s.nowMs, usage)
+            if (s.nowMs - trialSinceMs >= trialMs && wait <= CLEAR_MS) trialSinceMs = -1  // it fits
+        }
 
         if (s.queueMs >= CONGESTED_MS) {
             clearSinceMs = -1
@@ -159,36 +190,70 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
             val next = if (slower) minOf(target * 0.9, toSent) else maxOf(target * 0.7, minOf(target * 0.9, toSent))
             // Where the wall is: what got through on a slower link, or after a dip, about where the output ran into it.
             capacity = if (slower) sent else maxOf(sent, target * usage * 0.9)
-            capacityAtMs = s.nowMs
             full = true
             lastCutMs = s.nowMs
             climbs = 0
+            trialSinceMs = -1
             if (probing) probeMs = minOf(PROBE_MAX_MS, probeMs * 3 / 2)
             probing = false
             return set(next, force = true)
         }
         if (s.queueMs > CLEAR_MS) { clearSinceMs = -1; return null }
         if (clearSinceMs < 0) clearSinceMs = s.nowMs
-        val calm = s.nowMs - clearSinceMs >= STEP_MS && s.nowMs - lastCutMs >= HOLD_MS && s.nowMs - lastStepMs >= STEP_MS
+        val output = target * usage
+        val returning = capacity > 0 && output < capacity * 0.85
+        // Back up to where it was before a stall goes quicker: that rate kept up
+        if (target >= beforeStall * 0.95 || s.nowMs - lastStallCutMs > QUICK_BACK_MS) beforeStall = 0.0
+        val quick = returning && (beforeStall > 0 || output < capacity * 0.5)
+        val stepMs = if (quick) RETURN_STEP_MS else STEP_MS
+        val calm = s.nowMs - clearSinceMs >= (if (quick) CLEAR_FOR_MS / 2 else CLEAR_FOR_MS) && s.nowMs - lastCutMs >= HOLD_MS && s.nowMs - backMs >= HOLD_MS &&
+            s.nowMs - lastStepMs >= stepMs && trialSinceMs < 0
         // A still scene uses a fraction of the budget, and climbing on that would find the wall only once it moves.
         if (!calm || usage < 0.5) return null
-        val output = target * usage
         if (capacity > 0 && output > capacity * 1.1) {  // well past where it filled up: the link got better
             capacity = 0.0
             probeMs = PROBE_MS
             probing = false
+            failedBps = 0.0
         }
-        // Nothing known: climbs faster while it goes well. Well under the wall: quickly up to just under it, and
-        // settles there. Then looks higher, gently at first: past the wall, the link got better and it's forgotten.
+        // Nothing known: climbs a little faster while it goes well. Well under the wall: quickly up to just under it,
+        // and settles there. Then looks higher, a little at a time: past the wall, the link got better and it's forgotten.
         var next = when {
-            capacity <= 0 -> target * (1 + minOf(0.15, 0.06 + 0.02 * climbs++))
-            output < capacity * 0.85 -> minOf(target * (if (output < capacity * 0.5) 1.25 else 1.08), capacity * 0.9 / usage)
-            s.nowMs - lastCutMs >= probeMs -> { probing = true; target * (1 + minOf(0.15, 0.03 + 0.02 * climbs++)) }
+            capacity <= 0 -> target * (1 + minOf(0.15, 0.05 + 0.02 * climbs++))
+            returning -> minOf(target * (if (output < capacity * 0.5) 1.25 else 1.08), capacity * 0.9 / usage)
+            // Each step is judged before the next, so a few that fit may grow a little
+            s.nowMs - maxOf(lastCutMs, backMs) >= probeMs -> { probing = true; target * (1 + minOf(0.15, PROBE_STEP + 0.02 * climbs++)) }
             else -> return null
         }
-        next = maxOf(next, target)
+        // A rate that just failed stays out of reach for a while
+        if (failedBps > 0 && s.nowMs - failedAtMs < probeMs) next = minOf(next, failedBps * 0.95)
+        if (next <= target) return null
         lastStepMs = s.nowMs
-        return set(next, force = false)
+        val was = bitrate
+        // Every step counts, however small: they're two seconds apart at most, and each is judged before the next
+        return set(next, force = true)?.also {
+            trialSinceMs = s.nowMs; trialMs = stepMs; trialWaitMs = 0; beforeTrial = was.toDouble(); trialPastWall = !returning
+        }
+    }
+
+    // A step up made the wait grow: back to the rate before it, which kept up, and that one stays out of reach a while.
+    private fun stepBack(nowMs: Long, usage: Double): Int? {
+        trialSinceMs = -1
+        beforeStall = 0.0
+        // Only a rate past the wall is kept out of reach: one under it that failed met a moment's dip, not the link's edge
+        if (trialPastWall) {
+            failedBps = target
+            failedAtMs = nowMs
+        }
+        if (probing) probeMs = minOf(PROBE_MAX_MS, probeMs * 3 / 2)
+        probing = false
+        climbs = 0
+        backMs = nowMs
+        clearSinceMs = -1
+        // The rate before kept up: the wall is about there
+        capacity = maxOf(capacity, beforeTrial * usage)
+        full = true
+        return set(beforeTrial, force = true)
     }
 
     // What got through over the last spanMs, stalls left out: the link's speed.

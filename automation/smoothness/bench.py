@@ -2,7 +2,7 @@
 """The smoothness benchmark: how smooth and how late a phone's video comes out of the desktop's reader over an emulated Wi-Fi link.
 
   bench.py run (--ref GIT_REF | --probe BIN) --out RESULT.json [--profiles a,b] [--transports tcp,udp] [--repeats 3] [--seconds 45]
-               [--jobs 3] [--keep-ms MS] [--wrap "CMD --"]
+               [--jobs 3] [--keep-ms MS] [--key-s S] [--bitrate BPS] [--wrap "CMD --"]
   bench.py compare A.json B.json
   bench.py show RESULT.json
 
@@ -133,12 +133,12 @@ def analyse(folder: Path) -> dict:
     }
 
 
-def keep_ms_at(ref: str) -> int:
-    """How long the phone at this ref keeps frames for resending (UdpVideo.kt KEEP_MS)."""
-    text = subprocess.run(["git", "-C", str(REPO), "show", f"{ref}:android/app/src/main/kotlin/com/telescope/UdpVideo.kt"],
+def phone_at(ref: str, file: str, name: str, default: int) -> int:
+    """A constant of the phone app at this ref."""
+    text = subprocess.run(["git", "-C", str(REPO), "show", f"{ref}:android/app/src/main/kotlin/com/telescope/{file}"],
                           capture_output=True, text=True).stdout
-    found = re.search(r"KEEP_MS\s*=\s*([\d_]+)L", text)
-    return int(found.group(1).replace("_", "")) if found else 1000
+    found = re.search(rf"\b{name}\s*=\s*([\d_]+)", text)
+    return int(found.group(1).replace("_", "")) if found else default
 
 
 def build(ref: str, wrap: list) -> Path:
@@ -164,11 +164,11 @@ def build(ref: str, wrap: list) -> Path:
 
 
 def one(job: tuple) -> dict:
-    probe, folder, profile, transport, seed, seconds, keep_ms, spread = job
+    probe, folder, profile, transport, seed, seconds, keep_ms, key_s, bitrate, spread = job
     if folder.exists():
         shutil.rmtree(folder)
     cmd = [sys.executable, str(HERE / "linkemu.py"), "--profile", profile, "--seed", str(seed), "--transport", transport,
-           "--seconds", str(seconds), "--probe", str(probe), "--folder", str(folder), "--keep-ms", str(keep_ms), "--pace-spread-ms", str(spread)]
+           "--seconds", str(seconds), "--probe", str(probe), "--folder", str(folder), "--keep-ms", str(keep_ms), "--key-s", str(key_s), "--bitrate", str(bitrate), "--pace-spread-ms", str(spread)]
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=seconds + 120)
     run = {"profile": profile, "transport": transport, "seed": seed, "folder": str(folder)}
     run["metrics"] = analyse(folder) if done.returncode == 0 else {"error": done.stderr[-2000:]}
@@ -203,19 +203,21 @@ def summarise(result: dict) -> str:
 def cmd_run(a):
     wrap = a.wrap.split() if a.wrap else []
     if a.ref:
-        probe, label, keep = build(a.ref, wrap), a.label or a.ref, a.keep_ms or keep_ms_at(a.ref)
+        probe, label = build(a.ref, wrap), a.label or a.ref
+        keep = a.keep_ms or phone_at(a.ref, "UdpVideo.kt", "KEEP_MS", 1000)
+        key_s = a.key_s or phone_at(a.ref, "H264Encoder.kt", "KEYFRAME_S", 1)
     else:
-        probe, label, keep = Path(a.probe).resolve(), a.label or a.probe, a.keep_ms or 1000
+        probe, label, keep, key_s = Path(a.probe).resolve(), a.label or a.probe, a.keep_ms or 1000, a.key_s or 1
     profiles = a.profiles.split(",") if a.profiles else list(PROFILES)
     transports = a.transports.split(",")
     out = Path(a.out).resolve()
     runs_dir = out.with_suffix("")
-    jobs = [(probe, runs_dir / f"{p}-{t}-{s}", p, t, s, a.seconds, keep, a.pace_spread_ms)
+    jobs = [(probe, runs_dir / f"{p}-{t}-{s}", p, t, s, a.seconds, keep, key_s, a.bitrate, a.pace_spread_ms)
             for s in range(1, a.repeats + 1) for p in profiles for t in transports]
     began = time.time()
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         runs = list(pool.map(one, jobs))
-    result = {"label": label, "probe": str(probe), "keep_ms": keep, "seconds": a.seconds, "repeats": a.repeats,
+    result = {"label": label, "probe": str(probe), "keep_ms": keep, "key_s": key_s, "bitrate": a.bitrate, "seconds": a.seconds, "repeats": a.repeats,
               "took_s": round(time.time() - began), "runs": runs}
     out.write_text(json.dumps(result, indent=1))
     text = summarise(result)
@@ -312,6 +314,8 @@ def main():
     r.add_argument("--seconds", type=float, default=45)
     r.add_argument("--jobs", type=int, default=3)
     r.add_argument("--keep-ms", type=int)
+    r.add_argument("--key-s", type=float, help="seconds between the phone's own keyframes, 1 unless the ref says otherwise")
+    r.add_argument("--bitrate", type=int, default=3_000_000)
     r.add_argument("--pace-spread-ms", type=int, default=0, help="for udp-paced: the longest a frame is spread over")
     r.add_argument("--wrap", help="runs the build through this, e.g. a build queue")
     c = sub.add_parser("compare")

@@ -215,8 +215,29 @@ fn the_balancer_only_counts_when_it_moved_frames_and_nothing_pins_them() {
 }
 
 #[test]
+fn auto_that_follows_the_connection_is_listed_once_it_sends_less_and_not_when_only_the_size_shrank() {
+    let mut host = FakeHost::new();
+    host.running = vec![camera("a", "Desk")];
+    host.focused = Some("a".into());
+    host.plugin_configs.insert("stream_output".into(), json!({"bitrate_mbps": 0}));
+    let mut p = AdjustmentsPlugin::new(Arc::new(NoMedia));
+    p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+    let mut listed = |state: Value| {
+        says(&mut p, &mut host, "a", state);
+        p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+        p.rows.iter().map(|r| r.kind).collect::<Vec<_>>()
+    };
+    // Over USB it keeps to its bitrate, which goes with the size
+    assert_eq!(listed(json!({"bitrate": 8e6})), []);
+    assert_eq!(listed(json!({"bitrate": 2e6})), []);
+    assert_eq!(listed(json!({"bitrate": 8e6, "auto_bitrate": 8e6})), []);
+    assert_eq!(listed(json!({"bitrate": 3.6e6, "auto_bitrate": 3.6e6})), [], "a smaller size");
+    assert_eq!(listed(json!({"bitrate": 1e6, "auto_bitrate": 3.6e6, "dynamic_fps": 15})), [Kind::Bitrate, Kind::FrameRate]);
+}
+
+#[test]
 fn dynamic_shows_a_lowered_bitrate_and_frame_rate_the_phones_heat_has_no_override() {
-    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat };
+    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat, auto_follows: false };
     let steady = Seen { dynamic_in_use: true, phone: phone(7.5e6, None, None), ..quiet() };
     assert!(items(&steady).is_empty(), "a little under the peak isn't lowered");
     let lowered = Seen { dynamic_in_use: true, phone: phone(3e6, Some(24), None), ..quiet() };
@@ -253,7 +274,7 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
         effort: EffortSnapshot { heads: true, ..lighter() },
         balance: BalanceSnapshot { on_card: false, ..Default::default() },
         dynamic_in_use: true,
-        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None },
+        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None, auto_follows: false },
         decoding_slow: true,
         trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }),
         ..Default::default()

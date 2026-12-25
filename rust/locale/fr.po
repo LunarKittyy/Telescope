@@ -3302,11 +3302,11 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera n'est plus proposé dans « Ajouter une source », et ses téléphones disparaissent de la liste des sources."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Une plage plus réduite offre des paliers plus précis. Une plage plus large compense un téléphone peu audible."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Autorisez Dynamique à réduire le débit et la fréquence d'images lorsque la connexion est lente. Cela ne s'applique que lorsque le débit binaire est réglé sur Dynamique."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3331,6 +3331,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Laisser passer la prochaine image clé pour rétablir l'image."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Laissez la webcam baisser sa fréquence d'images en basse lumière pour une image plus lumineuse."
@@ -3668,8 +3671,8 @@ msgstr "Faire ressortir l'écriture"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Le téléphone envoie à débit constant jusqu'à la fermeture de Telescope, à la place de Dynamique."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Manuel"
@@ -8940,9 +8943,6 @@ msgstr "Saisissez ou collez votre texte."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "L'UDP peut provoquer plus de saccades que TCP. Essayez les deux et comparez."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP en Wi-Fi"
 
@@ -12009,6 +12009,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera est retirée du sélecteur d'appareils."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Autorisez Dynamique à réduire le débit et la fréquence d'images lorsque la connexion est lente. Cela ne s'applique que lorsque le débit binaire est réglé sur Dynamique."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Autorisez Telescope à demander au téléphone une image plus petite lorsque les images prennent du retard et que la caméra virtuelle ne peut pas utiliser toute la taille choisie."
 
@@ -12098,6 +12101,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Augmente ou diminue le volume du micro du téléphone pour les autres applications. La plage de réglage se trouve dans les Paramètres avancés."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Le téléphone envoie à débit constant jusqu'à la fermeture de Telescope, à la place de Dynamique."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Repérez les coins de la feuille pour la redresser."
@@ -13489,6 +13495,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Saisissez ou collez vos notes. « Suivant » et « Précédent » avancent d'une ligne à la fois."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "L'UDP peut provoquer plus de saccades que TCP. Essayez les deux et comparez."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "L'USB ne peut pas être utilisé tant qu'adb n'est pas installé (Ajouter un appareil peut l'obtenir)"

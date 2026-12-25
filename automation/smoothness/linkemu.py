@@ -2,9 +2,10 @@
 """One benchmark run: the stand-in phone and the probe in two network namespaces of a user namespace (no root needed), joined by a
 TUN device each and this process in between, which passes every packet on late, lost or held back as the profile says.
 
-  linkemu.py --profile NAME --seed N --transport tcp|udp|udp-paced --seconds S --probe BIN --folder DIR [--keep-ms MS]
+  linkemu.py --profile NAME --seed N --transport tcp|udp|udp-paced|udp-roomy --seconds S --probe BIN --folder DIR [--keep-ms MS] [--key-s S]
 
-udp-paced spreads the phone's datagrams out the way Dynamic does (2.5 times the video's rate, at least 2 Mbps).
+udp-paced spreads the phone's datagrams out the way Dynamic does (2.5 times the video's rate, at least 2 Mbps), udp-roomy the way it does
+before the link has shown its limit (6 times).
 DIR gets sender.log, probe.log, probe.err and link.json (what the emulated link did)."""
 
 import argparse
@@ -180,6 +181,9 @@ def tun(name: str, here: str, there: str) -> int:
     return fd
 
 
+PACES = {"udp-paced": 2.5, "udp-roomy": 6}  # UdpVideoClient.PACE and PACE_ROOMY
+
+
 def enter_namespaces():
     uid, gid = os.getuid(), os.getgid()
     os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNET)
@@ -192,11 +196,12 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--profile", required=True)
     p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--transport", choices=["tcp", "udp", "udp-paced"], default="tcp")
+    p.add_argument("--transport", choices=["tcp", "udp", *PACES], default="tcp")
     p.add_argument("--seconds", type=float, default=45)
     p.add_argument("--probe", required=True)
     p.add_argument("--folder", type=Path, required=True)
     p.add_argument("--keep-ms", type=int, default=1000)
+    p.add_argument("--key-s", type=float, default=1)
     p.add_argument("--bitrate", type=int, default=3_000_000)
     p.add_argument("--pace-spread-ms", type=int, default=0)
     a = p.parse_args()
@@ -213,8 +218,8 @@ def main():
     here = Path(__file__).resolve().parent
     sender = subprocess.Popen([sys.executable, str(here / "sender.py"), "--host", PHONE, "--folder", str(a.folder / "phone"),
                                "--log", str(a.folder / "sender.log"), "--seconds", str(a.seconds), "--seed", str(a.seed),
-                               "--keep-ms", str(a.keep_ms), "--bitrate", str(a.bitrate),
-                               "--pace-bps", str(max(2_000_000, int(a.bitrate * 2.5)) if a.transport == "udp-paced" else 0),
+                               "--keep-ms", str(a.keep_ms), "--key-s", str(a.key_s), "--bitrate", str(a.bitrate),
+                               "--pace-bps", str(max(2_000_000, int(a.bitrate * PACES[a.transport])) if a.transport in PACES else 0),
                                "--pace-spread-ms", str(a.pace_spread_ms), "--phone", json.dumps(profile.get("phone", {}))],
                               stderr=open(a.folder / "sender.err", "w"))
     pin_file = a.folder / "phone" / "pin"
