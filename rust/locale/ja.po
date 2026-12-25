@@ -5386,8 +5386,8 @@ msgstr "リピート"
 msgid "Replace"
 msgstr "上書き"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "背後のグリーンバックやブルーバックを色や画像に置き換えます。"
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "プリセットの置換"
@@ -8491,6 +8491,9 @@ msgstr "これはプラグインではなくVisionパックです。バックグ
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "サイズ情報がないため、これは.cube LUTではありません。"
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "このレンズとモードでは、追加のノイズ低減やシャープ化を利用できません"
@@ -12488,6 +12491,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "名前の変更…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "背後のグリーンバックやブルーバックを色や画像に置き換えます。"
 
 #~ msgid "Replace layout"
 #~ msgstr "レイアウトを置換"

@@ -5386,8 +5386,8 @@ msgstr "반복됨"
 msgid "Replace"
 msgstr "덮어쓰기"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "뒤의 그린 스크린이나 블루 스크린을 색상이나 사진으로 바꿔요."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "프리셋 바꾸기"
@@ -8491,6 +8491,9 @@ msgstr "이 파일은 플러그인이 아니라 Vision 팩이에요. 백그라�
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "크기 정보가 누락되어 .cube LUT 파일이 아니에요."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "이 렌즈와 모드는 추가 노이즈 감소나 선명도를 지원하지 않아요"
@@ -12488,6 +12491,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "이름 바꾸기…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "뒤의 그린 스크린이나 블루 스크린을 색상이나 사진으로 바꿔요."
 
 #~ msgid "Replace layout"
 #~ msgstr "레이아웃 바꾸기"

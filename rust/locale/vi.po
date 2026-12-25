@@ -5386,8 +5386,8 @@ msgstr "Lặp lại"
 msgid "Replace"
 msgstr "Thay thế"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Thay phông xanh lá hoặc xanh dương phía sau bạn bằng một màu hoặc ảnh."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Thay thế cài đặt sẵn"
@@ -8491,6 +8491,9 @@ msgstr "Đây là gói thị giác, không phải tiện ích bổ sung. Gói đ
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Đây không phải là LUT .cube hợp lệ vì thiếu thông tin kích thước."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Ống kính và chế độ này không hỗ trợ tăng cường giảm nhiễu hay tăng độ nét"
@@ -12488,6 +12491,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "Đổi tên…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Thay phông xanh lá hoặc xanh dương phía sau bạn bằng một màu hoặc ảnh."
 
 #~ msgid "Replace layout"
 #~ msgstr "Thay thế bố cục"

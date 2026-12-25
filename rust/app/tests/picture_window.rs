@@ -287,6 +287,30 @@ fn a_layout_is_saved_renamed_and_deleted_with_the_pointer_and_the_keys() {
     assert_eq!(r.w.state.borrow().picture.layouts, ["Both", "Desk", "Layout 3"]);
 }
 
+#[test]
+fn the_name_of_a_deleted_layout_that_doesnt_fit_is_in_a_tooltip() {
+    let r = opened("pic-long-name", joined(), true);
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 900.0));
+    r.w.ui.show().unwrap();
+    call(&r, "picture-edit", &[]);
+    r.w.process();
+    let long = "Everybody round the big table with the whiteboard behind them";
+    for name in ["Desk", long] {
+        click(&r, "Save as new");
+        editor(&r, "name-entered", vec![json!(name.replace("Desk", "Short"))]);
+        r.pump();
+        click(&r, "Delete");
+        r.skip(400);
+        // As it was saved, which cuts off a name that goes on for too long
+        let Some(SValue::String(saved)) = r.w.ui_property("composite", "editor", "lost-name") else { panic!("nothing was deleted") };
+        assert_eq!(r.tip_over(&format!("Deleted: {saved}")), name == long, "{saved}");
+    }
+    if let Some(dir) = std::env::var_os("PICTURE_SHOTS") {
+        r.skip(400);
+        telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 900.0, 3.0).expect("a picture").save_png(&std::path::Path::new(&dir).join("deleted-layout-tooltip.png")).unwrap();
+    }
+}
+
 /// Notes which stream is on the first virtual camera whenever one is about to open it.
 struct Watches(std::sync::Arc<std::sync::Mutex<Vec<Option<String>>>>);
 

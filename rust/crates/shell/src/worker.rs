@@ -1483,9 +1483,9 @@ impl Shared {
         // read before the steps run: a change of steps while they do leaves this frame marked as from before it
         let entered = self.entered();
         let mut ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: self.view_epoch.load(Ordering::SeqCst), entry_epoch: entered, slot: &self.slot, layout: None, hurried: false, superseded: None };
-        // Both read first: whatever begins to hide while the steps run is taken for not in this frame
-        let hiding = pipeline.hiding(&ctx);
+        // Both read first: whatever begins to hide while the steps run is taken for not in this frame. The cover is decided before what hides is read, so that has it
         let others = pipeline.shows_others(&self.source_id).then(|| self.slot.hidings());
+        let hiding = pipeline.hiding(&ctx);
         ctx.layout = others;
         Some((pipeline.process_picture(frame, &ctx), entered, others, hiding))
     }
@@ -2008,7 +2008,7 @@ impl Shared {
             return 0;
         }
         // No frame is on its way through the steps under this lock, and what comes after it knows of the move
-        let publish = self.publish.lock().unwrap();
+        let mut publish = self.publish.lock().unwrap();
         if publish.0.shows_others(&self.source_id) {
             return self.slot.latest_picture().map_or(0, |(_, count)| count);
         }
@@ -3481,7 +3481,7 @@ mod tests {
         fn process(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Frame {
             frame
         }
-        fn shows_others(&self, _source_id: &str) -> bool {
+        fn shows_others(&mut self, _source_id: &str) -> bool {
             self.0
         }
         fn is_empty(&self) -> bool {

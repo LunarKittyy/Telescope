@@ -873,6 +873,23 @@ impl Rig {
         self.pump();
     }
 
+    /// Rests the pointer on what a screen reader calls `label`, and gives whether a tooltip came up.
+    pub fn tip_over(&self, label: &str) -> bool {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::ComponentHandle as _;
+        let over = ElementHandle::find_by_accessible_label(&self.w.ui, label).next().unwrap_or_else(|| panic!("no {label}"));
+        let (at, size) = (over.absolute_position(), over.size());
+        let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        self.w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        for _ in 0..30 {
+            self.skip(100);
+            if ElementHandle::find_by_element_id(&self.w.ui, "TipBody::words").count() > 0 {
+                return true;
+            }
+        }
+        false
+    }
+
     /// A plugin offers this source.
     pub fn offer(&self, source: FakeSource) -> Arc<FakeSource> {
         let source = Arc::new(source);

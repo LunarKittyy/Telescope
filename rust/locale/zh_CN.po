@@ -5386,8 +5386,8 @@ msgstr "重复帧"
 msgid "Replace"
 msgstr "替换"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "将身后的绿幕或蓝幕替换为纯色或图片。"
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "替换预设"
@@ -8491,6 +8491,9 @@ msgstr "这是视觉包，并非插件。系统正在后台检查并安装，下
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "这不是有效的 .cube LUT 文件，因为缺少尺寸信息。"
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "此镜头和模式不支持额外的降噪或锐化"
@@ -12488,6 +12491,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "重命名…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "将身后的绿幕或蓝幕替换为纯色或图片。"
 
 #~ msgid "Replace layout"
 #~ msgstr "替换布局"
