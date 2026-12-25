@@ -27,7 +27,7 @@ export component BackgroundCard inherits Card {
     in property <string> cutout-text;
     in property <bool> cutout-download;
     // The window with the pictures to choose from
-    in-out property <bool> choosing;
+    property <bool> choosing;
     in property <[PictureTile]> pictures;
     in property <string> pictures-picked;
     in property <int> pictures-own;
@@ -186,6 +186,7 @@ export component BackgroundCard inherits Card {
         tiles: root.pictures;
         picked: root.pictures-picked;
         own: root.pictures-own;
+        problem: root.picture-problem;
         add => { root.picture-clicked(); }
         pick(id) => { root.picture-chosen(id); }
         find(id) => { root.picture-sought(id); }

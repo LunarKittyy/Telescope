@@ -4,6 +4,7 @@ use crate::compositor::cover;
 use crate::cpu::Rgb;
 use crate::imgops::{blur_quick, compose, Gray};
 use crate::peek;
+use crate::room_picture::{self, RoomPicture};
 use crate::shared::{no_pictures, thumb_of, with_props, Paired, PictureReader, Wanted};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
@@ -21,6 +22,7 @@ use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::shader::{BLUR_CUTOUT, BLUR_WEIGHTS, ROOM_PICTURE};
+use telescope_core::start::rooms::ROOMS;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "background";
@@ -28,6 +30,8 @@ const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("
 pub const MODES: [(&str, &str); 3] = [("off", n_("Off")), ("blur", n_("Blur")), ("picture", n_("Picture"))];
 /// The picture control shows its picture this many columns wide, twice what it takes on a sharp screen.
 const THUMB_COLUMNS: usize = 96;
+/// What the thread that draws a picture of ours posts.
+const ROOM_DRAWN: &str = "room-drawn";
 const PICTURES: &str = n_("Pictures (*.png *.jpg *.jpeg *.webp *.bmp)");
 /// Edges are worked out at a quarter of the size, then scaled back up.
 const SMALL: f64 = 4.0;
@@ -157,6 +161,8 @@ struct Settings {
     edges: i64,
     cut_in: i64,
     picture: Option<Arc<Rgb>>,
+    /// Where the picture comes from when it is one of ours: it may still be drawn, and a tall frame has one of its own.
+    room: Option<Arc<RoomPicture>>,
     /// The slower model's mask (the normal one while it isn't there), see FrameContext::person_mask_hq
     high_quality: bool,
 }
@@ -339,6 +345,7 @@ impl CpuStep for Step {
         if self.settings.high_quality || self.wants_cut_out(frame, ctx) {
             return None;
         }
+        self.fit_room(frame);
         self.on_card = self.on_card.saturating_add(1);
         if self.on_card == CARD_FOR_A_WHILE {
             (self.finder, self.covered, self.covered_yuv, self.derived, self.quarter, self.spares) = (None, None, None, None, None, Vec::new());
@@ -360,6 +367,7 @@ impl CpuStep for Step {
 
     /// The cutout and the share of the room the blur may take from, made from the mask the way the CPU way makes them for this frame's format (a quarter-size mask for planes, the full-size one otherwise); with no mask or nobody in it they're left out, which the shader reads as no cutout and a plain blur.
     fn card_textures(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Vec<(String, Frame)>> {
+        self.fit_room(frame);
         let (w, h) = (frame.width as usize, frame.height as usize);
         let by_planes = frame.format == PixelFormat::I420 && w >= 2 && h >= 2 && (frame.surface().is_some() || frame.i420_planes().is_some());
         let size = if by_planes { ((w / 4).max(1), (h / 4).max(1)) } else { (w, h) };
@@ -496,6 +504,7 @@ fn card_picture_step() -> ShaderStep {
 
 impl Step {
     fn run(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
+        self.fit_room(frame);
         // Off, unless the stream's cut-out is wanted and Chroma key didn't make it: then it's Blur, also when the card failed after the cut-out was made for it
         let from_the_card = frame.alpha().is_some_and(|a| std::ptr::eq(Arc::as_ptr(a), self.card_alpha.as_ptr()));
         if self.settings.mode == 0 && !from_the_card && !self.wants_cut_out(frame, ctx) {
@@ -557,6 +566,14 @@ impl Step {
     }
 
     /// What goes behind the person: the blur, or the picture; no readable picture falls back to blur.
+    /// One of ours comes in once it is drawn, in the shape of the frame.
+    fn fit_room(&mut self, frame: &Frame) {
+        let Some(ready) = self.settings.room.as_ref().and_then(|room| room.get(frame.height > frame.width)) else { return };
+        if !self.settings.picture.as_ref().is_some_and(|now| Arc::ptr_eq(now, &ready)) {
+            (self.settings.picture, self.covered, self.covered_yuv, self.card_room) = (Some(ready), None, None, None);
+        }
+    }
+
     fn backdrop(&self) -> Backdrop {
         match (MODES[self.settings.mode].0, &self.settings.picture) {
             ("picture", Some(picture)) => Backdrop::Picture(picture.clone()),
@@ -743,6 +760,8 @@ pub struct BackgroundPlugin {
     high_quality: bool,
     picture_path: String,
     picture: Option<Arc<Rgb>>,
+    /// The one of ours that is chosen.
+    room: Option<Arc<RoomPicture>>,
     picture_problem: String,
     /// The picture's small copy for the Choose control, and whether the card has it yet.
     thumb: Option<Frame>,
@@ -780,6 +799,11 @@ fn file_name(path: &str) -> String {
     Path::new(path).file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
 
+/// Our own pictures as the window that picks one lists them.
+pub fn our_tiles() -> Vec<Value> {
+    ROOMS.iter().map(|room| json!({"id": room_picture::id_of(room), "name": tr(room.name), "detail": "", "own": false, "missing": false})).collect()
+}
+
 impl BackgroundPlugin {
     pub fn new() -> BackgroundPlugin {
         BackgroundPlugin::with_reader(no_pictures())
@@ -795,6 +819,7 @@ impl BackgroundPlugin {
             high_quality: false,
             picture_path: String::new(),
             picture: None,
+            room: None,
             picture_problem: String::new(),
             thumb: None,
             thumb_sent: true,
@@ -843,11 +868,11 @@ impl BackgroundPlugin {
             "edges-text": self.edges.to_string(),
             "cut-in": self.cut_in,
             "cut-in-text": self.cut_in.to_string(),
-            "picture-text": file_name(&self.picture_path),
-            "has-picture": self.picture.is_some(),
+            "picture-text": self.room.as_ref().map_or_else(|| file_name(&self.picture_path), |ours| tr(ours.room.name)),
+            "has-picture": self.picture.is_some() || self.room.is_some(),
             "picture-problem": self.picture_problem,
             "high-quality": self.high_quality,
-            "picture-tip": self.picture_path,
+            "picture-tip": if self.room.is_some() { "" } else { self.picture_path.as_str() },
             "reset-shown": off_default(&self.get_config(), &BackgroundPlugin::new().get_config(), &[]),
         })
     }
@@ -883,8 +908,10 @@ impl BackgroundPlugin {
 
     /// Tells the window that picks a picture what's on the list. Looks at every file, so only when the list or the picture changed.
     fn show_own(&self, host: &mut dyn Host) {
-        let picked = if self.picture_path.is_empty() { String::new() } else { id_of(&self.picture_path) };
-        host.set_ui_props("card", &json!({"pictures": self.own.tiles(), "pictures-own": self.own.len(), "pictures-picked": picked}));
+        let picked = if self.picture_path.is_empty() || self.room.is_some() { self.picture_path.clone() } else { id_of(&self.picture_path) };
+        let mut tiles = self.own.tiles();
+        tiles.extend(our_tiles());
+        host.set_ui_props("card", &json!({"pictures": tiles, "pictures-own": self.own.len(), "pictures-picked": picked}));
     }
 
     /// The stand-in scene blurred at this strength with the effect's own blur and edge, behind the person. Each strength's blur and each edge's feathered
@@ -898,14 +925,23 @@ impl BackgroundPlugin {
     fn catch_up(&mut self, host: &mut dyn Host) {
         if self.pending {
             self.pending = false;
+            self.draw_room(host);
             self.show(host);
             // New settings (a preset, another camera's) may say Off while the stream still wants its cut-out
             self.settle_auto(host);
         }
     }
 
+    /// Has the chosen one of ours drawn, once something is to show it.
+    fn draw_room(&mut self, host: &dyn Host) {
+        let Some(room) = self.room.as_ref().filter(|_| self.mode_name() == "picture") else { return };
+        let poster = host.poster();
+        room.make(false, move || poster.iter().for_each(|p| p.post(ROOM_DRAWN, Value::Null)));
+    }
+
     /// Everything the settings decide has to be shown, kept and handed to the stream again.
     fn changed(&mut self, host: &mut dyn Host) {
+        self.draw_room(host);
         self.show(host);
         host.schedule_save();
         host.refresh_frame_step();
@@ -994,10 +1030,14 @@ impl BackgroundPlugin {
         }
         for id in host.saved_source_ids("") {
             if let Some(path) = host.device_config(Some(&id), NAME).get("picture").and_then(Value::as_str) {
-                self.own.add(path);
+                if !room_picture::is_ours(path) {
+                    self.own.add(path);
+                }
             }
         }
-        self.own.add(&self.picture_path);
+        if self.room.is_none() {
+            self.own.add(&self.picture_path);
+        }
         if !self.own.is_empty() {
             self.save_own();
         }
@@ -1005,6 +1045,15 @@ impl BackgroundPlugin {
 
     fn load_picture(&mut self, path: &str) {
         self.picture_path = path.to_string();
+        self.room = RoomPicture::of(path);
+        if let Some(room) = &self.room {
+            // Until it's drawn the one before stays
+            self.picture = room.ready().or(self.picture.take());
+            self.thumb = Some(thumb_of(&room.small(THUMB_COLUMNS), THUMB_COLUMNS));
+            self.thumb_sent = false;
+            self.picture_problem.clear();
+            return;
+        }
         let read = if path.is_empty() { None } else { (self.reader)(path).ok().filter(|f| f.width > 0 && f.height > 0) };
         self.picture = read.and_then(|f| Rgb::from_frame(&f)).map(Arc::new);
         self.thumb = self.picture.as_ref().map(|p| thumb_of(p, THUMB_COLUMNS));
@@ -1061,6 +1110,14 @@ impl Plugin for BackgroundPlugin {
         match event {
             Event::CutOutWanted { source_id, on } => self.cut_out_wanted(host, "", source_id, *on),
             Event::CutOutWantedBy { owner, source_id, on } => self.cut_out_wanted(host, owner, source_id, *on),
+            Event::Posted { owner, token, .. } if owner == NAME && token == ROOM_DRAWN => {
+                // The streams' steps take it up by themselves, but the way they work on the card depends on whether there is one
+                let had = self.picture.is_some();
+                self.picture = self.room.as_ref().and_then(|room| room.ready()).or(self.picture.take());
+                if !had {
+                    host.refresh_frame_step();
+                }
+            }
             Event::SharedChanged { key } if key == "chroma_key.keying" => self.settle_auto(host),
             Event::SourceShown { .. } => self.settle_auto(host),
             _ => {}
@@ -1144,8 +1201,10 @@ impl Plugin for BackgroundPlugin {
                 self.choose_picture(host);
             }
             "picture-chosen" => {
-                if let Some(path) = path_of(id) {
-                    self.use_picture(host, path);
+                match path_of(id) {
+                    Some(path) => self.use_picture(host, path),
+                    None if RoomPicture::of(id).is_some() => self.use_picture(host, id),
+                    None => {}
                 }
             }
             "picture-sought" => {
@@ -1221,7 +1280,7 @@ impl Plugin for BackgroundPlugin {
     fn frame_step(&mut self) -> Option<FrameStep> {
         // Blur that only a cut-out switched on isn't the chosen mode, and its step stops by itself
         let mode = if self.auto_on { 0 } else { self.mode };
-        let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), high_quality: self.high_quality };
+        let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), room: self.room.clone(), high_quality: self.high_quality };
         if mode == 0 {
             // What was kept goes with the last step that uses it
             self.finders = Finders::default();

@@ -310,7 +310,7 @@ impl Rig {
 
     /// The files of the window's own tiles.
     fn tiles(&self) -> Vec<String> {
-        self.shown("pictures").as_array().unwrap().iter().map(|t| path_of(t["id"].as_str().unwrap()).unwrap().to_string()).collect()
+        self.shown("pictures").as_array().unwrap().iter().filter_map(|t| path_of(t["id"].as_str().unwrap()).map(String::from)).collect()
     }
 }
 
@@ -383,6 +383,67 @@ fn the_list_is_one_for_every_camera_and_starts_with_what_they_have() {
     later.host.device_configs = rig.host.device_configs.clone();
     later.plugin.on_plugins_ready(&mut later.host);
     assert_eq!(later.tiles(), ["/phone/beach.png"], "what was removed stays off");
+}
+
+impl Rig {
+    /// Hears that the picture of ours is drawn.
+    fn hears(&mut self) {
+        let mut posted = Vec::new();
+        for _ in 0..1000 {
+            posted = self.host.take_posted();
+            if !posted.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(!posted.is_empty(), "nothing was drawn");
+        for (token, data) in posted {
+            self.event(Event::Posted { owner: NAME.into(), token, data });
+        }
+    }
+}
+
+#[test]
+fn one_of_ours_goes_behind_the_person_once_it_is_drawn() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([0, 0, 255])), Some(half_mask(64, 36)), vision::READY);
+    rig.open("/a/beach.png");
+    rig.ui("edges-moved", vec![json!(0)]);
+    let grey = Rgb::filled(64, 36, [200, 200, 200]);
+    let mut step = rig.plugin.frame_step();
+    rig.ui("picture-chosen", vec![json!("room:lilac")]);
+    assert_eq!((rig.shown("picture-text"), rig.shown("has-picture"), rig.shown("pictures-picked")), (json!("Lilac paper"), json!(true), json!("room:lilac")));
+    assert_eq!((rig.tiles().len(), rig.plugin.get_config()["picture"].clone()), (1, json!("room:lilac")));
+    let blue = |out: &Rgb| column(out, 40, 64).as_chunks::<3>().0.iter().all(|p| *p == [0, 0, 255]);
+    let before = rig.process(&grey);
+    rig.hears();
+    let after = rig.process(&grey);
+    assert!(blue(&before) || before == after, "the picture before it stays until then, without a blur or black");
+    assert!(!blue(&after) && column(&after, 40, 64).as_chunks::<3>().0.iter().all(|p| p[2] > p[1] && p[1] > 60), "lilac");
+    drop(step.take());
+    // A tall frame gets a drawing of its own shape
+    let ours = rig.plugin.room.clone().unwrap();
+    for _ in 0..1000 {
+        if ours.get(true).is_some_and(|p| p.h > p.w) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(ours.get(true).is_some_and(|p| (p.w, p.h) == (1080, 1920)) && ours.get(false).is_some_and(|p| p.w == 1920));
+}
+
+#[test]
+fn one_of_ours_comes_back_with_the_settings_and_is_only_drawn_when_shown() {
+    let mut rig = Rig::with(BackgroundPlugin::new(), None, vision::READY);
+    rig.plugin.set_config(&json!({"mode": "off", "picture": "room:books"})).unwrap();
+    rig.event(Event::StreamStopped);
+    assert_eq!((rig.shown("picture-text"), rig.shown("picture-problem"), rig.shown("has-picture")), (json!("Books"), json!(""), json!(true)));
+    assert!(rig.plugin.picture.is_none() && rig.host.take_posted().is_empty());
+    rig.set_mode("picture");
+    rig.hears();
+    assert!(rig.plugin.picture.is_some());
+    rig.plugin.set_config(&json!({"mode": "picture", "picture": "room:gone"})).unwrap();
+    rig.event(Event::StreamStopped);
+    assert_eq!(rig.shown("picture-problem"), json!("Can't open that picture"));
 }
 
 /// The test pattern both sides make: every channel different, with fine and coarse detail.
@@ -583,7 +644,7 @@ impl FrameContext for Held {
 
 fn step_in(mode: &str, blur: i64, edges: i64) -> Step {
     let mode = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 }
+    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, room: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 }
 }
 
 fn varied_mask(w: usize, h: usize, seed: usize) -> Gray {
