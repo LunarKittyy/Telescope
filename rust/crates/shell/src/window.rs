@@ -533,10 +533,13 @@ impl Document {
 
     fn of(state: &State) -> Document {
         let (mut cards, mut headers, mut files, mut pieces, mut editor) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), None);
-        for (i, slot) in state.slots.iter().enumerate() {
+        // Numbered without the plugins that have nothing in this window, so switching one of those leaves it the same window
+        let mut slot_of_card = Vec::new();
+        for (i, (slot_index, slot)) in state.slots.iter().enumerate().filter(|(_, s)| s.card.is_some() || s.header.is_some() || s.picture.is_some()).enumerate() {
             let name = &slot.info.name;
             if let Some(card) = &slot.card {
                 let id = format!("p{i}");
+                slot_of_card.push(slot_index);
                 let (place, file) = card_place(&slot.info, card, &id);
                 let fold_key = place.fold_key.clone();
                 cards.push(place);
@@ -559,9 +562,9 @@ impl Document {
                 pieces.push(PieceRef { plugin: name.clone(), ui: picture.id.clone(), id, fold_key: String::new() });
             }
         }
-        // Cards are numbered by their slot, so the panels' indexes are slot indexes too
+        // The panels' indexes are slot indexes
         let mut panels = state.panels.clone();
-        let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = cards.iter().position(|c| c.piece.id == format!("p{i}")).unwrap_or(0));
+        let renumber = |list: &mut Vec<usize>| list.iter_mut().for_each(|i| *i = slot_of_card.iter().position(|slot| slot == i).unwrap_or(0));
         renumber(&mut panels.left);
         renumber(&mut panels.center);
         renumber(&mut panels.right);
@@ -2034,6 +2037,11 @@ impl Window {
             }
         }
         found
+    }
+
+    /// What the window calls this property of a plugin's card, for tests.
+    pub fn card_property(&self, plugin: &str, property: &str) -> Option<String> {
+        Some(format!("{}-{property}", self.pieces.iter().find(|r| r.plugin == plugin && r.ui == "card")?.id))
     }
 
     /// Where plugin's card is in the window, in logical pixels: (x, y, width, height).

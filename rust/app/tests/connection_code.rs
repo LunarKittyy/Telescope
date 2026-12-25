@@ -2,33 +2,14 @@
 
 use i_slint_backend_testing::ElementHandle;
 use serde_json::json;
-use slint_interpreter::{Compiler, ComponentHandle, ComponentInstance, Value};
-use std::path::Path;
+use slint_interpreter::{ComponentHandle, ComponentInstance, Value};
 use telescope_shell::offscreen;
 use telescope_shell::slint_source::from_json;
 
-fn spin_on<F: std::future::Future>(f: F) -> F::Output {
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut f = std::pin::pin!(f);
-    loop {
-        if let std::task::Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-            return v;
-        }
-    }
-}
-
 fn window(doc: &str) -> ComponentInstance {
     offscreen::install();
-    let mut compiler = Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(|path: &Path| {
-        let found = path.ends_with("plugin/connection.slint").then(|| Ok(include_str!("../../crates/link/ui/connection.slint").to_string()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc.to_string(), Path::new("/root/wrapper.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    let w = result.component("W").unwrap().create().unwrap();
+    let files = vec![("plugin/connection.slint".to_string(), include_str!("../../crates/link/ui/connection.slint").to_string())];
+    let w = telescope_shell::compile::compile("wrapper.slint", doc, files, "W").unwrap_or_else(|e| panic!("{e}")).create().unwrap();
     w.show().unwrap();
     w
 }
