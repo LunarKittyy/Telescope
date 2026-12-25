@@ -19,6 +19,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep,
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::output::{Held, Outputs, WaitScreen};
+use telescope_core::own_pictures::{full_text, id_of, path_of, OwnPictures};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::{SettingsSection, SlintSource, UiEvent, UiSpec};
@@ -29,6 +30,8 @@ const UI: &str = include_str!("../ui/wait_screen.slint");
 const PREVIEW_W: u32 = 384;
 /// The copy of the chosen image, next to the config.
 const KEPT_PREFIX: &str = "wait_screen-";
+/// The tile of the default screen in the window that picks a picture.
+const DEFAULT_TILE: &str = "wait:telescope";
 /// A stand-in that couldn't be made is tried again this long after, not on every frame.
 const RETRY: Duration = Duration::from_secs(10);
 /// The picture in the card, when it's an animation, moves on.
@@ -313,6 +316,14 @@ pub struct WaitScreenPlugin {
     /// An app reads the camera, as the window's watch last said.
     watched: bool,
     image_path: Option<String>,
+    /// The file image_path is a copy of, whose tile is the one in use.
+    image_from: Option<String>,
+    /// The pictures opened so far, by the files they came from.
+    own: OwnPictures,
+    /// The file being opened, with the missing one it stands for when that was looked for. A tile's picture is no opened file.
+    opening: Option<(String, Option<String>)>,
+    /// The missing picture the open dialog looks for.
+    finding: Option<String>,
     mirror: bool,
     last_size: Option<(u32, u32)>,
     shut: bool,
@@ -351,6 +362,10 @@ impl WaitScreenPlugin {
             main_idle: false,
             watched: false,
             image_path: None,
+            image_from: None,
+            own: OwnPictures::default(),
+            opening: None,
+            finding: None,
             mirror: false,
             last_size: None,
             shut: false,
@@ -513,6 +528,7 @@ impl WaitScreenPlugin {
     /// Show path (kept as a copy next to the config, so moving the original doesn't lose it), or None for the default screen. A
     /// pick that can't be kept leaves the current image alone and says why.
     pub fn set_image(&mut self, host: &mut dyn Host, path: Option<&str>) -> Result<(), String> {
+        let from = path.map(String::from);
         let path = match path.filter(|p| !p.is_empty()) {
             Some(p) => match self.keep_copy(Path::new(p)) {
                 Ok(kept) => Some(kept.to_string_lossy().into_owned()),
@@ -523,6 +539,7 @@ impl WaitScreenPlugin {
             },
             None => None,
         };
+        self.image_from = from.filter(|_| path.is_some());
         self.image_path = path;
         host.schedule_save();
         self.cover_changed(host);
@@ -552,7 +569,9 @@ impl WaitScreenPlugin {
         for old in std::fs::read_dir(&folder)?.flatten() {
             let name = old.file_name().to_string_lossy().into_owned();
             let ours = name.starts_with(KEPT_PREFIX) || name.starts_with("wait_screen.");
-            if ours && old.path() != dest {
+            // One from before the list may be a tile of its own
+            let listed = self.own.paths().iter().any(|p| Path::new(p).file_name() == Some(old.file_name().as_os_str()));
+            if ours && !listed && old.path() != dest {
                 let _ = std::fs::remove_file(old.path());
             }
         }
@@ -606,6 +625,7 @@ impl WaitScreenPlugin {
     /// Redraws the card; pick_error is why the image just chosen couldn't be used, if it couldn't. An own image follows once it's read.
     fn refresh(&mut self, host: &mut dyn Host, pick_error: &str) {
         let height = self.preview_height(host);
+        self.show_own(host);
         self.looks += 1;
         match self.image_path.clone() {
             Some(path) => {
@@ -655,6 +675,7 @@ impl WaitScreenPlugin {
                 (None, Err(_)) => self.put_pictures(host, wait_screen::load_frames(None, PREVIEW_W, read.height), read.height, &read.pick_error, true),
                 (Some(path), Ok(pictures)) => match self.set_image(host, Some(&path)) {
                     Ok(()) => {
+                        self.opened(host, &path);
                         self.looks += 1;
                         self.put_pictures(host, pictures, read.height, "", false);
                     }
@@ -691,6 +712,68 @@ impl WaitScreenPlugin {
         self.shown_frame = (self.shown_frame + 1) % self.animation.len();
         self.show_frame(host);
         host.schedule((self.animation[self.shown_frame].1 * 1000.0) as u64, TICK);
+    }
+
+    /// A file opened in the dialog could be used: it goes on the list.
+    fn opened(&mut self, host: &mut dyn Host, path: &str) {
+        match self.opening.take() {
+            Some((opened, gone)) if opened == path => {
+                match gone {
+                    Some(gone) => self.own.found(&gone, path),
+                    None => {
+                        self.own.add(path);
+                    }
+                }
+                host.schedule_save();
+            }
+            _ => {}
+        }
+        self.show_own(host);
+    }
+
+    /// The tile of what is in use, which may be one that was taken off the list.
+    fn picked_tile(&self) -> String {
+        self.image_from.as_ref().or(self.image_path.as_ref()).map_or_else(|| DEFAULT_TILE.into(), |path| id_of(path))
+    }
+
+    /// Tells the window that picks a picture what's on the list.
+    fn show_own(&self, host: &mut dyn Host) {
+        let mut tiles = self.own.tiles();
+        for tile in &mut tiles {
+            // The copy of a picture from before the list has a name of ours
+            if tile["name"].as_str().is_some_and(|n| n.starts_with(KEPT_PREFIX)) {
+                tile["name"] = json!(tr("Your picture"));
+            }
+        }
+        host.set_ui_props("wait-screen", &json!({"pictures": tiles, "pictures-own": self.own.len(), "pictures-picked": self.picked_tile()}));
+    }
+
+    /// A tile was picked: one of the person's own, or the default screen.
+    fn pick_tile(&mut self, host: &mut dyn Host, id: &str) {
+        self.opening = None;
+        match path_of(id) {
+            Some(path) => self.pick(host, Some(path)),
+            None if id == DEFAULT_TILE => self.pick(host, None),
+            None => {}
+        }
+    }
+
+    fn remove_tile(&mut self, host: &mut dyn Host, id: &str) {
+        if path_of(id).is_some_and(|path| self.own.remove(path)) {
+            host.schedule_save();
+            self.show_own(host);
+        }
+    }
+
+    /// The dialog gave a file: it is used and goes on the list, unless that is full.
+    fn open(&mut self, host: &mut dyn Host, path: &str) {
+        let gone = self.finding.take();
+        if gone.is_none() && !self.own.takes(path) {
+            host.set_ui_props("wait-screen", &json!({"picture-note": tr("Couldn't use that image"), "picture-detail": full_text(), "picture-kind": "status_err"}));
+            return;
+        }
+        self.opening = Some((path.to_string(), gone));
+        self.pick(host, Some(path));
     }
 
     fn choose(&mut self, host: &mut dyn Host) {
@@ -789,10 +872,9 @@ impl Plugin for WaitScreenPlugin {
             Event::TimerFired { owner, token } if owner == NAME && token == TICK => self.tick(host),
             Event::RequestDone { request, ok, data, .. } if self.picking == Some(*request) => {
                 self.picking = None;
-                if *ok {
-                    if let Some(path) = data.get("path").and_then(Value::as_str) {
-                        self.pick(host, Some(path));
-                    }
+                match data.get("path").and_then(Value::as_str).filter(|p| *ok && !p.is_empty()) {
+                    Some(path) => self.open(host, path),
+                    None => self.finding = None,
                 }
             }
             _ => {}
@@ -839,9 +921,19 @@ impl Plugin for WaitScreenPlugin {
         if event.ui != "wait-screen" {
             return;
         }
+        let id = event.args.first().and_then(Value::as_str).unwrap_or_default();
         match event.callback.as_str() {
             "shown" => self.refresh(host, ""),
-            "choose-clicked" => self.choose(host),
+            "choose-clicked" => {
+                self.finding = None;
+                self.choose(host);
+            }
+            "picture-chosen" => self.pick_tile(host, id),
+            "picture-sought" => {
+                self.finding = path_of(id).map(String::from);
+                self.choose(host);
+            }
+            "picture-removed" => self.remove_tile(host, id),
             "default-clicked" => self.pick(host, None),
             "mirror-toggled" => self.set_mirror(host, event.args.first().and_then(Value::as_bool).unwrap_or(false)),
             _ => {}
@@ -873,11 +965,22 @@ impl Plugin for WaitScreenPlugin {
     }
 
     fn get_config(&self) -> Value {
-        json!({"image": self.image_path, "mirror": self.mirror, "last_size": self.last_size.map(|(w, h)| vec![w, h])})
+        let mut cfg = json!({"image": self.image_path, "mirror": self.mirror, "last_size": self.last_size.map(|(w, h)| vec![w, h])});
+        // Only when they say more than the image does, so settings from before the list stay as they were
+        if let Some(from) = &self.image_from {
+            cfg["image_from"] = json!(from);
+        }
+        if self.own != OwnPictures::from_json(&json!([self.image_path])) {
+            cfg["own_pictures"] = self.own.to_json();
+        }
+        cfg
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         self.image_path = cfg.get("image").and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from);
+        self.image_from = cfg.get("image_from").and_then(Value::as_str).filter(|s| !s.is_empty() && self.image_path.is_some()).map(String::from);
+        // The image of someone who had one before there was a list is its first picture
+        self.own = OwnPictures::from_json(cfg.get("own_pictures").unwrap_or(&json!([self.image_path])));
         self.mirror = cfg.get("mirror") == Some(&Value::Bool(true));
         let whole = |v: &Value| v.as_i64().filter(|_| v.is_i64() || v.is_u64()).filter(|n| (16..=8192).contains(n)).map(|n| n as u32);
         self.last_size = cfg.get("last_size").and_then(Value::as_array).filter(|a| a.len() == 2)

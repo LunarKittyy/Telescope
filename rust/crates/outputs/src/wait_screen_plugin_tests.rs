@@ -617,6 +617,102 @@ fn a_picture_chosen_in_the_dialog_is_kept_and_shown() {
     assert_eq!(r.plugin.image_path().map(String::from), before);
 }
 
+impl Rig {
+    /// The files of the window's own tiles.
+    fn tiles(&self) -> Vec<String> {
+        self.card("pictures").as_array().unwrap().iter().map(|t| path_of(t["id"].as_str().unwrap()).unwrap().to_string()).collect()
+    }
+}
+
+/// `n` pictures in a folder of their own.
+fn pictures(n: usize) -> Vec<PathBuf> {
+    let tmp = scratch_dir("wait-screen-own");
+    (0..n).map(|i| {
+        let path = tmp.join(format!("{i}.png"));
+        png(&path, [10 * i as u8, 200, 30], (16, 9));
+        path
+    }).collect()
+}
+
+fn texts(paths: &[&PathBuf]) -> Vec<String> {
+    paths.iter().map(|p| p.display().to_string()).collect()
+}
+
+#[test]
+fn an_opened_picture_stays_on_the_list_until_its_cross() {
+    let mut r = Rig::new();
+    let p = pictures(2);
+    r.pick(&p[0]);
+    r.pick(&p[1]);
+    assert_eq!(r.tiles(), texts(&[&p[1], &p[0]]));
+    let first = json!(id_of(&p[0].display().to_string()));
+    r.ui("picture-chosen", vec![first.clone()]);
+    assert_eq!((r.tiles(), r.card("pictures-picked")), (texts(&[&p[1], &p[0]]), first.clone()), "a tile stays under the pointer");
+    r.ui("picture-removed", vec![first.clone()]);
+    assert_eq!((r.tiles(), r.card("pictures-picked")), (texts(&[&p[1]]), first));
+    assert!(p[0].exists() && r.plugin.image_path().is_some_and(|i| Path::new(i).exists()), "it stays in use until another is picked");
+    // It comes back as it was
+    let mut again = Rig::new();
+    again.plugin.set_config(&r.plugin.get_config()).unwrap();
+    assert_eq!(again.plugin.get_config(), r.plugin.get_config());
+    again.ui("shown", vec![]);
+    assert_eq!(again.tiles(), r.tiles());
+    r.ui("picture-chosen", vec![json!(DEFAULT_TILE)]);
+    assert_eq!((r.plugin.image_path(), r.card("pictures-picked")), (None, json!(DEFAULT_TILE)));
+}
+
+#[test]
+fn a_full_list_says_so_and_keeps_every_picture() {
+    let mut r = Rig::new();
+    let p = pictures(16);
+    for path in &p[..15] {
+        r.pick(path);
+    }
+    let (before, used) = (r.tiles(), r.plugin.image_path().map(String::from));
+    r.pick(&p[15]);
+    assert_eq!(r.card("picture-detail"), json!("15 pictures is the most. Remove one to add another."));
+    assert_eq!((r.tiles(), r.plugin.image_path().map(String::from), r.card("pictures-own")), (before, used, json!(15)));
+    r.pick(&p[0]);
+    assert_eq!(r.tiles()[0], p[0].display().to_string(), "one that is on it moves to the front");
+}
+
+#[test]
+fn a_missing_picture_can_be_found_again() {
+    let mut r = Rig::new();
+    let p = pictures(3);
+    r.pick(&p[0]);
+    r.pick(&p[1]);
+    std::fs::remove_file(&p[0]).unwrap();
+    r.ui("shown", vec![]);
+    assert_eq!(r.card("pictures")[1]["missing"], json!(true));
+    r.ui("picture-sought", vec![json!(id_of(&p[0].display().to_string()))]);
+    let request = r.plugin.picking.unwrap();
+    r.event(Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": p[2].to_str()}) });
+    assert_eq!((r.tiles(), r.card("pictures")[1]["missing"].clone()), (texts(&[&p[1], &p[2]]), json!(false)));
+}
+
+#[test]
+fn an_image_from_before_the_list_is_its_first_picture() {
+    let mut r = Rig::new();
+    let p = pictures(2);
+    r.pick(&p[0]);
+    // What an older version saved: only the copy
+    let copy = r.plugin.image_path().unwrap().to_string();
+    let old = json!({"image": copy, "mirror": false, "last_size": null});
+    r.plugin.set_config(&old).unwrap();
+    assert_eq!(r.plugin.get_config(), old);
+    r.ui("shown", vec![]);
+    assert_eq!((r.tiles(), r.card("pictures-picked")), (vec![copy.clone()], json!(id_of(&copy))));
+    assert_eq!(r.card("pictures")[0]["name"], json!("Your picture"));
+    r.pick(&p[1]);
+    assert!(Path::new(&copy).exists(), "its copy is all there is of it");
+    r.ui("picture-chosen", vec![json!(id_of(&copy))]);
+    assert_eq!(r.plugin.image_path(), Some(copy.as_str()));
+    r.ui("picture-removed", vec![json!(id_of(&copy))]);
+    r.pick(&p[1]);
+    assert!(!Path::new(&copy).exists(), "off the list and not in use, it goes like any older copy");
+}
+
 // ── In place of the stream's picture ──────────────────────────────────
 
 struct Ctx;
@@ -893,7 +989,7 @@ fn the_card_compiles_and_has_what_the_plugin_uses() {
         assert!(instance.get_property(&name).is_ok(), "the card has no property {name}");
     }
     assert!(instance.get_property("preview").is_ok(), "the picture goes in its property");
-    for callback in ["choose-clicked", "default-clicked", "mirror-toggled"] {
+    for callback in ["choose-clicked", "default-clicked", "mirror-toggled", "picture-chosen", "picture-sought", "picture-removed"] {
         assert!(instance.set_callback(callback, |_| slint_interpreter::Value::Void).is_ok(), "the card has no callback {callback}");
     }
 }

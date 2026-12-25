@@ -285,7 +285,7 @@ impl ConfigFile {
         self.write_atomically(text.as_bytes())
     }
 
-    fn write_atomically(&self, bytes: &[u8]) -> io::Result<()> {
+    pub(crate) fn write_atomically(&self, bytes: &[u8]) -> io::Result<()> {
         self.write_with(bytes, &set_mode)
     }
 

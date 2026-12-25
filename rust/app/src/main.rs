@@ -287,7 +287,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(mobcam),
                 Box::new(streams),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
-                Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
+                Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())
+                    .remembering_in(telescope_core::config::config_path().with_file_name("background_pictures.json"))),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
                 Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::with_reader(pictures.clone())),
                 Box::new(telescope_effects::fun_pack::FunPackPlugin::new()),

@@ -33,7 +33,7 @@ pub const KEPT: &[(&str, Keep)] = &[
     ("colour_grading", Keep::Only(&["lut", "lut_strength"])),
     ("background", Keep::Only(&["picture"])),
     ("chroma_key", Keep::Only(&["picture"])),
-    ("wait_screen", Keep::Only(&["image"])),
+    ("wait_screen", Keep::Only(&["image", "image_from", "own_pictures"])),
     ("desk", Keep::Only(&["corners"])),
     ("photos", Keep::Only(&["folder"])),
     ("phototrap", Keep::Only(&["zones", "turn"])),

@@ -48,6 +48,7 @@ pub mod motion;
 pub mod names;
 pub mod orientation;
 pub mod output;
+pub mod own_pictures;
 pub mod pace;
 pub mod perf;
 pub mod people;

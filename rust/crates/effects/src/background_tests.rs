@@ -296,6 +296,95 @@ fn choosing_a_picture_opens_at_home_and_a_bad_one_keeps_the_mode() {
     assert_eq!(rig.shown("picture-text"), json!("beach.png"));
 }
 
+impl Rig {
+    /// The dialog that is open gives this file, or nothing.
+    fn answer(&mut self, path: Option<&str>) {
+        let request = self.plugin.asked.expect("a dialog open");
+        self.event(Event::RequestDone { request, ok: path.is_some(), message: String::new(), data: path.map_or(Value::Null, |p| json!({"path": p})) });
+    }
+
+    fn open(&mut self, path: &str) {
+        self.ui("picture-clicked", vec![]);
+        self.answer(Some(path));
+    }
+
+    /// The files of the window's own tiles.
+    fn tiles(&self) -> Vec<String> {
+        self.shown("pictures").as_array().unwrap().iter().map(|t| path_of(t["id"].as_str().unwrap()).unwrap().to_string()).collect()
+    }
+}
+
+#[test]
+fn an_opened_picture_stays_on_the_list_until_its_cross() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([1, 2, 3])), None, vision::READY);
+    rig.open("/a/beach.png");
+    rig.open("/b/beach.png");
+    assert_eq!(rig.tiles(), ["/b/beach.png", "/a/beach.png"]);
+    rig.open("/b/nope.png");
+    assert_eq!(rig.tiles(), ["/b/beach.png", "/a/beach.png"], "one that can't be read isn't listed");
+    rig.ui("picture-chosen", vec![json!("file:/a/beach.png")]);
+    assert_eq!((rig.shown("pictures-picked"), rig.shown("picture-problem")), (json!("file:/a/beach.png"), json!("")));
+    assert_eq!(rig.tiles(), ["/b/beach.png", "/a/beach.png"], "a tile stays under the pointer");
+    rig.ui("picture-removed", vec![json!("file:/a/beach.png")]);
+    assert_eq!(rig.tiles(), ["/b/beach.png"]);
+    assert_eq!(rig.plugin.get_config()["picture"], json!("/a/beach.png"), "it stays in use until another is picked");
+}
+
+#[test]
+fn a_full_list_says_so_and_keeps_every_picture() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([1, 2, 3])), None, vision::READY);
+    for i in 0..15 {
+        rig.open(&format!("/{i}/beach.png"));
+    }
+    let before = rig.tiles();
+    rig.open("/new/beach.png");
+    assert_eq!((rig.tiles(), rig.shown("pictures-own")), (before, json!(15)));
+    assert_eq!(rig.shown("picture-problem"), json!("15 pictures is the most. Remove one to add another."));
+    assert_eq!(rig.plugin.get_config()["picture"], json!("/14/beach.png"));
+    rig.ui("picture-removed", vec![json!("file:/3/beach.png")]);
+    assert_eq!(rig.shown("picture-problem"), json!(""));
+    rig.open("/new/beach.png");
+    assert_eq!(rig.tiles()[0], "/new/beach.png");
+}
+
+#[test]
+fn a_missing_picture_can_be_found_again() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([1, 2, 3])), None, vision::READY);
+    rig.open("/a/beach.png");
+    rig.open("/b/beach.png");
+    rig.ui("picture-sought", vec![json!("file:/a/beach.png")]);
+    rig.answer(None);
+    rig.open("/c/beach.png");
+    assert_eq!(rig.tiles(), ["/c/beach.png", "/b/beach.png", "/a/beach.png"], "a search given up on is over");
+    rig.ui("picture-sought", vec![json!("file:/b/beach.png")]);
+    rig.answer(Some("/d/beach.png"));
+    assert_eq!(rig.tiles(), ["/c/beach.png", "/d/beach.png", "/a/beach.png"]);
+    assert_eq!(rig.shown("pictures-picked"), json!("file:/d/beach.png"));
+}
+
+#[test]
+fn the_list_is_one_for_every_camera_and_starts_with_what_they_have() {
+    let file = telescope_core::testing::scratch_dir("background-pictures").join("list.json");
+    let plugin = || BackgroundPlugin::with_reader(reader_of([1, 2, 3])).remembering_in(&file);
+    let mut rig = Rig::with(plugin(), None, vision::READY);
+    for (id, path) in [("desk", "/desk/beach.png"), ("phone", "/phone/beach.png")] {
+        rig.host.device_configs.insert((id.into(), NAME.into()), json!({"picture": path}));
+    }
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    assert_eq!(rig.tiles(), ["/phone/beach.png", "/desk/beach.png"]);
+    rig.ui("picture-removed", vec![json!("file:/desk/beach.png")]);
+    // Another camera's settings, a preset and Reset leave the list alone
+    rig.plugin.set_config(&json!({"mode": "picture", "picture": "/desk/beach.png"})).unwrap();
+    rig.event(Event::StreamStopped);
+    assert_eq!((rig.tiles(), rig.shown("pictures-picked")), (vec!["/phone/beach.png".to_string()], json!("file:/desk/beach.png")));
+    rig.ui("reset-clicked", vec![]);
+    assert_eq!(rig.tiles(), ["/phone/beach.png"]);
+    let mut later = Rig::with(plugin(), None, vision::READY);
+    later.host.device_configs = rig.host.device_configs.clone();
+    later.plugin.on_plugins_ready(&mut later.host);
+    assert_eq!(later.tiles(), ["/phone/beach.png"], "what was removed stays off");
+}
+
 /// The test pattern both sides make: every channel different, with fine and coarse detail.
 pub(crate) fn pattern(w: usize, h: usize) -> Rgb {
     let mut data = Vec::with_capacity(w * h * 3);

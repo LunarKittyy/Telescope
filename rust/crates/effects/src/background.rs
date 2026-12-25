@@ -7,7 +7,7 @@ use crate::peek;
 use crate::shared::{no_pictures, thumb_of, with_props, Paired, PictureReader, Wanted};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use telescope_core::actions::{self, Choice, SliderSpec};
 use telescope_core::config::clamped_int;
@@ -16,6 +16,7 @@ use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, Fra
 use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
+use telescope_core::own_pictures::{full_text, id_of, path_of, OwnPictures};
 use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
@@ -739,6 +740,11 @@ pub struct BackgroundPlugin {
     paired: Paired,
     reader: PictureReader,
     asked: Option<RequestId>,
+    /// The pictures opened so far, the same for every camera, and the file they're saved in (None keeps them only while it runs).
+    own: OwnPictures,
+    own_file: Option<PathBuf>,
+    /// The missing picture the open dialog looks for.
+    finding: Option<String>,
     /// set_config has no host: the card hears the settings with the next hook that has one.
     pending: bool,
     /// The Blur bubble is up: the sample is blurred again whenever the strength moves.
@@ -785,6 +791,9 @@ impl BackgroundPlugin {
             paired: Paired::default(),
             reader,
             asked: None,
+            own: OwnPictures::default(),
+            own_file: None,
+            finding: None,
             pending: true,
             peeking: false,
             told_hiding: None,
@@ -793,6 +802,12 @@ impl BackgroundPlugin {
             finders: Finders::default(),
             auto_on: false,
         }
+    }
+
+    /// The file its list of own pictures is saved in, next to the config: Background's settings are each camera's, the list is one for all.
+    pub fn remembering_in(mut self, file: impl Into<PathBuf>) -> BackgroundPlugin {
+        self.own_file = Some(file.into());
+        self
     }
 
     fn mode_name(&self) -> &'static str {
@@ -852,7 +867,14 @@ impl BackgroundPlugin {
             self.thumb_sent = true;
             let empty = Frame::new(0, 0, telescope_core::frame::PixelFormat::Rgba, Vec::new());
             host.set_ui_image("card", "picture-thumb", self.thumb.as_ref().unwrap_or(&empty));
+            self.show_own(host);
         }
+    }
+
+    /// Tells the window that picks a picture what's on the list. Looks at every file, so only when the list or the picture changed.
+    fn show_own(&self, host: &mut dyn Host) {
+        let picked = if self.picture_path.is_empty() { String::new() } else { id_of(&self.picture_path) };
+        host.set_ui_props("card", &json!({"pictures": self.own.tiles(), "pictures-own": self.own.len(), "pictures-picked": picked}));
     }
 
     /// The stand-in scene blurred at this strength with the effect's own blur and edge, behind the person. Each strength's blur and each edge's feathered
@@ -914,6 +936,63 @@ impl BackgroundPlugin {
         self.asked = host.pick_file(&dialog);
     }
 
+    /// The dialog gave a file: it is used and goes on the list, unless that is full.
+    fn open_picture(&mut self, host: &mut dyn Host, path: &str, gone: Option<String>) {
+        if gone.is_none() && !self.own.takes(path) {
+            self.picture_problem = full_text();
+            self.show(host);
+            return;
+        }
+        self.load_picture(path);
+        if self.picture.is_some() {
+            match gone {
+                Some(gone) => self.own.found(&gone, path),
+                None => {
+                    self.own.add(path);
+                }
+            }
+            self.save_own();
+        }
+        self.picture_loaded(host);
+    }
+
+    fn use_picture(&mut self, host: &mut dyn Host, path: &str) {
+        self.load_picture(path);
+        self.picture_loaded(host);
+    }
+
+    /// Picture mode comes with a picture that can be shown.
+    fn picture_loaded(&mut self, host: &mut dyn Host) {
+        if self.picture_problem.is_empty() {
+            self.mode = 2;
+            self.auto_on = false;
+        }
+        self.changed(host);
+    }
+
+    fn save_own(&self) {
+        if let Some(file) = &self.own_file {
+            self.own.save(file);
+        }
+    }
+
+    /// The list from its file. The first time there is none, and the pictures the cameras have already start it.
+    fn load_own(&mut self, host: &dyn Host) {
+        if let Some(saved) = self.own_file.as_deref().and_then(OwnPictures::load) {
+            self.own = saved;
+            return;
+        }
+        for id in host.saved_source_ids("") {
+            if let Some(path) = host.device_config(Some(&id), NAME).get("picture").and_then(Value::as_str) {
+                self.own.add(path);
+            }
+        }
+        self.own.add(&self.picture_path);
+        if !self.own.is_empty() {
+            self.save_own();
+        }
+    }
+
     fn load_picture(&mut self, path: &str) {
         self.picture_path = path.to_string();
         let read = if path.is_empty() { None } else { (self.reader)(path).ok().filter(|f| f.width > 0 && f.height > 0) };
@@ -948,6 +1027,9 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        self.load_own(host);
+        self.thumb_sent = false;
+        self.pending = true;
         self.catch_up(host);
     }
 
@@ -982,13 +1064,9 @@ impl Plugin for BackgroundPlugin {
         if let Event::RequestDone { request, ok, data, .. } = event {
             if self.asked == Some(*request) {
                 self.asked = None;
+                let gone = self.finding.take();
                 if let (true, Some(path)) = (*ok, data.get("path").and_then(Value::as_str)) {
-                    self.load_picture(path);
-                    if self.picture_problem.is_empty() {
-                        self.mode = 2;
-                        self.auto_on = false;
-                    }
-                    self.changed(host);
+                    self.open_picture(host, path, gone);
                 }
             }
         }
@@ -1017,6 +1095,7 @@ impl Plugin for BackgroundPlugin {
         }
         self.catch_up(host);
         let n = |i: usize| event.args.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+        let id = event.args.first().and_then(Value::as_str).unwrap_or_default();
         match event.callback.as_str() {
             "mode-picked" => {
                 if (n(0) as usize) < MODES.len() {
@@ -1050,7 +1129,30 @@ impl Plugin for BackgroundPlugin {
                 self.high_quality = event.args.first().and_then(Value::as_bool).unwrap_or(false);
                 self.changed(host);
             }
-            "picture-clicked" => self.choose_picture(host),
+            "picture-clicked" => {
+                self.finding = None;
+                self.choose_picture(host);
+            }
+            "picture-chosen" => {
+                if let Some(path) = path_of(id) {
+                    self.use_picture(host, path);
+                }
+            }
+            "picture-sought" => {
+                self.finding = path_of(id).map(String::from);
+                self.choose_picture(host);
+            }
+            "picture-removed" => {
+                if path_of(id).is_some_and(|path| self.own.remove(path)) {
+                    self.save_own();
+                    // There is room again, if it said there wasn't
+                    if self.picture_problem == full_text() {
+                        self.picture_problem.clear();
+                        self.show(host);
+                    }
+                    self.show_own(host);
+                }
+            }
             "reset-clicked" => {
                 let cfg = reset_config(&self.get_config(), &BackgroundPlugin::new().get_config(), &[]);
                 if self.apply_preset(host, &cfg).is_ok() {
