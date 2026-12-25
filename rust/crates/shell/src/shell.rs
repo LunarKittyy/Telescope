@@ -163,6 +163,8 @@ pub enum Effect {
     /// The mic was switched, or another source was picked: what the camera can do may have changed.
     MicChanged,
     SourceSelected,
+    /// The panels show another camera, and a number being typed was for the one before.
+    DropTyped,
     SourcesRenamed,
     ToggleWindow,
     /// Host::update_stream_output: a new size or rate for a stream's camera (the focused one's without an id).
@@ -2160,6 +2162,9 @@ impl State {
                 if matches!(event, Event::StreamStopped | Event::DeviceChanged { .. }) {
                     // A warp stays: only its plugin ends it
                     self.overlays.cancel_pick(None, &self.bus);
+                }
+                if matches!(event, Event::DeviceChanged { .. }) {
+                    self.effects.push(Effect::DropTyped);
                 }
                 if let Event::CameraSwitched { camera } = &event {
                     if let Some(source) = self.streams.source_id.as_deref() {

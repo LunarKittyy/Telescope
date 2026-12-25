@@ -3,7 +3,9 @@ use crate::plugin_removal::every_plugin_on;
 use crate::rig::Rig;
 use crate::stand_ins::OneCamera;
 
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
 use serde_json::{json, Value};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::ComponentHandle;
 use std::sync::Arc;
 use telescope_core::ui::UiEvent;
@@ -46,7 +48,54 @@ fn setting(r: &Rig, plugin: &str, key: &str) -> Value {
     r.w.state.borrow().plugin_config(plugin).unwrap()[key].clone()
 }
 
+fn press(r: &Rig, text: impl Into<slint::SharedString>) {
+    let text = text.into();
+    r.w.ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    r.w.ui.window().dispatch_event(WindowEvent::KeyReleased { text });
+}
 
+fn click(r: &Rig, x: f32, y: f32) {
+    let position = slint::LogicalPosition::new(x, y);
+    let button = PointerEventButton::Left;
+    for event in [WindowEvent::PointerMoved { position }, WindowEvent::PointerPressed { position, button }, WindowEvent::PointerReleased { position, button }] {
+        r.w.ui.window().dispatch_event(event);
+        settle(r);
+    }
+}
+
+fn sliders(r: &Rig) -> Vec<ElementHandle> {
+    ElementQuery::from_root(&r.w.ui).match_accessible_role(AccessibleRole::Slider).find_all()
+}
+
+/// Clicks the number beside a slider and types one over it.
+fn type_over(r: &Rig, slider: &ElementHandle, number: &str) {
+    let (at, size) = (slider.absolute_position(), slider.size());
+    click(r, at.x + size.width + 58.0, at.y + size.height / 2.0);
+    number.chars().for_each(|c| press(r, c));
+    settle(r);
+}
+
+#[test]
+fn a_number_typed_for_one_camera_never_lands_on_the_next() {
+    let r = two("late-typing", &["connection", "filters"]);
+    type_over(&r, &sliders(&r)[0], "25");
+    show(&r, "oneplus");
+    press(&r, Key::Return);
+    settle(&r);
+    assert_eq!(setting(&r, "filters", "denoise"), 0);
+    // With the panels staying where they are it's taken, and a click on the other camera's tile is one that takes it
+    type_over(&r, &sliders(&r)[0], "30");
+    press(&r, Key::Return);
+    settle(&r);
+    assert_eq!(setting(&r, "filters", "denoise"), 30);
+    type_over(&r, &sliders(&r)[0], "40");
+    let tile = ElementHandle::find_by_accessible_label(&r.w.ui, "Pixel").next().expect("its tile");
+    click(&r, tile.absolute_position().x + 40.0, tile.absolute_position().y + 40.0);
+    r.until("a click shows it", |r| r.shown().as_deref() == Some("pixel"));
+    assert_eq!(setting(&r, "filters", "denoise"), 0);
+    show(&r, "oneplus");
+    assert_eq!(setting(&r, "filters", "denoise"), 40, "typed for it before the click");
+}
 
 /// Answers the newest file dialog of a plugin, as its thread does.
 fn answer(r: &Rig, plugin: &str, path: &str) {

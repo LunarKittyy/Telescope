@@ -130,8 +130,13 @@ fn quiet() {
 
 /// The controls of a window show what their card holds, whatever was picked.
 fn look_again(ui: &ComponentInstance, which: &str) {
-    if let Ok(Value::Number(count)) = ui.get_global_property("Answers", which) {
-        let _ = ui.set_global_property("Answers", which, Value::Number(count + 1.0));
+    count_up(ui, "Answers", which);
+}
+
+/// One more on a global's counter, which its controls watch.
+pub(crate) fn count_up(ui: &ComponentInstance, global: &str, which: &str) {
+    if let Ok(Value::Number(count)) = ui.get_global_property(global, which) {
+        let _ = ui.set_global_property(global, which, Value::Number(count + 1.0));
     }
 }
 

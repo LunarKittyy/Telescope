@@ -133,10 +133,19 @@ export component Dial inherits Rectangle {
     property <length> big: round(Theme.body * 17 / 13 / 1px) * 1px;
     // Typing over the value
     property <bool> is-typing;
+    property <int> camera: Answers.camera;
+    property <int> typed-for;
+    changed camera => {
+        if (is-typing) {
+            is-typing = false;
+            KeyFocus.given-back += 1;
+        }
+    }
     property <bool> typing-by-key;
     function start-typing(by-key: bool) {
         if (enabled && free && stops.length > 0) {
             typing-by-key = by-key;
+            typed-for = Answers.camera;
             is-typing = true;
         }
     }
@@ -150,6 +159,7 @@ export component Dial inherits Rectangle {
     function typing-done(text: string, apply: bool) {
         if (is-typing) {
             is-typing = false;
+            if (typed-for != Answers.camera) { return; }
             if (typing-by-key) { focus.focus(); } else { KeyFocus.given-back += 1; }
             if (apply && enabled && text != "") { touched = false; typed(text); }
         }
