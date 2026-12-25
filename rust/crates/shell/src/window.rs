@@ -1028,6 +1028,9 @@ impl Window {
             return;
         }
         let camera = st.selected.clone();
+        // Its name can change with nothing in the list
+        let named = camera.as_deref().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
+        let _ = crate::same::set(&self.ui, "on-camera", SValue::String(named.into()));
         if several != st.whats_on.several() || camera.as_deref() != st.whats_on.camera() {
             st.on_stale = true;
         }
@@ -1055,7 +1058,6 @@ impl Window {
         let rows: Vec<SValue> = st.whats_on.rows().iter().map(|e| entry(e, "")).collect();
         let names: Vec<String> = st.whats_on.on().map(|e| title(e).to_string()).collect();
         let chips: Vec<SValue> = st.whats_on.on().enumerate().map(|(i, e)| entry(e, &names[i..].join(", "))).collect();
-        let camera = st.whats_on.camera().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
         let split = st.whats_on.split();
         drop(st);
         let set = |name: &str, value: SValue| { let _ = crate::same::set(&self.ui, name, value); };
@@ -1063,7 +1065,6 @@ impl Window {
         if !chips.is_empty() {
             set("on-count", SValue::String(tr("{n} on").field("n", chips.len()).into()));
         }
-        set("on-camera", SValue::String(camera.into()));
         set("on-split", SValue::Number(split as f64));
         put_rows(&self.on_rows, rows);
         put_rows(&self.on_chips, chips);
@@ -1186,7 +1187,7 @@ impl Window {
         self.push_bar(view);
     }
 
-    fn push_bar(self: &Rc<Self>, view: crate::bar::View) {
+    fn push_bar(self: &Rc<Self>, mut view: crate::bar::View) {
         use crate::bar::State;
         let rows = |view: &crate::bar::View, hold: &[String]| -> Vec<SValue> {
             view.rows.iter().map(|r| {
@@ -1223,15 +1224,25 @@ impl Window {
             let _ = crate::same::set(ui, "bar-status-x", SValue::Number(view.status_x as f64));
             let _ = crate::same::set(ui, "bar-status-room", SValue::Number(view.status_room as f64));
         };
-        self.bar_timer.stop();
-        self.bar_reveal.borrow_mut().take();
+        // Those an earlier view was still placing stay hidden until its moment is over, whatever came in meanwhile
+        let waiting = self.bar_reveal.borrow_mut().take().map(|v| v.returning).unwrap_or_default();
+        let more = !view.returning.is_empty();
+        for id in waiting {
+            if !view.returning.contains(&id) && view.rows.iter().any(|r| r.id == id && r.state != crate::bar::State::Hidden) {
+                view.returning.push(id);
+            }
+        }
         if view.returning.is_empty() {
+            self.bar_timer.stop();
             set_all(&view, &[]);
             return;
         }
         // Pins coming back are put where they belong while they are still hidden, and shown a moment later
         set_all(&view, &view.returning);
         *self.bar_reveal.borrow_mut() = Some(view);
+        if !more {
+            return;
+        }
         let weak = Rc::downgrade(self);
         self.bar_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(30), move || {
             if let Some(w) = weak.upgrade() {

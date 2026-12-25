@@ -374,10 +374,11 @@ impl Bar {
                 None => (State::Hidden, self.side_of(&id).unwrap_or(Side::Right), self.last_x.get(&id).copied().unwrap_or(m.pad), self.widths.get(&id).copied().unwrap_or(GUESS_WIDTH)),
             };
             if state != State::Hidden {
-                if had.contains(&id) && !self.drawn.contains(&id) {
+                // One that comes back where it was, maybe still fading out there, is in its place already
+                let moved = self.last_x.insert(id.clone(), x) != Some(x);
+                if moved && had.contains(&id) && !self.drawn.contains(&id) {
                     returning.push(id.clone());
                 }
-                self.last_x.insert(id.clone(), x);
                 drawn.insert(id.clone());
             }
             let stat = self.stat(&id).cloned().unwrap_or_default();

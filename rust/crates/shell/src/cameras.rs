@@ -658,11 +658,17 @@ impl Window {
         let grid = self.state.borrow().grid.clone();
         let (mut gone, mut start) = (Vec::new(), Vec::new());
         if on {
-            if self.place_of_source(id).is_some() || !(grid.borrow().keeps(id) || grid.borrow().has_room()) {
+            let here = grid.borrow().only_in_picture(id) || grid.borrow().past_cameras(id);
+            if !here && (self.place_of_source(id).is_some() || !(grid.borrow().keeps(id) || grid.borrow().has_room())) {
                 return;
             }
-            grid.borrow_mut().keep_in_picture(id);
-            start.push(id.to_string());
+            if !here {
+                grid.borrow_mut().keep_in_picture(id);
+            }
+            // Switched off again by now, the picture starts it once it's back
+            if self.state.borrow().picture.on || self.cameras.editing.get() || grid.borrow().is_sent(id) {
+                start.push(id.to_string());
+            }
         } else {
             // The one it's drawn on has a place of its own once the picture isn't there
             let carries = self.state.borrow().picture.on && grid.borrow().output_of(id) == Some(0);
@@ -696,13 +702,15 @@ impl Window {
             let used = place.is_some() || self.state.borrow().grid.borrow().keeps(&id);
             let own = place.flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
             let running = self.streams.flow.borrow().sessions.is_streaming_from(Some(&id));
-            CameraInfo { look: self.source_look(&id), place: own, used, running, there: true, name, id }
+            let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
+            CameraInfo { look: self.source_look(&id), place: own, placed, used, running, there: true, name, id }
         }).collect();
         // Those that are gone for now, like an unplugged webcam
         let kept = self.state.borrow().grid.borrow().kept();
         for id in kept.into_iter().filter(|id| !cameras.iter().any(|c| c.id == *id)).collect::<Vec<_>>() {
             let place = self.place_of_source(&id).flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
-            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, used: true, running: false, there: false, id });
+            let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
+            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, placed, used: true, running: false, there: false, id });
         }
         cameras.sort_by_key(|c| !c.used);
         let mut state = self.state.borrow_mut();
