@@ -1888,6 +1888,43 @@ impl Window {
         }
     }
 
+    /// Gives a window beside this one its Theme and card colours.
+    fn colour_window(&self, ui: &ComponentInstance) {
+        for name in ["look", "own-hues"] {
+            if let Ok(value) = self.ui.get_global_property("Theme", name) {
+                let _ = ui.set_global_property("Theme", name, value);
+            }
+        }
+    }
+
+    /// The same for the pop-out, whose marks take their colours from here.
+    fn colour_popout(&self, p: &ComponentInstance) {
+        self.colour_window(p);
+        let hue = self.ui.invoke_global("Theme", "plugin-hue", &[SValue::String("vision".into())]).ok();
+        for (mark, colour) in [
+            ("marker-colour", self.ui.get_global_property("Theme", "accent-soft").ok()),
+            ("held-out", self.ui.get_global_property("Theme", "warn").ok()),
+            ("bone", hue),
+        ] {
+            if let Some(colour) = colour {
+                let _ = p.set_property(mark, colour);
+            }
+        }
+    }
+
+    /// Every open window beside this one follows a change of Theme or card colours, and with `reframe` its title bar too.
+    fn colour_side_windows(&self, reframe: bool) {
+        let dress = |ui: &ComponentInstance| if reframe { crate::frame::dress(ui) };
+        for (_, _, open) in self.plugin_windows.borrow().iter() {
+            self.colour_window(open);
+            dress(open);
+        }
+        if let Some(popout) = self.popout.borrow().as_ref() {
+            self.colour_popout(popout);
+            dress(popout);
+        }
+    }
+
     fn popout_seen(&self) -> bool {
         self.popout.borrow().as_ref().is_some_and(|p| window_seen(p.window()))
     }
@@ -1917,18 +1954,10 @@ impl Window {
                     }
                     set_app_icon(&p);
                     crate::appearance::apply_opening(&p);
-                    if let Ok(accent) = self.ui.get_global_property("Theme", "accent-soft") {
-                        let _ = p.set_property("marker-colour", accent);
-                    }
                     if let Ok(font) = self.ui.get_global_property("Theme", "font") {
                         let _ = p.set_property("layer-font", font);
                     }
-                    if let Ok(colour) = self.ui.get_global_property("Theme", "warn") {
-                        let _ = p.set_property("held-out", colour);
-                    }
-                    if let Ok(colour) = self.ui.invoke_global("Theme", "plugin-hue", &[SValue::String("vision".into())]) {
-                        let _ = p.set_property("bone", colour);
-                    }
+                    self.colour_popout(&p);
                     let _ = p.show();
                     crate::frame::dress(&p);
                     let place = crate::screen::Placement::new(crate::screen::Limits::shaped((160.0, 90.0)));
@@ -2089,9 +2118,7 @@ impl Window {
         let place = crate::screen::Placement::new(crate::screen::Limits::new((320.0, 200.0)));
         crate::keys::watch_plugin_keys(&ui, Rc::downgrade(self), crate::screen::follow(&ui, &place));
         Self::set_window_props(&ui, plugin, id, &spec.ui.props);
-        if let Ok(look) = self.ui.get_global_property("Theme", "look") {
-            let _ = ui.set_global_property("Theme", "look", look);
-        }
+        self.colour_window(&ui);
         crate::appearance::apply_opening(&ui);
         let _ = ui.show();
         crate::frame::dress(&ui);
@@ -2309,15 +2336,12 @@ impl Window {
             Effect::CopyText(text) => self.copy_text(&text),
             Effect::PluginHues(on) => {
                 let _ = self.ui.set_global_property("Theme", "own-hues", SValue::Bool(on));
+                self.colour_side_windows(false);
                 crate::settings::set_hues(on);
             }
             Effect::Look(look) => {
-                let index = SValue::Number(look.index() as f64);
-                let _ = self.ui.set_global_property("Theme", "look", index.clone());
-                for (_, _, open) in self.plugin_windows.borrow().iter() {
-                    let _ = open.set_global_property("Theme", "look", index.clone());
-                    crate::frame::dress(open);
-                }
+                let _ = self.ui.set_global_property("Theme", "look", SValue::Number(look.index() as f64));
+                self.colour_side_windows(true);
                 crate::frame::dress(&self.ui);
                 crate::settings::set_look(look);
             }
@@ -2377,6 +2401,7 @@ impl Window {
         self.plugin_windows.borrow().iter().for_each(|(_, _, open)| apply(open));
         if let Some(popout) = self.popout.borrow().as_ref() {
             apply(popout);
+            self.colour_popout(popout);
         }
         crate::settings::set_appearance(&appearance);
     }
