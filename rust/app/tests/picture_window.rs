@@ -560,7 +560,11 @@ fn the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it() {
         r.w.ui.show().unwrap();
         r.w.open_cameras();
         call(&r, "picture-edit", &[]);
-        r.skip(100);
+        r.until("the picture in the editor", |r| {
+            r.skip(100);
+            let shot = telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 950.0, 1.0).expect("a picture");
+            shot.rgba.as_chunks::<4>().0.contains(&[0, 255, 0, 255])
+        });
         for (width, height) in [(1380.0, 950.0), (1213.0, 871.0), (1537.0, 1101.0), (1001.0, 1303.0)] {
             for scale in [1.0, 1.25, 1.5] {
                 let shot = telescope_shell::offscreen::draw(r.w.ui.window(), width, height, scale).expect("a picture");
