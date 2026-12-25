@@ -60,6 +60,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "65-पॉइंट LUT (*.cube)"
 
@@ -259,6 +262,9 @@ msgstr "भेजने का पता"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "हर फ़्रेम जोड़ता है और वह छोड़ देता है जो सिर्फ़ एक बार दिखता है, जैसे सैटेलाइट और नॉइज़. मंद चीज़ों के लिए."
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -591,6 +597,9 @@ msgstr "ऑटोमैटिक"
 msgid "Automatic adjustments"
 msgstr "ऑटोमैटिक समायोजन"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -599,9 +608,6 @@ msgstr "ऑटोमैटिक वही चुनता है जो सि�
 
 msgid "Automatic streaming"
 msgstr "ऑटोमैटिक स्ट्रीमिंग"
-
-msgid "Automatic with Overdrive on: exposure, white balance and focus"
-msgstr ""
 
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "ऑटोमैटिक: फ़ोन कनेक्ट होने पर USB, अन्यथा Wi-Fi."
@@ -617,6 +623,10 @@ msgstr "वापस"
 
 msgid "Back from the graphics card"
 msgstr "ग्राफ़िक्स कार्ड से वापसी"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "बैकग्राउंड"
@@ -2219,9 +2229,6 @@ msgstr "एक्सपोज़र"
 msgid "Exposure bracket"
 msgstr "एक्सपोज़र ब्रैकेट"
 
-msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
-msgstr ""
-
 msgid "Exposure mode"
 msgstr "एक्सपोज़र मोड"
 
@@ -2384,9 +2391,6 @@ msgstr "फ़ोकस ब्रैकेट"
 
 msgid "Focus distance"
 msgstr "फ़ोकस दूरी"
-
-msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
-msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "कैमरा कार्ड में फ़ोकस 'मैनुअल' पर है."
@@ -2574,9 +2578,6 @@ msgstr "अपनी जगह पर आ जाएं. छोटे काउ�
 
 msgid "Get set up"
 msgstr "सेटअप करें"
-
-msgid "Get up to 120 fps from the phone's slow motion mode. It probably uses more power, warms the phone up and looks grainier in dim light."
-msgstr ""
 
 msgid "Getting adb from Google…"
 msgstr "Google से adb डाउनलोड किया जा रहा है…"
@@ -4055,11 +4056,20 @@ msgstr "डेस्कटॉप की शॉर्टकट सेटिंग
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "इस लेंस पर मैनुअल एक्सपोज़र नहीं है. होल्ड मौजूदा एक्सपोज़र को फ़्रीज़ कर देता है."
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "इस लेंस पर मैनुअल फ़ोकस नहीं है. होल्ड मौजूदा फ़ोकस को फ़्रीज़ कर देता है."
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "इस लेंस पर मैनुअल व्हाइट बैलेंस नहीं है. होल्ड मौजूदा व्हाइट बैलेंस को फ़्रीज़ कर देता है."
@@ -4637,16 +4647,7 @@ msgstr "समय के साथ"
 msgid "Overdrive"
 msgstr ""
 
-msgid "Overdrive doesn't have this rate"
-msgstr ""
-
-msgid "Overdrive only works with Light."
-msgstr ""
-
-msgid "Overdrive sets this itself. Turn it off to use your own setting again."
-msgstr ""
-
-msgid "Overdrive turned off"
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
 msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
@@ -4874,6 +4875,9 @@ msgstr "फ़ोटोट्रैप दूसरे फ़ोन पर स�
 
 msgid "Pick"
 msgstr "चुनें"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Discord, Zoom या ब्राउज़र में कैमरे के तौर पर Telescope चुनें, OBS Virtual Camera नहीं. पहले से खुली ऐप इसे तभी दिखाती है जब उसे दोबारा खोला जाए."
@@ -8036,7 +8040,7 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "फ़ोन ऐप जो कैमरे को इस कंप्यूटर पर स्ट्रीम करता है"
 
-msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
 msgstr ""
 
 msgid "The phone couldn't start its microphone"
@@ -8153,6 +8157,9 @@ msgid "The phone sent data this version can't read. Update both apps to the same
 msgstr "फ़ोन ने ऐसा डेटा भेजा जिसे यह वर्शन नहीं पढ़ सकता. दोनों ऐप्स को एक ही वर्शन पर अपडेट करें."
 
 msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
 msgstr ""
 
 msgid "The phone stopped streaming"
@@ -8723,9 +8730,6 @@ msgstr "टॉर्च की तरह इस्तेमाल करने �
 msgid "This lens has no optical stabilisation"
 msgstr "इस लेंस में ऑप्टिकल इमेज स्टेबलाइज़ेशन नहीं है"
 
-msgid "This lens has no slow motion mode that's faster than usual"
-msgstr ""
-
 msgid "This lens takes one photo at a time"
 msgstr "यह लेंस एक समय में एक फ़ोटो लेता है"
 
@@ -8941,9 +8945,6 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "टंगस्टन"
-
-msgid "Turn Overdrive off to use Heavy."
-msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "फ़िल्टर के बिना तस्वीर देखने के लिए हर फ़िल्टर को बंद करें."
@@ -9616,9 +9617,6 @@ msgstr "सफ़ेद"
 
 msgid "White balance"
 msgstr "व्हाइट बैलेंस"
-
-msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
-msgstr ""
 
 msgid "White balance mode"
 msgstr "व्हाइट बैलेंस मोड"
@@ -10411,6 +10409,10 @@ msgstr "क्रम व्यवस्थित करें बदलें �
 msgid "out"
 msgstr "आउट"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "रुका हुआ"
 
@@ -10969,6 +10971,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"

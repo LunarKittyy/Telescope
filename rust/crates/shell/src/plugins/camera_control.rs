@@ -39,7 +39,7 @@ const NOISE_FAST_TIP: &str = n_("Reduce noise without lowering the frame rate.")
 const NOISE_HIGH_TIP: &str = n_("Reduce noise as much as possible, even if the frame rate drops.");
 const SHARPEN_FAST_TIP: &str = n_("Sharpen without lowering the frame rate.");
 const SHARPEN_HIGH_TIP: &str = n_("Sharpen as well as possible, even if the frame rate drops.");
-const OVERDRIVE_LOCKS_TIP: &str = n_("Overdrive sets this itself. Turn it off to use your own setting again.");
+const OVERDRIVE_LOCKS_TIP: &str = n_("The phone sets this itself at this frame rate. Pick 30 fps to use your own setting.");
 const NOT_NOW: &str = n_("The camera can't use this right now.");
 const LOW_LIGHT_TIP: &str = n_("Brighten a dark room when exposure is automatic. The frame rate can drop as low as 10 fps.");
 const CAPABILITY_LABELS: [(&str, &str); 5] = [
@@ -1445,7 +1445,7 @@ impl CameraControl {
             lines.push(tr("Not supported: {features}").field("features", missing.join(", ")));
         }
         if self.overdriven {
-            lines.push(tr("Automatic with Overdrive on: exposure, white balance and focus"));
+            lines.push(tr("Automatic at this frame rate: exposure, white balance and focus"));
         }
         self.info_tip = lines.join("\n");
     }
@@ -1491,7 +1491,7 @@ impl CameraControl {
             self.set_manual_exp_widgets(false);
         }
         if self.hold_exp {
-            self.exp.tips[1] = if self.overdriven { tr("Exposure is automatic with Overdrive on. Hold freezes the current exposure.") }
+            self.exp.tips[1] = if self.overdriven { tr("No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.") }
                 else { tr("No manual exposure on this lens. Hold freezes the current exposure.") };
         } else {
             self.exp.tips[1].clear();
@@ -1502,7 +1502,7 @@ impl CameraControl {
             self.set_manual_wb_widgets(false);
         }
         if self.hold_wb {
-            self.wb.tips[1] = if self.overdriven { tr("White balance is automatic with Overdrive on. Hold freezes the current white balance.") }
+            self.wb.tips[1] = if self.overdriven { tr("No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance.") }
                 else { tr("No manual white balance on this lens. Hold freezes the current white balance.") };
         } else {
             self.wb.tips[1].clear();
@@ -1524,7 +1524,7 @@ impl CameraControl {
             self.focus_slider.enabled = false;
         }
         if self.hold_focus {
-            self.focus.tips[2] = if self.overdriven { tr("Focus is automatic with Overdrive on. Hold freezes the current focus.") }
+            self.focus.tips[2] = if self.overdriven { tr("No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus.") }
                 else { tr("No manual focus on this lens. Hold freezes the current focus.") };
         } else {
             self.focus.tips[2].clear();

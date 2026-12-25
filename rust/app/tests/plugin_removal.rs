@@ -591,6 +591,8 @@ fn names(settings: &telescope_shell::settings::Settings, query: &str) -> Vec<Str
 
 /// (what someone might type, the setting that should come up, how far down the list it may be)
 const FINDS: &[(&str, &str, usize)] = &[
+    ("120 fps", "Overdrive", 1),
+    ("slow motion", "Overdrive", 1),
     // the name, or a part of it
     ("hardware acceleration", "Hardware acceleration", 1),
     ("canvas", "Canvas size", 1),

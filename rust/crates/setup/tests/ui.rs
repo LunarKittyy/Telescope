@@ -71,11 +71,12 @@ fn the_cards_have_what_their_plugins_use() {
     let mut stats = telescope_setup::stats::StatsPlugin::new();
     cards.add(&stats.card().expect("a card").ui, &["view-picked"]);
 
-    let callbacks: [(&str, &[&str]); 6] = [
+    let callbacks: [(&str, &[&str]); 7] = [
         ("virtual-camera", &["check-clicked", "load-clicked", "unload-clicked", "persist-toggled", "extras-clicked", "uc-clicked",
                              "adb-clicked", "own-adb-clicked", "copy"]),
         ("video", &["hw-toggled", "gpu-picked", "restart-clicked", "saving-toggled", "zoom-committed", "zoom-step", "canvas-picked", "custom-committed", "custom-step",
                     "apply-clicked", "copy"]),
+        ("frame-rate", &["overdrive-toggled"]),
         ("microphone", &["gain-picked", "limiter-toggled"]),
         ("phone-app", &["apk-clicked", "pick-done", "pick-cancelled"]),
         ("look", &["hues-picked", "lang-picked", "restart-clicked", "translate-clicked", "corners-picked", "text-picked", "density-picked", "contrast-picked",

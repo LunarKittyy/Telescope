@@ -59,6 +59,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "65-punkters LUT (*.cube)"
 
@@ -258,6 +261,9 @@ msgstr "Adress att skicka till"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Lägger ihop varje bildruta och utelämnar det som bara syns en gång, som satelliter och brus. För svaga objekt."
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -590,6 +596,9 @@ msgstr "Automatiskt"
 msgid "Automatic adjustments"
 msgstr "Automatiska justeringar"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -598,9 +607,6 @@ msgstr "Automatiskt följer det som systemet väljer. Välj ett kort här om sys
 
 msgid "Automatic streaming"
 msgstr "Automatisk strömning"
-
-msgid "Automatic with Overdrive on: exposure, white balance and focus"
-msgstr ""
 
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Automatiskt: USB när telefonen är inkopplad, annars Wi-Fi."
@@ -616,6 +622,10 @@ msgstr "Tillbaka"
 
 msgid "Back from the graphics card"
 msgstr "Tillbaka från grafikkortet"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "Bakgrund"
@@ -2218,9 +2228,6 @@ msgstr "Exponering"
 msgid "Exposure bracket"
 msgstr "Exponeringsgaffling"
 
-msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
-msgstr ""
-
 msgid "Exposure mode"
 msgstr "Exponeringsläge"
 
@@ -2383,9 +2390,6 @@ msgstr "Fokusgaffling"
 
 msgid "Focus distance"
 msgstr "Fokusavstånd"
-
-msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
-msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Fokus är inställt på Manuell i kortet Kamera."
@@ -2573,9 +2577,6 @@ msgstr "Ställ dig på plats. Klonen skapas efter en kort nedräkning."
 
 msgid "Get set up"
 msgstr "Kom igång"
-
-msgid "Get up to 120 fps from the phone's slow motion mode. It probably uses more power, warms the phone up and looks grainier in dim light."
-msgstr ""
 
 msgid "Getting adb from Google…"
 msgstr "Hämtar adb från Google…"
@@ -4054,11 +4055,20 @@ msgstr "Ingen tangent vald i skrivbordsmiljöns kortkommandoinställningar"
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Ingen manuell exponering på det här objektivet. Håll fryser den aktuella exponeringen."
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "Inget manuellt fokus på det här objektivet. Håll fryser det aktuella fokuset."
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "Ingen manuell vitbalans på det här objektivet. Håll fryser den aktuella vitbalansen."
@@ -4636,16 +4646,7 @@ msgstr "Över tid"
 msgid "Overdrive"
 msgstr ""
 
-msgid "Overdrive doesn't have this rate"
-msgstr ""
-
-msgid "Overdrive only works with Light."
-msgstr ""
-
-msgid "Overdrive sets this itself. Turn it off to use your own setting again."
-msgstr ""
-
-msgid "Overdrive turned off"
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
 msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
@@ -4873,6 +4874,9 @@ msgstr "Phototrap är aktiverad på en annan telefon. Byt till den för att rita
 
 msgid "Pick"
 msgstr "Välj"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Välj Telescope som kamera i Discord, Zoom eller webbläsaren, inte OBS Virtual Camera. En app som redan var öppen visar Telescope när du har öppnat den igen."
@@ -8035,7 +8039,7 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "Telefonappen som strömmar kameran till den här datorn"
 
-msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
 msgstr ""
 
 msgid "The phone couldn't start its microphone"
@@ -8152,6 +8156,9 @@ msgid "The phone sent data this version can't read. Update both apps to the same
 msgstr "Telefonen skickade data som den här versionen inte kan läsa. Uppdatera båda apparna till samma version."
 
 msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
 msgstr ""
 
 msgid "The phone stopped streaming"
@@ -8722,9 +8729,6 @@ msgstr "Det här objektivet har ingen blixt att använda som ficklampa"
 msgid "This lens has no optical stabilisation"
 msgstr "Det här objektivet har ingen optisk bildstabilisering"
 
-msgid "This lens has no slow motion mode that's faster than usual"
-msgstr ""
-
 msgid "This lens takes one photo at a time"
 msgstr "Det här objektivet tar ett foto i taget"
 
@@ -8940,9 +8944,6 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Glödlampa"
-
-msgid "Turn Overdrive off to use Heavy."
-msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Stäng av alla filter för att se bilden utan dem."
@@ -9615,9 +9616,6 @@ msgstr "Vit"
 
 msgid "White balance"
 msgstr "Vitbalans"
-
-msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
-msgstr ""
 
 msgid "White balance mode"
 msgstr "Vitbalansläge"
@@ -10410,6 +10408,10 @@ msgstr "ordning ordna arrangera flytta kort kolumner skenor fält order arrange 
 msgid "out"
 msgstr "ut"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "pausad"
 
@@ -10968,6 +10970,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"

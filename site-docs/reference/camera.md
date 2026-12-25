@@ -121,11 +121,11 @@ FPS{{ <button_icon name="film" /> }}
 : 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
 
 {% <upcoming version="5.5.0"> %}
-**Overdrive** is a switch below the frame rate, on lenses with a slow motion mode that's faster than what they give apps normally. With it on you can pick 60 or 120 fps, usually at 720p or 1080p only. The phone uses more power and gets warmer, and the picture is grainier in dim light. When the phone gets too hot, Overdrive takes a break until about five minutes after it has cooled down.
+Many phones only give apps 30 fps although their own camera app does more. **Overdrive**, in Settings under **Streaming**{{ <button_icon name="bolt" /> }}, adds the rates of the phone's slow motion mode to this list as **60 fps (Overdrive)** and **120 fps (Overdrive)**, on lenses that have them. It's off by default because those rates take more power, warm the phone up and look grainier in dim light. The switch itself doesn't change the picture. Only picking one of those rates does.
 
-Android doesn't let apps control everything in that mode. Manual exposure, white balance and focus, noise reduction, sharpening, Low light and black level lock are locked until you turn it off, and then your old values are used again. Hold, brightness, zoom, focus points, the torch and stabilisation still work. It needs **Light** and streams in H.264, not H.265. Taking a photo pauses the video for a moment.
+They usually come at 720p or 1080p only. Android doesn't let apps control everything in that mode. Manual exposure, white balance and focus, noise reduction, sharpening, Low light and black level lock are locked until you pick 30 fps. Then your old values are used again. Hold, brightness, zoom, focus points, the torch and stabilisation still work. It needs **Light** and streams in H.264, not H.265. Taking a photo pauses the video for a moment.
 
-If the phone can't do it after all, Overdrive turns off with a message and the stream continues at the usual frame rate.
+If the phone can't do it after all, the stream continues at the usual frame rate with a message. When the phone gets too hot it also runs at the usual rate, until about five minutes after it has cooled down.
 {% </upcoming> %}
 
 Canvas size

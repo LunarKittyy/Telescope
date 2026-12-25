@@ -381,10 +381,12 @@ class CameraSessionController(
     // The size picked, or the nearest one this lens has for the codec
     private fun askedSize(): Pair<Int, Int> = CameraRequestSelection.closestSize(askedWidth, askedHeight, codecSizes())
 
-    // With Overdrive on, the sizes it has: the rate can then change without the size
+    // With Overdrive on, the sizes that have the rate, or all of its sizes when Dynamic stepped down: the rate can then change without the size
     private fun codecSizes(): List<Pair<Int, Int>> {
         val cam = currentCamera ?: return emptyList()
-        if (overdrive.allowed && codec == H264Stream.CODEC_H264 && cam.overdrive.isNotEmpty()) return cam.overdrive.map { it.width to it.height }
+        if (overdrive.allowed && codec == H264Stream.CODEC_H264 && cam.overdrive.isNotEmpty()) {
+            return cam.overdrive.filter { currentPhoneFps in it.rates }.ifEmpty { cam.overdrive }.map { it.width to it.height }
+        }
         return cam.sizesFor(codec).map { it.width to it.height }
     }
 

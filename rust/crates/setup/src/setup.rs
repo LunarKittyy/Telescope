@@ -305,6 +305,8 @@ pub struct SetupPlugin {
     pub graphics_mode: String,
     /// Light stays in H.264 even where H.265 would look better.
     pub h265_never: bool,
+    /// Overdrive: frame rates that need a phone's slow motion mode can be picked.
+    pub overdrive: bool,
     pub plugin_hues: bool,
     /// The look of the windows (Appearance)
     pub look: Look,
@@ -347,6 +349,7 @@ impl SetupPlugin {
             hw_device: None,
             power_saving: false,
             h265_never: false,
+            overdrive: false,
             gpu_card: String::new(),
             gpu_card_name: String::new(),
             graphics_mode: String::new(),
@@ -404,7 +407,13 @@ impl SetupPlugin {
             host.set_look(self.look);
             host.set_appearance(self.appearance);
             host.set_power_saving(self.power_saving);
+            self.share_overdrive(host);
         }
+    }
+
+    /// Stream output lists the rates by it, for every phone.
+    fn share_overdrive(&self, host: &mut dyn Host) {
+        let _ = host.share(NAME, "overdrive", self.overdrive.then(|| json!(true)));
     }
 
     /// Runs job on its own thread; what it returns comes back as a post with this token.
@@ -1166,9 +1175,9 @@ impl SetupPlugin {
     /// What each section's Reset leaves alone: every setting the other sections own. Video also keeps the canvas that is applied, since only Apply changes it.
     fn reset_kept(section: &str) -> &'static [&'static str] {
         match section {
-            "video" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_gain", "limiter", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
-            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
-            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter", "usb_offer_dismissed"],
+            "video" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_gain", "limiter", "look", "appearance", "plugin_hues", "language", "overdrive", "usb_offer_dismissed"],
+            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language", "overdrive", "usb_offer_dismissed"],
+            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter", "overdrive", "usb_offer_dismissed"],
         }
     }
 
@@ -1504,6 +1513,7 @@ impl Plugin for SetupPlugin {
         vec![
             section("virtual-camera", "devices", "VirtualCameraSettings", 0, self.camera_props()),
             section("video", "video", "VideoSettings", 0, self.video_props()),
+            section("frame-rate", "streaming", "FrameRateSettings", 5, json!({"overdrive": self.overdrive})),
             section("microphone", "audio", "MicrophoneLimits", 0, self.mic_props()),
             section("phone-app", "devices", "PhoneAppSettings", 10, self.apk_props()),
             section("look", "general", "LookSettings", 10, self.look_props()),
@@ -1622,6 +1632,11 @@ impl Plugin for SetupPlugin {
             ("video", "mode-picked") => self.on_graphics_mode(host, index.max(0) as usize),
             ("video", "format-picked") => self.on_light_format(host, index.max(0) as usize),
             ("video", "saving-toggled") => self.on_power_saving(host, on),
+            ("frame-rate", "overdrive-toggled") => {
+                self.overdrive = on;
+                self.share_overdrive(host);
+                host.schedule_save();
+            }
             ("video", "zoom-committed") => {
                 if let Some(v) = zoom_number(&text) {
                     self.on_max_zoom(host, v);
@@ -1736,6 +1751,9 @@ impl Plugin for SetupPlugin {
         if self.h265_never {
             cfg["h265"] = json!("never");
         }
+        if self.overdrive {
+            cfg["overdrive"] = json!(true);
+        }
         if !self.gpu_card.trim().is_empty() {
             cfg["gpu_card"] = json!(self.gpu_card.trim());
             cfg["gpu_card_name"] = json!(self.gpu_card_name);
@@ -1768,6 +1786,7 @@ impl Plugin for SetupPlugin {
         self.hw_choice = telescope_core::media::hardware_decode_choice(Some(cfg));
         self.power_saving = cfg.get("power_saving") == Some(&Value::Bool(true));
         self.h265_never = cfg.get("h265").and_then(Value::as_str) == Some("never");
+        self.overdrive = cfg.get("overdrive") == Some(&json!(true));
         self.gpu_card = cfg.get("gpu_card").and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
         self.gpu_card_name = cfg.get("gpu_card_name").and_then(Value::as_str).unwrap_or("").to_string();
         self.graphics_mode = cfg.get("graphics_mode").and_then(Value::as_str).filter(|m| matches!(*m, "dx12" | "vulkan")).unwrap_or("").to_string();

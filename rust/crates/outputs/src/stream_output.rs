@@ -22,7 +22,7 @@ const DEFAULT_QUALITY: i64 = 85;
 /// Past about 92 a JPEG roughly doubles in size for no difference anyone sees.
 const MAX_QUALITY: i64 = 95;
 const DEFAULT_FPS: u32 = 30;
-/// The last one is only listed with Overdrive on.
+/// 60 and 120 can need the phone's slow motion mode, which Overdrive in Settings allows.
 const FPS_CHOICES: [u32; 7] = [15, 24, 25, 30, 48, 60, 120];
 /// The most a camera is asked for in its usual mode.
 const MAX_USUAL_FPS: u32 = 60;
@@ -47,9 +47,9 @@ const BITRATE_TIP: &str = n_("All the way right is Dynamic, which adjusts to you
 const LIGHT_TIP: &str = n_("H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy.");
 const HEAVY_TIP: &str = n_("Send every frame as a full JPEG (MJPEG). Sharper in fast motion but uses several times more data than Light.");
 
-const OVERDRIVE_TIP: &str = n_("Get up to 120 fps from the phone's slow motion mode. It probably uses more power, warms the phone up and looks grainier in dim light.");
-const OVERDRIVE_LIGHT_TIP: &str = n_("Overdrive only works with Light.");
-const HEAVY_LOCKED_TIP: &str = n_("Turn Overdrive off to use Heavy.");
+/// Overdrive's switch, as Settings shares it.
+const OVERDRIVE: &str = "setup.overdrive";
+const HEAVY_LOCKED_TIP: &str = n_("Pick 30 fps to use Heavy.");
 
 pub const FORMAT_MJPEG: &str = "mjpeg";
 pub const FORMAT_H264: &str = "h264";
@@ -232,9 +232,14 @@ fn quality_of(value: &str) -> Option<&'static str> {
     QUALITIES.iter().map(|(v, _)| *v).find(|v| *v == value)
 }
 
+/// The rate a "stream.fps" action asks for by name.
+fn asked_fps(params: &Value) -> Option<u32> {
+    params["option"].as_str()?.strip_suffix(" fps")?.parse().ok()
+}
+
 type OverdriveMode = ((u32, u32), Vec<u32>);
 
-/// The sizes and rates a lens has with Overdrive, empty for a phone or lens without it.
+/// The sizes a lens has in its slow motion mode and the rates that adds there, empty for a phone or lens without it.
 fn overdrive_modes(cam: &Value) -> Vec<OverdriveMode> {
     let rates = |m: &Value| m.get("rates").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64)
         .filter_map(|f| u32::try_from(f).ok()).collect::<Vec<_>>();
@@ -272,16 +277,15 @@ pub struct StreamOutputPlugin {
     good_size: Option<(u32, u32)>,
     wanted_fps: u32,
     camera_max_fps: u32,
-    /// Overdrive's switch: the phone's slow motion mode for rates its camera hasn't got otherwise.
+    /// Overdrive's switch in Settings: rates that need the phone's slow motion mode can be picked.
     overdrive: bool,
-    /// The rate picked while it's on, 0 before the first time; the usual pick (wanted_fps) comes back when it's off.
-    overdrive_fps: u32,
-    /// The sizes Overdrive has on the current lens and the rates it adds there. None until a phone says.
+    /// wanted_fps was picked as one of those. A 60 picked for a lens that does it anyway never starts slow motion on another one.
+    fast_pick: bool,
+    /// What the current lens has in that mode. None until a phone says.
     overdrive_modes: Option<Vec<OverdriveMode>>,
-    /// Whether the phone has it on, as it last said or was told.
+    /// Whether the phone may use the mode, as it last said or was told.
     phone_overdrive: bool,
-    overdrive_held: Option<bool>,
-    /// Every size of the current lens and format, whatever Overdrive leaves of them.
+    /// Every size of the current lens and format, whatever slow motion leaves of them.
     lens_sizes: Vec<(u32, u32)>,
     fps_current: usize,
     quality: i64,
@@ -328,7 +332,7 @@ impl StreamOutputPlugin {
             had_saved_resolution: false, saved_resolution_text: None, other_format_pick: None, format: FORMAT_H264, phone_codecs: Vec::new(),
             h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
-            overdrive: false, overdrive_fps: 0, overdrive_modes: None, phone_overdrive: false, overdrive_held: None, lens_sizes: Vec::new(),
+            overdrive: false, fast_pick: false, overdrive_modes: None, phone_overdrive: false, lens_sizes: Vec::new(),
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
             trim: None, pace: pace::Pace::default(), trim_held: false, holds: Default::default(), fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
         };
@@ -376,7 +380,7 @@ impl StreamOutputPlugin {
         let mut wh = if self.small_by_default() { Some(SMALL_DEFAULT) } else { parse_size_label(&text) };
         if self.overdriven() {
             out["overdrive"] = json!(true);
-            wh = wh.map(|w| closest_size(w, self.overdrive_sizes()).unwrap_or(w));
+            wh = wh.map(|w| closest_size(w, self.fast_sizes()).unwrap_or(w));
         } else if let (Some(w), Some(sizes)) = (wh, self.h264_sizes.as_ref()) {
             if self.stream_format() == FORMAT_H264 && !sizes.is_empty() && !sizes.contains(&w) {
                 wh = closest_size(w, sizes.iter().copied()); // picked for Heavy: Light opens at the nearest it can do
@@ -423,10 +427,6 @@ impl StreamOutputPlugin {
         }
     }
 
-    fn heavy_tip(&self) -> String {
-        tr(if self.heavy_locked() { HEAVY_LOCKED_TIP } else { HEAVY_TIP })
-    }
-
     /// The size picked is the phone's and this camera's to offer, so a Reset leaves it.
     const RESET_KEPT: &'static [&'static str] = &["resolution", "size_by_hand"];
 
@@ -450,14 +450,12 @@ impl StreamOutputPlugin {
             "own-format": self.own.is_some(), "phone-quality": quality.map_or(-1, |i| i as i64), "phone-quality-tip": tr(QUALITY_TIP),
             "res-items": res_items, "res-current": self.sizes.res_current, "res-enabled": self.sizes.enabled,
             "ar-items": ar_items, "ar-current": self.sizes.ar, "ar-enabled": self.sizes.enabled,
-            "fps-items": rates.iter().map(|f| format!("{f} fps")).collect::<Vec<_>>(), "fps-current": current,
-            "fps-gone": rates.iter().map(|f| self.own.is_none() && !self.can_run(*f)).collect::<Vec<_>>(),
-            "fps-tip": tr("Frames per second for both the phone's capture and the virtual camera. Lower saves data and battery."),
+            "fps-items": rates.iter().map(|f| if self.has_fast(*f) || self.fast(*f) { tr("{n} fps (Overdrive)").field("n", f) } else { format!("{f} fps") }).collect::<Vec<_>>(), "fps-current": current,
+            "fps-gone": rates.iter().map(|f| self.own.is_none() && !self.can_pick(*f)).collect::<Vec<_>>(),
+            "fps-tip": if rates.iter().any(|f| self.has_fast(*f)) { tr("Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus.") }
+                else { tr("Frames per second for both the phone's capture and the virtual camera. Lower saves data and battery.") },
             "h264": self.stream_format() == FORMAT_H264, "h264-enabled": self.h264_offered(),
-            "light-tip": self.light_tip(), "heavy-tip": self.heavy_tip(), "heavy-locked": self.heavy_locked(),
-            "overdrive": self.overdrive, "overdrive-shown": self.overdrive_shown(),
-            "overdrive-enabled": self.overdrive || self.stream_format() == FORMAT_H264,
-            "overdrive-tip": tr(if self.stream_format() == FORMAT_H264 { OVERDRIVE_TIP } else { OVERDRIVE_LIGHT_TIP }),
+            "light-tip": self.light_tip(), "heavy-tip": tr(if self.overdriven() { HEAVY_LOCKED_TIP } else { HEAVY_TIP }), "heavy-locked": self.overdriven(),
             "quality": self.quality, "quality-readout": format!("{}%", self.quality), "quality-tip": self.quality_tip(),
             "bitrate": self.bitrate, "bitrate-readout": self.bitrate_text(), "bitrate-tip": bitrate_tip,
             "reset-shown": self.reset_shown(),
@@ -473,7 +471,7 @@ impl StreamOutputPlugin {
     /// The rates the frame rate choice lists, and the one it shows.
     fn rates(&self) -> (Vec<u32>, usize) {
         match &self.own {
-            None => (FPS_CHOICES.into_iter().filter(|f| *f <= MAX_USUAL_FPS || self.overdriven()).collect(), self.fps_current),
+            None => (FPS_CHOICES.into_iter().filter(|f| *f <= MAX_USUAL_FPS || self.has_fast(*f) || self.fast(*f)).collect(), self.fps_current),
             Some(own) => {
                 let shown = own.fps.or(self.picks.fps);
                 (own.rates.clone(), own.rates.iter().position(|f| Some(*f) == shown).unwrap_or(0))
@@ -608,13 +606,13 @@ impl StreamOutputPlugin {
             // Only rebuild on an actual camera change, so it doesn't fight what's picked
             let is_first_bind = self.current_camera_id.is_none();
             self.current_camera_id = id;
-            let pick = parse_size_label(&self.picked_text()).filter(|_| self.overdrive && !is_first_bind && self.trim.is_none());
+            let pick = parse_size_label(&self.picked_text()).filter(|_| self.fast_pick && !is_first_bind && self.trim.is_none());
             let listed = self.listed_now();
             self.sizes.rebuild(&listed);
             let small = self.small_by_default();
             let mut target_wh = if small { closest_size(SMALL_DEFAULT, listed) } else { self.pending_resolution_text.as_deref().and_then(|t| self.sizes.find_by_label(t)) };
             if target_wh.is_none() {
-                target_wh = pick.filter(|p| self.sizes.listed().contains(p)); // a size the last lens lost to Overdrive
+                target_wh = pick.filter(|p| self.sizes.listed().contains(p)); // a size the last lens lost to slow motion
             }
             // A brand-new device with nothing saved gets our own default rather than whatever the phone happened to be at
             let fresh_device = is_first_bind && target_wh.is_none() && !self.had_saved_resolution;
@@ -684,9 +682,6 @@ impl StreamOutputPlugin {
         }
         self.send(host, &json!({"action": "resolution", "width": w, "height": h}));
         host.emit(Event::ResolutionChangeRequested { width: w, height: h });
-        if self.show_fps() {
-            self.apply_fps(host); // Overdrive has other rates at this size
-        }
         host.schedule_save();
     }
 
@@ -880,15 +875,10 @@ impl StreamOutputPlugin {
 
     // ── Frame rate ────────────────────────────────────────────────────────
 
-    /// The rate picked, for the usual mode or for Overdrive.
-    fn picked_fps(&self) -> u32 {
-        if self.overdriven() && self.overdrive_fps > 0 { self.overdrive_fps } else { self.wanted_fps }
-    }
-
     /// The picked rate, or the fastest below it that the lens can do and `most` allows.
     fn usable_fps(&self, most: Option<u32>) -> u32 {
-        let top = most.unwrap_or(u32::MAX).min(self.picked_fps());
-        FPS_CHOICES.iter().copied().filter(|f| *f <= top && self.can_run(*f)).max().unwrap_or(FPS_CHOICES[0])
+        let top = most.unwrap_or(u32::MAX).min(self.wanted_fps);
+        FPS_CHOICES.iter().copied().filter(|f| *f <= top && (self.usual(*f) || self.fast(*f))).max().unwrap_or(FPS_CHOICES[0])
     }
 
     /// Shows the rate to use: the usable one, or less while the computer can't hold it. True if that changed it.
@@ -899,13 +889,13 @@ impl StreamOutputPlugin {
         use_ != FPS_CHOICES[before]
     }
 
-    /// Whether the lens can do this rate, in its usual mode or with Overdrive at the size picked.
-    fn can_run(&self, fps: u32) -> bool {
-        let usual = fps <= MAX_USUAL_FPS && (self.camera_max_fps == 0 || fps <= self.camera_max_fps);
-        usual || self.overdriven() && self.overdrive_modes.as_ref().is_none_or(|modes| {
-            let size = self.sizes.current().filter(|s| modes.iter().any(|(m, _)| m == s));
-            modes.iter().any(|(m, rates)| size.is_none_or(|s| *m == s) && rates.contains(&fps))
-        })
+    /// Whether the lens does this rate in its usual mode.
+    fn usual(&self, fps: u32) -> bool {
+        fps <= MAX_USUAL_FPS && (self.camera_max_fps == 0 || fps <= self.camera_max_fps)
+    }
+
+    fn can_pick(&self, fps: u32) -> bool {
+        self.usual(fps) || self.has_fast(fps)
     }
 
     /// Takes in what a lens can do; the sizes come separately (apply_camera).
@@ -936,53 +926,56 @@ impl StreamOutputPlugin {
     /// A saved rate (older versions took any 5-60) as the closest choice, the lower one on a tie.
     fn nearest_fps(fps: &Value) -> u32 {
         let Some(f) = fps.as_f64().map(|f| f as i64).or_else(|| fps.as_str().and_then(|s| s.trim().parse().ok())) else { return DEFAULT_FPS };
-        FPS_CHOICES.iter().copied().filter(|c| *c <= MAX_USUAL_FPS).min_by_key(|c| ((*c as i64 - f).abs(), *c)).unwrap()
+        FPS_CHOICES.iter().copied().min_by_key(|c| ((*c as i64 - f).abs(), *c)).unwrap()
     }
 
     // ── Overdrive ─────────────────────────────────────────────────────────
 
-    /// On, and nothing says this lens hasn't got it. Its rates and sizes are the ones to pick from then.
+    /// Whether the lens has this rate in its slow motion mode and that may be used. Only rates its usual mode hasn't got are in there.
+    fn has_fast(&self, fps: u32) -> bool {
+        self.may_run_fast() && self.overdrive_modes.iter().flatten().any(|(_, rates)| rates.contains(&fps))
+    }
+
+    /// The same for what was picked, which counts before a lens is known too.
+    fn fast(&self, fps: u32) -> bool {
+        self.fast_pick && (self.has_fast(fps) || self.overdrive_modes.is_none() && self.may_run_fast() && fps == self.wanted_fps)
+    }
+
+    fn may_run_fast(&self) -> bool {
+        self.overdrive && self.own.is_none() && self.stream_format() == FORMAT_H264
+    }
+
+    /// The picked rate runs in slow motion, whatever the computer was sent in its place.
     fn overdriven(&self) -> bool {
-        self.overdrive && self.own.is_none() && self.stream_format() == FORMAT_H264 && self.overdrive_modes.as_ref().is_none_or(|m| !m.is_empty())
+        self.fast(self.usable_fps(None))
     }
 
-    /// The row is there for a lens that has it, and before a lens is known when it's on, to turn it off.
-    fn overdrive_shown(&self) -> bool {
-        self.own.is_none() && self.overdrive_modes.as_ref().map_or(self.overdrive, |m| !m.is_empty())
-    }
-
-    fn heavy_locked(&self) -> bool {
-        self.overdriven() && self.overdrive_shown()
-    }
-
-    fn overdrive_sizes(&self) -> Vec<(u32, u32)> {
-        self.overdrive_modes.iter().flatten().map(|(size, _)| *size).collect()
+    /// The sizes slow motion has at the picked rate.
+    fn fast_sizes(&self) -> Vec<(u32, u32)> {
+        let fps = self.usable_fps(None);
+        self.overdrive_modes.iter().flatten().filter(|(_, rates)| rates.contains(&fps)).map(|(size, _)| *size).collect()
     }
 
     /// The sizes to pick from now.
     fn listed_now(&self) -> Vec<(u32, u32)> {
-        let fast = if self.overdriven() { self.overdrive_sizes() } else { Vec::new() };
+        let fast = if self.overdriven() { self.fast_sizes() } else { Vec::new() };
         if fast.is_empty() { self.lens_sizes.clone() } else { fast }
     }
 
-    /// Lists the sizes again after Overdrive went on or off, at the pick or the nearest to it.
+    /// Lists the sizes again for another rate, at the pick or the nearest to it.
     fn relist(&mut self, pick: Option<(u32, u32)>) {
         self.sizes.rebuild(&self.listed_now());
         self.sizes.select(pick);
         self.other_format_pick = pick.filter(|p| self.sizes.current() != Some(*p)).map(|(w, h)| size_label(w, h));
-        if self.overdriven() && self.overdrive_fps == 0 {
-            let size = self.sizes.current();
-            self.overdrive_fps = self.overdrive_modes.iter().flatten().find(|(s, _)| Some(*s) == size)
-                .and_then(|(_, rates)| rates.iter().min().copied()).unwrap_or(MAX_USUAL_FPS);
-        }
-        self.show_fps();
     }
 
-    /// The rate for the phone, with Overdrive's switch and size first when it has to change, so the camera opens once.
+    /// The rate for the phone, with slow motion and the size first when that has to change, so the camera opens once.
     fn send_rate(&mut self, host: &mut dyn Host) {
-        let on = self.overdriven() && self.overdrive_shown();
-        // On a lens without it the phone's switch does nothing, so it isn't touched for that
-        if on && !self.phone_overdrive || !self.overdrive && self.phone_overdrive {
+        let on = self.overdriven();
+        if on != self.phone_overdrive {
+            if on {
+                host.clear_issue(Some("overdrive"), None);
+            }
             let mut body = json!({"action": "overdrive", "value": i32::from(on), "fps": self.fps()});
             if let Some((w, h)) = self.sizes.current() {
                 body["width"] = json!(w);
@@ -994,55 +987,49 @@ impl StreamOutputPlugin {
         self.send(host, &json!({"action": "fps_target", "value": self.fps()}));
     }
 
-    fn set_overdrive(&mut self, host: &mut dyn Host, on: bool) {
-        if on == self.overdrive {
-            return;
-        }
-        if on {
-            host.clear_issue(Some("overdrive"), None);
-        }
-        let pick = parse_size_label(&self.picked_text());
-        let was = self.sizes.current();
-        self.end_trim(host);
-        self.overdrive = on;
-        self.no_retrim = None;
-        if self.sizes.enabled {
+    /// Changes the pick or whether slow motion may be used, and everything that goes by it.
+    fn change_rate(&mut self, host: &mut dyn Host, change: impl FnOnce(&mut Self)) {
+        let (was_on, listed, was) = (self.overdriven(), self.listed_now(), self.sizes.current());
+        change(self);
+        let moved = self.sizes.enabled && self.listed_now() != listed;
+        if moved {
+            let pick = parse_size_label(&self.picked_text());
+            (self.trim, self.pace, self.no_retrim) = (None, pace::Pace::default(), None);
             self.relist(pick);
-        } else {
-            self.show_fps();
         }
-        if self.stream.is_some() {
-            host.update_stream_output(OutputChange { fps: Some(Some(self.fps())), ..OutputChange::default() }, None);
-            if self.overdrive_shown() {
-                self.phone_overdrive = !on; // it's sent whatever a state read before this said
-            }
-            self.send_rate(host);
-            if let Some((w, h)) = self.sizes.current().filter(|s| Some(*s) != was) {
+        if self.overdriven() != was_on {
+            self.phone_overdrive = was_on; // whatever a state read before this said
+        }
+        self.show_fps();
+        self.apply_fps(host);
+        if let Some((w, h)) = self.sizes.current().filter(|_| moved && self.stream.is_some()) {
+            if was != Some((w, h)) {
                 self.restoring = Some(((w, h), telescope_core::time::monotonic_ns())); // the phone still says the old size for a moment
                 host.emit(Event::ResolutionChangeRequested { width: w, height: h });
             }
+            self.tell_sent(host, (w, h), (w, h));
         }
         host.schedule_save();
     }
 
-    /// The phone went back to its usual mode by itself: the switch goes off, so nothing tries again until someone turns it on.
+    /// The phone went back to its usual mode by itself: so does the rate, and nothing tries again until someone picks a fast one.
     fn note_overdrive(&mut self, host: &mut dyn Host, state: &Value) {
         if let Some(on) = state.get("overdrive").and_then(Value::as_bool) {
             self.phone_overdrive = on;
         }
         let Some(code) = state.get("overdrive_error_code").and_then(Value::as_str) else { return };
-        if !self.phone_overdrive || !self.overdrive {
+        if !self.phone_overdrive || !self.overdriven() {
             return;
         }
-        self.set_overdrive(host, false);
+        self.change_rate(host, |p| p.fast_pick = false);
         let text = tr(match code {
             "refused" => n_("The phone wouldn't start its slow motion mode."),
             "slow" => n_("The phone's slow motion mode was no faster than the usual one here."),
-            "preview" => n_("The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."),
+            "preview" => n_("The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."),
             _ => n_("The picture stopped in the phone's slow motion mode."),
         });
         // The stream starts over at the usual rate right after this, which must not take the reason away
-        host.show_issue("overdrive", Issue { title: tr("Overdrive turned off"), text, actions: Vec::new(), kind: "warn".into(),
+        host.show_issue("overdrive", Issue { title: tr("Back to {n} fps").field("n", self.fps()), text, actions: Vec::new(), kind: "warn".into(),
                                              details: String::new(), tell_dismiss: false }, Until::Cleared);
     }
 
@@ -1219,9 +1206,6 @@ impl StreamOutputPlugin {
         self.own = None;
         self.note_lens_rates(host, cur);
         self.apply_camera(host, cur, live);
-        if self.show_fps() {
-            self.apply_fps(host); // the size it landed on has other rates with Overdrive
-        }
         self.note_overdrive(host, state);
     }
 
@@ -1430,7 +1414,6 @@ impl Plugin for StreamOutputPlugin {
             Self::choice_spec("stream.aspect_ratio", tr("Aspect ratio"), ratios, true),
             Self::choice_spec("stream.resolution", tr("Resolution"), sizes, true),
             Self::choice_spec("stream.fps", tr("FPS"), fps, false),
-            telescope_core::actions::toggle_action("stream.overdrive", &tr("Overdrive"), &tr("Stream output"), "", &[]),
             Self::choice_spec("stream.format", tr("Format"), formats, true),
             Self::slider_spec("stream.quality", tr("JPEG quality"), 5.0, MAX_QUALITY as f64, "", self.quality, true),
             Self::slider_spec("stream.bitrate", tr("Bitrate"), 1.0, DYNAMIC_POS as f64, " Mbps", self.bitrate, true),
@@ -1450,16 +1433,9 @@ impl Plugin for StreamOutputPlugin {
             "stream.format" if params["option"] == "Light" && !self.h264_offered() => Some(self.light_tip()),
             "stream.quality" if light => Some(actions::pick_first(&[&tr("Heavy")])),
             "stream.bitrate" if !light => Some(actions::pick_first(&[&tr("Light")])),
-            "stream.format" if params["option"] == "Heavy" && self.heavy_locked() => Some(tr(HEAVY_LOCKED_TIP)),
-            "stream.overdrive" if !self.overdrive && !self.overdrive_shown() => Some(tr("This lens has no slow motion mode that's faster than usual")),
-            "stream.overdrive" if !self.overdrive && !light => Some(tr(OVERDRIVE_LIGHT_TIP)),
+            "stream.format" if params["option"] == "Heavy" && self.overdriven() => Some(tr(HEAVY_LOCKED_TIP)),
             "stream.fps" if self.own.is_none() => {
-                let asked = params["option"].as_str().and_then(|o| o.strip_suffix(" fps")?.parse::<u32>().ok()).filter(|f| !self.can_run(*f))?;
-                let most = FPS_CHOICES.into_iter().filter(|f| self.can_run(*f)).max().unwrap_or(FPS_CHOICES[0]);
-                if asked < most {
-                    return Some(tr("Overdrive doesn't have this rate")); // 48 between the usual ones and 60
-                }
-                Some(tr("This lens goes up to {n} fps").field("n", if self.overdriven() { most } else { self.camera_max_fps.min(MAX_USUAL_FPS) }))
+                asked_fps(params).filter(|f| !self.can_pick(*f)).map(|_| tr("This lens goes up to {n} fps").field("n", self.camera_max_fps))
             }
             _ => None,
         }
@@ -1472,23 +1448,10 @@ impl Plugin for StreamOutputPlugin {
         out
     }
 
-    fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {
-        if id != "stream.overdrive" {
-            return;
-        }
-        if let Some(before) = telescope_core::actions::hold_released(params, &mut self.overdrive_held) {
-            let sizes = self.sizes_key();
-            self.set_overdrive(host, before);
-            self.render(host);
-            self.refresh_if_sizes_moved(host, sizes);
-        }
-    }
-
     fn settings(&self) -> Vec<telescope_core::settings::SettingSpec> {
         use telescope_core::settings::SettingSpec;
         vec![
             SettingSpec::choice("format", "How the phone sends the picture: h264 is Light (much less data), mjpeg is Heavy (every frame a full JPEG)", &[(FORMAT_H264, "Light, H.264 from the phone's encoder"), (FORMAT_MJPEG, "Heavy, a full JPEG for every frame")], FORMAT_H264),
-            SettingSpec::switch("overdrive", "Higher frame rates through the phone's slow motion mode, on lenses that have it, for more power and heat", false),
             SettingSpec::number("jpeg_quality", "How sharp the JPEG frames are in Heavy (mjpeg) mode, at the cost of more data", 1.0, MAX_QUALITY as f64, 0, DEFAULT_QUALITY as f64),
             SettingSpec::number("bitrate_mbps", "How much data the phone sends in Light (h264) mode, 0 is Auto and -1 is Dynamic", -1.0, MAX_BITRATE_MBPS as f64, 0, 0.0).unit("Mbps"),
         ]
@@ -1520,10 +1483,9 @@ impl Plugin for StreamOutputPlugin {
             "jpeg_quality": self.quality,
             "format": self.format,
             "bitrate_mbps": if self.dynamic() { DYNAMIC } else { self.bitrate },
-            "overdrive": self.overdrive,
         });
-        if self.overdrive_fps > 0 {
-            cfg["overdrive_fps"] = json!(self.overdrive_fps);
+        if self.fast_pick {
+            cfg["overdrive"] = json!(true);
         }
         let mut saved = self.saved_resolution_text.clone();
         if self.stream.is_some() && self.sizes.current().is_some() && !self.small_by_default() {
@@ -1568,8 +1530,7 @@ impl Plugin for StreamOutputPlugin {
         if let Some(fps) = cfg.get("fps").filter(|v| truthy(Some(v))) {
             self.wanted_fps = Self::nearest_fps(fps);
         }
-        self.overdrive = cfg.get("overdrive") == Some(&Value::Bool(true));
-        self.overdrive_fps = cfg.get("overdrive_fps").and_then(Value::as_u64).and_then(|f| u32::try_from(f).ok()).filter(|f| FPS_CHOICES.contains(f)).unwrap_or(0);
+        self.fast_pick = cfg.get("overdrive") == Some(&Value::Bool(true));
         if let Some(q) = cfg.get("jpeg_quality").filter(|v| truthy(Some(v))) {
             let q = q.as_f64().map(|f| f as i64).or_else(|| q.as_str().and_then(|s| s.parse().ok()))
                 .ok_or_else(|| ConfigRejected("jpeg_quality isn't a number".into()))?;
@@ -1600,11 +1561,11 @@ impl Plugin for StreamOutputPlugin {
             ("Format".into(), format!("{fmt}{}", if self.format != fmt { " (H.264 chosen)" } else { "" })),
             ("Phone codecs".into(), if self.phone_codecs.is_empty() { "unknown".into() } else { self.phone_codecs.join(", ") }),
             ("Resolution".into(), self.sizes.current_text()),
-            ("FPS".into(), format!("{}{}", self.fps(), if self.fps() != self.picked_fps() { format!(" ({} chosen)", self.picked_fps()) } else { String::new() })),
+            ("FPS".into(), format!("{}{}", self.fps(), if self.fps() != self.wanted_fps { format!(" ({} chosen)", self.wanted_fps) } else { String::new() })),
             ("Bitrate".into(), if self.dynamic() { "Dynamic".into() } else if self.bitrate > 0 { format!("{} Mbps", self.bitrate) } else { "Auto".into() }),
         ];
         if self.overdrive {
-            out.push(("Overdrive".into(), if self.overdriven() { "on" } else { "on, not on this lens" }.into()));
+            out.push(("Overdrive".into(), if self.overdriven() { "in use" } else { "allowed" }.into()));
         }
         if let Some(profile) = self.h264_profile.as_ref().filter(|p| !p.is_empty()) {
             out.push(("H.264 profile".into(), profile.clone()));
@@ -1658,16 +1619,13 @@ impl StreamOutputPlugin {
                 if i >= FPS_CHOICES.len() {
                     return;
                 }
-                if self.can_run(FPS_CHOICES[i]) {
+                if self.can_pick(FPS_CHOICES[i]) {
                     self.pick_fps(host, FPS_CHOICES[i]);
                 }
             }
-            "overdrive-toggled" => {
-                self.set_overdrive(host, arg(0).as_bool() == Some(true));
-            }
             "format-picked" => {
                 host.clear_issue(Some("h264"), None);
-                let fmt = if arg(0).as_bool() == Some(true) || self.heavy_locked() { FORMAT_H264 } else { FORMAT_MJPEG };
+                let fmt = if arg(0).as_bool() == Some(true) || self.overdriven() { FORMAT_H264 } else { FORMAT_MJPEG };
                 self.set_format(host, fmt);
             }
             "quality-moved" => {
@@ -1692,14 +1650,11 @@ impl StreamOutputPlugin {
 
     /// A rate someone picked, which gets its turn even where the computer was sent a lower one.
     fn pick_fps(&mut self, host: &mut dyn Host, fps: u32) {
-        *(if self.overdriven() { &mut self.overdrive_fps } else { &mut self.wanted_fps }) = fps;
         let paced = std::mem::take(&mut self.pace).level().is_some();
-        self.show_fps();
-        self.apply_fps(host);
+        self.change_rate(host, |p| (p.wanted_fps, p.fast_pick) = (fps, p.has_fast(fps)));
         if paced {
             self.back_from_pace(host);
         }
-        host.schedule_save();
     }
 
     /// The size goes back up too after a pick, a preset or a hold ended what the computer was sent in its place.
@@ -1778,7 +1733,11 @@ impl StreamOutputPlugin {
             }
             "stream.fps" => {
                 let opts: Vec<(String, String)> = FPS_CHOICES.iter().map(|f| (format!("{f} fps"), format!("{f} fps"))).collect();
-                let enabled: Vec<bool> = FPS_CHOICES.iter().map(|f| self.can_run(*f)).collect();
+                let enabled: Vec<bool> = FPS_CHOICES.iter().map(|f| self.can_pick(*f)).collect();
+                // One that only slow motion has, where it can't be used, gives the fastest usual one
+                let instead = asked_fps(params).filter(|f| !self.can_pick(*f) && (*f > MAX_USUAL_FPS || self.overdrive_modes.iter().flatten().any(|(_, rates)| rates.contains(f))))
+                    .and_then(|_| FPS_CHOICES.into_iter().filter(|f| self.usual(*f)).max()).map(|f| json!({"op": "set", "option": format!("{f} fps")}));
+                let params = instead.as_ref().unwrap_or(params);
                 match Self::choice_target(params, &opts, &enabled, self.fps_current, false) {
                     Ok(i) => {
                         self.pick_fps(host, FPS_CHOICES[i]);
@@ -1788,18 +1747,9 @@ impl StreamOutputPlugin {
                     Err(()) => said(tr("FPS"), opts[self.fps_current].1.clone()),
                 }
             }
-            "stream.overdrive" => {
-                // Nothing to turn on for a lens without it or on Heavy, while off always works
-                if !self.overdrive && !(self.overdrive_shown() && self.stream_format() == FORMAT_H264) {
-                    return None;
-                }
-                let want = telescope_core::actions::toggle_wanted(params, self.overdrive, &mut self.overdrive_held);
-                self.set_overdrive(host, want);
-                Some(telescope_core::actions::toggle_text(&tr("Overdrive"), want))
-            }
             "stream.format" => {
                 let opts = vec![("Light".to_string(), tr("Light")), ("Heavy".to_string(), tr("Heavy"))];
-                let enabled = [self.h264_offered(), !self.heavy_locked()];
+                let enabled = [self.h264_offered(), !self.overdriven()];
                 let cur = usize::from(self.stream_format() != FORMAT_H264);
                 match Self::choice_target(params, &opts, &enabled, cur, true) {
                     Ok(i) => {
@@ -1837,7 +1787,7 @@ impl StreamOutputPlugin {
     fn apply_preset_inner(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         let old_format = self.stream_format();
         let picked = self.picks.clone();
-        let (was_on, shown) = (self.overdrive, self.sizes.current());
+        let (listed, shown) = (self.listed_now(), self.sizes.current());
         let paced = std::mem::take(&mut self.pace).level().is_some();
         self.set_config(cfg)?;
         self.size_by_hand |= self.had_saved_resolution; // whoever picks a preset picks its size
@@ -1853,10 +1803,7 @@ impl StreamOutputPlugin {
         if !self.phone_codecs.is_empty() && !self.phone_codecs.iter().any(|c| c == FORMAT_H264) {
             self.format = FORMAT_MJPEG; // a preset without a format can't ask this phone for Light
         }
-        if !was_on && self.overdrive {
-            host.clear_issue(Some("overdrive"), None);
-        }
-        if was_on != self.overdrive && self.sizes.enabled {
+        if self.sizes.enabled && self.listed_now() != listed {
             self.relist(self.pending_resolution_text.as_deref().and_then(parse_size_label).or(shown));
             self.pending_resolution_text = self.sizes.current().map(|(w, h)| size_label(w, h));
         }
@@ -1908,6 +1855,14 @@ impl StreamOutputPlugin {
             Event::PhonePolled { shown: true, state, .. } if self.own.is_none() && state.get("overdrive_error_code").is_some_and(Value::is_string) => {
                 self.note_overdrive(host, state);
                 self.render(host);
+            }
+            Event::SharedChanged { key } if key == OVERDRIVE => {
+                let on = host.shared(OVERDRIVE) == Some(json!(true));
+                if on != self.overdrive {
+                    // At the start of the app the saved pick waits for this; later the switch alone changes nothing on the camera
+                    self.change_rate(host, |p| (p.overdrive, p.fast_pick) = (on, on && p.fast_pick && p.stream.is_none()));
+                    self.render(host);
+                }
             }
             Event::CameraSwitched { camera } => {
                 self.note_lens_rates(host, camera);

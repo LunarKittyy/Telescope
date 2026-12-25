@@ -60,6 +60,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "65 点 LUT (*.cube)"
 
@@ -259,6 +262,9 @@ msgstr "发送到的地址"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "将每一帧叠加，并去掉只出现一次的内容（如卫星痕迹和噪点）。适合拍摄暗弱的目标。"
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -590,6 +596,9 @@ msgstr "自动"
 msgid "Automatic adjustments"
 msgstr "自动调整"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -598,9 +607,6 @@ msgstr "“自动”会跟随系统的选择。如果系统选错了，可以在
 
 msgid "Automatic streaming"
 msgstr "自动串流"
-
-msgid "Automatic with Overdrive on: exposure, white balance and focus"
-msgstr ""
 
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "自动：手机插着 USB 时用 USB，否则用 Wi-Fi。"
@@ -616,6 +622,10 @@ msgstr "返回"
 
 msgid "Back from the graphics card"
 msgstr "从显卡传回"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "背景"
@@ -2216,9 +2226,6 @@ msgstr "曝光"
 msgid "Exposure bracket"
 msgstr "包围曝光"
 
-msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
-msgstr ""
-
 msgid "Exposure mode"
 msgstr "曝光模式"
 
@@ -2381,9 +2388,6 @@ msgstr "包围对焦"
 
 msgid "Focus distance"
 msgstr "对焦距离"
-
-msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
-msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "对焦已在“相机”卡片中设为手动。"
@@ -2571,9 +2575,6 @@ msgstr "请站好位置。短暂倒计时后将定格分身。"
 
 msgid "Get set up"
 msgstr "快速上手"
-
-msgid "Get up to 120 fps from the phone's slow motion mode. It probably uses more power, warms the phone up and looks grainier in dim light."
-msgstr ""
 
 msgid "Getting adb from Google…"
 msgstr "正在从 Google 获取 adb…"
@@ -4046,11 +4047,20 @@ msgstr "未在桌面环境的快捷键设置中设置按键"
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "此镜头无法手动设置曝光。保持会锁定当前曝光。"
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "此镜头无法手动对焦。保持会锁定当前对焦。"
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "此镜头无法手动设置白平衡。保持会锁定当前白平衡。"
@@ -4628,16 +4638,7 @@ msgstr "跨帧"
 msgid "Overdrive"
 msgstr ""
 
-msgid "Overdrive doesn't have this rate"
-msgstr ""
-
-msgid "Overdrive only works with Light."
-msgstr ""
-
-msgid "Overdrive sets this itself. Turn it off to use your own setting again."
-msgstr ""
-
-msgid "Overdrive turned off"
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
 msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
@@ -4865,6 +4866,9 @@ msgstr "动体抓拍已在另一部手机上布防。请切换到那部手机来
 
 msgid "Pick"
 msgstr "选择"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "在 Discord、Zoom 或浏览器中选择 Telescope 作为相机，而不是 OBS Virtual Camera。如果应用已经打开，重新打开后才会显示它。"
@@ -8019,7 +8023,7 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "将相机画面串流到这台电脑的手机应用"
 
-msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
 msgstr ""
 
 msgid "The phone couldn't start its microphone"
@@ -8136,6 +8140,9 @@ msgid "The phone sent data this version can't read. Update both apps to the same
 msgstr "手机发送了此版本无法读取的数据。请将两端的应用更新到同一版本。"
 
 msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
 msgstr ""
 
 msgid "The phone stopped streaming"
@@ -8705,9 +8712,6 @@ msgstr "此镜头没有可用作手电筒的闪光灯"
 msgid "This lens has no optical stabilisation"
 msgstr "此镜头不支持光学防抖"
 
-msgid "This lens has no slow motion mode that's faster than usual"
-msgstr ""
-
 msgid "This lens takes one photo at a time"
 msgstr "此镜头一次只能拍一张照片"
 
@@ -8923,9 +8927,6 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "钨丝灯"
-
-msgid "Turn Overdrive off to use Heavy."
-msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "关闭所有滤镜以查看无滤镜时的画面。"
@@ -9598,9 +9599,6 @@ msgstr "白色"
 
 msgid "White balance"
 msgstr "白平衡"
-
-msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
-msgstr ""
 
 msgid "White balance mode"
 msgstr "白平衡模式"
@@ -10392,6 +10390,10 @@ msgstr "顺序 排列 移动 卡片 导轨 order arrange move cards rails"
 msgid "out"
 msgstr "输出"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "已暂停"
 
@@ -10948,6 +10950,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"

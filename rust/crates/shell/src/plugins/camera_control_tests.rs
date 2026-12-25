@@ -2104,7 +2104,7 @@ fn overdrive_locks_what_it_takes_over_and_says_so_and_gives_the_old_values_back(
     let mut r = overdriven_rig();
     let shown = r.props();
     assert_eq!((&shown["exposure-mode"], &shown["exposure-hold"], &shown["wb-hold"], &shown["focus-hold"]), (&json!(0), &json!(true), &json!(true), &json!(true)));
-    assert_eq!(shown["exposure-tips"][1], "Exposure is automatic with Overdrive on. Hold freezes the current exposure.");
+    assert_eq!(shown["exposure-tips"][1], "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.");
     assert_eq!((&shown["clean-up-locked"], &shown["noise-reduction"], &shown["noise-tip-details"][0]), (&json!(true), &json!(2), &json!(OVERDRIVE_LOCKS_TIP)));
     assert_eq!((&shown["black-level-lock"]["enabled"], &shown["low-light"]["enabled"], &shown["low-light"]["tip"]), (&json!(false), &json!(false), &json!(OVERDRIVE_LOCKS_TIP)));
     assert_eq!((&shown["ae-enabled"], &shown["ois"]["enabled"]), (&json!(true), &json!(true)));
@@ -2150,7 +2150,7 @@ fn a_stopped_stream_leaves_nothing_locked_by_overdrive() {
     let mut r = overdriven_rig();
     assert_eq!(r.cam.why("camera.noise_reduction", &json!({})), OVERDRIVE_LOCKS_TIP);
     assert_eq!(r.cam.why("camera.low_light", &json!({})), OVERDRIVE_LOCKS_TIP);
-    assert_eq!(r.cam.why("camera.iso", &json!({})), "Exposure is automatic with Overdrive on. Hold freezes the current exposure.");
+    assert_eq!(r.cam.why("camera.iso", &json!({})), "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.");
     assert!(!r.cam.info_tip.contains("Not supported: Manual exposure"), "the lens can, only not now: {}", r.cam.info_tip);
     r.clear();
     r.cam.on_stream_stop(&mut r.host);

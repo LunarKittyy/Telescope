@@ -60,6 +60,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "65 noktalı LUT (*.cube)"
 
@@ -259,6 +262,9 @@ msgstr "Gönderilecek adres"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Her kareyi ekler, sadece bir kez görünen şeyleri (uydular ve parazit gibi) dışarıda bırakır. Soluk nesneler için."
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -591,6 +597,9 @@ msgstr "Otomatik"
 msgid "Automatic adjustments"
 msgstr "Otomatik ayarlamalar"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -599,9 +608,6 @@ msgstr "Otomatik, sistemin seçtiğini kullanır. Sistem yanlış kartı seçers
 
 msgid "Automatic streaming"
 msgstr "Otomatik yayın"
-
-msgid "Automatic with Overdrive on: exposure, white balance and focus"
-msgstr ""
 
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Otomatik: Telefon takılıyken USB, aksi halde Wi-Fi."
@@ -617,6 +623,10 @@ msgstr "Geri"
 
 msgid "Back from the graphics card"
 msgstr "Ekran kartından dönüş"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "Arka plan"
@@ -2219,9 +2229,6 @@ msgstr "Pozlama"
 msgid "Exposure bracket"
 msgstr "Pozlama basamaklama"
 
-msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
-msgstr ""
-
 msgid "Exposure mode"
 msgstr "Pozlama modu"
 
@@ -2384,9 +2391,6 @@ msgstr "Odak basamaklama"
 
 msgid "Focus distance"
 msgstr "Odak mesafesi"
-
-msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
-msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Kamera kartında odak Manuel olarak ayarlanmış."
@@ -2574,9 +2578,6 @@ msgstr "Yerini al. Kısa bir geri sayımdan sonra klon çekilir."
 
 msgid "Get set up"
 msgstr "Kurulum yap"
-
-msgid "Get up to 120 fps from the phone's slow motion mode. It probably uses more power, warms the phone up and looks grainier in dim light."
-msgstr ""
 
 msgid "Getting adb from Google…"
 msgstr "Google'dan adb ediniliyor…"
@@ -4055,11 +4056,20 @@ msgstr "Masaüstü ortamının kısayol ayarlarında hiçbir tuş atanmamış"
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Bu lensde manuel pozlama yok. Sabit, mevcut pozlamayı dondurur."
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "Bu lensde manuel odak yok. Sabit, mevcut odağı dondurur."
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "Bu lensde manuel beyaz dengesi yok. Sabit, mevcut beyaz dengesini dondurur."
@@ -4637,16 +4647,7 @@ msgstr "Zamanla"
 msgid "Overdrive"
 msgstr ""
 
-msgid "Overdrive doesn't have this rate"
-msgstr ""
-
-msgid "Overdrive only works with Light."
-msgstr ""
-
-msgid "Overdrive sets this itself. Turn it off to use your own setting again."
-msgstr ""
-
-msgid "Overdrive turned off"
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
 msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
@@ -4874,6 +4875,9 @@ msgstr "Fototrap başka bir telefonda etkin. Bölge çizmek için o telefona ge�
 
 msgid "Pick"
 msgstr "Seç"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Discord, Zoom ya da tarayıcında kamera olarak Telescope'u seç, OBS Virtual Camera'yı değil. Zaten açık bir uygulama, sen onu yeniden açtığında Telescope'u listeler."
@@ -8036,7 +8040,7 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "Kamerayı bu bilgisayara yayınlayan telefon uygulaması"
 
-msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
 msgstr ""
 
 msgid "The phone couldn't start its microphone"
@@ -8153,6 +8157,9 @@ msgid "The phone sent data this version can't read. Update both apps to the same
 msgstr "Telefon bu sürümün okuyamadığı veriler gönderdi. Her iki uygulamayı da aynı sürüme güncelle."
 
 msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
 msgstr ""
 
 msgid "The phone stopped streaming"
@@ -8723,9 +8730,6 @@ msgstr "Bu lenste el feneri olarak kullanılacak bir flaş yok"
 msgid "This lens has no optical stabilisation"
 msgstr "Bu lenste optik sabitleme yok"
 
-msgid "This lens has no slow motion mode that's faster than usual"
-msgstr ""
-
 msgid "This lens takes one photo at a time"
 msgstr "Bu lens bir seferde tek fotoğraf çeker"
 
@@ -8941,9 +8945,6 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Akkor"
-
-msgid "Turn Overdrive off to use Heavy."
-msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Görüntüyü filtreler olmadan görmek için tüm filtreleri kapat."
@@ -9616,9 +9617,6 @@ msgstr "Beyaz"
 
 msgid "White balance"
 msgstr "Beyaz dengesi"
-
-msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
-msgstr ""
 
 msgid "White balance mode"
 msgstr "Beyaz dengesi modu"
@@ -10411,6 +10409,10 @@ msgstr "sıralama düzenle taşı kartlar raylar order arrange move cards rails"
 msgid "out"
 msgstr "çıkış"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "duraklatıldı"
 
@@ -10969,6 +10971,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"

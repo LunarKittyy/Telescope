@@ -60,6 +60,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "LUT 65 điểm (*.cube)"
 
@@ -259,6 +262,9 @@ msgstr "Địa chỉ gửi tới"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Cộng dồn mọi khung hình và bỏ những gì chỉ xuất hiện một lần, như vệ tinh và nhiễu. Dùng cho vật thể mờ."
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -590,6 +596,9 @@ msgstr "Tự động"
 msgid "Automatic adjustments"
 msgstr "Điều chỉnh tự động"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -598,9 +607,6 @@ msgstr "Tự động dùng card mà hệ thống chọn. Nếu hệ thống ch�
 
 msgid "Automatic streaming"
 msgstr "Truyền phát tự động"
-
-msgid "Automatic with Overdrive on: exposure, white balance and focus"
-msgstr ""
 
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Tự động: USB khi cắm điện thoại, Wi-Fi trong trường hợp khác."
@@ -616,6 +622,10 @@ msgstr "Quay lại"
 
 msgid "Back from the graphics card"
 msgstr "Trả về từ card đồ họa"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "Nền"
@@ -2216,9 +2226,6 @@ msgstr "Độ phơi sáng"
 msgid "Exposure bracket"
 msgstr "Bao phơi sáng"
 
-msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
-msgstr ""
-
 msgid "Exposure mode"
 msgstr "Chế độ phơi sáng"
 
@@ -2381,9 +2388,6 @@ msgstr "Bao lấy nét"
 
 msgid "Focus distance"
 msgstr "Khoảng cách lấy nét"
-
-msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
-msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "Lấy nét đang ở chế độ Thủ công trong thẻ Camera."
@@ -2571,9 +2575,6 @@ msgstr "Vào vị trí. Bản phân thân sẽ được chụp sau vài giây đ
 
 msgid "Get set up"
 msgstr "Bắt đầu thiết lập"
-
-msgid "Get up to 120 fps from the phone's slow motion mode. It probably uses more power, warms the phone up and looks grainier in dim light."
-msgstr ""
 
 msgid "Getting adb from Google…"
 msgstr "Đang lấy adb từ Google…"
@@ -4046,11 +4047,20 @@ msgstr "Chưa đặt phím trong cài đặt phím tắt của hệ thống"
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Ống kính này không đặt được độ phơi sáng thủ công. Giữ sẽ khóa độ phơi sáng hiện tại."
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "Ống kính này không lấy nét thủ công được. Giữ sẽ khóa tiêu điểm hiện tại."
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "Ống kính này không đặt được cân bằng trắng thủ công. Giữ sẽ khóa cân bằng trắng hiện tại."
@@ -4628,16 +4638,7 @@ msgstr "Theo thời gian"
 msgid "Overdrive"
 msgstr ""
 
-msgid "Overdrive doesn't have this rate"
-msgstr ""
-
-msgid "Overdrive only works with Light."
-msgstr ""
-
-msgid "Overdrive sets this itself. Turn it off to use your own setting again."
-msgstr ""
-
-msgid "Overdrive turned off"
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
 msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
@@ -4865,6 +4866,9 @@ msgstr "Bẫy ảnh đang được kích hoạt trên điện thoại khác. Hã
 
 msgid "Pick"
 msgstr "Chọn"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Chọn Telescope làm camera trong Discord, Zoom hoặc trình duyệt, không chọn OBS Virtual Camera. Ứng dụng đã mở từ trước sẽ thấy Telescope sau khi bạn mở lại ứng dụng đó."
@@ -8019,7 +8023,7 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "Ứng dụng điện thoại truyền phát camera đến máy tính này"
 
-msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
 msgstr ""
 
 msgid "The phone couldn't start its microphone"
@@ -8136,6 +8140,9 @@ msgid "The phone sent data this version can't read. Update both apps to the same
 msgstr "Điện thoại đã gửi dữ liệu mà phiên bản này không thể đọc. Hãy cập nhật cả hai ứng dụng lên cùng một phiên bản."
 
 msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
 msgstr ""
 
 msgid "The phone stopped streaming"
@@ -8705,9 +8712,6 @@ msgstr "Ống kính này không có đèn flash để dùng làm đèn pin"
 msgid "This lens has no optical stabilisation"
 msgstr "Ống kính này không có chống rung quang học"
 
-msgid "This lens has no slow motion mode that's faster than usual"
-msgstr ""
-
 msgid "This lens takes one photo at a time"
 msgstr "Ống kính này chỉ chụp được một ảnh mỗi lần"
 
@@ -8923,9 +8927,6 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "Đèn sợi đốt"
-
-msgid "Turn Overdrive off to use Heavy."
-msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Tắt tất cả các bộ lọc để xem hình ảnh gốc."
@@ -9598,9 +9599,6 @@ msgstr "Trắng"
 
 msgid "White balance"
 msgstr "Cân bằng trắng"
-
-msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
-msgstr ""
 
 msgid "White balance mode"
 msgstr "Chế độ cân bằng trắng"
@@ -10392,6 +10390,10 @@ msgstr "thứ tự sắp xếp di chuyển thẻ thanh ray order arrange move ca
 msgid "out"
 msgstr "ra"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "đã tạm dừng"
 
@@ -10948,6 +10950,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"

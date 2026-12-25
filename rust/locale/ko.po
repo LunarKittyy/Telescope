@@ -60,6 +60,9 @@ msgstr "50 Hz"
 msgid "60 Hz"
 msgstr "60 Hz"
 
+msgid "60 or 120 fps on phones that only give apps 30"
+msgstr ""
+
 msgid "65-point LUT (*.cube)"
 msgstr "65포인트 LUT (*.cube)"
 
@@ -259,6 +262,9 @@ msgstr "보낼 주소"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "모든 프레임을 더하고, 위성이나 노이즈처럼 한 번만 보이는 것은 빼요. 희미한 대상에 좋아요."
+
+msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+msgstr ""
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -590,6 +596,9 @@ msgstr "자동"
 msgid "Automatic adjustments"
 msgstr "자동 조정"
 
+msgid "Automatic at this frame rate: exposure, white balance and focus"
+msgstr ""
+
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
@@ -598,9 +607,6 @@ msgstr "자동은 시스템이 고른 것을 따라요. 시스템이 잘못 고�
 
 msgid "Automatic streaming"
 msgstr "자동 스트리밍"
-
-msgid "Automatic with Overdrive on: exposure, white balance and focus"
-msgstr ""
 
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "자동: 휴대폰이 연결되어 있을 때는 USB, 그렇지 않을 때는 Wi-Fi를 사용해요."
@@ -616,6 +622,10 @@ msgstr "뒤로"
 
 msgid "Back from the graphics card"
 msgstr "그래픽 카드에서 가져오기"
+
+#, python-brace-format
+msgid "Back to {n} fps"
+msgstr ""
 
 msgid "Background"
 msgstr "배경"
@@ -2216,9 +2226,6 @@ msgstr "노출"
 msgid "Exposure bracket"
 msgstr "노출 브라케팅"
 
-msgid "Exposure is automatic with Overdrive on. Hold freezes the current exposure."
-msgstr ""
-
 msgid "Exposure mode"
 msgstr "노출 모드"
 
@@ -2381,9 +2388,6 @@ msgstr "초점 브라케팅"
 
 msgid "Focus distance"
 msgstr "초점 거리"
-
-msgid "Focus is automatic with Overdrive on. Hold freezes the current focus."
-msgstr ""
 
 msgid "Focus is on Manual in the Camera card."
 msgstr "카메라 카드에서 초점이 '수동'으로 설정되어 있어요."
@@ -2571,9 +2575,6 @@ msgstr "자리를 잡으세요. 짧은 카운트다운 후에 복제본을 촬�
 
 msgid "Get set up"
 msgstr "시작하기"
-
-msgid "Get up to 120 fps from the phone's slow motion mode. It probably uses more power, warms the phone up and looks grainier in dim light."
-msgstr ""
 
 msgid "Getting adb from Google…"
 msgstr "Google에서 adb 다운로드 중…"
@@ -4046,11 +4047,20 @@ msgstr "데스크톱 단축키 설정에 키가 지정되지 않음"
 msgid "No longer lens to outline here"
 msgstr ""
 
+msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
+msgstr ""
+
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "이 렌즈는 수동 노출을 지원하지 않아요. 유지를 누르면 현재 노출이 고정돼요."
 
+msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
+msgstr ""
+
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "이 렌즈는 수동 초점을 지원하지 않아요. 유지를 누르면 현재 초점이 고정돼요."
+
+msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "이 렌즈는 수동 화이트 밸런스를 지원하지 않아요. 유지를 누르면 현재 화이트 밸런스가 고정돼요."
@@ -4628,16 +4638,7 @@ msgstr "시간축"
 msgid "Overdrive"
 msgstr ""
 
-msgid "Overdrive doesn't have this rate"
-msgstr ""
-
-msgid "Overdrive only works with Light."
-msgstr ""
-
-msgid "Overdrive sets this itself. Turn it off to use your own setting again."
-msgstr ""
-
-msgid "Overdrive turned off"
+msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
 msgstr ""
 
 msgid "POST sends the text as the request body and GET adds it to the address."
@@ -4865,6 +4866,9 @@ msgstr "다른 휴대폰에서 포토트랩이 감시 중이에요. 영역을 �
 
 msgid "Pick"
 msgstr "선택"
+
+msgid "Pick 30 fps to use Heavy."
+msgstr ""
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Discord, Zoom 또는 브라우저에서 카메라로 OBS Virtual Camera가 아니라 Telescope를 고르세요. 이미 열려 있던 앱은 다시 열면 목록에 나와요."
@@ -8019,7 +8023,7 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr "카메라를 이 컴퓨터로 스트리밍하는 휴대폰 앱"
 
-msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone to use Overdrive again."
+msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
 msgstr ""
 
 msgid "The phone couldn't start its microphone"
@@ -8136,6 +8140,9 @@ msgid "The phone sent data this version can't read. Update both apps to the same
 msgstr "휴대폰에서 이 버전이 읽을 수 없는 데이터를 보냈어요. 두 앱을 모두 동일한 버전으로 업데이트하세요."
 
 msgid "The phone sent too much for one photo. The files that came first are saved."
+msgstr ""
+
+msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
 msgstr ""
 
 msgid "The phone stopped streaming"
@@ -8705,9 +8712,6 @@ msgstr "이 렌즈에는 손전등으로 사용할 플래시가 없어요"
 msgid "This lens has no optical stabilisation"
 msgstr "이 렌즈에는 광학 손떨림 보정이 없어요"
 
-msgid "This lens has no slow motion mode that's faster than usual"
-msgstr ""
-
 msgid "This lens takes one photo at a time"
 msgstr "이 렌즈는 한 번에 한 장만 찍어요"
 
@@ -8923,9 +8927,6 @@ msgstr ""
 
 msgid "Tungsten"
 msgstr "텅스텐"
-
-msgid "Turn Overdrive off to use Heavy."
-msgstr ""
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "모든 필터를 꺼서 필터가 적용되지 않은 화면을 확인해요."
@@ -9598,9 +9599,6 @@ msgstr "흰색"
 
 msgid "White balance"
 msgstr "화이트 밸런스"
-
-msgid "White balance is automatic with Overdrive on. Hold freezes the current white balance."
-msgstr ""
 
 msgid "White balance mode"
 msgstr "화이트 밸런스 모드"
@@ -10392,6 +10390,10 @@ msgstr "순서 정렬 이동 배치 카드 레일 order arrange move cards rails
 msgid "out"
 msgstr "출력"
 
+msgctxt "search"
+msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
+msgstr ""
+
 msgid "paused"
 msgstr "일시 정지됨"
 
@@ -10948,6 +10950,10 @@ msgstr "{n} dBm"
 #, python-brace-format
 msgid "{n} fps"
 msgstr "{n} fps"
+
+#, python-brace-format
+msgid "{n} fps (Overdrive)"
+msgstr ""
 
 #, python-brace-format
 msgid "{n} frame"
