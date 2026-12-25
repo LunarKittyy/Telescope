@@ -5344,8 +5344,8 @@ msgstr "Diulang"
 msgid "Replace"
 msgstr "Ganti"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Ganti layar hijau atau biru di belakang Anda dengan warna atau gambar."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Ganti preset"
@@ -8437,6 +8437,9 @@ msgstr "Ini adalah paket vision, bukan plugin. Paket sedang diperiksa dan diinst
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Ini bukan LUT .cube karena ukurannya tidak ada."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Lensa dan mode ini tidak memiliki pengurangan noise atau penajaman ekstra"
@@ -12416,6 +12419,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "Ganti nama…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Ganti layar hijau atau biru di belakang Anda dengan warna atau gambar."
 
 #~ msgid "Replace layout"
 #~ msgstr "Ganti tata letak"

@@ -5353,8 +5353,8 @@ msgstr "Tekrarlanan"
 msgid "Replace"
 msgstr "Değiştir"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Arkandaki yeşil veya mavi perdeyi bir renkle ya da görüntüyle değiştir."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Ön ayarın üzerine yaz"
@@ -8455,6 +8455,9 @@ msgstr "Bu bir eklenti değil, vision paketidir. Arka planda denetlenip yükleni
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Boyut eksik olduğundan bu bir .cube LUT değil."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Bu lens ve modda ek gürültü azaltma veya keskinleştirme yok"
@@ -12444,6 +12447,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "Yeniden adlandır…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Arkandaki yeşil veya mavi perdeyi bir renkle ya da görüntüyle değiştir."
 
 #~ msgid "Replace layout"
 #~ msgstr "Düzeni değiştir"

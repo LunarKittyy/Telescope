@@ -5344,7 +5344,7 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
 msgstr ""
 
 msgid "Replace preset"
@@ -8413,6 +8413,9 @@ msgid "This is the vision pack, not a plugin. It's being checked and installed i
 msgstr ""
 
 msgid "This isn't a .cube LUT because the size is missing."
+msgstr ""
+
+msgid "This isn't available on macOS yet."
 msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"

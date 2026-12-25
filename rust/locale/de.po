@@ -5353,8 +5353,8 @@ msgstr "Wiederholt"
 msgid "Replace"
 msgstr "Ersetzen"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Einen Green- oder Bluescreen hinter dir durch eine Farbe oder ein Bild ersetzen."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Voreinstellung ersetzen"
@@ -8455,6 +8455,9 @@ msgstr "Dies ist das Vision-Paket, kein Plugin. Es wird im Hintergrund geprüft 
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Dies ist keine .cube-LUT, da die Größenangabe fehlt."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Dieses Objektiv und dieser Modus bieten keine zusätzliche Rauschunterdrückung oder Schärfung"
@@ -12444,6 +12447,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "Umbenennen…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Einen Green- oder Bluescreen hinter dir durch eine Farbe oder ein Bild ersetzen."
 
 #~ msgid "Replace layout"
 #~ msgstr "Layout ersetzen"

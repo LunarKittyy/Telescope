@@ -5353,8 +5353,8 @@ msgstr "दोहराए गए"
 msgid "Replace"
 msgstr "बदलें"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "अपने पीछे की हरी या नीली स्क्रीन की जगह कोई रंग या तस्वीर लगाएं."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "प्रीसेट बदलें"
@@ -8455,6 +8455,9 @@ msgstr "यह विज़न पैक है, प्लगइन नहीं
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "यह .cube LUT नहीं है क्योंकि इसमें साइज़ मौजूद नहीं है."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "इस लेंस और मोड में अतिरिक्त नॉइज़ रिडक्शन या शार्पनेस की सुविधा नहीं है"
@@ -12444,6 +12447,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "नाम बदलें…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "अपने पीछे की हरी या नीली स्क्रीन की जगह कोई रंग या तस्वीर लगाएं."
 
 #~ msgid "Replace layout"
 #~ msgstr "लेआउट बदलें"

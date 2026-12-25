@@ -5362,8 +5362,8 @@ msgstr "Повторено"
 msgid "Replace"
 msgstr "Заменить"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Заменить зеленый или синий фон позади тебя цветом или картинкой."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Заменить пресет"
@@ -8473,6 +8473,9 @@ msgstr "Это пакет Vision, а не плагин. Он проверяет�
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Этот файл не является LUT-таблицей .cube, так как в нем не указан размер."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Для этого объектива и режима нет дополнительного шумоподавления или повышения резкости"
@@ -12472,6 +12475,9 @@ msgstr "∞"
 
 #~ msgid "Rename…"
 #~ msgstr "Переименовать…"
+
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Заменить зеленый или синий фон позади тебя цветом или картинкой."
 
 #~ msgid "Replace layout"
 #~ msgstr "Заменить макет"
