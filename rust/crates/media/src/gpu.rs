@@ -1641,6 +1641,80 @@ impl Gpu {
         self.give_back(used);
         Ok(out)
     }
+
+    /// Like `rgba`, for a picture that may already live on this card: scales it directly in VRAM and reads back only the small RGBA result.
+    /// Returns `None` when the picture isn't held on this card so the caller can land it and use `rgba`.
+    pub fn rgba_picture(&self, frame: &telescope_core::media::PipelineFrame, out_w: u32, out_h: u32) -> Option<Result<Vec<u8>, String>> {
+        if out_w == 0 || out_h == 0 {
+            return Some(Err(format!("can't scale to {out_w}x{out_h}")));
+        }
+        #[cfg(all(target_os = "linux", ffmpeg))]
+        if let Some(res) = self.rgba_later_vaapi(frame, out_w, out_h) {
+            return Some(res);
+        }
+        if let Some(card) = later::on_card(frame).filter(|c| c.paintable(self)) {
+            return Some(self.rgba_held(&card.shown.0, card.shown.1, out_w, out_h));
+        }
+        #[cfg(all(target_os = "linux", ffmpeg))]
+        if let Some(packed) = frame.picture().and_then(|p| p.as_any().downcast_ref::<pack::Packed>()).filter(|p| p.paintable(self)) {
+            return Some(match packed.planes() {
+                Ok(planes) => self.rgba_held(&Shown::Planes(planes, false), packed.size(), out_w, out_h),
+                Err(e) => Err(e),
+            });
+        }
+        None
+    }
+
+    /// Scales an untouched VA-API `LaterFrame` straight from its NV12 DMA-BUF into `out_w x out_h` RGBA without triggering full-resolution I420 plane conversion.
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    fn rgba_later_vaapi(&self, frame: &telescope_core::media::PipelineFrame, out_w: u32, out_h: u32) -> Option<Result<Vec<u8>, String>> {
+        let later = frame.picture()?.as_any().downcast_ref::<LaterFrame>()?;
+        let raw = later.waiting()?;
+        let (source, way) = unturned(raw.surface()?);
+        if way.bits() != 0 {
+            return None;
+        }
+        let surface = source.as_any().downcast_ref::<crate::vaapi_import::Surface>()?;
+        if !surface.importable() {
+            return None;
+        }
+        let planes = surface.import(&self.device, &self.import_capabilities).ok()?;
+        let (w, h) = (raw.width, raw.height);
+        let res = (|| -> Result<Vec<u8>, String> {
+            self.card_ok()?;
+            let mut enc = self.device.create_command_encoder(&Default::default());
+            let views = [planes[0].create_view(&Default::default()), planes[1].create_view(&Default::default()), self.blank.clone()];
+            let target = self.texture(out_w, out_h, WORK);
+            let taps = w.div_ceil(out_w).max(h.div_ceil(out_h)).clamp(1, 8);
+            self.convert_pass_encoded(&mut enc, &views, Mode::Nv12, &target, taps, (w, h), false, surface.colour());
+            transfers::preview_down();
+            let got = self.download_until(Work { enc, decoders: vec![(source.clone(), planes)] }, &[&target], &[4], &|| false);
+            self.give_back(vec![target]);
+            got.map(|(out, _)| out)
+        })();
+        Some(res)
+    }
+
+    fn rgba_held(&self, picture: &Shown, (width, height): (u32, u32), out_w: u32, out_h: u32) -> Result<Vec<u8>, String> {
+        self.card_ok()?;
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        let target = self.texture(out_w, out_h, WORK);
+        let taps = width.div_ceil(out_w).max(height.div_ceil(out_h)).clamp(1, 8);
+        match picture {
+            Shown::Rgba(tex) => {
+                let views = [tex.create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
+                self.convert_pass(&mut enc, &views, Mode::Rgba, &target, taps, (width, height));
+            }
+            Shown::Planes(planes, block_chroma) => {
+                let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
+                self.convert_pass_with(&mut enc, &views, Mode::I420, &target, taps, (width, height), *block_chroma);
+            }
+        }
+        transfers::preview_down();
+        let out = self.download(enc, &[&target], &[4])?;
+        self.give_back(vec![target]);
+        Ok(out)
+    }
 }
 
 /// Whether a decoder's picture is one this build imports onto the card (VA-API on Linux, D3D11VA on Windows).
@@ -2703,6 +2777,19 @@ mod tests {
 
     /// 0.2 on the first frame, then the last frame's red and 0.2 more.
     const COUNTS: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { if has_previous() { return vec4<f32>(previous(uv).r + 0.2, 0.0, 0.0, 1.0); } return vec4<f32>(0.2, 0.0, 0.0, 1.0); }";
+
+    #[test]
+    fn rgba_picture_matches_landed_rgba() {
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        let frame = yuv_frame(160, 90, |x, y| 40 + ((x * 3 + y * 5) % 180) as u8, 96, 164);
+        let held = gpu.lift(&frame).unwrap();
+        let card = CardFrame::new(gpu.clone(), held, frame.clone(), LandingFailure::LastGood, Arc::new(AtomicBool::new(false)), None);
+        let picture = telescope_core::media::PipelineFrame::new(frame.clone(), Some(Arc::new(card)));
+        let direct = gpu.rgba_picture(&picture, 40, 22).expect("held on this card").unwrap();
+        let landed = gpu.rgba(&picture.land(), 40, 22).unwrap();
+        assert_eq!(direct.len(), 40 * 22 * 4);
+        assert!(direct.iter().zip(&landed).all(|(&a, &b)| a.abs_diff(b) <= 2), "direct VRAM downscale matches landed RGBA within YUV roundtrip tolerance");
+    }
 
     #[test]
     fn a_step_that_asks_gets_what_it_drew_for_the_last_frame_until_the_size_or_the_time_changes() {

@@ -291,6 +291,37 @@ pub struct PersonFinder {
     person: Plane,
     /// Which pixels between four lines are all person, all room or in between, in runs along each row of them.
     runs: Vec<Vec<Run>>,
+    /// Reusable plane buffers for `fit` and `colours_beside` so steady-state frames allocate nothing there.
+    scratch: FitScratch,
+}
+
+#[derive(Default)]
+struct FitScratch {
+    guide_own: [Plane; 3],
+    guide_means: [Plane; 3],
+    guide_inverse: [Plane; 6],
+    lines_of: [Plane; 4],
+    lines_explained: Plane,
+    first: Plane,
+    m: Plane,
+    soft: Plane,
+    inner: Plane,
+    outer: Plane,
+    share: Plane,
+    with: [Plane; 3],
+    varies: Plane,
+    level: Plane,
+    tmp_explained: Plane,
+    mended_own: Plane,
+    fourth_a: Plane,
+    fourth_b: Plane,
+}
+
+#[inline]
+fn ensure_len(v: &mut Plane, n: usize) {
+    if v.len() != n {
+        v.resize(n, 0.0);
+    }
 }
 
 /// What can be in a gap between lines.
@@ -647,55 +678,109 @@ impl PersonFinder {
     /// Puts the mask right by the picture's own edges, and leaves what the edge is drawn from at full size. With `less` that's one round.
     fn fit(&mut self, cut: &PersonCut, less: bool) {
         let w = self.grid().0;
-        let guide = Guide::new(&self.now.0, w);
-        let first = self.person.clone();
+        let n = self.person.len();
+        let s = &mut self.scratch;
+        guide_prepare(&self.now.0, w, &mut s.guide_own, &mut s.guide_means, &mut s.guide_inverse);
+        ensure_len(&mut s.first, n);
+        s.first.copy_from_slice(&self.person);
         for _ in 0..if less { ROUNDS.min(1) } else { ROUNDS } {
-            let lines = guide.fitted(&self.person, w);
-            guide.put_right(&mut self.person, &lines, w);
-        }
-        mended(&mut self.person, &first, w);
-        let m = pulled_in(&self.person, w, cut.pull_in);
-        let lines = guide.fitted(&m, w);
-        let soft = (cut.soft > 0.0).then(|| mean(&mean(&m, w), w));
-        let steep = 1.0 / (cut.ramp.1 - cut.ramp.0);
-        let (inner, outer) = range_near(&m, w);
-        self.colours_beside(&inner);
-        self.edges.clear();
-        self.edges.extend((0..m.len()).map(|i| {
-            // Away from the mask's own edge a bright or dark thing in the room would pass for a bit of the person
-            let edge = if outer[i] <= 0.05 || inner[i] >= 0.95 {
-                let all = f32::from(u8::from(inner[i] >= 0.5));
-                [0.0, 0.0, 0.0, all, 1.0, all]
-            } else {
-                let [y, u, v, _] = lines.of.each_ref().map(|l| l[i] * steep);
-                // What the line misses of the mask at this size, it misses at any
-                let level = m[i] - (0..3).map(|k| lines.of[k][i] * guide.own[k][i]).sum::<f32>();
-                [y, u * COLOUR, v * COLOUR, (level - cut.ramp.0) * steep, smooth(lines.explained[i], EXPLAINS_EDGE), m[i]]
-            };
-            match &soft {
-                None => edge,
-                Some(soft) => softened(edge, soft[i], cut.soft),
+            guide_fitted(
+                &s.guide_own, &s.guide_means, &s.guide_inverse, &self.person, w,
+                &mut s.share, &mut s.with, &mut s.varies, &mut s.level, &mut s.tmp_explained,
+                &mut s.lines_of, &mut s.lines_explained,
+            );
+            range_near_into(&self.person, w, &mut s.inner, &mut s.outer);
+            by_lines_slices(&s.guide_own, &s.lines_of, &s.lines_explained, &mut self.person);
+            for ((m, inner), outer) in self.person.iter_mut().zip(&s.inner).zip(&s.outer) {
+                *m = if *outer <= 0.05 { 0.0 } else if *inner >= 0.95 { 1.0 } else { *m };
             }
-        }));
+        }
+        mended_into(&mut self.person, &s.first, w, &mut s.mended_own);
+        pulled_in_into(&self.person, w, cut.pull_in, &mut s.m, &mut s.share, &mut s.level);
+        guide_fitted(
+            &s.guide_own, &s.guide_means, &s.guide_inverse, &s.m, w,
+            &mut s.share, &mut s.with, &mut s.varies, &mut s.level, &mut s.tmp_explained,
+            &mut s.lines_of, &mut s.lines_explained,
+        );
+        let has_soft = cut.soft > 0.0;
+        if has_soft {
+            ensure_len(&mut s.mended_own, n);
+            ensure_len(&mut s.soft, n);
+            mean_into(&s.m, w, &mut s.mended_own);
+            mean_into(&s.mended_own, w, &mut s.soft);
+        }
+        range_near_into(&s.m, w, &mut s.inner, &mut s.outer);
+        self.colours_beside_in_scratch();
+        let s = &self.scratch;
+        let steep = 1.0 / (cut.ramp.1 - cut.ramp.0);
+        self.edges.resize(n, [0.0; 6]);
+        let soft_slice = has_soft.then_some(s.soft.as_slice());
+        build_edges(
+            EdgeInput {
+                outer: &s.outer,
+                inner: &s.inner,
+                m: &s.m,
+                lines_of: s.lines_of.each_ref().map(Vec::as_slice),
+                explained: &s.lines_explained,
+                own: s.guide_own.each_ref().map(Vec::as_slice),
+                soft: soft_slice,
+                ramp0: cut.ramp.0,
+                steep,
+                soft_by: cut.soft,
+            },
+            &mut self.edges,
+        );
     }
 
-    /// The wall's colour carried in under the edge and the person's carried out over it.
-    fn colours_beside(&mut self, inner: &[f32]) {
+    /// The wall's colour carried in under the edge and the person's carried out over it, reusing dead `FitScratch` planes.
+    fn colours_beside_in_scratch(&mut self) {
         let w = self.grid().0;
-        let (_, outer) = range_near(&self.person, w);
-        let small = self.now.0.each_ref().map(|p| {
-            let mut own = vec![0.0; p.len()];
-            floats(p, &mut own);
-            own
-        });
-        let outside: Plane = outer.iter().map(|m| (1.0 - m * 20.0).max(0.0)).collect();
-        let (wall, known) = carried(&small, outside, w);
-        let (mut person, found) = carried(&small, inner.iter().map(|m| (m * 20.0 - 19.0).max(0.0)).collect(), w);
+        let n = self.person.len();
+        let s = &mut self.scratch;
+        // guide_means, guide_inverse, first, share, with, varies, level, tmp_explained are dead after final guide_fitted
+        let [inv0, inv1, inv2, inv3, inv4, inv5] = &mut s.guide_inverse;
+        let mut small = [inv0, inv1, inv2];
+        let mut wall = [inv3, inv4, inv5];
+        let [p0, p1, p2] = &mut s.guide_means;
+        let mut person = [p0, p1, p2];
+        let [carry_own, carry_far, outer_person] = &mut s.with;
+        range_near_into(&self.person, w, &mut s.share, outer_person);
+        for (dst, src) in small.iter_mut().zip(&self.now.0) {
+            ensure_len(dst, n);
+            floats(src, dst);
+        }
+        ensure_len(&mut s.first, n);
+        for (o, m) in s.first.iter_mut().zip(outer_person.iter()) {
+            *o = (1.0 - m * 20.0).max(0.0);
+        }
+        carried_into(
+            [small[0].as_slice(), small[1].as_slice(), small[2].as_slice()],
+            &s.first, w,
+            wall.each_mut().map(|p| &mut **p), &mut s.varies,
+            &mut s.share, &mut s.level, carry_own, carry_far, &mut s.fourth_a, &mut s.fourth_b,
+        );
+        for (o, m) in s.first.iter_mut().zip(s.inner.iter()) {
+            *o = (m * 20.0 - 19.0).max(0.0);
+        }
+        carried_into(
+            [small[0].as_slice(), small[1].as_slice(), small[2].as_slice()],
+            &s.first, w,
+            person.each_mut().map(|p| &mut **p), &mut s.tmp_explained,
+            &mut s.share, &mut s.level, carry_own, carry_far, &mut s.fourth_a, &mut s.fourth_b,
+        );
         // Nobody sure anywhere near: the picture's own colour, which changes nothing
-        person.iter_mut().zip(&small).for_each(|(p, own)| p.iter_mut().zip(own).zip(&found).filter(|(_, found)| **found < 0.05).for_each(|((p, own), _)| *p = *own));
-        for (colours, (wall, person)) in self.colours.iter_mut().zip(wall.iter().zip(&person)) {
-            colours.clear();
-            colours.extend(wall.iter().zip(person).zip(&known).map(|((wall, person), known)| [*wall, *person, *known]));
+        for (p, own) in person.iter_mut().zip(small.iter()) {
+            for ((p, own), found) in p.iter_mut().zip(own.iter()).zip(&s.tmp_explained) {
+                if *found < 0.05 {
+                    *p = *own;
+                }
+            }
+        }
+        for (colours, (w_plane, p_plane)) in self.colours.iter_mut().zip(wall.iter().zip(person.iter())) {
+            colours.resize(n, [0.0; 3]);
+            for (o, ((w_v, p_v), k_v)) in colours.iter_mut().zip(w_plane.iter().zip(p_plane.iter()).zip(&s.varies)) {
+                *o = [*w_v, *p_v, *k_v];
+            }
         }
     }
 
@@ -946,30 +1031,50 @@ fn shares_of(sure: &[u8]) -> Plane {
     sure.iter().map(|v| f32::from(*v) / 255.0).collect()
 }
 
-/// The small picture's colours where `known` is over 0 carried to where it isn't, from the five by five around and where that has nothing from five by five blocks of four by four, and how far that got.
-fn carried<const N: usize>(of: &[Plane; N], known: Plane, w: usize) -> ([Plane; N], Plane) {
-    let h = known.len() / w;
-    let known_far = scaled_up(&five(&fourth(&known, w), w / 4), w, h);
-    let near = five(&known, w);
-    let mut all = vec![0.0; known.len()];
-    let carried = of.each_ref().map(|p| {
-        let own: Plane = p.iter().zip(&known).map(|(v, k)| v * k).collect();
-        let mut out = five(&own, w);
-        joined(&mut out, &near, &scaled_up(&five(&fourth(&own, w), w / 4), w, h), &known_far, &mut all);
-        out
-    });
-    (carried, all)
+/// The small picture's colours where `known` is over 0 carried to where it isn't, writing into preallocated planes.
+#[allow(clippy::too_many_arguments)]
+fn carried_into<const N: usize>(
+    of: [&[f32]; N],
+    known: &[f32],
+    w: usize,
+    out: [&mut Plane; N],
+    all: &mut Plane,
+    known_far: &mut Plane,
+    near: &mut Plane,
+    own: &mut Plane,
+    far: &mut Plane,
+    fourth_a: &mut Plane,
+    fourth_b: &mut Plane,
+) {
+    let n = known.len();
+    let h = n / w;
+    fourth_into(known, w, fourth_a);
+    five_into(fourth_a, w / 4, fourth_b);
+    scaled_up_into(fourth_b, w, h, known_far);
+    five_into(known, w, near);
+    ensure_len(all, n);
+    ensure_len(own, n);
+    for (p, dst) in of.into_iter().zip(out) {
+        for ((o, v), k) in own.iter_mut().zip(p).zip(known) {
+            *o = v * k;
+        }
+        five_into(own, w, dst);
+        fourth_into(own, w, fourth_a);
+        five_into(fourth_a, w / 4, fourth_b);
+        scaled_up_into(fourth_b, w, h, far);
+        joined(dst, near, far, known_far, all);
+    }
 }
 
 avx2_too! {
-    /// A picture of the four by four blocks at the small picture's size again.
-    fn scaled_up(blocks: &[f32], w: usize, h: usize) -> Plane {
+    /// A picture of the four by four blocks at the small picture's size again, into `out`.
+    fn scaled_up_slice(blocks: &[f32], w: usize, h: usize, out: &mut [f32]) {
         // How far the four pixels between the middles of two blocks are along
         const ALONG: [f32; 4] = [0.125, 0.375, 0.625, 0.875];
         let (bw, bh) = (w / 4, h / 4);
         // A row of blocks with its ends again, and its pixels from two before the picture to two after it
-        let (mut row, mut line) = (vec![0.0f32; bw + 2], vec![0.0f32; w + 4]);
-        let mut out = vec![0.0f32; w * h];
+        let (mut row, mut line) = ([0.0f32; WIDTH / 4 + 2], [0.0f32; WIDTH + 4]);
+        let (row, line) = (&mut row[..bw + 2], &mut line[..w + 4]);
         for (y, out) in out.chunks_exact_mut(w).enumerate() {
             let (at, down) = ((y + 2) / 4, ALONG[(y + 2) % 4]);
             let [above, below] = [at.saturating_sub(1), at.min(bh - 1)].map(|r| &blocks[r * bw..][..bw]);
@@ -984,8 +1089,19 @@ avx2_too! {
             }
             out.copy_from_slice(&line[2..w + 2]);
         }
-        out
     }
+}
+
+fn scaled_up_into(blocks: &[f32], w: usize, h: usize, out: &mut Plane) {
+    ensure_len(out, w * h);
+    scaled_up_slice(blocks, w, h, out);
+}
+
+#[cfg(test)]
+fn scaled_up(blocks: &[f32], w: usize, h: usize) -> Plane {
+    let mut out = Vec::new();
+    scaled_up_into(blocks, w, h, &mut out);
+    out
 }
 
 avx2_too! {
@@ -1003,10 +1119,10 @@ avx2_too! {
 }
 
 avx2_too! {
-    /// The mean of every block of four by four pixels.
-    fn fourth(of: &[f32], w: usize) -> Plane {
-        let mut out = vec![0.0f32; of.len() / 16];
-        let mut sums = vec![0.0f32; w];
+    /// The mean of every block of four by four pixels, into `out`.
+    fn fourth_slice(of: &[f32], w: usize, out: &mut [f32]) {
+        let mut sums = [0.0f32; WIDTH];
+        let sums = &mut sums[..w];
         for (line, four) in out.chunks_exact_mut(w / 4).zip(of.chunks_exact(4 * w)) {
             let [a, b, c, d] = [0, 1, 2, 3].map(|r| &four[r * w..][..w]);
             for i in 0..w {
@@ -1016,48 +1132,88 @@ avx2_too! {
                 *o = (s[0] + s[1] + s[2] + s[3]) / 16.0;
             }
         }
-        out
     }
 }
 
+fn fourth_into(of: &[f32], w: usize, out: &mut Plane) {
+    ensure_len(out, of.len() / 16);
+    fourth_slice(of, w, out);
+}
+
+#[cfg(test)]
+fn fourth(of: &[f32], w: usize) -> Plane {
+    let mut out = Vec::new();
+    fourth_into(of, w, &mut out);
+    out
+}
+
 avx2_too! {
-    /// The mean of the five by five pixels around each one, the picture's last ones again past its edge.
-    fn five(of: &[f32], w: usize) -> Plane {
+    /// The mean of the five by five pixels around each one, the picture's last ones again past its edge, into `out`.
+    /// Uses a 5-row sliding ring on the stack (fitting L1 cache, avoiding any full-plane scratch allocation).
+    fn five_slice(of: &[f32], w: usize, out: &mut [f32]) {
         let h = of.len() / w;
-        let mut wide = vec![0.0f32; w + 4];
-        let mut across = vec![0.0f32; of.len()];
-        for (line, own) in across.chunks_exact_mut(w).zip(of.chunks_exact(w)) {
-            wide[2..w + 2].copy_from_slice(own);
-            wide[..2].fill(own[0]);
-            wide[w + 2..].fill(own[w - 1]);
-            let (a, b, c, d, e) = (&wide[..w], &wide[1..][..w], &wide[2..][..w], &wide[3..][..w], &wide[4..][..w]);
-            for i in 0..w {
-                line[i] = (a[i] + b[i] + c[i] + d[i] + e[i]) / 25.0;
+        let mut wide = [0.0f32; WIDTH + 4];
+        let mut ring = [[0.0f32; WIDTH]; 5];
+        let mut last_from = usize::MAX;
+        for at in 0..h + 4 {
+            let from = at.saturating_sub(2).min(h - 1);
+            if from == last_from {
+                let prev = (at - 1) % 5;
+                let cur = at % 5;
+                // Copy the cached horizontal mean instead of recomputing repeated border rows
+                let src = ring[prev];
+                ring[cur][..w].copy_from_slice(&src[..w]);
+            } else {
+                last_from = from;
+                let row = &mut ring[at % 5][..w];
+                let own = &of[from * w..][..w];
+                wide[2..w + 2].copy_from_slice(own);
+                wide[0] = own[0];
+                wide[1] = own[0];
+                wide[w + 2] = own[w - 1];
+                wide[w + 3] = own[w - 1];
+                let (a, b, c, d, e) = (&wide[..w], &wide[1..w + 1], &wide[2..w + 2], &wide[3..w + 3], &wide[4..w + 4]);
+                for i in 0..w {
+                    row[i] = (a[i] + b[i] + c[i] + d[i] + e[i]) * (1.0 / 25.0);
+                }
+            }
+            if at >= 4 {
+                let [r0, r1, r2, r3, r4] = ring.each_ref().map(|r| &r[..w]);
+                let line = &mut out[(at - 4) * w..][..w];
+                for i in 0..w {
+                    line[i] = r0[i] + r1[i] + r2[i] + r3[i] + r4[i];
+                }
             }
         }
-        let mut out = vec![0.0f32; of.len()];
-        for (y, line) in out.chunks_exact_mut(w).enumerate() {
-            let [a, b, c, d, e] = [0, 1, 2, 3, 4].map(|k| &across[(y + k).saturating_sub(2).min(h - 1) * w..][..w]);
-            for i in 0..w {
-                line[i] = a[i] + b[i] + c[i] + d[i] + e[i];
-            }
-        }
-        out
     }
+}
+
+fn five_into(of: &[f32], w: usize, out: &mut Plane) {
+    ensure_len(out, of.len());
+    five_slice(of, w, out);
+}
+
+#[cfg(test)]
+fn five(of: &[f32], w: usize) -> Plane {
+    let mut out = Vec::new();
+    five_into(of, w, &mut out);
+    out
 }
 
 avx2_too! {
     /// Gives back what the picture's edges took of the first mask where there's person left on all four sides within SIDES: a highlight in the wall's colour, not room.
-    fn mended(mask: &mut [f32], first: &[f32], w: usize) {
+    fn mended_with(mask: &mut [f32], first: &[f32], w: usize, own: &[f32]) {
         let more = |a: f32, b: f32| if a > b { a } else { b };
         let less = |a: f32, b: f32| if a < b { a } else { b };
         let h = mask.len() / w;
-        let own = mask.to_vec();
-        let mut sides = [(); 4].map(|()| vec![0.0f32; w]);
+        let mut sides = [[0.0f32; WIDTH]; 4];
         for (y, line) in mask.chunks_exact_mut(w).enumerate() {
-            sides.iter_mut().for_each(|s| s.fill(0.0));
+            for s in &mut sides {
+                s[..w].fill(0.0);
+            }
             let row = &own[y * w..][..w];
             let [left, right, above, below] = &mut sides;
+            let (left, right, above, below) = (&mut left[..w], &mut right[..w], &mut above[..w], &mut below[..w]);
             for by in 1..=SIDES {
                 left[by..].iter_mut().zip(row).for_each(|(o, v)| *o = more(*o, *v));
                 right.iter_mut().zip(&row[by..]).for_each(|(o, v)| *o = more(*o, *v));
@@ -1075,12 +1231,26 @@ avx2_too! {
     }
 }
 
+fn mended_into(mask: &mut [f32], first: &[f32], w: usize, own: &mut Plane) {
+    ensure_len(own, mask.len());
+    own.copy_from_slice(mask);
+    mended_with(mask, first, w, own);
+}
+
+#[cfg(test)]
+fn mended(mask: &mut [f32], first: &[f32], w: usize) {
+    let mut own = Vec::new();
+    mended_into(mask, first, w, &mut own);
+}
+
 /// How much is left of the outline and the inside, which are sharp of their own, on the way to the plain soft mask.
+#[inline(always)]
 fn sharpness(soft: f32) -> f32 {
     (1.0 - 4.0 * soft).max(0.0)
 }
 
 /// What an edge is drawn from, on its way to the plain soft mask by `by`.
+#[inline(always)]
 fn softened([y, u, v, level, trust, mask]: [f32; 6], soft: f32, by: f32) -> [f32; 6] {
     let [y, u, v, level] = [y, u, v, level].map(|l| l * (1.0 - by));
     let sharp = sharpness(by);
@@ -1088,49 +1258,114 @@ fn softened([y, u, v, level, trust, mask]: [f32; 6], soft: f32, by: f32) -> [f32
     [y, u, v, level + soft * by, 1.0 - (1.0 - trust) * sharp, kept + (mask - kept) * sharp]
 }
 
-/// The small picture ready for the guided filter: around every pixel a mask becomes one line of the picture's Y, U and V.
-struct Guide {
-    own: [Plane; 3],
-    means: [Plane; 3],
-    /// The inverse of how the three vary together: its six different numbers, row by row.
-    inverse: [Plane; 6],
+struct EdgeInput<'a> {
+    outer: &'a [f32],
+    inner: &'a [f32],
+    m: &'a [f32],
+    lines_of: [&'a [f32]; 4],
+    explained: &'a [f32],
+    own: [&'a [f32]; 3],
+    soft: Option<&'a [f32]>,
+    ramp0: f32,
+    steep: f32,
+    soft_by: f32,
 }
 
-/// A mask as lines of the picture's Y, U and V and an offset, and how much of the mask they explain, 0 to 1.
-struct Lines {
-    of: [Plane; 4],
-    explained: Plane,
-}
-
-impl Guide {
-    fn new(small: &[Vec<u8>; 3], w: usize) -> Guide {
-        let own = [(0, 1.0), (1, COLOUR), (2, COLOUR)].map(|(i, by)| small[i].iter().map(|p| f32::from(*p) * by / 255.0).collect::<Plane>());
-        let means = own.each_ref().map(|p| mean(p, w));
-        let mut inverse = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].map(|(a, b)| mean_of(&own[a], &own[b], w));
-        inverted(&mut inverse, &means);
-        Guide { own, means, inverse }
-    }
-
-    fn fitted(&self, mask: &[f32], w: usize) -> Lines {
-        let share = mean(mask, w);
-        let mut with = self.own.each_ref().map(|p| mean_of(p, mask, w));
-        let mut varies = mean_of(mask, mask, w);
-        let (mut level, mut explained) = (vec![0.0; mask.len()], vec![0.0; mask.len()]);
-        sloped(self, &share, &mut with, &mut level, &mut explained, &mut varies);
-        let [y, u, v] = with;
-        let (mut explained, varies) = (mean(&explained, w), mean(&varies, w));
-        explained.iter_mut().zip(&varies).for_each(|(e, v)| *e /= v.max(1e-4));
-        Lines { of: [y, u, v, level].map(|l| mean(&l, w)), explained }
-    }
-
-    /// The mask by the lines' word where they explain it, but only along its own edge.
-    fn put_right(&self, mask: &mut Plane, lines: &Lines, w: usize) {
-        let (inner, outer) = range_near(mask, w);
-        by_lines(self, lines, mask);
-        for ((m, inner), outer) in mask.iter_mut().zip(&inner).zip(&outer) {
-            *m = if *outer <= 0.05 { 0.0 } else if *inner >= 0.95 { 1.0 } else { *m };
+avx2_too! {
+    /// Builds `edges` from the fitted colour lines and near-edge bounds in one vectorizable pass.
+    fn build_edges(input: EdgeInput<'_>, out: &mut [[f32; 6]]) {
+        let n = input.m.len();
+        let (outer, inner, m, explained) = (&input.outer[..n], &input.inner[..n], &input.m[..n], &input.explained[..n]);
+        let [ly, lu, lv, _] = input.lines_of.map(|l| &l[..n]);
+        let [oy, ou, ov] = input.own.map(|l| &l[..n]);
+        let (ramp0, steep, soft_by) = (input.ramp0, input.steep, input.soft_by);
+        let out = &mut out[..n];
+        if let Some(soft) = input.soft {
+            let soft = &soft[..n];
+            for i in 0..n {
+                let edge = if outer[i] <= 0.05 || inner[i] >= 0.95 {
+                    let all = f32::from(u8::from(inner[i] >= 0.5));
+                    [0.0, 0.0, 0.0, all, 1.0, all]
+                } else {
+                    let level = m[i] - (ly[i] * oy[i] + lu[i] * ou[i] + lv[i] * ov[i]);
+                    [ly[i] * steep, lu[i] * steep * COLOUR, lv[i] * steep * COLOUR, (level - ramp0) * steep, smooth(explained[i], EXPLAINS_EDGE), m[i]]
+                };
+                out[i] = softened(edge, soft[i], soft_by);
+            }
+        } else {
+            for i in 0..n {
+                out[i] = if outer[i] <= 0.05 || inner[i] >= 0.95 {
+                    let all = f32::from(u8::from(inner[i] >= 0.5));
+                    [0.0, 0.0, 0.0, all, 1.0, all]
+                } else {
+                    let level = m[i] - (ly[i] * oy[i] + lu[i] * ou[i] + lv[i] * ov[i]);
+                    [ly[i] * steep, lu[i] * steep * COLOUR, lv[i] * steep * COLOUR, (level - ramp0) * steep, smooth(explained[i], EXPLAINS_EDGE), m[i]]
+                };
+            }
         }
     }
+}
+
+fn guide_prepare(small: &[Vec<u8>; 3], w: usize, own: &mut [Plane; 3], means: &mut [Plane; 3], inverse: &mut [Plane; 6]) {
+    let n = small[0].len();
+    for ((dst, src), by) in own.iter_mut().zip(small).zip([1.0, COLOUR, COLOUR]) {
+        ensure_len(dst, n);
+        let scale = by / 255.0;
+        for (o, &p) in dst.iter_mut().zip(src) {
+            *o = f32::from(p) * scale;
+        }
+    }
+    for (dst, src) in means.iter_mut().zip(own.iter()) {
+        ensure_len(dst, n);
+        mean_into(src, w, dst);
+    }
+    for (dst, (a, b)) in inverse.iter_mut().zip([(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)]) {
+        ensure_len(dst, n);
+        mean_of_into(&own[a], &own[b], w, dst);
+    }
+    inverted(inverse, means);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn guide_fitted(
+    own: &[Plane; 3],
+    means: &[Plane; 3],
+    inverse: &[Plane; 6],
+    mask: &[f32],
+    w: usize,
+    share: &mut Plane,
+    with: &mut [Plane; 3],
+    varies: &mut Plane,
+    level: &mut Plane,
+    tmp_explained: &mut Plane,
+    lines_of: &mut [Plane; 4],
+    lines_explained: &mut Plane,
+) {
+    let n = mask.len();
+    ensure_len(share, n);
+    mean_into(mask, w, share);
+    for (dst, src) in with.iter_mut().zip(own) {
+        ensure_len(dst, n);
+        mean_of_into(src, mask, w, dst);
+    }
+    ensure_len(varies, n);
+    mean_of_into(mask, mask, w, varies);
+    ensure_len(level, n);
+    ensure_len(tmp_explained, n);
+    sloped_slices(inverse, means, share, with, level, tmp_explained, varies);
+    ensure_len(lines_explained, n);
+    mean_into(tmp_explained, w, lines_explained);
+    // `share` is dead after `sloped_slices`; reuse it for `mean(varies)`
+    mean_into(varies, w, share);
+    for (e, v) in lines_explained.iter_mut().zip(share.iter()) {
+        *e /= v.max(1e-4);
+    }
+    for (dst, src) in lines_of[..3].iter_mut().zip(with.iter()) {
+        ensure_len(dst, n);
+        mean_into(src, w, dst);
+    }
+    ensure_len(&mut lines_of[3], n);
+    mean_into(level, w, &mut lines_of[3]);
 }
 
 avx2_too! {
@@ -1152,10 +1387,10 @@ avx2_too! {
 
 avx2_too! {
     /// The lines from the means: `with` goes in as those of the mask times each colour and comes out as the slopes, `varies` as that of the mask's square and comes out as how much it varies.
-    fn sloped(guide: &Guide, share: &[f32], with: &mut [Plane; 3], level: &mut [f32], explained: &mut [f32], varies: &mut [f32]) {
+    fn sloped_slices(inverse: &[Plane; 6], means: &[Plane; 3], share: &[f32], with: &mut [Plane; 3], level: &mut [f32], explained: &mut [f32], varies: &mut [f32]) {
         let n = share.len();
-        let [a, b, c, d, e, f] = guide.inverse.each_ref().map(|p| &p[..n]);
-        let [y, u, v] = guide.means.each_ref().map(|p| &p[..n]);
+        let [a, b, c, d, e, f] = inverse.each_ref().map(|p| &p[..n]);
+        let [y, u, v] = means.each_ref().map(|p| &p[..n]);
         let [sy, su, sv] = with.each_mut().map(|p| &mut p[..n]);
         let (share, level, explained, varies) = (&share[..n], &mut level[..n], &mut explained[..n], &mut varies[..n]);
         for i in 0..n {
@@ -1169,11 +1404,11 @@ avx2_too! {
 }
 
 avx2_too! {
-    fn by_lines(guide: &Guide, lines: &Lines, mask: &mut [f32]) {
+    fn by_lines_slices(own: &[Plane; 3], lines_of: &[Plane; 4], explained: &[f32], mask: &mut [f32]) {
         let n = mask.len();
-        let [y, u, v] = guide.own.each_ref().map(|p| &p[..n]);
-        let [a, b, c, d] = lines.of.each_ref().map(|p| &p[..n]);
-        let (explained, mask) = (&lines.explained[..n], &mut mask[..n]);
+        let [y, u, v] = own.each_ref().map(|p| &p[..n]);
+        let [a, b, c, d] = lines_of.each_ref().map(|p| &p[..n]);
+        let (explained, mask) = (&explained[..n], &mut mask[..n]);
         for i in 0..n {
             let said = ((a[i] * y[i] + b[i] * u[i] + c[i] * v[i] + d[i] - PUT_RIGHT.0) / (PUT_RIGHT.1 - PUT_RIGHT.0)).clamp(0.0, 1.0);
             mask[i] += (said - mask[i]) * smooth(explained[i], EXPLAINS_MASK);
@@ -1189,10 +1424,10 @@ avx2_too! {
 }
 
 avx2_too! {
-    /// The least and the most of each pixel and the eight around it.
-    fn range_near(mask: &[f32], w: usize) -> (Plane, Plane) {
-        let (mut least, mut most) = (vec![0.0f32; mask.len()], vec![0.0f32; mask.len()]);
-        let (mut low, mut high) = (vec![0.0f32; w + 2], vec![0.0f32; w + 2]);
+    /// The least and the most of each pixel and the eight around it, into `least` and `most`.
+    fn range_near_slices(mask: &[f32], w: usize, least: &mut [f32], most: &mut [f32]) {
+        let (mut low, mut high) = ([0.0f32; WIDTH + 2], [0.0f32; WIDTH + 2]);
+        let (low, high) = (&mut low[..w + 2], &mut high[..w + 2]);
         let less = |a: f32, b: f32| if a < b { a } else { b };
         let more = |a: f32, b: f32| if a > b { a } else { b };
         let last = mask.len() / w - 1;
@@ -1202,62 +1437,192 @@ avx2_too! {
                 (*l, *h) = (less(less(*a, *b), *c), more(more(*a, *b), *c));
             }
             (low[0], low[w + 1], high[0], high[w + 1]) = (low[1], low[w], high[1], high[w]);
-            for ((o, a), (b, c)) in least.iter_mut().zip(&low).zip(low[1..].iter().zip(&low[2..])) {
+            for ((o, a), (b, c)) in least.iter_mut().zip(&*low).zip(low[1..].iter().zip(&low[2..])) {
                 *o = less(less(*a, *b), *c);
             }
-            for ((o, a), (b, c)) in most.iter_mut().zip(&high).zip(high[1..].iter().zip(&high[2..])) {
+            for ((o, a), (b, c)) in most.iter_mut().zip(&*high).zip(high[1..].iter().zip(&high[2..])) {
                 *o = more(more(*a, *b), *c);
             }
         }
-        (least, most)
     }
 }
 
-/// The mask with its border `by` pixels further in.
-fn pulled_in(mask: &[f32], w: usize, by: f32) -> Plane {
+fn range_near_into(mask: &[f32], w: usize, least: &mut Plane, most: &mut Plane) {
+    ensure_len(least, mask.len());
+    ensure_len(most, mask.len());
+    range_near_slices(mask, w, least, most);
+}
+
+#[cfg(test)]
+fn range_near(mask: &[f32], w: usize) -> (Plane, Plane) {
+    let (mut least, mut most) = (Vec::new(), Vec::new());
+    range_near_into(mask, w, &mut least, &mut most);
+    (least, most)
+}
+
+/// The mask with its border `by` pixels further in, written into `out`.
+fn pulled_in_into(mask: &[f32], w: usize, by: f32, out: &mut Plane, tmp_a: &mut Plane, tmp_b: &mut Plane) {
+    let n = mask.len();
+    ensure_len(out, n);
     if by <= 0.0 {
-        return mask.to_vec();
+        out.copy_from_slice(mask);
+        return;
     }
     let whole = by.floor() as usize;
-    let inner = least(mask, w, whole);
+    least_into(mask, w, whole, out, tmp_a);
     if by.fract() == 0.0 {
-        return inner;
+        return;
     }
     let past = 1.0 - by.fract();
-    inner.iter().zip(least(mask, w, whole + 1)).map(|(a, b)| a.min(b + (1.0 - b) * past)).collect()
+    least_into(mask, w, whole + 1, tmp_b, tmp_a);
+    for (a, &b) in out.iter_mut().zip(tmp_b.iter()) {
+        *a = (*a).min(b + (1.0 - b) * past);
+    }
+}
+
+#[cfg(test)]
+fn pulled_in(mask: &[f32], w: usize, by: f32) -> Plane {
+    let (mut out, mut a, mut b) = (Vec::new(), Vec::new(), Vec::new());
+    pulled_in_into(mask, w, by, &mut out, &mut a, &mut b);
+    out
 }
 
 avx2_too! {
-    /// The least of the pixels within `reach` each way.
-    fn least(mask: &[f32], w: usize, reach: usize) -> Plane {
-        let mut across = mask.to_vec();
+    /// The least of the pixels within `reach` each way, written into `out` using `across` as scratch.
+    fn least_slices(mask: &[f32], w: usize, reach: usize, out: &mut [f32], across: &mut [f32]) {
+        across.copy_from_slice(mask);
         for (line, own) in across.chunks_exact_mut(w).zip(mask.chunks_exact(w)) {
             for by in 1..=reach {
                 line[by..].iter_mut().zip(own).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
                 line.iter_mut().zip(&own[by..]).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
             }
         }
-        let mut out = across.clone();
+        out.copy_from_slice(across);
         for by in 1..=reach {
-            out[by * w..].iter_mut().zip(&across).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
+            out[by * w..].iter_mut().zip(across.iter()).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
             out.iter_mut().zip(&across[by * w..]).for_each(|(o, v)| *o = if *v < *o { *v } else { *o });
         }
-        out
+    }
+}
+
+fn least_into(mask: &[f32], w: usize, reach: usize, out: &mut Plane, across: &mut Plane) {
+    ensure_len(out, mask.len());
+    ensure_len(across, mask.len());
+    least_slices(mask, w, reach, out, across);
+}
+
+/// Explicit AVX2 9x9 box sum into `out`, preserving exact `(a + b) + c` float evaluation order, skipping repeated border rows, and fusing the horizontal 3x3 pass.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+fn nine_into_avx2(of: &[f32], times: Option<&[f32]>, w: usize, by: f32, repeat: bool, out: &mut [f32]) {
+    use std::arch::x86_64::*;
+    let h = of.len() / w;
+    let vec_w = w & !7;
+    let mut wide = [0.0f32; WIDTH + 16];
+    let mut rows = [[0.0f32; WIDTH]; 3];
+    let mut threes = [[0.0f32; WIDTH]; 7];
+    let mut last_from = usize::MAX;
+    // SAFETY: AVX2 is enabled here; callers check w <= WIDTH and out.len() == of.len() == h * w;
+    // vec_w = w & !7 <= WIDTH so wide[i..i+16] stays within WIDTH + 16 and rows/threes[i..i+8] stay within WIDTH.
+    unsafe {
+        let by_v = _mm256_set1_ps(by);
+        for at in 0..h + 8 {
+            let from = at.saturating_sub(4).min(h - 1);
+            let cur = at % 3;
+            if repeat && from == last_from {
+                let prev = (at - 1) % 3;
+                std::ptr::copy_nonoverlapping(rows[prev].as_ptr(), rows[cur].as_mut_ptr(), w);
+            } else if repeat || from + 4 == at {
+                last_from = if repeat { from } else { usize::MAX };
+                let own = &of[from * w..][..w];
+                match times {
+                    Some(times) => {
+                        let t_row = &times[from * w..][..w];
+                        let dst = wide.as_mut_ptr().add(4);
+                        for i in (0..vec_w).step_by(8) {
+                            let a = _mm256_loadu_ps(own.as_ptr().add(i));
+                            let b = _mm256_loadu_ps(t_row.as_ptr().add(i));
+                            _mm256_storeu_ps(dst.add(i), _mm256_mul_ps(a, b));
+                        }
+                        for i in vec_w..w {
+                            wide[4 + i] = own[i] * t_row[i];
+                        }
+                    }
+                    None => wide[4..w + 4].copy_from_slice(own),
+                }
+                if repeat {
+                    let (first, last) = (wide[4], wide[w + 3]);
+                    wide[0] = first;
+                    wide[1] = first;
+                    wide[2] = first;
+                    wide[3] = first;
+                    wide[w + 4] = last;
+                    wide[w + 5] = last;
+                    wide[w + 6] = last;
+                    wide[w + 7] = last;
+                }
+                let wp = wide.as_ptr();
+                let rp = rows[cur].as_mut_ptr();
+                for i in (0..vec_w).step_by(8) {
+                    let p = wp.add(i);
+                    let t0 = _mm256_add_ps(_mm256_add_ps(_mm256_loadu_ps(p), _mm256_loadu_ps(p.add(1))), _mm256_loadu_ps(p.add(2)));
+                    let t3 = _mm256_add_ps(_mm256_add_ps(_mm256_loadu_ps(p.add(3)), _mm256_loadu_ps(p.add(4))), _mm256_loadu_ps(p.add(5)));
+                    let t6 = _mm256_add_ps(_mm256_add_ps(_mm256_loadu_ps(p.add(6)), _mm256_loadu_ps(p.add(7))), _mm256_loadu_ps(p.add(8)));
+                    _mm256_storeu_ps(rp.add(i), _mm256_add_ps(_mm256_add_ps(t0, t3), t6));
+                }
+                for i in vec_w..w {
+                    let t0 = wide[i] + wide[i + 1] + wide[i + 2];
+                    let t3 = wide[i + 3] + wide[i + 4] + wide[i + 5];
+                    let t6 = wide[i + 6] + wide[i + 7] + wide[i + 8];
+                    rows[cur][i] = t0 + t3 + t6;
+                }
+            } else {
+                last_from = usize::MAX;
+                rows[cur][..w].fill(0.0);
+            }
+            if at >= 2 {
+                let (r0, r1, r2) = (rows[0].as_ptr(), rows[1].as_ptr(), rows[2].as_ptr());
+                let dst = threes[(at - 2) % 7].as_mut_ptr();
+                for i in (0..vec_w).step_by(8) {
+                    let s = _mm256_add_ps(_mm256_add_ps(_mm256_loadu_ps(r0.add(i)), _mm256_loadu_ps(r1.add(i))), _mm256_loadu_ps(r2.add(i)));
+                    _mm256_storeu_ps(dst.add(i), s);
+                }
+                for i in vec_w..w {
+                    threes[(at - 2) % 7][i] = rows[0][i] + rows[1][i] + rows[2][i];
+                }
+            }
+            if at >= 8 {
+                let (a, b, c) = (threes[(at - 8) % 7].as_ptr(), threes[(at - 5) % 7].as_ptr(), threes[(at - 2) % 7].as_ptr());
+                let dst = out[(at - 8) * w..][..w].as_mut_ptr();
+                for i in (0..vec_w).step_by(8) {
+                    let s = _mm256_add_ps(_mm256_add_ps(_mm256_loadu_ps(a.add(i)), _mm256_loadu_ps(b.add(i))), _mm256_loadu_ps(c.add(i)));
+                    _mm256_storeu_ps(dst.add(i), _mm256_mul_ps(s, by_v));
+                }
+                for i in vec_w..w {
+                    out[(at - 8) * w + i] = (threes[(at - 8) % 7][i] + threes[(at - 5) % 7][i] + threes[(at - 2) % 7][i]) * by;
+                }
+            }
+        }
     }
 }
 
 avx2_too! {
-    /// The sum of the 9 x 9 pixels around each one, of a plane or of it times another, and that times `by`. Past the picture's edge there are its last pixels again, or nothing.
-    fn nine(of: &[f32], times: Option<&[f32]>, w: usize, by: f32, repeat: bool) -> Plane {
+    /// Portable 9 x 9 box sum into `out`.
+    fn nine_into_plain(of: &[f32], times: Option<&[f32]>, w: usize, by: f32, repeat: bool, out: &mut [f32]) {
         let h = of.len() / w;
-        let mut out = vec![0.0f32; of.len()];
         let (mut wide, mut three) = ([0.0f32; WIDTH + 8], [0.0f32; WIDTH + 6]);
-        // Only the last rows added up across and the last threes of them are kept, so all of it fits the processor's nearest memory
         let (mut rows, mut threes) = ([[0.0f32; WIDTH]; 3], [[0.0f32; WIDTH]; 7]);
+        let mut last_from = usize::MAX;
         for at in 0..h + 8 {
             let from = at.saturating_sub(4).min(h - 1);
-            let row = &mut rows[at % 3][..w];
-            if repeat || from + 4 == at {
+            let cur = at % 3;
+            if repeat && from == last_from {
+                let prev = (at - 1) % 3;
+                let src = rows[prev];
+                rows[cur][..w].copy_from_slice(&src[..w]);
+            } else if repeat || from + 4 == at {
+                last_from = if repeat { from } else { usize::MAX };
+                let row = &mut rows[cur][..w];
                 let (wide, three, own) = (&mut wide[..w + 8], &mut three[..w + 6], &of[from * w..][..w]);
                 match times {
                     Some(times) => wide[4..w + 4].iter_mut().zip(own).zip(&times[from * w..][..w]).for_each(|((o, a), b)| *o = a * b),
@@ -1275,7 +1640,8 @@ avx2_too! {
                     *o = a + b + c;
                 }
             } else {
-                row.fill(0.0);
+                last_from = usize::MAX;
+                rows[cur][..w].fill(0.0);
             }
             if at >= 2 {
                 let ([a, b, c], sums) = (rows.each_ref().map(|r| &r[..w]), &mut threes[(at - 2) % 7][..w]);
@@ -1290,17 +1656,33 @@ avx2_too! {
                 }
             }
         }
-        out
     }
 }
 
-/// The mean of a times b over the 9 x 9 pixels around each one.
-fn mean_of(a: &[f32], b: &[f32], w: usize) -> Plane {
-    nine(a, Some(b), w, 1.0 / 81.0, true)
+/// The sum of the 9 x 9 pixels around each one, of a plane or of it times another, and that times `by`, into `out`.
+fn nine_into(of: &[f32], times: Option<&[f32]>, w: usize, by: f32, repeat: bool, out: &mut [f32]) {
+    #[cfg(target_arch = "x86_64")]
+    if crate::image::avx2_wanted() && w <= WIDTH && out.len() == of.len() {
+        // SAFETY: the processor was just asked whether it has AVX2 and w <= WIDTH
+        return unsafe { nine_into_avx2(of, times, w, by, repeat, out) };
+    }
+    nine_into_plain(of, times, w, by, repeat, out);
 }
 
-fn mean(a: &[f32], w: usize) -> Plane {
-    nine(a, None, w, 1.0 / 81.0, true)
+#[cfg(test)]
+fn nine(of: &[f32], times: Option<&[f32]>, w: usize, by: f32, repeat: bool) -> Plane {
+    let mut out = vec![0.0f32; of.len()];
+    nine_into(of, times, w, by, repeat, &mut out);
+    out
+}
+
+/// The mean of a times b over the 9 x 9 pixels around each one, into `out`.
+fn mean_of_into(a: &[f32], b: &[f32], w: usize, out: &mut [f32]) {
+    nine_into(a, Some(b), w, 1.0 / 81.0, true, out);
+}
+
+fn mean_into(a: &[f32], w: usize, out: &mut [f32]) {
+    nine_into(a, None, w, 1.0 / 81.0, true, out);
 }
 
 #[cfg(test)]

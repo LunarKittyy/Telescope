@@ -535,6 +535,8 @@ export component BannerArea inherits Rectangle {
 // What the two sizes of a stream's tile share: the box that shows the stream when it's clicked
 component TileFrame inherits Rectangle {
     in property <TileData> data;
+    // Live thumbnail kept separate from TileData so updating it never invalidates layout or accessibility bindings
+    in property <image> thumb;
     in property <string> tip;
     in property <string> tip-detail;
     callback focus-requested;
@@ -564,6 +566,7 @@ component TileFrame inherits Rectangle {
 }
 
 component StreamTile inherits TileFrame {
+    property <bool> has-thumb: root.thumb.width > 0 || root.data.has-thumb;
     width: lay.preferred-width;
     tip: root.data.joined ? @tr("Edit picture") : root.data.focused ? "" : @tr("Show settings");
     tip-detail: root.data.focused ? "" : root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards.");
@@ -579,10 +582,11 @@ component StreamTile inherits TileFrame {
             background: Theme.stage;
             rim: Theme.dis-outline;
             clip: true;
-            if root.data.has-thumb: Image { source: root.data.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
-            if !root.data.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+            if root.has-thumb: Image { source: root.thumb.width > 0 ? root.thumb : root.data.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+            if !root.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
         }
         VerticalLayout {
+            cache-rendering-hint: true;
             spacing: Theme.u(1);
             alignment: start;
             HorizontalLayout {
@@ -610,6 +614,7 @@ component StreamTile inherits TileFrame {
             if !root.data.joined: Text { text: root.data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(root.data.kind); }
         }
         VerticalLayout {
+            cache-rendering-hint: true;
             alignment: start;
             IconButton { raised: true;
                 icon: root.data.joined ? Icons.pencil : Icons.v-close;
@@ -625,6 +630,7 @@ component StreamTile inherits TileFrame {
 
 // A tile while more than four stream: about half as high, with where it goes or else what is wrong with it under the name
 component SmallTile inherits TileFrame {
+    property <bool> has-thumb: root.thumb.width > 0 || root.data.has-thumb;
     property <bool> tight: self.width < Theme.u(100);
     property <bool> fine: root.data.state == "" || root.data.kind == "ok" || root.data.kind == "status_ok";
     property <bool> picks: root.data.joined && root.data.layouts.length > 0;
@@ -641,11 +647,12 @@ component SmallTile inherits TileFrame {
                 background: Theme.stage;
                 rim: Theme.dis-outline;
                 clip: true;
-                if root.data.has-thumb: Image { source: root.data.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
-                if !root.data.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+                if root.has-thumb: Image { source: root.thumb.width > 0 ? root.thumb : root.data.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+                if !root.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
             }
         }
         VerticalLayout {
+            cache-rendering-hint: true;
             horizontal-stretch: 1;
             min-width: 0px;
             alignment: center;
@@ -689,6 +696,7 @@ component SmallTile inherits TileFrame {
 
 export component StreamTiles inherits Rectangle {
     in property <[TileData]> tiles;
+    in property <[image]> thumbs;
     callback focus-requested(string);
     callback stop-requested(string);
     callback layout-picked(int);
@@ -715,6 +723,7 @@ export component StreamTiles inherits Rectangle {
             width: root.small-w;
             height: root.small-h;
             data: t;
+            thumb: thumbs[i];
             focus-requested => { root.focus-requested(t.id); }
             stop-requested => { root.stop-requested(t.id); }
             layout-picked(i) => { root.layout-picked(i); }
@@ -731,6 +740,7 @@ export component StreamTiles inherits Rectangle {
             init => { if (last) { root.ends = bottom; } }
             changed bottom => { if (last) { root.ends = bottom; } }
             data: t;
+            thumb: thumbs[i];
             focus-requested => { root.focus-requested(t.id); }
             stop-requested => { root.stop-requested(t.id); }
             layout-picked(i) => { root.layout-picked(i); }

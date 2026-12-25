@@ -273,6 +273,35 @@ pub trait Scaler: Send {
         }
         fits
     }
+
+    /// Like `rgb_into`, for a picture that may still be on the graphics card: scales it there when possible instead of reading the whole frame back first.
+    fn rgb_picture_into(&mut self, frame: &PipelineFrame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        self.rgb_into(&frame.land(), width, height, out)
+    }
+
+    /// The picture as opaque RGBA (alpha 255) into `out` (width * height * 4 bytes), avoiding RGB-to-RGBA conversion on the UI thread.
+    fn rgba_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        let pixels = width as usize * height as usize;
+        if out.len() != pixels * 4 || pixels == 0 {
+            return false;
+        }
+        if !self.rgb_into(frame, width, height, &mut out[..pixels * 3]) {
+            return false;
+        }
+        for i in (0..pixels).rev() {
+            let (r, g, b) = (out[i * 3], out[i * 3 + 1], out[i * 3 + 2]);
+            out[i * 4] = r;
+            out[i * 4 + 1] = g;
+            out[i * 4 + 2] = b;
+            out[i * 4 + 3] = 255;
+        }
+        true
+    }
+
+    /// Like `rgba_into`, for a picture that may still be on the graphics card: scales it there when possible instead of reading the whole frame back first.
+    fn rgba_picture_into(&mut self, frame: &PipelineFrame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        self.rgba_into(&frame.land(), width, height, out)
+    }
 }
 
 /// A video stream FFmpeg reads off the network, for the stream sources of other camera apps.

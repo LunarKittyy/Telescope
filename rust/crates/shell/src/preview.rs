@@ -447,8 +447,8 @@ pub struct CpuPainter(pub Box<dyn Scaler>);
 
 impl Painter for CpuPainter {
     fn paint(&mut self, frame: &Frame, width: u32, height: u32) -> Option<slint::Image> {
-        let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(width, height);
-        self.0.rgb_into(frame, width, height, buffer.make_mut_bytes()).then(|| slint::Image::from_rgb8(buffer))
+        let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(width, height);
+        self.0.rgba_into(frame, width, height, buffer.make_mut_bytes()).then(|| slint::Image::from_rgba8_premultiplied(buffer))
     }
 }
 
@@ -461,7 +461,7 @@ struct PaintJob {
     epoch: u64,
 }
 
-type Made = (PaintKey, slint::SharedPixelBuffer<slint::Rgb8Pixel>);
+type Made = (PaintKey, slint::SharedPixelBuffer<slint::Rgba8Pixel>);
 
 /// The CPU fallback off the window's thread: the scaler (which may wait on a graphics card's readback) runs on a thread of its own, and the
 /// window gets the picture when it's made (`wake` asks it to paint again). The newest picture made for the stream at the size asked for is
@@ -498,8 +498,8 @@ impl ThreadedPainter {
             let (made, wake, epoch) = (self.made.clone(), self.wake.clone(), self.epoch.clone());
             self.worker = Some(crate::preview_passes::Worker::start("preview-paint", move |job: PaintJob| {
                 let (width, height) = (job.key.1, job.key.2);
-                let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(width, height);
-                if scaler.rgb_into(&job.frame, width, height, buffer.make_mut_bytes()) {
+                let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(width, height);
+                if scaler.rgba_into(&job.frame, width, height, buffer.make_mut_bytes()) {
                     let mut slot = made.lock().unwrap_or_else(|e| e.into_inner());
                     if job.epoch == epoch.load(std::sync::atomic::Ordering::SeqCst) {
                         *slot = Some((job.key, buffer));
@@ -542,7 +542,7 @@ impl Painter for ThreadedPainter {
                 // An older frame's picture goes up while the newest is made
                 self.ask(frame, key);
             }
-            return Some(slint::Image::from_rgb8(buffer));
+            return Some(slint::Image::from_rgba8_premultiplied(buffer));
         }
         if self.asked != Some(key) {
             self.ask(frame, key);
@@ -560,7 +560,7 @@ impl Painter for ThreadedPainter {
         if self.asked == Some(key) {
             self.asked = None;
         }
-        Some(slint::Image::from_rgb8(buffer))
+        Some(slint::Image::from_rgba8_premultiplied(buffer))
     }
 
     fn ready(&self) -> bool {
@@ -889,12 +889,12 @@ mod tests {
         steps.finish();
         assert!(painter.ready());
         let image = painter.paint(&frame, 2, 2).expect("the picture for the frame that asked");
-        assert_eq!(image.to_rgb8().unwrap().as_slice()[0].r, 90);
+        assert_eq!(image.to_rgba8_premultiplied().unwrap().as_slice()[0].r, 90);
         assert!(!painter.ready());
         // The same frame at another size is made afresh
         assert!(painter.paint(&frame, 4, 2).is_none());
         steps.finish();
-        assert_eq!(painter.paint(&frame, 4, 2).unwrap().to_rgb8().unwrap().width(), 4);
+        assert_eq!(painter.paint(&frame, 4, 2).unwrap().to_rgba8_premultiplied().unwrap().width(), 4);
     }
 
     #[test]
@@ -904,7 +904,7 @@ mod tests {
         // A frame a tick and a scaler that takes four ticks: a picture is never for the newest frame
         for tick in 1..=40u64 {
             if let Some(image) = painter.paint(&grey(tick as u8, tick), 2, 2) {
-                shown.push(image.to_rgb8().unwrap().as_slice()[0].r as u64);
+                shown.push(image.to_rgba8_premultiplied().unwrap().as_slice()[0].r as u64);
                 at.push(tick);
             }
             if tick == 1 {
@@ -957,7 +957,7 @@ mod tests {
         assert!(!painter.ready());
         assert!(painter.paint(&grey(200, 7), 2, 2).is_none());
         until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 2);
-        assert_eq!(painter.paint(&grey(200, 7), 2, 2).unwrap().to_rgb8().unwrap().as_slice()[0].r, 200);
+        assert_eq!(painter.paint(&grey(200, 7), 2, 2).unwrap().to_rgba8_premultiplied().unwrap().as_slice()[0].r, 200);
     }
 
     #[test]
@@ -974,11 +974,11 @@ mod tests {
         painter.derived_from(paint_tag(0, 10));
         assert!(painter.paint(&grey(60, 3), 2, 2).is_none());
         until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 1);
-        assert_eq!(painter.paint(&grey(60, 3), 2, 2).unwrap().to_rgb8().unwrap().as_slice()[0].r, 60);
+        assert_eq!(painter.paint(&grey(60, 3), 2, 2).unwrap().to_rgba8_premultiplied().unwrap().as_slice()[0].r, 60);
         painter.derived_from(paint_tag(0, 11));
         assert!(painter.paint(&grey(200, 3), 2, 2).is_none());
         until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 2);
-        assert_eq!(painter.paint(&grey(200, 3), 2, 2).unwrap().to_rgb8().unwrap().as_slice()[0].r, 200);
+        assert_eq!(painter.paint(&grey(200, 3), 2, 2).unwrap().to_rgba8_premultiplied().unwrap().as_slice()[0].r, 200);
         assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 

@@ -941,6 +941,39 @@ mod tests {
     }
 
     #[test]
+    fn rgba_picture_scales_later_vaapi_surface_without_lifting_full_planes() {
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        if gpu.is_software() {
+            return eprintln!("software card; skipped");
+        }
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        let Some(packets) = testenc::h264_hd(2, 256, 144) else { return eprintln!("no H.264 encoder; skipped") };
+        let frame = decode_surface(&mut codec, &packets[..1]).expect("a decoded frame");
+        let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
+        let later = Arc::new(crate::gpu::LaterFrame::new(gpu.clone(), frame.clone(), Arc::default(), None));
+        let picture = telescope_core::media::PipelineFrame::new(frame.clone(), Some(later.clone()));
+        let direct = gpu.rgba_picture(&picture, 64, 36).expect("scaled on card").expect("RGBA thumbnail");
+        assert!(later.waiting().is_some(), "thumbnail scaling must not trigger full-size I420 plane conversion");
+        assert!(surface.ram.get().is_none(), "thumbnail scaling must not copy surface to RAM");
+        let landed = gpu.rgba(&frame.materialise(), 64, 36).unwrap();
+        assert_eq!(direct.len(), 64 * 36 * 4);
+        assert!(direct.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+        let max_diff = direct.iter().zip(&landed).map(|(&a, &b)| a.abs_diff(b)).max().unwrap_or(0);
+        let mean_diff = direct.iter().zip(&landed).map(|(&a, &b)| a.abs_diff(b) as f64).sum::<f64>() / direct.len() as f64;
+        assert!(mean_diff <= 2.5 && max_diff <= 20, "direct VA-API BT.709 thumbnail closely matches landed RGBA (max_diff={max_diff}, mean_diff={mean_diff:.3})");
+        // BT.601 limited matches within 2/255 everywhere (no BT.709->BT.601 chroma gamut clamp)
+        let Some(bt601) = testenc::h264(&[60, 140, 210], 256, 144, 1) else { return };
+        let frame = decode_surface(&mut codec, &bt601[..1]).expect("a BT.601 frame");
+        let later = Arc::new(crate::gpu::LaterFrame::new(gpu.clone(), frame.clone(), Arc::default(), None));
+        let picture = telescope_core::media::PipelineFrame::new(frame.clone(), Some(later.clone()));
+        let direct = gpu.rgba_picture(&picture, 64, 36).expect("scaled on card").expect("RGBA thumbnail");
+        assert!(later.waiting().is_some());
+        let landed = gpu.rgba(&frame.materialise(), 64, 36).unwrap();
+        assert!(direct.iter().zip(&landed).all(|(&a, &b)| a.abs_diff(b) <= 2), "direct VA-API BT.601 thumbnail matches landed RGBA");
+    }
+
+    #[test]
     fn a_card_lost_mid_stream_leaves_a_plain_stream_the_same_pictures_from_the_cpu() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};

@@ -6,10 +6,7 @@ use telescope_core::frame::{Frame, PixelFormat};
 pub fn write_nv12(frame: &Frame, out: &mut [u8]) {
     let Some((y, u, v)) = frame.i420_planes() else { return };
     out[..y.len()].copy_from_slice(y);
-    for (i, (a, b)) in u.iter().zip(v).enumerate() {
-        out[y.len() + 2 * i] = *a;
-        out[y.len() + 2 * i + 1] = *b;
-    }
+    telescope_core::image::interleave_uv(u, v, &mut out[y.len()..]);
 }
 
 /// BT.601 limited range, as OpenCV's YUV I420 conversions use.
