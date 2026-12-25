@@ -50,6 +50,8 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 
 **A plugin reports whether it's on.** The status bar shows the **Active cards** from `Plugin::switched_on` and switches each with `set_switched_on`. A card with a header switch in its `Controls` has both already. The shell asks after a plugin was called, never on a timer and not at all while they're hidden in Settings. `app/tests/whats_on.rs` fails for a built-in card that has neither and isn't in its `NOT_LISTED` with a reason. `Switched::setting` is what a plugin is set to while on. The list keeps it for each row and hands it back to `set_switched_on`, no matter what switched the plugin off. Plugins don't remember it themselves. A card that isn't only about the shown camera explains that in `PluginInfo::all_cameras`, the tooltip of its tag.
 
+**A button in one of the window's bars sits in a `ButtonSlot`.** The kit's slot carries its id and name, hides it and reports its place while **Edit buttons** is on. `edit_buttons.rs` has the list and the overlay draws it. The settings file has the hidden ids in `hidden_parts`, also those of plugins that are off now. `app/tests/edit_buttons.rs` fails on a button in a bar that has no slot.
+
 **Cards fold without plugins knowing.** The window folds cards from what the kit's widgets built. A plugin builds its card completely and must not list titles or call fold code.
 
 **Each hook means one thing.** `on_stream_start` and `on_stream_stop` are for a stream that really starts or ends. `on_focus_gained` and `on_focus_lost` are for the cards moving between streams that continue running. Events about a stream carry its source id. A card about the shown stream compares it with the focused one.

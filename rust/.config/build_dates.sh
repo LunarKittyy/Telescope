@@ -38,20 +38,19 @@ case "$1" in
   prune)
     shift
     rm -rf rust/target/nextest rust/target/debug/incremental rust/target/debug/examples
-    find rust/target/debug -name '*.pdb' -delete 2>/dev/null || true
     if [ -d rust/target/saved-windows ]; then
       (cd rust/target/saved-windows && ls -1t | tail -n +251 | xargs rm -f 2>/dev/null || true)
     fi
-    # Drop orphaned build directories and test binaries left behind by older Cargo.lock or Cargo.toml hashes
+    # Drop orphaned build directories and test binaries left behind by older Cargo.lock or Cargo.toml hashes.
+    # Use --lib --bins --tests (matching cargo nextest --no-run) so examples and doc-tests are not compiled here.
     python3 - "$@" <<'PY'
 import json, os, shutil, subprocess, sys
 extra = sys.argv[1:]
 active_files = set()
 active_build_dirs = set()
 for cmd in [
-    ["cargo", "test", "--workspace", "--locked", "--no-run", "--message-format=json", *extra],
+    ["cargo", "test", "--workspace", "--locked", "--lib", "--bins", "--tests", "--no-run", "--message-format=json", *extra],
     ["cargo", "clippy", "--workspace", "--locked", "--all-targets", "--message-format=json", *extra],
-    ["cargo", "build", "--workspace", "--locked", "--bin", "telescope-rs", "--message-format=json", *extra],
 ]:
     proc = subprocess.run(cmd, cwd="rust", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     if proc.returncode != 0:
@@ -110,6 +109,7 @@ if os.path.isdir(deps):
     if removed:
         print(f"Pruned {removed} stale binaries ({saved / (1024*1024):.1f} MB)")
 PY
+    find rust/target/debug -name '*.pdb' -delete 2>/dev/null || true
     du -sh rust/target/debug/* 2>/dev/null || true
     ;;
   pack)

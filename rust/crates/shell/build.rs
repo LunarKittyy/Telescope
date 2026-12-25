@@ -15,7 +15,8 @@ fn sources(folder: &Path, files: &mut Vec<PathBuf>) {
 }
 
 fn main() {
-    let rust = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets it")).join("../..");
+    // Relative to this crate, where Cargo runs build scripts. Another checkout couldn't reuse the result with a full path in it
+    let rust = Path::new("../..");
     let mut files = vec![rust.join("Cargo.lock")];
     sources(&rust.join("vendor/slint-interpreter"), &mut files);
     // Slint's compiler comes from crates.io, which Cargo.lock covers, unless someone vendors it

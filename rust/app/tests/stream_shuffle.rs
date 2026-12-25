@@ -487,8 +487,7 @@ fn removing_the_phone_that_streams_shows_another_and_starts_none() {
             show.pair(id);
         }
         show.r.w.start_source(Some("oneplus".into()), None);
-        show.r.pump();
-        assert_eq!(show.r.streaming(), ["oneplus"]);
+        show.r.until("oneplus streams", |r| r.streaming() == ["oneplus"]);
         show.ui("sources", "remove", vec![json!("oneplus")]);
         assert_eq!((show.shared.phones().len(), show.r.streaming()), (1, vec![]), "{places}");
         assert_eq!((show.selected().as_deref(), show.shared.picked_source().as_deref()), (Some("pixel"), Some("pixel")), "{places}");

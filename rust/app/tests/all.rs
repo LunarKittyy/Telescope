@@ -34,6 +34,7 @@ mod connection_code;
 mod connection_ui;
 mod connection_window;
 mod dev_profile;
+mod edit_buttons;
 mod effects_parity;
 mod fake_phone_photos;
 mod fix0912_shots;
