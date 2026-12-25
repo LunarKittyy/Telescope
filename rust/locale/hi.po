@@ -301,6 +301,10 @@ msgstr "सभी स्ट्रीम"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "सबसे दाईं ओर डाइनैमिक है, जो आपके कनेक्शन के हिसाब से एडजस्ट होता है."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "अनुमति दें"
 
@@ -885,6 +889,10 @@ msgstr "कैमरा {id} (पीछे)"
 msgid "Camera {id} (front)"
 msgstr "कैमरा {id} (फ़्रंट)"
 
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
+
 msgid "Cameras"
 msgstr ""
 
@@ -1139,8 +1147,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "चुनें कि क्या चीज़ साइन को चालू करती है."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "चुनें कि प्रत्येक कार्ड किस रेल पर और किस क्रम में जाएगा."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "क्रोमा की"
@@ -2296,6 +2304,9 @@ msgstr "फ़ायरवॉल"
 msgid "Fit its shape"
 msgstr "आकार में फ़िट करें"
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr "बिना किसी कोडिंग के कोई टेक्स्ट ठीक करें या कोई भाषा जोड़ें."
 
@@ -3249,8 +3260,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "बाईं रेल"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "बाईं ओर झुकाव"
@@ -3805,6 +3816,9 @@ msgstr "मोनोक्रोम"
 msgid "More"
 msgstr "और"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4251,6 +4265,9 @@ msgstr "बर्स्ट में फ़ोटो की संख्या."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "एक्सपोज़र ब्रैकेट में कितनी फ़ोटो हों, जो वीडियो के एक्सपोज़र के आसपास बराबर बाँटी जाएँ."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4277,6 +4294,9 @@ msgstr "ऑफ एयर"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "बंद है क्योंकि आपके द्वारा चालू करने के बाद प्लगइन की फ़ाइलें बदल गईं. यदि आप नए वर्ज़न पर भरोसा करते हैं तो इसे फिर से चालू करें."
 
@@ -4287,6 +4307,9 @@ msgstr "{size} GB की फ़ोटो सीमा पूरी होने 
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "ड्राइव पर {size} GB से कम जगह बची है, इसलिए बंद है"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Telescope रीस्टार्ट करने तक बंद क्योंकि ग्राफ़िक्स कार्ड फ़ेल हो गया"
@@ -4513,6 +4536,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "विकल्प"
 
@@ -4526,6 +4552,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4839,6 +4868,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr "अपने पीछे लगाने के लिए तस्वीर चुनें."
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr "फ़ोन का कौन-सा कैमरा स्ट्रीम करना है, चुनें."
 
@@ -4883,8 +4915,8 @@ msgstr "पिल"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "इस स्ट्रीम को पिन करें ताकि अनलॉक होने तक इसे हिलाया या बदला न जा सके."
 
-msgid "Pin to the bottom bar"
-msgstr "नीचे के बार में पिन करें"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5378,8 +5410,8 @@ msgstr "दोहराए गए"
 msgid "Replace"
 msgstr "बदलें"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "अपने पीछे की हरी या नीली स्क्रीन की जगह कोई रंग या तस्वीर लगाएं."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "प्रीसेट बदलें"
@@ -5502,8 +5534,8 @@ msgstr "फिर कोशिश करें"
 msgid "Revert"
 msgstr "पहले जैसा करें"
 
-msgid "Right rail"
-msgstr "दाहिनी रेल"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "दाईं ओर झुकाव"
@@ -6823,9 +6855,6 @@ msgstr "इस कंप्यूटर से जुड़े वेबकै�
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "वर्चुअल कैमरा {n} पर स्ट्रीम"
@@ -6837,6 +6866,9 @@ msgid "Stream reconnected"
 msgstr "स्ट्रीम फिर से कनेक्ट हो गई"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7363,7 +7395,7 @@ msgstr "यह Telescope यहाँ 8-bit H.264 पढ़ता है. ऐप
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope ने अनुरोध को अस्वीकार कर दिया क्योंकि यह इस यूज़र के Telescope कमांड से नहीं आया था."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -8511,6 +8543,9 @@ msgstr "यह विज़न पैक है, प्लगइन नहीं
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "यह .cube LUT नहीं है क्योंकि इसमें साइज़ मौजूद नहीं है."
 
+msgid "This isn't available on macOS yet."
+msgstr ""
+
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "इस लेंस और मोड में अतिरिक्त नॉइज़ रिडक्शन या शार्पनेस की सुविधा नहीं है"
 
@@ -8946,8 +8981,8 @@ msgstr "अनपैक किया जा रहा है…"
 msgid "Unpin"
 msgstr "अनपिन करें"
 
-msgid "Unpin from the bottom bar"
-msgstr "नीचे के बार से अनपिन करें"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "अपडेट करें"
@@ -9545,8 +9580,8 @@ msgstr "फ़ोटो प्लगइन के बिना कोई फ़�
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "फ़ोटोट्रैप प्लगइन के बिना फ़ोटोट्रैप कार्ड नहीं होता और कुछ भी हलचल के लिए नहीं देखा जाता."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "प्रीसेट प्लगइन के बिना हेडर में कोई प्रीसेट बटन नहीं होता (आपके सेव किए गए प्रीसेट डिलीट नहीं होते)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "प्रीव्यू प्लगइन के बिना विंडो में तस्वीर नहीं दिखती लेकिन वर्चुअल कैमरे का इस्तेमाल करने वाले ऐप्स को यह मिलती रहती है."
@@ -10004,7 +10039,7 @@ msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "मदद सहायता समस्या निवारण सवाल समस्या काम नहीं कर रहा पूछें help support troubleshooting question faq problem not working stuck ask"
 
 msgctxt "search"
-msgid "hide show remove button eye edit pins active cards bottom bar footer"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
 msgstr ""
 
 msgid "highlights"
@@ -10384,6 +10419,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "थीम क्लासिक डार्क नीला रूप रंग पुराना ओलेड काला लाइट सफ़ेद theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "{output} को"
@@ -10718,6 +10754,10 @@ msgstr "{name} स्ट्रीम नहीं कर रहा है"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format
@@ -11304,6 +11344,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "इमेज चुनें…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "चुनें कि प्रत्येक कार्ड किस रेल पर और किस क्रम में जाएगा."
+
 #~ msgid "Choose…"
 #~ msgstr "चुनें…"
 
@@ -11889,6 +11932,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "लाइन के बाईं ओर प्रीव्यू बिना ग्रेडिंग वाली तस्वीर दिखाता है (ऐप्स को हमेशा ग्रेड की गई तस्वीर ही मिलती है)"
 
+#~ msgid "Left rail"
+#~ msgstr "बाईं रेल"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink कैमरा डिवाइस चुनने की सूची से हटा दिया जाता है."
 
@@ -12378,6 +12424,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "तस्वीर…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "नीचे के बार में पिन करें"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "हर फ़्रेम के मोशन को इतनी अतिरिक्त बार चलाता है"
 
@@ -12508,6 +12557,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "नाम बदलें…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "अपने पीछे की हरी या नीली स्क्रीन की जगह कोई रंग या तस्वीर लगाएं."
+
 #~ msgid "Replace layout"
 #~ msgstr "लेआउट बदलें"
 
@@ -12522,6 +12574,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "VB-Cable का सेटअप पूरा होने के बाद कंप्यूटर रीस्टार्ट करें, फिर इसे बंद और चालू करें."
+
+#~ msgid "Right rail"
+#~ msgstr "दाहिनी रेल"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "ज़्यादातर कंट्रोल के लिए शॉर्टकट जोड़ने हेतु राइट-क्लिक करें."
@@ -13345,6 +13400,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "सिर्फ़ USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "नीचे के बार से अनपिन करें"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "अनज़िप की गई कॉपी"
 
@@ -13609,6 +13667,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "इसके बिना इसने Telescope में जो कुछ भी जोड़ा था वह हट जाता है. इसकी सेटिंग्स सुरक्षित रहती हैं ताकि जब आप इसे फिर से चालू करें तो वे काम आ सकें."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "प्रीसेट प्लगइन के बिना हेडर में कोई प्रीसेट बटन नहीं होता (आपके सेव किए गए प्रीसेट डिलीट नहीं होते)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "कई कैमरे एक तस्वीर में प्लगइन के बिना कोई 'एक तस्वीर' कार्ड नहीं होता और हर स्ट्रीम सिर्फ़ अपने कैमरे पर जाती है."

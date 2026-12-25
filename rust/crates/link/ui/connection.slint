@@ -1,4 +1,4 @@
-// The Connection plugin: the card, the source picker in the header, the Add a source dialog (a popup, in the window and in the Sources
+// The Connection plugin: the card, the source picker in the header bar, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
 import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, FitScroll, QrCode, UnfoldGroup, Unfolding, CommandWell, TopBar, ButtonSlot } from "@ui-kit/ui-kit.slint";
@@ -1147,7 +1147,7 @@ export component ConnectionCard inherits Card {
 // The source picker and the Sources button, next to the window's title. The list holds the added sources, the hardware that is plugged
 // in and last "Add a source", which is a row that does something (the rows from `actions-from` on).
 export component PhonePicker inherits HorizontalLayout {
-    // What the name may give up in the top bar before the buttons beside it lose their words: the rest stays about a dozen characters
+    // What the name may give up in the header bar before the buttons beside it lose their words: the rest stays about a dozen characters
     out property <length> bar-give: Theme.control-w - Theme.u(74);
     // What the word on Sources takes
     out property <length> bar-words: sources-slot.counts * sources.word-room;
@@ -1180,7 +1180,7 @@ export component PhonePicker inherits HorizontalLayout {
         after: Theme.u(4);
         horizontal-stretch: 1000;
         ChoiceField {
-            // A narrow top bar takes from the name after the spare room
+            // A narrow header bar takes from the name after the spare room
             min-width: Theme.u(44) - TopBar.missing * Theme.u(2);
             max-width: Theme.control-w;
             horizontal-stretch: 1000;

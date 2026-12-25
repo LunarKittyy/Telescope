@@ -214,6 +214,9 @@ impl FakeLink {
         let phone = PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: vec!["10.0.0.2".into()], active_ip: None, cert_sha256: String::new() };
         self.phones.lock().unwrap().push(phone);
     }
+    pub fn rename(&self, id: &str, name: &str) {
+        self.phones.lock().unwrap().iter_mut().filter(|p| p.id == id).for_each(|p| p.name = name.into());
+    }
 
     pub fn hold_wakes(&self, held: bool) {
         *self.held.lock().unwrap() = held;
@@ -868,6 +871,23 @@ impl Rig {
     pub fn skip(&self, ms: u64) {
         offscreen::skip(Duration::from_millis(ms));
         self.pump();
+    }
+
+    /// Rests the pointer on what a screen reader calls `label`, and gives whether a tooltip came up.
+    pub fn tip_over(&self, label: &str) -> bool {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::ComponentHandle as _;
+        let over = ElementHandle::find_by_accessible_label(&self.w.ui, label).next().unwrap_or_else(|| panic!("no {label}"));
+        let (at, size) = (over.absolute_position(), over.size());
+        let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        self.w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        for _ in 0..30 {
+            self.skip(100);
+            if ElementHandle::find_by_element_id(&self.w.ui, "TipBody::words").count() > 0 {
+                return true;
+            }
+        }
+        false
     }
 
     /// A plugin offers this source.

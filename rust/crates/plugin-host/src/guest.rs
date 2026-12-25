@@ -481,7 +481,7 @@ impl PluginContext {
             "select_source" => STREAMS,
             "update_requested" | "add_phone_requested" | "add_iphone_requested" | "setup_guide_requested" => APP,
             "forget_source_requested" => SETTINGS,
-            "cover_requested" | "timer_fired" | "posted" | "preview_picked" | "view_taken" => {
+            "cover_requested" | "streams_cover_requested" | "timer_fired" | "posted" | "preview_picked" | "view_taken" => {
                 return Err(format!("host.emit can't send {name}: it speaks for one plugin, and that isn't an added plugin"));
             }
             // The rest is the app telling plugins what happened (stream_stopped, phone_state_updated...), which a plugin can't fake

@@ -110,7 +110,7 @@ export component EditButtons inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: Theme.gap;
-                            Button { text: @tr("Reorder cards"); shrinks: true; tip: self.text; tip-detail: @tr("Choose which rail each card goes on and in what order."); clicked => { root.reorder(); } }
+                            Button { text: @tr("Reorder cards"); shrinks: true; tip: self.text; tip-detail: @tr("Choose which column each card goes on and in what order."); clicked => { root.reorder(); } }
                             Button { text: @tr("Show everything"); shrinks: true; enabled: root.hidden-count > 0; clicked => { root.show-all(); } }
                             Rectangle { horizontal-stretch: 1; min-width: Theme.u(4); }
                             Button { text: @tr("Done"); role: "primary"; tip: self.text; tip-keys: ["Esc"]; clicked => { root.leave(); } }

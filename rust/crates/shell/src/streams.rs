@@ -1,5 +1,5 @@
 //! The window's side of the stream flow: sources by
-//! id, workers, the footer and tiles, and what phones' threads report back.
+//! id, workers, the status bar and tiles, and what phones' threads report back.
 
 use telescope_core::i18n::Fields;
 use crate::cameras::look_fields;
@@ -31,7 +31,7 @@ const COLOUR_SETTLE: Duration = Duration::from_secs(1);
 
 /// How long a phone gets to reopen its camera at a new size: a camera reopen and a possible brief reconnect.
 const RESOLUTION_WAIT: Duration = Duration::from_secs(8);
-/// How long the footer stays red after a size that didn't land.
+/// How long the status bar stays red after a size that didn't land.
 const RESOLUTION_FAILED_SHOWN: Duration = Duration::from_secs(4);
 
 /// A running worker as the flow sees it.
@@ -104,7 +104,7 @@ pub struct Streams {
     streams_logged: RefCell<String>,
     /// Takes the red off the frame rate again after a size that didn't land.
     fps_tone_timer: slint::Timer,
-    /// By source: how long a resolution change may take before the footer says it didn't land.
+    /// By source: how long a resolution change may take before the status bar says it didn't land.
     resolution_timers: RefCell<std::collections::HashMap<String, slint::Timer>>,
     /// The packet steps plugins asked for, which go with the panels from stream to stream.
     packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
@@ -338,7 +338,7 @@ impl Window {
         flow.active_source(&mut host)
     }
 
-    /// Whether the footer speaks for source now.
+    /// Whether the status bar speaks for source now.
     fn is_shown(self: &Rc<Self>, source: &SourceRef) -> bool {
         match self.streams.flow.try_borrow() {
             Ok(_) => Rc::ptr_eq(&self.active_source(), source),
@@ -521,6 +521,9 @@ impl Window {
         }).collect();
         st.streams.running.sort_by_key(|c| s.focus.as_ref().is_none_or(|f| f.id_str() != c.source_id));
         (st.streams.waking, st.streams.preparing) = (s.waking, s.preparing);
+        if st.streams.small != flow.small {
+            st.streams.small = flow.small.clone();
+        }
         let labels = self.services.as_ref().map(|sv| sv.outputs.slots()).unwrap_or_default();
         st.streams.can_hand_over = s.streams.iter().filter(|src| {
             let Some(session) = src.session() else { return false };
@@ -811,7 +814,7 @@ impl Window {
             restart
         };
         let command = result.command.clone().unwrap_or_default();
-        // The status line is soon taken over by the stream starting again, so a banner keeps the reason
+        // The status is soon taken over by the stream starting again, so a banner keeps the reason
         let blocked_now = !result.ok && device_kept && restart;
         if result.ok {
             let linux = cfg!(target_os = "linux");
@@ -1098,9 +1101,13 @@ impl Window {
         let Some((source, worker)) = self.find_worker(id) else { return }; // a worker that's been let go
         match event {
             WorkerEvent::Status(kind, msg) => self.worker_status(&source, &kind, &msg, None),
-            WorkerEvent::Running(running) => {
+            WorkerEvent::Running(mut running) => {
                 if let Some(phone) = source.kind.as_phone() {
                     phone.picture_came();
+                }
+                // The worker only knows that it has no virtual camera
+                if telescope_core::output::goes_nowhere(source.slot()) && self.state.borrow().grid.borrow().is_sent(source.id_str()) {
+                    running.camera = self.sender_words().map(|s| s.name).unwrap_or(running.camera);
                 }
                 self.worker_status(&source, "ok", &running.sentence(), Some(running));
             }
@@ -1160,13 +1167,13 @@ impl Window {
         if !crate::session::same(&self.streams.flow.borrow().sessions.focus, source) {
             return;
         }
-        self.set("fps", text); // the status line already gives the size
+        self.set("fps", text); // the status already gives the size
         if source.state.borrow().pending_resolution == Some(size) {
             self.clear_pending_resolution(source);
         }
     }
 
-    /// _on_worker_status: the footer for the shown stream, the tile and recovery for the others. `running` is what an "ok" sentence says.
+    /// _on_worker_status: the status bar for the shown stream, the tile and recovery for the others. `running` is what an "ok" sentence says.
     pub fn worker_status(self: &Rc<Self>, source: &SourceRef, kind: &str, msg: &str, running: Option<Running>) {
         match &running {
             Some(running) => source.state.borrow_mut().note_running(running),
@@ -1313,7 +1320,7 @@ impl Window {
         }
     }
 
-    /// Puts what `source` keeps as its status back in the footer.
+    /// Puts what `source` keeps as its status back in the status bar.
     pub(crate) fn show_status(&self, source: &SourceRef) {
         let state = source.state.borrow();
         let ((msg, kind), running) = (state.status.clone(), state.running.clone());
@@ -1405,12 +1412,18 @@ impl Window {
                 entries.push((src.clone(), flow.slot_for(&src), tr("Waiting"), "status_dim"));
             }
         }
-        let label = |slot| self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(slot));
         let joined = self.state.try_borrow().map(|st| st.picture.clone()).ok().filter(|p| p.on);
         // Translators: under a stream's tile, the virtual camera it goes to
-        let goes_to = |slot| fill(&tr("to {output}"), &[("output", &label(slot))]);
+        let goes_to = |slot| fill(&tr("to {output}"), &[("output", &self.output_name(slot))]);
+        let grid = self.state.try_borrow().map(|st| st.grid.borrow().clone()).unwrap_or_default();
+        let sender = || self.sender_words().map(|s| s.name).unwrap_or_default();
         let where_to = |id: &str, slot: u32| {
             let inside = joined.as_ref().map(|p| p.cameras.iter().any(|(camera, _)| camera == id));
+            if telescope_core::output::goes_nowhere(slot) && grid.is_sent(id) {
+                // Translators: under a stream's tile, what it goes out through: "to PipeWire output"
+                let out = fill(&tr("to {output}"), &[("output", &sender())]);
+                return if inside == Some(true) { tr("{place}, in One picture").field("place", out) } else { out };
+            }
             match inside {
                 Some(inside) if slot == 0 || telescope_core::output::goes_nowhere(slot) => if inside { tr("in One picture") } else { tr("not in this layout") },
                 Some(true) => tr("{place}, in One picture").field("place", goes_to(slot)),
@@ -1495,7 +1508,7 @@ impl Window {
         for src in &flow.sessions.streams {
             let Some(stream) = self.worker_of(src) else { continue };
             let latest = stream.inner.slot().latest_picture();
-            let on_place = big.filter(|_| src.slot() < crate::stream_flow::MAX_SLOTS).unwrap_or(THUMB);
+            let on_place = big.filter(|_| self.place_shown(src).is_some()).unwrap_or(THUMB);
             match own.as_ref().filter(|_| src.slot() == 0) {
                 Some(own) => {
                     self.ask_thumbnail(worker, crate::cameras::PICTURE_ID, latest, on_place);
@@ -1540,8 +1553,8 @@ impl Window {
             let Some(source) = source.filter(|_| self.streams.thumb_runs.borrow().get(&id) == Some(&run)) else { continue };
             let image = slint::Image::from_rgb8(buffer);
             self.streams.thumbs.borrow_mut().insert(id.clone(), (image.clone(), number));
-            if joined || source.slot() != 0 || !self.state.borrow().picture.on {
-                self.show_camera_picture(source.slot(), &image);
+            if let Some(place) = if joined { Some(0) } else { self.place_shown(&source) } {
+                self.show_camera_picture(place, &image);
             }
             for row in 0..tiles.row_count() {
                 let Some(SValue::Struct(mut tile)) = tiles.row_data(row) else { continue };
@@ -1767,8 +1780,7 @@ impl Window {
             self.with_flow(|_, host| host.select_device(next.as_deref()));
         }
         // Waiting for the extra cameras or a start under way, it would be taken for a phone when its turn came
-        self.streams.slots.forget(id);
-        self.with_flow(|flow, _| flow.forget_queued(id));
+        self.with_flow(|flow, host| flow.forget_queued(host, id));
         self.streams.plugin_sources.borrow_mut().remove(id);
         self.streams.sources.borrow_mut().remove(id);
         self.note_changes_only();
@@ -2215,7 +2227,7 @@ impl FlowHost for Host<'_> {
         let _ = self.w.ui.set_property("start-enabled", SValue::Bool(enabled));
     }
     fn source_status(&mut self, source: &SourceRef, msg: &str, kind: &str) {
-        // The flow only reports on the source it's starting, which is the one the footer shows
+        // The flow only reports on the source it's starting, which is the one the status bar shows
         let mut state = source.state.borrow_mut();
         (state.status, state.running) = ((msg.into(), kind.into()), None);
         drop(state);
@@ -2283,8 +2295,26 @@ impl FlowHost for Host<'_> {
     fn set_up_slots(&mut self, source_id: &str) {
         self.w.set_up_slots(Some(source_id));
     }
+    fn nowhere_to_go(&mut self, source_id: &str) {
+        let (w, id) = (self.w.clone(), source_id.to_string());
+        slint::Timer::single_shot(Duration::ZERO, move || w.nowhere_to_go(&id));
+    }
+    fn look_for(&mut self, source_ids: &[String]) {
+        let Some(link) = self.w.services.as_ref().map(|s| s.link.clone()) else { return };
+        if source_ids.is_empty() {
+            return link.forget_looks();
+        }
+        let phones = source_ids.iter().filter(|id| telescope_core::source::is_phone_id(id));
+        for id in phones {
+            let (link, id) = (link.clone(), id.clone());
+            let _ = std::thread::Builder::new().name("look-for-phone".into()).spawn(move || link.look_for(&id));
+        }
+    }
     fn setting_up_slots(&self) -> bool {
         self.w.streams.slots.setting_up()
+    }
+    fn stop_waiting(&mut self, source_id: &str) -> bool {
+        self.w.streams.slots.forget(source_id)
     }
     fn slot_came(&mut self, source_id: &str) {
         self.w.state.borrow_mut().banners.source_is_back(source_id);

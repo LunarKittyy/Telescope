@@ -300,6 +300,10 @@ msgstr "Alla strömmar"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Längst till höger är Dynamisk, som anpassar sig efter din anslutning."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "Tillåt"
 
@@ -884,6 +888,10 @@ msgstr "Kamera {id} (bak)"
 msgid "Camera {id} (front)"
 msgstr "Kamera {id} (fram)"
 
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
+
 msgid "Cameras"
 msgstr ""
 
@@ -1138,8 +1146,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Välj vad som slår på skylten."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Välj vilken kolumn varje kort ska placeras i och i vilken ordning."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Chroma key"
@@ -2295,6 +2303,9 @@ msgstr "Brandvägg"
 msgid "Fit its shape"
 msgstr "Anpassa formen"
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr "Rätta en text eller lägg till ett språk utan någon programmering."
 
@@ -3248,8 +3259,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Vänsterkolumn"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Vänster lutning"
@@ -3804,6 +3815,9 @@ msgstr "Enfärgat"
 msgid "More"
 msgstr "Mer"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4250,6 +4264,9 @@ msgstr "Antal foton i bildserien."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Antal foton i exponeringsserien, jämnt fördelade runt videons exponering."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4276,6 +4293,9 @@ msgstr "Off air"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Avstängt eftersom tilläggets filer ändrades efter att du slog på det. Slå på det igen om du litar på den nya versionen."
 
@@ -4286,6 +4306,9 @@ msgstr "Av eftersom gränsen på {size} GB för foton nåddes"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Av eftersom det är mindre än {size} GB ledigt på enheten"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Av tills du startar om Telescope eftersom grafikkortet slutade fungera"
@@ -4512,6 +4535,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Alternativ"
 
@@ -4525,6 +4551,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4838,6 +4867,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr "Välj bilden som ska visas bakom dig."
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Välj vilken av telefonens kameror som ska strömmas."
 
@@ -4882,8 +4914,8 @@ msgstr "Piller"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Fäst den här strömmen så att den inte kan flyttas eller ändras förrän den låses upp."
 
-msgid "Pin to the bottom bar"
-msgstr "Fäst i nederkanten"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5377,8 +5409,8 @@ msgstr "Upprepade"
 msgid "Replace"
 msgstr "Ersätt"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Ersätt en grön eller blå skärm bakom dig med en färg eller en bild."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Ersätt förinställning"
@@ -5501,8 +5533,8 @@ msgstr "Försök igen"
 msgid "Revert"
 msgstr "Återställ"
 
-msgid "Right rail"
-msgstr "Högerkolumn"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Höger lutning"
@@ -6822,9 +6854,6 @@ msgstr "Strömma från webbkameror och fångstkort som är anslutna till den hä
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Ström på virtuell kamera {n}"
@@ -6836,6 +6865,9 @@ msgid "Stream reconnected"
 msgstr "Strömmen är återansluten"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7362,7 +7394,7 @@ msgstr "Telescope läser H.264 här, 8-bitars. Appen skickar {codec}. Byt till H
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope avvisade begäran eftersom den inte kom från den här användarens Telescope-kommando."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -8510,6 +8542,9 @@ msgstr "Det här är Vision-paketet, inte ett tillägg. Det kontrolleras och ins
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Det här är inte en .cube-LUT eftersom storleken saknas."
 
+msgid "This isn't available on macOS yet."
+msgstr ""
+
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Det här objektivet och läget har ingen extra brusreducering eller skärpning"
 
@@ -8945,8 +8980,8 @@ msgstr "Packar upp…"
 msgid "Unpin"
 msgstr "Lossa"
 
-msgid "Unpin from the bottom bar"
-msgstr "Lossa från nederkanten"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Uppdatera"
@@ -9544,8 +9579,8 @@ msgstr "Utan tillägget Foton finns inte kortet Foton och inget kortkommando fö
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Utan tillägget Phototrap finns inget Phototrap-kort och ingenting bevakas för rörelse."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Utan tillägget Förinställningar finns ingen knapp för Förinställningar i sidhuvudet (dina sparade förinställningar raderas inte)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Utan tillägget Förhandsvisning visar fönstret inte bilden, men appar som använder den virtuella kameran får den ändå."
@@ -10003,7 +10038,7 @@ msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "hjälp support felsökning fråga frågor faq problem fungerar inte funkar inte fastnat help troubleshooting not working"
 
 msgctxt "search"
-msgid "hide show remove button eye edit pins active cards bottom bar footer"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
 msgstr ""
 
 msgid "highlights"
@@ -10383,6 +10418,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "tema klassiskt mörkt blått utseende gammalt oled svart ljust vitt theme classic dark blue appearance look old black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "till {output}"
@@ -10717,6 +10753,10 @@ msgstr "{name} strömmar inte"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format
@@ -11303,6 +11343,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Välj bild…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Välj vilken kolumn varje kort ska placeras i och i vilken ordning."
+
 #~ msgid "Choose…"
 #~ msgstr "Välj…"
 
@@ -11888,6 +11931,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Till vänster om linjen visar förhandsvisningen bilden utan färgsättning (appar får den alltid färgsatt)"
 
+#~ msgid "Left rail"
+#~ msgstr "Vänsterkolumn"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera tas bort från enhetsväljaren."
 
@@ -12374,6 +12420,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Bild…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Fäst i nederkanten"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Spelar upp varje bildrutas rörelse så här många extra gånger"
 
@@ -12504,6 +12553,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "Byt namn…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Ersätt en grön eller blå skärm bakom dig med en färg eller en bild."
+
 #~ msgid "Replace layout"
 #~ msgstr "Ersätt layout"
 
@@ -12518,6 +12570,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "Starta om datorn när installationen av VB-Cable är klar, och stäng sedan av och slå på det här."
+
+#~ msgid "Right rail"
+#~ msgstr "Högerkolumn"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Högerklicka på de flesta reglage för att lägga till ett kortkommando."
@@ -13337,6 +13392,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Bara USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Lossa från nederkanten"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Uppackad kopia"
 
@@ -13601,6 +13659,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Utan det försvinner allt som det lade till i Telescope. Inställningarna sparas tills du slår på det igen."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Utan tillägget Förinställningar finns ingen knapp för Förinställningar i sidhuvudet (dina sparade förinställningar raderas inte)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Utan tillägget Flera kameror i en bild finns inte kortet En bild och varje ström går bara till sin egen kamera."

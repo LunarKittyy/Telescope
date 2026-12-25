@@ -618,6 +618,19 @@ pub trait HostStreams {
     fn running_cameras(&self) -> Vec<RunningCamera> {
         Vec::new()
     }
+    /// What a source is called now, streaming or not. None for one that isn't there.
+    fn camera_name(&self, _source_id: &str) -> Option<String> {
+        None
+    }
+    /// Whether the joined picture goes out on this source's stream in place of its own.
+    fn carries_picture(&self, _source_id: &str) -> bool {
+        false
+    }
+    /// Whether this source's stream runs small unless a person picked a size: it started as the fifth camera or later, with no virtual camera of
+    /// its own. True from Plugin::on_stream_start_began on, for as long as it streams.
+    fn streams_small(&self, _source_id: &str) -> bool {
+        false
+    }
     /// The phone picker moved to source_id; true if the host handled it.
     fn pick_source(&mut self, source_id: Option<&str>) -> bool;
     /// Add a source was opened for a place in the Cameras window, where pick_source puts what gets added.
@@ -700,7 +713,7 @@ pub trait HostShell {
     fn plugin_off(&self, _name: &str) -> Option<String> {
         None
     }
-    /// Says why something the person asked for with a key didn't happen: in the window's status line, or as a notification
+    /// Says why something the person asked for with a key didn't happen: in the status bar, or as a notification
     /// while no window of Telescope's is in front. Never over another program's full screen.
     fn tell(&mut self, _text: &str) {}
     /// The key held for another plugin's action came back up (Plugin::release_action).
@@ -756,13 +769,16 @@ pub trait HostUi {
     fn close_window(&mut self, _id: &str) {}
     /// What this plugin's joined picture is like now (Plugin::joined_picture).
     fn show_picture(&mut self, _now: &crate::joined::PictureNow) {}
+    /// The sources whose stream this plugin sends on to other programs, streaming now or not; replaces what it said before. A camera with no
+    /// virtual camera runs only while something takes its stream, so one that isn't listed any more can stop.
+    fn sends_streams(&mut self, _sources: &[String]) {}
     /// Opens the Cameras window on this plugin's picture editor.
     fn open_picture(&mut self) {}
-    /// The readouts this plugin can put in the bottom bar, as they read now; each call replaces the last. A pinned one shows its value
+    /// The readouts this plugin can put in the status bar, as they read now; each call replaces the last. A pinned one shows its value
     /// and one with an empty value takes no room. Offer nothing (or switch the plugin off) and its pins vanish quietly, to come back
     /// with the plugin. The ids are kept in the settings, so they stay the same from run to run.
     fn offer_bar_stats(&mut self, _stats: &[crate::bar::BarStat]) {}
-    /// The ids pinned to the bottom bar now, left side first, each side in the order it is drawn.
+    /// The ids pinned to the status bar now, left side first, each side in the order it is drawn.
     fn bar_pins(&self) -> Vec<String> {
         Vec::new()
     }

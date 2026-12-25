@@ -1,4 +1,4 @@
-// What the bottom bar and the Stats card pin to it: the star on a stat's line, one pin of the bar and the "+N" chip that folds the ones that
+// What the status bar and the Stats card pin to it: the star on a stat's line, one pin of the bar and the "+N" chip that folds the ones that
 // do not fit.
 
 import { Theme } from "../theme.slint";
@@ -16,7 +16,7 @@ export component RowHover inherits Rectangle {
     touch := TouchArea { }
 }
 
-// Kind "toggle". The star that pins a line's reading into the bottom bar: a bare icon, dim at rest, in the card's colour while pinned.
+// Kind "toggle". The star that pins a line's reading into the status bar: a bare icon, dim at rest, in the card's colour while pinned.
 // A list of them is quiet: with `reveal-on` an unpinned star is invisible until the row it belongs to is hovered (`row-hover`), the star itself is hovered
 // or it has the keyboard focus, and fades in and out with it; a pinned one always shows. Its room is there either way, so nothing shifts.
 export component PinStar inherits Rectangle {
@@ -64,13 +64,13 @@ export component PinStar inherits Rectangle {
     }
     Tip {
         enabled: root.wanted;
-        says: locked ? @tr("Pinned while several streams run") : pinned ? @tr("Unpin from the bottom bar") : @tr("Pin to the bottom bar");
+        says: locked ? @tr("Pinned while several streams run") : pinned ? @tr("Unpin from the status bar") : @tr("Pin to the status bar");
         hover: touch.has-hover;
         focused: focus.has-focus && KeyFocus.keyboard;
     }
 }
 
-// Kind "readout". One pin of the bottom bar: a small icon and the value in the type of a card's value readout (or the camera's name and its dim size), the
+// Kind "readout". One pin of the status bar: a small icon and the value in the type of a card's value readout (or the camera's name and its dim size), the
 // full name in its tooltip. Rust says where it goes (`x`, `w`), whether it is in its place, folded into the "+N" chip or gone, and the
 // bar draws that: the place is a Settle, so a pin that is moved (another pin came or went, the bar was resized, a drag let go) glides from
 // where it is, and its opacity is a Fade. A pin that is held follows the pointer and says where it is for Rust to make room.

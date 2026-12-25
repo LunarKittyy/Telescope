@@ -127,7 +127,7 @@ pub struct Window {
     /// The bar's pins that come back from hidden are put in place first and shown after this fires (bar.rs `View::returning`).
     bar_reveal: RefCell<Option<crate::bar::View>>,
     bar_timer: slint::Timer,
-    /// Takes the footer's passing word (Host::tell) away again.
+    /// Takes the status bar's passing word (Host::tell) away again.
     said_timer: slint::Timer,
     /// The bar's pins, one row for each pin that has had one. It is changed in place, never replaced, so each pin's element in the bar
     /// lives on (and keeps its motion, or a drag that is under way) while a row's numbers change.
@@ -400,7 +400,7 @@ pub(crate) fn with_window(f: impl FnOnce(&Rc<Window>)) {
     }
 }
 
-/// How long the footer says why a key did nothing.
+/// How long the status bar says why a key did nothing.
 const SAID_FOR: Duration = Duration::from_secs(6);
 
 /// How long the compiled code of a window stays unpacked without running (Unit::unpack in the vendored interpreter).
@@ -914,7 +914,7 @@ impl Window {
         self.show_idle();
     }
 
-    /// The bottom bar's callbacks: how it was measured, where a pin is held, an unpin from its menu.
+    /// The status bar's callbacks: how it was measured, where a pin is held, an unpin from its menu.
     fn wire_bar(self: &Rc<Self>) {
         let _ = self.ui.set_property("bar-pins", SValue::Model(ModelRc::from(self.bar_rows.clone())));
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
@@ -1127,7 +1127,7 @@ impl Window {
     }
 
     /// The camera and size the bar names while the preview draws another stream than the one the panels show (Host::preview_follows): the camera
-    /// that stream goes out on, so the footer names what the picture is.
+    /// that stream goes out on, so the status bar names what the picture is.
     fn followed_camera(&self) -> Option<(String, String)> {
         let st = self.state.try_borrow().ok()?;
         let focus = self.preview_focus_id()?;
@@ -1379,6 +1379,7 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
+        self.keep_source_names();
         if self.tell_cameras() {
             return self.process(); // the picture's plugin hears of it
         }
@@ -2187,7 +2188,7 @@ impl Window {
         }
     }
 
-    /// Host::tell: the footer says it for a few seconds, and a notification too when nobody may be looking at the footer.
+    /// Host::tell: the status bar says it for a few seconds, and a notification too when nobody may be looking at the status bar.
     fn tell(self: &Rc<Self>, text: &str) {
         self.set("said", text);
         let weak = Rc::downgrade(self);
@@ -2214,6 +2215,7 @@ impl Window {
             Effect::OpenWindow { plugin, id, window } => self.open_plugin_window(&plugin, &id, &window),
             Effect::CloseWindow { plugin, id } => self.close_plugin_window(&plugin, &id),
             Effect::PictureChanged => self.picture_changed(),
+            Effect::SendsChanged => self.sends_changed(),
             Effect::OpenPicture => self.open_picture_editor(),
             Effect::UseInPicture { source_id, on } => self.use_in_picture(source_id.as_deref(), on),
             Effect::Stopped(plugin) => self.plugin_stopped(&plugin),
@@ -2473,7 +2475,7 @@ impl Window {
         let _ = self.ui.set_property(name, SValue::String(text));
     }
 
-    /// The footer shows a running stream by its camera and size, not the sentence that says them.
+    /// The status bar shows a running stream by its camera and size, not the sentence that says them.
     pub(crate) fn set_status_parts(&self, running: Option<&Running>) {
         let (camera, size) = running.map_or_else(Default::default, |r| (r.camera.clone(), r.size_text()));
         let _ = self.ui.set_property("status-camera", SValue::String(camera.into()));

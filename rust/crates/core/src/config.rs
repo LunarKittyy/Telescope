@@ -618,7 +618,7 @@ fn python_int(value: &Value) -> Option<i64> {
     }
 }
 
-/// The side cards' saved order: plugin names, top to bottom, for each rail. Names of plugins that aren't loaded stay in the lists.
+/// The side cards' saved order: plugin names, top to bottom, for each column. Names of plugins that aren't loaded stay in the lists.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CardLayout {
     #[serde(default)]
@@ -639,7 +639,7 @@ pub struct GridCamera {
     pub name: String,
 }
 
-/// The id the bottom bar's active cards have among the hidden parts.
+/// The id the status bar's active cards have among the hidden parts.
 pub const ACTIVE_CARDS: &str = "active-cards";
 
 /// What the window keeps outside the plugins' own sections, as TelescopeWindow.save_now() writes it.
@@ -650,7 +650,7 @@ pub struct WindowState {
     pub collapsed: Vec<String>,
     /// Which virtual camera each source streamed to last (the stream flow's slot_memory).
     pub output_slots: Map<String, Value>,
-    /// The readouts pinned to the bottom bar, as (left side, right side) in the order they are drawn. None is the default pins, which
+    /// The readouts pinned to the status bar, as (left side, right side) in the order they are drawn. None is the default pins, which
     /// a settings file doesn't spell out (so one written by the Python app, or by a version before the pins, stays as it was).
     pub bar_pins: Option<(Vec<String>, Vec<String>)>,
     /// The custom card order. None is the default order, which a settings file doesn't spell out.

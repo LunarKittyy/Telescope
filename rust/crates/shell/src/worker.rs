@@ -60,7 +60,7 @@ fn mjpeg_decoders() -> usize {
     cpus.saturating_sub(1).clamp(1, 2)
 }
 
-/// A running stream as its status says it; the footer and the log word it from here.
+/// A running stream as its status says it; the status bar and the log word it from here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Running {
     pub size: (u32, u32),
@@ -967,7 +967,7 @@ impl Shared {
     }
 
     fn status(&self, kind: &str, msg: &str) {
-        // It takes the footer, so a camera that still won't open is said there again
+        // It takes the status bar, so a camera that still won't open is said there again
         if kind == "ok" {
             *self.camera_refused.lock().unwrap() = None;
         }
@@ -1483,9 +1483,9 @@ impl Shared {
         // read before the steps run: a change of steps while they do leaves this frame marked as from before it
         let entered = self.entered();
         let mut ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: self.view_epoch.load(Ordering::SeqCst), entry_epoch: entered, slot: &self.slot, layout: None, hurried: false, superseded: None };
-        // Both read first: whatever begins to hide while the steps run is taken for not in this frame
-        let hiding = pipeline.hiding(&ctx);
+        // Both read first: whatever begins to hide while the steps run is taken for not in this frame. The cover is decided before what hides is read, so that has it
         let others = pipeline.shows_others(&self.source_id).then(|| self.slot.hidings());
+        let hiding = pipeline.hiding(&ctx);
         ctx.layout = others;
         Some((pipeline.process_picture(frame, &ctx), entered, others, hiding))
     }
@@ -2008,7 +2008,7 @@ impl Shared {
             return 0;
         }
         // No frame is on its way through the steps under this lock, and what comes after it knows of the move
-        let publish = self.publish.lock().unwrap();
+        let mut publish = self.publish.lock().unwrap();
         if publish.0.shows_others(&self.source_id) {
             return self.slot.latest_picture().map_or(0, |(_, count)| count);
         }
@@ -3283,7 +3283,7 @@ mod tests {
         *cams.open_error.lock().unwrap() = Some("in use".into());
         more_tries();
         assert_eq!(said(), ["not set up", "in use"]);
-        // The stream came back, which takes the footer and clears the banner
+        // The stream came back, which takes the status bar and clears the banner
         w.shared.status("ok", "Stream reconnected");
         more_tries();
         assert_eq!(said(), ["not set up", "in use", "in use"]);
@@ -3481,7 +3481,7 @@ mod tests {
         fn process(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Frame {
             frame
         }
-        fn shows_others(&self, _source_id: &str) -> bool {
+        fn shows_others(&mut self, _source_id: &str) -> bool {
             self.0
         }
         fn is_empty(&self) -> bool {

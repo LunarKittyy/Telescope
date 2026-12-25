@@ -301,6 +301,10 @@ msgstr "全部串流"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "滑到最右侧为“动态”，会根据连接状况自动调节。"
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "允许"
 
@@ -884,6 +888,10 @@ msgstr "相机 {id}（后置）"
 msgid "Camera {id} (front)"
 msgstr "相机 {id}（前置）"
 
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
+
 msgid "Cameras"
 msgstr ""
 
@@ -1138,8 +1146,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "选择点亮提示牌的触发条件。"
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "选择每张卡片放置在哪个导轨以及排列顺序。"
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "色度键"
@@ -2293,6 +2301,9 @@ msgstr "防火墙"
 msgid "Fit its shape"
 msgstr "适应原始比例"
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr "无需编写代码即可修改文本或添加语言。"
 
@@ -3243,8 +3254,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "左栏"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "左倾"
@@ -3798,6 +3809,9 @@ msgstr "单色"
 msgid "More"
 msgstr "更多"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4242,6 +4256,9 @@ msgstr "连拍的照片张数。"
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "包围曝光中的照片数量，均匀分布在视频曝光值周围。"
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4268,6 +4285,9 @@ msgstr "未连线"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "因插件开启后文件发生更改而关闭。如果你信任新版本，请重新开启。"
 
@@ -4278,6 +4298,9 @@ msgstr "已达到 {size} GB 照片上限，已关闭"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "驱动器剩余空间不足 {size} GB，已关闭"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "因显卡故障已关闭，直到你重启 Telescope"
@@ -4504,6 +4527,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "选项"
 
@@ -4517,6 +4543,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4830,6 +4859,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr "选择放在你身后的背景图片。"
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr "选择要串流的手机相机。"
 
@@ -4874,8 +4906,8 @@ msgstr "胶囊"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "固定此串流，解锁前不能移动或修改。"
 
-msgid "Pin to the bottom bar"
-msgstr "固定到底栏"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5369,8 +5401,8 @@ msgstr "重复帧"
 msgid "Replace"
 msgstr "替换"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "将身后的绿幕或蓝幕替换为纯色或图片。"
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "替换预设"
@@ -5492,8 +5524,8 @@ msgstr "重试"
 msgid "Revert"
 msgstr "还原"
 
-msgid "Right rail"
-msgstr "右栏"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "右倾"
@@ -6808,9 +6840,6 @@ msgstr "从连接到这台电脑的网络摄像头和采集卡串流。"
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "虚拟相机 {n} 上的串流"
@@ -6822,6 +6851,9 @@ msgid "Stream reconnected"
 msgstr "串流已重新连接"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7347,7 +7379,7 @@ msgstr "Telescope 这里只能读取 8 位的 H.264。应用当前发送的是 {
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope 拒绝了请求，因为此请求并非来自当前用户的 Telescope 命令。"
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -8493,6 +8525,9 @@ msgstr "这是视觉包，并非插件。系统正在后台检查并安装，下
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "这不是有效的 .cube LUT 文件，因为缺少尺寸信息。"
 
+msgid "This isn't available on macOS yet."
+msgstr ""
+
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "此镜头和模式不支持额外的降噪或锐化"
 
@@ -8928,8 +8963,8 @@ msgstr "正在解压…"
 msgid "Unpin"
 msgstr "取消固定"
 
-msgid "Unpin from the bottom bar"
-msgstr "从底栏取消固定"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "更新"
@@ -9527,8 +9562,8 @@ msgstr "若没有“拍照”插件，将没有“拍照”卡片，也没有“
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "没有“动体抓拍”插件，就没有“动体抓拍”卡片，也不会监视动作。"
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "没有“预设”插件，顶部栏就不会有“预设”按钮（你保存的预设不会删除）。"
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "没有“预览”插件，窗口不会显示画面，但使用虚拟相机的应用仍可获取画面。"
@@ -9985,7 +10020,7 @@ msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "帮助 支持 故障排除 常见问题 疑问 故障 无法使用 卡住 提问 help support troubleshooting question faq problem not working stuck ask"
 
 msgctxt "search"
-msgid "hide show remove button eye edit pins active cards bottom bar footer"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
 msgstr ""
 
 msgid "highlights"
@@ -10365,6 +10400,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "主题 经典 深色 暗色 蓝色 外观 界面 旧版 纯黑 黑色 浅色 亮色 白色 theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "至 {output}"
@@ -10697,6 +10733,10 @@ msgstr "{name} 未在串流"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format
@@ -11275,6 +11315,9 @@ msgstr "∞"
 
 #~ msgid "Choose image…"
 #~ msgstr "选择图像…"
+
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "选择每张卡片放置在哪个导轨以及排列顺序。"
 
 #~ msgid "Choose…"
 #~ msgstr "选择…"
@@ -11861,6 +11904,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "分界线左侧的预览显示未调色画面（其他应用始终接收调色后的画面）"
 
+#~ msgid "Left rail"
+#~ msgstr "左栏"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "设备列表中已移除 LensLink Camera。"
 
@@ -12350,6 +12396,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "图片…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "固定到底栏"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "每帧的运动额外重复播放的次数"
 
@@ -12480,6 +12529,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "重命名…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "将身后的绿幕或蓝幕替换为纯色或图片。"
+
 #~ msgid "Replace layout"
 #~ msgstr "替换布局"
 
@@ -12494,6 +12546,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "VB-Cable 安装完成后重启电脑，然后关闭并重新开启此项。"
+
+#~ msgid "Right rail"
+#~ msgstr "右栏"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "右键点击大多数控件即可为其添加快捷键。"
@@ -13316,6 +13371,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "仅限 USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "从底栏取消固定"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "解压副本"
 
@@ -13580,6 +13638,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "关闭后，此插件添加到 Telescope 的所有功能都将停用。其设置将保持保存状态，以便在重新开启时使用。"
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "没有“预设”插件，顶部栏就不会有“预设”按钮（你保存的预设不会删除）。"
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "若没有“多相机同屏”插件，将没有“单画面”卡片，每个串流只能输出到各自的相机。"

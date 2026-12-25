@@ -49,7 +49,7 @@ Preview
 
 {% <upcoming version="5.5.0"> %}
 Active cards
-: The bottom bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Edit buttons** shows them again.
+: The status bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Edit buttons** shows them again.
 {% </upcoming> %}
 
 ## Resetting {#reset}
@@ -79,7 +79,7 @@ Tooltips
 
 {% <upcoming version="5.5.0"> %}
 Plugins button
-: **Plugins** at the top of the window opens the list of cards and features you can add or switch off.
+: **Plugins** in the header bar opens the list of cards and features you can add or switch off.
 
 Edit buttons
 : Hides what you don't use in the header bar, preview bar and status bar. Right-click any button there or an empty spot and pick **Edit buttons**, or open **Layout** under **General**{{ <button_icon name="sliders" /> }}. Click a button to hide it and click its ghost to bring it back. **Done** or Escape ends it. You can do this while streaming and shortcuts for hidden buttons still work. The source picker, **Start** and **Settings** can't be hidden. The camera and preview buttons still show while the camera or the preview is off.

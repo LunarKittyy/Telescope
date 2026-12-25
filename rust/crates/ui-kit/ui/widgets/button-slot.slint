@@ -115,7 +115,7 @@ export component ButtonSlot inherits Rectangle {
     in property <length> after;
     // How much narrower than it is now the part can still get, for `bar-hidden`
     in property <length> folds;
-    // The gaps in a top bar that is short of room, and in one where every button is its icon
+    // The gaps in a header bar that is short of room, and in one where every button is its icon
     pure function short(gap: length) -> length { min(gap, Theme.u(4)) }
     pure function tight(gap: length) -> length { min(gap, Theme.u(2)) }
     pure function now(gap: length) -> length { TopBar.icons ? tight(gap) : TopBar.short ? short(gap) : gap }

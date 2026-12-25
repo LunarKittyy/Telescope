@@ -152,6 +152,8 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
         "addresses" => format!("192.0.2.{n}"),
         // As many as a search shows
         "search" => name(n.min(12)),
+        // So few phones have short names (SceneLink::phones)
+        "cameras" if paired <= CAMERA_PHONES.len() => CAMERA_PHONES[n].1.to_string(),
         _ => name(n),
     };
     let click = |label: &str| (label.to_string(), false);

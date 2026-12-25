@@ -16,7 +16,7 @@ export component CardOrderSettings inherits Card {
         label: @tr("Card order");
         named: true;
         read-name: true;
-        tip: @tr("Choose which rail each card goes on and in what order.");
+        tip: @tr("Choose which column each card goes on and in what order.");
         keywords: @tr("search" => "order arrange move cards rails");
         hue: root.hue;
         Button {
@@ -30,7 +30,7 @@ export component CardOrderSettings inherits Card {
         named: true;
         read-name: true;
         tip: @tr("Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working.");
-        keywords: @tr("search" => "hide show remove button eye edit pins active cards bottom bar footer") + " " + root.parts;
+        keywords: @tr("search" => "hide show remove button eye edit pins active cards status bar bottom bar footer") + " " + root.parts;
         hue: root.hue;
         Button {
             text: @tr("Edit buttons");

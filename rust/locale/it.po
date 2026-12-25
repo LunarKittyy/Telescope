@@ -301,6 +301,10 @@ msgstr "Tutti gli streaming"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Tutto a destra è Dinamico, che si adatta alla tua connessione."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "Consenti"
 
@@ -885,6 +889,10 @@ msgstr "Fotocamera {id} (posteriore)"
 msgid "Camera {id} (front)"
 msgstr "Fotocamera {id} (frontale)"
 
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
+
 msgid "Cameras"
 msgstr ""
 
@@ -1139,8 +1147,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Scegli cosa attiva il segnale."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Scegli su quale colonna inserire ciascuna scheda e in quale ordine."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Chroma key"
@@ -2296,6 +2304,9 @@ msgstr "Firewall"
 msgid "Fit its shape"
 msgstr "Adatta alla forma"
 
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
+
 msgid "Fix a text or add a language without any coding."
 msgstr "Correggi un testo o aggiungi una lingua senza scrivere codice."
 
@@ -3249,8 +3260,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Colonna sinistra"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Inclinazione sx"
@@ -3805,6 +3816,9 @@ msgstr "Monocromatico"
 msgid "More"
 msgstr "Altro"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4251,6 +4265,9 @@ msgstr "Numero di foto nella raffica."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Numero di foto nel bracketing di esposizione, distribuite uniformemente intorno all'esposizione del video."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4277,6 +4294,9 @@ msgstr "Non in onda"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Disattivato perché i file del plugin sono cambiati dopo l'attivazione. Riattivalo se ritieni affidabile la nuova versione."
 
@@ -4287,6 +4307,9 @@ msgstr "Disattivato perché è stato raggiunto il limite di {size} GB di foto"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Disattivato perché sul disco ci sono meno di {size} GB liberi"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Disattivato fino al riavvio di Telescope per un errore della scheda grafica"
@@ -4513,6 +4536,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Opzione"
 
@@ -4526,6 +4552,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4839,6 +4868,9 @@ msgstr ""
 msgid "Pick the picture that goes behind you."
 msgstr "Scegli l'immagine da mettere dietro di te."
 
+msgid "Pick where it goes"
+msgstr ""
+
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Scegli quale fotocamera del telefono trasmettere in streaming."
 
@@ -4883,8 +4915,8 @@ msgstr "Pillola"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Fissa questo streaming: non si può spostare né modificare finché non viene sbloccato."
 
-msgid "Pin to the bottom bar"
-msgstr "Fissa alla barra inferiore"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5378,8 +5410,8 @@ msgstr "Ripetuti"
 msgid "Replace"
 msgstr "Sostituisci"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Sostituisci un telo verde o blu dietro di te con un colore o un'immagine."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Sostituisci predefinito"
@@ -5502,8 +5534,8 @@ msgstr "Riprova"
 msgid "Revert"
 msgstr "Ripristina"
 
-msgid "Right rail"
-msgstr "Colonna destra"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Inclinazione dx"
@@ -6823,9 +6855,6 @@ msgstr "Trasmetti in streaming da webcam e schede di acquisizione collegate a qu
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Streaming sulla fotocamera virtuale {n}"
@@ -6837,6 +6866,9 @@ msgid "Stream reconnected"
 msgstr "Streaming riconnesso"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7363,7 +7395,7 @@ msgstr "Telescope legge H.264 qui, a 8 bit. L'app sta inviando {codec}. Passa a 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope ha rifiutato la richiesta perché non proviene dal comando Telescope di questo utente."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -8511,6 +8543,9 @@ msgstr "Questo è il pacchetto vision, non un plugin. È in corso la verifica e 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Questo file non è una LUT .cube perché manca la dimensione."
 
+msgid "This isn't available on macOS yet."
+msgstr ""
+
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Questo obiettivo e questa modalità non offrono riduzione del rumore o nitidezza aggiuntive"
 
@@ -8946,8 +8981,8 @@ msgstr "Estrazione in corso…"
 msgid "Unpin"
 msgstr "Sblocca"
 
-msgid "Unpin from the bottom bar"
-msgstr "Sblocca dalla barra inferiore"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Aggiorna"
@@ -9545,8 +9580,8 @@ msgstr "Senza il plugin Foto non ci sono la scheda Foto né la scorciatoia Scatt
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Senza il plugin Fototrappola non c'è la scheda Fototrappola e nessun movimento viene sorvegliato."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Senza il plugin Predefiniti non è presente il pulsante Predefiniti nell'intestazione (i predefiniti salvati non vengono eliminati)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Senza il plugin Anteprima la finestra non mostra l'immagine, ma le app che usano la fotocamera virtuale continuano a riceverla."
@@ -10004,7 +10039,7 @@ msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "aiuto supporto risoluzione problemi domanda faq problema non funziona bloccato chiedi help support troubleshooting question faq problem not working stuck ask"
 
 msgctxt "search"
-msgid "hide show remove button eye edit pins active cards bottom bar footer"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
 msgstr ""
 
 msgid "highlights"
@@ -10384,6 +10419,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "tema classico scuro blu aspetto stile vecchio oled nero chiaro bianco theme classic dark blue appearance look old black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "su {output}"
@@ -10718,6 +10754,10 @@ msgstr "{name} non sta trasmettendo in streaming"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format
@@ -11304,6 +11344,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Scegli immagine…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Scegli su quale colonna inserire ciascuna scheda e in quale ordine."
+
 #~ msgid "Choose…"
 #~ msgstr "Scegli…"
 
@@ -11889,6 +11932,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "A sinistra della linea, l'anteprima mostra l'immagine senza correzione (le app la ricevono sempre corretta)"
 
+#~ msgid "Left rail"
+#~ msgstr "Colonna sinistra"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "La fotocamera LensLink non compare più nel selettore dei dispositivi."
 
@@ -12378,6 +12424,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Immagine…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Fissa alla barra inferiore"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Riproduce il movimento di ogni fotogramma tante volte in più"
 
@@ -12508,6 +12557,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "Rinomina…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Sostituisci un telo verde o blu dietro di te con un colore o un'immagine."
+
 #~ msgid "Replace layout"
 #~ msgstr "Sostituisci layout"
 
@@ -12522,6 +12574,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "Riavvia il computer al termine dell'installazione di VB-Cable, poi disattiva e riattiva questa opzione."
+
+#~ msgid "Right rail"
+#~ msgstr "Colonna destra"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Fai clic con il tasto destro sulla maggior parte dei controlli per aggiungerne una."
@@ -13345,6 +13400,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Solo USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Sblocca dalla barra inferiore"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Copia estratta"
 
@@ -13609,6 +13667,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Senza questo plugin le funzionalità che aggiunge a Telescope spariscono. Le sue impostazioni restano salvate per quando lo riattiverai."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Senza il plugin Predefiniti non è presente il pulsante Predefiniti nell'intestazione (i predefiniti salvati non vengono eliminati)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Senza il plugin Più fotocamere in un'immagine non c'è la scheda Un'immagine e ogni streaming va solo alla propria fotocamera."

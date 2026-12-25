@@ -1,4 +1,4 @@
-//! The list of what's on in the bottom bar: every plugin with a card is in it or says here why not, switching off and on again brings everything
+//! The list of what's on in the status bar: every plugin with a card is in it or says here why not, switching off and on again brings everything
 //! back, and a click goes to the card.
 use crate::plugin_removal::{every_plugin, every_plugin_on};
 use crate::rig::Rig;

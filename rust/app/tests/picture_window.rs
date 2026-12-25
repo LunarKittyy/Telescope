@@ -14,7 +14,7 @@ use telescope_shell::worker::VideoWorker as _;
 use telescope_effects::composite_plugin::CompositePlugin;
 
 /// The number a stream with no virtual camera goes by.
-const NOWHERE: u32 = 4;
+const NOWHERE: u32 = 9;
 
 fn tile(id: &str, x: f64) -> Value {
     json!({"source_id": id, "name": id, "x": x, "y": 0.0, "w": 0.5, "h": 1.0})
@@ -138,6 +138,17 @@ fn a_camera_only_in_the_picture_needs_no_virtual_camera_and_no_password() {
     assert!(r.w.slots_question().is_none() && r.cameras.asked.lock().unwrap().is_empty());
     let r2 = r.rows("camera-places");
     assert_eq!(r2[1]["filled"], "false");
+}
+
+#[test]
+fn a_running_fifth_camera_never_goes_to_a_virtual_camera_that_isnt_there() {
+    let r = opened("pic-fifth", json!([{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}, {"source": "third", "output": 4}]), true);
+    r.cameras.extras.store(0, std::sync::atomic::Ordering::SeqCst);
+    stream(&r, 2);
+    is_going(&r, &[("pixel", 0), ("third", 4)]);
+    pick(&r, 4, "oneplus");
+    is_going(&r, &[("pixel", 0), ("third", 4)]);
+    assert!(r.w.slots_question().is_some(), "it asks to set that one up");
 }
 
 #[test]
@@ -276,6 +287,30 @@ fn a_layout_is_saved_renamed_and_deleted_with_the_pointer_and_the_keys() {
     assert_eq!(r.w.state.borrow().picture.layouts, ["Both", "Desk", "Layout 3"]);
 }
 
+#[test]
+fn the_name_of_a_deleted_layout_that_doesnt_fit_is_in_a_tooltip() {
+    let r = opened("pic-long-name", joined(), true);
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 900.0));
+    r.w.ui.show().unwrap();
+    call(&r, "picture-edit", &[]);
+    r.w.process();
+    let long = "Everybody round the big table with the whiteboard behind them";
+    for name in ["Desk", long] {
+        click(&r, "Save as new");
+        editor(&r, "name-entered", vec![json!(name.replace("Desk", "Short"))]);
+        r.pump();
+        click(&r, "Delete");
+        r.skip(400);
+        // As it was saved, which cuts off a name that goes on for too long
+        let Some(SValue::String(saved)) = r.w.ui_property("composite", "editor", "lost-name") else { panic!("nothing was deleted") };
+        assert_eq!(r.tip_over(&format!("Deleted: {saved}")), name == long, "{saved}");
+    }
+    if let Some(dir) = std::env::var_os("PICTURE_SHOTS") {
+        r.skip(400);
+        telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 900.0, 3.0).expect("a picture").save_png(&std::path::Path::new(&dir).join("deleted-layout-tooltip.png")).unwrap();
+    }
+}
+
 /// Notes which stream is on the first virtual camera whenever one is about to open it.
 struct Watches(std::sync::Arc<std::sync::Mutex<Vec<Option<String>>>>);
 
@@ -298,13 +333,17 @@ fn a_camera_taken_out_of_the_picture_carries_it_from_its_first_frame() {
 
 #[test]
 fn a_camera_put_on_a_place_takes_the_room_of_the_oldest_one_in_the_picture() {
-    let r = opened("pic-room", json!([{"source": "pixel", "output": 0}, {"source": "oneplus"}, {"source": "third"}, {"source": "fourth"}]), true);
-    r.link.pair("fourth", "Fourth");
-    r.link.pair("fifth", "Fifth");
-    stream(&r, 4);
-    pick(&r, 1, "fifth");
-    r.until("it streams in the place of another", |r| r.streaming().contains(&"fifth".to_string()));
-    is_going(&r, &[("pixel", 0), ("third", NOWHERE + 1), ("fourth", NOWHERE + 2), ("fifth", 1)]);
+    let more = ["p4", "p5", "p6", "p7", "p8", "p9"];
+    let cameras = [json!({"source": "pixel", "output": 0})].into_iter().chain(["oneplus", "third"].iter().chain(&more).map(|id| json!({"source": id}))).collect();
+    let r = opened("pic-room", cameras, true);
+    more.iter().chain(&["tenth"]).for_each(|id| r.link.pair(id, id));
+    stream(&r, 9);
+    pick(&r, 1, "tenth");
+    r.until("it streams in the place of another", |r| r.streaming().contains(&"tenth".to_string()));
+    let (places, streaming) = ((NOWHERE + 1..).zip(["third"].iter().chain(&more)), r.streaming());
+    assert_eq!(streaming.len(), 9);
+    let stayed: Vec<(&str, u32)> = places.map(|(n, id)| (*id, n)).collect();
+    is_going(&r, &[&[("pixel", 0)], &stayed[..], &[("tenth", 1)]].concat());
 }
 
 #[test]

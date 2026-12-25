@@ -128,6 +128,7 @@ mod transforms_ui;
 mod transforms_view;
 mod view_pixels;
 mod vision_cards;
+mod wait_screen_per_camera;
 mod web;
 mod webcam_card_ui;
 mod webcam_mjpeg;

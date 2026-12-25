@@ -118,7 +118,7 @@ fn from_source(name: &str, doc: &str, files: &[(String, String)], component: &st
         known.insert(Path::new(ROOT).join(path), texts(text));
     }
     let known = Rc::new(known);
-    // The made-up document has texts of its own (the Settings rail, the top bar)
+    // The made-up document has texts of its own (the Settings rail, the header bar)
     let doc = &texts(doc);
     // A plugin may use Slint's own widgets, which need the style's std-widgets-impl and can't have the kit's menus in its place: that
     // window keeps Slint's menus. A file only the loader reads shows it by failing, or by a panic for the widgets that are built in
