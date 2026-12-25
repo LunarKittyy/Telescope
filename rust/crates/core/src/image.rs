@@ -833,12 +833,15 @@ impl<'a> Enlarged<'a> {
 
 /// Single-channel horizontal two-tap blend matching `blend_across(..., ch=1)` bit for bit.
 fn blend_across_1(row: &[u8], first: &[u32], second: &[u32], p: &[i16], q: &[i16], into: &mut [i16]) {
+    if row.is_empty() {
+        return;
+    }
     let n = into.len().min(first.len()).min(second.len()).min(p.len()).min(q.len());
     #[cfg(target_arch = "x86_64")]
     {
         use std::arch::x86_64::*;
         let mut i = 0;
-        // SAFETY: SSE2 is baseline on x86_64; Enlarged::new clamps first and second to w - 1 < row.len()
+        // SAFETY: SSE2 is baseline on x86_64; callers clamp first and second to row.len() - 1
         unsafe {
             let zero = _mm_setzero_si128();
             let src = row.as_ptr();
@@ -923,23 +926,45 @@ fn exact_tail(src: &[u8], pitch: usize, ch: usize, xs: &[Across], (y0, y1, p, q)
 /// and start `left` elements in. Rows stop at the end of ys or dst, whichever comes first; a band keeps the two rows it has blended.
 /// Source rows are `pitch` bytes apart (more than w * ch for a part of a bigger picture); `tail` rounds each row's last bytes as exact_tail. A tap past the picture takes its edge pixel.
 fn blended(src: &[u8], (w, h, ch, pitch): (usize, usize, usize, usize), xs: &[Tap], ys: &[Tap], dst: &mut [u8], stride: usize, left: usize, tail: bool) {
+    if w == 0 || h == 0 || xs.is_empty() {
+        return;
+    }
     let rowlen = xs.len() * ch;
-    let last = w.saturating_sub(1);
-    let xs: Vec<Across> = xs.iter().map(|t| Across { first: t.0.min(last) as u32, second: t.1.min(last) as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
-    let xs = &xs[..];
+    let last = w - 1;
+    let xs_across: Vec<Across> = if ch != 1 || tail {
+        xs.iter().map(|t| Across { first: t.0.min(last) as u32, second: t.1.min(last) as u32, p: t.2 as i16, q: t.3 as i16 }).collect()
+    } else {
+        Vec::new()
+    };
+    let xs_across = &xs_across[..];
+    let xs1: (Vec<u32>, Vec<u32>, Vec<i16>, Vec<i16>) = if ch == 1 {
+        let mut first = Vec::with_capacity(xs.len());
+        let mut second = Vec::with_capacity(xs.len());
+        let mut p = Vec::with_capacity(xs.len());
+        let mut q = Vec::with_capacity(xs.len());
+        for t in xs {
+            first.push(t.0.min(last) as u32);
+            second.push(t.1.min(last) as u32);
+            p.push(t.2 as i16);
+            q.push(t.3 as i16);
+        }
+        (first, second, p, q)
+    } else {
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new())
+    };
     let across = |y: usize, into: &mut [i16]| {
         let row = &src[y * pitch..][..w * ch];
         match ch {
-            1 => blend_across(row, xs, 1, into),
-            3 => blend_across_rgb(row, xs, into),
-            _ => blend_across(row, xs, ch, into),
+            1 => blend_across_1(row, &xs1.0, &xs1.1, &xs1.2, &xs1.3, into),
+            3 => blend_across_rgb(row, xs_across, into),
+            _ => blend_across(row, xs_across, ch, into),
         }
     };
     over_bands_work(dst, stride, src.len().max(dst.len()), |first, part| {
         let (mut top, mut bottom) = (vec![0i16; rowlen], vec![0i16; rowlen]);
         let (mut have_top, mut have_bottom) = (usize::MAX, usize::MAX);
         for (line, &(y0, y1, p, q)) in part.chunks_exact_mut(stride).zip(&ys[first.min(ys.len())..]) {
-            let (y0, y1) = (y0.min(h.saturating_sub(1)), y1.min(h.saturating_sub(1)));
+            let (y0, y1) = (y0.min(h - 1), y1.min(h - 1));
             if have_bottom == y0 {
                 std::mem::swap(&mut top, &mut bottom);
                 std::mem::swap(&mut have_top, &mut have_bottom);
@@ -954,7 +979,7 @@ fn blended(src: &[u8], (w, h, ch, pitch): (usize, usize, usize, usize), xs: &[Ta
             }
             blend_down(&top, &bottom, p as i16, q as i16, &mut line[left..]);
             if tail {
-                exact_tail(src, pitch, ch, xs, (y0, y1, p, q), &mut line[left..]);
+                exact_tail(src, pitch, ch, xs_across, (y0, y1, p, q), &mut line[left..]);
             }
         }
     });
@@ -1071,6 +1096,14 @@ pub fn resize_area(src: &[u8], w: usize, h: usize, ch: usize, w2: usize, h2: usi
     if sx >= 1.0 && sy >= 1.0 {
         let (kx, ky) = (sx.round_ties_even() as usize, sy.round_ties_even() as usize);
         if (sx - kx as f64).abs() < f64::EPSILON && (sy - ky as f64).abs() < f64::EPSILON && w == w2 * kx && h == h2 * ky {
+            if ch == 1 && kx == 2 && ky == 2 {
+                halve_2x2_into(src, w, 1, (0, 0, w, h), &mut out, (w2, 0));
+                return out;
+            }
+            if ch == 1 && kx == 4 && ky == 4 {
+                quarter_4x4_into(src, w, h, &mut out, w2);
+                return out;
+            }
             // whole blocks: integer sums, and a table so the rounding isn't a call per byte
             let table = block_table(kx, ky);
             let rowlen = w2 * ch;
@@ -1336,6 +1369,82 @@ pub fn halve_2x2(src: &[u8], pitch: usize, ch: usize, (x0, y0, w, h): (usize, us
     let mut out = spare_bytes(rowlen * (h / 2));
     halve_2x2_into(src, pitch, ch, (x0, y0, w, h), &mut out, (rowlen, 0));
     out
+}
+
+/// One output row of 4x4 single-channel area shrink with exact ties-to-even rounding matching `block_table(4, 4)`.
+fn quarter_row_plain(r0: &[u8], r1: &[u8], r2: &[u8], r3: &[u8], out: &mut [u8]) {
+    for (x, o) in out.iter_mut().enumerate() {
+        let a = x * 4;
+        let sum = r0[a] as u32 + r0[a + 1] as u32 + r0[a + 2] as u32 + r0[a + 3] as u32
+            + r1[a] as u32 + r1[a + 1] as u32 + r1[a + 2] as u32 + r1[a + 3] as u32
+            + r2[a] as u32 + r2[a + 1] as u32 + r2[a + 2] as u32 + r2[a + 3] as u32
+            + r3[a] as u32 + r3[a + 1] as u32 + r3[a + 2] as u32 + r3[a + 3] as u32;
+        *o = ((sum + 7 + ((sum >> 4) & 1)) >> 4) as u8;
+    }
+}
+
+/// 16 output bytes at a time for single-channel 4x4 area shrink, bit-for-bit identical to `quarter_row_plain`.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+fn quarter_row_wide(r0: &[u8], r1: &[u8], r2: &[u8], r3: &[u8], out: &mut [u8]) {
+    use std::arch::x86_64::*;
+    let done = out.len() / 16 * 16;
+    let need = 4 * out.len();
+    let (r0, r1, r2, r3) = (&r0[..need], &r1[..need], &r2[..need], &r3[..need]);
+    // SAFETY: AVX2 is enabled here; for each i in 0..done (step 16), 4*i + 64 <= 4*out.len() = need and i + 16 <= out.len()
+    unsafe {
+        let ones8 = _mm256_set1_epi8(1);
+        let ones16 = _mm256_set1_epi16(1);
+        let sevens = _mm256_set1_epi32(7);
+        let ones32 = _mm256_set1_epi32(1);
+        for i in (0..done).step_by(16) {
+            let block = |off: usize| {
+                let s01 = _mm256_add_epi16(
+                    _mm256_maddubs_epi16(_mm256_loadu_si256(r0.as_ptr().add(off).cast()), ones8),
+                    _mm256_maddubs_epi16(_mm256_loadu_si256(r1.as_ptr().add(off).cast()), ones8),
+                );
+                let s23 = _mm256_add_epi16(
+                    _mm256_maddubs_epi16(_mm256_loadu_si256(r2.as_ptr().add(off).cast()), ones8),
+                    _mm256_maddubs_epi16(_mm256_loadu_si256(r3.as_ptr().add(off).cast()), ones8),
+                );
+                let sum = _mm256_madd_epi16(_mm256_add_epi16(s01, s23), ones16);
+                let lsb = _mm256_and_si256(_mm256_srli_epi32::<4>(sum), ones32);
+                _mm256_srli_epi32::<4>(_mm256_add_epi32(_mm256_add_epi32(sum, sevens), lsb))
+            };
+            let avg0 = block(4 * i);
+            let avg1 = block(4 * i + 32);
+            let p16 = _mm256_permute4x64_epi64::<0b11_01_10_00>(_mm256_packs_epi32(avg0, avg1));
+            let packed = _mm_packus_epi16(_mm256_castsi256_si128(p16), _mm256_extracti128_si256::<1>(p16));
+            _mm_storeu_si128(out.as_mut_ptr().add(i).cast(), packed);
+        }
+    }
+    quarter_row_plain(&r0[4 * done..], &r1[4 * done..], &r2[4 * done..], &r3[4 * done..], &mut out[done..]);
+}
+
+/// Single-channel 4x4 area shrink of `src` (`w x h`) into `out` (`w2 x (h / 4)`), matching `block_table(4, 4)` bit for bit.
+fn quarter_4x4_into(src: &[u8], w: usize, h: usize, out: &mut [u8], w2: usize) {
+    if w2 == 0 || h < 4 {
+        return;
+    }
+    #[cfg(target_arch = "x86_64")]
+    let wide = avx2_wanted();
+    let work = src.len().max(out.len());
+    over_bands_work(out, w2, work, |first, part| {
+        for (i, line) in part.chunks_exact_mut(w2).enumerate().take((h / 4).saturating_sub(first)) {
+            let y0 = 4 * (first + i);
+            let r0 = &src[y0 * w..][..w2 * 4];
+            let r1 = &src[(y0 + 1) * w..][..w2 * 4];
+            let r2 = &src[(y0 + 2) * w..][..w2 * 4];
+            let r3 = &src[(y0 + 3) * w..][..w2 * 4];
+            #[cfg(target_arch = "x86_64")]
+            if wide {
+                // SAFETY: the processor was just asked whether it has AVX2
+                unsafe { quarter_row_wide(r0, r1, r2, r3, line) };
+                continue;
+            }
+            quarter_row_plain(r0, r1, r2, r3, line);
+        }
+    });
 }
 
 /// halve_2x2 into complete destination rows of (stride, left) bytes, leaving the rest of each row alone.
@@ -1992,6 +2101,33 @@ mod tests {
             data.resize(PixelFormat::I420.size(w, h), 128);
             let small = fit_frame(&Frame::new(w, h, PixelFormat::I420, data), 640, 360);
             assert!(small.data[..640 * 360].iter().all(|&y| y == 100), "bright column {at}: {:?}", &small.data[..4]);
+        }
+    }
+
+    #[test]
+    fn quarter_4x4_matches_block_table_for_every_sum_and_width() {
+        let table = block_table(4, 4);
+        for sum in 0..=255u32 * 16 {
+            let fast = ((sum + 7 + ((sum >> 4) & 1)) >> 4) as u8;
+            assert_eq!(fast, table[sum as usize], "sum {sum}");
+        }
+        for (w2, h2) in [(1usize, 1usize), (15, 3), (16, 4), (37, 5), (480, 270)] {
+            let (w, h) = (w2 * 4, h2 * 4);
+            let src: Vec<u8> = (0..w * h).map(|i| ((i * 7919 + i / w * 131 + 17) % 256) as u8).collect();
+            let got = resize_area(&src, w, h, 1, w2, h2);
+            let plain = scalar_switch::plain(|| resize_area(&src, w, h, 1, w2, h2));
+            assert_eq!(got, plain, "avx2 vs plain {w2}x{h2}");
+            for y in 0..h2 {
+                for x in 0..w2 {
+                    let mut sum = 0usize;
+                    for dy in 0..4 {
+                        for dx in 0..4 {
+                            sum += src[(y * 4 + dy) * w + x * 4 + dx] as usize;
+                        }
+                    }
+                    assert_eq!(got[y * w2 + x], table[sum], "({x},{y}) in {w2}x{h2}");
+                }
+            }
         }
     }
 }

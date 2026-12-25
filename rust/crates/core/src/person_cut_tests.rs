@@ -493,6 +493,26 @@ fn nine_adds_up_nine_by_nine() {
 }
 
 #[test]
+fn nine_avx2_matches_plain_bit_for_bit() {
+    for &(w, h) in &[(256usize, 144usize), (192, 192), (144, 256), (37, 29)] {
+        let n = w * h;
+        let a: Vec<f32> = (0..n).map(|i| ((i * 7919 + 13) % 251) as f32 / 255.0).collect();
+        let b: Vec<f32> = (0..n).map(|i| ((i * 104_729 + 7) % 199) as f32 / 255.0).collect();
+        for repeat in [true, false] {
+            for with_b in [false, true] {
+                let times = with_b.then_some(b.as_slice());
+                let fast = nine(&a, times, w, 1.0 / 81.0, repeat);
+                let plain = crate::image::scalar_switch::plain(|| nine(&a, times, w, 1.0 / 81.0, repeat));
+                assert!(
+                    fast.iter().zip(&plain).all(|(x, y)| x.to_bits() == y.to_bits()),
+                    "mismatch for {w}x{h} repeat={repeat} with_b={with_b}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "a lab run: TELESCOPE_PERSON_CLIP is a file of I420 frames, 1920x1080 or what TELESCOPE_PERSON_SIZE says, TELESCOPE_PERSON_OUT takes their cutouts, or the frames laid over the one in TELESCOPE_PERSON_ROOM"]
 fn a_clip_cut_out() {
     let clip = std::fs::read(std::env::var("TELESCOPE_PERSON_CLIP").unwrap()).unwrap();
