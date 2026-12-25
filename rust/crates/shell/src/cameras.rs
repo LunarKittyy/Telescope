@@ -12,8 +12,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use telescope_core::event::Event;
 use telescope_core::i18n::{n_, tr, Fields};
-use telescope_core::joined::{CameraInfo, PictureNow, PictureSpec, SourceLook, CAMERAS_CHANGED};
-use telescope_core::ui::UiEvent;
+use telescope_core::joined::{CameraInfo, PictureNow, PictureSpec, SourceLook, StreamSender, CAMERAS_CHANGED, SEND, SENDER};
+use telescope_core::output::{goes_nowhere, MAX_STREAMS};
+use telescope_core::ui::{Issue, IssueAction, IssueDoes, UiEvent, Until};
 
 /// How many of these places go side by side: two for up to four, three for up to nine.
 fn columns(places: usize) -> usize {
@@ -22,6 +23,8 @@ fn columns(places: usize) -> usize {
 
 /// The plugin behind Several cameras in one picture, for offering it while it's off.
 const ONE_PICTURE: &str = "composite";
+/// The plugin that sends a camera on to other programs, for the same.
+const SENDS: &str = "spout_send";
 /// What stands for the joined picture where a source's id would be.
 pub(crate) const PICTURE_ID: &str = "\u{1}picture";
 
@@ -31,6 +34,8 @@ const NO_CARRIER: &str = n_("All its cameras go to a virtual camera of their own
 #[derive(Default)]
 pub(crate) struct Cameras {
     pub(crate) open: Cell<bool>,
+    /// The places past the virtual cameras were asked for. They're there anyway while one of them is taken.
+    more: Cell<bool>,
     /// The place whose list is open.
     picking: Cell<Option<u32>>,
     /// The joined picture's editor is up in place of the grid.
@@ -58,6 +63,10 @@ struct Place {
     cameras: Vec<Member>,
     /// Its camera is in the joined picture as well.
     also: bool,
+    /// It has no virtual camera, whether a plugin sends its stream on, and whether nothing shows it.
+    past: bool,
+    sent: bool,
+    unused: bool,
 }
 
 /// One camera of the joined picture on its place.
@@ -130,6 +139,20 @@ impl Window {
                 w.swap_cameras(a, *b as u32);
             }
         });
+        self.on_camera("cameras-more", |w, _| {
+            w.cameras.more.set(true);
+            w.show_cameras();
+        });
+        self.on_camera("camera-send", |w, args| {
+            if let Some(output) = place_of(args) {
+                w.send_camera(output);
+            }
+        });
+        self.on_camera("camera-join", |w, args| {
+            if let Some(output) = place_of(args) {
+                w.join_picture(output);
+            }
+        });
         self.on_camera("picture-edit", |w, _| w.set_editing(true));
         self.on_camera("picture-back", |w, _| w.set_editing(false));
         self.on_camera("picture-show", |w, _| w.tell_picture("put-on", Vec::new()));
@@ -150,7 +173,9 @@ impl Window {
     }
 
     pub fn open_cameras(self: &Rc<Self>) {
-        self.cameras.open.set(true);
+        if !self.cameras.open.replace(true) {
+            self.cameras.more.set(false);
+        }
         self.name_cameras();
         self.show_cameras();
         self.update_thumbnails();
@@ -214,17 +239,22 @@ impl Window {
         if grid.holds(id) {
             return Some(None);
         }
-        flow.sessions.find(Some(id)).map(|s| Some(s.slot()).filter(|n| *n < MAX_SLOTS))
+        flow.sessions.find(Some(id)).map(|s| Some(s.slot()).filter(|n| *n < MAX_STREAMS))
     }
 
     /// Whether the picture can still go out once `id`, the camera it's drawn on, has gone to `output`.
     fn can_carry_without(&self, id: &str, output: u32) -> bool {
         let state = self.state.borrow();
         let grid = state.grid.borrow();
-        grid.at(output).is_some() || grid.picture_only().iter().any(|other| other != id)
+        let moved_past = goes_nowhere(output) && !grid.is_sent(id);
+        moved_past || grid.at(output).is_some_and(|c| c.source != id) || grid.carriers().iter().any(|other| other != id)
     }
 
-    fn output_name(&self, output: u32) -> String {
+    /// What a place is called: its virtual camera as apps list it, or just its number.
+    pub(crate) fn output_name(&self, output: u32) -> String {
+        if goes_nowhere(output) {
+            return tr("Camera {n}").field("n", output + 1);
+        }
         self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(output))
     }
 
@@ -233,7 +263,7 @@ impl Window {
         let grid = self.state.borrow().grid.clone();
         let grid = grid.borrow();
         let camera = grid.at(output)?;
-        let shown = (grid.len() == 1).then(|| self.selected_now()).flatten();
+        let shown = (grid.len() == 1 && grid.holds(&camera.source)).then(|| self.selected_now()).flatten();
         Some(shown.unwrap_or_else(|| camera.source.clone()))
     }
 
@@ -272,12 +302,19 @@ impl Window {
         self.name_cameras();
         self.schedule_save();
         if self.is_streaming() {
-            let id = id.to_string();
-            self.with_flow(move |flow, host| match there.filter(|old| flow.runs(old)) {
-                Some(old) => flow.replace(host, &old, &id, output),
-                None => flow.start_next_to(host, &id),
+            let (id, used) = (id.to_string(), grid.borrow().holds(id));
+            self.with_flow(move |flow, host| match there {
+                Some(old) if flow.runs(&old) => if used { flow.replace(host, &old, &id, output) } else { flow.stop_stream(host, old.id.as_deref()) },
+                waiting => {
+                    if let Some(old) = waiting {
+                        flow.forget_queued(host, old.id_str()); // its place is gone
+                    }
+                    if used {
+                        flow.start_next_to(host, &id);
+                    }
+                }
             });
-            return;
+            return self.process();
         }
         self.pick_from_grid();
         if !self.slot_is_ready(output) {
@@ -289,12 +326,13 @@ impl Window {
     /// put_camera while the joined picture is on, or for a camera that was only in it. Whoever leaves a place stays in the picture if it's
     /// to be seen there, and a camera picked for the first place takes that from the picture.
     fn put_beside_picture(self: &Rc<Self>, output: u32, id: &str) {
-        if self.is_streaming() && !self.slot_is_ready(output) {
+        let grid = self.state.borrow().grid.clone();
+        let from = grid.borrow().output_of(id);
+        if (self.is_streaming() && !self.slot_is_ready(output)) || from.is_some_and(|from| self.runs_into_nothing(output, from)) {
             return self.set_up_slots(None);
         }
         let picture = self.state.borrow().picture.clone();
         let takes_over = picture.on && output == 0;
-        let grid = self.state.borrow().grid.clone();
         let before = grid.borrow().sources();
         let gone: Vec<String> = {
             let mut grid = grid.borrow_mut();
@@ -309,7 +347,7 @@ impl Window {
                 (Some(0), old) if picture.on => {
                     grid.put(id, output);
                     match old {
-                        Some(old) if grid.picture_only().is_empty() => {
+                        Some(old) if grid.carriers().is_empty() => {
                             grid.put(&old, 0);
                         }
                         Some(old) => leave(&mut grid, old),
@@ -365,7 +403,7 @@ impl Window {
         let guest = running.as_ref().is_some_and(|s| !grid.borrow().holds(s.id_str()) && !self.is_the_picked_one(s.id_str()));
         let picked = grid.borrow().at(output).map(|c| c.source.clone()).filter(|_| !guest);
         if let Some(id) = &picked {
-            if grid.borrow().placed() < 2 {
+            if !goes_nowhere(output) && grid.borrow().placed() < 2 {
                 return;
             }
             grid.borrow_mut().remove(id);
@@ -374,7 +412,7 @@ impl Window {
         }
         self.with_flow(move |flow, host| {
             if let Some(id) = &picked {
-                flow.forget_queued(id);
+                flow.forget_queued(host, id);
             }
             if let Some(source) = running {
                 flow.stop_reason = "taking the camera out of the Cameras window";
@@ -408,16 +446,31 @@ impl Window {
         true
     }
 
+    /// A running camera would go from one place to another whose virtual camera isn't there yet.
+    fn runs_into_nothing(&self, from: u32, to: u32) -> bool {
+        !self.slot_is_ready(to) && self.streaming_to(from).is_some()
+    }
+
     /// Two virtual cameras' cameras change places, the running ones without starting again.
     pub fn swap_cameras(self: &Rc<Self>, a: u32, b: u32) {
         // The joined picture only goes out on the first one
-        if a == b || a.max(b) >= MAX_SLOTS || (self.state.borrow().picture.on && a.min(b) == 0) {
+        if a == b || a.max(b) >= MAX_STREAMS || (self.state.borrow().picture.on && a.min(b) == 0) {
             return;
         }
-        if self.is_streaming() && ![a, b].into_iter().all(|n| self.slot_is_ready(n)) {
-            return self.set_up_slots(None); // a running camera can't go where there's no virtual camera yet
+        if self.runs_into_nothing(a, b) || self.runs_into_nothing(b, a) {
+            return self.set_up_slots(None);
         }
-        self.with_flow(move |flow, host| flow.swap_slots(host, a, b));
+        // One that goes past the virtual cameras can have nothing to show it there, and one that comes from there can start
+        let grid = self.state.borrow().grid.clone();
+        let moved: Vec<(String, bool)> = [a, b].into_iter().filter_map(|n| grid.borrow().at(n).map(|c| c.source.clone())).map(|id| { let used = grid.borrow().holds(&id); (id, used) }).collect();
+        self.with_flow(move |flow, host| {
+            flow.swap_slots(host, a, b);
+            let turned = |now: bool| moved.iter().filter(|(id, used)| *used != now && grid.borrow().holds(id) == now).map(|(id, _)| id.clone()).collect::<Vec<_>>();
+            let (gone, start) = (turned(false), turned(true));
+            if !gone.is_empty() || !start.is_empty() {
+                flow.settle(host, &gone, &start);
+            }
+        });
         if ![a, b].into_iter().all(|n| self.slot_is_ready(n) || self.camera_at(n).is_none()) {
             self.ask_once_for_slots();
         }
@@ -525,11 +578,76 @@ impl Window {
         let grid = self.state.borrow().grid.clone();
         let wanted = on || self.cameras.editing.get();
         if grid.borrow_mut().set_joined(on, wanted) {
-            let only = grid.borrow().picture_only();
-            let (gone, start) = if wanted { (Vec::new(), only) } else { (only, Vec::new()) };
-            self.with_flow(|flow, host| flow.settle(host, &gone, &start));
+            self.with_flow(|flow, host| flow.follow_uses(host));
         }
         self.refresh_tiles();
+    }
+
+    // ── Cameras with no virtual camera ──
+
+    /// The plugin that sends streams on to other programs, while it runs.
+    fn sender_plugin(&self) -> Option<(String, StreamSender)> {
+        let state = self.state.borrow();
+        state.slots.iter().filter(|s| s.stopped.is_none()).find_map(|s| Some((s.info.name.clone(), s.sender.clone()?)))
+    }
+
+    /// What that plugin is called, on or off. None when there is none for this system.
+    pub(crate) fn sender_words(&self) -> Option<StreamSender> {
+        self.sender_plugin().map(|(_, sender)| sender).or_else(|| {
+            self.state.borrow().builtins.iter().find(|p| p.name == SENDS).map(|p| StreamSender { name: tr(&p.title), icon: p.icon.clone() })
+        })
+    }
+
+    /// A plugin sends other streams on than before: cameras with no virtual camera start or stop with that.
+    pub(crate) fn sends_changed(self: &Rc<Self>) {
+        let sent = self.state.borrow().sends.values().flatten().cloned().collect();
+        let grid = self.state.borrow().grid.clone();
+        if grid.borrow_mut().set_sent(sent) {
+            self.with_flow(|flow, host| flow.follow_uses(host));
+            self.refresh_tiles();
+        }
+    }
+
+    /// The button on a place that sends its camera on to other programs, or stops that. With the plugin off it leads to switching it on.
+    fn send_camera(self: &Rc<Self>, output: u32) {
+        let Some(id) = self.streaming_to(output).map(|s| s.id_str().to_string()).or_else(|| self.camera_at(output)) else { return };
+        let Some((plugin, _)) = self.sender_plugin() else {
+            let _ = self.ui.invoke("close-cameras", &[]);
+            return crate::settings::switch_on(self, SENDS);
+        };
+        let on = !self.state.borrow().grid.borrow().is_sent(&id);
+        if on {
+            // Only the stream the panels show gets the plugin's step
+            self.with_flow(|flow, host| flow.focus_stream(host, &id));
+        }
+        let args = vec![id.as_str().into(), self.camera_name(&id).into(), on.into()];
+        self.state.borrow_mut().ui_event(&plugin, UiEvent { ui: SENDER.into(), callback: SEND.into(), args });
+        self.process();
+    }
+
+    /// The button on a place that puts its camera in the joined picture: the editor opens with it in there.
+    fn join_picture(self: &Rc<Self>, output: u32) {
+        let Some(id) = self.camera_at(output) else { return };
+        if self.picture_plugin().is_none() {
+            return self.pick_picture();
+        }
+        self.set_editing(true);
+        self.tell_picture("camera-added", vec![id.into()]);
+    }
+
+    /// FlowHost::nowhere_to_go: a camera a person started has a place that says so, and one that came by itself gets a banner.
+    pub(crate) fn nowhere_to_go(self: &Rc<Self>, id: &str) {
+        let grid = self.state.borrow().grid.clone();
+        if grid.borrow().keeps(id) {
+            self.name_cameras();
+            return self.open_cameras();
+        }
+        let text = tr("All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS.").field("n", MAX_SLOTS);
+        let place = IssueAction { label: tr("Pick where it goes"), does: IssueDoes::StartAgain { source_id: Some(id.into()), before: None } };
+        self.state.borrow_mut().banners.show(&format!("nowhere:{id}"), Issue {
+            title: tr("{name} joined").field("name", self.camera_name(id)), text, actions: vec![place], kind: "info".into(), details: String::new(), tell_dismiss: false,
+        }, Until::CameraConnectsOrStops(id.into()));
+        self.process();
     }
 
     /// HostSources::use_in_picture.
@@ -538,7 +656,7 @@ impl Window {
         let grid = self.state.borrow().grid.clone();
         let (mut gone, mut start) = (Vec::new(), Vec::new());
         if on {
-            let here = grid.borrow().only_in_picture(id);
+            let here = grid.borrow().only_in_picture(id) || grid.borrow().past_cameras(id);
             if !here && (self.place_of_source(id).is_some() || !(grid.borrow().keeps(id) || grid.borrow().has_room())) {
                 return;
             }
@@ -546,13 +664,13 @@ impl Window {
                 grid.borrow_mut().keep_in_picture(id);
             }
             // Switched off again by now, the picture starts it once it's back
-            if self.state.borrow().picture.on || self.cameras.editing.get() {
+            if self.state.borrow().picture.on || self.cameras.editing.get() || grid.borrow().is_sent(id) {
                 start.push(id.to_string());
             }
         } else {
             // The one it's drawn on has a place of its own once the picture isn't there
             let carries = self.state.borrow().picture.on && grid.borrow().output_of(id) == Some(0);
-            if !grid.borrow().only_in_picture(id) && !(carries && self.can_carry_without(id, 0)) {
+            if !grid.borrow().only_in_picture(id) && !grid.borrow().past_cameras(id) && !(carries && self.can_carry_without(id, 0)) {
                 return;
             }
             grid.borrow_mut().remove(id);
@@ -561,6 +679,14 @@ impl Window {
         self.name_cameras();
         self.schedule_save();
         self.with_flow(|flow, host| flow.settle(host, &gone, &start));
+    }
+
+    /// Keeps what Host::camera_name answers, for the plugin that sends streams on under their names.
+    pub(crate) fn keep_source_names(&self) {
+        if self.sender_plugin().is_some() {
+            let names = self.source_choices().into_iter().collect();
+            self.state.borrow_mut().source_names = names;
+        }
     }
 
     /// Keeps what Host::cameras answers. True when the picture's plugin has to hear that it's another list.
@@ -572,15 +698,17 @@ impl Window {
         let mut cameras: Vec<CameraInfo> = self.source_choices().into_iter().map(|(id, name)| {
             let place = self.place_of_source(&id);
             let used = place.is_some() || self.state.borrow().grid.borrow().keeps(&id);
-            let own = place.flatten().filter(|n| !(on && *n == 0)).map(|n| self.output_name(n)).unwrap_or_default();
+            let own = place.flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
             let running = self.streams.flow.borrow().sessions.is_streaming_from(Some(&id));
-            CameraInfo { look: self.source_look(&id), place: own, used, running, there: true, name, id }
+            let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
+            CameraInfo { look: self.source_look(&id), place: own, placed, used, running, there: true, name, id }
         }).collect();
         // Those that are gone for now, like an unplugged webcam
         let kept = self.state.borrow().grid.borrow().kept();
         for id in kept.into_iter().filter(|id| !cameras.iter().any(|c| c.id == *id)).collect::<Vec<_>>() {
-            let place = self.place_of_source(&id).flatten().filter(|n| !(on && *n == 0)).map(|n| self.output_name(n)).unwrap_or_default();
-            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, used: true, running: false, there: false, id });
+            let place = self.place_of_source(&id).flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
+            let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
+            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, placed, used: true, running: false, there: false, id });
         }
         cameras.sort_by_key(|c| !c.used);
         let mut state = self.state.borrow_mut();
@@ -599,7 +727,13 @@ impl Window {
         if !self.cameras.open.get() {
             return;
         }
-        let count = self.services.as_ref().map_or(1, |s| s.outputs.max_slots()).min(MAX_SLOTS);
+        let cameras = self.services.as_ref().map_or(1, |s| s.outputs.max_slots()).min(MAX_SLOTS);
+        let count = if cameras == MAX_SLOTS && (self.cameras.more.get() || self.uses_more_places()) { MAX_STREAMS } else { cameras };
+        while self.cameras.places.row_count() > count as usize {
+            self.cameras.places.remove(self.cameras.places.row_count() - 1);
+        }
+        let all_taken = count == MAX_SLOTS && (0..count).all(|n| self.place(n).filled);
+        let _ = crate::same::set(&self.ui, "cameras-can-add", SValue::Bool(all_taken));
         for output in 0..count {
             let row = self.place_row(output);
             match self.cameras.places.row_data(output as usize) {
@@ -639,8 +773,14 @@ impl Window {
         let _ = crate::same::set(&self.ui, "picture-show-text", text(tr("Show on {camera}").field("camera", &camera)));
     }
 
+    /// Whether a camera has one of the places past the virtual cameras, picked there or having joined by itself.
+    fn uses_more_places(&self) -> bool {
+        let picked = self.state.borrow().grid.borrow().uses_more_places();
+        picked || self.streams.flow.borrow().sessions.streams.iter().any(|s| (MAX_SLOTS..MAX_STREAMS).contains(&s.slot()))
+    }
+
     fn place_row(&self, output: u32) -> SValue {
-        let label = self.services.as_ref().map_or_else(String::new, |s| s.outputs.slot_label(output));
+        let label = self.output_name(output);
         let place = self.place(output);
         let thumb = self.streams.thumb(if place.joined { PICTURE_ID } else { &place.id }).filter(|_| place.filled);
         let spec = self.picture_plugin().map(|(_, spec)| spec);
@@ -648,6 +788,8 @@ impl Window {
         let cameras: Vec<SValue> = place.cameras.iter().map(|c| SValue::Struct(Struct::from_iter(self.source_icon(&c.id).into_iter().chain([
             ("name".to_string(), text(c.name.as_str())), ("dim".to_string(), SValue::Bool(!c.missing.is_empty())),
         ])))).collect();
+        let sender = self.sender_words().filter(|_| place.past);
+        let sends = self.sender_plugin().is_some();
         let missing: Vec<&str> = place.cameras.iter().map(|c| c.missing.as_str()).filter(|m| !m.is_empty()).collect();
         let named = |s: String| text(s.field("name", &place.name));
         let look = look_fields(if place.joined {
@@ -679,6 +821,12 @@ impl Window {
             ("cameras".to_string(), SValue::Model(ModelRc::new(VecModel::from(cameras)))),
             ("missing".to_string(), text(missing.join(" "))),
             ("output".to_string(), text(label)),
+            ("unused".to_string(), SValue::Bool(place.unused)),
+            ("sent".to_string(), SValue::Bool(place.sent)),
+            ("sender".to_string(), text(sender.as_ref().map(|s| s.name.as_str()).unwrap_or_default())),
+            ("sender-icon".to_string(), text(sender.map(|s| s.icon).unwrap_or_default())),
+            ("sender-off".to_string(), SValue::Bool(!sends)),
+            ("picture-off".to_string(), SValue::Bool(self.picture_plugin().is_none())),
         ])))
     }
 
@@ -693,22 +841,25 @@ impl Window {
         }
         let Some(id) = running.as_ref().map(|s| s.id_str().to_string()).or_else(|| self.camera_at(output)) else { return Place::default() };
         let name = running.as_ref().map_or_else(|| self.camera_name(&id), |s| s.kind.name());
-        let last = { let state = self.state.borrow(); let grid = state.grid.borrow(); grid.placed() < 2 && grid.output_of(&id).is_some() && !picture.on } || self.is_the_picked_one(&id);
+        let last = { let state = self.state.borrow(); let grid = state.grid.borrow(); grid.placed() < 2 && grid.output_of(&id).is_some_and(|n| !goes_nowhere(n)) && !picture.on } || self.is_the_picked_one(&id);
         let also = picture.on && shows(&picture, &id);
-        let mut place = Place { filled: true, id, name, can_remove: !last, also, ..Place::default() };
+        let (past, sent, used) = { let state = self.state.borrow(); let grid = state.grid.borrow(); (goes_nowhere(output), grid.is_sent(&id), grid.has_use(&id)) };
+        let mut place = Place { filled: true, id, name, can_remove: !last, also, past, sent: past && sent, unused: past && !used, ..Place::default() };
         if let Some(source) = running {
             (place.state, place.kind, place.problem) = doing(&source, same(&s.pending, &source));
             return place;
         }
         let there = self.source_there(&place.id);
         place.can_set_up = !self.slot_is_ready(output);
-        place.can_start = there && !place.can_set_up && !s.streams.is_empty();
+        place.can_start = there && !place.can_set_up && !place.unused && !s.streams.is_empty();
         place.problem = if !there {
             tr("It isn't connected.")
         } else if let Some(why) = self.state.borrow().banners.start_problem(&place.id) {
             why.to_string()
         } else if place.can_set_up {
             tr("This virtual camera isn't set up yet.")
+        } else if place.unused {
+            tr("Off until you pick where it goes.")
         } else {
             String::new()
         };
@@ -746,6 +897,13 @@ impl Window {
         place
     }
 
+    /// The place in the window a stream's own picture is on. None for the camera under the joined picture, unless it has another place.
+    pub(crate) fn place_shown(&self, source: &SourceRef) -> Option<u32> {
+        let state = self.state.borrow();
+        let past = state.grid.borrow().output_of(source.id_str()).filter(|n| goes_nowhere(*n));
+        past.or_else(|| Some(source.slot()).filter(|n| *n < MAX_STREAMS && !(*n == 0 && state.picture.on)))
+    }
+
     /// A new picture of a stream, on its place.
     pub(crate) fn show_camera_picture(&self, output: u32, image: &slint::Image) {
         let Some(SValue::Struct(mut row)) = self.cameras.places.row_data(output as usize).filter(|_| self.cameras.open.get()) else { return };
@@ -768,26 +926,42 @@ impl Window {
         self.cameras.open.set(false);
         let places = &self.cameras.places;
         for (at, colour) in colours.iter().enumerate() {
-            let number = SValue::String(slint::format!("Camera {}", at + 1));
-            if at >= places.row_count() {
-                // More than there are today: a place with no virtual camera of its own
-                let Some(SValue::Struct(mut row)) = places.row_data(0) else { return };
-                row.set_field("output".into(), number.clone());
-                row.set_field("name".into(), number);
-                places.push(SValue::Struct(row));
-            }
             let Some(SValue::Struct(mut row)) = places.row_data(at) else { return };
-            let (width, height) = (320, 180);
-            let pixels: Vec<u8> = (0..height).flat_map(|y| (0..width).flat_map(move |_| colour.map(|c| (u32::from(c) * (height * 2 - y) / (height * 2)) as u8))).collect();
-            let picture = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(&pixels, width, height);
-            for (field, value) in [("has-thumb", SValue::Bool(true)), ("thumb", SValue::Image(slint::Image::from_rgb8(picture))),
-                ("state", text(tr("{fps} fps").field("fps", 30))), ("kind", text("status_ok")), ("problem", text("")), ("can-start", SValue::Bool(false)), ("can-set-up", SValue::Bool(false))] {
+            let past = goes_nowhere(at as u32);
+            for (field, value) in [("has-thumb", SValue::Bool(true)), ("thumb", SValue::Image(faded(*colour))), ("state", text(tr("{fps} fps").field("fps", 30))),
+                ("kind", text("status_ok")), ("problem", text("")), ("can-start", SValue::Bool(false)), ("can-set-up", SValue::Bool(false)),
+                ("unused", SValue::Bool(false)), ("sent", SValue::Bool(past && at % 2 == 0)), ("also", SValue::Bool(past && at % 2 == 1))] {
                 row.set_field(field.into(), value);
             }
             places.set_row_data(at, SValue::Struct(row));
         }
-        let _ = self.ui.set_property("camera-columns", SValue::Number(columns(places.row_count()) as f64));
     }
+
+    /// For scenes: tiles of streams that run.
+    pub(crate) fn pretend_tiles(&self, names: &[&str], colours: &[[u8; 3]]) {
+        let rows: Vec<SValue> = names.iter().zip(colours).enumerate().map(|(at, (name, colour))| {
+            let output = match at as u32 {
+                n if !goes_nowhere(n) => tr("to {output}").field("output", crate::session::output_label(n)),
+                n if n % 2 == 0 => tr("to {output}").field("output", self.sender_words().map(|s| s.name).unwrap_or_default()),
+                _ => tr("in One picture"),
+            };
+            let look = SourceLook { icon: "phone".into(), system: "android".into(), colour: String::new() };
+            SValue::Struct(Struct::from_iter(look_fields(look).into_iter().chain([
+                ("id".to_string(), text(*name)), ("name".to_string(), text(*name)), ("output".to_string(), text(output)), ("stop-label".to_string(), text(tr("Stop streaming {name}").field("name", *name))),
+                ("state".to_string(), text(tr("Live"))), ("kind".to_string(), text("status_ok")), ("focused".to_string(), SValue::Bool(at == 0)),
+                ("has-thumb".to_string(), SValue::Bool(true)), ("thumb".to_string(), SValue::Image(faded(*colour))), ("joined".to_string(), SValue::Bool(false)),
+                ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::<SValue>::default()))), ("layout".to_string(), SValue::Number(-1.0)),
+            ])))
+        }).collect();
+        let _ = self.ui.set_property("tiles", SValue::Model(ModelRc::new(VecModel::from(rows))));
+    }
+}
+
+/// A picture for scenes that fades from this colour.
+fn faded(colour: [u8; 3]) -> slint::Image {
+    let (width, height) = (320, 180);
+    let pixels: Vec<u8> = (0..height).flat_map(|y| (0..width).flat_map(move |_| colour.map(|c| (u32::from(c) * (height * 2 - y) / (height * 2)) as u8))).collect();
+    slint::Image::from_rgb8(slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(&pixels, width, height))
 }
 
 /// Whether a camera is in the layout that goes out.

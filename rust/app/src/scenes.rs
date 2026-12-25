@@ -45,7 +45,8 @@ struct SceneLink {
     paired: usize,
 }
 
-const CAMERA_PHONES: [(&str, &str); 4] = [("phone-1", "Pixel 8"), ("phone-2", "Desk phone"), ("phone-3", "Old phone"), ("phone-4", "Kitchen phone")];
+const CAMERA_PHONES: [(&str, &str); 9] = [("phone-1", "Pixel 8"), ("phone-2", "Desk phone"), ("phone-3", "Old phone"), ("phone-4", "Kitchen phone"), ("phone-5", "Door"),
+    ("phone-6", "Tablet"), ("phone-7", "Stage left"), ("phone-8", "Stage right"), ("phone-9", "Balcony")];
 
 /// How a phone on the cable without USB debugging goes in Add a source.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -321,6 +322,19 @@ impl Outputs for StatusOutputs {
     fn setup_status(&self) -> telescope_core::output::SetupStatus {
         self.0.clone()
     }
+}
+
+/// PipeWire output with nobody on the other end.
+struct NoPrograms;
+
+impl telescope_outputs::spout_send::Backend for NoPrograms {
+    fn open(&self, _name: &str, _width: u32, _height: u32) -> Result<Box<dyn telescope_outputs::spout_send::Sender>, String> {
+        Err("nothing is sent in scenes".into())
+    }
+}
+
+fn send_backend(changes: &Changes) -> Option<Arc<dyn telescope_outputs::spout_send::Backend>> {
+    if changes.all { Some(Arc::new(ScenePrograms)) } else if changes.one_picture { Some(Arc::new(NoPrograms)) } else { None }
 }
 
 /// The firewall Add a source finds in the way, and what comes of Allow on Windows.
@@ -836,7 +850,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
             let mut plugins = vec![
                 Box::new(setup_plugin(changes.module_ready, changes.graphics.then_some("vaapi"))) as Box<dyn telescope_core::plugin::Plugin>,
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
-                Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(changes.all.then(|| Arc::new(ScenePrograms) as Arc<dyn telescope_outputs::spout_send::Backend>))),
+                Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(send_backend(&changes))),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)
                     .with_firewall(Arc::new(changes.firewall)).with_downloader(telescope_link::adb_download::AdbDownloader::new(changes.download.job()))
                     .with_outputs(Arc::new(RuleOutputs { asks: changes.rule_asks }))),
@@ -962,7 +976,38 @@ fn cameras_window(how: u8, cameras: usize, (width, height): (f32, f32)) -> Setup
         page: Page::Dialog { frame: "DialogFrame".into(), owner: "CamerasDialog".into() },
         then: Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, how))),
         // The third one is gone since it was picked
-        ..Setup::window(Some(services_with(SceneLink { paired: if how == 2 { 2 } else { 4 }, ..quiet() }, changes)), config, width, height)
+        ..Setup::window(Some(services_with(SceneLink { paired: if how == 2 { 2 } else { cameras.max(4) }, ..quiet() }, changes)), config, width, height)
+    }
+}
+
+/// The Cameras window with cameras past the four virtual ones: eight picked, of which `running` stream and one has nothing that shows it.
+fn nine_cameras(running: usize, size: (f32, f32)) -> Setup {
+    let mut setup = cameras_window(0, 8, size);
+    let changes = Changes { four_cameras: true, links: true, one_picture: true, ..Changes::default() };
+    setup.services = Some(services_with(SceneLink { paired: 9, ..quiet() }, changes));
+    setup.then = Some(Box::new(move |w| telescope_shell::scenes::arrange_cameras(w, if running == 0 { 0 } else { 3 })));
+    setup
+}
+
+/// One picture's editor with nine cameras in a grid.
+fn nine_in_one_picture() -> Setup {
+    let mut setup = picture_editor(Vec::new, (WIDTH_THREE_COL, 900.0));
+    let streams: Vec<telescope_effects::composite::Stream> = CAMERA_PHONES.iter().map(|(id, name)| (id.to_string(), name.to_string(), 16.0 / 9.0)).collect();
+    let layout = |name: String, tiles| telescope_effects::composite::layout_dict(&telescope_effects::composite::Layout::named(&name, tiles));
+    let layouts = json!([layout(tr("Grid"), telescope_effects::composite::grid(&streams, 16.0 / 9.0)), layout(tr("Big and small"), telescope_effects::composite::big_and_small(&streams, 16.0 / 9.0))]);
+    setup.config["plugin_configs"]["composite"] = json!({"on": true, "layout": layouts[0], "layouts": layouts});
+    setup.config["cameras"] = CAMERA_PHONES.iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
+    let changes = Changes { four_cameras: true, links: true, one_picture: true, hotkeys: true, ..Changes::default() };
+    setup.services = Some(services_with(SceneLink { paired: 9, ..quiet() }, changes));
+    setup
+}
+
+/// The row of tiles with this many streams.
+fn tile_row(count: usize, (width, height): (f32, f32)) -> Setup {
+    Setup {
+        page: Page::WindowTop,
+        then: Some(Box::new(move |w| telescope_shell::scenes::pretend_tiles(w, &CAMERA_PHONES.map(|(_, name)| name)[..count]))),
+        ..Setup::window(Some(services(quiet())), main_window_config(true), width, height)
     }
 }
 
@@ -2035,8 +2080,16 @@ pub fn all() -> Vec<Scene> {
     // The same with One picture on the first virtual camera, and its list open
     scenes.push(Scene::new("cameras-picture", || cameras_with_picture(0)));
     scenes.push(Scene::new("cameras-picture-picking", || cameras_with_picture(4)));
-    // Nine places, which there may be one day
-    scenes.push(Scene::new("cameras-running-nine", || cameras_window(3, 4, (WIDTH_THREE_COL, 900.0))));
+    // The places past the four virtual cameras: eight cameras of which one has nothing that shows it, streaming or not, and in the smallest window
+    scenes.push(Scene::new("cameras-nine", || nine_cameras(7, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("cameras-nine-idle", || nine_cameras(0, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("cameras-nine-narrow", || nine_cameras(7, SMALLEST)));
+    scenes.push(Scene::new("cameras-four", || cameras_window(0, 4, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("composite-editor-nine", nine_in_one_picture));
+    // The row of tiles with nine streams, and with four as before
+    scenes.push(Scene::new("tiles-nine", || tile_row(9, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("tiles-nine-narrow", || tile_row(9, SMALLEST)));
+    scenes.push(Scene::new("tiles-four", || tile_row(4, (WIDTH_THREE_COL, 900.0))));
     // Two that stream in a window too small for tall pictures
     scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
     // The Plugins tab with a plugin switched off, so its restart bar is up

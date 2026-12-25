@@ -419,7 +419,7 @@ function closed(socket, code) {
   closePeer();
   if (!running) return;
   const why = { 4000: "This camera was opened in another tab or on another device.",
-                4001: "All of your computer's virtual cameras are in use. Stop one there, then tap Start.",
+                4001: "Nine cameras are streaming to your computer already. Stop one there, then tap Start.",
                 4002: "This link was replaced on the computer. Copy or scan the new one to stream again." }[code];
   if (why) {
     stop();

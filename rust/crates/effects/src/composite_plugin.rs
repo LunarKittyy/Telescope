@@ -969,8 +969,8 @@ impl CompositePlugin {
         if !self.on {
             return;
         }
-        // One that's only here and didn't start before, like a phone that was off, is asked for again
-        for id in self.layout_cameras(host, |c| c.used && c.there && !c.running && c.place.is_empty()) {
+        // One that didn't start before, like a phone that was off, is asked for again. The window leaves those alone that have a virtual camera
+        for id in self.layout_cameras(host, |c| c.used && c.there && !c.running) {
             host.use_in_picture(Some(&id), true);
         }
         for id in self.use_cameras(host) {
@@ -980,8 +980,10 @@ impl CompositePlugin {
         }
     }
 
-    /// Something that brought cameras was undone: those the picture doesn't show any more leave it.
+    /// Something that brought cameras was undone: those the picture doesn't show any more leave it, but for the ones that were given a place since.
     fn give_back_cameras(&mut self, host: &mut dyn Host) {
+        let placed: Vec<String> = host.cameras().into_iter().filter(|c| c.placed).map(|c| c.id).collect();
+        self.brought.retain(|id| !placed.contains(id));
         let (keep, leave) = std::mem::take(&mut self.brought).into_iter().partition(|id| self.on && has_tile(&self.layout, id));
         self.brought = keep;
         let leave: Vec<String> = leave;

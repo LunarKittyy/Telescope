@@ -48,8 +48,8 @@ pub const SIZES: [(&str, u32, u32); 3] = [("480p", 854, 480), ("720p", 1280, 720
 pub const FPS_CHOICES: [u32; 3] = [15, 24, 30];
 const DEFAULT_SIZE: &str = "720p";
 const DEFAULT_FPS: u32 = 30;
-/// How many cameras streams can go to at once (vcam.MAX_SLOTS).
-const MAX_SLOTS: i64 = 4;
+/// How many cameras can stream at once, virtual camera or not.
+const MAX_STREAMS: i64 = telescope_core::output::MAX_STREAMS as i64;
 /// Waiting this long with nothing reaching the server is worth a hint: scanning and loading the page take seconds.
 pub const HINT_AFTER: Duration = Duration::from_secs(30);
 /// How much of what the page sends has to arrive for the link to be fine (sources.rs has the same for a phone).
@@ -563,10 +563,10 @@ pub struct BrowserCameraPlugin {
 
 impl BrowserCameraPlugin {
     pub fn new(make_server: ServerMaker, addresses: impl Fn() -> Vec<String> + Send + 'static) -> BrowserCameraPlugin {
-        let room = Arc::new(AtomicI64::new(MAX_SLOTS));
+        let room = Arc::new(AtomicI64::new(MAX_STREAMS));
         let taken = room.clone();
         let hub = Arc::new(BrowserHub::new(move |_| {
-            // Server thread: whether a camera that has none yet gets a virtual camera (there's one left for it)
+            // Server thread: whether there is room for one more
             taken.try_update(Ordering::SeqCst, Ordering::SeqCst, |r| (r > 0).then_some(r - 1)).is_ok()
         }));
         let shared = Arc::new(Shared { fps: AtomicU32::new(DEFAULT_FPS), ..Shared::default() });
@@ -939,7 +939,7 @@ impl BrowserCameraPlugin {
         self.render(h);
     }
 
-    /// Which cameras hold a virtual camera and what each page is told it streams to.
+    /// Which cameras stream and what each page is told it streams to.
     fn note_streams(&mut self, h: &dyn BrowserHost) {
         for camera in &self.cameras {
             camera.feed.set_camera(&h.stream_output(&camera.id));
@@ -948,13 +948,13 @@ impl BrowserCameraPlugin {
     }
 
     fn update_room(&mut self, h: &dyn BrowserHost) {
-        // One let in since the last count holds its virtual camera before it streams
+        // One let in since the last count counts before it streams
         let waiting = self.cameras.iter().filter(|c| {
             c.feed.connected() && !h.is_streaming_from(&c.id)
                 && self.started_gen(&c.id) != Some(c.feed.generation()) // stopped here: it doesn't come back by itself
         }).count() as i64;
         let starting = i64::from(h.is_starting()); // a start under way has a camera coming too
-        self.room.store(MAX_SLOTS - i64::from(h.stream_count()) - starting - waiting, Ordering::SeqCst);
+        self.room.store(MAX_STREAMS - i64::from(h.stream_count()) - starting - waiting, Ordering::SeqCst);
     }
 
     /// A browser that just connected starts streaming, the way opening the app on a phone would.
@@ -980,7 +980,7 @@ impl BrowserCameraPlugin {
                 self.set_started(id, feed.generation());
                 continue;
             }
-            if i64::from(h.stream_count()) >= MAX_SLOTS {
+            if i64::from(h.stream_count()) >= MAX_STREAMS {
                 break;
             }
             self.set_started(id, feed.generation());

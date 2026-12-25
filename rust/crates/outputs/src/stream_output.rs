@@ -40,6 +40,8 @@ const QUALITY_TIP: &str = n_("How much data the phone sends. Balanced is safer o
 
 const COMMON_ASPECT_RATIOS: [(u32, u32); 2] = [(16, 9), (4, 3)];
 const PREFERRED_DEFAULTS: [(u32, u32); 2] = [(1920, 1080), (1280, 720)];
+/// The default for a camera from the fifth on with no virtual camera of its own (Host::streams_small).
+const SMALL_DEFAULT: (u32, u32) = PREFERRED_DEFAULTS[1];
 /// At or under this the signal, not the network, is what holds a stream back.
 const WEAK_WIFI_DBM: i64 = -70;
 /// How long after a stream starts its settings go to the phone.
@@ -220,6 +222,10 @@ pub struct StreamOutputPlugin {
     current_camera_id: Option<Value>,
     sizes: Sizes,
     pending_resolution_text: Option<String>,
+    /// Someone picked the size, which the saved one alone doesn't tell: the default is saved as well.
+    size_by_hand: bool,
+    /// The shown stream runs small unless someone picked a size.
+    small: bool,
     had_saved_resolution: bool,
     saved_resolution_text: Option<String>,
     /// The size picked, while only the other format has it and the card shows the nearest one.
@@ -278,7 +284,7 @@ impl StreamOutputPlugin {
     /// h264_available: whether this computer can decode H.264 (h264_reader.available()).
     pub fn new(h264_available: bool) -> StreamOutputPlugin {
         let mut p = StreamOutputPlugin {
-            own: None, picks: Picks::default(), h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None,
+            own: None, picks: Picks::default(), h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None, size_by_hand: false, small: false,
             had_saved_resolution: false, saved_resolution_text: None, other_format_pick: None, format: FORMAT_H264, phone_codecs: Vec::new(),
             h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
@@ -316,11 +322,17 @@ impl StreamOutputPlugin {
         (None, None, self.fps())
     }
 
+    /// Whether the size is the small default. It's never saved: the same phone can be one of the first four the next time.
+    fn small_by_default(&self) -> bool {
+        let default = size_label(PREFERRED_DEFAULTS[0].0, PREFERRED_DEFAULTS[0].1);
+        self.small && self.own.is_none() && !self.size_by_hand && self.saved_resolution_text.as_ref().is_none_or(|text| *text == default)
+    }
+
     /// What the phone should open at when a stream starts: the size picked here (if known) and the fps.
     pub fn opening(&self) -> Value {
         let mut out = json!({"fps": self.fps()});
         let text = self.pending_resolution_text.clone().or_else(|| self.saved_resolution_text.clone()).unwrap_or_default();
-        let mut wh = parse_size_label(&text);
+        let mut wh = if self.small_by_default() { Some(SMALL_DEFAULT) } else { parse_size_label(&text) };
         if let (Some(w), Some(sizes)) = (wh, self.h264_sizes.as_ref()) {
             if self.stream_format() == FORMAT_H264 && !sizes.is_empty() && !sizes.contains(&w) {
                 wh = closest_size(w, sizes.iter().copied()); // picked for Heavy: Light opens at the nearest it can do
@@ -368,7 +380,7 @@ impl StreamOutputPlugin {
     }
 
     /// The size picked is the phone's and this camera's to offer, so a Reset leaves it.
-    const RESET_KEPT: &'static [&'static str] = &["resolution"];
+    const RESET_KEPT: &'static [&'static str] = &["resolution", "size_by_hand"];
 
     fn reset_shown(&self) -> bool {
         // A source with its own format keeps running as it is, so there is nothing a Reset could put back
@@ -542,7 +554,8 @@ impl StreamOutputPlugin {
             let is_first_bind = self.current_camera_id.is_none();
             self.current_camera_id = id;
             self.sizes.rebuild(&sizes);
-            let target_wh = self.pending_resolution_text.as_deref().and_then(|t| self.sizes.find_by_label(t));
+            let small = self.small_by_default();
+            let target_wh = if small { closest_size(SMALL_DEFAULT, sizes.iter().copied()) } else { self.pending_resolution_text.as_deref().and_then(|t| self.sizes.find_by_label(t)) };
             // A brand-new device with nothing saved gets our own default rather than whatever the phone happened to be at
             let fresh_device = is_first_bind && target_wh.is_none() && !self.had_saved_resolution;
             let mut target = target_wh;
@@ -563,7 +576,7 @@ impl StreamOutputPlugin {
                 self.on_resolution(host);
             }
             self.sizes.enabled = true;
-            if let Some(pending) = self.pending_resolution_text.take() {
+            if let Some(pending) = self.pending_resolution_text.take().filter(|_| !small) {
                 let only_other = target_wh.is_none() && parse_size_label(&pending).is_some_and(|size| either.contains(&size));
                 self.other_format_pick = only_other.then_some(pending);
             }
@@ -577,6 +590,12 @@ impl StreamOutputPlugin {
                 None => {}
             }
         }
+    }
+
+    /// The person picked the size that is selected now.
+    fn size_picked(&mut self, host: &mut dyn Host) {
+        self.size_by_hand = true;
+        self.on_resolution(host);
     }
 
     fn on_resolution(&mut self, host: &mut dyn Host) {
@@ -1147,7 +1166,12 @@ impl Plugin for StreamOutputPlugin {
         self.refresh_if_sizes_moved(host, before);
     }
 
+    fn on_stream_start_began(&mut self, host: &mut dyn Host) {
+        self.small = host.focused_source_id().is_some_and(|id| host.streams_small(&id));
+    }
+
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
+        self.small = host.streams_small(&stream.source_id);
         self.stream = Some(stream.source_id.clone());
         let host_part = stream.url.split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("");
         let hostname = host_part.rsplit_once(':').map_or(host_part, |(h, _)| h).trim_matches(['[', ']']);
@@ -1157,7 +1181,7 @@ impl Plugin for StreamOutputPlugin {
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         host.cancel_schedule(T_INITIAL);
-        if self.sizes.current().is_some() {
+        if self.sizes.current().is_some() && !self.small_by_default() {
             self.saved_resolution_text = Some(self.picked_text());
             // The lens's sizes stay up, so a size can be picked before starting again; the next start opens at it
             self.pending_resolution_text = self.saved_resolution_text.clone();
@@ -1262,6 +1286,11 @@ impl Plugin for StreamOutputPlugin {
 
     /// A preset saved before the phone named its sizes has none, and the phone's own pick is no change.
     fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        for config in [&mut *saved, &mut *now] {
+            if let Some(config) = config.as_object_mut() {
+                config.shift_remove("size_by_hand");
+            }
+        }
         for key in ["resolution", "own_resolution", "own_fps", "phone_quality"] {
             if let (None, Some(now)) = (saved.get(key), now.as_object_mut()) {
                 now.shift_remove(key);
@@ -1277,10 +1306,14 @@ impl Plugin for StreamOutputPlugin {
             "bitrate_mbps": if self.dynamic() { DYNAMIC } else { self.bitrate },
         });
         let mut saved = self.saved_resolution_text.clone();
-        if self.stream.is_some() && self.sizes.current().is_some() {
+        if self.stream.is_some() && self.sizes.current().is_some() && !self.small_by_default() {
             saved = Some(self.picked_text()); // stopped, a pick or preset already set it
         }
         if let Some(text) = saved.filter(|t| !t.is_empty()) {
+            // Any other size than the default can only be a pick
+            if self.size_by_hand && parse_size_label(&text) == Some(PREFERRED_DEFAULTS[0]) {
+                cfg["size_by_hand"] = json!(true);
+            }
             cfg["resolution"] = json!(text.replace(" × ", " x ")); // saved the way older versions read it
         }
         if let Some(text) = &self.picks.resolution {
@@ -1311,6 +1344,7 @@ impl Plugin for StreamOutputPlugin {
         self.saved_resolution_text = res.clone();
         self.other_format_pick = None;
         self.had_saved_resolution = res.is_some();
+        self.size_by_hand = cfg.get("size_by_hand") == Some(&Value::Bool(true));
         if let Some(fps) = cfg.get("fps").filter(|v| truthy(Some(v))) {
             self.wanted_fps = Self::nearest_fps(fps);
             self.show_fps();
@@ -1378,7 +1412,7 @@ impl StreamOutputPlugin {
                 let Some(i) = arg(0).as_u64() else { return };
                 if (i as usize) < self.sizes.res.len() {
                     self.sizes.res_current = i as usize;
-                    self.on_resolution(host);
+                    self.size_picked(host);
                 }
             }
             "ar-picked" => {
@@ -1482,7 +1516,7 @@ impl StreamOutputPlugin {
                 match Self::choice_target(params, &opts, &vec![true; opts.len()], self.sizes.res_current, true) {
                     Ok(i) => {
                         self.sizes.res_current = i;
-                        self.on_resolution(host);
+                        self.size_picked(host);
                         said(tr("Resolution"), opts[i].1.clone())
                     }
                     Err(()) if params["op"] == "set" => return None,
@@ -1568,6 +1602,7 @@ impl StreamOutputPlugin {
         let picked = self.picks.clone();
         let paced = std::mem::take(&mut self.pace).level().is_some();
         self.set_config(cfg)?;
+        self.size_by_hand |= self.had_saved_resolution; // whoever picks a preset picks its size
         // A preset that says nothing about this device's picture leaves what was picked
         if self.picks.is_empty() {
             self.picks = picked;
@@ -1708,7 +1743,7 @@ impl StreamOutputPlugin {
                 self.sizes.res_current = self.sizes.res.iter().position(|s| *s == near).unwrap_or(0);
             }
         }
-        self.on_resolution(host); // switching shape is itself a resolution change
+        self.size_picked(host); // switching shape is itself a resolution change
     }
 
     fn set_quality(&mut self, host: &mut dyn Host, q: i64) {
