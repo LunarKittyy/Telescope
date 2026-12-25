@@ -40,9 +40,12 @@ slow-timeout = { period = "15s", terminate-after = 2 }
 filter = "test(four_1080p_streams_draw_quickly)"
 threads-required = "num-test-threads"
 
-# The slowest tests (a minute or more each on a CI runner) start first, so a run doesn't end on one of them alone
+# The slowest tests start first, so a sharded run doesn't end on one of them alone
 [[profile.default.overrides]]
-filter = "binary(all) & test(/^(adjustments_shots|appearance_render|plugin_removal|scenes_by_keyboard|view_hand_over|specimen)::/)"
+filter = """
+(binary(all) & test(/^(adjustments_shots|appearance_render|plugin_removal|scenes_by_keyboard|view_hand_over|specimen)::/))
+| test(/(someone_filmed_by_a_turned_phone|photos_are_read_merged|mjpeg_same|the_model_looks_less_often|contrast_on_the_card|black_and_white_on_the_card|moving_the_sliders_never_flashes|the_game_boy_with_two_pixels|the_1998_webcam|frames_for_the_camera_fit|every_box_is_where_it_is|every_yuv_value_converts|sound_tests)/)
+"""
 priority = 50
 
 # What CI runs: the same, plus how long each test took. A runner has 4 cores and a test takes 3 of the 12 places, so 4 run at once. One that mostly waits on the real clock takes a single place
